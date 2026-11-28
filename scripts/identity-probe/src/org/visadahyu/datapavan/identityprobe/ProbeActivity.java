@@ -35,10 +35,10 @@ import java.util.concurrent.Callable;
  * <ul>
  *   <li>{@code start}: package, target SDK, the device's API level and release, READ_PHONE_STATE declared and
  *       granted;</li>
- *   <li>{@code tel ...}: the telephony features, modem counts, each slot's SIM state and type allocation code
- *       ({@code getTypeAllocationCode(slot)}, and the call without a slot), the MEID's manufacturer code, and the
- *       IMEI, MEID, device ID and serial calls, which an ordinary app should be refused: the length of what came
- *       back, or the exception's class (never a value, never an exception's message);</li>
+ *   <li>{@code tel ...}: the telephony features, modem counts, each slot's SIM state, and for the type allocation
+ *       code ({@code getTypeAllocationCode(slot)}, and the call without a slot), the MEID's manufacturer code, and
+ *       the IMEI, MEID, device ID and serial calls, of which an ordinary app should be refused the last four: the
+ *       length of what came back, or the exception's class (never a value, never an exception's message);</li>
  *   <li>{@code key ...}: the keystore features, then two throwaway P-256 keys with an attestation challenge, as
  *       Datapavan's hardware check makes them (android/app/.../audit/Collectors.kt), the second with
  *       {@code setDevicePropertiesAttestationIncluded(true)} (Android 12+): the outcome (a failure's classes, the
@@ -113,15 +113,18 @@ public class ProbeActivity extends Activity {
         @SuppressWarnings("deprecation") int phones = tm.getPhoneCount();
         line("tel modems active=" + active + " supported=" + supported + " phone_count=" + phones
             + " phone_type=" + tm.getPhoneType());
-        line("tel tac_default " + call(tm::getTypeAllocationCode));
-        line("tel manufacturer_code_default " + call(tm::getManufacturerCode));
+        // The type allocation code and the MEID's manufacturer code are the first eight digits of an IMEI and a MEID:
+        // logged as those are, by length alone, so that no byte of a phone identifier is logged (ADR 0056, item 1, the
+        // TAC check, is not built).
+        line("tel tac_default " + secret(tm::getTypeAllocationCode));
+        line("tel manufacturer_code_default " + secret(tm::getManufacturerCode));
         int slots = Math.max(Math.max(active, supported), Math.max(phones, 1));
         // One slot past the last, to see what an absent slot answers.
         for (int slot = 0; slot <= slots; slot++) {
             final int s = slot;
             line("tel slot=" + s + " sim_state=" + call(() -> String.valueOf(tm.getSimState(s)))
-                + " tac=" + call(() -> tm.getTypeAllocationCode(s))
-                + " manufacturer_code=" + call(() -> tm.getManufacturerCode(s)));
+                + " tac=" + secret(() -> tm.getTypeAllocationCode(s))
+                + " manufacturer_code=" + secret(() -> tm.getManufacturerCode(s)));
         }
         // An ordinary app should be refused each of these: what comes back is logged only as present or absent and
         // its length, never the value, so that the log holds no whole identifier even where a call answers.

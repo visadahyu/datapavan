@@ -38,7 +38,8 @@ Run (always with `-s <serial>`; install by the APK's literal path):
 
 `--es chain true` also logs each certificate as base64 DER in parts of 800 characters, names and serials included.
 Leave it off on a real phone unless the maintainer has agreed to keep that phone's chain (ADR 0040, "The lab record").
-On a real phone the TAC line names the phone's model, not the phone itself.
+The type allocation code and the MEID's manufacturer code, the first eight digits of an IMEI and a MEID, are logged
+as the IMEI is, by length alone: no byte of a phone identifier is logged (ADR 0056 does not build the TAC check).
 
 Beside the probe, a run on a real phone reads with `adb -s <serial> shell getprop` the properties the framework sends
 for attestation, which name a model, never the phone: `ro.product.{,vendor.,product.,odm.,system.,system_ext.}`
