@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The identity lab's probe (the tampered-IMEI research's decision 2): an app of this project's own that reads, as an
+    ordinary app does, what Android tells it of the phone's identity: each slot's type allocation code, the IMEI calls
+    that should be refused, key attestation with and without the device properties, the partitions' fingerprints and
+    developer options. It logs each result as one line and exits. It has no network permission and sends nothing.
+    build.sh makes it under several package names and target SDKs; the "-phone" variants also ask for
+    READ_PHONE_STATE, which stays denied until the lab grants it with pm grant. Emulators and lab phones only; never
+    shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.datapavan.identityprobe">
+
+    <!-- READ_PHONE_STATE -->
+
+    <application android:label="Datapavan identity probe" android:hasCode="true">
+        <activity android:name="org.visadahyu.datapavan.identityprobe.ProbeActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
