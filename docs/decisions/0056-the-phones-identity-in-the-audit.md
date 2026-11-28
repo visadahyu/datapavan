@@ -148,6 +148,20 @@
   reads it. It names no actor and no country, and stays as the maintainer approved it. ADR 0047's profile is not
   built in Basic yet; when it is, whether the profile leaves that sentence to the identity page alone is a decision
   of its own (the review's n7).
+- **The emulator's check** (`scripts/verify-identity.sh`, in the audit shard). Beside the lab record's grammar, it
+  reads the app's whole log for the run, every line of each of its processes under any tag, since the framework's
+  code runs in the app's process: none may hold what Android 17's keystore echoes in its exception's message (its
+  parameters' names, `CANNOT_ATTEST_IDS`, "Unable to attest", an ID the system sent as Android 14 and later sends
+  it, `ro.product.<id>_for_attestation`, else the vendor partition's, as text or as the keystore's decimal bytes, or
+  the package as those bytes). CI's emulator is Android 15 (API 35), whose message holds only the cause chain, so
+  the echo itself is met only on Android 17, and that run is local (`--avd dp-api37-16k`; passed on 2026-11-28,
+  89 s, beside the API 35 row).
+- **What Android itself logs, a limit.** Where the second key fails, Android's keystore daemon (keystore2) writes
+  to the system log, in its own process, beyond the app's reach: on the Android 15 emulator one line with KeyMint's
+  code (`CANNOT_ATTEST_IDS`); on Android 17 two lines with the key's parameters, the five IDs the system sent and
+  the package among them (measured on both emulators, 2026-11-28). Other apps cannot read that log; adb, a bug
+  report or root can. It names the model, never the phone: no IMEI or serial is sent. On a phone that may be
+  searched (ADR 0047) it shows that Datapavan asked, as the activity manager's own lines show that it ran.
 - **Time.** The second key took 71 ms on the A56, and 55 to 1,385 ms to fail on the emulators, behind the app list.
 - **Sizes.** The network part's library does not change: Advanced's release `libdatapavan_network.so` is byte for
   byte main's on all three ABIs (built with Gradle, `:app:assembleRelease`, from main at `6973b135` and from this

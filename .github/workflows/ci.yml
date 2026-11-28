@@ -384,7 +384,9 @@ jobs:
   #   Android hands them to the launcher, the data pack import, and Android's own labels read from the phone in eight
   #   languages against AOSP's text, with the screens that quote them, a skip failing (ADR 0054), and the phone's
   #   identity against the identity lab's probe: no card of another build, developer options, the identity page, and
-  #   the lab record of the second key holding only its numeric code (ADR 0056) (scripts/smoke.sh,
+  #   the lab record of the second key holding only its numeric code, with the app's whole log holding nothing of the
+  #   keystore's message (ADR 0056; this job's image is API 35, whose message holds no echo of the IDs sent: the
+  #   Android 17 run, where it does, is local, as the script's header says) (scripts/smoke.sh,
   #   scripts/verify-audit.sh, scripts/verify-plan.sh, scripts/verify-shortcuts.sh, scripts/verify-datapack.sh,
   #   scripts/verify-labels.sh, scripts/verify-identity.sh);
   # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);

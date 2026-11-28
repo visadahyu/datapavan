@@ -13,9 +13,21 @@
 #    key fails with the keystore's code 8 (ERROR_ID_ATTESTATION_FAILURE), as the lab saw.
 # 5. Where the keystore gives its numeric codes (Android 13 and later), the debug build's lab record (ADR 0040, its
 #    switch on) runs the app's own second key on the unconfirmed check, for the record alone (the audit's M5): its
-#    line says NotConfirmed with code 8 and that NotRun was kept, and no line of the app's log holds anything but the
-#    record's own grammar, nor the package's name or the IDs the system sent, which Android 17's keystore echoes in its
-#    message.
+#    line says NotConfirmed with code 8 and that NotRun was kept, and the record holds nothing but its own grammar.
+#    Then the app's whole log for the run, every line of each of its processes under any tag (the framework's code
+#    runs in the app's process), holds none of what Android 17's keystore echoes in its exception's message: the
+#    names of its parameters (KeyParameter, ATTESTATION_ID_..., ATTESTATION_CHALLENGE, ATTESTATION_APPLICATION_ID),
+#    CANNOT_ATTEST_IDS, "Unable to attest", an ID the system sent, as text or as the keystore's decimal bytes, or the
+#    package's name as those bytes (as text, Android's loader and AndroidX's profile installer name it in the app's
+#    own lines, with its APK's path: no sign of the echo, which carries it inside the attestation application ID's
+#    bytes). The IDs sent are read as Android 14 and later sends them: ro.product.<id>_for_attestation, else
+#    ro.product.vendor.<id>, else ro.product.<id> (the product's property is "name"). What Android's own processes
+#    log of it (keystore2, the system) is printed as a note, not judged: it is out of the app's reach (ADR 0056).
+#
+# CI's emulator runs Android 15 (API 35), whose keystore message carries only the cause chain, so the echo itself is
+# met only where this runs on Android 17, locally:
+#
+#   scripts/emulator-shards.sh --alone --avd dp-api37-16k audit:smoke.sh,verify-identity.sh
 #
 # Only for emulators: it changes a device setting. Run scripts/smoke.sh first, which installs the debug APK.
 #
@@ -90,6 +102,21 @@ expect_absent() {
     fi
     echo "ok: no \"$1\""
 }
+
+# The ID $1 (brand, device, name, manufacturer, model) as the system sends it for attestation: from Android 14,
+# ro.product.$1_for_attestation, else ro.product.vendor.$1; else, and before Android 14, ro.product.$1.
+sent_id() {
+    local value=""
+    if [ "$sdk" -ge 34 ]; then
+        value=$(adb shell getprop "ro.product.$1_for_attestation" | tr -d '\r')
+        [ -n "$value" ] || value=$(adb shell getprop "ro.product.vendor.$1" | tr -d '\r')
+    fi
+    [ -n "$value" ] || value=$(adb shell getprop "ro.product.$1" | tr -d '\r')
+    printf '%s' "$value"
+}
+
+# $1 as the keystore's message writes a byte string: its bytes in decimal, joined by ", " (Blob([115, 100, 107])).
+as_blob() { printf '%s' "$1" | od -An -tu1 -v | tr -s ' \n' ' ' | sed 's/^ //; s/ $//; s/ /, /g'; }
 
 phone_page() {
     start_audit || fail "the audit overview did not appear"
@@ -185,7 +212,8 @@ adb shell input keyevent KEYCODE_BACK
 if [ "$sdk" -ge 33 ]; then
     LAB_ON=1
     adb shell run-as "$DATAPAVAN" touch files/attestation-lab
-    adb logcat -c
+    # Every buffer, so that the processes the activity manager starts from here on are this run's alone.
+    adb logcat -b main,system,crash,events -c
     start_audit || fail "the audit overview did not appear with the lab record on"
     within 60 lab_done || fail "the lab record did not end in 60 s"
     record=$(adb logcat -d -s "$LAB_TAG:I" | sed -n "s/.*$LAB_TAG: //p" | tr -d '\r')
@@ -195,12 +223,47 @@ if [ "$sdk" -ge 33 ]; then
     echo "ok: $ids"
     strays=$(grep -v -E '^(check verdict=[A-Za-z_:() ]+ chain=[^ ]+ level=[^ ]+ certificates=[0-9]+|certificate [0-9]+/[0-9]+ part [0-9]+/[0-9]+ [A-Za-z0-9+/=]+|ids outcome=[A-Za-z]+ codes=[-0-9,]+ kept=[A-Za-z]+|end)$' <<<"$record" || true)
     [ -z "$strays" ] || fail "the lab record holds lines beside its grammar: $(head -3 <<<"$strays")"
-    for sent in "$DATAPAVAN" "$(adb shell getprop ro.product.model | tr -d '\r')" "$(adb shell getprop ro.product.device | tr -d '\r')" \
-        "Unable to attest" "CANNOT_ATTEST_IDS"; do
-        [ -n "$sent" ] || continue
-        ! grep -q -F -e "$sent" <<<"$record" || fail "the lab record holds \"$sent\""
+    # The app's processes in this run: those alive now, and those the activity manager started since the log was
+    # cleared (the parsers' isolated process ends after its work).
+    pids=$( {
+        adb shell ps -A -o PID,NAME | tr -d '\r' | awk -v p="$DATAPAVAN" '$2 == p || index($2, p ":") == 1 { print $1 }'
+        adb logcat -d -b main,system,events | tr -d '\r' |
+            sed -n -E "s/.*Start proc ([0-9]+):$DATAPAVAN([:\/].*)?$/\1/p; s/.*am_proc_start: \[[0-9]+,([0-9]+),[0-9]+,$DATAPAVAN(:[^,]*)?,.*/\1/p"
+    } | sort -u)
+    [ -n "$pids" ] || fail "no process of the app found for the run"
+    whole=$(adb logcat -d -b main,system,crash -v threadtime | tr -d '\r')
+    app_log=$(awk -v pids=" $(tr '\n' ' ' <<<"$pids")" 'index(pids, " " $3 " ") > 0' <<<"$whole")
+    echo "ok: the app's whole log for the run: $(wc -l <<<"$app_log") lines of processes $(tr '\n' ' ' <<<"$pids")"
+    markers=(KeyParameter ATTESTATION_ID_ ATTESTATION_CHALLENGE ATTESTATION_APPLICATION_ID CANNOT_ATTEST_IDS "Unable to attest")
+    for marker in "${markers[@]}"; do
+        ! grep -q -F -e "$marker" <<<"$app_log" || fail "the app's log holds \"$marker\": $(grep -F -e "$marker" <<<"$app_log" | head -1 | cut -c1-200)"
     done
-    echo "ok: the record holds no package name, no ID the system sent and no keystore message"
+    for id in brand device name manufacturer model; do
+        value=$(sent_id "$id")
+        [ -n "$value" ] || continue
+        for form in "$value" "$(as_blob "$value")"; do
+            ! grep -q -F -e "$form" <<<"$app_log" || fail "the app's log holds the $id sent, \"$form\": $(grep -F -e "$form" <<<"$app_log" | head -1 | cut -c1-200)"
+        done
+    done
+    form=$(as_blob "$DATAPAVAN")
+    ! grep -q -F -e "$form" <<<"$app_log" || fail "the app's log holds its package as the keystore's bytes: $(grep -F -e "$form" <<<"$app_log" | head -1 | cut -c1-200)"
+    echo "ok: the record and the app's whole log hold no package name, no ID the system sent and no keystore message"
+    # What Android's own processes logged of the second key, as a note: out of the app's reach (ADR 0056).
+    android=$(awk -v pids=" $(tr '\n' ' ' <<<"$pids")" 'index(pids, " " $3 " ") == 0' <<<"$whole" |
+        grep -F -e KeyParameter -e ATTESTATION_ -e CANNOT_ATTEST_IDS || true)
+    if [ -n "$android" ]; then
+        holds=""
+        ! grep -q -F CANNOT_ATTEST_IDS <<<"$android" || holds+=", the code CANNOT_ATTEST_IDS"
+        ! grep -q -F -e KeyParameter -e ATTESTATION_ID_ <<<"$android" || holds+=", the parameters' names"
+        for id in brand device name manufacturer model; do
+            value=$(sent_id "$id")
+            [ -z "$value" ] || ! grep -q -F -e "$value" -e "$(as_blob "$value")" <<<"$android" || holds+=", the $id sent"
+        done
+        ! grep -q -F -e "$(as_blob "$DATAPAVAN")" -e "$DATAPAVAN" <<<"$android" || holds+=", the package"
+        echo "note: Android's own log holds, in $(wc -l <<<"$android") lines under $(awk '{ tag = $6; sub(/:$/, "", tag); print tag }' <<<"$android" | sort -u | tr '\n' ' ' | sed 's/ $//'): ${holds#, }"
+    else
+        echo "note: Android's own log holds nothing of the second key"
+    fi
     adb shell run-as "$DATAPAVAN" rm -f files/attestation-lab
     LAB_ON=""
 fi
