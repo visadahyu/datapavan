@@ -1,7 +1,8 @@
 # Shared helpers for the adb-driven checks and the Google Play readers. Sourced, not executed.
 # They read the screen through uiautomator, so they need no test framework in the app.
 
-DUMP=/sdcard/datapavan-ui.xml
+# The real-apps lab (scripts/real-apps/device.py) names /data/local/tmp, which no app can read, in DATAPAVAN_UI_DUMP.
+DUMP=${DATAPAVAN_UI_DUMP:-/sdcard/datapavan-ui.xml}
 
 # True on an emulator, which holds nothing of anyone's.
 is_emulator() {
@@ -262,8 +263,13 @@ dump_screen() {
         case $owner in
             "" | org.visadahyu.datapavan*) return 0 ;;
         esac
-        button=wait
-        is_emulator && button=close
+        # On a phone the tap waits for the call check (the real-apps lab's review, R3): an emulator holds no call.
+        if is_emulator; then
+            button=close
+        else
+            button=wait
+            call_idle || return 1
+        fi
         echo "Answering $button to Android's dialog for $owner" >&2
         tap_dumped_id "android:id/aerr_$button" || return 0
         sleep 1
@@ -616,48 +622,78 @@ wait_for_tracker_scan() {
     return 1
 }
 
-# The call check of the real-apps lab (scripts/real-apps, audit C1 of its tooling plan): true only when the phone is
-# known to be out of any call. It fails closed: Android's telephony registry ($1, the text of `dumpsys
-# telephony.registry`) must hold at least one mCallState= line and every one must be 0 (idle; 1 rings, 2 is off the
-# hook), and the audio service ($2, the text of `dumpsys audio`) must print its mode and every mode it prints must be
-# NORMAL. No line, a value that does not parse, or any other mode (RINGTONE, IN_CALL, IN_COMMUNICATION, ...) fails, so
-# that a dump Android words differently stops input rather than letting it through. The audio service prints
-# "- mode (internal) = NORMAL" and "- mode (external) = ..." on Android 11, "- actual mode = ..." and "- requested
-# mode = ..." from Android 12; an older "mMode=MODE_NORMAL" line is read too.
+# The call check of the real-apps lab (scripts/real-apps, audit C1 of its tooling plan, the review's R1): true only
+# when the phone is known to be out of any call, on the text of `dumpsys telephony.registry` ($1), `dumpsys audio` ($2)
+# and `dumpsys media.audio_policy` ($3), whole or only the lines call_idle keeps. All must hold:
+# - the telephony registry prints at least one mCallState= line and every one is 0 (1 rings, 2 is off the hook);
+# - the audio policy prints at least one "Phone state:" line and every one is AUDIO_MODE_NORMAL;
+# - the audio service prints an "Audio mode:" section (Android 12 on) or an "mModeOwnerPid:" line (the Galaxy A40's
+#   Android 11 prints no section), and in the section every "- Actual mode =" line (at least one) and every
+#   "- Requested mode =" line is MODE_NORMAL, and every mModeOwnerPid is 0.
+# The "Ringer mode:" section's "- mode (internal|external)" lines are the ringer, never the audio mode, and are not
+# read. Anything missing, unparsable or different fails closed, so that a VoIP call (MODE_IN_COMMUNICATION, a mode
+# owner) with mCallState 0 is a call. scripts/real-apps/device.py's call_reading is the same rule; the lab's tests hold
+# the two to it on real dumps of the A40 and an emulator (scripts/real-apps/testdata) and on variants of them.
 call_idle_reading() {
-    local states modes value
+    local states value line lower section=no inside=no actual=no owners=no phone=no
     states=$(grep -oE 'mCallState=[^[:space:],]*' <<<"$1" | cut -d= -f2) || states=""
     [ -n "$states" ] || return 1
     while IFS= read -r value; do
         [ "$value" = 0 ] || return 1
     done <<<"$states"
-    modes=$(sed -nE \
-        -e 's/^[[:space:]]*-[[:space:]]*(actual mode|requested mode|mode \((internal|external)\))[[:space:]]*=[[:space:]]*([A-Za-z_]*).*$/\3/p' \
-        -e 's/^[[:space:]]*mMode=([A-Za-z_]*).*$/\1/p' <<<"$2") || modes=""
-    [ -n "$modes" ] || return 1
-    while IFS= read -r value; do
-        case $value in
-            NORMAL | MODE_NORMAL) ;;
-            *) return 1 ;;
-        esac
-    done <<<"$modes"
+    while IFS= read -r line; do
+        [[ $line =~ Phone\ state:[[:blank:]]*([^[:space:]]*) ]] || continue
+        phone=yes
+        [ "${BASH_REMATCH[1]}" = AUDIO_MODE_NORMAL ] || return 1
+    done <<<"$3"
+    [ $phone = yes ] || return 1
+    while IFS= read -r line; do
+        line=${line%$'\r'}
+        line=${line#"${line%%[![:space:]]*}"}
+        line=${line%"${line##*[![:space:]]}"}
+        lower=${line,,}
+        if [ "$lower" = "audio mode:" ]; then
+            section=yes
+            inside=yes
+            continue
+        fi
+        if [ $inside = yes ]; then
+            if [[ $lower =~ ^-\ (requested|actual)\ mode\ =\ ([^[:space:]]*)$ ]]; then
+                [ "${BASH_REMATCH[1]}" = actual ] && actual=yes
+                case ${BASH_REMATCH[2]^^} in
+                    MODE_NORMAL | NORMAL) ;;
+                    *) return 1 ;;
+                esac
+                continue
+            fi
+            [[ $line == "- "* ]] || inside=no
+        fi
+        if [[ $line =~ ^mModeOwnerPid:[[:blank:]]*([^[:space:]]*)$ ]]; then
+            owners=yes
+            [ "${BASH_REMATCH[1]}" = 0 ] || return 1
+        fi
+    done <<<"$2"
+    [ $section = yes ] || [ $owners = yes ] || return 1
+    [ $section = no ] || [ $actual = yes ] || return 1
 }
 
-# True when the phone is out of any call (call_idle_reading), read afresh; the lab calls it within one second before
+# True when the phone is out of any call (call_idle_reading), read afresh in one adb call; the lab calls it right before
 # every input it sends: each key event, am start, pm clear and tap (audit C1). The audio service is read first and the
-# telephony registry last, nearest the input, and only their lines that matter cross the cable. Says why on stderr when
-# it fails; a reading that takes more than a second fails too, since it would no longer be a reading of the moment.
+# telephony registry last, nearest the input, and only the lines the rule reads cross the cable (the command is
+# scripts/real-apps/device.py's CALL_COMMAND). Says why on stderr when it fails; a reading that takes more than two
+# seconds fails too, since it would no longer be a reading of the moment (device.py's READ_BOUND_MS).
 call_idle() {
-    local began=${EPOCHREALTIME//[.,]/} audio telephony took
-    audio=$(adb shell "dumpsys audio | grep -E 'mode|mMode'" </dev/null 2>/dev/null | tr -d '\r') || audio=""
-    telephony=$(adb shell "dumpsys telephony.registry | grep mCallState" </dev/null 2>/dev/null | tr -d '\r') || telephony=""
-    if ! call_idle_reading "$telephony" "$audio"; then
+    local began=${EPOCHREALTIME//[.,]/} reading took
+    reading=$(adb shell "echo @audio; dumpsys audio | grep -iE '^[[:space:]]*audio mode:|^[[:space:]]*- (requested|actual) mode =|mModeOwnerPid:'; echo @policy; dumpsys media.audio_policy | grep 'Phone state:'; echo @telephony; dumpsys telephony.registry | grep mCallState" </dev/null 2>/dev/null | tr -d '\r') || true
+    took=$(((${EPOCHREALTIME//[.,]/} - began) / 1000))
+    if ! call_idle_reading "$(sed -n '/^@telephony$/,$ { /^@/!p; }' <<<"$reading")" \
+        "$(sed -n '/^@audio$/,/^@policy$/ { /^@/!p; }' <<<"$reading")" \
+        "$(sed -n '/^@policy$/,/^@telephony$/ { /^@/!p; }' <<<"$reading")"; then
         echo "call_idle: the phone is in a call, or its call state could not be read: no input is sent" >&2
         return 1
     fi
-    took=$(((${EPOCHREALTIME//[.,]/} - began) / 1000))
-    if [ "$took" -gt 1000 ]; then
-        echo "call_idle: reading the call state took $took ms, more than a second: no input is sent" >&2
+    if [ "$took" -gt 2000 ]; then
+        echo "call_idle: reading the call state took $took ms, more than two seconds: no input is sent" >&2
         return 1
     fi
 }
