@@ -1,7 +1,8 @@
 # Privacy policy
 
 - **Effective:** 2026-11-07
-- **Updated:** 2026-11-28, with Datapavan Advanced's lines for 0.2.0, which is not yet released
+- **Updated:** 2026-11-28, with Datapavan Advanced's lines for 0.2.0, which is not yet released, and what the
+  audit reads about the phone's identity (ADR 0056)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -28,6 +29,14 @@
 
 All of it stays in app-private storage and is never backed up or sent. Anyone who can open Datapavan on
 your unlocked phone can see it, as they can see the rest of the app.
+
+**What the audit reads about the phone, and keeps nowhere.** Each audit asks the phone's secure hardware for a
+signed statement of the bootloader's state and the security patch and, from Android 12 on phones that offer it, of
+the maker and model the phone was set up with at the factory. It compares these with what the system states, and
+the system part's build with the vendor part's, and reads whether developer options and debugging are on.
+Datapavan never asks Android for the phone's IMEI or serial number, which Android keeps from it. The hardware's
+statement can carry a number of the secure hardware itself; Datapavan checks it and keeps none of it. None of this
+is kept or sent: each audit reads it again.
 
 **Datapavan Advanced, from 0.2.0, also keeps:**
 

@@ -236,7 +236,8 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <details class="lng"><summary aria-label="Language: English">English</summary><ul><li><a href="../privacy/" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="../fr/privacy/" hreflang="fr" lang="fr">Français</a></li><li><a href="../de/privacy/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../es/privacy/" hreflang="es" lang="es">Español</a></li><li><a href="../ru/privacy/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../zh/privacy/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../ar/privacy/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../fa/privacy/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
 <main id="main"><section><div class="w prose"><h1>Privacy policy</h1><ul>
 <li><strong>Effective:</strong> 2026-11-07</li>
-<li><strong>Updated:</strong> 2026-11-28, with Datapavan Advanced&rsquo;s lines for 0.2.0, which is not yet released</li>
+<li><strong>Updated:</strong> 2026-11-28, with Datapavan Advanced&rsquo;s lines for 0.2.0, which is not yet released, and what the
+audit reads about the phone&rsquo;s identity (ADR 0056)</li>
 <li><strong>Responsible:</strong> the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established</li>
 </ul>
 <p><strong>Datapavan collects no data about you.</strong></p>
@@ -262,6 +263,13 @@ imported.</li>
 </ul>
 <p>All of it stays in app-private storage and is never backed up or sent. Anyone who can open Datapavan on
 your unlocked phone can see it, as they can see the rest of the app.</p>
+<p><strong>What the audit reads about the phone, and keeps nowhere.</strong> Each audit asks the phone&rsquo;s secure hardware for a
+signed statement of the bootloader&rsquo;s state and the security patch and, from Android 12 on phones that offer it, of
+the maker and model the phone was set up with at the factory. It compares these with what the system states, and
+the system part&rsquo;s build with the vendor part&rsquo;s, and reads whether developer options and debugging are on.
+Datapavan never asks Android for the phone&rsquo;s IMEI or serial number, which Android keeps from it. The hardware&rsquo;s
+statement can carry a number of the secure hardware itself; Datapavan checks it and keeps none of it. None of this
+is kept or sent: each audit reads it again.</p>
 <p><strong>Datapavan Advanced, from 0.2.0, also keeps:</strong></p>
 <ul>
 <li><strong>A connection log, only if you choose to keep one.</strong> You choose none, 1, 7 or 30 days; until you choose, it

@@ -68,6 +68,7 @@ point 5).
 | [0053](0053-tracker-blocking.md) | Tracker blocking: hosts graded by what they do, the same in every app, refused before a byte leaves, undone in one tap | Proposed |
 | [0054](0054-android-labels-read-from-the-phone.md) | Android's own labels, read from the phone | Accepted |
 | [0055](0055-an-odoh-relay-of-the-projects-own.md) | An Oblivious DoH relay of the project's own, and a bounded exception to ADR 0016 | Proposed |
+| [0056](0056-the-phones-identity-in-the-audit.md) | The phone's identity in the audit | Proposed |
 
 ## Template
 

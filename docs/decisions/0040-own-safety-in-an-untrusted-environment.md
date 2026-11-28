@@ -398,6 +398,8 @@ vendor patch level. A Pixel 3 in the corpus, patched in August 2019, still state
 
 Still open from decisions 5 and 7: the dataset of the boot keys that systems such as GrapheneOS publish
 (decision 7), which would name the system and make the self-signed fact informational; a comparison of
-`osVersion` and the patch levels with what the system reports; the check from a second phone (decision 6); and
+`osVersion` and the vendor and boot patch levels with what the system reports (the OS patch level's is closed by
+[ADR 0056](0056-the-phones-identity-in-the-audit.md), where the hardware says the boot is open); the check from a
+second phone (decision 6); and
 a run on real phones of each vendor, since the corpus holds only Pixels and one Sony, and the Galaxy A40 is the
 only phone this build has run on.
