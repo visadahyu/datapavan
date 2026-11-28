@@ -140,7 +140,8 @@ below, then `blocking-done N`, then the dump's `blocking …`, `blocking-allowed
   the header zeroed, `flows.tsv` (epoch, flow, package, protocol, port, registrable domain or `-`, the `/24` or
   `/48` prefix and the ASN of every flow, named or not (audit-PREREG-2b P-4), via, blocked, start and end relative to
   the trace's start, a TCP flow's end being 30 s after its relay ended, when the engine writes its last segment
-  after the close linger; the package is `shared:UID` for a UID several packages share, which is not a subject and has no
+  after the close linger; a flow the engine names by DNS alone (UDP without QUIC) carries the app's latest lookup of
+  its address when it opened, so two names on one address can share a name; the package is `shared:UID` for a UID several packages share, which is not a subject and has no
   rows in `features.tsv`), `screen.tsv`, `features.tsv` (the session's own apps only, streamed; a window where the app
   had nothing has no row), and, so that the windows can be rebuilt, empty ones included (the review's R10):
   - `drains.tsv`, a header line and one line per drain asked for, in order: `t_ms` (relative ms, `-` if unknown),

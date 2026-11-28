@@ -110,13 +110,40 @@ def check(args):
     down = [e for e in on("bursts") if e.down]
     counts = {g: len(features.bursts(down, g)) for g in features.GAPS_MS}
     big = {g: sum(1 for b in features.bursts(down, g) if b.bytes >= 4096) for g in (20, 50)}
-    if big != {20: 9, 50: 6}:
-        fail(f"the schedule's bursts of at least 4 KiB under g = 20, 50 ms: {big[20]}, {big[50]} (want 9, 6)")
+    # The emulator's user-mode network delivers the lab's sends late or together by up to about 16 ms (measured on
+    # 2026-11-28: gaps of 3 and 10 ms seen as 0 to 26 ms, gaps of 30 ms as 23 to 37 ms), so only the 500 ms between
+    # groups splits the same way every run (g = 50 ms); the counts under g = 5 and 20 ms get one burst either way of
+    # the schedule's, and the timing itself is checked against the sends below.
+    if big[50] != 6 or not 8 <= big[20] <= 10:
+        fail(f"the schedule's bursts of at least 4 KiB under g = 20, 50 ms: {big[20]}, {big[50]} (want 8 to 10, 6)")
     if any(b.bytes < 1024 for g in features.GAPS_MS for b in features.bursts(down, g)):
         fail("a burst of the schedule is under 1 KiB: every send is 1 KiB at least")
-    if counts[50] != 6 or counts[20] != 14 or not 22 <= counts[5] <= 30:
+    if counts[50] != 6 or not 13 <= counts[20] <= 15 or not 18 <= counts[5] <= 30:
         fail(f"the schedule's bursts under g = 5, 20, 50 ms: {counts[5]}, {counts[20]}, {counts[50]} "
-             "(want 22 to 30, 14, 6)")
+             "(want 18 to 30, 13 to 15, 6)")
+    # Each send's first byte as the trace saw it, against the time the lab sent it: the 30 ms gaps.
+    sizes = [(size, ms) for kind, name, size, ms in lab_events if kind == "send" and name == "bursts"]
+    arrivals, offset, ordered = [], 0, sorted(down, key=lambda e: e.t)
+    for size, _ in sizes:
+        seen = 0
+        for e in ordered:
+            if seen + e.bytes > offset:
+                arrivals.append(e.t)
+                break
+            seen += e.bytes
+        offset += size
+    if len(arrivals) != len(sizes):
+        fail(f"the trace holds the first bytes of {len(arrivals)} of the schedule's {len(sizes)} sends")
+    else:
+        diffs = [(arrivals[j] - arrivals[j - 1]) - (sizes[j][1] - sizes[j - 1][1])
+                 for j in range(1, len(sizes)) if j % 5 and 25 <= sizes[j][1] - sizes[j - 1][1] <= 40]
+        worst = max((abs(d) for d in diffs), default=None)
+        middle = sorted(abs(d) for d in diffs)[len(diffs) // 2] if diffs else None
+        if len(diffs) < 6 or worst > 16 or middle > 5:
+            fail(f"the 30 ms gaps in the trace against the sends: {diffs} ms (want 6 or more, each within 16 ms, "
+                 "half within 5)")
+        else:
+            print(f"ok: the 30 ms gaps in the trace against the sends, in ms: {diffs}")
     print(f"ok: the schedule's bursts under g = 5, 20, 50 ms: {counts[5]}, {counts[20]}, {counts[50]}; "
           f"of at least 4 KiB under g = 20, 50 ms: {big[20]}, {big[50]}")
     # 4. The relay pair.
@@ -125,8 +152,12 @@ def check(args):
     pairs = features.match(kept, flows, "end")
     lags = [b.start - a.end for a, b in pairs]
     arriving = [b for b in kept if b.down]
-    if len(pairs) < 25 or abs(statistics.median(lags) - 20) > 5:
-        fail(f"the relay pair: {len(pairs)} of {len(arriving)} arriving bursts coupled, lags {sorted(lags)[:10]}")
+    # The fixture forwards each message 20 ms after it has all of it, never sooner, so a lag under 18 ms would be the
+    # trace's error; above 20 ms come Android's sleep and the way from the app to the engine (a median of 26 ms on
+    # the emulator on 2026-11-28, the most 46 ms).
+    if len(pairs) < 25 or min(lags, default=0) < 18 or statistics.median(lags) > 30:
+        fail(f"the relay pair: {len(pairs)} of {len(arriving)} arriving bursts coupled, lags {sorted(lags)} "
+             "(want 25 or more, none under 18 ms, the median 30 ms at most)")
     print(f"ok: the relay pair coupled {len(pairs)} of {len(arriving)} times, the median lag {statistics.median(lags)} ms")
     # 5. The ticker's chance rate.
     ticks = on("tick-down") + on("tick-up")

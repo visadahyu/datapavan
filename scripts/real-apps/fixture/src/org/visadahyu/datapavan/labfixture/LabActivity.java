@@ -125,13 +125,14 @@ public class LabActivity extends Activity {
     private String ticker() throws Exception {
         final int seconds = Integer.parseInt(extra("seconds"));
         final InetSocketAddress down = at("in", "inport");
-        final InetSocketAddress up = at("out", "outport");
         final int[] received = {0};
         try (DatagramSocket in = new DatagramSocket(); DatagramSocket out = new DatagramSocket()) {
             in.connect(down);
-            out.connect(up);
             byte[] ask = ("ticker " + seconds).getBytes(StandardCharsets.US_ASCII);
             in.send(new DatagramPacket(ask, ask.length));
+            // The second name is looked up only once the first flow is open: both names answer the lab's one address,
+            // and the network part names a datagram flow by the app's latest lookup of its address when it opens.
+            out.connect(at("out", "outport"));
             Thread reader = new Thread(() -> {
                 byte[] buffer = new byte[2048];
                 try {

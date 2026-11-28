@@ -19,7 +19,7 @@
 # It runs on an emulator named by ANDROID_SERIAL (emulator-N) only, as the shards do (scripts/emulator-shard.sh's guard),
 # never on a phone. It is a local step beside the blocking shard, not CI's.
 #
-#   scripts/verify-lab.sh [path/to/the-lab-APK]
+#   scripts/verify-lab.sh [path/to/the-lab-APK]       (VERIFY_LAB_KEEP=DIR keeps the run's files there)
 # The lab APK is Advanced's debug variant built with -Pdatapavan.edition=advanced -Pdatapavan.rustRelease=true
 # -Pdatapavan.labTrace=true.
 set -euo pipefail
@@ -54,6 +54,8 @@ cleanup() {
     for app in "$LABFIX" "$BLOCKFIX" "$AUDITFIX"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
     if [ -n "$BURSTLAB" ]; then kill "$BURSTLAB" 2>/dev/null || true; fi
     if [ -n "$BLOCKLAB" ]; then kill "$BLOCKLAB" 2>/dev/null || true; fi
+    # VERIFY_LAB_KEEP=DIR keeps the run's traces, export and lab logs there, for a failure's analysis.
+    if [ -n "${VERIFY_LAB_KEEP:-}" ]; then mkdir -p "$VERIFY_LAB_KEEP" && cp -r "$WORK"/. "$VERIFY_LAB_KEEP"/ || true; fi
     rm -rf "$WORK"
 }
 check_evidence_on cleanup
