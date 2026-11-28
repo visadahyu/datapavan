@@ -1,6 +1,7 @@
 # The real-apps lab's formats (fixed before the build)
 
-2026-11-28, by the coordinator, from `T-PLAN.md` and `audit-T-plan.md` (K-4). Builder A (the engine, the JNI crate,
+2026-11-28, by the coordinator, from `T-PLAN.md` and `audit-T-plan.md` (K-4); `flows.tsv` changed the same day by
+`audit-PREREG-2b.md` P-4. Builder A (the engine, the JNI crate,
 the network part's debug commands) produces these; builder B (`scripts/real-apps/`) reads them. Nothing here is
 in a release build. A change goes through the coordinator. Builder B copies this file to
 `scripts/real-apps/FORMAT.md` in the datapavan repository.
@@ -99,8 +100,9 @@ the existing `blocking …`, `blocking-allowed …` and `blocking-allowed-entry 
   `marks.tsv`, `power-start.txt`, `power-end.txt`, `batterystats.txt`, `logcat-fa.txt`, APKs and scans. SESSION is
   `DATE-TYPE-ARM-PACKAGE-N`.
 - **Kept** (`DIR/keep/SESSION/`, until the maintainer accepts 2b's thresholds): the traces with both start fields of
-  the header zeroed, `flows.tsv` (epoch, flow, package, protocol, port, registrable domain or `/24`|`/48` and ASN,
-  via, blocked, start and end relative to the trace's start), `screen.tsv`, `features.tsv`.
+  the header zeroed, `flows.tsv` (epoch, flow, package, protocol, port, registrable domain or `-`, the `/24` or
+  `/48` prefix and the ASN of every flow, named or not (audit-PREREG-2b P-4), via, blocked, start and end relative to
+  the trace's start), `screen.tsv`, `features.tsv`. Held-out apps' features (PREREG-2b 7a) are written here only.
 - **The private record** (`--record DIR`, default `research/2026-11-a40-real-apps/record/`): one JSON per session,
   named `PACKAGE/VERSIONCODE/DATE-TYPE-ARM-N.json`, with no account name, no content and no time finer than the date
   and type.

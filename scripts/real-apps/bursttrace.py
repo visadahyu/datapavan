@@ -105,6 +105,17 @@ def zero_starts(data):
     return data[:8] + bytes(16) + data[24:]
 
 
+def main(argv):
+    """`bursttrace.py header FILE` prints the header's wall_start, boot_start, events, dropped and flags, for the
+    emulator check's shell."""
+    if len(argv) != 3 or argv[1] != "header":
+        raise SystemExit("usage: bursttrace.py header FILE")
+    with open(argv[2], "rb") as f:
+        h = header(f.read())
+    print(h["wall_start"], h["boot_start"], h["events"], h["dropped"], h["flags"])
+    return 0
+
+
 def encode(events, wall_start=0, boot_start=0, dropped=0, still_on=False):
     """A trace file of the given events, each (t, flow, uid, down, held, bytes) or ('epoch', t, n): for the tests and
     for the emulator check's own fixtures."""
@@ -119,3 +130,8 @@ def encode(events, wall_start=0, boot_start=0, dropped=0, still_on=False):
             body += RECORD.pack(t, flow, NO_UID if uid is None else uid, word)
         count += 1
     return HEADER.pack(MAGIC, VERSION, STILL_ON if still_on else 0, wall_start, boot_start, dropped, count) + body
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(main(sys.argv))

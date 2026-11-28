@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The real-apps lab's traffic fixture (scripts/verify-lab.sh): an app of this project's own that makes traffic of a
+    known shape against the burst lab on this computer (scripts/real-apps/burstlab.py, reached as 10.0.2.2), so that
+    the burst trace's timing, the coupling and the session runner can be checked on an emulator: bursts on a known
+    schedule, a relay-shaped pair, and a 20 ms two-way ticker. Its names are under home.arpa. Emulators only; never
+    shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.datapavan.labfixture">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:label="Datapavan lab fixture" android:hasCode="true" android:usesCleartextTraffic="true">
+        <activity android:name="org.visadahyu.datapavan.labfixture.LabActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

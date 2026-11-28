@@ -109,7 +109,8 @@ def checked_raw(path):
         probe = os.path.dirname(probe)
     top = subprocess.run(["git", "-C", probe, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     if top.returncode == 0:
-        ignored = subprocess.run(["git", "-C", top.stdout.strip(), "check-ignore", "-q", path])
+        # A file inside it, so that a pattern for folders (raw/) matches before the folder exists.
+        ignored = subprocess.run(["git", "-C", top.stdout.strip(), "check-ignore", "-q", os.path.join(path, "session")])
         if ignored.returncode != 0:
             raise device.Refused(f"the raw folder {path} is inside a repository that does not ignore it")
     os.makedirs(path, exist_ok=True)
@@ -619,6 +620,8 @@ def session(args):
         phone.dump("lab-trace", "stop")
         if run.boot_start is not None:
             run.export(0, run.rel(phone.uptime_ms()))
+            # PREREG-2b section 8 at the last drain too.
+            run.tripwire(run.drains[-1]["t"] if run.drains else run.rel(phone.uptime_ms()))
     meta["end_rel"] = run.rel(phone.uptime_ms()) if run.boot_start is not None else None
     with open(os.path.join(folder, "batterystats.txt"), "w", encoding="utf-8") as f:
         f.write(phone.shell("dumpsys batterystats"))
@@ -672,6 +675,8 @@ def current_session(raw):
 def hosts_of(segments, uid, suffixes):
     """Per host the app reached (its name, else its /24 or /48): flows, segments, bytes, blocked, ECH and own DNS."""
     out = {}
+    if uid is None:
+        return []
     for s in segments:
         if s.get("kind") != "segment" or s.get("uid") != uid:
             continue
