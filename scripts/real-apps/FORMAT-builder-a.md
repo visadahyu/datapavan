@@ -21,16 +21,28 @@ rules the app side adds to the format. The code is `core/net/src/engine/labtrace
   overwritten, after a restart of the app either.
 
 ## The trace (section 1), as built
-- A count merges into the newest event when it comes less than 1,000 µs after the event's first count (999 µs merges,
-  1,000 µs does not), with the same flow, UID, direction and held bit. A drain ends the newest event: nothing merges
-  across a drain.
+- A count merges into the newest event when it comes less than 1,000 µs after the event's first count, and not before
+  it (999 µs merges, 1,000 µs does not), with the same flow, UID, direction and held bit. A drain ends the newest
+  event: nothing merges across a drain.
 - Records are in the order the engine counted them. A TCP down record carries the time of its read from upstream, so
-  it can follow a record of another flow that is later: sort by time before reading gaps.
+  it can follow a record of another flow that is later, and a read stamped before a drain but counted after it lands
+  in the next file with a time before the last records of the file before: join the session's files, then sort by
+  time before reading gaps (a reader that sorts each file alone sees a false gap).
+- The held bit marks bytes the blocking gate held and released. A TCP hello the gate read whole is released with the
+  read that completed it, and that read shares the event and its bit though it was not held; UDP marks only the
+  datagrams it held, and the datagram that released them is an event of its own, without the bit.
+- No other wait has a bit. A UDP datagram that waits while its flow opens, or while Android is asked again whose its
+  socket is, and a tunnelled flow's packets that wait the same way, are stamped when sent, after the wait: the first
+  datagrams of every new UDP flow (QUIC Initials among them) reach the trace late by that wait, so their lag is read
+  apart from the steady one.
 - `lab-trace start CAPACITY` takes 1 to 1,048,576 events (24 bytes each in memory: 6 MiB at the default 262,144, 24
-  MiB at the most). The buffer is allocated at the start; once full, events are dropped and counted until the next
-  drain, and the event before the first drop takes no more merges.
+  MiB at the most). The buffer is allocated at the start; once full, counts are dropped and counted until the next
+  drain, and the event before the first drop takes no more merges. The header's `dropped` counts the counts dropped,
+  not events: counts that would have merged into one event are a drop each, so it bounds the events lost from above.
 - An epoch's marker that finds the buffer full is counted as dropped; the epoch moves on all the same, and
-  `lab-trace status` and `lab-state epoch` say it.
+  `lab-trace status` and `lab-state epoch` say it. The header has no epoch, so the files after such a drop hold no
+  marker of that epoch: the runner reads `lab-trace status` at each drain and takes the epoch from it where its count
+  of markers falls short.
 - The header's start fields are read when the trace starts: the wall clock as `CLOCK_REALTIME`, and `CLOCK_BOOTTIME`,
   both in whole milliseconds. Record times are whole milliseconds after that boot time, truncated.
 
