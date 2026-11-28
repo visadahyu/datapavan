@@ -1145,7 +1145,7 @@ mod tests {
     }
 
     /// The rows of vectors.tsv: the file, its leaf's extension, and the columns Google's library
-    /// decodes, as convert.py writes them.
+    /// decodes, as convert.py writes them (for the project's own Galaxy A40, the lab's record's).
     fn corpus() -> Vec<(&'static str, Vec<u8>, Vec<&'static str>)> {
         include_str!("../testdata/keyattestation/vectors.tsv")
             .lines()
@@ -1202,7 +1202,7 @@ mod tests {
     #[test]
     fn reads_every_real_device_as_googles_library_does() {
         let corpus = corpus();
-        assert_eq!(corpus.len(), 9);
+        assert_eq!(corpus.len(), 10);
         let mut compared = 0;
         for (path, extension, columns) in &corpus {
             let parsed = parse_key_description(extension).map(|d| Owned::from(&d));
@@ -1216,9 +1216,9 @@ mod tests {
             );
             compared += 1;
         }
-        assert_eq!(compared, 7);
+        assert_eq!(compared, 8);
         // Only the Pixel 9 Pro and the Xperia 10 III attest their IDs, in the hardware list; the
-        // other seven rows carry none.
+        // other eight rows carry none.
         let ids = |name: &str| {
             corpus
                 .iter()
@@ -1248,6 +1248,39 @@ mod tests {
             .filter(|d| d.attestation_ids != AttestationIds::default())
             .count();
         assert_eq!(with_ids, 2);
+        // The Galaxy A40 (the identity lab's, Keymaster 4 in a TEE, the review's m6): attestation
+        // version 3, locked and verified, OS 11, the patch of 2023-03 in the hardware list, a vendor
+        // level written as 0 (no date, so absent) and the boot level with its day, and no ID.
+        let a40 = corpus
+            .iter()
+            .find(|(path, _, _)| path.starts_with("samsung-a40/"))
+            .and_then(|(_, extension, _)| parse_key_description(extension).ok());
+        assert_eq!(
+            a40.map(|d| (
+                d.attestation_version,
+                d.security_level,
+                d.root_of_trust.map(|r| (
+                    r.device_locked,
+                    r.verified_boot,
+                    r.verified_boot_key.len()
+                )),
+                d.os_version,
+                d.os_patch_level,
+                d.vendor_patch_level,
+                d.boot_patch_level,
+                d.attestation_ids,
+            )),
+            Some((
+                3,
+                SecurityLevel::TrustedEnvironment,
+                Some((true, VerifiedBootState::Verified, 32)),
+                Some(110_000),
+                Some(202_303),
+                None,
+                Some(202_303),
+                AttestationIds::default(),
+            ))
+        );
         // KeyMint 4 and its successor write the module hash (724), in the software list of both:
         // skipped as an unknown tag, and the rest read.
         for (name, version) in [("caiman/sdk36/", 400), ("tokay/sdk37/", 500)] {

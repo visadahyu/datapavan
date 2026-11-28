@@ -3,7 +3,10 @@
 """Converts Google's key attestation test chains (android/keyattestation, testdata/) into the TSV that
 attestation.rs's tests read: each leaf certificate's KeyDescription extension, exactly as
 X509Certificate.getExtensionValue returns it, with the values Google's reference library decodes from
-it (the .json beside each .pem).
+it (the .json beside each .pem). A .der is an extension of the project's own (samsung-a40/, the
+identity lab's Galaxy A40): the KeyDescription SEQUENCE alone, with no certificate, wrapped here in the
+OCTET STRING getExtensionValue returns; the .json beside it is written in the same form from the lab's
+record (SOURCE).
 
     core/engine/testdata/keyattestation/convert.py > core/engine/testdata/keyattestation/vectors.tsv
 
@@ -55,6 +58,17 @@ def extension(certificate):
     raise SystemExit("no KeyDescription extension")
 
 
+def octet_string(content):
+    """`content` as a DER OCTET STRING, as getExtensionValue returns an extension's value."""
+    length = len(content)
+    if length < 0x80:
+        head = bytes([length])
+    else:
+        digits = length.to_bytes((length.bit_length() + 7) // 8, "big")
+        head = bytes([0x80 | len(digits)]) + digits
+    return b"\x04" + head + content
+
+
 def leaf(pem_path):
     text = pem_path.read_text()
     body = text.split("-----BEGIN CERTIFICATE-----")[1].split("-----END CERTIFICATE-----")[0]
@@ -91,16 +105,18 @@ def list_columns(authorizations):
 def main():
     print("# SPDX-License-Identifier: Apache-2.0")
     print("# SPDX-FileCopyrightText: Google LLC (android/keyattestation, testdata/); converted by convert.py")
+    print("# samsung-a40/: the project's own extension and values (CC0-1.0), from the identity lab (SOURCE)")
     print("# path, extension (hex), then from the .json, '-' where absent or where there is no .json:")
     print("# attestationVersion, attestationSecurityLevel, keyMintSecurityLevel, attestationChallenge (hex),")
     print("# then for softwareEnforced and for hardwareEnforced: deviceLocked, verifiedBootState,")
     print("# verifiedBootKey (hex), verifiedBootHash (hex), osVersion, osPatchLevel, vendorPatchLevel,")
     print("# bootPatchLevel, attestationIdBrand, attestationIdDevice, attestationIdProduct,")
     print("# attestationIdManufacturer, attestationIdModel (each the hex of its UTF-8 bytes)")
-    for pem in sorted(HERE.glob("*/**/*.pem")):
-        relative = pem.relative_to(HERE).as_posix()
-        row = [relative, extension(leaf(pem)).hex()]
-        expected = pem.with_suffix(".json")
+    for path in sorted([*HERE.glob("*/**/*.pem"), *HERE.glob("*/**/*.der")]):
+        relative = path.relative_to(HERE).as_posix()
+        value = extension(leaf(path)) if path.suffix == ".pem" else octet_string(path.read_bytes())
+        row = [relative, value.hex()]
+        expected = path.with_suffix(".json")
         if expected.exists():
             description = json.loads(expected.read_text())
             row += [

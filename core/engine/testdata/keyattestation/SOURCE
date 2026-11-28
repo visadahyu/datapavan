@@ -22,5 +22,21 @@ files: 16, 55819 bytes; sha256:
   b0dd61d791d94c8bc50225abdbb6d068c7339e3bf020cb7fcdcdee13b7522d76  tokay/sdk37/TEE_MLDSA_RKP.pem
   8aeb49c3d6b6b8871a6f70706e173b8c258051f26bf98338d3b222d5575799be  walleye/sdk27/TEE_EC_NONE.json
   b1648bd6aa54ebb6031600b08dffd6b8bc42297159812d7b0f66148ef293d60a  walleye/sdk27/TEE_EC_NONE.pem
-converted: convert.py writes vectors.tsv: each leaf's KeyDescription extension and the .json's values, the five
-  attested IDs (attestationIdBrand to attestationIdModel) among them since the identity unit (2026-11-28)
+converted: convert.py writes vectors.tsv: each leaf's KeyDescription extension (or a .der's, wrapped in its OCTET
+  STRING) and the .json's values, the five attested IDs (attestationIdBrand to attestationIdModel) among them since
+  the identity unit (2026-11-28)
+samsung-a40/sdk30/TEE_EC.der and TEE_EC.json: the project's own, not Google's (added 2026-11-28, the identity unit's
+  review, m6). The .der is the KeyDescription extension (1.3.6.1.4.1.11129.2.1.17) of the leaf of a plain EC key's
+  chain, its SEQUENCE alone (317 bytes), made by the identity lab's probe (scripts/identity-probe) on the project's
+  lab phone, a Galaxy A40 (SM-A405FN, Android 11, Keymaster 4 in its TEE, security patch 2023-03-01), on
+  2026-11-28, and kept with no certificate, subject, issuer or serial (the strategy repository's
+  research/2026-11-tampered-imei/lab/vectors/). It holds the probe's random challenge, an empty unique ID, the
+  probe's package and its throwaway signing key's digest (709), and the hardware list. The .json is written in the
+  form of Google's from the lab's record (A40.md: attestation version 3, Keymaster 4, TEE, root of trust locked and
+  verified, OS patch level 202303) and from a reading of the DER made apart from attestation.rs: OS version 110000,
+  a vendor patch level the keystore writes as 0 (no date, so absent, as Google's library and the parser read it),
+  a boot patch level of 20230301, and no attested ID (710 to 717). It is the corpus's one Samsung leaf.
+licence: the capture is the project's, CC0-1.0.
+sha256:
+  b3b583664375e2f242e6254b5b9c3589585afba4d391610ebf94a4fe42cd3ccd  samsung-a40/sdk30/TEE_EC.der
+  357160677c69f5df23f946736c0d2f1fe311943a7dc9b83804c8662f93821e70  samsung-a40/sdk30/TEE_EC.json

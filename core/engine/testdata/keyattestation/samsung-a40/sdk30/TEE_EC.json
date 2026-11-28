@@ -1,0 +1,34 @@
+{
+  "attestationVersion": "3",
+  "attestationSecurityLevel": "TRUSTED_ENVIRONMENT",
+  "keyMintVersion": "4",
+  "keyMintSecurityLevel": "TRUSTED_ENVIRONMENT",
+  "attestationChallenge": "ulJn9YiQcM+mC824JjNhxqVjdIp6izteghmfVd4RPfA=",
+  "uniqueId": "",
+  "softwareEnforced": {
+    "creationDateTime": "1795853072046"
+  },
+  "hardwareEnforced": {
+    "purposes": [
+      "2"
+    ],
+    "algorithms": "3",
+    "keySize": "256",
+    "digests": [
+      "4"
+    ],
+    "ecCurve": "1",
+    "noAuthRequired": true,
+    "origin": "GENERATED",
+    "rootOfTrust": {
+      "verifiedBootKey": "KjYNE8kvFBDouD7bBqhw5GZYhvUyq+miCX9xXv9ngK0=",
+      "deviceLocked": true,
+      "verifiedBootState": "VERIFIED",
+      "verifiedBootHash": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    },
+    "osVersion": "110000",
+    "osPatchLevel": "202303",
+    "vendorPatchLevel": "0",
+    "bootPatchLevel": "20230301"
+  }
+}
