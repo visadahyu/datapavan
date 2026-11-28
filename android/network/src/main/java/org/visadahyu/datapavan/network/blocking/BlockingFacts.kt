@@ -93,15 +93,18 @@ internal class BlockingFacts(
                 val excepted = Grades.excepted(exceptions, named.map { it.packageName to signing(packageManager, it.packageName) })
                 Grades.forApp(table, trackers, known.takeIf { it.isNotEmpty() }?.flatten()?.toSet(), excepted)
             }.filterValues { it.isNotEmpty() }
-            return BlockingFacts(table, counts, trackers, covered, browsers.toList(), decided, uids)
+            return BlockingFacts(table, counts, trackers, covered, browsers.toList(), LabForce.decided(decided), uids)
         }
 
-        /** The table's bytes as the engine reads them: the pack's, then the lab's row in a debug build ([LabRow]). */
+        /**
+         * The table's bytes as the engine reads them: the pack's, then the lab's row in a debug build ([LabRow]), with
+         * the rows the lab forced to `block` there ([LabForce]).
+         */
         internal fun tableBytes(pack: ByteArray?): ByteArray {
             val own = pack ?: ByteArray(0)
             if (LabRow.ROW.isEmpty()) return own
             val separator = if (own.isEmpty() || own.last() == '\n'.code.toByte()) ByteArray(0) else byteArrayOf('\n'.code.toByte())
-            return own + separator + LabRow.ROW.toByteArray(Charsets.UTF_8)
+            return LabForce.rewrite(own + separator + LabRow.ROW.toByteArray(Charsets.UTF_8))
         }
 
         private class Installed(val uid: Int, val packageName: String, val system: Boolean, val lastUpdate: Long)

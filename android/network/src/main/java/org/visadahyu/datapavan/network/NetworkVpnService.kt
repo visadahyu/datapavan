@@ -1883,7 +1883,9 @@ class NetworkVpnService : VpnService() {
                 writer.println(found?.let(::describe) ?: "tool searching")
             }
             Engine.nativeFlows().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("flow $it") }
-            debugBlocking(args.orEmpty().toList(), writer)
+            val lab = LabCommands.parse(args.orEmpty().toList())
+            debugLab(lab, log, writer)
+            debugBlocking(args.orEmpty().toList(), writer, lab)
             debugProxies(args.orEmpty().toList(), writer)
             debugActivity(args.orEmpty().toList(), writer)
             debugLog(log, args.orEmpty().toList(), writer)
@@ -1900,9 +1902,11 @@ class NetworkVpnService : VpnService() {
      * PACKAGE` for each browser found, one `blocking-allowed PACKAGE UNTIL` for each app allowed (the end of its hour,
      * in milliseconds since 1970), one `blocking-allowed-entry PACKAGE HOST` for each row allowed in an app until blocked
      * again, and one `blocked UID HOST LOOKUPS CONNECTIONS` for each count the engine holds in memory. The hosts are the
-     * table's rows, never a destination an app reached; nothing of it goes to logcat.
+     * table's rows, never a destination an app reached; nothing of it goes to logcat. Before them, the A40 real-apps
+     * lab's blocking command [lab], if it is one ([labBlocking]), runs, and one `blocking-forced HOST` is printed for
+     * each row the lab forced to `block`, then the lines of its command.
      */
-    private fun debugBlocking(args: List<String>, writer: PrintWriter) {
+    private fun debugBlocking(args: List<String>, writer: PrintWriter, lab: LabCommand?) {
         val settings = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this)
         fun after(command: String) = args.indexOf(command).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
         var changed = false
@@ -1924,6 +1928,7 @@ class NetworkVpnService : VpnService() {
                 writer.println("blocking-failed")
             }
         }
+        val labLines = lab?.takeIf { it.blocking }?.let { labBlocking(it, settings) }.orEmpty()
         val facts = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value
             ?: org.visadahyu.datapavan.network.blocking.BlockingFacts.NONE
         val now = System.currentTimeMillis()
@@ -1931,6 +1936,8 @@ class NetworkVpnService : VpnService() {
             org.visadahyu.datapavan.network.blocking.Allowances.left(it, now, org.visadahyu.datapavan.network.blocking.BlockingSettings.PAUSE_MS)
         } ?: 0L
         val counts = facts.counts.takeIf { it.size == 4 } ?: IntArray(4)
+        org.visadahyu.datapavan.network.blocking.LabForce.hosts.sorted().forEach { writer.println("blocking-forced $it") }
+        labLines.forEach(writer::println)
         writer.println(
             "blocking ${if (settings.on) "on" else "off"} paused-ms $paused table ${counts.joinToString(" ")} covered ${facts.covered.size}",
         )
@@ -1940,6 +1947,202 @@ class NetworkVpnService : VpnService() {
             .forEach { (name, host) -> writer.println("blocking-allowed-entry $name $host") }
         org.visadahyu.datapavan.network.blocking.Tallies.parse(Engine.nativeBlocked())
             .forEach { writer.println("blocked ${it.uid} ${it.host} ${it.lookups} ${it.connections}") }
+    }
+
+    /**
+     * Debug builds only, for the A40 real-apps lab: [command], one of tracker blocking's lab commands
+     * ([LabCommand.blocking]), applied on a thread of its own and waited for as `blocking-set` is, at most
+     * [BLOCKING_WAIT_MS] for the handover. The allowances are the "Now" screen's, by the same [BlockingSettings] calls and
+     * the handover with `full` false; the forced arm ([org.visadahyu.datapavan.network.blocking.LabForce]) hands over with
+     * `full` true, which reads the table's bytes again. Gives the lines to print before the blocking lines:
+     * `blocking-refused HOST` for each host the table does not hold, which the handover would drop and which is not
+     * kept, `blocking-forced-cleared`, `blocking-force-failed` where the engine's counts of the forced table come back
+     * empty (a table it refused), and `blocking-waiting` or `blocking-failed` as `blocking-set` prints them.
+     */
+    private fun labBlocking(command: LabCommand, settings: org.visadahyu.datapavan.network.blocking.BlockingSettings): List<String> {
+        val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val worker = Thread({
+            val table = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value?.table?.takeIf { it.rows.isNotEmpty() }
+                ?: org.visadahyu.datapavan.network.blocking.BlockingFacts.read(this, settings.browsers, covering = false, hand = null).table
+            fun held(hosts: List<String>): List<String> {
+                val (known, refused) = hosts.partition { table.row(it) != null }
+                refused.forEach { lines += "blocking-refused $it" }
+                return known
+            }
+            val now = System.currentTimeMillis()
+            val full = when (command) {
+                is LabCommand.AllowApp -> false.also { settings.allowApp(command.packageName, now) }
+                is LabCommand.BlockApp -> false.also { settings.blockAppAgain(command.packageName) }
+                is LabCommand.AllowEntries -> false.also { settings.allowEntries(command.packageName, held(command.hosts)) }
+                is LabCommand.BlockEntries -> false.also { settings.blockEntriesAgain(command.packageName, held(command.hosts)) }
+                is LabCommand.Force -> true.also { org.visadahyu.datapavan.network.blocking.LabForce.force(held(command.hosts)) }
+                LabCommand.ForceClear -> true.also {
+                    org.visadahyu.datapavan.network.blocking.LabForce.clear()
+                    lines += "blocking-forced-cleared"
+                }
+                else -> return@Thread
+            }
+            try {
+                blocking.apply(full = full).get(BLOCKING_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+                val counts = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value?.counts
+                if (command is LabCommand.Force && (counts == null || counts.isEmpty())) lines += "blocking-force-failed"
+            } catch (e: java.util.concurrent.TimeoutException) {
+                lines += "blocking-waiting"
+            } catch (e: java.util.concurrent.ExecutionException) {
+                lines += "blocking-failed"
+            }
+        }, "lab-blocking")
+        worker.start()
+        worker.join(BLOCKING_WAIT_MS + LAB_READ_WAIT_MS)
+        if (worker.isAlive) lines += "blocking-waiting"
+        return lines.toList()
+    }
+
+    /**
+     * Debug builds only, for the A40 real-apps lab (scripts/real-apps/FORMAT.md, section 2; one command a call):
+     * `lab-trace start [CAPACITY]|stop|drain|status`, the engine's burst trace ([LabTrace]), whose drain writes
+     * `trace-N.bin` to the lab's folder; `log-json FROM_MS TO_MS`, the log's records of the window, to `log-N.jsonl` there;
+     * and `lab-state`. The lab's folder is `noBackupFilesDir/lab`, which the runner reads with `run-as` and empties; a file
+     * appears there whole or not at all. A lab command whose arguments are not its own prints its `lab-usage` line.
+     * Tracker blocking's lab commands run among the blocking lines ([debugBlocking]). Nothing here prints a destination
+     * an app reached: `log-json`, which exists to export the log, writes it to its file alone.
+     */
+    private fun debugLab(command: LabCommand?, log: ConnectionLog, writer: PrintWriter) {
+        when (command) {
+            is LabCommand.Trace -> labTrace(command, writer)
+            is LabCommand.LogJson -> labLogJson(command, log, writer)
+            LabCommand.State -> labState(writer)
+            is LabCommand.Usage -> writer.println(command.line)
+            else -> Unit
+        }
+    }
+
+    /**
+     * `lab-trace`: `lab-trace started CAPACITY`, `lab-trace stopped`, `lab-trace on|off FILL CAPACITY EPOCH`, or for a
+     * drain `lab-trace drained N EVENTS DROPPED` once `trace-N.bin` is written (`lab-trace drain-failed` if it could not
+     * be, and its events are then lost); `lab-trace absent` with a library built without the trace.
+     */
+    private fun labTrace(command: LabCommand.Trace, writer: PrintWriter) {
+        val answer = LabTrace.call(command.action.code, command.capacity.toLong())
+        if (answer == null) {
+            writer.println("lab-trace absent")
+            return
+        }
+        if (command.action == LabCommand.Trace.Action.DRAIN) {
+            val drained = LabCommands.drained(answer)
+            val n = drained?.let { labNumber("trace", ".bin") }
+            val written = n != null && labWrite("trace-$n.bin") { out -> out.write(answer) }
+            writer.println(if (drained == null || !written) "lab-trace drain-failed" else "lab-trace drained $n ${drained.first} ${drained.second}")
+            return
+        }
+        val status = LabCommands.status(answer)
+        writer.println(
+            when {
+                status == null -> "lab-trace absent"
+                command.action == LabCommand.Trace.Action.START -> "lab-trace started ${status.capacity}"
+                command.action == LabCommand.Trace.Action.STOP -> "lab-trace stopped"
+                else -> "lab-trace ${if (status.on) "on" else "off"} ${status.fill} ${status.capacity} ${status.epoch}"
+            },
+        )
+    }
+
+    /**
+     * `log-json`: flushes the log as `log-flush` does, then, on a thread of its own, writes every record of the local
+     * days the window touches whose span overlaps it to `log-N.jsonl`, one [org.visadahyu.datapavan.network.log.LogJson]
+     * line each, waiting at most [LOG_JSON_WAIT_MS]: then one `log-json-locked DAY` for each day whose key was not open
+     * (an earlier day on a locked phone), and `log-json N COUNT`; `log-json-waiting N` if the wait ran out, the file then
+     * still to come or never, and `log-json-failed N` if it could not be written.
+     */
+    private fun labLogJson(command: LabCommand.LogJson, log: ConnectionLog, writer: PrintWriter) {
+        val n = labNumber("log", ".jsonl")
+        if (n == null) {
+            writer.println("log-json-failed 0")
+            return
+        }
+        // The records written and the days that could not be opened; null where the file could not be written.
+        val done = java.util.concurrent.CompletableFuture<Pair<Long, List<Long>>?>()
+        Thread({
+            val locked = mutableListOf<Long>()
+            var count = 0L
+            val written = try {
+                Engine.nativeFlushLog()
+                log.settle()
+                labWrite("log-$n.jsonl") { out ->
+                    val text = out.bufferedWriter(Charsets.UTF_8)
+                    for (day in log.dayOf(command.from)..log.dayOf(command.to)) {
+                        val records = log.read(day)
+                        if (records == null) {
+                            locked += day
+                            continue
+                        }
+                        for (record in records) {
+                            if (!org.visadahyu.datapavan.network.log.LogJson.overlaps(record, command.from, command.to)) continue
+                            text.write(org.visadahyu.datapavan.network.log.LogJson.line(record))
+                            text.write("\n")
+                            count++
+                        }
+                    }
+                    text.flush()
+                }
+            } catch (e: RuntimeException) {
+                false
+            }
+            done.complete(if (written) count to locked else null)
+        }, "lab-log-json").start()
+        val read = try {
+            done.get(LOG_JSON_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            writer.println("log-json-waiting $n")
+            return
+        }
+        if (read == null) {
+            writer.println("log-json-failed $n")
+            return
+        }
+        read.second.forEach { writer.println("log-json-locked $it") }
+        writer.println("log-json $n ${read.first}")
+    }
+
+    /**
+     * `lab-state`: the trace's state, whether Datapavan is exempt from battery optimisation, the apps left out of the
+     * tunnel by package (`-` for none), and the trace's epoch (`-` with no trace): what the dump's other lines lack.
+     */
+    private fun labState(writer: PrintWriter) {
+        val status = LabTrace.call(LabCommand.Trace.Action.STATUS.code)?.let(LabCommands::status)
+        writer.println("lab-state trace ${status?.let { if (it.on) "on" else "off" } ?: "absent"}")
+        val power = getSystemService(android.os.PowerManager::class.java)
+        writer.println("lab-state exempt ${if (power?.isIgnoringBatteryOptimizations(packageName) == true) "yes" else "no"}")
+        writer.println("lab-state left-out ${LeftOut.of(this).apps.sorted().joinToString(" ").ifEmpty { "-" }}")
+        writer.println("lab-state epoch ${status?.epoch ?: "-"}")
+    }
+
+    /** The last number given to a lab file of each kind in this process, by kind ([LabCommands.next]). */
+    private val labNumbers = HashMap<String, Int>()
+
+    /** The lab's folder in the app's no-backup files (scripts/real-apps/FORMAT.md). */
+    private val labFolder: java.io.File get() = java.io.File(noBackupFilesDir, LabCommands.FOLDER)
+
+    /** The number of the next lab file `PREFIX-N.SUFFIX`, taken now; null where the lab's folder cannot be made. */
+    private fun labNumber(prefix: String, suffix: String): Int? = synchronized(labNumbers) {
+        val folder = labFolder
+        if (!folder.isDirectory && !folder.mkdirs()) return null
+        LabCommands.next(folder.list().orEmpty().toList(), prefix, suffix, labNumbers[prefix] ?: 0).also { labNumbers[prefix] = it }
+    }
+
+    /**
+     * Writes the lab's file [name] with [write]: to a `.part` file first, renamed once whole, so that the runner never
+     * reads half a file. Whether it was written.
+     */
+    private fun labWrite(name: String, write: (java.io.OutputStream) -> Unit): Boolean {
+        val part = java.io.File(labFolder, "$name.part")
+        val written = try {
+            part.outputStream().use(write)
+            part.renameTo(java.io.File(labFolder, name))
+        } catch (e: IOException) {
+            false
+        }
+        if (!written) part.delete()
+        return written
     }
 
     /**
@@ -2708,6 +2911,12 @@ class NetworkVpnService : VpnService() {
 
         /** How long the debug commands `blocking-set` and `blocking-browsers` wait for the handover. */
         private const val BLOCKING_WAIT_MS = 10_000L
+
+        /** How long the lab's blocking commands wait beyond the handover, for the table's reading before it. */
+        private const val LAB_READ_WAIT_MS = 5_000L
+
+        /** How long the lab's `log-json` waits for its file (scripts/real-apps/FORMAT.md). */
+        private const val LOG_JSON_WAIT_MS = 20_000L
 
         /** How long blocking waits after a change of the scan or the pack before it hands over again: writes come in bursts. */
         private const val FILES_SETTLE_MS = 2_000L
