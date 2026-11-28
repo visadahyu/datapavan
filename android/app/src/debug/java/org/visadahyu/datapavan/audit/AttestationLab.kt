@@ -14,7 +14,10 @@ import java.util.Base64
  * files hold [SWITCH], which only `adb shell run-as` can put there, and only for a debuggable build.
  *
  * What it logs: the verdict, the chain check's verdict, the security level the parser reads, the chain's length,
- * and each certificate as base64 DER. The certificates hold more than the verdict: the leaf states the phone's
+ * and each certificate as base64 DER; and, where the second key ran (the identity unit, ADR 0056), its outcome's
+ * name, the keystore's numeric codes and what the check kept, never an exception's text and never its chain. While
+ * the switch is on, the second key runs also where the first answer is not confirmed ([asksForModel]), so that its
+ * failure path is seen on the emulator; the check still returns what a release build would. The certificates hold more than the verdict: the leaf states the phone's
  * bootloader lock state, verified boot state, verified boot key and hash, OS version and patch levels, and the
  * app that asked (its package and the SHA-256 of the certificate that signed it: in a debug build, the developer's
  * own debug key, often shared by all their projects); a chain from Remote Key Provisioning carries an
@@ -36,6 +39,9 @@ object AttestationLab {
     /** Under logcat's limit of about 4,000 bytes for one message. */
     private const val PART = 3000
 
+    /** Whether the lab asks for the second key on every check: while [SWITCH] is in the app's files. */
+    fun asksForModel(context: Context): Boolean = File(context.filesDir, SWITCH).isFile
+
     /** The record for the check, to logcat, or nothing while the lab has not turned it on. */
     fun recorder(context: Context): (AttestationSeen) -> Unit = recorder(context.filesDir) { Log.i(TAG, it) }
 
@@ -50,6 +56,9 @@ object AttestationLab {
         seen.chain.forEachIndexed { index, certificate ->
             val parts = Base64.getEncoder().encodeToString(certificate.encoded).chunked(PART)
             parts.forEachIndexed { part, text -> add("certificate ${index + 1}/$count part ${part + 1}/${parts.size} $text") }
+        }
+        seen.ids?.let { ids ->
+            add("ids outcome=${ids.outcome} codes=${ids.codes.joinToString(",").ifEmpty { "-" }} kept=${ids.kept}")
         }
         add("end")
     }

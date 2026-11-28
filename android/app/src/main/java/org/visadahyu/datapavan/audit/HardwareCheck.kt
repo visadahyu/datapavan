@@ -11,8 +11,12 @@ import java.util.UUID
 
 /** The keystore operations the hardware check needs; AndroidKeyStore on the phone, a fake in tests. */
 interface AttestationKeystore {
-    /** Generates a signing key under [alias] whose attestation carries [challenge], and returns its public key. */
-    fun generate(alias: String, challenge: ByteArray): PublicKey
+    /**
+     * Generates a signing key under [alias] whose attestation carries [challenge], and returns its public key. With
+     * [deviceProperties] (Android 12 and later), the attestation also carries the device's brand, device, product,
+     * manufacturer and model, which the secure hardware compares with its factory copy.
+     */
+    fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean = false): PublicKey
 
     /** The certificate chain of the key under [alias], leaf first; empty when there is none. */
     fun chain(alias: String): List<X509Certificate>
@@ -29,6 +33,14 @@ interface AttestationKeystore {
 data class KeystoreError(val code: Int, val retryPolicy: Int)
 
 /**
+ * What the second key gave (the identity unit, ADR 0056), for the lab's record alone: [outcome], a [ModelCheck]'s
+ * name; [codes], the keystore's numeric error codes among a failure's causes (Android 13 and later); [kept], the
+ * name of what the check returned. Nothing of an exception's text: on Android 17 the keystore's message echoes the
+ * IDs the system sent, the challenge and the package.
+ */
+class ModelSeen(val outcome: String, val codes: List<Int>, val kept: String)
+
+/**
  * What one hardware check saw, for the lab's record that debug builds alone keep (AttestationLab, ADR 0040): the
  * certificates are public data, and nothing else of the phone is in it.
  */
@@ -41,12 +53,19 @@ class AttestationSeen(
     val securityLevel: Int?,
     /** The certificate chain, leaf first, as the keystore gave it; empty when it gave none. */
     val chain: List<X509Certificate>,
+    /** What the second key gave, where it ran; its chain is not kept. */
+    val ids: ModelSeen? = null,
 )
 
 /**
  * The hardware check: creates a throwaway key with a fresh random challenge, checks its certificate chain
  * ([AttestationChain]), decodes the leaf's KeyDescription with [parse] (the parsers' isolated process on the
  * phone), compares its challenge with the one sent ([AttestationChain.verdict]), and deletes the key again.
+ *
+ * Then, on Android 12 and later and only where that answer is confirmed (Google's root, secure hardware), a
+ * second throwaway key the same way, with the device's properties ([ModelCheck], the identity unit, ADR 0056): a
+ * model "confirmed" under any other root or in software would be the system's word. Its failures never reach
+ * [failure] and cannot change the first answer; nothing reads an exception's message.
  *
  * One check runs at a time in the process, each under an alias of its own. Before both, a configuration change
  * that recreated the screen during a check could start a second one under the same alias: it could read the
@@ -70,32 +89,99 @@ class HardwareCheck(
      * otherwise. Whatever it does, it cannot change the check's result ([tell]).
      */
     private val lab: (AttestationSeen) -> Unit = {},
+    /** The Android version (`Build.VERSION.SDK_INT`): device properties need Android 12 (API 31). */
+    private val sdk: Int,
+    /** The keystore's numeric error codes among a failure's causes, for the lab's record alone. */
+    private val codes: (Exception) -> List<Int> = { emptyList() },
+    /**
+     * Whether the lab's record asks for the second key also where the first answer is not confirmed (debug builds
+     * with AttestationLab's switch on): its result is recorded and not used, the check returning [ModelCheck.NotRun]
+     * as a release build does.
+     */
+    private val labModel: Boolean = false,
 ) {
     /** The check's result: the attestation's decoded state, or why there is none. */
     fun run(): IntegrityResult = synchronized(LOCK) {
         sweep()
         val alias = "$ALIAS_PREFIX-${UUID.randomUUID()}"
         var chain = emptyList<X509Certificate>()
-        try {
-            check(alias) { chain = it }
+        var seen: AttestationSeen? = null
+        var loaded: AttestationChain? = null
+        val first = try {
+            check(alias, { chain = it }, { seen = it }, { loaded = it })
         } catch (error: Exception) {
             // Every failure of the keystore, the data pack or the parsers' process ends the check the same way:
             // without a result, and with what it most likely means.
             val meaning = failure(error)
-            tell(lab, AttestationSeen("failed: $meaning (${error.javaClass.simpleName})", null, null, chain))
+            seen = AttestationSeen("failed: $meaning (${error.javaClass.simpleName})", null, null, chain)
             IntegrityResult(failure = meaning)
+        } finally {
+            delete(alias)
+        }
+        val (model, ids) = model(first, loaded)
+        seen?.let { tell(lab, AttestationSeen(it.verdict, it.chainTrust, it.securityLevel, it.chain, ids)) }
+        first.copy(model = model)
+    }
+
+    /**
+     * The second key's result for the first answer [first]: [ModelCheck.Unavailable] before Android 12,
+     * [ModelCheck.NotRun] where [first] is not confirmed, else what [secondKey] gives; and what the lab's record
+     * keeps of it, where the key ran.
+     */
+    private fun model(first: IntegrityResult, loaded: AttestationChain?): Pair<ModelCheck, ModelSeen?> {
+        if (sdk < ANDROID_12) return ModelCheck.Unavailable to null
+        val integrity = first.integrity
+        val confirmed = integrity != null && integrity.trust == AttestationTrust.GOOGLE_ROOT && integrity.securityLevel in 1..2
+        if (!confirmed && !labModel) return ModelCheck.NotRun to null
+        val (outcome, errors) = secondKey(loaded)
+        val kept = if (confirmed) outcome else ModelCheck.NotRun
+        return kept to ModelSeen(outcome.name, errors, kept.name)
+    }
+
+    /**
+     * The second key: P-256, a fresh challenge of its own, the device's properties, under an alias of the same
+     * prefix (so that [sweep] removes a leftover), deleted after. [ModelCheck.Confirmed] only when its chain leads to
+     * Google's root, answers its own challenge, at a hardware level, with the manufacturer and model in the list the
+     * hardware enforces; [ModelCheck.NotConfirmed] for anything else, an exception included ("not offered", "not
+     * provisioned" and "the system sent other values" fail alike). Returns the keystore's codes of a failure too.
+     */
+    private fun secondKey(loaded: AttestationChain?): Pair<ModelCheck, List<Int>> {
+        val alias = "$ALIAS_PREFIX-${UUID.randomUUID()}"
+        return try {
+            val challenge = ByteArray(CHALLENGE_BYTES).also(random)
+            val key = keystore.generate(alias, challenge, deviceProperties = true)
+            val chain = keystore.chain(alias)
+            val trust = (loaded ?: chains()).trust(chain, key, now())
+            val fields = chain.firstOrNull()?.getExtensionValue(AttestationChain.KEY_DESCRIPTION_OID)
+                ?.takeIf { trust != AttestationTrust.FORGED }?.let(parse)
+            val verdict = fields?.let { AttestationChain.verdict(trust, it.challenge, challenge) }
+            val manufacturer = fields?.manufacturer
+            val model = fields?.model
+            val confirmed = verdict == AttestationTrust.GOOGLE_ROOT && fields.securityLevel in 1..2
+            (if (confirmed && manufacturer != null && model != null) ModelCheck.Confirmed(manufacturer, model) else ModelCheck.NotConfirmed) to emptyList()
+        } catch (error: Exception) {
+            ModelCheck.NotConfirmed to try {
+                codes(error)
+            } catch (_: Exception) {
+                emptyList()
+            }
         } finally {
             delete(alias)
         }
     }
 
-    private fun check(alias: String, given: (List<X509Certificate>) -> Unit): IntegrityResult {
+    private fun check(
+        alias: String,
+        given: (List<X509Certificate>) -> Unit,
+        record: (AttestationSeen) -> Unit,
+        load: (AttestationChain) -> Unit,
+    ): IntegrityResult {
         val challenge = ByteArray(CHALLENGE_BYTES).also(random)
         val key = keystore.generate(alias, challenge)
         val chain = keystore.chain(alias).also(given)
-        val chains = chains()
+        val chains = chains().also(load)
         val trust = chains.trust(chain, key, now())
-        val seen = { verdict: String, level: Int? -> tell(lab, AttestationSeen(verdict, trust, level, chain)) }
+        val seen = { verdict: String, level: Int? -> record(AttestationSeen(verdict, trust, level, chain)) }
         // Nothing a forged attestation says is used, so it is not even decoded.
         if (trust == AttestationTrust.FORGED) {
             seen(trust.name, null)
@@ -145,6 +231,9 @@ class HardwareCheck(
         /** The aliases of the check's keys start with this; the bare prefix is the alias of earlier versions. */
         const val ALIAS_PREFIX = "datapavan-integrity-check"
         const val CHALLENGE_BYTES = 16
+
+        /** API 31: device properties in an attestation (`setDevicePropertiesAttestationIncluded`). */
+        private const val ANDROID_12 = 31
 
         /** One check at a time in the process, whichever screen asked for it. */
         private val LOCK = Any()

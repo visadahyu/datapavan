@@ -38,13 +38,16 @@ class HardwareCheckTest {
         private val queue = ArrayDeque(chains.toList())
         val keys = mutableMapOf<String, Pair<List<X509Certificate>, ByteArray>>()
         val generated = mutableListOf<String>()
+        /** Whether each key in [generated], in turn, asked for the device's properties. */
+        val properties = mutableListOf<Boolean>()
         val challenges = mutableListOf<ByteArray>()
         val deleted = mutableListOf<String>()
 
-        override fun generate(alias: String, challenge: ByteArray): PublicKey = synchronized(this) {
+        override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey = synchronized(this) {
             val chain = queue.removeFirst().also { queue.addLast(it) }
             keys[alias] = chain to challenge.copyOf()
             generated += alias
+            properties += deviceProperties
             challenges += challenge.copyOf()
             chain.first().publicKey
         }
@@ -67,12 +70,22 @@ class HardwareCheckTest {
         }
     }
 
-    /** What the parsers' process decodes from the corpus's leaves: a locked, verified TEE, with [challenge]. */
-    private fun fields(challenge: ByteArray) = AttestationFields(
-        attestationVersion = 3, securityLevel = 1, deviceLocked = true, verifiedBoot = 0, osVersion = 130_000,
+    /**
+     * What the parsers' process decodes from the corpus's leaves: a locked, verified TEE, with [challenge], and the
+     * Xperia 10 III's maker and model when [ids].
+     */
+    private fun fields(challenge: ByteArray, ids: Boolean = false, level: Int = 1) = AttestationFields(
+        attestationVersion = 3, securityLevel = level, deviceLocked = true, verifiedBoot = 0, osVersion = 130_000,
         osPatchLevel = 202_307, vendorPatchLevel = 202_307, bootPatchLevel = 202_307, challenge = challenge,
         verifiedBootKey = byteArrayOf(1, 2), verifiedBootHash = null,
+        brand = "docomo".takeIf { ids }, device = "SO-52B".takeIf { ids }, product = "SO-52B".takeIf { ids },
+        manufacturer = "Sony".takeIf { ids }, model = "SO-52B".takeIf { ids },
     )
+
+    /** The parsers' answer for a key of [keystore]: [fields], with the IDs when the key asked for them. */
+    private fun answer(keystore: FakeKeystore, ids: Boolean = true) = { extension: ByteArray ->
+        keystore.challengeOf(extension)?.let { fields(it, ids = ids && keystore.properties.lastOrNull() == true) }
+    }
 
     private fun check(
         keystore: FakeKeystore,
@@ -81,6 +94,9 @@ class HardwareCheckTest {
         random: (ByteArray) -> Unit = { bytes -> bytes.fill(7) },
         lab: (AttestationSeen) -> Unit = {},
         chains: () -> AttestationChain = { google },
+        sdk: Int = 30,
+        codes: (Exception) -> List<Int> = { emptyList() },
+        labModel: Boolean = false,
     ) = HardwareCheck(
         keystore = keystore,
         chains = chains,
@@ -89,6 +105,9 @@ class HardwareCheckTest {
         now = { validDate },
         failure = failure,
         lab = lab,
+        sdk = sdk,
+        codes = codes,
+        labModel = labModel,
     )
 
     @Test
@@ -136,7 +155,7 @@ class HardwareCheckTest {
         check(FakeKeystore(sony), parse = { null }, lab = { seen += it }).run()
         check(FakeKeystore(sony.drop(1)), lab = { seen += it }).run()
         val failing = object : FakeKeystore(sony) {
-            override fun generate(alias: String, challenge: ByteArray): PublicKey = throw IllegalStateException("keystore")
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey = throw IllegalStateException("keystore")
         }
         check(failing, lab = { seen += it }).run()
         assertEquals(
@@ -166,7 +185,7 @@ class HardwareCheckTest {
         assertEquals(AttestationTrust.GOOGLE_ROOT, sound.integrity?.trust)
         assertNull(sound.failure)
         val failing = object : FakeKeystore(sony) {
-            override fun generate(alias: String, challenge: ByteArray): PublicKey = throw IllegalStateException("keystore")
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey = throw IllegalStateException("keystore")
         }
         // A record that throws while a failure is told does not escape the check either.
         assertEquals(IntegrityFailure.FAILED, check(failing, lab = throwing).run().failure)
@@ -195,7 +214,7 @@ class HardwareCheckTest {
         assertEquals(IntegrityFailure.FAILED, check(FakeKeystore(sony.drop(1))).run().failure)
         assertEquals(IntegrityFailure.FAILED, check(FakeKeystore(sony), parse = { null }).run().failure)
         val failing = object : FakeKeystore(sony) {
-            override fun generate(alias: String, challenge: ByteArray): PublicKey = throw IllegalStateException("keystore")
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey = throw IllegalStateException("keystore")
         }
         var seen: Exception? = null
         val result = check(failing, failure = { seen = it; IntegrityFailure.FAILED }).run()
@@ -280,24 +299,165 @@ class HardwareCheckTest {
         var most = 0
         val second = CountDownLatch(1)
         val keystore = object : FakeKeystore(sony, walleye) {
-            override fun generate(alias: String, challenge: ByteArray): PublicKey {
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey {
                 val now = inside.incrementAndGet()
                 synchronized(this) { most = maxOf(most, now) }
                 // The first waits for the second; with one check at a time, the second never comes, and the
                 // first goes on after the wait.
                 if (generated.isEmpty()) second.await(500, TimeUnit.MILLISECONDS) else second.countDown()
                 try {
-                    return super.generate(alias, challenge)
+                    return super.generate(alias, challenge, deviceProperties)
                 } finally {
                     inside.decrementAndGet()
                 }
             }
         }
         val found = mutableListOf<IntegrityResult>()
-        val threads = List(2) { Thread { check(keystore).run().also { synchronized(found) { found += it } } } }
+        // On Android 12, so that each check makes its second key too, under the same lock.
+        val threads = List(2) { Thread { check(keystore, sdk = 31).run().also { synchronized(found) { found += it } } } }
         threads.forEach(Thread::start)
         threads.forEach { it.join(5_000) }
         assertEquals(1, most)
         assertEquals(listOf(AttestationTrust.GOOGLE_ROOT, AttestationTrust.GOOGLE_ROOT), found.map { it.integrity?.trust })
+        assertEquals(4, keystore.generated.size)
+    }
+
+    private val otherPhone = corpus("../emulator/sdk35.pem")
+
+    @Test
+    fun `the second key confirms the maker and model of a confirmed hardware answer`() {
+        val keystore = FakeKeystore(sony)
+        val result = check(keystore, parse = answer(keystore), sdk = 31).run()
+        assertEquals(ModelCheck.Confirmed("Sony", "SO-52B"), result.model)
+        assertEquals(AttestationTrust.GOOGLE_ROOT, result.integrity?.trust)
+        assertEquals(listOf(false, true), keystore.properties)
+        // A fresh challenge of its own, under an alias of the check's prefix, and both keys deleted.
+        assertEquals(2, keystore.challenges.size)
+        assertTrue(keystore.generated.all { it.startsWith("${HardwareCheck.ALIAS_PREFIX}-") })
+        assertEquals(2, keystore.generated.toSet().size)
+        assertEquals(keystore.generated, keystore.deleted)
+        assertTrue(keystore.aliases().isEmpty())
+    }
+
+    @Test
+    fun `the second key runs only on Android 12 and later after a confirmed hardware answer`() {
+        // Android 11: unavailable, no second key.
+        FakeKeystore(sony).let { keystore ->
+            assertEquals(ModelCheck.Unavailable, check(keystore, parse = answer(keystore), sdk = 30).run().model)
+            assertEquals(listOf(false), keystore.properties)
+        }
+        // A software answer, a forged one, a failed check: not run.
+        FakeKeystore(sony).let { keystore ->
+            val software = { extension: ByteArray -> keystore.challengeOf(extension)?.let { fields(it, level = 0) } }
+            assertEquals(ModelCheck.NotRun, check(keystore, parse = software, sdk = 31).run().model)
+            assertEquals(listOf(false), keystore.properties)
+        }
+        FakeKeystore(listOf(sony[0]) + sony).let { keystore ->
+            assertEquals(ModelCheck.NotRun, check(keystore, parse = answer(keystore), sdk = 31).run().model)
+            assertEquals(listOf(false), keystore.properties)
+        }
+        val failing = object : FakeKeystore(sony) {
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey = throw IllegalStateException("keystore")
+        }
+        assertEquals(ModelCheck.NotRun, check(failing, sdk = 31).run().model)
+        assertTrue(failing.generated.isEmpty())
+    }
+
+    @Test
+    fun `a second key that fails leaves the first answer as it was and keeps nothing of the exception`() {
+        val marker = "MARKER-brand=google model=Pixel challenge=0011"
+        val keystore = object : FakeKeystore(sony) {
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey {
+                if (deviceProperties) {
+                    generated += alias
+                    throw java.security.ProviderException("Failed", IllegalStateException(marker))
+                }
+                return super.generate(alias, challenge, false)
+            }
+        }
+        val seen = mutableListOf<AttestationSeen>()
+        val result = check(keystore, parse = answer(keystore), sdk = 31, lab = { seen += it }, codes = { listOf(8) }).run()
+        val alone = FakeKeystore(sony).let { check(it, parse = answer(it), sdk = 30).run() }
+        assertEquals(alone.integrity, result.integrity)
+        assertNull(result.failure)
+        assertEquals(ModelCheck.NotConfirmed, result.model)
+        // Both keys deleted, the second also though it threw.
+        assertEquals(keystore.generated, keystore.deleted)
+        assertEquals(2, keystore.deleted.size)
+        val ids = seen.single().ids
+        assertEquals(listOf("NotConfirmed", "NotConfirmed"), listOf(ids?.outcome, ids?.kept))
+        assertEquals(listOf(8), ids?.codes)
+        val record = listOf(seen.single().verdict, ids?.outcome, ids?.kept, ids?.codes.toString())
+        assertTrue(record.none { it.orEmpty().contains("MARKER") || it.orEmpty().contains("Pixel") })
+    }
+
+    @Test
+    fun `a second answer that the hardware does not confirm is not confirmed`() {
+        // The second key's chain forged, under another root, answering another challenge, in software, or
+        // without the manufacturer or the model.
+        fun second(chain: List<X509Certificate>, parse: (FakeKeystore) -> (ByteArray) -> AttestationFields?): ModelCheck {
+            val keystore = FakeKeystore(sony, chain)
+            return check(keystore, parse = parse(keystore), sdk = 31).run().model
+        }
+        assertEquals(ModelCheck.NotConfirmed, second(listOf(sony[0]) + sony, ::answer))
+        assertEquals(ModelCheck.NotConfirmed, second(otherPhone, ::answer))
+        val another = { keystore: FakeKeystore ->
+            { extension: ByteArray ->
+                keystore.challengeOf(extension)?.let { if (keystore.properties.last()) fields("another".toByteArray(), ids = true) else fields(it) }
+            }
+        }
+        assertEquals(ModelCheck.NotConfirmed, second(sony, another))
+        val software = { keystore: FakeKeystore ->
+            { extension: ByteArray ->
+                keystore.challengeOf(extension)?.let { fields(it, ids = keystore.properties.last(), level = if (keystore.properties.last()) 0 else 1) }
+            }
+        }
+        assertEquals(ModelCheck.NotConfirmed, second(sony, software))
+        for (drop in listOf("manufacturer", "model")) {
+            val without = { keystore: FakeKeystore ->
+                { extension: ByteArray ->
+                    keystore.challengeOf(extension)?.let { challenge ->
+                        val full = fields(challenge, ids = keystore.properties.last())
+                        AttestationFields(
+                            full.attestationVersion, full.securityLevel, full.deviceLocked, full.verifiedBoot, full.osVersion,
+                            full.osPatchLevel, full.vendorPatchLevel, full.bootPatchLevel, full.challenge, full.verifiedBootKey,
+                            full.verifiedBootHash, full.brand, full.device, full.product,
+                            manufacturer = full.manufacturer.takeIf { drop != "manufacturer" },
+                            model = full.model.takeIf { drop != "model" },
+                        )
+                    }
+                }
+            }
+            assertEquals(drop, ModelCheck.NotConfirmed, second(sony, without))
+        }
+        // And the positive case through the same path.
+        assertEquals(ModelCheck.Confirmed("Sony", "SO-52B"), second(sony, ::answer))
+    }
+
+    @Test
+    fun `the lab's switch runs the second key on an unconfirmed answer for the record alone`() {
+        val keystore = object : FakeKeystore(sony) {
+            override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey {
+                if (deviceProperties) {
+                    generated += alias
+                    throw java.security.ProviderException("Unable to attest device ids")
+                }
+                return super.generate(alias, challenge, false)
+            }
+        }
+        val software = { extension: ByteArray -> keystore.challengeOf(extension)?.let { fields(it, level = 0) } }
+        val seen = mutableListOf<AttestationSeen>()
+        val result = check(keystore, parse = software, sdk = 31, lab = { seen += it }, codes = { listOf(8) }, labModel = true).run()
+        assertEquals(ModelCheck.NotRun, result.model)
+        assertEquals(2, keystore.generated.size)
+        assertEquals(keystore.generated, keystore.deleted)
+        val ids = seen.single().ids
+        assertEquals(Triple("NotConfirmed", listOf(8), "NotRun"), Triple(ids?.outcome, ids?.codes, ids?.kept))
+        // Without the switch, as in a release build: no second key, nothing recorded of it.
+        val plain = FakeKeystore(sony)
+        seen.clear()
+        check(plain, parse = { e -> plain.challengeOf(e)?.let { fields(it, level = 0) } }, sdk = 31, lab = { seen += it }).run()
+        assertEquals(1, plain.generated.size)
+        assertNull(seen.single().ids)
     }
 }

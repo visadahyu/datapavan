@@ -180,5 +180,41 @@ enum class IntegrityFailure {
     KEYS_REFUSED,
 }
 
-/** What the hardware check found: the attestation's decoded state, or why there is none. */
-data class IntegrityResult(val integrity: Integrity? = null, val failure: IntegrityFailure? = null)
+/**
+ * What the phone's secure hardware says of its maker and model, from a second throwaway key with the device's
+ * properties (HardwareCheck; the identity unit, ADR 0056). Held in memory for one audit, never kept.
+ */
+sealed interface ModelCheck {
+    /** The name the lab's record gives it. */
+    val name: String
+
+    /**
+     * Google's root confirms a hardware attestation that holds [manufacturer] and [model] in the list the secure
+     * hardware enforces: the values it compared with its factory copy, as the keystore's bytes (UTF-8, unsanitised).
+     */
+    data class Confirmed(val manufacturer: String, val model: String) : ModelCheck {
+        override val name get() = "Confirmed"
+    }
+
+    /** The key failed, or its answer is not confirmed or lacks the manufacturer or model. Many phones do not offer it. */
+    data object NotConfirmed : ModelCheck {
+        override val name get() = "NotConfirmed"
+    }
+
+    /** Android 10 or 11: device properties in an attestation need Android 12. */
+    data object Unavailable : ModelCheck {
+        override val name get() = "Unavailable"
+    }
+
+    /** The first check was not confirmed, so the second key was not asked for. */
+    data object NotRun : ModelCheck {
+        override val name get() = "NotRun"
+    }
+}
+
+/** What the hardware check found: the attestation's decoded state, or why there is none, and the model's check. */
+data class IntegrityResult(
+    val integrity: Integrity? = null,
+    val failure: IntegrityFailure? = null,
+    val model: ModelCheck = ModelCheck.NotRun,
+)

@@ -7,6 +7,7 @@ import android.app.WallpaperManager
 import android.app.admin.DevicePolicyManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import androidx.annotation.RequiresApi
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -488,16 +489,22 @@ class DeviceCollector(private val context: Context) {
             return opening(lab, error)
         }
         val random = SecureRandom()
-        return HardwareCheck(
-            keystore = keystore,
-            chains = ::attestationChain,
-            // Parsed in the parsers' isolated process (ParserService), like every untrusted input.
-            parse = { extension -> Parsers(context).use { it.parseAttestation(extension) } },
-            random = random::nextBytes,
-            now = ::Date,
-            failure = ::failureOf,
-            lab = lab,
-        ).run()
+        // Parsed in the parsers' isolated process (ParserService), like every untrusted input: one binding for the
+        // check's two keys, opened at the first parse and closed once both are done.
+        return Parsers(context).use { parsers ->
+            HardwareCheck(
+                keystore = keystore,
+                chains = ::attestationChain,
+                parse = parsers::parseAttestation,
+                random = random::nextBytes,
+                now = ::Date,
+                failure = ::failureOf,
+                lab = lab,
+                sdk = Build.VERSION.SDK_INT,
+                codes = ::codesOf,
+                labModel = AttestationLab.asksForModel(context),
+            ).run()
+        }
     }
 
     /** A check that failed before it began: AndroidKeyStore could not be opened. */
@@ -518,6 +525,15 @@ class DeviceCollector(private val context: Context) {
         return HardwareCheck.failureOf(errors)
     }
 
+    /** The keystore's numeric codes among [error]'s causes (Android 13 and later), for the lab's record alone. */
+    private fun codesOf(error: Exception): List<Int> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        HardwareCheck.keystoreErrors(error) { cause ->
+            (cause as? android.security.KeyStoreException)?.let { KeystoreError(it.numericErrorCode, it.retryPolicy) }
+        }.map { it.code }.toList()
+    } else {
+        emptyList()
+    }
+
     private fun attestationChain(): AttestationChain {
         val data = DataPackStore.get(context, NativePacks)
         return AttestationChain.load(data.active, data.bundled)
@@ -532,15 +548,21 @@ class DeviceCollector(private val context: Context) {
 private class AndroidAttestationKeystore : AttestationKeystore {
     private val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
-    override fun generate(alias: String, challenge: ByteArray): PublicKey {
+    override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey {
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE)
-        generator.initialize(
-            KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
-                .setDigests(KeyProperties.DIGEST_SHA256)
-                .setAttestationChallenge(challenge)
-                .build(),
-        )
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+            .setDigests(KeyProperties.DIGEST_SHA256)
+            .setAttestationChallenge(challenge)
+        // HardwareCheck asks for the device's properties on Android 12 and later only. No permission: keystore2
+        // passes an ordinary app's request to KeyMint, which compares the values with its factory copy.
+        if (deviceProperties && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) withDeviceProperties(spec)
+        generator.initialize(spec.build())
         return generator.generateKeyPair().public
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun withDeviceProperties(spec: KeyGenParameterSpec.Builder) {
+        spec.setDevicePropertiesAttestationIncluded(true)
     }
 
     override fun chain(alias: String): List<X509Certificate> =

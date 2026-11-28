@@ -6,4 +6,8 @@ import android.content.Context
 object AttestationLab {
     @Suppress("UNUSED_PARAMETER")
     fun recorder(context: Context): (AttestationSeen) -> Unit = { _ -> }
+
+    /** Release builds never run the second key but where the first answer is confirmed. */
+    @Suppress("UNUSED_PARAMETER", "FunctionOnlyReturningConstant")
+    fun asksForModel(context: Context): Boolean = false
 }

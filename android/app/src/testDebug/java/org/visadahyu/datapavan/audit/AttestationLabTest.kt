@@ -62,6 +62,18 @@ class AttestationLabTest {
     }
 
     @Test
+    fun `the second key's line holds a name and numbers, never text of an exception`() {
+        val seen = AttestationSeen("TEST_ROOT", AttestationTrust.TEST_ROOT, 0, emptyList(), ModelSeen("NotConfirmed", listOf(8, -66), "NotRun"))
+        val lines = AttestationLab.lines(seen)
+        assertEquals("ids outcome=NotConfirmed codes=8,-66 kept=NotRun", lines[lines.size - 2])
+        assertEquals("end", lines.last())
+        val none = AttestationLab.lines(AttestationSeen("GOOGLE_ROOT", AttestationTrust.GOOGLE_ROOT, 1, emptyList(), ModelSeen("Confirmed", emptyList(), "Confirmed")))
+        assertEquals("ids outcome=Confirmed codes=- kept=Confirmed", none[none.size - 2])
+        // ModelSeen holds an outcome's name, integers and a name: the line's grammar leaves room for nothing else.
+        assertTrue(lines.filter { it.startsWith("ids ") }.all { Regex("ids outcome=[A-Za-z]+ codes=(-|-?[0-9]+(,-?[0-9]+)*) kept=[A-Za-z]+").matches(it) })
+    }
+
+    @Test
     fun `a failed check without a chain says so`() {
         val lines = AttestationLab.lines(AttestationSeen("failed: FAILED (ProviderException)", null, null, emptyList()))
         assertEquals(listOf("check verdict=failed: FAILED (ProviderException) chain=- level=- certificates=0", "end"), lines)
