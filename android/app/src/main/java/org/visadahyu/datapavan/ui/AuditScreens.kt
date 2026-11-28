@@ -110,6 +110,7 @@ import org.visadahyu.datapavan.audit.TrackerInfo
 import org.visadahyu.datapavan.audit.TrackerScanner
 import org.visadahyu.datapavan.audit.UsageFacts
 import org.visadahyu.datapavan.audit.UsageReader
+import org.visadahyu.datapavan.audit.sameName
 import org.visadahyu.datapavan.audit.shownValue
 import org.visadahyu.datapavan.datapack.DataPackRules
 import org.visadahyu.datapavan.core.NativePacks
@@ -610,8 +611,7 @@ private fun identityLines(device: DeviceFacts, integrity: Integrity): List<Pair<
     when (val model = device.model) {
         is ModelCheck.Confirmed -> {
             add(R.string.device_model_confirmed to "${shownValue(model.manufacturer)} ${shownValue(model.model)}")
-            val alike = model.manufacturer.trim().equals(device.systemManufacturer.trim(), ignoreCase = true) &&
-                model.model.trim().equals(device.systemModel.trim(), ignoreCase = true)
+            val alike = sameName(model.manufacturer, device.systemManufacturer) && sameName(model.model, device.systemModel)
             if (!open && !alike) add(R.string.device_model_system_names to "${shownValue(device.systemManufacturer)} ${shownValue(device.systemModel)}")
         }
         ModelCheck.NotConfirmed -> add(R.string.device_model_not_confirmed to null)

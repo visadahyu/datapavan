@@ -193,6 +193,8 @@ class IntegrityLinesTest {
         )
         // Alike once trimmed and without case: nothing more.
         assertEquals(4, identity(locked, ModelCheck.Confirmed("Sony", "SO-52B"), manufacturer = " SONY", patch = 202_607).size)
+        // Nor where they differ only by characters the line drops (the review's n5).
+        assertEquals(4, identity(locked, ModelCheck.Confirmed("Sony", "SO-52B"), systemModel = "SO-52B\u200B", patch = 202_607).size)
         // Where the hardware says the boot is open, the cards say it, not these lines.
         val open = identity(locked.copy(deviceLocked = false, verifiedBoot = 2), ModelCheck.Confirmed("Sony", "SO-52B"), systemModel = "XQ-BT52", patch = 202_609)
         assertEquals(false, open.any { it.first == R.string.device_model_system_names || it.first == R.string.device_patch_system_states })

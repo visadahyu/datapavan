@@ -72,11 +72,13 @@
    hardware answer that states an unlocked bootloader, or a boot not verified or failed (`Rules.bootOpen`), and is
    silent elsewhere:
    - **the model** (`MODEL_NOT_AS_ATTESTED`): a confirmed model whose manufacturer or model differs from
-     `Build.MANUFACTURER` or `Build.MODEL`, trimmed, without case, in no locale;
+     `Build.MANUFACTURER` or `Build.MODEL`, trimmed, without case, in no locale, and without the characters the
+     page does not show (control, format, separator, surrogate, private-use and unassigned), so that no card shows
+     the same name on both sides;
    - **the security patch** (`PATCH_NOT_AS_ATTESTED`): the attested OS patch level against
      `Build.VERSION.SECURITY_PATCH`, to the month;
    - **the system's build** (`SYSTEM_NOT_FROM_VENDOR_BUILD`): the system partition's incremental against the vendor
-     partition's, from `Build.getFingerprintedPartitions()`.
+     partition's, from `Build.getFingerprintedPartitions()`, without the characters the page does not show.
    Why the gate (the audit's M1 to M3): on a phone the hardware confirms locked and verified, every partition is
    one the maker signed, so a difference is the maker's own. From Android 14 the framework sends for attestation
    `ro.product.<id>_for_attestation`, else the vendor partition's names, which may differ from the product

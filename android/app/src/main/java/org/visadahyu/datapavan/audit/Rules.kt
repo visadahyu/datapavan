@@ -295,8 +295,9 @@ object Rules {
 
     /**
      * The three contradictions of a phone whose boot the hardware says is open ([bootOpen]): the attested maker or
-     * model against the system's, trimmed, compared without case and in no locale; the attested OS patch level
-     * against the system's, to the month; the system partition's incremental against the vendor's. Only the
+     * model against the system's, in their visible forms ([visibleValue]: without the characters the display drops,
+     * trimmed), compared without case and in no locale; the attested OS patch level against the system's, to the
+     * month; the system partition's incremental against the vendor's, in their visible forms. Only the
      * incremental of a build is compared: the build ID differs between the two parts on stock Samsung firmware (the
      * A56, `CP2A.260605.016` over `AP3A.240905.015.A2`, the same incremental), and the product names on stock Samsung
      * and on Google's Android 17 image.
@@ -313,11 +314,10 @@ object Rules {
         if (attested != null && stated != null && attested != stated) add(FindingKind.PATCH_NOT_AS_ATTESTED)
         val system = device.systemBuild
         val vendor = device.vendorBuild
-        if (system != null && vendor != null && system.incremental != vendor.incremental) add(FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD)
+        if (system != null && vendor != null && visibleValue(system.incremental) != visibleValue(vendor.incremental)) {
+            add(FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD)
+        }
     }
-
-    /** Two names alike once trimmed, without case, whatever the phone's language (in Turkish, I and ı stay apart otherwise). */
-    private fun sameName(attested: String, stated: String) = attested.trim().equals(stated.trim(), ignoreCase = true)
 
     /** API 31: Android 12, whose phones all have secure hardware for keys where they meet Android's requirements. */
     private const val ANDROID_12 = 31

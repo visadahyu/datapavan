@@ -54,20 +54,33 @@ internal const val SHOWN_CHARACTERS = 64
  * A value from the system or the hardware (a maker's or a model's name, a build), for display only: without control,
  * format, line and paragraph separator, surrogate, private-use and unassigned characters (Unicode's Cc, Cf, Zl, Zp,
  * Cs, Co, Cn), which could reorder or break the words around it, and at most [SHOWN_CHARACTERS] characters. The
- * rules compare the raw values, trimmed; only what is shown passes here.
+ * rules compare the same values without those characters, whatever their length ([visibleValue]).
  */
 internal fun shownValue(text: String): String {
+    val kept = withoutHidden(text)
+    val end = if (kept.codePointCount(0, kept.length) > SHOWN_CHARACTERS) kept.offsetByCodePoints(0, SHOWN_CHARACTERS) else kept.length
+    return kept.substring(0, end).trim()
+}
+
+/**
+ * [text] without the characters [shownValue] drops, trimmed, and not cut: the form in which the rules and the phone's
+ * page compare a value, so that a difference made only of characters the display drops (a zero-width space, a NUL)
+ * raises no card whose two sides read the same (the identity unit's review, n5).
+ */
+internal fun visibleValue(text: String): String = withoutHidden(text).trim()
+
+/** Two names alike in their visible forms ([visibleValue]), without case, whatever the phone's language (in Turkish, I and ı stay apart otherwise). */
+internal fun sameName(attested: String, stated: String) = visibleValue(attested).equals(visibleValue(stated), ignoreCase = true)
+
+private fun withoutHidden(text: String): String {
     val kept = StringBuilder()
-    var count = 0
     var at = 0
-    while (at < text.length && count < SHOWN_CHARACTERS) {
+    while (at < text.length) {
         val point = text.codePointAt(at)
         at += Character.charCount(point)
-        if (Character.getType(point) in HIDDEN) continue
-        kept.appendCodePoint(point)
-        count++
+        if (Character.getType(point) !in HIDDEN) kept.appendCodePoint(point)
     }
-    return kept.toString().trim()
+    return kept.toString()
 }
 
 private val HIDDEN = setOf(

@@ -507,6 +507,25 @@ class RulesTest {
     }
 
     @Test
+    fun `a difference made only of characters the display drops raises no card`() {
+        // A zero-width space, a NUL, a right-to-left override: the card would show the same name or build on both sides.
+        for (hidden in listOf("\u200B", "\u0000", "\u202E")) {
+            assertEquals(hidden, emptySet<FindingKind>(), told(identity(manufacturer = "sam${hidden}sung", systemModel = "SM-A566B$hidden")))
+            assertEquals(hidden, emptySet<FindingKind>(), told(identity(system = PartitionBuild("CP2A.260605.016", "A566BXXUEDZJ1$hidden"))))
+        }
+        // A visible difference still counts, past the 64 characters shown too, and a build's case is its own.
+        assertEquals(setOf(FindingKind.MODEL_NOT_AS_ATTESTED), told(identity(systemModel = "SM-A566B\u200BX")))
+        assertEquals(
+            setOf(FindingKind.MODEL_NOT_AS_ATTESTED),
+            told(identity(model = ModelCheck.Confirmed("samsung", "M".repeat(70)), systemModel = "M".repeat(69))),
+        )
+        assertEquals(
+            setOf(FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD),
+            told(identity(system = PartitionBuild("CP2A.260605.016", "a566bxxuedzj1"))),
+        )
+    }
+
+    @Test
     fun `the patch is compared to the month, and an unread one is no fact`() {
         assertEquals(setOf(FindingKind.PATCH_NOT_AS_ATTESTED), told(identity(patch = 202_610)))
         assertEquals(setOf(FindingKind.PATCH_NOT_AS_ATTESTED), told(identity(patch = 202_509)))

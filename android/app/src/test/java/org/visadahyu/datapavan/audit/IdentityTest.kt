@@ -55,6 +55,15 @@ class IdentityTest {
     }
 
     @Test
+    fun `a visible value drops what a shown one drops, and is never cut`() {
+        assertEquals("SM-A566B", visibleValue(" SM-A566B\u200B\u0000"))
+        assertEquals("x".repeat(65), visibleValue("x".repeat(65)))
+        assertEquals(true, sameName("SAMSUNG", " sam\u202Esung "))
+        assertEquals(false, sameName("SM-A566B", "SM-A566E"))
+        assertEquals(false, sameName("x".repeat(65), "x".repeat(64)))
+    }
+
+    @Test
     fun `a shown value loses what could reorder or break the words, and is cut at 64 characters`() {
         assertEquals("Pixel 9 Pro", shownValue("Pixel 9 Pro"))
         assertEquals("evil", shownValue("e‮v⁦i\u0000l"))
