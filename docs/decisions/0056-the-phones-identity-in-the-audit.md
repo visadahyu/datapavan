@@ -165,8 +165,10 @@
 - **Time.** The second key took 71 ms on the A56, and 55 to 1,385 ms to fail on the emulators, behind the app list.
 - **Sizes.** The network part's library does not change: Advanced's release `libdatapavan_network.so` is byte for
   byte main's on all three ABIs (built with Gradle, `:app:assembleRelease`, from main at `6973b135` and from this
-  unit). The audit's library, `libdatapavan.so`, grows by 624 bytes on arm64-v8a, 240 on armeabi-v7a and 736 on
-  x86_64 with the parser and the record. No budget applies to it.
+  unit), and stays so after the review's fixes, whose one change to the engine is the parser's reading of an empty
+  ID (built again with Gradle and compared on all three ABIs, 2026-11-28). The audit's library, `libdatapavan.so`,
+  grows by 624 bytes on arm64-v8a, 240 on armeabi-v7a and 736 on x86_64 with the parser and the record, as measured
+  before those fixes. No budget applies to it.
 - **What would make it stronger:** the Verifier (ADR 0040, decision 6), which would close a hook's forced
   failures; ID attestation of the IMEI verified outside the phone (Enterprise, stage 2); and a measured sample of
   makers' stock firmware for `_for_attestation`, the partitions' builds and device-properties attestation.
