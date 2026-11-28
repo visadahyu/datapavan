@@ -12,6 +12,13 @@ One lab command per call; its arguments are the words after it, to the end. File
 `noBackupFilesDir/lab/` and read by `adb exec-out run-as org.visadahyu.datapavan.advanced cat files/../no_backup/lab/NAME`
 (builder A states the exact path in `scripts/real-apps/FORMAT.md` once known), then removed by `run-as … rm`.
 
+**As built** (builder A, 2026-11-28): `scripts/real-apps/FORMAT-builder-a.md` in the datapavan repository states
+the exact `run-as` path, the log's integer codes, and five additions that win over this file: the JNI entry takes a
+capacity; every lab file is written as `NAME.part` and renamed when whole (so after `log-json-waiting` the file is
+absent, not incomplete); the extra lines `lab-usage`, `lab-trace drain-failed`, `log-json-failed N`,
+`blocking-waiting` and `blocking-failed`; start's capacity from 1 to 1,048,576 and `log-json`'s window at most 31
+days; and a TCP down record carries its read time, so records are not in time order and readers sort them.
+
 ## 1. The burst trace file, `trace-<n>.bin` (little-endian)
 **Header, 32 bytes:**
 
