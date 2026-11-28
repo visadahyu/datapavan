@@ -49,11 +49,32 @@ fn answer(command: jint, argument: jlong) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use datapavan_net::engine::{Addresses, Limits};
+    use datapavan_net::{Config, Engine, Platform};
+    use std::net::SocketAddr;
+    use std::os::fd::{OwnedFd, RawFd};
+    use std::sync::Arc;
+
+    struct NoApp;
+
+    impl Platform for NoApp {
+        fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+            None
+        }
+
+        fn protect(&self, _: RawFd) -> bool {
+            true
+        }
+
+        fn log(&self, _: &[u8]) {}
+    }
 
     /// The commands as `LabTrace` gives them: the status after each, and a drain's file; nothing for another. One test
-    /// alone, since the trace is the process's and no other test of this crate starts it.
+    /// alone, since the trace is the process's and no other test of this crate starts or stops it; the others' fresh
+    /// engines write their epochs' markers into it while it runs, as this test's own engine does, so the file holds
+    /// markers, and nothing else.
     #[test]
-    fn the_commands_give_the_status_and_the_file() {
+    fn the_commands_give_the_status_and_the_file() -> std::io::Result<()> {
         let word = |bytes: &[u8], at: usize| {
             u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
         };
@@ -67,10 +88,32 @@ mod tests {
             "at most the trace's bound"
         );
         assert_eq!(word(&answer(STATUS, 0), 0), 1);
+        let (end, _tunnel) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let config = Config {
+            limits: Limits::default(),
+            mtu: 1500,
+            keep_flows: 0,
+            addresses: Addresses::COMMON,
+        };
+        Engine::start(OwnedFd::from(end), config, Arc::new(NoApp), None)?.stop();
         let file = answer(DRAIN, 0);
-        assert_eq!((&file[..4], file.len()), (&b"DPLT"[..], labtrace::HEADER));
+        assert_eq!(&file[..4], b"DPLT");
+        let count = word(&file, 28) as usize;
+        assert!(count >= 1, "this test's engine's marker");
+        assert_eq!(file.len(), labtrace::HEADER + labtrace::RECORD * count);
+        for record in file[labtrace::HEADER..].chunks(labtrace::RECORD) {
+            let mut flow = [0; 8];
+            flow.copy_from_slice(&record[4..12]);
+            assert_eq!(
+                (u64::from_le_bytes(flow), word(record, 12)),
+                (labtrace::MARKER, labtrace::NO_UID),
+                "a fresh start's marker, and nothing else"
+            );
+        }
         assert_eq!(word(&answer(STOP, 0), 0), 0);
         assert_eq!(answer(4, 0), Vec::<u8>::new());
         assert_eq!(answer(-1, 0), Vec::<u8>::new());
+        Ok(())
     }
 }
