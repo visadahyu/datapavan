@@ -50,11 +50,14 @@ rules the app side adds to the format. The code is `core/net/src/engine/labtrace
 - `lab-usage COMMAND ARGUMENTS`: a lab command whose arguments are not its own, with what it takes; nothing is done.
   For example `lab-usage lab-trace start [CAPACITY 1-1048576]|stop|drain|status` and
   `lab-usage log-json FROM_MS TO_MS (at most 31 days)`.
-- `lab-trace drain-failed`: the trace was drained but its file could not be written; those events are lost.
-- `log-json-failed N`: the file `log-N.jsonl` could not be written (`log-json-failed 0` where the lab's folder could
-  not be made). After `log-json-waiting N` the file may still appear whole later; the runner asks again under a new N
-  rather than waiting for it.
-- `blocking-waiting` and `blocking-failed` after a lab blocking command, as `blocking-set` prints them.
+- Since the review round (`FORMAT.md`, "No dump waits"), every lab command that takes time answers at once with a job
+  number and is polled: `lab-trace drain` answers `drain-started N E D` or `drain-failed`, and `lab-trace poll N`
+  answers `drained N E D`, `drain-failed N` (the trace was drained but its file could not be written; those events are
+  lost), `drain-running N` or `drain-lost N`; `log-json` answers `log-json-started N`, and `log-json-poll N` gives the
+  locked-day lines then `log-json N COUNT`, or `log-json-failed N` (the file could not be written), `-running N` or
+  `-lost N`; `log-json-waiting` no longer exists. The lab's blocking commands answer `blocking-started N`, and
+  `blocking-poll N` prints the job's lines, `blocking-waiting` or `blocking-failed` among them as `blocking-set`
+  prints them, then `blocking-done N`, or `-running N`, `-lost N`.
 - The words before a lab command are the dump's other commands, as before; the lab command takes every word after it.
 
 ## The `log-json` lines
