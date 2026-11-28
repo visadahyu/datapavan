@@ -189,7 +189,7 @@ ok "the lab build runs ($status)"
     fail "the network part did not take the burst lab as the network's resolver"
 # The connection log keeps nothing on a fresh install (0 days) until its retention is set, and the trace's flows
 # join their names and spans only through it.
-grep -qx 'log-retention 1 set' <<<"$(dump log-retention 1)" || fail "the connection log's retention could not be set"
+grep -qx 'log-retention 7 set' <<<"$(dump log-retention 7)" || fail "the connection log's retention could not be set"
 lab_job blocking-switch off >/dev/null || fail "blocking-switch off did not complete"
 grep -q '^lab-trace started ' <<<"$(dump lab-trace start)" || fail "lab-trace start did not answer 'lab-trace started'"
 result=$(lab_fixture bursts 30 --es name bursts.burstlab-a.home.arpa --es port "$BURSTS")
