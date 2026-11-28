@@ -169,16 +169,11 @@ def check(args):
         fail(f"the ticker's chance rate under the start lag: {coupled} of {len(arriving)}")
     print(f"ok: the ticker's chance rate under the start lag: {coupled} of {len(arriving)} ({rate:.2f})")
     # 6. The TCP down lag.
-    sends = [ms for kind, name, _, ms in lab_events if kind == "send" and name == "bursts"]
-    seen = sorted(e.t for e in down)
-    lags = []
-    for ms in sends:
-        rel = ms - trace.wall_start
-        later = [t for t in seen if t >= rel - 1000]
-        if later:
-            lags.append(min(later, key=lambda t: abs(t - rel)) - rel)
+    # Each send is matched to its own first byte in the trace (step 3), not to the nearest event: the emulator's
+    # clock and this computer's differ by more than the sends' spacing, which the nearest event would mix up.
+    lags = [arrivals[j] - (sizes[j][1] - trace.wall_start) for j in range(len(arrivals))]
     if len(lags) < 10:
-        fail(f"only {len(lags)} of the lab's {len(sends)} sends were found in the trace")
+        fail(f"only {len(lags)} of the lab's {len(sizes)} sends were found in the trace")
     lags.sort()
     spread = lags[int(0.9 * (len(lags) - 1))] - lags[int(0.1 * (len(lags) - 1))]
     if spread >= 50:
