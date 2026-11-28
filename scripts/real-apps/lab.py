@@ -300,16 +300,20 @@ def check(phone, packages=(), private_dns=None, battery_only=False, phonebook=Fa
         record["log_retention_days"] = days
         record["dns_way"] = " ".join(lines_starting(lines, "dns-way")[0].split()[:2]) if lines_starting(lines, "dns-way") else "-"
         say(f"ok: Private DNS {mode}; Datapavan's DNS {record['dns_way']}")
+        # No tool in the chain (audit 4.7): none installed, or tools installed that do not answer, as on the A40,
+        # which keeps the circumvention tools its earlier labs used. A tool that answers would carry the apps' flows.
         tool = [line for line in phone.dump("find-tool") if line.startswith("tool ")]
-        if tool[:1] != ["tool none"]:
-            raise device.Refused(f"find-tool says '{tool[0] if tool else 'nothing'}', not 'tool none'")
+        if not tool or not (tool[0] == "tool none" or (tool[0].startswith("tool installed ")
+                                                       and tool[0].endswith(" not-answering"))):
+            raise device.Refused(f"find-tool says '{tool[0] if tool else 'nothing'}': a tool answers, or none was read")
+        record["find_tool"] = tool[0].split()[1]
         owners = device.connectivity_vpn_owners(phone.shell("dumpsys connectivity"))
         if owners != {uids[APP]}:
             raise device.Refused("another VPN is running, or Datapavan's VPN is not up")
         always = phone.shell("settings get secure always_on_vpn_app").strip()
         if always not in ("", "null", APP):
             raise device.Refused("another VPN app is set always-on")
-        say("ok: Datapavan's VPN is the only one, no other is always-on, and find-tool says tool none")
+        say(f"ok: Datapavan's VPN is the only one, no other is always-on, and no tool answers ({tool[0]})")
     held = held_permissions(phone, packages, location)
     if held and not held_ok:
         pkg = sorted(held)[0]
