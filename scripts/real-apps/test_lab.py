@@ -224,6 +224,7 @@ class FakePhone:
         self.serial = "emulator-5554" if emulator else "R0000LAB"
         self.env = dict(os.environ)
         self.events, self.segments, self.drain_plan = list(events), list(segments), drain_plan or {}
+        self.retention = 30
         self.log = []
         self.up0, self.wall0, self.clock0 = 7_000_000, WALL, clock.now
         self.installed = {PKG: 42, lab.APP: 1, "com.google.android.gms": 300}
@@ -339,7 +340,8 @@ class FakePhone:
     def dump(self, *words, timeout=120):
         self.log.append(("dump", " ".join(words)))
         lab_lines, blocking_extra = self.lab_command(list(words))
-        base = ["running true", "private-dns off", "dns-way doh x"]
+        base = ["running true", "private-dns off", "dns-way doh x",
+                f"log retention {self.retention} days 0 records 0 key-rows 0 key true lock open failures 0 skipped 0"]
         if words[:1] == ("find-tool",):
             base.append("tool none")
         state = ["lab-state trace on", "lab-state exempt yes", "lab-state left-out -", "lab-state epoch 0"] \
@@ -531,6 +533,15 @@ class Session(unittest.TestCase):
             rows = [line.rstrip("\n").split("\t") for line in f][1:]
         self.assertTrue(rows and all(r[5] == "0" for r in rows))
         self.assertTrue(all(r[8] == "0" for r in rows))  # no wall-clock step
+
+    def test_a_log_that_keeps_nothing_is_refused_before_any_launch(self):
+        self.scan()
+        phone = FakePhone(self.clock)
+        phone.retention = 0
+        with self.assertRaises(device.Refused) as caught:
+            self.run_session(phone, self.args("launch", arm="on"))
+        self.assertIn("connection log keeps 0 days", str(caught.exception))
+        self.assertFalse([c for c in phone.sent() if c.startswith("am start")])
 
     def test_an_arm_that_does_not_hold_is_refused(self):
         self.scan()

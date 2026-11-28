@@ -291,6 +291,13 @@ def check(phone, packages=(), private_dns=None, battery_only=False, phonebook=Fa
         if (mode == "strict") != (private_dns == "strict"):
             raise device.Refused(f"Private DNS is {mode}; strict Private DNS is an arm of its own (--private-dns strict)")
         record["private_dns"] = mode
+        # The connection log keeps nothing until its retention is set (0 days by default on a fresh install), and the
+        # flows' names, ports and spans come only from it: a session without it could not join its trace to a flow.
+        kept = [line.split() for line in lines_starting(lines, "log retention")]
+        days = int(kept[0][2]) if kept and len(kept[0]) > 2 and kept[0][2].isdigit() else 0
+        if days < 7 and not battery_only:
+            raise device.Refused(f"the connection log keeps {days} days; set 7 or 30 first (the dump's log-retention 7)")
+        record["log_retention_days"] = days
         record["dns_way"] = " ".join(lines_starting(lines, "dns-way")[0].split()[:2]) if lines_starting(lines, "dns-way") else "-"
         say(f"ok: Private DNS {mode}; Datapavan's DNS {record['dns_way']}")
         tool = [line for line in phone.dump("find-tool") if line.startswith("tool ")]
