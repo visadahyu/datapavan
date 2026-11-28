@@ -166,7 +166,7 @@ class Phone:
         """A uiautomator dump of the screen, read into memory and deleted from the phone at once; never on disk here."""
         self.shell(f"rm -f {UI_DUMP}; uiautomator dump {UI_DUMP} >/dev/null 2>&1", check=False)
         try:
-            return self.adb("exec-out", "cat", UI_DUMP, check=False)
+            return self.adb("exec-out", "cat", UI_DUMP, check=False, binary=True)
         finally:
             self.shell(f"rm -f {UI_DUMP}", check=False)
 
