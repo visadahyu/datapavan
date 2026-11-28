@@ -382,9 +382,11 @@ jobs:
   #   verification, which gives a test fixture app risky access and checks that the audit reports it, the
   #   remediation plan's hand-off, journal and undo with the same fixture, the launcher shortcuts as
   #   Android hands them to the launcher, the data pack import, and Android's own labels read from the phone in eight
-  #   languages against AOSP's text, with the screens that quote them, a skip failing (ADR 0054) (scripts/smoke.sh,
+  #   languages against AOSP's text, with the screens that quote them, a skip failing (ADR 0054), and the phone's
+  #   identity against the identity lab's probe: no card of another build, developer options, the identity page, and
+  #   the lab record of the second key holding only its numeric code (ADR 0056) (scripts/smoke.sh,
   #   scripts/verify-audit.sh, scripts/verify-plan.sh, scripts/verify-shortcuts.sh, scripts/verify-datapack.sh,
-  #   scripts/verify-labels.sh);
+  #   scripts/verify-labels.sh, scripts/verify-identity.sh);
   # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);
   # - blocking: tracker blocking and its undo (W8, part 3a, ADR 0053), the project's blocking fixture against the
   #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;

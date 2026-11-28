@@ -49,8 +49,8 @@ checks_of() {
         # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan,
         # the launcher shortcuts, the data pack import, and Android's own labels with the screens that quote them
         # (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard where
-        # LABELS_REQUIRED=1, as on CI.
-        audit) echo smoke.sh verify-audit.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-labels.sh ;;
+        # LABELS_REQUIRED=1, as on CI. Then the phone's identity against the identity lab's probe (ADR 0056).
+        audit) echo smoke.sh verify-audit.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-labels.sh verify-identity.sh ;;
         # Basic's screens in every language with the accessibility check.
         screens) echo screenshots.sh ;;
         # The network part's WireGuard upstream against the lab's peers of the kernel's WireGuard, and the import of its

@@ -45,5 +45,8 @@ for attestation, which name a model, never the phone: `ro.product.{,vendor.,prod
 `{manufacturer,model}`, `ro.product.{brand,device,name,manufacturer,model}_for_attestation`,
 `ro.product.first_api_level` and `ro.vendor.api_level`.
 
+`scripts/verify-identity.sh`, in the emulator's `audit` shard, builds the probe and installs it as its fixture: the
+probe's `build` and `key` lines are read beside what the audit shows (ADR 0056).
+
 First results, for the Android 15 and 17 emulators: the strategy repository's
 `research/2026-11-tampered-imei/lab/EMULATOR.md`.

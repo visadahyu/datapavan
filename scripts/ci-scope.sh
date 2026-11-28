@@ -276,6 +276,8 @@ emulator core/README.md
 emulator core/Cargo.lock
 emulator rust-toolchain.toml
 emulator scripts/verify-network.sh
+emulator scripts/verify-identity.sh
+emulator scripts/identity-probe/src/org/visadahyu/datapavan/identityprobe/ProbeActivity.java
 emulator scripts/adb-ui.sh
 emulator scripts/emulator-shard.sh
 emulator scripts/test-tool/src/Tool.java
@@ -323,6 +325,8 @@ no  core/jni/src/lib.rs
 no  core/fuzz/fuzz_targets/dns.rs
 no  core/deny.toml
 no  scripts/verify-audit.sh
+no  scripts/verify-identity.sh
+no  scripts/identity-probe/build.sh
 no  scripts/screenshots.sh
 no  lab/gaps/probe/src/Probe.java
 no  data/exodus/trackers.tsv
