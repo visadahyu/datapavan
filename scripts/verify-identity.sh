@@ -7,7 +7,9 @@
 #    a system from another build, whatever they are (on Android 17's image the system partition names another
 #    product, from the same build).
 # 2. Developer options, set to 1, then 0, then deleted: the information card for 1 alone, its button opening Android's
-#    Developer options; the setting as it was comes back at the end.
+#    Developer options; the setting as it was comes back at the end. It changes only while that page of Android's is
+#    stopped: while the page is started, Settings watches the setting and, when it goes off, turns Developer options off
+#    as its own switch does, USB debugging with them, and adb loses the emulator ("device offline").
 # 3. "About the phone's identity" on the phone's page opens the page, with its title and its six sections.
 # 4. No line of the maker and model on the phone's page, since the first check is not confirmed; the probe's second
 #    key fails with the keystore's code 8 (ERROR_ID_ATTESTATION_FAILURE), as the lab saw.
@@ -50,7 +52,14 @@ fi
 # Developer options as they were: "null" when the setting was never written, as on a fresh emulator.
 DEVELOPER_BEFORE=$(adb shell settings get global development_settings_enabled | tr -d '\r')
 LAB_ON=""
+# The check's dumps of the phone's page and of the card's button, kept on this computer, which a failure keeps
+# (adb-ui.sh's keep_evidence): when the device no longer answers adb, its own last dump cannot be read.
+SCREENS=$(mktemp -d)
+CHECK_DUMPS=$SCREENS
 cleanup() {
+    # Settings ends first, so that no page of Developer options left started by a failure turns USB debugging off with
+    # the setting below (2. in the header).
+    adb shell am force-stop com.android.settings >/dev/null 2>&1 || true
     if [ "$DEVELOPER_BEFORE" = null ]; then
         adb shell settings delete global development_settings_enabled >/dev/null 2>&1 || true
     else
@@ -59,6 +68,7 @@ cleanup() {
     [ -z "$LAB_ON" ] || adb shell run-as "$DATAPAVAN" rm -f files/attestation-lab >/dev/null 2>&1 || true
     adb uninstall "$PROBE" >/dev/null 2>&1 || true
     adb shell rm -f "$DUMP" >/dev/null 2>&1 || true
+    rm -rf "$SCREENS"
 }
 check_evidence_on cleanup
 
@@ -77,23 +87,45 @@ expect() {
     echo "ok: $1"
 }
 
-# The phone's page from its top to the identity button, its last item: every text on it, one per line.
+# The phone's page from its top to the identity button, its last item: every text on it, one per line. Each dump is
+# kept in $SCREENS, as phone-<reading>-<half screen>.xml.
 PAGE_TEXTS=""
+PAGE_READINGS=0
 read_phone_page() {
+    local n=0 screen
     PAGE_TEXTS=""
+    PAGE_READINGS=$((PAGE_READINGS + 1))
     scroll_to_top
     for _ in $(seq 1 20); do
         dump_screen || fail "no screen dump of the phone's page"
-        PAGE_TEXTS+=$(adb shell cat "$DUMP" | grep -o 'text="[^"]\+"' | sed 's/^text="//; s/"$//')$'\n'
-        has_dumped_identity_button && return 0
+        n=$((n + 1))
+        screen="$SCREENS/phone-$PAGE_READINGS-$n.xml"
+        adb shell cat "$DUMP" >"$screen" || fail "the phone's page's dump could not be read"
+        PAGE_TEXTS+=$(grep -o 'text="[^"]\+"' "$screen" | sed 's/^text="//; s/"$//')$'\n'
+        grep 'resource-id="identity-open"' "$screen" >/dev/null && return 0
         swipe_up
     done
     fail "the phone's page has no \"About the phone's identity\" after 20 half screens"
 }
-# Read whole, never with grep -q in a pipe, which under pipefail can fail the pipe by closing it early.
-has_dumped_identity_button() { adb shell cat "$DUMP" | grep 'resource-id="identity-open"' >/dev/null; }
 probe_done() { adb logcat -d -s "$PROBE_TAG:I" | grep ' done$' >/dev/null; }
 lab_done() { adb logcat -d -s "$LAB_TAG:I" | grep ' end$' >/dev/null; }
+
+# True when the activity $1, "package/class" with the class in full, is stopped or gone: the activity manager's history
+# holds it only as stopped or being destroyed. Read whole: under pipefail, a grep -q that stops reading early fails the
+# pipe.
+activity_stopped() {
+    local pkg=${1%%/*} class=${1#*/} activities
+    case $class in "$pkg".*) class=${class#"$pkg"} ;; esac
+    activities=$(adb shell dumpsys activity activities | tr -d '\r') || return 1
+    [ -n "$activities" ] || return 1
+    awk -v want=" $pkg/$class " '
+        /\* Hist +#[0-9]+: ActivityRecord\{/ { mine = index($0, want) > 0; next }
+        mine && $1 ~ /^state=/ {
+            if ($1 != "state=STOPPED" && $1 != "state=DESTROYING" && $1 != "state=DESTROYED") started = 1
+            mine = 0
+        }
+        END { exit started }' <<<"$activities"
+}
 
 # Fails when the phone's page, as read_phone_page read it, holds a text that starts with $1.
 expect_absent() {
@@ -168,6 +200,7 @@ expect_absent "Confirming the maker and model"
 scroll_to "Developer options are on" || fail "the card of developer options went from the screen"
 dump_screen || fail "no screen dump of the card"
 dumped=$(adb shell cat "$DUMP")
+printf '%s\n' "$dumped" >"$SCREENS/developer-card.xml"
 button=$(grep -o 'text="[^"]*"[^>]*bounds="[^"]*"' <<<"$dumped" | awk '
     /^text="Developer options are on"/ { found = 1 }
     found { n++ }
@@ -189,6 +222,10 @@ case $opened in
     *) fail "the card's button opened ${opened:-nothing}, not Android's Developer options" ;;
 esac
 back_to "$DATAPAVAN/$DATAPAVAN.MainActivity" || fail "Back did not return to Datapavan from Developer options"
+# The page left by Back stops only once Datapavan's screen has settled, seconds later under load (3.6 s on an idle
+# emulator back to its launcher): the setting changes after that (2. in the header; the audit shard, 2026-11-28, where
+# the next start of the audit found the emulator offline).
+within 30 activity_stopped "$opened" || fail "Android's Developer options page did not stop within 30 s of Back"
 
 adb shell settings put global development_settings_enabled 0
 phone_page
