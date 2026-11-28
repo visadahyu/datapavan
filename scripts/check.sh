@@ -168,6 +168,11 @@ rust_gates() {
     cd "$ROOT/core"
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --locked -- -D warnings
+    # The A40 real-apps lab's burst trace (core/net/src/engine/labtrace.rs, and the JNI crate's entry for it), which only
+    # the lab's debug build turns on (-Pdatapavan.labTrace=true): linted and tested here, since no other build compiles
+    # it. The network crate's whole suite runs with it, since its hook sits where every flow's bytes are counted.
+    cargo clippy -p datapavan-net --all-targets --locked --features lab-trace -- -D warnings
+    cargo clippy -p datapavan-network-jni --all-targets --locked --features lab-trace -- -D warnings
     # For Android through cargo-ndk, as Gradle builds the library: since W7, GotaTun's aws-lc-sys compiles C
     # for the target, which needs the NDK's clang (ADR 0035). The NDK is the version the app builds with.
     local ndk
@@ -175,8 +180,11 @@ rust_gates() {
     export ANDROID_NDK_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/ndk/$ndk"
     for abi in arm64-v8a armeabi-v7a x86_64; do
         cargo ndk -t "$abi" --platform 29 clippy --workspace --all-targets --locked -- -D warnings
+        cargo ndk -t "$abi" --platform 29 clippy -p datapavan-network-jni --all-targets --locked --features lab-trace -- -D warnings
     done
     cargo test --workspace --locked
+    cargo test -p datapavan-net --locked --features lab-trace
+    cargo test -p datapavan-network-jni --locked --features lab-trace
     # The fuzz crate has a lockfile of its own, which a new dependency of the engine must reach too
     # (CI's fuzz run, 2026-11-12: nix came in and only the workspace's lockfile had it).
     (cd "$ROOT/core/fuzz" && cargo metadata --locked --format-version 1 >/dev/null)

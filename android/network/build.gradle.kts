@@ -91,6 +91,9 @@ configurations.configureEach {
  * Only the crate's own library is kept: cargo-ndk copies every cdylib the build makes, a dependency's too, and
  * GotaTun declares one, which nothing loads. Until the size pass (2026-11-24, ADR 0053) every Advanced APK carried
  * it beside the engine: 324,064 bytes on x86_64, 304,968 on arm64-v8a and 11,808 on armeabi-v7a.
+ *
+ * The crate's [features] are passed after it, none but for the A40 real-apps lab's debug build (`lab-trace`); a task
+ * given a [refusal] fails when it runs, not when Gradle configures it, so that a build of other variants goes on.
  */
 abstract class CargoNdkTask : DefaultTask() {
     @get:InputFiles
@@ -102,6 +105,15 @@ abstract class CargoNdkTask : DefaultTask() {
 
     @get:Input
     abstract val crate: Property<String>
+
+    /** The crate's Cargo features, after `-p crate`: none, but `lab-trace` for the lab's debug build. */
+    @get:Input
+    abstract val features: ListProperty<String>
+
+    /** Why this task must not build, as for a release variant asked for the lab's trace; none to build. */
+    @get:Input
+    @get:Optional
+    abstract val refusal: Property<String>
 
     /** The file name of the crate's library, the one file kept for each ABI. */
     @get:Input
@@ -136,6 +148,7 @@ abstract class CargoNdkTask : DefaultTask() {
 
     @TaskAction
     fun build() {
+        refusal.orNull?.let { throw GradleException(it) }
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
@@ -143,6 +156,7 @@ abstract class CargoNdkTask : DefaultTask() {
         abis.get().forEach { args += listOf("-t", it) }
         args += listOf("--platform", platformLevel.get().toString(), "-o", out.absolutePath)
         args += listOf("build", "--locked", "-p", crate.get())
+        if (features.get().isNotEmpty()) args += listOf("--features", features.get().joinToString(","))
         if (release.get()) args += "--release"
 
         val dropped = setOf(
@@ -242,6 +256,11 @@ abstract class OrganisationTable : DefaultTask() {
 
 var shippedAbis: List<String> = emptyList()
 
+// -Pdatapavan.labTrace=true: the A40 real-apps lab's burst trace in the engine (core/net/src/engine/labtrace.rs) and its
+// JNI entry, for a debug variant alone; the lab's APK is Advanced's debug variant, built with
+// -Pdatapavan.rustRelease=true too so that the engine runs as it ships. A release variant's Rust task refuses it.
+val labTrace = providers.gradleProperty("datapavan.labTrace").orNull == "true"
+
 androidComponents {
     finalizeDsl { extension ->
         shippedAbis = extension.defaultConfig.ndk.abiFilters.sorted()
@@ -261,6 +280,10 @@ androidComponents {
             sources.from(listOf("clients.tsv", "names.tsv", "telegram-cidr.txt").map { repositoryRoot.file("data/messengers/$it") })
             workspaceDir.set(rustWorkspace)
             crate.set("datapavan-network-jni")
+            features.set(if (labTrace && variant.buildType == "debug") listOf("lab-trace") else emptyList())
+            if (labTrace && variant.buildType != "debug") {
+                refusal.set("-Pdatapavan.labTrace=true is for debug builds only: the lab's trace never ships in ${variant.name}")
+            }
             library.set("libdatapavan_network.so")
             abis.set(shippedAbis)
             platformLevel.set(variant.minSdk.apiLevel)
@@ -309,6 +332,8 @@ tasks.withType<Test>().configureEach {
             "docs/site/guides", "scripts/test-tool/res",
             // W8, part 3a: tracker blocking's table and exceptions, εxodus's trackers and the owners' tables (blocking/*Test.kt).
             "data/blocking", "data/exodus", "data/owners",
+            // The A40 real-apps lab's forced arm: the fixture whose rewrite the engine reads too (blocking/LabForceTest.kt).
+            "core/net/testdata/lab-force",
         )
             .map { repositoryRoot.dir(it) },
     ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("repositoryData")

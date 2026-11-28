@@ -700,6 +700,13 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     @get:Input
     abstract val labTagExpected: Property<Boolean>
 
+    /**
+     * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
+     * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace).
+     */
+    @get:Input
+    abstract val absentNames: ListProperty<String>
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
@@ -755,6 +762,17 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     )
                 }
                 lines += if (labTagExpected.get()) "OK $apk holds the lab record" else "OK $apk has no lab record"
+                // The lab's trace: neither exported by a native library nor declared in the code of a release APK.
+                absentNames.get().forEach { name ->
+                    zip.entries().asSequence().filter { it.name.startsWith("lib/") && !it.isDirectory }.forEach { entry ->
+                        val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                        if (String(bytes, Charsets.ISO_8859_1).contains(name)) {
+                            throw GradleException("${element.outputFile}: ${entry.name} names $name, which only the lab's debug build may")
+                        }
+                    }
+                    if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which only the lab's debug build may")
+                    lines += "OK $apk names no $name"
+                }
 
             }
         }
@@ -884,6 +902,7 @@ androidComponents {
             callbacks.set(jniCallbacks)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
+            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace"))
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }
