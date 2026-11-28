@@ -721,9 +721,22 @@ mod tests {
             bytes.down(&shared, 7, 0);
         }
         bytes.down(&shared, 1, 0);
+        // A flow opened and counted inside the trace: its events add up to what it counted (audit K-2).
+        let inside = super::super::activity::tests::open(&shared, FLOW + 1);
+        for n in [1_200, 0, 1_500, 3] {
+            inside.up(&shared, n, n + 40);
+            inside.down(&shared, n / 3, n + 52);
+        }
         stop();
         bytes.up(&shared, 100, 140);
+        inside.up(&shared, 9, 49);
         let file = drain();
+        let mut sums = [0_u64; 2];
+        for r in records(&file).iter().filter(|r| r.1 == FLOW + 1) {
+            sums[usize::from(r.3 & DOWN != 0)] += u64::from(r.3 & BYTES);
+        }
+        let counted = inside.now();
+        assert_eq!(sums, [counted[0] - 9, counted[1]]);
         let ours: Vec<_> = records(&file).into_iter().filter(|r| r.1 == FLOW).collect();
         let shape: Vec<_> = ours.iter().map(|r| (r.2, r.3)).collect();
         assert_eq!(
