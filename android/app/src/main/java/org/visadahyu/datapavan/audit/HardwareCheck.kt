@@ -141,9 +141,10 @@ class HardwareCheck(
     /**
      * The second key: P-256, a fresh challenge of its own, the device's properties, under an alias of the same
      * prefix (so that [sweep] removes a leftover), deleted after. [ModelCheck.Confirmed] only when its chain leads to
-     * Google's root, answers its own challenge, at a hardware level, with the manufacturer and model in the list the
-     * hardware enforces; [ModelCheck.NotConfirmed] for anything else, an exception included ("not offered", "not
-     * provisioned" and "the system sent other values" fail alike). Returns the keystore's codes of a failure too.
+     * Google's root, answers its own challenge, at a hardware level, from KeyMint ([KEYMINT_ATTESTATION]), with the
+     * manufacturer and model in the list the hardware enforces; [ModelCheck.NotConfirmed] for anything else, an
+     * exception included ("not offered", "not provisioned" and "the system sent other values" fail alike). Returns the
+     * keystore's codes of a failure too.
      */
     private fun secondKey(loaded: AttestationChain?): Pair<ModelCheck, List<Int>> {
         val alias = "$ALIAS_PREFIX-${UUID.randomUUID()}"
@@ -157,7 +158,8 @@ class HardwareCheck(
             val verdict = fields?.let { AttestationChain.verdict(trust, it.challenge, challenge) }
             val manufacturer = fields?.manufacturer
             val model = fields?.model
-            val confirmed = verdict == AttestationTrust.GOOGLE_ROOT && fields.securityLevel in 1..2
+            val confirmed = verdict == AttestationTrust.GOOGLE_ROOT && fields.securityLevel in 1..2 &&
+                fields.attestationVersion >= KEYMINT_ATTESTATION
             (if (confirmed && manufacturer != null && model != null) ModelCheck.Confirmed(manufacturer, model) else ModelCheck.NotConfirmed) to emptyList()
         } catch (error: Exception) {
             ModelCheck.NotConfirmed to try {
@@ -234,6 +236,14 @@ class HardwareCheck(
 
         /** API 31: device properties in an attestation (`setDevicePropertiesAttestationIncluded`). */
         private const val ANDROID_12 = 31
+
+        /**
+         * KeyMint's first attestation version (KeyMint 1 writes 100). Below it, on Keymaster 3 and 4 (versions 3 and
+         * 4), whether the attested IDs were compared with a factory copy is the maker's, since VTS's mismatch checks
+         * are KeyMint's, and the IDs may be the values the framework sent, echoed: such an answer "could not confirm"
+         * (ADR 0056, decision 2; the identity unit's review, m4).
+         */
+        internal const val KEYMINT_ATTESTATION = 100L
 
         /** One check at a time in the process, whichever screen asked for it. */
         private val LOCK = Any()

@@ -51,9 +51,10 @@
    lock, a second throwaway key with the device's properties, on Android 12 and later and only where the first
    answer is confirmed (Google's root, a hardware level); a model "confirmed" under another root or in software
    would be the system's word. Its chain, challenge and level are checked as the first's. The result, `ModelCheck`:
-   `Confirmed(manufacturer, model)` (Google's root, level 1 or 2, both IDs in the list the hardware enforces),
-   `NotConfirmed` (anything else, an exception included), `Unavailable` (Android 10 and 11), `NotRun`. It is not
-   gated on `android.software.device_id_attestation`, which the A56 does not declare. The phone's page says "The
+   `Confirmed(manufacturer, model)` (Google's root, level 1 or 2, attestation version 100 or later, both IDs in the
+   list the hardware enforces), `NotConfirmed` (anything else, an exception and a Keymaster's answer included),
+   `Unavailable` (Android 10 and 11), `NotRun`. It is not gated on `android.software.device_id_attestation`, which
+   the A56 does not declare. The phone's page says "The
    secure hardware confirms this phone's maker and model", "could not confirm ... Many phones do not offer this",
    or "needs Android 12 or later"; a failure says no more, since "not offered", "not provisioned" and "another
    value sent" fail alike.
@@ -117,14 +118,17 @@
 - **What Basic says, and does not.** It never says whether the IMEI is the factory's. With item 1 open, a changed
   IMEI is not seen at all, copied from another model or the same. A modem-only change on a phone that stays locked
   and verified passes every check here. The page says so.
-- **The confirmed model.** Measured on one phone (the A56) and tested on Google's two corpus leaves (the Pixel 9
-  Pro and the Xperia 10 III). On Android 12 and 13 the framework sends `Build`'s own values, so the model's
+- **The confirmed model.** Measured on one phone (the A56, KeyMint) and the parser tested on Google's two corpus
+  leaves that attest IDs (the Pixel 9 Pro's, at KeyMint 4's version 400, and the Xperia 10 III's, at Keymaster 4's
+  version 3, which cannot confirm). On Android 12 and 13 the framework sends `Build`'s own values, so the model's
   contradiction cannot arise there. VTS requires ID attestation where the vendor API level is 33 or later with
   KeyMint 2 or later, not by the release a phone launched with: a phone upgraded over an older vendor part need not
   offer it. On Keymaster-era secure environments (attestation versions 3 and 4, as the Xperia 10 III's), whether
-  the IDs are compared with a factory copy is the maker's: VTS's mismatch checks are KeyMint's. An echo there
-  cannot raise a contradiction, only make "confirms" say more than it should. A hook can force a failure, which
-  falls back to "could not confirm".
+  the IDs are compared with a factory copy is the maker's: VTS's mismatch checks are KeyMint's, and a Keymaster may
+  echo the values the framework sent. So "confirms" needs KeyMint's attestation version (100 or later, KeyMint 1);
+  below it the page says "could not confirm", with no string of its own, as for the Xperia 10 III's leaf (tested at
+  versions 3, 4, 100, 200, 300 and 400; the review's m4). A hook can force a failure, which falls back to "could not
+  confirm".
 - **The patch.** Where the secure environment takes its patch level from the system at boot, an edit of the build's
   properties is attested as edited, and the rule catches only a change made after that, or a system and boot image
   from different updates where the level comes from the bootloader. Neither rate is measured. ADR 0040's open item

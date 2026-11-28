@@ -72,19 +72,20 @@ class HardwareCheckTest {
 
     /**
      * What the parsers' process decodes from the corpus's leaves: a locked, verified TEE, with [challenge], and the
-     * Xperia 10 III's maker and model when [ids].
+     * Xperia 10 III's maker and model when [ids], at attestation [version]: KeyMint 3's 300 by default, so that a
+     * second key's answer is one that can confirm (the Xperia's own leaf is Keymaster 4's version 3, which cannot).
      */
-    private fun fields(challenge: ByteArray, ids: Boolean = false, level: Int = 1) = AttestationFields(
-        attestationVersion = 3, securityLevel = level, deviceLocked = true, verifiedBoot = 0, osVersion = 130_000,
+    private fun fields(challenge: ByteArray, ids: Boolean = false, level: Int = 1, version: Long = 300) = AttestationFields(
+        attestationVersion = version, securityLevel = level, deviceLocked = true, verifiedBoot = 0, osVersion = 130_000,
         osPatchLevel = 202_307, vendorPatchLevel = 202_307, bootPatchLevel = 202_307, challenge = challenge,
         verifiedBootKey = byteArrayOf(1, 2), verifiedBootHash = null,
         brand = "docomo".takeIf { ids }, device = "SO-52B".takeIf { ids }, product = "SO-52B".takeIf { ids },
         manufacturer = "Sony".takeIf { ids }, model = "SO-52B".takeIf { ids },
     )
 
-    /** The parsers' answer for a key of [keystore]: [fields], with the IDs when the key asked for them. */
-    private fun answer(keystore: FakeKeystore, ids: Boolean = true) = { extension: ByteArray ->
-        keystore.challengeOf(extension)?.let { fields(it, ids = ids && keystore.properties.lastOrNull() == true) }
+    /** The parsers' answer for a key of [keystore]: [fields] at [version], with the IDs when the key asked for them. */
+    private fun answer(keystore: FakeKeystore, ids: Boolean = true, version: Long = 300) = { extension: ByteArray ->
+        keystore.challengeOf(extension)?.let { fields(it, ids = ids && keystore.properties.lastOrNull() == true, version = version) }
     }
 
     private fun check(
@@ -432,6 +433,22 @@ class HardwareCheckTest {
         }
         // And the positive case through the same path.
         assertEquals(ModelCheck.Confirmed("Sony", "SO-52B"), second(sony, ::answer))
+    }
+
+    @Test
+    fun `only KeyMint's attestation confirms the maker and model, never Keymaster's`() {
+        // Keymaster 3 and 4 write attestation versions 3 and 4, and may echo the IDs the framework sent; KeyMint 1 to
+        // 4 write 100 to 400 (the review's m4).
+        for ((version, expected) in listOf(3L, 4L).map { it to ModelCheck.NotConfirmed } +
+            listOf(100L, 200L, 300L, 400L).map { it to ModelCheck.Confirmed("Sony", "SO-52B") }
+        ) {
+            val keystore = FakeKeystore(sony)
+            val result = check(keystore, parse = answer(keystore, version = version), sdk = 31).run()
+            assertEquals("version $version", expected, result.model)
+            // The first answer, whatever its version, is the same.
+            assertEquals("version $version", AttestationTrust.GOOGLE_ROOT, result.integrity?.trust)
+            assertEquals(keystore.generated, keystore.deleted)
+        }
     }
 
     @Test

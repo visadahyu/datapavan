@@ -201,14 +201,18 @@ sealed interface ModelCheck {
     val name: String
 
     /**
-     * Google's root confirms a hardware attestation that holds [manufacturer] and [model] in the list the secure
-     * hardware enforces: the values it compared with its factory copy, as the keystore's bytes (UTF-8, unsanitised).
+     * Google's root confirms a KeyMint hardware attestation (version 100 or later) that holds [manufacturer] and
+     * [model] in the list the secure hardware enforces: the values it compared with its factory copy, as the
+     * keystore's bytes (UTF-8, unsanitised).
      */
     data class Confirmed(val manufacturer: String, val model: String) : ModelCheck {
         override val name get() = "Confirmed"
     }
 
-    /** The key failed, or its answer is not confirmed or lacks the manufacturer or model. Many phones do not offer it. */
+    /**
+     * The key failed, or its answer is not confirmed, comes from Keymaster (before KeyMint), or lacks the manufacturer
+     * or model. Many phones do not offer it.
+     */
     data object NotConfirmed : ModelCheck {
         override val name get() = "NotConfirmed"
     }
