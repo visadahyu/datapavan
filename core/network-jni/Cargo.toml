@@ -12,6 +12,11 @@ publish.workspace = true
 name = "datapavan_network"
 crate-type = ["cdylib"]
 
+[features]
+# The lab's burst trace (core/net's feature of the same name) and its JNI entry (src/labtrace.rs): debug builds of
+# the lab only, by -Pdatapavan.labTrace=true (android/network/build.gradle.kts).
+lab-trace = ["datapavan-net/lab-trace"]
+
 [dependencies]
 datapavan-net = { path = "../net" }
 # The data pack's reader, which checks a pack's signature, for the table of trackers the network part marks with

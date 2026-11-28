@@ -989,6 +989,8 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                         if up_write.write_all(&held).await.is_err() {
                             return End::Failed;
                         }
+                        #[cfg(feature = "lab-trace")]
+                        let _held = super::labtrace::Held::now();
                         counted_up(shared, bytes, held.len());
                         continue;
                     }
@@ -1011,6 +1013,8 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                     }
                     step
                 });
+                #[cfg(feature = "lab-trace")]
+                let release = matches!(step, Some(Step::Release(_)));
                 let released;
                 let out: &[u8] = match step {
                     None | Some(Step::Through) => &buffer[..n],
@@ -1027,6 +1031,8 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                 if up_write.write_all(out).await.is_err() {
                     return End::Failed;
                 }
+                #[cfg(feature = "lab-trace")]
+                let _held = super::labtrace::Held::when(release);
                 counted_up(shared, bytes, out.len());
             }
             // The app closed its side while its start was held: what it sent goes on, then its FIN.
@@ -1035,6 +1041,8 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                 if up_write.write_all(&held).await.is_err() {
                     return End::Failed;
                 }
+                #[cfg(feature = "lab-trace")]
+                let _held = super::labtrace::Held::now();
                 counted_up(shared, bytes, held.len());
             }
             let _ = up_write.shutdown().await;
@@ -1050,6 +1058,8 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                     Ok(n) => n,
                     Err(_) => return End::Failed,
                 };
+                #[cfg(feature = "lab-trace")]
+                let read = super::labtrace::stamp(&*shared.clock);
                 if replying {
                     replying = shared.replied(opened, &buffer[..n], &handshake);
                 }
@@ -1067,6 +1077,8 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                 }
                 Counters::add(&shared.counters.bytes_down, n as u64);
                 if let Some(bytes) = bytes {
+                    #[cfg(feature = "lab-trace")]
+                    let _read = super::labtrace::At::set(read);
                     bytes.down(shared, n, 0);
                 }
             }

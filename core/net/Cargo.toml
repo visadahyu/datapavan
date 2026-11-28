@@ -8,6 +8,12 @@ repository.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# The A40 real-apps lab's burst trace (engine/labtrace.rs): off by default, and never in a release build
+# (android/network/build.gradle.kts refuses it there). Every line of it is under this feature, so that the
+# engine built without it is main's.
+lab-trace = []
+
 [build-dependencies]
 # Deflates the tables compiled into the engine (build.rs; the cold paths' fourth pass, ADR 0053): the crate and version
 # that inflate them in the engine, so no crate is added.

@@ -123,6 +123,9 @@ pub(crate) struct FlowBytes {
     ended: AtomicBool,
     /// The flow's app, whose share of what waits its marks count in (`activity`).
     uid: Option<u32>,
+    /// The flow's id, for the lab's burst trace ([`super::labtrace`]).
+    #[cfg(feature = "lab-trace")]
+    id: u64,
 }
 
 impl Default for FlowBytes {
@@ -137,6 +140,8 @@ impl Default for FlowBytes {
             marks: Mutex::default(),
             ended: AtomicBool::new(false),
             uid: None,
+            #[cfg(feature = "lab-trace")]
+            id: 0,
         }
     }
 }
@@ -147,6 +152,8 @@ impl FlowBytes {
     /// segment at any quarter hour passed since: the bytes fall in the quarter hour they were counted in,
     /// and in the second, whose mark comes before them.
     pub(super) fn up(&self, log: &Shared, app: usize, wire: usize) {
+        #[cfg(feature = "lab-trace")]
+        super::labtrace::count(&*log.clock, self.id, self.uid, false, app);
         let now = log.log_now();
         self.mark(log, now, app + wire);
         Self::add(&self.up, app);
@@ -155,6 +162,8 @@ impl FlowBytes {
 
     /// Counts what the app received, as [`FlowBytes::up`] counts what it sent.
     pub(super) fn down(&self, log: &Shared, app: usize, wire: usize) {
+        #[cfg(feature = "lab-trace")]
+        super::labtrace::count(&*log.clock, self.id, self.uid, true, app);
         let now = log.log_now();
         self.mark(log, now, app + wire);
         Self::add(&self.down, app);
@@ -486,6 +495,8 @@ impl Shared {
         }
         let bytes = Arc::new(FlowBytes {
             uid: flow.uid,
+            #[cfg(feature = "lab-trace")]
+            id: flow.id,
             ..FlowBytes::default()
         });
         lock(&self.live).insert(

@@ -73,6 +73,8 @@ mod errors;
 mod forwarding;
 mod hops;
 mod kept;
+#[cfg(feature = "lab-trace")]
+pub mod labtrace;
 mod logbook;
 mod lookups;
 #[cfg(test)]
@@ -1251,6 +1253,10 @@ impl Engine {
         (handover, setting): (Option<Handover>, Option<ChainSetting>),
     ) -> io::Result<Self> {
         let tracks = platform.tells_states();
+        #[cfg(feature = "lab-trace")]
+        if handover.is_none() {
+            labtrace::fresh_start(&*platform.clock());
+        }
         let Handover {
             mut chain,
             upstream_dns,

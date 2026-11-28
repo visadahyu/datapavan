@@ -1,0 +1,5 @@
+# The forced-block fixture of the A40 real-apps lab (audit B1): a block row, a keep and a code row to force, and a keep row left.
+ads.lab.example	org.example:ads	org.example.ads.	block	-	Ads	code	https://example.org	2026-11-28
+config.lab.example	org.example:config	org.example.config.	keep	-	Remote configuration	code	https://example.org	2026-11-28
+graph.lab.example	org.example:graph	org.example.graph.	code	block-with org.example.events. keep-with org.example.login.	Events and login	code	https://example.org	2026-11-28
+cdn.lab.example	org.example:cdn	org.example.cdn.	keep	-	Images	code	https://example.org	2026-11-28

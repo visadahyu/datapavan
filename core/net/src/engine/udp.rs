@@ -3508,6 +3508,8 @@ fn release(
             peer.left(datagram.sent);
             Counters::add(&shared.counters.bytes_up, n as u64);
             if let Some(bytes) = &peer.bytes {
+                #[cfg(feature = "lab-trace")]
+                let _held = super::labtrace::Held::now();
                 bytes.up(shared, n, datagram.length);
             }
         }
