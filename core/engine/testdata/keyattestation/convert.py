@@ -81,6 +81,10 @@ def list_columns(authorizations):
     ]
     for name in ("osVersion", "osPatchLevel", "vendorPatchLevel", "bootPatchLevel"):
         columns.append(plain(authorizations.get(name)))
+    # The attested IDs, as the hex of their UTF-8 bytes, so that no value can break a row.
+    for name in ("Brand", "Device", "Product", "Manufacturer", "Model"):
+        value = authorizations.get("attestationId" + name)
+        columns.append(value.encode().hex() if value is not None else "-")
     return columns
 
 
@@ -91,7 +95,8 @@ def main():
     print("# attestationVersion, attestationSecurityLevel, keyMintSecurityLevel, attestationChallenge (hex),")
     print("# then for softwareEnforced and for hardwareEnforced: deviceLocked, verifiedBootState,")
     print("# verifiedBootKey (hex), verifiedBootHash (hex), osVersion, osPatchLevel, vendorPatchLevel,")
-    print("# bootPatchLevel")
+    print("# bootPatchLevel, attestationIdBrand, attestationIdDevice, attestationIdProduct,")
+    print("# attestationIdManufacturer, attestationIdModel (each the hex of its UTF-8 bytes)")
     for pem in sorted(HERE.glob("*/**/*.pem")):
         relative = pem.relative_to(HERE).as_posix()
         row = [relative, extension(leaf(pem)).hex()]
@@ -107,7 +112,7 @@ def main():
             row += list_columns(description.get("softwareEnforced", {}))
             row += list_columns(description.get("hardwareEnforced", {}))
         else:
-            row += ["-"] * 20
+            row += ["-"] * 30
         print("\t".join(row))
 
 

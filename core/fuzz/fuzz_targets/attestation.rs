@@ -57,28 +57,50 @@ fn root_of_trust(content: &[u8]) -> Vec<u8> {
 }
 
 /// The `rootOfTrust` and `osPatchLevel` entries of a list.
-fn entries(locked: u8, boot: u8, patch: [u8; 3]) -> Vec<u8> {
+fn entries(locked: u8, boot: u8, patch: [u8; 3], ids: [&[u8]; 5]) -> Vec<u8> {
     let root = [
         der(&[0x04], &[0xaa; 32]),
         der(&[0x01], &[locked]),
         der(&[0x0a], &[boot]),
     ]
     .concat();
-    [
+    let mut list = [
         root_of_trust(&root),
         der(&[0xbf, 0x85, 0x42], &der(&[0x02], &patch)),
     ]
-    .concat()
+    .concat();
+    // The attested brand, device, product, manufacturer and model: [710] to [712], [716], [717].
+    for (tag, id) in [0x46, 0x47, 0x48, 0x4c, 0x4d].into_iter().zip(ids) {
+        list.extend(der(&[0xbf, 0x85, tag], &der(&[0x04], id)));
+    }
+    list
 }
 
 fuzz_target!(|data: &[u8]| {
     let _ = parse_key_description(data);
 
-    // Locked and verified, patched 2025-07, in hardware; unlocked and unverified, patched 2026-08,
-    // in software. Each list is also tried empty, so that a value the parser took from the wrong
-    // list would show, not only one it preferred over the right list's.
-    let hardware = entries(0xff, 0, [0x03, 0x17, 0x0b]);
-    let software = entries(0x00, 2, [0x03, 0x17, 0x70]);
+    // Locked and verified, patched 2025-07, a Pixel 9 Pro's IDs, in hardware; unlocked and
+    // unverified, patched 2026-08, other IDs, in software. Each list is also tried empty, so that a
+    // value the parser took from the wrong list would show, not only one it preferred over the
+    // right list's.
+    let hardware = entries(
+        0xff,
+        0,
+        [0x03, 0x17, 0x0b],
+        [b"google", b"caiman", b"caiman", b"Google", b"Pixel 9 Pro"],
+    );
+    let software = entries(
+        0x00,
+        2,
+        [0x03, 0x17, 0x70],
+        [
+            b"generic",
+            b"emu64x",
+            b"sdk_x86_64",
+            b"unknown",
+            b"sdk_gphone",
+        ],
+    );
     // An extension at `level` whose authoritative list holds `read` and whose other list `other`.
     let build = |level: u8, read: &[u8], other: &[u8]| match level {
         0 => extension(0, read, other),

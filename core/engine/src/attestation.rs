@@ -59,12 +59,30 @@
 //! - The `KeyDescription` must have exactly its eight fields, of the schema's types, and the
 //!   authorization lists must be well formed, as Google's verifier requires.
 //!
+//! # The attested IDs
+//!
+//! From Android 12, an app may ask the keystore to attest the device's properties
+//! (`setDevicePropertiesAttestationIncluded`): the brand, device, product, manufacturer and model
+//! the phone was set up with at the factory (tags 710, 711, 712, 716, 717). The secure environment
+//! compares the values the system sends with its own copy and refuses the key when they differ, so
+//! present in the hardware-enforced list of a trusted environment or `StrongBox`, they are the
+//! hardware's word. They are read by the same rules as every value here: from the authoritative
+//! list only, a repeated entry only when its copies agree, and an entry that is not one OCTET
+//! STRING of at most [`MAX_ID_BYTES`] bytes as absent, the rest still read. Their bytes are passed
+//! on as they are; the app decodes them as UTF-8.
+//!
+//! The serial number, the IMEI, the MEID and the second IMEI (tags 713, 714, 715, 723) are never
+//! decoded: they fall in the arm that skips the tags the audit does not read. Basic never asks for
+//! them, since they need a privileged permission (`READ_PRIVILEGED_PHONE_STATE`), and if a keystore
+//! wrote them anyway, no identifier of the phone itself crosses into the app.
+//!
 //! # Depth
 //!
 //! The parser descends by the schema, never by the input, and without recursion: the deepest
 //! element it reads is a field of `RootOfTrust`, five elements below the extension's OCTET STRING
-//! (`KeyDescription`, an authorization list, the `[704]` wrapper, `RootOfTrust`, the field).
-//! Nesting in the input cannot take it deeper, so it needs no depth limit.
+//! (`KeyDescription`, an authorization list, the `[704]` wrapper, `RootOfTrust`, the field). An
+//! attested ID is four below (`KeyDescription`, the list, the wrapper, its OCTET STRING). Nesting in
+//! the input cannot take it deeper, so it needs no depth limit.
 
 use core::fmt;
 
@@ -74,6 +92,15 @@ const TAG_OS_VERSION: u32 = 705;
 const TAG_OS_PATCH_LEVEL: u32 = 706;
 const TAG_VENDOR_PATCH_LEVEL: u32 = 718;
 const TAG_BOOT_PATCH_LEVEL: u32 = 719;
+const TAG_ATTESTATION_ID_BRAND: u32 = 710;
+const TAG_ATTESTATION_ID_DEVICE: u32 = 711;
+const TAG_ATTESTATION_ID_PRODUCT: u32 = 712;
+const TAG_ATTESTATION_ID_MANUFACTURER: u32 = 716;
+const TAG_ATTESTATION_ID_MODEL: u32 = 717;
+
+/// The longest attested ID read: longer ones are absent. Android's own names are far shorter, and
+/// the record that carries them to the app stays small.
+pub const MAX_ID_BYTES: usize = 256;
 
 /// Where the attested key lives, and so how much the attestation can be trusted. Ordered from the
 /// weakest to the strongest.
@@ -115,6 +142,23 @@ pub struct RootOfTrust<'a> {
     pub verified_boot_hash: Option<&'a [u8]>,
 }
 
+/// The device's properties as the secure environment attested them (see the module
+/// documentation), each the raw bytes of its OCTET STRING. Absent unless the app asked for them and
+/// the authoritative list holds them well formed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct AttestationIds<'a> {
+    /// `attestationIdBrand` (710), `Build.BRAND`'s counterpart.
+    pub brand: Option<&'a [u8]>,
+    /// `attestationIdDevice` (711), `Build.DEVICE`'s counterpart.
+    pub device: Option<&'a [u8]>,
+    /// `attestationIdProduct` (712), `Build.PRODUCT`'s counterpart.
+    pub product: Option<&'a [u8]>,
+    /// `attestationIdManufacturer` (716), `Build.MANUFACTURER`'s counterpart.
+    pub manufacturer: Option<&'a [u8]>,
+    /// `attestationIdModel` (717), `Build.MODEL`'s counterpart.
+    pub model: Option<&'a [u8]>,
+}
+
 /// The fields of a `KeyDescription` that the audit uses.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KeyDescription<'a> {
@@ -139,6 +183,8 @@ pub struct KeyDescription<'a> {
     pub vendor_patch_level: Option<u32>,
     /// The boot image's security patch level as `YYYYMM`.
     pub boot_patch_level: Option<u32>,
+    /// The device's attested properties, from the same list.
+    pub attestation_ids: AttestationIds<'a>,
 }
 
 /// Why a `KeyDescription` could not be decoded.
@@ -180,7 +226,7 @@ impl std::error::Error for Error {}
 /// # Errors
 ///
 /// Returns an [`Error`] when the input is not a well-formed `KeyDescription` in DER.
-pub fn parse_key_description(extension: &[u8]) -> Result<KeyDescription<'_>, Error> {
+pub fn parse_key_description<'a>(extension: &'a [u8]) -> Result<KeyDescription<'a>, Error> {
     let wrapper = read_one(extension)?.expect(OCTET_STRING)?;
     let mut fields = read_one(wrapper)?.contents(SEQUENCE)?;
 
@@ -216,6 +262,7 @@ pub fn parse_key_description(extension: &[u8]) -> Result<KeyDescription<'_>, Err
             .value()
             .and_then(|entry| explicit(entry).and_then(Element::integer).ok())
     };
+    let id = |entry: Entry<'a>| entry.value().and_then(|entry| octets(entry).ok());
     Ok(KeyDescription {
         attestation_version,
         security_level,
@@ -228,6 +275,13 @@ pub fn parse_key_description(extension: &[u8]) -> Result<KeyDescription<'_>, Err
         os_patch_level: integer(entries.os_patch_level).and_then(patch_level),
         vendor_patch_level: integer(entries.vendor_patch_level).and_then(patch_level),
         boot_patch_level: integer(entries.boot_patch_level).and_then(patch_level),
+        attestation_ids: AttestationIds {
+            brand: id(entries.brand),
+            device: id(entries.device),
+            product: id(entries.product),
+            manufacturer: id(entries.manufacturer),
+            model: id(entries.model),
+        },
     })
 }
 
@@ -281,6 +335,11 @@ struct Entries<'a> {
     os_patch_level: Entry<'a>,
     vendor_patch_level: Entry<'a>,
     boot_patch_level: Entry<'a>,
+    brand: Entry<'a>,
+    device: Entry<'a>,
+    product: Entry<'a>,
+    manufacturer: Entry<'a>,
+    model: Entry<'a>,
 }
 
 /// Finds the entries the audit reads in `list`.
@@ -297,6 +356,13 @@ fn entries(list: Elements<'_>) -> Result<Entries<'_>, Error> {
             TAG_OS_PATCH_LEVEL => found.os_patch_level.add(entry),
             TAG_VENDOR_PATCH_LEVEL => found.vendor_patch_level.add(entry),
             TAG_BOOT_PATCH_LEVEL => found.boot_patch_level.add(entry),
+            TAG_ATTESTATION_ID_BRAND => found.brand.add(entry),
+            TAG_ATTESTATION_ID_DEVICE => found.device.add(entry),
+            TAG_ATTESTATION_ID_PRODUCT => found.product.add(entry),
+            TAG_ATTESTATION_ID_MANUFACTURER => found.manufacturer.add(entry),
+            TAG_ATTESTATION_ID_MODEL => found.model.add(entry),
+            // 713 (serial), 714 (IMEI), 715 (MEID) and 723 (second IMEI) among them: never
+            // decoded (see the module documentation).
             _ => {}
         }
     }
@@ -321,6 +387,15 @@ fn explicit(entry: Element<'_>) -> Result<Element<'_>, Error> {
     })?;
     let value = inner.required()?;
     inner.finish()?;
+    Ok(value)
+}
+
+/// An attested ID: the one OCTET STRING inside its entry, of at most [`MAX_ID_BYTES`] bytes.
+fn octets(entry: Element<'_>) -> Result<&[u8], Error> {
+    let value = explicit(entry)?.expect(OCTET_STRING)?;
+    if value.len() > MAX_ID_BYTES {
+        return Err(Error::InvalidValue);
+    }
     Ok(value)
 }
 
@@ -857,6 +932,53 @@ mod tests {
         os_patch_level: Option<u32>,
         vendor_patch_level: Option<u32>,
         boot_patch_level: Option<u32>,
+        attestation_ids: OwnedIds,
+    }
+
+    #[derive(Clone, Debug, Default, PartialEq, Eq)]
+    struct OwnedIds {
+        brand: Option<Vec<u8>>,
+        device: Option<Vec<u8>>,
+        product: Option<Vec<u8>>,
+        manufacturer: Option<Vec<u8>>,
+        model: Option<Vec<u8>>,
+    }
+
+    impl From<&AttestationIds<'_>> for OwnedIds {
+        fn from(ids: &AttestationIds<'_>) -> Self {
+            let owned = |id: Option<&[u8]>| id.map(<[u8]>::to_vec);
+            Self {
+                brand: owned(ids.brand),
+                device: owned(ids.device),
+                product: owned(ids.product),
+                manufacturer: owned(ids.manufacturer),
+                model: owned(ids.model),
+            }
+        }
+    }
+
+    impl OwnedIds {
+        /// The five IDs, from their text.
+        fn of(values: [&str; 5]) -> Self {
+            let [brand, device, product, manufacturer, model] = values.map(|v| Some(v.into()));
+            Self {
+                brand,
+                device,
+                product,
+                manufacturer,
+                model,
+            }
+        }
+
+        fn all(&self) -> [&Option<Vec<u8>>; 5] {
+            [
+                &self.brand,
+                &self.device,
+                &self.product,
+                &self.manufacturer,
+                &self.model,
+            ]
+        }
     }
 
     #[derive(Clone, Debug, PartialEq, Eq)]
@@ -889,6 +1011,7 @@ mod tests {
                 os_patch_level: d.os_patch_level,
                 vendor_patch_level: d.vendor_patch_level,
                 boot_patch_level: d.boot_patch_level,
+                attestation_ids: OwnedIds::from(&d.attestation_ids),
             }
         }
     }
@@ -949,6 +1072,7 @@ mod tests {
             os_patch_level: Some(202_507),
             vendor_patch_level: Some(202_507),
             boot_patch_level: Some(202_507),
+            attestation_ids: AttestationIds::default(),
         })
     }
 
@@ -985,6 +1109,7 @@ mod tests {
                 os_patch_level: Some(202_608),
                 vendor_patch_level: None,
                 boot_patch_level: None,
+                attestation_ids: AttestationIds::default(),
             })
         );
     }
@@ -1039,8 +1164,8 @@ mod tests {
     fn expected(columns: &[&str]) -> Option<Owned> {
         let level = level(columns.get(1)?)?.min(level(columns.get(2)?)?);
         let list = match level {
-            SecurityLevel::Software => columns.get(4..12)?,
-            _ => columns.get(12..20)?,
+            SecurityLevel::Software => columns.get(4..17)?,
+            _ => columns.get(17..30)?,
         };
         let present = |column: &str| (column != "-").then(|| hex(column));
         let root_of_trust = match (list.first()?, list.get(1)?) {
@@ -1063,6 +1188,13 @@ mod tests {
             os_patch_level: year_month(5),
             vendor_patch_level: year_month(6),
             boot_patch_level: year_month(7),
+            attestation_ids: OwnedIds {
+                brand: present(list.get(8)?),
+                device: present(list.get(9)?),
+                product: present(list.get(10)?),
+                manufacturer: present(list.get(11)?),
+                model: present(list.get(12)?),
+            },
         })
     }
 
@@ -1084,6 +1216,224 @@ mod tests {
             compared += 1;
         }
         assert_eq!(compared, 7);
+        // Only the Pixel 9 Pro and the Xperia 10 III attest their IDs, in the hardware list; the
+        // other seven rows carry none.
+        let ids = |name: &str| {
+            corpus
+                .iter()
+                .find(|(path, _, _)| path.starts_with(name))
+                .and_then(|(_, extension, _)| parse_key_description(extension).ok())
+                .map(|d| OwnedIds::from(&d.attestation_ids))
+        };
+        assert_eq!(
+            ids("caiman/"),
+            Some(OwnedIds::of([
+                "google",
+                "caiman",
+                "caiman",
+                "Google",
+                "Pixel 9 Pro"
+            ]))
+        );
+        assert_eq!(
+            ids("sony-xperia10-iii/"),
+            Some(OwnedIds::of([
+                "docomo", "SO-52B", "SO-52B", "Sony", "SO-52B"
+            ]))
+        );
+        let with_ids = corpus
+            .iter()
+            .filter_map(|(_, extension, _)| parse_key_description(extension).ok())
+            .filter(|d| d.attestation_ids != AttestationIds::default())
+            .count();
+        assert_eq!(with_ids, 2);
+        // KeyMint 4 and its successor write the module hash (724), in the software list of both:
+        // skipped as an unknown tag, and the rest read.
+        for (name, version) in [("caiman/sdk36/", 400), ("tokay/sdk37/", 500)] {
+            let parsed = corpus
+                .iter()
+                .find(|(path, _, _)| path.starts_with(name))
+                .and_then(|(_, extension, _)| parse_key_description(extension).ok())
+                .map(|d| (d.attestation_version, d.root_of_trust.is_some()));
+            assert_eq!(parsed, Some((version, true)), "{name}");
+        }
+    }
+
+    /// `[number]`, an attested ID holding `value`.
+    fn id(number: u32, value: &[u8]) -> Node {
+        lenient(explicit(number, verbatim(octets(value))))
+    }
+
+    /// The five IDs a phone attests, as the Pixel 9 Pro of Google's corpus has them.
+    fn ids() -> Vec<Node> {
+        vec![
+            id(TAG_ATTESTATION_ID_BRAND, b"google"),
+            id(TAG_ATTESTATION_ID_DEVICE, b"caiman"),
+            id(TAG_ATTESTATION_ID_PRODUCT, b"caiman"),
+            id(TAG_ATTESTATION_ID_MANUFACTURER, b"Google"),
+            id(TAG_ATTESTATION_ID_MODEL, b"Pixel 9 Pro"),
+        ]
+    }
+
+    fn pixel_ids() -> OwnedIds {
+        OwnedIds::of(["google", "caiman", "caiman", "Google", "Pixel 9 Pro"])
+    }
+
+    /// The hardware list of `hardware(root, patch)` with `extra` before the vendor patch level,
+    /// where the tag order puts the IDs.
+    fn hardware_with(extra: Vec<Node>) -> Vec<Node> {
+        let mut list = hardware(Some(root(0xff, 0)), Some(patch(202_507)));
+        let at = list.len().saturating_sub(2);
+        list.splice(at..at, extra);
+        list
+    }
+
+    /// A trusted environment's attestation with `ids` in its hardware list.
+    fn tee_with_ids(extra: Vec<Node>) -> Node {
+        extension(TEE, software(vec![]), hardware_with(extra))
+    }
+
+    fn ids_of(node: &Node) -> Result<OwnedIds, Error> {
+        parse(node).map(|d| d.attestation_ids)
+    }
+
+    #[test]
+    fn reads_the_attested_ids_from_the_authoritative_list_only() {
+        assert_eq!(ids_of(&tee_with_ids(ids())), Ok(pixel_ids()));
+        // The rest is read as without them.
+        let rest = |d: Owned| Owned {
+            attestation_ids: OwnedIds::default(),
+            ..d
+        };
+        assert_eq!(parse(&tee_with_ids(ids())).map(rest), Ok(tee_description()));
+        // In the software list of a trusted environment's attestation, they are the system's word.
+        let in_software = extension(
+            TEE,
+            software(ids()),
+            hardware(Some(root(0xff, 0)), Some(patch(202_507))),
+        );
+        assert_eq!(ids_of(&in_software), Ok(OwnedIds::default()));
+        assert_eq!(parse(&in_software).map(rest), Ok(tee_description()));
+        // A software attestation reads its software list, as every value; the hardware list of a
+        // keystore that attests in software for an older trusted environment is not read.
+        let software_level = |software_ids, hardware_ids| {
+            extension(
+                (0, 1),
+                software(software_ids),
+                hardware(None, None)
+                    .into_iter()
+                    .chain(hardware_ids)
+                    .collect(),
+            )
+        };
+        assert_eq!(
+            ids_of(&software_level(vec![], ids())),
+            Ok(OwnedIds::default())
+        );
+        assert_eq!(ids_of(&software_level(ids(), vec![])), Ok(pixel_ids()));
+    }
+
+    #[test]
+    fn reads_a_repeated_id_only_when_its_copies_agree() {
+        let mut same = ids();
+        same.extend(ids());
+        assert_eq!(ids_of(&tee_with_ids(same)), Ok(pixel_ids()));
+        let mut models = ids();
+        models.push(id(TAG_ATTESTATION_ID_MODEL, b"Pixel 9"));
+        assert_eq!(
+            ids_of(&tee_with_ids(models)),
+            Ok(OwnedIds {
+                model: None,
+                ..pixel_ids()
+            })
+        );
+    }
+
+    #[test]
+    fn an_id_that_is_not_one_short_octet_string_is_absent() {
+        let replaced = |tag: u32, node: Node| {
+            let mut list = ids();
+            list.retain(|n| encode(n).get(..3) != encode(&id(tag, b"")).get(..3));
+            list.push(node);
+            parse(&tee_with_ids(list))
+        };
+        // An INTEGER where the OCTET STRING belongs: that ID absent, the rest read.
+        let integer_model = replaced(
+            TAG_ATTESTATION_ID_MODEL,
+            lenient(explicit(TAG_ATTESTATION_ID_MODEL, unread(integer(9)))),
+        );
+        assert_eq!(
+            integer_model.as_ref().map(|d| d.attestation_ids.clone()),
+            Ok(OwnedIds {
+                model: None,
+                ..pixel_ids()
+            })
+        );
+        assert_eq!(
+            integer_model.map(|d| (d.root_of_trust.is_some(), d.os_patch_level)),
+            Ok((true, Some(202_507)))
+        );
+        // Two elements in the entry.
+        let two = lenient(constructed(
+            &context_tag(TAG_ATTESTATION_ID_BRAND),
+            vec![unread(octets(b"a")), unread(octets(b"b"))],
+            1,
+        ));
+        assert_eq!(
+            replaced(TAG_ATTESTATION_ID_BRAND, two).map(|d| d.attestation_ids.brand),
+            Ok(None)
+        );
+        // At most MAX_ID_BYTES bytes.
+        let long = |n: usize| {
+            replaced(
+                TAG_ATTESTATION_ID_MODEL,
+                id(TAG_ATTESTATION_ID_MODEL, &vec![b'M'; n]),
+            )
+            .map(|d| d.attestation_ids.model.map(|m| m.len()))
+        };
+        assert_eq!(long(MAX_ID_BYTES), Ok(Some(256)));
+        assert_eq!(long(MAX_ID_BYTES + 1), Ok(None));
+        assert_eq!(long(0), Ok(Some(0)));
+    }
+
+    #[test]
+    fn never_decodes_the_phones_own_identifiers() {
+        // The serial, the IMEI, the MEID and the second IMEI, as a keystore asked by a privileged
+        // app would write them, beside the five IDs.
+        let marker = b"IMEI-MARKER-0001";
+        let mut list = ids();
+        for tag in [713, 714, 715, 723] {
+            list.push(unread(explicit(tag, octets(marker))));
+        }
+        list.sort_by_key(|n| encode(n).get(..3).map(<[u8]>::to_vec));
+        let parsed = parse(&tee_with_ids(list));
+        assert_eq!(
+            parsed.as_ref().map(|d| d.attestation_ids.clone()),
+            Ok(pixel_ids())
+        );
+        let Ok(parsed) = parsed else { return };
+        for value in parsed.attestation_ids.all().into_iter().flatten() {
+            assert!(!value.windows(marker.len()).any(|w| w == marker));
+        }
+    }
+
+    #[test]
+    fn skips_the_module_hash_in_either_list() {
+        // KeyMint 4's module hash (724), a tag this parser does not read, in both lists of a
+        // version 400 attestation.
+        let hash = || unread(explicit(724, octets(&[0x11; 32])));
+        let version_400 = |software_extra: Vec<Node>, hardware_extra: Vec<Node>| {
+            let mut f = fields(TEE, software(software_extra), hardware_with(hardware_extra));
+            if let Some(version) = f.first_mut() {
+                *version = integer(400);
+            }
+            parse(&wrap(f))
+        };
+        let plain = version_400(vec![], ids());
+        assert_eq!(plain.as_ref().map(|d| d.attestation_version), Ok(400));
+        let mut hardware_extra = ids();
+        hardware_extra.push(hash());
+        assert_eq!(version_400(vec![hash()], hardware_extra), plain);
     }
 
     #[test]
@@ -1120,6 +1470,7 @@ mod tests {
                 os_patch_level: Some(202_409),
                 vendor_patch_level: Some(202_409),
                 boot_patch_level: Some(202_409),
+                attestation_ids: OwnedIds::default(),
             })
         );
         assert_eq!(
@@ -1133,6 +1484,7 @@ mod tests {
                 os_patch_level: Some(202_108),
                 vendor_patch_level: None,
                 boot_patch_level: None,
+                attestation_ids: OwnedIds::default(),
             })
         );
     }
@@ -1833,6 +2185,14 @@ mod tests {
                     ] {
                         assert!(value.is_none() || value == whole, "case {index}: {cut:?}");
                     }
+                    for (value, whole) in cut
+                        .attestation_ids
+                        .all()
+                        .into_iter()
+                        .zip(whole.attestation_ids.all())
+                    {
+                        assert!(value.is_none() || value == whole, "case {index}: {cut:?}");
+                    }
                 }
                 Expect::Read => assert!(parsed.is_ok(), "case {index}: {parsed:?}"),
                 Expect::Any => {}
@@ -1845,16 +2205,21 @@ mod tests {
     fn rejects_every_truncation_of_every_element() {
         // A trusted environment's attestation whose software list carries a forged root of trust
         // and patch level: no cut may bring them in.
-        let tee = extension(
-            TEE,
-            software(vec![unread(root(0xff, 0)), unread(patch(202_611))]),
-            hardware(Some(root(0x00, 2)), Some(patch(202_301))),
-        );
+        let mut forged = vec![unread(root(0xff, 0)), unread(patch(202_611))];
+        forged.push(unread(id(TAG_ATTESTATION_ID_MODEL, b"Other")));
+        let mut tee_list = hardware(Some(root(0x00, 2)), Some(patch(202_301)));
+        let at = tee_list.len().saturating_sub(2);
+        tee_list.splice(at..at, ids());
+        let tee = extension(TEE, software(forged), tee_list);
         // A software attestation, with the hardware list of a keystore that attests in software
         // for an older trusted environment.
         let software_only = extension(
             (0, 1),
-            software(vec![root(0x00, 2), patch(202_608)]),
+            software(vec![
+                root(0x00, 2),
+                patch(202_608),
+                id(TAG_ATTESTATION_ID_MODEL, b"sdk"),
+            ]),
             hardware(None, None),
         );
         for fixture in [tee, software_only] {

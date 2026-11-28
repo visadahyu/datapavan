@@ -22,4 +22,5 @@ files: 16, 55819 bytes; sha256:
   b0dd61d791d94c8bc50225abdbb6d068c7339e3bf020cb7fcdcdee13b7522d76  tokay/sdk37/TEE_MLDSA_RKP.pem
   8aeb49c3d6b6b8871a6f70706e173b8c258051f26bf98338d3b222d5575799be  walleye/sdk27/TEE_EC_NONE.json
   b1648bd6aa54ebb6031600b08dffd6b8bc42297159812d7b0f66148ef293d60a  walleye/sdk27/TEE_EC_NONE.pem
-converted: convert.py writes vectors.tsv: each leaf's KeyDescription extension and the .json's values
+converted: convert.py writes vectors.tsv: each leaf's KeyDescription extension and the .json's values, the five
+  attested IDs (attestationIdBrand to attestationIdModel) among them since the identity unit (2026-11-28)

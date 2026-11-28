@@ -263,7 +263,7 @@ fn int_array<'local>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use datapavan_engine::attestation::{KeyDescription, RootOfTrust};
+    use datapavan_engine::attestation::{AttestationIds, KeyDescription, RootOfTrust};
 
     /// The record `AttestationFieldsTest` in the app decodes: the two tests hold the layout to one
     /// reading on both sides of the bridge.
@@ -308,6 +308,7 @@ mod tests {
             os_patch_level: Some(202_507),
             vendor_patch_level: Some(202_502),
             boot_patch_level: None,
+            attestation_ids: AttestationIds::default(),
         };
         assert_eq!(hex(&encode(&description)), RECORD);
     }
@@ -329,6 +330,7 @@ mod tests {
                 os_patch_level: None,
                 vendor_patch_level: None,
                 boot_patch_level: None,
+                attestation_ids: AttestationIds::default(),
             };
             // The last byte of the level, deviceLocked and verifiedBoot integers.
             let record = encode(&description);
