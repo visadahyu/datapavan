@@ -196,7 +196,9 @@ result=$(lab_fixture relay 40 --es in in.burstlab-a.home.arpa --es inport "$RELA
 [ "$result" = "ok 30" ] || fail "the fixture's relay: '$result'"
 result=$(lab_fixture ticker 40 --es in tick.burstlab-a.home.arpa --es inport "$TICK_DOWN" --es out tock.burstlab-b.home.arpa --es outport "$TICK_UP" --es seconds 10)
 [[ $result == ok\ * ]] || fail "the fixture's ticker: '$result'"
-sleep 2
+# The engine writes a TCP flow's last segment only after its close linger (30 s, `Limits::close_linger`), so the
+# fixture's flows end in the log, inside the trace, only once that has passed.
+sleep 35
 drained=$(lab_job lab-trace drain | sed -n 's/^lab-trace drained \([0-9]*\) \([0-9]*\) \([0-9]*\)$/\1 \2 \3/p') || drained=""
 read -r n events dropped <<<"$drained"
 [ -n "${n:-}" ] || fail "lab-trace drain did not answer"
