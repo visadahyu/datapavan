@@ -12,7 +12,8 @@ import java.nio.charset.CodingErrorAction
  * from one authorization list: with a [securityLevel] of 1 or 2, the one the secure hardware enforces itself, never
  * the one the system writes; with 0, the system's, whose word they then are. So do the attested IDs (the identity
  * unit, ADR 0056), present only for a key made with the device's properties: each is the keystore's bytes read as
- * strict UTF-8, and absent where they are not.
+ * strict UTF-8, and absent where they are not, or where they are not 1 to [MAX_ID_BYTES] bytes, as the engine reads
+ * them.
  */
 class AttestationFields(
     val attestationVersion: Long,
@@ -45,6 +46,13 @@ class AttestationFields(
         private const val FORMAT: Byte = 2
 
         /**
+         * The longest attested ID, in bytes: `core/engine`'s `attestation::MAX_ID_BYTES`. The engine never writes a
+         * longer or an empty one; the app holds the same bounds itself, since the record comes from another process
+         * (the identity unit's review, n3).
+         */
+        internal const val MAX_ID_BYTES = 256
+
+        /**
          * Reads the record that NativeCore.parseAttestation returns, or null when it is not one: it comes from
          * the isolated process, so it is checked like any input.
          */
@@ -74,11 +82,11 @@ class AttestationFields(
                         challenge = challenge,
                         verifiedBootKey = bytes[1],
                         verifiedBootHash = bytes[2],
-                        brand = bytes[3]?.let(::utf8),
-                        device = bytes[4]?.let(::utf8),
-                        product = bytes[5]?.let(::utf8),
-                        manufacturer = bytes[6]?.let(::utf8),
-                        model = bytes[7]?.let(::utf8),
+                        brand = id(bytes[3]),
+                        device = id(bytes[4]),
+                        product = id(bytes[5]),
+                        manufacturer = id(bytes[6]),
+                        model = id(bytes[7]),
                     )
                 }
             }
@@ -87,6 +95,9 @@ class AttestationFields(
         } catch (_: IllegalArgumentException) {
             null
         }
+
+        /** An attested ID: [bytes] of 1 to [MAX_ID_BYTES] bytes as UTF-8, or null. */
+        private fun id(bytes: ByteArray?): String? = bytes?.takeIf { it.size in 1..MAX_ID_BYTES }?.let(::utf8)
 
         /** [bytes] as UTF-8, or null where they are not valid UTF-8. */
         private fun utf8(bytes: ByteArray): String? = try {

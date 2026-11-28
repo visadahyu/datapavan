@@ -59,10 +59,11 @@
    or "needs Android 12 or later"; a failure says no more, since "not offered", "not provisioned" and "another
    value sent" fail alike.
 3. **The parser and the record.** The engine reads tags 710, 711, 712, 716 and 717 by its rules (the authoritative
-   list only, a repeated entry only when its copies agree, an OCTET STRING of at most 256 bytes, anything else
-   absent). The serial, the IMEI, the MEID and the second IMEI (713, 714, 715, 723) are never decoded: no
-   identifier of the phone itself crosses into the app. The JNI record goes to format 2; the app reads each ID as
-   strict UTF-8.
+   list only, a repeated entry only when its copies agree, an OCTET STRING of 1 to 256 bytes, anything else
+   absent: a sound keystore never attests an empty ID). The fuzz target holds those bounds on every input, and the
+   app holds them again on the record, which comes from another process. The serial, the IMEI, the MEID and the
+   second IMEI (713, 714, 715, 723) are never decoded: no identifier of the phone itself crosses into the app. The
+   JNI record goes to format 2; the app reads each ID as strict UTF-8.
 4. **Item 3, the boot's words.** The unlocked bootloader's and the boot not verified's cards stay high and keep
    their translated bodies; one string appended after both says: "Rooting or installing another system leaves a
    phone this way. So do some repair services, including those that change a phone's IMEI." Both cards, and the

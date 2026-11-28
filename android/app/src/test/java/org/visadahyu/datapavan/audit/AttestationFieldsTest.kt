@@ -59,6 +59,24 @@ class AttestationFieldsTest {
     }
 
     @Test
+    fun `reads an ID that is empty or longer than the engine's cap as absent`() {
+        // The model, the record's last field, replaced by an ID of n bytes.
+        val modelAt = record.size - 4 - 11
+        fun withModel(n: Int) = requireNotNull(
+            AttestationFields.decode(
+                record.copyOf(modelAt) + java.nio.ByteBuffer.allocate(4).putInt(n).array() + ByteArray(n) { 'M'.code.toByte() },
+            ),
+        )
+        assertEquals("M".repeat(256), withModel(AttestationFields.MAX_ID_BYTES).model)
+        assertEquals("M", withModel(1).model)
+        assertNull(withModel(AttestationFields.MAX_ID_BYTES + 1).model)
+        assertNull(withModel(0).model)
+        // The rest still read.
+        assertEquals("Google", withModel(0).manufacturer)
+        assertEquals("Pixel 9 Pro", requireNotNull(AttestationFields.decode(record)).model)
+    }
+
+    @Test
     fun `refuses anything else`() {
         assertNull(AttestationFields.decode(ByteArray(0)))
         assertNull(AttestationFields.decode(record.copyOf(record.size - 1)))

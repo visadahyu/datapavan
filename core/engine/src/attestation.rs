@@ -68,8 +68,9 @@
 //! present in the hardware-enforced list of a trusted environment or `StrongBox`, they are the
 //! hardware's word. They are read by the same rules as every value here: from the authoritative
 //! list only, a repeated entry only when its copies agree, and an entry that is not one OCTET
-//! STRING of at most [`MAX_ID_BYTES`] bytes as absent, the rest still read. Their bytes are passed
-//! on as they are; the app decodes them as UTF-8.
+//! STRING of 1 to [`MAX_ID_BYTES`] bytes as absent, the rest still read: a sound keystore never
+//! attests an empty ID (the framework sends at worst "unknown"), so an empty one would only show a
+//! blank name. Their bytes are passed on as they are; the app decodes them as UTF-8.
 //!
 //! The serial number, the IMEI, the MEID and the second IMEI (tags 713, 714, 715, 723) are never
 //! decoded: they fall in the arm that skips the tags the audit does not read. Basic never asks for
@@ -390,10 +391,10 @@ fn explicit(entry: Element<'_>) -> Result<Element<'_>, Error> {
     Ok(value)
 }
 
-/// An attested ID: the one OCTET STRING inside its entry, of at most [`MAX_ID_BYTES`] bytes.
+/// An attested ID: the one OCTET STRING inside its entry, of 1 to [`MAX_ID_BYTES`] bytes.
 fn octets(entry: Element<'_>) -> Result<&[u8], Error> {
     let value = explicit(entry)?.expect(OCTET_STRING)?;
-    if value.len() > MAX_ID_BYTES {
+    if value.is_empty() || value.len() > MAX_ID_BYTES {
         return Err(Error::InvalidValue);
     }
     Ok(value)
@@ -1383,7 +1384,7 @@ mod tests {
             replaced(TAG_ATTESTATION_ID_BRAND, two).map(|d| d.attestation_ids.brand),
             Ok(None)
         );
-        // At most MAX_ID_BYTES bytes.
+        // 1 to MAX_ID_BYTES bytes: an empty ID is absent too (the review's n2).
         let long = |n: usize| {
             replaced(
                 TAG_ATTESTATION_ID_MODEL,
@@ -1393,7 +1394,8 @@ mod tests {
         };
         assert_eq!(long(MAX_ID_BYTES), Ok(Some(256)));
         assert_eq!(long(MAX_ID_BYTES + 1), Ok(None));
-        assert_eq!(long(0), Ok(Some(0)));
+        assert_eq!(long(1), Ok(Some(1)));
+        assert_eq!(long(0), Ok(None));
     }
 
     #[test]

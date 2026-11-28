@@ -70,8 +70,8 @@ const ATTESTATION_RECORD: u8 = 2;
 /// 1 self-signed, 2 unverified, 3 failed), osVersion, then the OS, vendor and boot patch levels as
 /// `YYYYMM`; then eight byte strings, each a 32-bit length, -1 where absent, and its bytes:
 /// attestationChallenge, verifiedBootKey, verifiedBootHash, then the attested brand, device,
-/// product, manufacturer and model (format 2, the identity unit; each at most
-/// [`attestation::MAX_ID_BYTES`]).
+/// product, manufacturer and model (format 2, the identity unit; each 1 to
+/// [`attestation::MAX_ID_BYTES`] bytes).
 fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
     let level = match description.security_level {
         SecurityLevel::Software => 0,

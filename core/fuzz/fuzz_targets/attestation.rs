@@ -7,11 +7,31 @@
 //! properties of ADR 0040's decision 5 must hold, whatever the bytes: a trusted environment's values
 //! come from its hardware-enforced list alone, a software attestation's from its software-enforced
 //! list alone, the list that is not read makes the extension fail exactly when it is not well
-//! formed, and a malformed root of trust leaves the rest of the extension readable.
+//! formed, and a malformed root of trust leaves the rest of the extension readable. On every input,
+//! each attested ID returned is 1 to `MAX_ID_BYTES` bytes long (ADR 0056, decision 3).
 #![no_main]
 
-use datapavan_engine::attestation::parse_key_description;
+use datapavan_engine::attestation::{Error, KeyDescription, MAX_ID_BYTES, parse_key_description};
 use libfuzzer_sys::fuzz_target;
+
+/// Panics where `parsed` holds an attested ID that is empty or longer than `MAX_ID_BYTES`.
+fn ids_within_bounds(parsed: &Result<KeyDescription<'_>, Error>) {
+    if let Ok(description) = parsed {
+        let ids = description.attestation_ids;
+        for id in [
+            ids.brand,
+            ids.device,
+            ids.product,
+            ids.manufacturer,
+            ids.model,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            assert!((1..=MAX_ID_BYTES).contains(&id.len()), "{} bytes", id.len());
+        }
+    }
+}
 
 /// One DER element, with its length in the shortest form.
 fn der(tag: &[u8], content: &[u8]) -> Vec<u8> {
@@ -77,7 +97,7 @@ fn entries(locked: u8, boot: u8, patch: [u8; 3], ids: [&[u8]; 5]) -> Vec<u8> {
 }
 
 fuzz_target!(|data: &[u8]| {
-    let _ = parse_key_description(data);
+    ids_within_bounds(&parse_key_description(data));
 
     // Locked and verified, patched 2025-07, a Pixel 9 Pro's IDs, in hardware; unlocked and
     // unverified, patched 2026-08, other IDs, in software. Each list is also tried empty, so that a
@@ -108,6 +128,7 @@ fuzz_target!(|data: &[u8]| {
     };
     let as_read_bytes = extension(1, &[], data);
     let as_read = parse_key_description(&as_read_bytes);
+    ids_within_bounds(&as_read);
     for (level, read) in [
         (1, &hardware[..]),
         (2, &hardware[..]),
@@ -123,6 +144,7 @@ fuzz_target!(|data: &[u8]| {
         // the list that is read (where a malformed entry is absent, never an error).
         let beside = build(level, read, data);
         let parsed = parse_key_description(&beside);
+        ids_within_bounds(&parsed);
         assert!(parsed.is_err() || parsed == expected, "{parsed:?}");
         assert_eq!(parsed.is_err(), as_read.is_err(), "{parsed:?} {as_read:?}");
     }
