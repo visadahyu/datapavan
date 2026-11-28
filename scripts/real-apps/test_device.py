@@ -316,6 +316,18 @@ class Parsers(unittest.TestCase):
         text = ("  NetworkAgentInfo{network{100}  handle{1}  ni{VPN CONNECTED extra: } ... Transports: VPN ... OwnerUid: 10234 ...}\n"
                 "  NetworkAgentInfo{network{101}  ni{WIFI CONNECTED} Transports: WIFI OwnerUid: 1000 }\n")
         self.assertEqual(device.connectivity_vpn_owners(text), {10234})
+        # API 35 as the emulator printed it on 2026-11-28 (shortened): every other network's capabilities say NOT_VPN,
+        # which must not make its owner a VPN's.
+        api35 = ("  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[HSPA] CONNECTED extra: x} nc{[ Transports: "
+                 "CELLULAR Capabilities: INTERNET&NOT_VPN&VALIDATED OwnerUid: 1001 AdminUids: [] ]}}\n"
+                 "  NetworkAgentInfo{network{102}  handle{3}  ni{VPN CONNECTED extra: VPN:org.visadahyu.datapavan.advanced} "
+                 "nc{[ Transports: WIFI|VPN Capabilities: NOT_METERED&INTERNET OwnerUid: 10209 AdminUids: [] ]}}\n")
+        self.assertEqual(device.connectivity_vpn_owners(api35), {10209})
+        android11 = ("  NetworkAgentInfo{ ni{[type: WIFI[], state: CONNECTED/CONNECTED]} nc{[ Capabilities: NOT_VPN "
+                     "OwnerUid: 1000 ]}}\n"
+                     "  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED]} nc{[ Transports: VPN "
+                     "OwnerUid: 10321 ]}}\n")
+        self.assertEqual(device.connectivity_vpn_owners(android11), {10321})
 
     def test_batterystats_named_numbers_only(self):
         text = ("Estimated power use (mAh):\n    Capacity: 3100, Computed drain: 120.5, actual drain: 110-140\n"

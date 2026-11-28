@@ -355,10 +355,13 @@ def stopped(text):
 
 def connectivity_vpn_owners(text):
     """The owner UIDs of the VPN networks `dumpsys connectivity` lists."""
+    # The same reading as scripts/smoke-network.sh and verify-network-release.sh, which the shards run on API 35 and
+    # older: a network's line names its type as `ni{VPN ` (Android 12 and later) or `ni{[type: VPN` (11 and before),
+    # and its owner as `OwnerUid: N `.
     owners = set()
     for line in text.splitlines():
-        if "VPN" in line and "NetworkAgentInfo" in line:
-            m = re.search(r"OwnerUid: (\d+)", line)
+        if re.search(r"ni\{(VPN |\[type: VPN)", line):
+            m = re.search(r"OwnerUid: (\d+) ", line + " ")
             if m:
                 owners.add(int(m.group(1)))
     return owners
