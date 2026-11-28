@@ -154,6 +154,18 @@ data class DeviceFacts(
      * versions the version is a second declaration of that hardware (Rules).
      */
     val sdk: Int = 0,
+    /** What the secure hardware says of the maker and model (HardwareCheck's second key). */
+    val model: ModelCheck = ModelCheck.NotRun,
+    /** `Build.MANUFACTURER` and `Build.MODEL`, as the system states them, raw. */
+    val systemManufacturer: String = "",
+    val systemModel: String = "",
+    /** `Build.VERSION.SECURITY_PATCH` as `YYYYMM` ([securityPatchMonth]); null where it is not a date. */
+    val securityPatch: Int? = null,
+    /** The system and vendor partitions' builds ([systemAndVendor]); null where missing or malformed. */
+    val systemBuild: PartitionBuild? = null,
+    val vendorBuild: PartitionBuild? = null,
+    /** Whether developer options are on (`development_settings_enabled` is "1"; absent reads as off). */
+    val developerOptions: Boolean = false,
 )
 
 /** Why the hardware check gave no result. */

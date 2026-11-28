@@ -33,6 +33,36 @@ class CollectorWiringTest {
         assertEquals(sound, facts(check = IntegrityResult(sound)).integrity)
     }
 
+    @Test
+    fun `the identity's reads are judged as the identity unit says`() {
+        val read = deviceFacts(
+            usbDebugging = false, wirelessDebugging = false, userCertificateAuthorities = emptyList(), vpnActive = false,
+            check = IntegrityResult(failure = IntegrityFailure.FAILED, model = ModelCheck.Confirmed("Sony", "SO-52B")),
+            hardwareKeystore = true, hardware = "qcom", sdk = 33,
+            systemManufacturer = "Sony", systemModel = "SO-52B", securityPatch = "2026-10-05",
+            // Picked by name from a list in another order.
+            partitions = listOf(
+                "vendor" to "s/p/d:15/VENDOR.1/22:user/release-keys",
+                "odm" to "s/p/d:15/ODM.1/33:user/release-keys",
+                "system" to "s/p/d:17/SYSTEM.1/22:user/release-keys",
+            ),
+            developerOptions = "1",
+        )
+        assertEquals(ModelCheck.Confirmed("Sony", "SO-52B"), read.model)
+        assertEquals("Sony" to "SO-52B", read.systemManufacturer to read.systemModel)
+        assertEquals(202_610, read.securityPatch)
+        assertEquals(PartitionBuild("SYSTEM.1", "22") to PartitionBuild("VENDOR.1", "22"), read.systemBuild to read.vendorBuild)
+        assertEquals(true, read.developerOptions)
+        // Developer options: "1" alone is on; absent, as on a fresh emulator, is off.
+        for (off in listOf(null, "0", "", "true", " 1")) {
+            val facts = deviceFacts(
+                usbDebugging = true, wirelessDebugging = false, userCertificateAuthorities = emptyList(), vpnActive = false,
+                check = IntegrityResult(), hardwareKeystore = true, hardware = "qcom", sdk = 33, developerOptions = off,
+            )
+            assertEquals(off, false, facts.developerOptions)
+        }
+    }
+
     /** Stands for android.security.KeyStoreException, which the JVM's android.jar cannot make. */
     private class KeystoreFailure(val code: Int, val policy: Int, cause: Throwable? = null) : Exception(cause)
 

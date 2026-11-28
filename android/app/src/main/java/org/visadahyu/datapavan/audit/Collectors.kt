@@ -384,6 +384,11 @@ internal fun deviceFacts(
     hardwareKeystore: Boolean,
     hardware: String,
     sdk: Int,
+    systemManufacturer: String = "",
+    systemModel: String = "",
+    securityPatch: String? = null,
+    partitions: List<Pair<String, String>> = emptyList(),
+    developerOptions: String? = null,
 ) = DeviceFacts(
     usbDebugging = usbDebugging,
     wirelessDebugging = wirelessDebugging,
@@ -394,6 +399,14 @@ internal fun deviceFacts(
     hardwareKeystore = hardwareKeystore,
     emulator = hardware in EMULATOR_HARDWARE,
     sdk = sdk,
+    model = check.model,
+    systemManufacturer = systemManufacturer,
+    systemModel = systemModel,
+    securityPatch = securityPatchMonth(securityPatch),
+    systemBuild = systemAndVendor(partitions).first,
+    vendorBuild = systemAndVendor(partitions).second,
+    // "1" alone is on: a fresh emulator leaves the setting unset while USB debugging is on.
+    developerOptions = developerOptions == "1",
 )
 
 /** Reads device-wide settings, user certificate authorities and hardware key attestation. */
@@ -408,7 +421,19 @@ class DeviceCollector(private val context: Context) {
         hardwareKeystore = hardwareKeystore(),
         hardware = Build.HARDWARE,
         sdk = Build.VERSION.SDK_INT,
+        systemManufacturer = Build.MANUFACTURER,
+        systemModel = Build.MODEL,
+        securityPatch = Build.VERSION.SECURITY_PATCH,
+        partitions = partitions(),
+        developerOptions = global(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
     )
+
+    /** The fingerprinted partitions (API 29), as name and fingerprint; none where the system fails to give them. */
+    private fun partitions(): List<Pair<String, String>> = try {
+        Build.getFingerprintedPartitions().map { it.name to it.fingerprint }
+    } catch (_: RuntimeException) {
+        emptyList()
+    }
 
     /**
      * Whether the phone declares secure hardware for its keys ([HardwareCheck.declaresHardware]). The package
