@@ -2,6 +2,9 @@ package org.visadahyu.datapavan.network
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.CancellationException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Future
 
 /**
  * A command of the A40 real-apps lab to the debug builds' dump (scripts/real-apps/FORMAT.md, section 2): one a call,
@@ -9,14 +12,26 @@ import java.nio.ByteOrder
  * in its dump's debug branch only.
  */
 internal sealed interface LabCommand {
-    /** `lab-trace start [CAPACITY]|stop|drain|status`: the engine's burst trace ([LabTrace]). */
+    /** `lab-trace start [CAPACITY]|stop|drain|status`: the engine's burst trace ([LabTrace]); `poll N` is [TracePoll]. */
     data class Trace(val action: Action, val capacity: Int = LabCommands.DEFAULT_CAPACITY) : LabCommand {
         /** What is asked of the trace, with the code the library takes. */
         enum class Action(val code: Int) { STATUS(0), START(1), STOP(2), DRAIN(3) }
     }
 
+    /** `lab-trace poll N`: whether drain N's file is written ([LabJobs]). */
+    data class TracePoll(val n: Int) : LabCommand
+
     /** `log-json FROM_MS TO_MS`: the log's records whose span overlaps the window, to a file. */
     data class LogJson(val from: Long, val to: Long) : LabCommand
+
+    /** `log-json-poll N`: whether export N is written ([LabJobs]). */
+    data class LogJsonPoll(val n: Int) : LabCommand
+
+    /** `blocking-switch on|off`: tracker blocking on or off, as `blocking-set` but as a job that the dump does not wait for. */
+    data class Switch(val on: Boolean) : LabCommand
+
+    /** `blocking-poll N`: whether the lab's blocking job N is done, and its lines ([LabJobs]). */
+    data class BlockingPoll(val n: Int) : LabCommand
 
     /** `blocking-allow-app PACKAGE`: "Allow trackers in this app" for its hour. */
     data class AllowApp(val packageName: String) : LabCommand
@@ -44,7 +59,8 @@ internal sealed interface LabCommand {
 
     /** Whether it is one of tracker blocking's, which the dump runs among its blocking lines. */
     val blocking: Boolean
-        get() = this is AllowApp || this is BlockApp || this is AllowEntries || this is BlockEntries || this is Force || this == ForceClear
+        get() = this is Switch || this is AllowApp || this is BlockApp || this is AllowEntries || this is BlockEntries ||
+            this is Force || this == ForceClear || this is BlockingPoll
 }
 
 /** The reading of the lab's commands and of what the engine's trace gives back, as pure functions for the JVM tests. */
@@ -59,8 +75,14 @@ internal object LabCommands {
     /** The folder of the lab's files in the app's no-backup files. */
     const val FOLDER = "lab"
 
+    /** The largest number of a lab file or job, as [next] gives them (nine digits). */
+    const val MAX_NUMBER = 999_999_999
+
     private const val TRACE = "lab-trace"
     private const val LOG_JSON = "log-json"
+    private const val LOG_JSON_POLL = "log-json-poll"
+    private const val SWITCH = "blocking-switch"
+    private const val BLOCKING_POLL = "blocking-poll"
     private const val ALLOW_APP = "blocking-allow-app"
     private const val BLOCK_APP = "blocking-block-app"
     private const val ALLOW_ENTRIES = "blocking-allow-entries"
@@ -68,7 +90,10 @@ internal object LabCommands {
     private const val FORCE = "blocking-force"
     private const val FORCE_CLEAR = "blocking-force-clear"
     private const val STATE = "lab-state"
-    private val NAMES = setOf(TRACE, LOG_JSON, ALLOW_APP, BLOCK_APP, ALLOW_ENTRIES, BLOCK_ENTRIES, FORCE, FORCE_CLEAR, STATE)
+    private val NAMES = setOf(
+        TRACE, LOG_JSON, LOG_JSON_POLL, SWITCH, BLOCKING_POLL, ALLOW_APP, BLOCK_APP, ALLOW_ENTRIES, BLOCK_ENTRIES, FORCE,
+        FORCE_CLEAR, STATE,
+    )
 
     /** A Java package name, as Android's are: two parts or more, each a letter and then letters, digits or `_`. */
     private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
@@ -86,6 +111,9 @@ internal object LabCommands {
         return when (name) {
             TRACE -> trace(words)
             LOG_JSON -> logJson(words)
+            LOG_JSON_POLL -> number(words)?.let { LabCommand.LogJsonPoll(it) }
+            SWITCH -> words.singleOrNull()?.takeIf { it == "on" || it == "off" }?.let { LabCommand.Switch(it == "on") }
+            BLOCKING_POLL -> number(words)?.let { LabCommand.BlockingPoll(it) }
             ALLOW_APP, BLOCK_APP -> words.singleOrNull()?.takeIf { PACKAGE.matches(it) }
                 ?.let { if (name == ALLOW_APP) LabCommand.AllowApp(it) else LabCommand.BlockApp(it) }
             ALLOW_ENTRIES, BLOCK_ENTRIES -> words.firstOrNull()?.takeIf { PACKAGE.matches(it) && words.size > 1 }?.let {
@@ -99,7 +127,12 @@ internal object LabCommands {
         } ?: usage
     }
 
+    /** The one word of [words] as a lab file's or job's number, 1 to [MAX_NUMBER]; null where it is not one. */
+    private fun number(words: List<String>): Int? =
+        words.singleOrNull()?.takeIf { it.length <= 9 && it.all(Char::isDigit) }?.toInt()?.takeIf { it in 1..MAX_NUMBER }
+
     private fun trace(words: List<String>): LabCommand? {
+        if (words.firstOrNull() == "poll") return number(words.drop(1))?.let { LabCommand.TracePoll(it) }
         val action = LabCommand.Trace.Action.entries.firstOrNull { it.name.lowercase() == words.firstOrNull() } ?: return null
         return when {
             words.size == 1 -> LabCommand.Trace(action)
@@ -117,8 +150,10 @@ internal object LabCommands {
     }
 
     private fun usage(name: String): String = when (name) {
-        TRACE -> "start [CAPACITY 1-$MAX_CAPACITY]|stop|drain|status"
+        TRACE -> "start [CAPACITY 1-$MAX_CAPACITY]|stop|drain|status|poll N"
         LOG_JSON -> "FROM_MS TO_MS (at most 31 days)"
+        LOG_JSON_POLL, BLOCKING_POLL -> "N"
+        SWITCH -> "on|off"
         ALLOW_APP, BLOCK_APP -> "PACKAGE"
         ALLOW_ENTRIES, BLOCK_ENTRIES -> "PACKAGE HOST..."
         FORCE -> "HOST..."
@@ -159,4 +194,59 @@ internal object LabCommands {
     private const val HEADER = 32
     private const val RECORD = 20
     private val MAGIC = "DPLT".toByteArray(Charsets.US_ASCII)
+}
+
+/**
+ * The lab's commands that take longer than a dump may: dumpsys cuts `dumpsys activity service`'s dump after 5 s
+ * (ActivityManager reads the app's answer through a TransferPipe, whose default timeout that is), so the dump starts
+ * each as a job on a worker and answers at once, and a poll gives the job's lines once it is done (the lab's review,
+ * R9). Jobs are kept by kind and number, the last [KEEP] of each kind, so that a poll repeated after a cut dump gets the
+ * same answer; a job this process does not know (it started again since, or it was never started) is [Polled.Lost].
+ */
+internal class LabJobs {
+    /** What a poll finds. */
+    sealed interface Polled {
+        /** The job is done: the lines it gives. */
+        data class Done(val lines: List<String>) : Polled
+
+        /** The job still runs. */
+        data object Running : Polled
+
+        /** No such job in this process. */
+        data object Lost : Polled
+    }
+
+    private class Job(val future: Future<List<String>>, val failed: List<String>)
+
+    private val jobs = HashMap<String, LinkedHashMap<Int, Job>>()
+
+    /** Keeps [future] as job [n] of [kind], whose lines are [failed] if it throws or is cancelled. */
+    @Synchronized
+    fun add(kind: String, n: Int, future: Future<List<String>>, failed: List<String>) {
+        val kept = jobs.getOrPut(kind) { LinkedHashMap() }
+        kept.remove(n)
+        kept[n] = Job(future, failed)
+        while (kept.size > KEEP) kept.remove(kept.keys.first())
+    }
+
+    /** What job [n] of [kind] is now ([Polled]). */
+    @Synchronized
+    fun poll(kind: String, n: Int): Polled {
+        val job = jobs[kind]?.get(n) ?: return Polled.Lost
+        if (!job.future.isDone) return Polled.Running
+        return Polled.Done(
+            try {
+                job.future.get()
+            } catch (e: ExecutionException) {
+                job.failed
+            } catch (e: CancellationException) {
+                job.failed
+            },
+        )
+    }
+
+    companion object {
+        /** How many jobs of each kind are remembered. */
+        const val KEEP = 64
+    }
 }

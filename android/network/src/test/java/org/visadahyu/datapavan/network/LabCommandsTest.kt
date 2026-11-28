@@ -32,8 +32,8 @@ class LabCommandsTest {
         // The words after the command are its arguments, whatever came before it.
         assertEquals(LabCommand.Trace(Action.DRAIN), parse("x lab-trace drain"))
         assertEquals(listOf(0, 1, 2, 3), listOf(Action.STATUS, Action.START, Action.STOP, Action.DRAIN).map { it.code })
-        val line = "lab-usage lab-trace start [CAPACITY 1-1048576]|stop|drain|status"
-        for (wrong in listOf("lab-trace", "lab-trace begin", "lab-trace start 0", "lab-trace start 1048577", "lab-trace start x", "lab-trace stop 5", "lab-trace START")) {
+        val line = "lab-usage lab-trace start [CAPACITY 1-1048576]|stop|drain|status|poll N"
+        for (wrong in listOf("lab-trace", "lab-trace begin", "lab-trace start 0", "lab-trace start 1048577", "lab-trace start x", "lab-trace stop 5", "lab-trace START", "lab-trace poll", "lab-trace poll 0", "lab-trace poll 1000000000", "lab-trace poll -1", "lab-trace poll 3 4")) {
             assertEquals(wrong, line, usage(wrong))
         }
     }
@@ -77,10 +77,53 @@ class LabCommandsTest {
         assertEquals("lab-usage lab-state (no arguments)", usage("lab-state trace"))
         val blocking = listOf(
             "blocking-allow-app a.b", "blocking-block-app a.b", "blocking-allow-entries a.b c.d", "blocking-block-entries a.b c.d",
-            "blocking-force c.d", "blocking-force-clear",
+            "blocking-force c.d", "blocking-force-clear", "blocking-switch on", "blocking-poll 3",
         )
         for (line in blocking) assertEquals(line, true, parse(line)?.blocking)
-        for (line in listOf("lab-trace drain", "log-json 1 2", "lab-state", "blocking-force")) assertEquals(line, false, parse(line)?.blocking)
+        for (line in listOf("lab-trace drain", "lab-trace poll 2", "log-json 1 2", "log-json-poll 2", "lab-state", "blocking-force")) {
+            assertEquals(line, false, parse(line)?.blocking)
+        }
+    }
+
+    /** The polls of the jobs that outlast a dump, and blocking switched as a job: a number from 1 to nine digits. */
+    @Test
+    fun readsThePollsAndTheSwitch() {
+        assertEquals(LabCommand.TracePoll(7), parse("lab-trace poll 7"))
+        assertEquals(LabCommand.LogJsonPoll(999_999_999), parse("log-json-poll 999999999"))
+        assertEquals(LabCommand.BlockingPoll(1), parse("blocking-poll 1"))
+        assertEquals(LabCommand.Switch(true), parse("blocking-switch on"))
+        assertEquals(LabCommand.Switch(false), parse("blocking-switch off"))
+        for (wrong in listOf("log-json-poll", "log-json-poll 0", "log-json-poll x", "log-json-poll 1 2", "log-json-poll 0001000000000")) {
+            assertEquals(wrong, "lab-usage log-json-poll N", usage(wrong))
+        }
+        assertEquals("lab-usage blocking-poll N", usage("blocking-poll -3"))
+        assertEquals("lab-usage blocking-switch on|off", usage("blocking-switch"))
+        assertEquals("lab-usage blocking-switch on|off", usage("blocking-switch yes"))
+    }
+
+    /** A job is running until done, then gives its lines, the same at every poll; a failed one its failure; an unknown or forgotten one is lost. */
+    @Test
+    fun keepsTheJobsByKindAndNumber() {
+        val jobs = LabJobs()
+        val running = java.util.concurrent.CompletableFuture<List<String>>()
+        jobs.add("log", 3, running, listOf("log-json-failed 3"))
+        assertEquals(LabJobs.Polled.Running, jobs.poll("log", 3))
+        assertEquals(LabJobs.Polled.Lost, jobs.poll("trace", 3))
+        assertEquals(LabJobs.Polled.Lost, jobs.poll("log", 4))
+        running.complete(listOf("log-json-locked 20420", "log-json 3 12"))
+        val done = LabJobs.Polled.Done(listOf("log-json-locked 20420", "log-json 3 12"))
+        assertEquals(done, jobs.poll("log", 3))
+        assertEquals(done, jobs.poll("log", 3))
+        jobs.add("log", 4, java.util.concurrent.CompletableFuture.failedFuture(IllegalStateException()), listOf("log-json-failed 4"))
+        assertEquals(LabJobs.Polled.Done(listOf("log-json-failed 4")), jobs.poll("log", 4))
+        val cancelled = java.util.concurrent.CompletableFuture<List<String>>().also { it.cancel(false) }
+        jobs.add("blocking", 1, cancelled, listOf("blocking-failed"))
+        assertEquals(LabJobs.Polled.Done(listOf("blocking-failed")), jobs.poll("blocking", 1))
+        for (n in 10 until 10 + LabJobs.KEEP) {
+            jobs.add("log", n, java.util.concurrent.CompletableFuture.completedFuture(listOf("log-json $n 0")), emptyList())
+        }
+        assertEquals(LabJobs.Polled.Lost, jobs.poll("log", 3))
+        assertEquals(LabJobs.Polled.Done(listOf("log-json 10 0")), jobs.poll("log", 10))
     }
 
     /** The trace's status and a drain's header as the library gives them, and nothing else read as them. */

@@ -1662,6 +1662,7 @@ class NetworkVpnService : VpnService() {
         resolverProxyLookups.shutdownNow()
         toolLookups.shutdownNow()
         blocking.shutdown()
+        synchronized(labWorkers) { labWorkers.values.forEach { it.shutdown() } }
         super.onDestroy()
     }
 
@@ -1951,76 +1952,129 @@ class NetworkVpnService : VpnService() {
 
     /**
      * Debug builds only, for the A40 real-apps lab: [command], one of tracker blocking's lab commands
-     * ([LabCommand.blocking]), applied on a thread of its own and waited for as `blocking-set` is, at most
-     * [BLOCKING_WAIT_MS] for the handover. The allowances are the "Now" screen's, by the same [BlockingSettings] calls and
-     * the handover with `full` false; the forced arm ([org.visadahyu.datapavan.network.blocking.LabForce]) hands over with
-     * `full` true, which reads the table's bytes again. Gives the lines to print before the blocking lines:
+     * ([LabCommand.blocking]). A command that changes blocking starts as a job on the lab's blocking worker, one at a
+     * time in their order, and gives `blocking-started N` at once: dumpsys cuts a service's dump after 5 s, so the dump
+     * never waits for the handover (the lab's review, R9). The job applies the change as the "Now" screen does, by the
+     * same [BlockingSettings] calls and the handover with `full` false; `blocking-switch` and the forced arm
+     * ([org.visadahyu.datapavan.network.blocking.LabForce]) hand over with `full` true, which reads the table's bytes
+     * again; and it waits at most [BLOCKING_WAIT_MS] for the handover. `blocking-poll N` gives `blocking-running N` while
+     * the job runs, `blocking-lost N` where this process knows no job N, and once it is done its lines:
      * `blocking-refused HOST` for each host the table does not hold, which the handover would drop and which is not
-     * kept, `blocking-forced-cleared`, `blocking-force-failed` where the engine's counts of the forced table come back
-     * empty (a table it refused), and `blocking-waiting` or `blocking-failed` as `blocking-set` prints them.
+     * kept, `blocking-forced-cleared`, `blocking-force-failed` where the forced table's handover did not give the engine
+     * a new reading with every forced row `block` and the block count risen by the rows newly forced (a refused table,
+     * or a handover that threw), `blocking-waiting` or `blocking-failed` as `blocking-set` prints them, then
+     * `blocking-done N`. The lines go before the blocking lines.
      */
     private fun labBlocking(command: LabCommand, settings: org.visadahyu.datapavan.network.blocking.BlockingSettings): List<String> {
-        val lines = java.util.concurrent.CopyOnWriteArrayList<String>()
-        val worker = Thread({
-            val table = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value?.table?.takeIf { it.rows.isNotEmpty() }
-                ?: org.visadahyu.datapavan.network.blocking.BlockingFacts.read(this, settings.browsers, covering = false, hand = null).table
-            fun held(hosts: List<String>): List<String> {
-                val (known, refused) = hosts.partition { table.row(it) != null }
-                refused.forEach { lines += "blocking-refused $it" }
-                return known
+        if (command is LabCommand.BlockingPoll) {
+            return when (val polled = labJobs.poll(LAB_BLOCKING, command.n)) {
+                is LabJobs.Polled.Done -> polled.lines + "blocking-done ${command.n}"
+                LabJobs.Polled.Running -> listOf("blocking-running ${command.n}")
+                LabJobs.Polled.Lost -> listOf("blocking-lost ${command.n}")
             }
-            val now = System.currentTimeMillis()
-            val full = when (command) {
-                is LabCommand.AllowApp -> false.also { settings.allowApp(command.packageName, now) }
-                is LabCommand.BlockApp -> false.also { settings.blockAppAgain(command.packageName) }
-                is LabCommand.AllowEntries -> false.also { settings.allowEntries(command.packageName, held(command.hosts)) }
-                is LabCommand.BlockEntries -> false.also { settings.blockEntriesAgain(command.packageName, held(command.hosts)) }
-                is LabCommand.Force -> true.also { org.visadahyu.datapavan.network.blocking.LabForce.force(held(command.hosts)) }
-                LabCommand.ForceClear -> true.also {
-                    org.visadahyu.datapavan.network.blocking.LabForce.clear()
-                    lines += "blocking-forced-cleared"
-                }
-                else -> return@Thread
+        }
+        val n = labBlockingJobs.incrementAndGet()
+        val job = labWorker(LAB_BLOCKING).submit(java.util.concurrent.Callable { labBlockingJob(command, settings) })
+        labJobs.add(LAB_BLOCKING, n, job, listOf("blocking-failed"))
+        return listOf("blocking-started $n")
+    }
+
+    /** The work of a lab blocking command ([labBlocking]), on the lab's blocking worker: the lines its poll gives. */
+    private fun labBlockingJob(command: LabCommand, settings: org.visadahyu.datapavan.network.blocking.BlockingSettings): List<String> {
+        val lines = mutableListOf<String>()
+        val before = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value
+        val table = before?.table?.takeIf { it.rows.isNotEmpty() }
+            ?: org.visadahyu.datapavan.network.blocking.BlockingFacts.read(this, settings.browsers, covering = false, hand = null).table
+        fun held(hosts: List<String>): List<String> {
+            val (known, refused) = hosts.partition { table.row(it) != null }
+            refused.forEach { lines += "blocking-refused $it" }
+            return known
+        }
+        val now = System.currentTimeMillis()
+        var forcedNew = emptyList<String>()
+        val full = when (command) {
+            is LabCommand.Switch -> true.also { settings.on = command.on }
+            is LabCommand.AllowApp -> false.also { settings.allowApp(command.packageName, now) }
+            is LabCommand.BlockApp -> false.also { settings.blockAppAgain(command.packageName) }
+            is LabCommand.AllowEntries -> false.also { settings.allowEntries(command.packageName, held(command.hosts)) }
+            is LabCommand.BlockEntries -> false.also { settings.blockEntriesAgain(command.packageName, held(command.hosts)) }
+            is LabCommand.Force -> true.also {
+                val hosts = held(command.hosts)
+                forcedNew = hosts - org.visadahyu.datapavan.network.blocking.LabForce.hosts
+                org.visadahyu.datapavan.network.blocking.LabForce.force(hosts)
             }
-            try {
-                blocking.apply(full = full).get(BLOCKING_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-                val counts = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value?.counts
-                if (command is LabCommand.Force && (counts == null || counts.isEmpty())) lines += "blocking-force-failed"
-            } catch (e: java.util.concurrent.TimeoutException) {
-                lines += "blocking-waiting"
-            } catch (e: java.util.concurrent.ExecutionException) {
-                lines += "blocking-failed"
+            LabCommand.ForceClear -> true.also {
+                org.visadahyu.datapavan.network.blocking.LabForce.clear()
+                lines += "blocking-forced-cleared"
             }
-        }, "lab-blocking")
-        worker.start()
-        worker.join(BLOCKING_WAIT_MS + LAB_READ_WAIT_MS)
-        if (worker.isAlive) lines += "blocking-waiting"
-        return lines.toList()
+            else -> return lines
+        }
+        try {
+            blocking.apply(full = full).get(BLOCKING_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            if (command is LabCommand.Force && !forceHeld(before, forcedNew)) lines += "blocking-force-failed"
+        } catch (e: java.util.concurrent.TimeoutException) {
+            lines += "blocking-waiting"
+        } catch (e: java.util.concurrent.ExecutionException) {
+            lines += "blocking-failed"
+        }
+        return lines
+    }
+
+    /**
+     * Whether the forced arm's handover took (the lab's review, minor 5): the engine was handed a new reading (the
+     * handover catches what it throws and keeps the old one), its counts are not empty (a table it refused), every forced
+     * row is `block` in it, and its block count rose by the [forcedNew] rows that were not `block` [before].
+     */
+    private fun forceHeld(before: org.visadahyu.datapavan.network.blocking.BlockingFacts?, forcedNew: List<String>): Boolean {
+        val after = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value ?: return false
+        if (after === before || after.counts.size != 4) return false
+        val block = org.visadahyu.datapavan.network.blocking.BlockingTable.Grade.BLOCK
+        if (org.visadahyu.datapavan.network.blocking.LabForce.hosts.any { after.table.row(it)?.grade != block }) return false
+        if (before == null || before.counts.size != 4) return true
+        val rose = forcedNew.count { before.table.row(it)?.grade != block }
+        return after.counts[1] >= before.counts[1] + rose
     }
 
     /**
      * Debug builds only, for the A40 real-apps lab (scripts/real-apps/FORMAT.md, section 2; one command a call):
-     * `lab-trace start [CAPACITY]|stop|drain|status`, the engine's burst trace ([LabTrace]), whose drain writes
-     * `trace-N.bin` to the lab's folder; `log-json FROM_MS TO_MS`, the log's records of the window, to `log-N.jsonl` there;
-     * and `lab-state`. The lab's folder is `noBackupFilesDir/lab`, which the runner reads with `run-as` and empties; a file
-     * appears there whole or not at all. A lab command whose arguments are not its own prints its `lab-usage` line.
-     * Tracker blocking's lab commands run among the blocking lines ([debugBlocking]). Nothing here prints a destination
-     * an app reached: `log-json`, which exists to export the log, writes it to its file alone.
+     * `lab-trace start [CAPACITY]|stop|drain|status|poll N`, the engine's burst trace ([LabTrace]), whose drain writes
+     * `trace-N.bin` to the lab's folder; `log-json FROM_MS TO_MS` and `log-json-poll N`, the log's records of the window,
+     * to `log-N.jsonl` there; and `lab-state`. The lab's folder is `noBackupFilesDir/lab`, which the runner reads with
+     * `run-as` and empties; a file appears there whole or not at all. A lab command whose arguments are not its own
+     * prints its `lab-usage` line. Tracker blocking's lab commands run among the blocking lines ([debugBlocking]).
+     * Nothing here waits: what takes time runs as a job on a worker of the lab's, and its poll says when it is done,
+     * since dumpsys cuts a service's dump after 5 s. Nothing here prints a destination an app reached: `log-json`,
+     * which exists to export the log, writes it to its file alone.
      */
     private fun debugLab(command: LabCommand?, log: ConnectionLog, writer: PrintWriter) {
         when (command) {
             is LabCommand.Trace -> labTrace(command, writer)
+            is LabCommand.TracePoll -> labPoll(LAB_TRACE, command.n, "lab-trace drain-running", "lab-trace drain-lost", writer)
             is LabCommand.LogJson -> labLogJson(command, log, writer)
+            is LabCommand.LogJsonPoll -> labPoll(LAB_LOG, command.n, "log-json-running", "log-json-lost", writer)
             LabCommand.State -> labState(writer)
             is LabCommand.Usage -> writer.println(command.line)
             else -> Unit
         }
     }
 
+    /** A poll of the lab's job [n] of [kind]: its lines once done, else `RUNNING N` or, where this process knows no such job, `LOST N`. */
+    private fun labPoll(kind: String, n: Int, running: String, lost: String, writer: PrintWriter) {
+        when (val polled = labJobs.poll(kind, n)) {
+            is LabJobs.Polled.Done -> polled.lines.forEach(writer::println)
+            LabJobs.Polled.Running -> writer.println("$running $n")
+            LabJobs.Polled.Lost -> writer.println("$lost $n")
+        }
+    }
+
     /**
-     * `lab-trace`: `lab-trace started CAPACITY`, `lab-trace stopped`, `lab-trace on|off FILL CAPACITY EPOCH`, or for a
-     * drain `lab-trace drained N EVENTS DROPPED` once `trace-N.bin` is written (`lab-trace drain-failed` if it could not
-     * be, and its events are then lost); `lab-trace absent` with a library built without the trace.
+     * `lab-trace`: `lab-trace started CAPACITY`, `lab-trace stopped`, `lab-trace on|off FILL CAPACITY EPOCH`; for a
+     * drain, the engine's events are taken at once and `lab-trace drain-started N EVENTS DROPPED` printed, while the
+     * lab's trace worker writes `trace-N.bin`: `lab-trace poll N` then gives `lab-trace drained N EVENTS DROPPED` once it
+     * is written, `lab-trace drain-failed N` if it could not be (its events are then lost),
+     * `lab-trace drain-running N` before, and `lab-trace drain-lost N` where this process knows no drain N. A drain
+     * whose events cannot be filed at all prints `lab-trace drain-failed`. `lab-trace absent` with a library built
+     * without the trace.
      */
     private fun labTrace(command: LabCommand.Trace, writer: PrintWriter) {
         val answer = LabTrace.call(command.action.code, command.capacity.toLong())
@@ -2031,8 +2085,19 @@ class NetworkVpnService : VpnService() {
         if (command.action == LabCommand.Trace.Action.DRAIN) {
             val drained = LabCommands.drained(answer)
             val n = drained?.let { labNumber("trace", ".bin") }
-            val written = n != null && labWrite("trace-$n.bin") { out -> out.write(answer) }
-            writer.println(if (drained == null || !written) "lab-trace drain-failed" else "lab-trace drained $n ${drained.first} ${drained.second}")
+            if (drained == null || n == null) {
+                writer.println("lab-trace drain-failed")
+                return
+            }
+            val done = "lab-trace drained $n ${drained.first} ${drained.second}"
+            val job = labWorker(LAB_TRACE).submit(
+                java.util.concurrent.Callable {
+                    val written = labWrite("trace-$n.bin") { out -> out.write(answer) }
+                    listOf(if (written) done else "lab-trace drain-failed $n")
+                },
+            )
+            labJobs.add(LAB_TRACE, n, job, listOf("lab-trace drain-failed $n"))
+            writer.println("lab-trace drain-started $n ${drained.first} ${drained.second}")
             return
         }
         val status = LabCommands.status(answer)
@@ -2047,11 +2112,12 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * `log-json`: flushes the log as `log-flush` does, then, on a thread of its own, writes every record of the local
-     * days the window touches whose span overlaps it to `log-N.jsonl`, one [org.visadahyu.datapavan.network.log.LogJson]
-     * line each, waiting at most [LOG_JSON_WAIT_MS]: then one `log-json-locked DAY` for each day whose key was not open
-     * (an earlier day on a locked phone), and `log-json N COUNT`; `log-json-waiting N` if the wait ran out, the file then
-     * still to come or never, and `log-json-failed N` if it could not be written.
+     * `log-json`: prints `log-json-started N` at once and, as a job on the lab's log worker, flushes the log as
+     * `log-flush` does and writes every record of the local days the window touches whose span overlaps it to
+     * `log-N.jsonl`, one [org.visadahyu.datapavan.network.log.LogJson] line each. `log-json-poll N` then gives, once it
+     * is done, one `log-json-locked DAY` for each day whose key was not open (an earlier day on a locked phone) and
+     * `log-json N COUNT`, or `log-json-failed N` if the file could not be written; `log-json-running N` before, and
+     * `log-json-lost N` where this process knows no export N. `log-json-failed 0` where the lab's folder cannot be made.
      */
     private fun labLogJson(command: LabCommand.LogJson, log: ConnectionLog, writer: PrintWriter) {
         val n = labNumber("log", ".jsonl")
@@ -2059,48 +2125,53 @@ class NetworkVpnService : VpnService() {
             writer.println("log-json-failed 0")
             return
         }
-        // The records written and the days that could not be opened; null where the file could not be written.
-        val done = java.util.concurrent.CompletableFuture<Pair<Long, List<Long>>?>()
-        Thread({
-            val locked = mutableListOf<Long>()
-            var count = 0L
-            val written = try {
-                Engine.nativeFlushLog()
-                log.settle()
-                labWrite("log-$n.jsonl") { out ->
-                    val text = out.bufferedWriter(Charsets.UTF_8)
-                    for (day in log.dayOf(command.from)..log.dayOf(command.to)) {
-                        val records = log.read(day)
-                        if (records == null) {
-                            locked += day
-                            continue
+        val job = labWorker(LAB_LOG).submit(
+            java.util.concurrent.Callable {
+                val locked = mutableListOf<Long>()
+                var count = 0L
+                val written = try {
+                    Engine.nativeFlushLog()
+                    log.settle()
+                    labWrite("log-$n.jsonl") { out ->
+                        val text = out.bufferedWriter(Charsets.UTF_8)
+                        for (day in log.dayOf(command.from)..log.dayOf(command.to)) {
+                            val records = log.read(day)
+                            if (records == null) {
+                                locked += day
+                                continue
+                            }
+                            for (record in records) {
+                                if (!org.visadahyu.datapavan.network.log.LogJson.overlaps(record, command.from, command.to)) continue
+                                text.write(org.visadahyu.datapavan.network.log.LogJson.line(record))
+                                text.write("\n")
+                                count++
+                            }
                         }
-                        for (record in records) {
-                            if (!org.visadahyu.datapavan.network.log.LogJson.overlaps(record, command.from, command.to)) continue
-                            text.write(org.visadahyu.datapavan.network.log.LogJson.line(record))
-                            text.write("\n")
-                            count++
-                        }
+                        text.flush()
                     }
-                    text.flush()
+                } catch (e: RuntimeException) {
+                    false
                 }
-            } catch (e: RuntimeException) {
-                false
-            }
-            done.complete(if (written) count to locked else null)
-        }, "lab-log-json").start()
-        val read = try {
-            done.get(LOG_JSON_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
-        } catch (e: java.util.concurrent.TimeoutException) {
-            writer.println("log-json-waiting $n")
-            return
+                if (written) locked.map { "log-json-locked $it" } + "log-json $n $count" else listOf("log-json-failed $n")
+            },
+        )
+        labJobs.add(LAB_LOG, n, job, listOf("log-json-failed $n"))
+        writer.println("log-json-started $n")
+    }
+
+    /** The lab's jobs that outlast a dump, by kind and number ([LabJobs]). */
+    private val labJobs = LabJobs()
+
+    /** The numbers of the lab's blocking jobs in this process. */
+    private val labBlockingJobs = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The lab's workers, one thread each, by kind: a kind's jobs run one at a time in the order they came. */
+    private val labWorkers = HashMap<String, java.util.concurrent.ExecutorService>()
+
+    private fun labWorker(kind: String): java.util.concurrent.ExecutorService = synchronized(labWorkers) {
+        labWorkers.getOrPut(kind) {
+            java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "lab-$kind").apply { isDaemon = true } }
         }
-        if (read == null) {
-            writer.println("log-json-failed $n")
-            return
-        }
-        read.second.forEach { writer.println("log-json-locked $it") }
-        writer.println("log-json $n ${read.first}")
     }
 
     /**
@@ -2912,11 +2983,10 @@ class NetworkVpnService : VpnService() {
         /** How long the debug commands `blocking-set` and `blocking-browsers` wait for the handover. */
         private const val BLOCKING_WAIT_MS = 10_000L
 
-        /** How long the lab's blocking commands wait beyond the handover, for the table's reading before it. */
-        private const val LAB_READ_WAIT_MS = 5_000L
-
-        /** How long the lab's `log-json` waits for its file (scripts/real-apps/FORMAT.md). */
-        private const val LOG_JSON_WAIT_MS = 20_000L
+        /** The kinds of the lab's jobs ([LabJobs]), each with its own worker: blocking changes, trace files, log exports. */
+        private const val LAB_BLOCKING = "blocking"
+        private const val LAB_TRACE = "trace"
+        private const val LAB_LOG = "log"
 
         /** How long blocking waits after a change of the scan or the pack before it hands over again: writes come in bursts. */
         private const val FILES_SETTLE_MS = 2_000L
