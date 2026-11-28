@@ -142,6 +142,12 @@
   vendor part's incremental; it is what one stock phone of a second maker allows. More makers' stock firmware would
   tell whether the build ID can be compared too.
 - **Developer options** is the system's word; root can hide it.
+- **On a phone that may be searched** ([ADR 0047](0047-profile-for-phones-that-may-be-searched.md), its second
+  scenario, a manual search): the sentence appended after the unlocked bootloader's and the boot not verified's
+  bodies names repair services that change a phone's IMEI on each such card, where a searcher who opens the audit
+  reads it. It names no actor and no country, and stays as the maintainer approved it. ADR 0047's profile is not
+  built in Basic yet; when it is, whether the profile leaves that sentence to the identity page alone is a decision
+  of its own (the review's n7).
 - **Time.** The second key took 71 ms on the A56, and 55 to 1,385 ms to fail on the emulators, behind the app list.
 - **Sizes.** The network part's library does not change: Advanced's release `libdatapavan_network.so` is byte for
   byte main's on all three ABIs (built with Gradle, `:app:assembleRelease`, from main at `6973b135` and from this
