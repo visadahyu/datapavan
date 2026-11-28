@@ -32,8 +32,9 @@ your unlocked phone can see it, as they can see the rest of the app.
 
 **What the audit reads about the phone, and keeps nowhere.** Each audit asks the phone's secure hardware for a
 signed statement of the bootloader's state and the security patch and, from Android 12 on phones that offer it, of
-the maker and model the phone was set up with at the factory. It compares these with what the system states, and
-the system part's build with the vendor part's, and reads whether developer options and debugging are on.
+the maker and model the phone was set up with at the factory. It compares these with what the system states and,
+where the hardware says the bootloader is unlocked or the system not verified, the system part's build with the
+vendor part's, and reads whether developer options and debugging are on.
 Datapavan never asks Android for the phone's IMEI or serial number, which Android keeps from it. The hardware's
 statement can carry a number of the secure hardware itself; Datapavan checks it and keeps none of it. None of this
 is kept or sent: each audit reads it again.

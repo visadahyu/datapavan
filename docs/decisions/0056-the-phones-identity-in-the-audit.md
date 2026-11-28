@@ -92,7 +92,10 @@
    Developer options under Android's own label. No plan item.
 7. **Item 7, "The phone's identity"**, a page of the app: the IMEI, what Datapavan can and cannot see, what the
    owner can check (the box, the invoice, the seller, the registration where they live, the maker's authorised
-   service), bringing back the maker's system, and that nothing is kept or sent. Static text, no reads, no links out,
+   service), bringing back the maker's system (installing it does not always lock the bootloader again: lock it
+   only once the maker's own system is fully back, as the maker's guide says), and that nothing is kept or sent.
+   The IMEI is one per SIM slot, and the network can ask for it when the phone registers. What the page says is
+   compared is what decision 5 compares, and only behind its gate. Static text, no reads, no links out,
    no country named, nothing chosen from the SIM, the location or the language (ADR 0047). The registries' list
    (the research's decision 5) and per-maker restore guides (decision 6) wait for their own decisions.
 8. **Item 8, nothing kept.** `ModelCheck`, the patch, the partitions' builds and developer options live in the
