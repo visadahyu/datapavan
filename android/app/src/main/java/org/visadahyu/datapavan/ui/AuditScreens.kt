@@ -86,9 +86,11 @@ import org.visadahyu.datapavan.audit.JournalEntry
 import org.visadahyu.datapavan.audit.JournalStore
 import org.visadahyu.datapavan.audit.KeyFacts
 import org.visadahyu.datapavan.audit.KnownCollectors
+import org.visadahyu.datapavan.audit.ModelCheck
 import org.visadahyu.datapavan.audit.Outcome
 import org.visadahyu.datapavan.audit.OwnerNotes
 import org.visadahyu.datapavan.audit.Owners
+import org.visadahyu.datapavan.audit.PartitionBuild
 import org.visadahyu.datapavan.audit.Plan
 import org.visadahyu.datapavan.audit.PlanInput
 import org.visadahyu.datapavan.audit.PlanItem
@@ -107,6 +109,7 @@ import org.visadahyu.datapavan.audit.TrackerInfo
 import org.visadahyu.datapavan.audit.TrackerScanner
 import org.visadahyu.datapavan.audit.UsageFacts
 import org.visadahyu.datapavan.audit.UsageReader
+import org.visadahyu.datapavan.audit.shownValue
 import org.visadahyu.datapavan.datapack.DataPackRules
 import org.visadahyu.datapavan.core.NativePacks
 import org.visadahyu.datapavan.datapack.DataPackStore
@@ -726,8 +729,12 @@ private fun GroupHeader(group: DetailGroup, open: Boolean, onToggle: (DetailGrou
 internal fun appSettings(packageName: String) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
 
+/**
+ * A finding card: its title, its body with [arguments] (the phone's own values, [deviceArguments]) or [company], and its
+ * action, if any.
+ */
 @Composable
-internal fun FindingCard(kind: FindingKind, company: String?, action: Pair<String, () -> Unit>?) {
+internal fun FindingCard(kind: FindingKind, company: String?, action: Pair<String, () -> Unit>?, arguments: List<String> = emptyList()) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -736,7 +743,9 @@ internal fun FindingCard(kind: FindingKind, company: String?, action: Pair<Strin
                 Text(stringResource(title(kind)), style = MaterialTheme.typography.titleSmall)
             }
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(body(kind), company.orEmpty()), style = MaterialTheme.typography.bodyMedium)
+            val values = arguments.map(::isolateLtr).ifEmpty { listOf(company.orEmpty()) }
+            val note = bodyNote(kind)?.let { " " + stringResource(it) }.orEmpty()
+            Text(stringResource(body(kind), *values.toTypedArray()) + note, style = MaterialTheme.typography.bodyMedium)
             action?.let { (label, onClick) -> TextButton(onClick = onClick) { Text(label) } }
         }
     }
@@ -799,6 +808,34 @@ internal sealed interface DeviceAction {
     data class Worded(@StringRes val words: Int, override val intent: Intent) : DeviceAction
 }
 
+/**
+ * The values a phone finding's body names, as the phone gives them and passed through [shownValue]: the system's and
+ * the hardware's maker and model, the two security patches as `YYYY-MM`, or the two builds as `ID/incremental`.
+ * Empty for the other kinds. Held to each body's placeholders by a test, in every language.
+ */
+internal fun deviceArguments(kind: FindingKind, device: DeviceFacts): List<String> {
+    val yearMonth = { level: Int -> String.format(Locale.ROOT, "%04d-%02d", level / 100, level % 100) }
+    val build = { build: PartitionBuild? -> build?.let { shownValue("${it.id}/${it.incremental}") }.orEmpty() }
+    return when (kind) {
+        FindingKind.MODEL_NOT_AS_ATTESTED -> (device.model as? ModelCheck.Confirmed).let { model ->
+            listOf(device.systemManufacturer, device.systemModel, model?.manufacturer.orEmpty(), model?.model.orEmpty()).map(::shownValue)
+        }
+        FindingKind.PATCH_NOT_AS_ATTESTED -> listOf(device.securityPatch, device.integrity?.osPatchLevel).map { it?.let(yearMonth).orEmpty() }
+        FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD -> listOf(build(device.systemBuild), build(device.vendorBuild))
+        else -> emptyList()
+    }
+}
+
+/**
+ * Sentences appended to a finding's body, in a string of their own so that the body's translations stay (the
+ * identity unit, the audit's m8): what leaves a phone with an unlocked bootloader or a boot not verified.
+ */
+@StringRes
+internal fun bodyNote(kind: FindingKind): Int? = when (kind) {
+    FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED -> R.string.finding_boot_identity_note
+    else -> null
+}
+
 internal fun deviceAction(kind: FindingKind): DeviceAction? = when (kind) {
     FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING -> DeviceAction.Labelled("developer_options", Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
     FindingKind.USER_CERTIFICATE_AUTHORITY -> DeviceAction.Worded(R.string.action_security_settings, Intent(Settings.ACTION_SECURITY_SETTINGS))
@@ -844,6 +881,10 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.WIRELESS_DEBUGGING -> R.string.finding_wireless_debugging_title
     FindingKind.BOOTLOADER_UNLOCKED -> R.string.finding_bootloader_unlocked_title
     FindingKind.BOOT_NOT_VERIFIED -> R.string.finding_boot_not_verified_title
+    FindingKind.MODEL_NOT_AS_ATTESTED -> R.string.finding_model_not_as_attested_title
+    FindingKind.PATCH_NOT_AS_ATTESTED -> R.string.finding_patch_not_as_attested_title
+    FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD -> R.string.finding_system_not_from_vendor_build_title
+    FindingKind.DEVELOPER_OPTIONS -> R.string.finding_developer_options_title
     FindingKind.USB_DEBUGGING -> R.string.finding_usb_debugging_title
     FindingKind.OLD_SECURITY_PATCH -> R.string.finding_old_patch_title
     FindingKind.ATTESTATION_FAILED -> R.string.finding_attestation_failed_title
@@ -889,6 +930,10 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.WIRELESS_DEBUGGING -> R.string.finding_wireless_debugging_body
     FindingKind.BOOTLOADER_UNLOCKED -> R.string.finding_bootloader_unlocked_body
     FindingKind.BOOT_NOT_VERIFIED -> R.string.finding_boot_not_verified_body
+    FindingKind.MODEL_NOT_AS_ATTESTED -> R.string.finding_model_not_as_attested_body
+    FindingKind.PATCH_NOT_AS_ATTESTED -> R.string.finding_patch_not_as_attested_body
+    FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD -> R.string.finding_system_not_from_vendor_build_body
+    FindingKind.DEVELOPER_OPTIONS -> R.string.finding_developer_options_body
     FindingKind.USB_DEBUGGING -> R.string.finding_usb_debugging_body
     FindingKind.OLD_SECURITY_PATCH -> R.string.finding_old_patch_body
     FindingKind.ATTESTATION_FAILED -> R.string.finding_attestation_failed_body

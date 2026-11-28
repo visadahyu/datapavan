@@ -236,7 +236,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
     items(audit.deviceFindings) { kind ->
         val context = LocalContext.current
         FindingCard(
-            kind, company = null,
+            kind, company = null, arguments = deviceArguments(kind, audit.device),
             action = deviceAction(kind)?.let { action ->
                 when (action) {
                     is DeviceAction.Labelled -> labelAlone(action.key)

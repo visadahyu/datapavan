@@ -74,6 +74,16 @@ class PlanTest {
     }
 
     @Test
+    fun theIdentityUnitsFindingsMakeNoItem() {
+        // Developer options are information, and no action of the plan removes a contradiction of the identity unit.
+        val identity = listOf(
+            FindingKind.DEVELOPER_OPTIONS, FindingKind.MODEL_NOT_AS_ATTESTED, FindingKind.PATCH_NOT_AS_ATTESTED,
+            FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD,
+        )
+        assertEquals(emptyList<PlanItem>(), Plan.items(input(emptyList(), device = identity), PlanLevel.STRICT).items)
+    }
+
+    @Test
     fun controlAccessOpensTheScreensOfWhatTheAppHoldsWithCare() {
         val spy = app("spy", special = setOf(SpecialAccess.NOTIFICATION_LISTENER, SpecialAccess.ACCESSIBILITY, SpecialAccess.OVERLAY))
         val item = Plan.items(input(listOf(spy to listOf(FindingKind.REMOTE_CONTROL)), usage = usage(lastUsed = mapOf("spy" to now))), PlanLevel.LIGHT).items.single()

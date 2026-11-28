@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The identity unit (ADR 0056, "The phone's identity in the audit"): what the audit can say, offline and with no new
+    permission, about a phone whose identity was changed after it left the factory. The three contradictions (the
+    model, the security patch and the system's build, each against what the secure hardware or the vendor part states,
+    told only where the hardware itself says the bootloader is unlocked or the boot was not verified), developer
+    options, one sentence added after the bodies of the unlocked bootloader and the boot not verified (appended in code,
+    so that their translations stay), the model's lines on the phone's page, and the page "The phone's identity". In
+    English only until ADR 0030's next round translates them, with their review (one model translates, two review
+    alone, a third settles), into the seven other languages; they then move into strings.xml, where
+    scripts/check-translations.py holds them to every language. Until then the plain-language gate holds this file
+    (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs it gone
+    (docs/RELEASE.md, "Strings").
+
+    For translators, never in these strings or their translations (ADR 0025, decision 4; ADR 0056): suspicious,
+    unusual, abnormal, excessive, leak, spying, secretly, malicious, threat, risk, normal, expected, safe, grades,
+    scores, ranks; tampered, cloned, fake, counterfeit, illegal, smuggled, stolen, fraud; "your IMEI was changed" or any
+    word that makes the owner the actor, since Datapavan cannot know who changed what, or when; any country or region
+    (ADR 0047). The facts are about the phone, never the person, and no finding states a legal fact.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- After finding_bootloader_unlocked_body and finding_boot_not_verified_body, as sentences of their own. -->
+    <string name="finding_boot_identity_note">Rooting or installing another system leaves a phone this way. So do some repair services, including those that change a phone\'s IMEI.</string>
+
+    <!-- Medium, only where the secure hardware says the bootloader is unlocked or the boot was not verified. %1$s and
+         %2$s are the system's maker and model, %3$s and %4$s the hardware's, each as the phone gives it. -->
+    <string name="finding_model_not_as_attested_title">The system and the hardware name different models</string>
+    <string name="finding_model_not_as_attested_body">The system names this phone\'s maker and model as %1$s, %2$s. Its secure hardware, set up at the factory, names %3$s, %4$s. They differ when the system was changed after the phone left the factory, or when the maker names the model in two ways. Datapavan cannot tell which.</string>
+
+    <!-- Medium, as above. %1$s is the system's security patch, %2$s the hardware's, each as a year and month
+         (2026-10). -->
+    <string name="finding_patch_not_as_attested_title">The system and the hardware state different security patches</string>
+    <string name="finding_patch_not_as_attested_body">The system states security patch %1$s. The phone\'s secure hardware states %2$s. They differ when the system\'s record of its patch was changed, or when the system and the boot image come from different updates. Datapavan judges how old the patch is by the hardware\'s date.</string>
+
+    <!-- Medium, as above. %1$s and %2$s are builds as the phone names them (a build ID, a slash, a number). The
+         vendor part is the vendor partition. -->
+    <string name="finding_system_not_from_vendor_build_title">The system comes from another build than the vendor part</string>
+    <string name="finding_system_not_from_vendor_build_body">The system part of this phone comes from build %1$s. The vendor part, which holds the maker\'s drivers, comes from build %2$s. Installing another system replaces the system part and leaves the vendor part, as some repair services and custom systems do. Some makers also update the two parts apart.</string>
+
+    <!-- Information. -->
+    <string name="finding_developer_options_title">Developer options are on</string>
+    <string name="finding_developer_options_body">Developer options hold settings for testing apps, such as USB debugging. Turn them off when you do not need them.</string>
+</resources>

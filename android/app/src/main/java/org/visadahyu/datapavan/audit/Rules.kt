@@ -48,6 +48,11 @@ enum class FindingKind(val severity: Severity) {
     OLD_SECURITY_PATCH(Severity.MEDIUM),
     ATTESTATION_FAILED(Severity.MEDIUM),
     SYSTEM_OWN_KEY(Severity.MEDIUM),
+    // The identity unit (ADR 0056): told only where the secure hardware says the boot is open (Rules.bootOpen).
+    MODEL_NOT_AS_ATTESTED(Severity.MEDIUM),
+    PATCH_NOT_AS_ATTESTED(Severity.MEDIUM),
+    SYSTEM_NOT_FROM_VENDOR_BUILD(Severity.MEDIUM),
+    DEVELOPER_OPTIONS(Severity.INFO),
     VPN_ACTIVE(Severity.INFO),
     SYSTEM_KEY_DEVELOPMENT(Severity.INFO),
 }
@@ -158,6 +163,9 @@ object Rules {
         if (device.userCertificateAuthorities.isNotEmpty()) add(FindingKind.USER_CERTIFICATE_AUTHORITY)
         if (device.wirelessDebugging) add(FindingKind.WIRELESS_DEBUGGING)
         if (device.usbDebugging) add(FindingKind.USB_DEBUGGING)
+        // The system's word, beside USB and wireless debugging, which stay their own facts: no plan item, since
+        // nothing an action removes is medium or above (Plan.deviceItems).
+        if (device.developerOptions) add(FindingKind.DEVELOPER_OPTIONS)
         // A check that should work and did not is reported, so that a system cannot hide the bootloader's
         // state by breaking the check, and a fault on a sound phone comes to light. What the keystore says of
         // the cause (waiting for Google, a system update needed, keys refused) is told apart, so that the owner
@@ -248,6 +256,7 @@ object Rules {
                 // that systems such as GrapheneOS publish exists, no such key can be named, so each is a medium fact.
                 if (integrity.deviceLocked == true && integrity.verifiedBoot == 1) add(FindingKind.SYSTEM_OWN_KEY)
                 if (integrity.deviceLocked == true && integrity.verifiedBoot in setOf(2, 3)) add(FindingKind.BOOT_NOT_VERIFIED)
+                if (bootOpen(integrity)) addAll(contradictions(device, integrity))
             }
             // An old patch level is believed from any attestation a sound phone could have made, in hardware or in
             // software, confirmed or not: no system makes itself look older than it is. The vendor's level is
@@ -265,6 +274,50 @@ object Rules {
             .thenBy { (app, _) -> (app.label ?: app.packageName).lowercase() }
 
     private fun months(yearMonth: Int) = yearMonth / 100 * 12 + yearMonth % 100
+
+    /**
+     * Whether the secure hardware itself says this phone's boot is open: Google's root confirms a hardware answer that
+     * states an unlocked bootloader, or a boot that was not verified or failed (what BOOTLOADER_UNLOCKED and
+     * BOOT_NOT_VERIFIED report). Only there are the identity unit's three contradictions told (ADR 0056; the audit's
+     * M1 to M3). Elsewhere each is silent:
+     * - on a phone the hardware confirms locked and verified, every partition is one the maker signed, so a difference
+     *   is the maker's own: Treble lets a maker update the system and the vendor part apart (a stock Galaxy A56 runs
+     *   an Android 17 system over Android 15's vendor build IDs), from Android 14 the attested model is the vendor
+     *   partition's or the `_for_attestation` one, and the attested patch level is the system's own property, which
+     *   the secure hardware was given at boot on AOSP-derived secure environments;
+     * - where the check is not confirmed (failed, waiting for Google, another root, software), both sides are the
+     *   system's word, and a difference says nothing the system could not also say.
+     * A phone locked with its owner's key (self-signed) is verified, and so is not open here.
+     */
+    internal fun bootOpen(integrity: Integrity): Boolean =
+        integrity.trust == AttestationTrust.GOOGLE_ROOT && integrity.securityLevel in 1..2 &&
+            (integrity.deviceLocked == false || integrity.verifiedBoot in setOf(2, 3))
+
+    /**
+     * The three contradictions of a phone whose boot the hardware says is open ([bootOpen]): the attested maker or
+     * model against the system's, trimmed, compared without case and in no locale; the attested OS patch level
+     * against the system's, to the month; the system partition's incremental against the vendor's. Only the
+     * incremental of a build is compared: the build ID differs between the two parts on stock Samsung firmware (the
+     * A56, `CP2A.260605.016` over `AP3A.240905.015.A2`, the same incremental), and the product names on stock Samsung
+     * and on Google's Android 17 image.
+     */
+    private fun contradictions(device: DeviceFacts, integrity: Integrity): List<FindingKind> = buildList {
+        val model = device.model
+        if (model is ModelCheck.Confirmed &&
+            !(sameName(model.manufacturer, device.systemManufacturer) && sameName(model.model, device.systemModel))
+        ) {
+            add(FindingKind.MODEL_NOT_AS_ATTESTED)
+        }
+        val attested = integrity.osPatchLevel
+        val stated = device.securityPatch
+        if (attested != null && stated != null && attested != stated) add(FindingKind.PATCH_NOT_AS_ATTESTED)
+        val system = device.systemBuild
+        val vendor = device.vendorBuild
+        if (system != null && vendor != null && system.incremental != vendor.incremental) add(FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD)
+    }
+
+    /** Two names alike once trimmed, without case, whatever the phone's language (in Turkish, I and ı stay apart otherwise). */
+    private fun sameName(attested: String, stated: String) = attested.trim().equals(stated.trim(), ignoreCase = true)
 
     /** API 31: Android 12, whose phones all have secure hardware for keys where they meet Android's requirements. */
     private const val ANDROID_12 = 31

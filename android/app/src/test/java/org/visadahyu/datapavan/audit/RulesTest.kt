@@ -422,4 +422,122 @@ class RulesTest {
         assertTrue(FindingKind.TRACKERS in Rules.forApp(app, AppTrackers(listOf(447), emptyList())))
         assertTrue(FindingKind.TRACKERS !in Rules.forApp(app, AppTrackers(emptyList(), emptyList(), unreadable = true)))
     }
+
+    // The identity unit (ADR 0056): the three contradictions, only where the hardware says the boot is open.
+
+    private val confirmedUnlocked = Integrity(securityLevel = 1, deviceLocked = false, verifiedBoot = 2, osPatchLevel = 202_609, trust = AttestationTrust.GOOGLE_ROOT)
+    private val confirmedLocked = Integrity(securityLevel = 1, deviceLocked = true, verifiedBoot = 0, osPatchLevel = 202_609, trust = AttestationTrust.GOOGLE_ROOT)
+
+    /** A phone with the identity's facts: the system's and the hardware's names, patches and builds. */
+    private fun identity(
+        integrity: Integrity? = confirmedUnlocked,
+        model: ModelCheck = ModelCheck.Confirmed("samsung", "SM-A566B"),
+        manufacturer: String = "samsung",
+        systemModel: String = "SM-A566B",
+        patch: Int? = 202_609,
+        system: PartitionBuild? = PartitionBuild("CP2A.260605.016", "A566BXXUEDZJ1"),
+        vendor: PartitionBuild? = PartitionBuild("AP3A.240905.015.A2", "A566BXXUEDZJ1"),
+    ) = device(integrity = integrity).copy(
+        model = model, systemManufacturer = manufacturer, systemModel = systemModel, securityPatch = patch,
+        systemBuild = system, vendorBuild = vendor,
+    )
+
+    private val contradictions = setOf(
+        FindingKind.MODEL_NOT_AS_ATTESTED, FindingKind.PATCH_NOT_AS_ATTESTED, FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD,
+    )
+
+    private fun told(facts: DeviceFacts) = Rules.forDevice(facts, nowYearMonth = 202_610).filter { it in contradictions }.toSet()
+
+    @Test
+    fun `the three contradictions are medium and told where the hardware says the boot is open`() {
+        val all = identity(
+            model = ModelCheck.Confirmed("Xiaomi", "2201117TG"), patch = 202_612,
+            system = PartitionBuild("UP1A.231005.007", "eng.generic"),
+        )
+        assertEquals(contradictions, told(all))
+        assertTrue(contradictions.all { it.severity == Severity.MEDIUM })
+        // Beside the high finding of the unlocked bootloader, never in its place.
+        assertTrue(FindingKind.BOOTLOADER_UNLOCKED in Rules.forDevice(all, nowYearMonth = 202_610))
+        // Locked, with a boot not verified or failed: open too.
+        for (boot in listOf(2, 3)) {
+            assertEquals(contradictions, told(all.copy(integrity = confirmedLocked.copy(verifiedBoot = boot))))
+        }
+        // A strongbox's answer as a trusted environment's.
+        assertEquals(contradictions, told(all.copy(integrity = confirmedUnlocked.copy(securityLevel = 2))))
+    }
+
+    @Test
+    fun `the contradictions are silent where the hardware does not say the boot is open`() {
+        val all = identity(
+            model = ModelCheck.Confirmed("Xiaomi", "2201117TG"), patch = 202_612,
+            system = PartitionBuild("UP1A.231005.007", "eng.generic"),
+        )
+        // Locked and verified, or locked with the owner's own key: the maker's or the owner's signed partitions.
+        assertEquals(emptySet<FindingKind>(), told(all.copy(integrity = confirmedLocked)))
+        assertEquals(emptySet<FindingKind>(), told(all.copy(integrity = confirmedLocked.copy(verifiedBoot = 1))))
+        // Unconfirmed: another root, a broken chain, revoked, out of date, forged, software, Google's test root.
+        for (trust in AttestationTrust.entries - AttestationTrust.GOOGLE_ROOT) {
+            assertEquals(trust.name, emptySet<FindingKind>(), told(all.copy(integrity = confirmedUnlocked.copy(trust = trust))))
+        }
+        assertEquals(emptySet<FindingKind>(), told(all.copy(integrity = confirmedUnlocked.copy(securityLevel = 0))))
+        // No answer at all: failed, or waiting for Google.
+        for (failure in IntegrityFailure.entries) {
+            assertEquals(emptySet<FindingKind>(), told(all.copy(integrity = null, integrityFailure = failure)))
+        }
+        // The bootloader's state absent.
+        assertEquals(emptySet<FindingKind>(), told(all.copy(integrity = confirmedUnlocked.copy(deviceLocked = null, verifiedBoot = null))))
+    }
+
+    @Test
+    fun `the model is compared without case and space, in any language`() {
+        assertEquals(emptySet<FindingKind>(), told(identity(manufacturer = " SAMSUNG ", systemModel = "sm-a566b\n")))
+        val default = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            assertEquals(emptySet<FindingKind>(), told(identity(model = ModelCheck.Confirmed("XIAOMI", "MI 11"), manufacturer = "Xiaomi", systemModel = "Mi 11")))
+        } finally {
+            java.util.Locale.setDefault(default)
+        }
+        assertEquals(setOf(FindingKind.MODEL_NOT_AS_ATTESTED), told(identity(systemModel = "SM-A566E")))
+        assertEquals(setOf(FindingKind.MODEL_NOT_AS_ATTESTED), told(identity(manufacturer = "Google")))
+        // Only a confirmed model is compared.
+        for (model in listOf(ModelCheck.NotConfirmed, ModelCheck.Unavailable, ModelCheck.NotRun)) {
+            assertEquals(emptySet<FindingKind>(), told(identity(model = model, systemModel = "Other")))
+        }
+    }
+
+    @Test
+    fun `the patch is compared to the month, and an unread one is no fact`() {
+        assertEquals(setOf(FindingKind.PATCH_NOT_AS_ATTESTED), told(identity(patch = 202_610)))
+        assertEquals(setOf(FindingKind.PATCH_NOT_AS_ATTESTED), told(identity(patch = 202_509)))
+        // The same month on both sides, whatever the day (the parser keeps the month alone).
+        assertEquals(emptySet<FindingKind>(), told(identity(patch = 202_609)))
+        assertEquals(emptySet<FindingKind>(), told(identity(patch = null)))
+        assertEquals(emptySet<FindingKind>(), told(identity(integrity = confirmedUnlocked.copy(osPatchLevel = null), patch = 202_610)))
+    }
+
+    @Test
+    fun `the builds are compared by their incremental only, and measured phones say nothing`() {
+        // The A56's stock firmware (an Android 17 system over Android 15's vendor build IDs), even unlocked.
+        assertEquals(emptySet<FindingKind>(), told(identity()))
+        // The A40's and the Android 17 image's fingerprints.
+        val a40 = partitionBuild("samsung/a40xx/a40:11/RP1A.200720.012/A405FNXXU4CWC3:user/release-keys")
+        assertEquals(emptySet<FindingKind>(), told(identity(system = a40, vendor = a40)))
+        val system17 = partitionBuild("google/generic_system_google/generic:17/CE2A.260420.051.A2/16418371:user/release-keys")
+        val vendor17 = partitionBuild("google/sdk_gphone16k_x86_64/emu64xa16k:17/CE2A.260420.051.A2/16418371:user/release-keys")
+        assertEquals(emptySet<FindingKind>(), told(identity(system = system17, vendor = vendor17)))
+        // Another system over the vendor part.
+        assertEquals(setOf(FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD), told(identity(system = PartitionBuild("CP2A.260605.016", "eng.20261101"))))
+        // A missing partition is no fact.
+        assertEquals(emptySet<FindingKind>(), told(identity(system = null, vendor = PartitionBuild("A", "1"))))
+        assertEquals(emptySet<FindingKind>(), told(identity(vendor = null)))
+    }
+
+    @Test
+    fun `developer options are information, on for "1" alone, beside debugging`() {
+        assertEquals(Severity.INFO, FindingKind.DEVELOPER_OPTIONS.severity)
+        val on = device(usb = true).copy(developerOptions = true)
+        assertEquals(listOf(FindingKind.USB_DEBUGGING, FindingKind.DEVELOPER_OPTIONS), Rules.forDevice(on, nowYearMonth = 202_610))
+        assertEquals(listOf(FindingKind.USB_DEBUGGING), Rules.forDevice(device(usb = true), nowYearMonth = 202_610))
+    }
 }
