@@ -57,11 +57,15 @@ class Pool(unittest.TestCase):
         self.assertEqual(pool.details_bucket('<hierarchy><node text="4.5"/><node text="10M+"/></hierarchy>'), "10M+")
 
     def test_taps_refuse_install_price_and_tiles(self):
-        xml = ('<hierarchy><node resource-id="v:id/tab" content-desc="Top charts" bounds="[0,0][100,50]"/>'
-               '<node resource-id="v:id/buy" text="Install" bounds="[0,60][100,90]"/>'
-               '<node resource-id="v:id/price" text="₺29,99" bounds="[0,60][100,90]"/>'
-               '<node resource-id="v:id/row" content-desc="Game" bounds="[0,100][100,150]"/></hierarchy>')
+        play = 'package="com.android.vending"'
+        xml = ('<hierarchy><node package="org.other" content-desc="Top charts" bounds="[0,200][100,250]"/>'
+               f'<node {play} resource-id="v:id/tab" content-desc="Top charts" bounds="[0,0][100,50]"/>'
+               f'<node {play} resource-id="v:id/buy" text="Install" bounds="[0,60][100,90]"/>'
+               f'<node {play} resource-id="v:id/price" text="₺29,99" bounds="[0,60][100,90]"/>'
+               f'<node {play} resource-id="v:id/row" content-desc="Game" bounds="[0,100][100,150]"/></hierarchy>')
         self.assertEqual(pool.tap_target(xml, {"desc": "Top charts"}, "v:id/row"), (50, 25))
+        self.assertIsNone(pool.tap_target(xml.replace(f'{play} resource-id="v:id/tab"', 'package="org.other"'),
+                                          {"desc": "Top charts"}, "v:id/row"))
         for target in ({"id": "v:id/buy"}, {"id": "v:id/price"}, {"id": "v:id/row"}):
             with self.assertRaises(device.Refused):
                 pool.tap_target(xml, target, "v:id/row")
@@ -69,6 +73,14 @@ class Pool(unittest.TestCase):
 
 
 class Cover(unittest.TestCase):
+    def test_the_newest_scan_of_a_package_wins(self):
+        with tempfile.TemporaryDirectory() as d:
+            for folder, code, ids in (("2026-11-28-a.b-7", 7, [1]), ("2026-11-29-a.b-8", 8, [2]), ("2026-11-27-a.b-9", 9, [3])):
+                os.makedirs(os.path.join(d, folder))
+                put(os.path.join(d, folder, "scan.json"),
+                    json.dumps({"package": "a.b", "version_code": code, "exodus_embedded": ids}))
+            self.assertEqual(cover.read_scans(d), {"a.b": {2}})
+
     def test_pinned_copy_and_parser(self):
         self.assertTrue(cover.pinned_sha256().startswith("9f4764b0"))
         with tempfile.TemporaryDirectory() as d:
@@ -194,6 +206,21 @@ class Split(unittest.TestCase):
             self.assertFalse(split.readable(sides, [p for p, s in sides.items() if s == "holdout"][0]))
             self.assertFalse(split.readable(sides, "unlisted"))
             self.assertFalse(split.readable(None, "a"))
+            # An addition's own draw is read beside the first; each file must match its .sha256, and no app be in two.
+            lst2, out2 = os.path.join(d, "list2.tsv"), os.path.join(d, "split2.tsv")
+            put(lst2, "x\tgames\ny\tgames\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                split.main(["--list", lst2, "--out", out2, "--addition", "1"])
+            both = split.read_split([out, out2])
+            self.assertEqual(set(both), {"a", "b", "c", "v", "x", "y"})
+            put(out2 + ".sha256", "0" * 64 + "  split2.tsv\n")
+            with self.assertRaises(SystemExit):
+                split.read_split([out, out2])
+            os.remove(out2 + ".sha256")
+            with self.assertRaises(SystemExit):
+                split.read_split(out2)
+            with self.assertRaises(SystemExit):
+                split.read_split([out, out])
             put(lst, mode="a", text="a\tgames\n")
             with self.assertRaises(SystemExit):
                 split.read_list(lst)

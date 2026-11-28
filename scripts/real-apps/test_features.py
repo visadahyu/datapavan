@@ -61,6 +61,18 @@ class Destinations(unittest.TestCase):
     def setUp(self):
         self.s = features.Suffixes()
 
+    def test_the_pinned_tables(self):
+        self.assertEqual(features.sha256_of(features.PUBLIC_SUFFIX), features.PSL_SHA256)
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".dat", delete=False) as f:
+            f.write("com\n")
+        try:
+            with self.assertRaises(ValueError):
+                features.Suffixes(f.name)
+            self.assertEqual(features.Suffixes(f.name, pin=None).registrable("a.b.com"), "b.com")
+        finally:
+            os.unlink(f.name)
+
     def test_public_suffix_list(self):
         self.assertEqual(self.s.registrable("a.b.example.co.uk"), "example.co.uk")
         self.assertEqual(self.s.registrable("in.burstlab-a.home.arpa"), "burstlab-a.home.arpa")
@@ -121,6 +133,15 @@ class Bursts(unittest.TestCase):
         first = features.bursts(events, 50)[0]
         self.assertEqual((first.start, first.end, first.bytes), (0, 12, 1500))
 
+    def test_tcp_down_records_out_of_time_order(self):
+        # A TCP down record carries its upstream read's time, so it can follow a later record of another flow
+        # (FORMAT-builder-a.md): the bursts are cut on each flow's events sorted by time.
+        events = [Event(30, 0, 1, UID, True, False, 600), Event(100, 0, 2, UID, False, False, 50),
+                  Event(10, 0, 1, UID, True, False, 600), Event(20, 0, 1, UID, True, False, 600),
+                  Event(95, 0, 1, UID, True, False, 600)]
+        cut = [b for b in features.bursts(events, 20) if b.down]
+        self.assertEqual([(b.start, b.end, b.bytes) for b in cut], [(10, 30, 1800), (95, 95, 600)])
+
     def test_never_across_epochs_or_directions(self):
         events = [Event(0, 0, 1, UID, True, False, 10), Event(1, 1, 1, UID, True, False, 10),
                   Event(2, 1, 1, UID, False, False, 10)]
@@ -134,6 +155,11 @@ class Spans(unittest.TestCase):
         self.assertEqual(features.span_end(drains, 200_000), 120_000)
         self.assertEqual(features.lossy_spans(drains), [(60_000, 120_000)])
         self.assertEqual(features.span_end([], 200_000), 200_000)
+        # A drain the runner lost (no answer, drain-failed, a file not pulled) makes its span lossy (the review's R9).
+        lost = [{"t": 60_000, "on": True, "dropped": 0}, {"t": 120_000, "on": None, "dropped": 0, "lost": True},
+                {"t": 180_000, "on": True, "dropped": 0}]
+        self.assertEqual(features.lossy_spans(lost), [(60_000, 120_000)])
+        self.assertEqual(features.span_end(lost, 200_000), 180_000)
 
     def test_sliding_windows_and_a_short_span(self):
         w = features.windows(20 * 60_000, 5 * 60_000)
@@ -220,6 +246,15 @@ class Context(unittest.TestCase):
         self.assertFalse(features.all_off(samples, 50, 200))
         self.assertIsNone(features.off_share([], 0, 10))
         self.assertFalse(features.all_off([], 0, 10))
+        # Unknown time counts in the denominator, as not off (the review's minor 10): little data cannot reach 0.9.
+        gaps = [(0, "off"), (100, "unknown"), (200, "off")]
+        self.assertEqual(features.off_share(gaps, 0, 300), Fraction(2, 3))
+        self.assertEqual(features.off_share([(250, "off")], 0, 300), Fraction(1, 6))
+        self.assertIsNone(features.off_share([(0, "unknown")], 0, 300))
+        screen = features.Screen(samples)
+        for start, end in ((0, 400), (100, 300), (120, 299), (50, 200), (301, 900), (-50, 10)):
+            self.assertEqual(features.off_share(screen, start, end), features.off_share(samples, start, end))
+            self.assertEqual(features.all_off(screen, start, end), features.all_off(samples, start, end))
 
 
 class Grid(unittest.TestCase):
@@ -228,7 +263,7 @@ class Grid(unittest.TestCase):
                  flow(4, "c.com", start=-10)]
         events = relay(1030) + run(400_000, 400_010, 5, 10, 1, False)
         s = session(events, flows, end=20 * 60_000, screen=[(0, "on")], lossy=[(300_000, 360_000)])
-        rows = features.grid(s)
+        rows = list(features.grid(s))
         first = [r for r in rows if (r["window_min"], r["start_ms"], r["gap_ms"], r["min_bytes"]) == (5, 0, 20, 1024)][0]
         self.assertEqual(first["arriving"], 1)
         self.assertEqual(first["either_one"], 1)
@@ -244,13 +279,56 @@ class Grid(unittest.TestCase):
     def test_summary_and_write(self):
         import tempfile
         s = session(relay(1030), [flow(1, "a.com"), flow(2, "b.com")], end=60_000)
-        rows = features.grid(s)
+        rows = list(features.grid(s))
         summary = features.summary(rows, PKG)
         self.assertEqual(summary["fan_out"]["5"]["max"], 2)
         with tempfile.TemporaryDirectory() as d:
-            features.write_grid(os.path.join(d, "f.tsv"), rows)
+            written = features.write_grid(os.path.join(d, "f.tsv"), features.grid(s))
             with open(os.path.join(d, "f.tsv")) as f:
                 self.assertEqual(f.readline().rstrip("\n").split("\t"), list(features.FEATURE_COLUMNS))
+                self.assertEqual(sum(1 for _ in f), len(rows))
+        self.assertEqual(written[PKG].result(), summary)
+        self.assertEqual(s.window_counts(), {5: 1, 15: 1, 60: 1})
+
+    def test_shared_uids_have_no_rows(self):
+        flows = [flow(1, "a.com"), flow(2, "b.com", package="shared:10300")]
+        s = session(run(1000, 1100, 5, 100, 1, True) + run(1000, 1100, 5, 100, 2, True), flows, end=60_000)
+        self.assertEqual(s.packages(), [PKG])
+        self.assertEqual({r["package"] for r in features.grid(s)}, {PKG})
+        self.assertEqual({r["package"] for r in features.grid(s, ["shared:10300"])}, {"shared:10300"})
+
+    def test_a_long_run_streams_in_bounded_memory(self):
+        # The review's R11: a synthetic 4-hour session of 3 apps, each with a 2-flow relay burst every 2 minutes and
+        # a flow to a new domain every minute, gives tens of thousands of rows. Before the fix they were all held
+        # (about 1.2 KiB each: 13 GiB for 72 hours and 25 apps); streamed, the peak is the events', bursts' and
+        # pairs' indices and one row: under 8 MiB here, whatever the number of rows.
+        import tempfile
+        import tracemalloc
+        hours, apps = 4, [f"org.example.app{i}" for i in range(3)]
+        flows, events, n = [], [], 0
+        for k, package in enumerate(apps):
+            uid = UID + k
+            for minute in range(hours * 60):
+                n += 1
+                flows.append(flow(n, f"d{n}.com", start=minute * 60_000, package=package))
+                if minute % 2 == 0:
+                    t = minute * 60_000 + 500
+                    flows.append(flow(n + 100_000, f"r{n}.net", start=t, package=package))
+                    events += run(t, t + 40, 5, 300, n, True, uid=uid)
+                    events += run(t + 60, t + 100, 5, 300, n + 100_000, False, uid=uid)
+        s = session(events, flows, end=hours * 3_600_000, screen=features.Screen([(0, "on"), (3_600_000, "off")]))
+        with tempfile.TemporaryDirectory() as d:
+            tracemalloc.start()
+            try:
+                written = features.write_grid(os.path.join(d, "features.tsv"), features.grid(s, apps))
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            with open(os.path.join(d, "features.tsv")) as f:
+                rows = sum(1 for _ in f) - 1
+        self.assertGreater(rows, 60_000)
+        self.assertEqual(set(written), set(apps))
+        self.assertLess(peak, 8 * 2**20, f"{rows} rows streamed with a peak of {peak / 2**20:.1f} MiB")
 
     def test_thresholds_entry_point_says_not_built(self):
         with self.assertRaises(NotImplementedError):

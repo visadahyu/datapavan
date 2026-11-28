@@ -35,7 +35,7 @@ AUDITFIX=org.visadahyu.datapavan.fixture
 HOST=10.0.2.2
 KEEP=firebaseinstallations.googleapis.com
 TRACKER=tracker.blocklab.home.arpa
-LAB_DIR=files/../no_backup/lab
+LAB_DIR=no_backup/lab
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 
@@ -49,6 +49,7 @@ cleanup() {
     dump lab-trace stop >/dev/null 2>&1 || true
     dump blocking-force-clear >/dev/null 2>&1 || true
     dump blocking-set off >/dev/null 2>&1 || true
+    adb shell run-as "$PKG" rm -rf "$LAB_DIR" >/dev/null 2>&1 || true
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     for app in "$LABFIX" "$BLOCKFIX" "$AUDITFIX"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
     if [ -n "$BURSTLAB" ]; then kill "$BURSTLAB" 2>/dev/null || true; fi
@@ -59,6 +60,43 @@ check_evidence_on cleanup
 check_day_guard
 
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r' | sed 's/^ *//'; }
+
+# Runs the lab command $@ that answers at once and works on (scripts/real-apps/FORMAT.md 2: a drain, an export, a
+# blocking change), polls it about every second for up to a minute, and prints the poll's lines once it is done; fails
+# when it printed no started line, or the app knows no such job.
+lab_job() {
+    local out n poll done
+    out=$(dump "$@")
+    case $1 in
+        lab-trace)
+            n=$(sed -n 's/^lab-trace drain-started \([0-9]*\) .*/\1/p' <<<"$out")
+            poll="lab-trace poll"
+            done="^lab-trace (drained|drain-failed) $n( |$)"
+            ;;
+        log-json)
+            n=$(sed -n 's/^log-json-started \([0-9]*\)$/\1/p' <<<"$out")
+            poll=log-json-poll
+            done="^log-json(-failed)? $n( |$)"
+            ;;
+        *)
+            n=$(sed -n 's/^blocking-started \([0-9]*\)$/\1/p' <<<"$out")
+            poll=blocking-poll
+            done="^blocking-done $n$"
+            ;;
+    esac
+    [ -n "$n" ] || return 1
+    for _ in $(seq 1 60); do
+        # shellcheck disable=SC2086 # "lab-trace poll" is two words
+        out=$(dump $poll "$n")
+        if grep -qE "$done" <<<"$out"; then
+            printf '%s\n' "$out"
+            return 0
+        fi
+        ! grep -qE -- "-lost $n$" <<<"$out" || return 1
+        sleep 1
+    done
+    return 1
+}
 fail() {
     check_failed "$*"
     echo "LAB CHECK FAILED: $*" >&2
@@ -147,7 +185,7 @@ ok "the lab build runs ($status)"
 # 1. The trace, against the burst lab.
 [ "$(dump dns-network-resolver "$HOST:$BURST_DNS" | sed -n 's/^dns-network-resolver-set //p')" = "/$HOST:$BURST_DNS" ] ||
     fail "the network part did not take the burst lab as the network's resolver"
-dump blocking-set off >/dev/null
+lab_job blocking-switch off >/dev/null || fail "blocking-switch off did not complete"
 grep -q '^lab-trace started ' <<<"$(dump lab-trace start)" || fail "lab-trace start did not answer 'lab-trace started'"
 result=$(lab_fixture bursts 30 --es name bursts.burstlab-a.home.arpa --es port "$BURSTS")
 [[ $result == ok\ * ]] || fail "the fixture's bursts: '$result'"
@@ -156,7 +194,7 @@ result=$(lab_fixture relay 40 --es in in.burstlab-a.home.arpa --es inport "$RELA
 result=$(lab_fixture ticker 40 --es in tick.burstlab-a.home.arpa --es inport "$TICK_DOWN" --es out tock.burstlab-b.home.arpa --es outport "$TICK_UP" --es seconds 10)
 [[ $result == ok\ * ]] || fail "the fixture's ticker: '$result'"
 sleep 2
-drained=$(dump lab-trace drain | sed -n 's/^lab-trace drained \([0-9]*\) \([0-9]*\) \([0-9]*\)$/\1 \2 \3/p')
+drained=$(lab_job lab-trace drain | sed -n 's/^lab-trace drained \([0-9]*\) \([0-9]*\) \([0-9]*\)$/\1 \2 \3/p') || drained=""
 read -r n events dropped <<<"$drained"
 [ -n "${n:-}" ] || fail "lab-trace drain did not answer"
 [ "$dropped" = 0 ] || fail "the trace dropped $dropped events"
@@ -167,11 +205,9 @@ dump lab-trace stop >/dev/null
 read -r wall boot _ <<<"$(python3 -I -B "$HERE/bursttrace.py" header "$WORK/trace/trace-00000.bin")"
 exported=""
 for _ in 1 2 3; do
-    out=$(dump log-json $((wall - 1000)) $((wall + stop_up - boot + 2000)))
+    out=$(lab_job log-json $((wall - 1000)) $((wall + stop_up - boot + 2000))) || out=""
     exported=$(sed -n 's/^log-json \([0-9]*\) \([0-9]*\)$/\1/p' <<<"$out")
     [ -n "$exported" ] && break
-    waiting=$(sed -n 's/^log-json-waiting \([0-9]*\)$/\1/p' <<<"$out")
-    [ -z "$waiting" ] || adb shell run-as "$PKG" rm "$LAB_DIR/log-$waiting.jsonl" || true
     sleep 5
 done
 [ -n "$exported" ] || fail "log-json did not export the trace's window"
@@ -187,10 +223,10 @@ awk -F'\t' -v host="$KEEP" '$1 == host && $4 == "keep" { found = 1 } END { exit 
     fail "$KEEP is no keep row of the table"
 [ "$(dump dns-network-resolver "$HOST:$BLOCK_DNS" | sed -n 's/^dns-network-resolver-set //p')" = "/$HOST:$BLOCK_DNS" ] ||
     fail "the network part did not take the blocking lab as the network's resolver"
-dump blocking-set on >/dev/null
+lab_job blocking-switch on >/dev/null || fail "blocking-switch on did not complete"
 handed_over() { grep -qE '^blocking on .* covered [1-9][0-9]*$' <<<"$(dump)"; }
 within 10 handed_over || fail "blocking did not come on"
-out=$(dump blocking-force "$KEEP")
+out=$(lab_job blocking-force "$KEEP") || fail "blocking-force did not complete"
 ! grep -q '^blocking-force-failed' <<<"$out" || fail "blocking-force: the engine refused the rewritten table"
 grep -qx "blocking-forced $KEEP" <<<"$out" || fail "blocking-force did not answer 'blocking-forced $KEEP'"
 asked=$(block_events "^dns $KEEP ")
@@ -202,29 +238,34 @@ case $hello in reset | closed) ;; *) fail "a hello naming the forced keep row: '
 sleep 1
 [ "$(block_events '^tcp-bytes ')" = "$bytes" ] || fail "a byte of the forced row's connection reached the lab"
 ok "blocking-force of a keep row refused its lookup and its connection; nothing reached the lab"
-grep -qx 'blocking-forced-cleared' <<<"$(dump blocking-force-clear)" || fail "blocking-force-clear did not answer"
+grep -qx 'blocking-forced-cleared' <<<"$(lab_job blocking-force-clear)" || fail "blocking-force-clear did not answer"
 ! grep -q '^blocking-forced ' <<<"$(dump)" || fail "a forced row is still told after blocking-force-clear"
 [ "$(lookup "$TRACKER")" = none ] || fail "the lab row's lookup got an address with blocking on"
-grep -qx "blocking-allowed-entry $BLOCKFIX $TRACKER" <<<"$(dump blocking-allow-entries "$BLOCKFIX" "$TRACKER")" ||
+grep -qx "blocking-allowed-entry $BLOCKFIX $TRACKER" <<<"$(lab_job blocking-allow-entries "$BLOCKFIX" "$TRACKER")" ||
     fail "blocking-allow-entries did not tell the allowed row"
 through=""
 for _ in $(seq 1 20); do [ "$(lookup "$TRACKER")" = "ok $HOST" ] && { through=yes; break; }; done
 [ -n "$through" ] || fail "the row allowed in the app did not let its lookup through"
-! grep -q "^blocking-allowed-entry $BLOCKFIX $TRACKER" <<<"$(dump blocking-block-entries "$BLOCKFIX" "$TRACKER")" ||
+out=$(lab_job blocking-block-entries "$BLOCKFIX" "$TRACKER") || fail "blocking-block-entries did not complete"
+! grep -q "^blocking-allowed-entry $BLOCKFIX $TRACKER" <<<"$out" ||
     fail "blocking-block-entries still tells the row allowed"
 stopped=""
 for _ in $(seq 1 20); do [ "$(lookup "$TRACKER")" = none ] && { stopped=yes; break; }; done
 [ -n "$stopped" ] || fail "the row blocked again still let its lookup through"
-dump blocking-set off >/dev/null
+lab_job blocking-switch off >/dev/null || fail "blocking-switch off did not complete"
 ok "blocking-allow-entries let the row through in one app, and blocking-block-entries stopped it again"
 
 # 3. The session runner, on the lab fixture.
 lab() { python3 -I -B "$HERE/lab.py" --raw "$WORK/raw" --record "$WORK/record" --lane2-queue "$WORK/queue.tsv" "$@"; }
+# The runner launches only an app whose lane-2 gate passed on the version installed (the review's R2).
+lab scan "$LABFIX" >/dev/null || fail "the lab fixture's scan did not pass the lane-2 gate"
 lab session launch "$LABFIX" --arm off --check-run --backup-off-checked || fail "the launch session did not complete"
 ls "$WORK/record/$LABFIX/1/"*-launch-off-1.json >/dev/null 2>&1 || fail "the launch session wrote no record"
 lab session background "$LABFIX" --arm off --minutes 3 --check-run --backup-off-checked ||
     fail "the background session did not complete"
 ls "$WORK/record/$LABFIX/1/"*-background-off-1.json >/dev/null 2>&1 || fail "the background session wrote no record"
+# The tripwire runs in a check run too; only its action is spared on an emulator for the project's own app (R6).
+grep -qE '"runs": [1-9]' "$WORK/record/$LABFIX/1/"*-background-off-1.json || fail "the background session's tripwire never ran"
 [ "$(find "$WORK/raw/keep" -name features.tsv | wc -l)" = 2 ] || fail "the sessions' kept folders lack their features"
 ! grep -q 'UPDATES STOPPED' <<<"$(adb shell dumpsys battery | tr -d '\r')" ||
     fail "the battery's simulated state was not reset after the background session"

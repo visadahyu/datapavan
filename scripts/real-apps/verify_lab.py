@@ -8,10 +8,12 @@ export and the burst lab's event log:
 
 1. Every event's (epoch, flow) is a segment's flow in the export (the trace's flows are the log's).
 2. For each flow opened after the trace's start and ended before its stop, the trace's bytes each way equal the sum of
-   its segments' up and down.
+   its segments' up and down; the fixture's TCP flows (bursts, relay-in, relay-out) must be among them, so that the
+   check cannot pass on no flow (the review's minor 19).
 3. The bursts flow, cut by PREREG-2b's burst rule: exactly 6 bursts under g = 50 ms and 14 under g = 20 ms, as the
    schedule makes them; under g = 5 ms, from 22 (the schedule's count) to 30, since the 3 ms gaps of the first groups
-   can widen past 5 ms on the way.
+   can widen past 5 ms on the way. With the minimum b = 4 KiB, 6 under g = 50 ms and 9 under g = 20 ms (the single
+   1 KiB sends of the 30 ms groups fall below it), as with b = 1 KiB all count.
 4. The relay pair: at least 25 of its 30 arriving bursts coupled under the end lag, the median of B.start - A.end
    within 5 ms of the fixture's 20 ms.
 5. The 20 ms two-way ticker's chance rate: the share of its arriving ticks coupled under the start lag with g = 5 ms and
@@ -19,6 +21,9 @@ export and the burst lab's event log:
 6. The TCP down lag of audit A4, reported: per burst of the schedule, the trace's time (by the header's wall-clock
    start) minus the lab's send time, its median and the spread from the 10th to the 90th percentile; the spread must
    stay under 50 ms (the two clocks' offset is in the median, not in the spread).
+7. Reported, not checked: the ticker's first datagrams apart from its steady ones (FORMAT-builder-a.md: a UDP datagram
+   that waits while its flow opens is stamped when it is sent, after the wait). Down, each datagram's trace time minus
+   the lab's send; up, each datagram's time against the fixture's 20 ms cadence, as its excess over the steady ones'.
 Prints "ok: ..." per check and exits 1 at the first that fails.
 """
 import argparse
@@ -83,6 +88,10 @@ def check(args):
         t = traced.setdefault((e.epoch, e.flow), {"up": 0, "down": 0})
         t["down" if e.down else "up"] += e.bytes
     inside = [k for k, x in sums.items() if x["first"] >= trace.wall_start and x["last"] <= stop_wall]
+    tcp = {int(ports[p]) for p in ("bursts", "relay-in", "relay-out")}
+    missing = tcp - {flows[k].port for k in inside if k in flows}
+    if missing:
+        fail(f"no flow of the fixture's port(s) {sorted(missing)} lies inside the trace: the byte check would check nothing")
     for key in inside:
         got = traced.get(key, {"up": 0, "down": 0})
         if (got["up"], got["down"]) != (sums[key]["up"], sums[key]["down"]):
@@ -100,10 +109,16 @@ def check(args):
     # 3. Bursts on the known schedule.
     down = [e for e in on("bursts") if e.down]
     counts = {g: len(features.bursts(down, g)) for g in features.GAPS_MS}
+    big = {g: sum(1 for b in features.bursts(down, g) if b.bytes >= 4096) for g in (20, 50)}
+    if big != {20: 9, 50: 6}:
+        fail(f"the schedule's bursts of at least 4 KiB under g = 20, 50 ms: {big[20]}, {big[50]} (want 9, 6)")
+    if any(b.bytes < 1024 for g in features.GAPS_MS for b in features.bursts(down, g)):
+        fail("a burst of the schedule is under 1 KiB: every send is 1 KiB at least")
     if counts[50] != 6 or counts[20] != 14 or not 22 <= counts[5] <= 30:
         fail(f"the schedule's bursts under g = 5, 20, 50 ms: {counts[5]}, {counts[20]}, {counts[50]} "
              "(want 22 to 30, 14, 6)")
-    print(f"ok: the schedule's bursts under g = 5, 20, 50 ms: {counts[5]}, {counts[20]}, {counts[50]}")
+    print(f"ok: the schedule's bursts under g = 5, 20, 50 ms: {counts[5]}, {counts[20]}, {counts[50]}; "
+          f"of at least 4 KiB under g = 20, 50 ms: {big[20]}, {big[50]}")
     # 4. The relay pair.
     relay = on("relay-in") + on("relay-out")
     kept = [b for b in features.bursts(relay, 20) if b.bytes >= 1024]
@@ -139,7 +154,35 @@ def check(args):
         fail(f"the TCP down lag spreads {spread} ms from its 10th to its 90th percentile")
     print(f"ok: the TCP down lag (trace time minus the lab's send, clocks' offset included): median "
           f"{statistics.median(lags)} ms, 10th to 90th percentile spread {spread} ms")
+    # 7. The ticker's first datagrams, apart from the steady ones (reported).
+    for line in first_datagrams(trace, on, lab_events):
+        print(line)
     return 0
+
+
+FIRST = 5
+
+
+def first_datagrams(trace, on, lab_events):
+    """The report of check 7: the ticker's first FIRST datagrams each way, apart from its steady ones."""
+    out = []
+    downs = sorted(e.t for e in on("tick-down") if e.down)
+    sends = sorted(ms - trace.wall_start for kind, name, _, ms in lab_events if kind == "send" and name == "tick-down")
+    if downs and len(downs) == len(sends) and len(downs) > 2 * FIRST:
+        lags = [t - s for t, s in zip(downs, sends)]
+        out.append(f"report: the ticker's first {FIRST} datagrams down reached the trace {lags[:FIRST]} ms after the "
+                   f"lab's send; the steady ones' median {statistics.median(lags[FIRST:])} ms (clocks' offset included)")
+    else:
+        out.append(f"report: the ticker's datagrams down: {len(downs)} traced, {len(sends)} sent; not paired")
+    ups = sorted(e.t for e in on("tick-up") if not e.down)
+    if len(ups) > 2 * FIRST:
+        base = [t - 20 * i for i, t in enumerate(ups)]
+        steady = statistics.median(base[FIRST:])
+        out.append(f"report: the ticker's first {FIRST} datagrams up were stamped {[b - steady for b in base[:FIRST]]} ms "
+                   "after the fixture's 20 ms cadence of the steady ones (a wait while the flow opened shows here)")
+    else:
+        out.append(f"report: the ticker's datagrams up: {len(ups)} traced, too few to read apart")
+    return out
 
 
 def main(argv=None):

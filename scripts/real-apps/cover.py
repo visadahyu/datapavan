@@ -86,11 +86,16 @@ def read_pool(path):
 
 
 def read_scans(folder):
-    """Each scanned package's embedded εxodus tracker ids, from lab.py scan's scan.json files under `folder`."""
-    found = {}
+    """Each scanned package's embedded εxodus tracker ids, from lab.py scan's scan.json files under `folder`; where a
+    package has several, the newest scan (by its folder's date, then the version code) wins, never an arbitrary one."""
+    found, newest = {}, {}
     for path in glob.glob(os.path.join(folder, "**", "scan.json"), recursive=True):
         with open(path, encoding="utf-8") as f:
             scan = json.load(f)
+        key = (os.path.basename(os.path.dirname(path))[:10], scan.get("version_code") or 0)
+        if scan["package"] in newest and newest[scan["package"]] >= key:
+            continue
+        newest[scan["package"]] = key
         found[scan["package"]] = set(int(i) for i in scan.get("exodus_embedded", []))
     return found
 

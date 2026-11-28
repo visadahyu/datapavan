@@ -91,10 +91,16 @@ def details_bucket(xml_text):
     return ""
 
 
+PLAY = "com.android.vending"
+
+
 def tap_target(xml_text, target, tile_id):
-    """The centre of the element UI.json names by resource-id or content description, refusing a text "Install", a
-    price, and the chart's app tiles."""
+    """The centre of the element of Play's own window that UI.json names by resource-id or content description,
+    refusing a text "Install", a price, and the chart's app tiles."""
     for node in nodes(xml_text):
+        # Play's own views only: a content description another app's window shows is never tapped (minor 17).
+        if node.get("package") != PLAY:
+            continue
         by_id = "id" in target and node.get("resource-id") == target["id"]
         by_desc = "desc" in target and node.get("content-desc") == target["desc"]
         if not (by_id or by_desc):

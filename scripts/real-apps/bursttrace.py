@@ -74,16 +74,20 @@ def records(data):
     return [RECORD.unpack_from(data, HEADER.size + i * RECORD.size) for i in range(count)]
 
 
-def read(blobs):
-    """A Trace from the contents of a trace's files, in drain order. The epoch is 0 for the engine that ran when the
-    trace started and is set by each marker for the events after it, across files."""
-    blobs = list(blobs)
-    if not blobs:
-        raise TraceError("no trace file")
-    first = header(blobs[0])
+def read(blobs, after=None, since=None):
+    """A Trace from the contents of a session's trace files, joined in drain order (one at a time: `blobs` may be a
+    generator); readers sort the events by time afterwards (FORMAT-builder-a.md). The epoch is 0 for the engine that
+    ran when the trace started and is set by each marker for the events after it, across files. A marker the ring
+    dropped leaves no trace in the files, so `after`, beside the files, gives for each the epoch `lab-trace status` told
+    before its drain and the drain's relative time, or None: the events of the files after it are of that epoch at
+    least, and an epoch first known that way starts at that time. With `since`, events before that relative time are
+    not kept (the tripwire's trailing window), markers all the same."""
     events, epochs, dropped, epoch, still_on, drains = [], {0: 0}, 0, 0, False, []
-    for blob in blobs:
+    first = None
+    for i, blob in enumerate(blobs):
         head = header(blob)
+        if first is None:
+            first = head
         if (head["wall_start"], head["boot_start"]) != (first["wall_start"], first["boot_start"]):
             raise TraceError("files of different traces")
         dropped += head["dropped"]
@@ -94,9 +98,23 @@ def read(blobs):
                 epoch = word & BYTES_MASK
                 epochs.setdefault(epoch, t)
                 continue
+            if since is not None and t < since:
+                continue
             events.append(Event(t, epoch, flow, None if uid == NO_UID else uid, bool(word & DOWN_BIT),
                                 bool(word & HELD_BIT), word & BYTES_MASK))
-    return Trace(first["wall_start"], first["boot_start"], events, epochs, dropped, still_on, len(blobs), drains)
+        known = after[i] if after is not None and i < len(after) else None
+        if known is not None and known[0] is not None and known[0] > epoch:
+            for e in range(epoch + 1, known[0] + 1):
+                epochs.setdefault(e, known[1])
+            epoch = known[0]
+    if first is None:
+        raise TraceError("no trace file")
+    return Trace(first["wall_start"], first["boot_start"], events, epochs, dropped, still_on, len(drains), drains)
+
+
+def markers(data):
+    """The epochs whose markers a trace file holds."""
+    return [word & BYTES_MASK for _, flow, _, word in records(data) if flow == MARKER_FLOW]
 
 
 def zero_starts(data):

@@ -83,6 +83,25 @@ class Gate(unittest.TestCase):
             queue = os.path.join(d, "lane-2", "queue", "real-apps.tsv")
             lane2.queue_line(queue, "2026-11-28", "org.example", 7, "pawns")
             self.assertEqual(get(queue), "2026-11-28\torg.example\t7\tpawns\n")
+            lane2.queue_line(queue, "2026-11-28", "org.other", 3, ["pawns", "bright", "pawns"])
+            self.assertEqual(get(queue).splitlines()[1], "2026-11-28\torg.other\t3\tbright,pawns")
+            self.assertEqual(lane2.queued(queue), {"org.example", "org.other"})
+
+    def test_a_corrupt_manifest_is_unreadable(self):
+        # The review's R12: a manifest aapt2 cannot dump is reported, so that the caller stops the app at lane 2.
+        try:
+            lane2.aapt2_path()
+        except FileNotFoundError:
+            self.skipTest("needs the Android SDK's aapt2")
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            apk = os.path.join(d, "base.apk")
+            with zipfile.ZipFile(apk, "w") as z:
+                z.writestr("AndroidManifest.xml", b"\x03\x00\x08\x00not a binary manifest")
+                z.writestr("lib/arm64-v8a/libother.so", b"x")
+            with mock.patch.object(lane2, "dex_classes_path", lambda build=True: "/bin/false"):
+                classes, components, libraries, unreadable = lane2.read_apks([apk], os.path.join(d, "work"))
+        self.assertEqual((unreadable, components, libraries), ([apk], set(), {"libother.so"}))
 
     FIXTURE = os.path.join(lane2.ROOT, "build", "fixture", "fixture.apk")
 
@@ -91,7 +110,8 @@ class Gate(unittest.TestCase):
     def test_the_fixture_apk(self):
         apk = self.FIXTURE
         with tempfile.TemporaryDirectory() as d:
-            classes, components, libraries = lane2.read_apks([apk], d)
+            classes, components, libraries, unreadable = lane2.read_apks([apk], d)
+        self.assertEqual(unreadable, [])
         self.assertIn("org.visadahyu.datapavan.fixture.FixtureVpnService", components)
         self.assertEqual(lane2.match(lane2.signatures("traffic-sharing"), classes, components, libraries),
                          [("pawns", "class-prefix", "com.pawns.sdk.")])

@@ -75,6 +75,23 @@ class Analysis(unittest.TestCase):
             self.assertIn("median lag 20.0 ms", out.getvalue())
             self.assertIn("22, 14, 6", out.getvalue())
             self.assertIn("median 2.0 ms", out.getvalue())
+            self.assertIn("of at least 4 KiB under g = 20, 50 ms: 9, 6", out.getvalue())
+            self.assertIn("first 5 datagrams up were stamped [0, 0, 0, 0, 0] ms", out.getvalue())
+        finally:
+            shutil.rmtree(folder)
+
+    def test_no_flow_inside_the_trace_fails(self):
+        # The review's minor 19: the byte check must not pass on no flow at all.
+        folder = tempfile.mkdtemp()
+        try:
+            synthetic(folder)
+            args = self.args(folder)
+            args[args.index("--stop-uptime-ms") + 1] = str(500 + 40_000)
+            err = io.StringIO()
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                with self.assertRaises(SystemExit):
+                    verify_lab.main(args)
+            self.assertIn("would check nothing", err.getvalue())
         finally:
             shutil.rmtree(folder)
 

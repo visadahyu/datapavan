@@ -28,12 +28,19 @@ Section 4, in order:
   in the other direction, and over the window's pairs of that flow pair the bytes leaving on each flow are between 0.5
   and 2 times the bytes arriving on the other.
 - **Context:** the screen-off share reads screen.tsv as a step function (each sample holds until the next; doze counts
-  as off, the display being off); the upload share is up bytes over all bytes of the window's events.
+  as off, the display being off) over the whole window: time whose state is unknown (before the first sample, or an
+  `unknown` sample) counts in the denominator as not off (the review's minor 10), and a window with no known time has
+  none; the upload share is up bytes over all bytes of the window's events.
+- **Not a subject:** a UID several packages share (section 2) is `shared:UID` in flows.tsv and has no grid rows.
 
 Section 8, the tripwire, is `tripwire` below. Sections 6 and 7 (the thresholds and the check) are not built here: their
 entry point is `thresholds`, which says so.
+
+The grid is streamed (the review's R11): `write_grid` writes each row as it is made and keeps only each package's
+running maxima (`Summary`), so that memory holds the session's events, bursts and pairs, never its rows.
 """
 import bisect
+import hashlib
 import ipaddress
 import os
 from dataclasses import dataclass, field
@@ -42,6 +49,26 @@ from fractions import Fraction
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 PUBLIC_SUFFIX = os.path.join(ROOT, "data", "public-suffix", "icann.dat")
+ASN_TABLE = os.path.join(ROOT, "data", "dbip-asn", "asn.bin")
+# PREREG-2b's pinned tables (its "Pinned tables"): the Public Suffix List and the ASN table, by SHA-256.
+PSL_SHA256 = "0ecb35ffbf03e4b303fedbcf265686ea330fe8b39dcd84bbf98605ea5b150613"
+ASN_SHA256 = "1c6676b4a32f116904e9af8a7c9cee83fd1a39093c1137aad9bbe0814d6c8c4d"
+
+
+def sha256_of(data_or_path):
+    """The SHA-256 of bytes, or of the file at a path, as hex."""
+    if isinstance(data_or_path, (bytes, bytearray)):
+        return hashlib.sha256(data_or_path).hexdigest()
+    digest = hashlib.sha256()
+    with open(data_or_path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def shared(package):
+    """Whether a flow's package is a UID several packages share (`shared:UID`), which is not a subject."""
+    return package.startswith("shared:")
 
 WINDOWS_MIN = (5, 15, 60)
 STEP_MS = 10_000
@@ -64,9 +91,12 @@ FEATURE_COLUMNS = ("package", "window_min", "start_ms", "end_ms", "short", "loss
 
 class Suffixes:
     """The ICANN section of the Public Suffix List as data/public-suffix pins it, with the list's own algorithm: the
-    longest matching rule, wildcards for one label, exceptions first, and "*" when no rule matches."""
+    longest matching rule, wildcards for one label, exceptions first, and "*" when no rule matches. The file must be the
+    one PREREG-2b pins (`pin`, its SHA-256; None only for a test's own list)."""
 
-    def __init__(self, path=PUBLIC_SUFFIX):
+    def __init__(self, path=PUBLIC_SUFFIX, pin=PSL_SHA256):
+        if pin is not None and sha256_of(path) != pin:
+            raise ValueError(f"{path} is not the Public Suffix List PREREG-2b pins (SHA-256 {pin[:12]}…)")
         self.rules, self.wildcards, self.exceptions = set(), set(), set()
         with open(path, encoding="utf-8") as f:
             for line in f:
@@ -220,7 +250,7 @@ def read_screen(path):
                 v = line.rstrip("\n").split("\t")
                 if len(v) == 2 and v[0].lstrip("-").isdigit():
                     samples.append((int(v[0]), v[1]))
-    return sorted(samples)
+    return Screen(samples)
 
 
 def clean(events, flows):
@@ -244,17 +274,19 @@ def span_end(drains, session_end):
     timed = [d for d in drains if d.get("t") is not None]
     if not timed:
         return session_end
-    on = [d["t"] for d in timed if d["on"]]
+    on = [d["t"] for d in timed if d.get("on")]
     return min(max(on), session_end) if on else 0
 
 
 def lossy_spans(drains):
-    """The spans (previous drain's time, this drain's time] of the drains that dropped events."""
+    """The spans (previous drain's time, this drain's time] of the drains that dropped events, of the drains the runner
+    lost (`lost`: no answer, `drain-failed`, or a file it could not pull; the review's R9), and of the drains before
+    which an epoch marker was dropped (`epoch_lost`: the events' epoch there is not known)."""
     spans, before = [], 0
     for d in drains:
         if d.get("t") is None:
             continue
-        if d.get("dropped", 0) > 0:
+        if (d.get("dropped") or 0) > 0 or d.get("lost") or d.get("epoch_lost"):
             spans.append((before, d["t"]))
         before = d["t"]
     return spans
@@ -363,11 +395,29 @@ def two_way(pairs):
     return count
 
 
+def covering(samples, start, end):
+    """The indices of the samples that hold during [start, end): the one holding at its start and each taken inside it
+    (samples sorted by time); found by bisection, so that a 72-hour session's windows stay cheap."""
+    times = [t for t, _ in samples] if not isinstance(samples, Screen) else samples.times
+    first = max(0, bisect.bisect_right(times, start) - 1)
+    last = bisect.bisect_left(times, end)
+    return range(first, last)
+
+
+class Screen(list):
+    """screen.tsv's samples, sorted, with their times kept for bisection."""
+
+    def __init__(self, samples=()):
+        super().__init__(sorted(samples))
+        self.times = [t for t, _ in self]
+
+
 def off_share(samples, start, end):
-    """The share of [start, end) with the display off, as a Fraction over the time its state is known; None if no
-    sample covers it."""
+    """The share of the window [start, end) with the display off, as a Fraction of the window's length: time whose
+    state is unknown counts as not off; None where no time of the window has a known state."""
     known = off = 0
-    for i, (t, state) in enumerate(samples):
+    for i in covering(samples, start, end):
+        t, state = samples[i]
         nxt = samples[i + 1][0] if i + 1 < len(samples) else max(end, t)
         a, b = max(t, start), min(nxt, end)
         if b <= a or state == "unknown":
@@ -375,14 +425,12 @@ def off_share(samples, start, end):
         known += b - a
         if state in OFF_STATES:
             off += b - a
-    return Fraction(off, known) if known else None
+    return Fraction(off, end - start) if known and end > start else None
 
 
 def all_off(samples, start, end):
     """Whether every screen sample of the window is off: the one holding at its start and each taken inside it."""
-    held = [s for s in samples if s[0] <= start][-1:]
-    inside = [s for s in samples if start < s[0] < end]
-    states = [s[1] for s in held + inside]
+    states = [samples[i][1] for i in covering(samples, start, end) if samples[i][0] < end]
     return bool(states) and all(s in OFF_STATES for s in states)
 
 
@@ -398,17 +446,24 @@ class Session:
     removed: dict = field(default_factory=dict)
 
     @classmethod
-    def build(cls, trace, flows, screen, drains, session_end):
-        """From a trace, its flows, its screen samples, the drains (relative times, header flag bit 0 and dropped
-        counts, in order) and the session's end in relative ms."""
+    def build(cls, trace, flows, screen, drains, session_end, lossy=()):
+        """From a trace, its flows, its screen samples, the drains (relative times, header flag bit 0, dropped counts
+        and whether the runner lost them, in order), the session's end in relative ms, and spans the runner marked
+        lossy itself (an export it lost, the review's R9)."""
         events, removed = clean(trace.events, flows)
-        return cls(events, flows, screen, span_end(drains, session_end), lossy_spans(drains), removed)
+        return cls(events, flows, Screen(screen), span_end(drains, session_end),
+                   lossy_spans(drains) + [tuple(x) for x in lossy], removed)
 
     def package(self, e_or_b):
         return self.flows[(e_or_b.epoch, e_or_b.flow)].package
 
     def packages(self):
-        return sorted({f.package for f in self.flows.values() if f.package != "-"})
+        """The packages with flows, a UID several packages share left out (not a subject, section 2)."""
+        return sorted({f.package for f in self.flows.values() if f.package != "-" and not shared(f.package)})
+
+    def window_counts(self):
+        """The number of windows of each length in the traced span (session.tsv), empty ones included."""
+        return {window_min: len(windows(self.end, window_min * 60_000)) for window_min in WINDOWS_MIN}
 
 
 class Index:
@@ -426,14 +481,41 @@ class Index:
         i, j = bisect.bisect_left(times, start), bisect.bisect_left(times, end)
         return self.items.get(package, [])[i:j]
 
+    def count(self, package, start, end):
+        times = self.times.get(package, [])
+        return bisect.bisect_left(times, end) - bisect.bisect_left(times, start)
 
-def grid(session):
-    """Every row of features.tsv: per package, window length, window, gap and minimum, the arriving bursts and the
-    coupled counts of each lag one-way and two-way, fan-out, and the context. Rows where the package has nothing in the
-    window (no event, no flow started, no burst) are left out; all counts there are 0."""
+
+class Bytes:
+    """Each package's events' up and down bytes as running sums over time, for a window's sums by bisection."""
+
+    def __init__(self, events, package):
+        self.times, self.up, self.down = {}, {}, {}
+        for e in sorted(events, key=lambda e: e.t):
+            p = package(e)
+            times, up, down = (self.times.setdefault(p, []), self.up.setdefault(p, [0]),
+                               self.down.setdefault(p, [0]))
+            times.append(e.t)
+            up.append(up[-1] + (0 if e.down else e.bytes))
+            down.append(down[-1] + (e.bytes if e.down else 0))
+
+    def between(self, package, start, end):
+        """(up, down, events) of the package's events in [start, end)."""
+        times = self.times.get(package)
+        if not times:
+            return 0, 0, 0
+        i, j = bisect.bisect_left(times, start), bisect.bisect_left(times, end)
+        return self.up[package][j] - self.up[package][i], self.down[package][j] - self.down[package][i], j - i
+
+
+def grid(session, packages=None):
+    """Every row of features.tsv, made one at a time: per package (those given, else every package of the session),
+    window length, window, gap and minimum, the arriving bursts and the coupled counts of each lag one-way and two-way,
+    fan-out, and the context. Rows where the package has nothing in the window (no event, no flow started, no burst)
+    are left out; all counts there are 0, and session.tsv's window counts say how many windows there are."""
     s = session
     flows_by = Index([f for f in s.flows.values() if f.start >= 0], lambda f: f.start, lambda f: f.package)
-    events_by = Index(s.events, lambda e: e.t, s.package)
+    bytes_by = Bytes(s.events, s.package)
     cells = {}
     for gap in GAPS_MS:
         cut = bursts(s.events, gap)
@@ -443,15 +525,12 @@ def grid(session):
             pairs = {lag: Index(match(kept, s.flows, lag), lambda p: p[0].start, lambda p: s.package(p[0]))
                      for lag in LAGS}
             cells[(gap, minimum)] = (arriving, pairs)
-    rows = []
-    for package in s.packages():
+    for package in (s.packages() if packages is None else packages):
         for window_min in WINDOWS_MIN:
             for start, end, short in windows(s.end, window_min * 60_000):
                 lossy = any(a < end and b > start for a, b in s.lossy)
-                events = events_by.between(package, start, end)
+                up, down, events = bytes_by.between(package, start, end)
                 started = flows_by.between(package, start, end)
-                up = sum(e.bytes for e in events if not e.down)
-                down = sum(e.bytes for e in events if e.down)
                 context = {
                     "fan_out": len({f.key for f in started}),
                     "screen_off_share": off_share(s.screen, start, end), "all_off": all_off(s.screen, start, end),
@@ -460,7 +539,7 @@ def grid(session):
                 for gap in GAPS_MS:
                     for minimum in MIN_BYTES:
                         arriving, pairs = cells[(gap, minimum)]
-                        n = len(arriving.between(package, start, end))
+                        n = arriving.count(package, start, end)
                         if not (n or events or started):
                             continue
                         row = {"package": package, "window_min": window_min, "start_ms": start, "end_ms": end,
@@ -470,8 +549,7 @@ def grid(session):
                             these = pairs[lag].between(package, start, end)
                             row[f"{lag}_one"] = None if lossy else len(these)
                             row[f"{lag}_two"] = None if lossy else two_way(these)
-                        rows.append(row)
-    return rows
+                        yield row
 
 
 def text(value):
@@ -483,41 +561,78 @@ def text(value):
 
 
 def write_grid(path, rows):
+    """Writes features.tsv as the rows come, keeping none: gives each package's `Summary` of them."""
+    summaries = {}
     with open(path, "w", encoding="utf-8") as f:
         f.write("\t".join(FEATURE_COLUMNS) + "\n")
         for r in rows:
             f.write("\t".join(text(r[c]) for c in FEATURE_COLUMNS) + "\n")
+            summaries.setdefault(r["package"], Summary()).add(r)
+    return summaries
+
+
+class Summary:
+    """The private record's 2b features of one app (calibrating or of its own group only, section 7a), kept as running
+    values while its rows stream past: per cell, its windows, short and lossy ones, the largest coupled fraction among
+    windows with a coupled count of at least 20 (as section 6 reads M_C) and the largest coupled count, and per window
+    length the largest fan-out, also among windows with a screen-off share of at least 0.9 (M_F and M_F,off)."""
+
+    def __init__(self):
+        self.cells, self.fan = {}, {}
+
+    def add(self, r):
+        key = (r["window_min"], r["gap_ms"], r["min_bytes"])
+        cell = self.cells.get(key)
+        if cell is None:
+            cell = self.cells[key] = {"windows": 0, "short": 0, "lossy": 0,
+                                      **{f"{lag}_{way}": [None, 0] for lag in LAGS for way in ("one", "two")}}
+        cell["windows"] += 1
+        cell["short"] += bool(r["short"])
+        cell["lossy"] += bool(r["lossy"])
+        for lag in LAGS:
+            for way in ("one", "two"):
+                count = r[f"{lag}_{way}"]
+                if count is None:
+                    continue
+                best = cell[f"{lag}_{way}"]
+                if count >= 20:
+                    fraction = Fraction(count, r["arriving"])
+                    best[0] = fraction if best[0] is None else max(best[0], fraction)
+                best[1] = max(best[1], count)
+        # Fan-out is the same in each cell's row of a window, so the maxima over every row are the windows' maxima.
+        fan = self.fan.setdefault(r["window_min"], {"max": 0, "max_off": 0})
+        fan["max"] = max(fan["max"], r["fan_out"])
+        if r["screen_off_share"] is not None and r["screen_off_share"] >= Fraction(9, 10):
+            fan["max_off"] = max(fan["max_off"], r["fan_out"])
+
+    def result(self):
+        cells = []
+        for window_min in WINDOWS_MIN:
+            for gap in GAPS_MS:
+                for minimum in MIN_BYTES:
+                    c = self.cells.get((window_min, gap, minimum))
+                    if c is None:
+                        continue
+                    cell = {"window_min": window_min, "gap_ms": gap, "min_bytes": minimum, "windows": c["windows"],
+                            "short": c["short"], "lossy": c["lossy"]}
+                    for lag in LAGS:
+                        for way in ("one", "two"):
+                            fraction, count = c[f"{lag}_{way}"]
+                            cell[f"{lag}_{way}"] = {"max_fraction_20": str(fraction) if fraction is not None else None,
+                                                    "max_count": count}
+                    cells.append(cell)
+        fan = {str(w): {"max": self.fan.get(w, {}).get("max", 0), "max_off": self.fan.get(w, {}).get("max_off", 0)}
+               for w in WINDOWS_MIN}
+        return {"coupling": cells, "fan_out": fan}
 
 
 def summary(rows, package):
-    """The private record's 2b features of one app (calibrating or of its own group only, section 7a): per cell, its
-    windows, short and lossy ones, the largest coupled fraction among windows with a coupled count of at least 20 (as
-    section 6 reads M_C) and the largest coupled count, and per window length the largest fan-out, also among windows
-    with a screen-off share of at least 0.9 (M_F and M_F,off). Fractions as exact text."""
-    mine = [r for r in rows if r["package"] == package]
-    cells = []
-    for window_min in WINDOWS_MIN:
-        for gap in GAPS_MS:
-            for minimum in MIN_BYTES:
-                these = [r for r in mine if (r["window_min"], r["gap_ms"], r["min_bytes"]) == (window_min, gap, minimum)]
-                if not these:
-                    continue
-                cell = {"window_min": window_min, "gap_ms": gap, "min_bytes": minimum, "windows": len(these),
-                        "short": sum(r["short"] for r in these), "lossy": sum(r["lossy"] for r in these)}
-                for lag in LAGS:
-                    for way in ("one", "two"):
-                        counted = [r for r in these if r[f"{lag}_{way}"] is not None]
-                        big = [Fraction(r[f"{lag}_{way}"], r["arriving"]) for r in counted if r[f"{lag}_{way}"] >= 20]
-                        cell[f"{lag}_{way}"] = {"max_fraction_20": str(max(big)) if big else None,
-                                                "max_count": max((r[f"{lag}_{way}"] for r in counted), default=0)}
-                cells.append(cell)
-    fan = {}
-    for window_min in WINDOWS_MIN:
-        these = [r for r in mine if r["window_min"] == window_min]
-        off = [r for r in these if r["screen_off_share"] is not None and r["screen_off_share"] >= Fraction(9, 10)]
-        fan[str(window_min)] = {"max": max((r["fan_out"] for r in these), default=0),
-                                "max_off": max((r["fan_out"] for r in off), default=0)}
-    return {"coupling": cells, "fan_out": fan}
+    """`Summary` of one package's rows among `rows`."""
+    s = Summary()
+    for r in rows:
+        if r["package"] == package:
+            s.add(r)
+    return s.result()
 
 
 TRIP_WINDOWS_MIN = (5, 15)

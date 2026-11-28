@@ -144,8 +144,10 @@ def dex_classes_path(build=True):
 
 def read_apks(apks, work):
     """The defined classes, manifest components and native libraries of an app's APKs (base and splits), its DEX files
-    extracted under `work`, which the caller deletes."""
-    classes, components, libraries = set(), set(), set()
+    extracted under `work`, which the caller deletes; and the APKs whose manifest aapt2 could not dump. A manifest the
+    gate cannot read is a gate that did not run (the review's R12): Android may accept what aapt2 rejects, and a
+    hostile APK can carry one on purpose, so the caller treats any such APK as the verdict `gate-unreadable`."""
+    classes, components, libraries, unreadable = set(), set(), set(), []
     tool = dex_classes_path()
     aapt2 = aapt2_path()
     for i, apk in enumerate(apks):
@@ -154,14 +156,26 @@ def read_apks(apks, work):
             out = subprocess.run([tool, *dexes], check=True, capture_output=True, text=True).stdout
             classes.update(line for line in out.splitlines() if line)
         tree = subprocess.run([aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", apk], capture_output=True, text=True)
-        if tree.returncode == 0:
+        if tree.returncode == 0 and re.search(r"^\s*E: manifest\b", tree.stdout, re.M):
             components.update(manifest_components(tree.stdout))
+        else:
+            unreadable.append(apk)
         libraries.update(native_libraries(apk))
-    return classes, components, libraries
+    return classes, components, libraries, unreadable
 
 
 def queue_line(path, date, package, version_code, sdk):
-    """Appends one line, tab-separated, to the lane-2 queue: date, package, version code, the SDK's id (FORMAT.md 3)."""
+    """Appends one line, tab-separated, to the lane-2 queue: date, package, version code, and the SDK's id, or the
+    ids of every SDK matched, joined by commas (FORMAT.md 3): one line per package."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    sdks = sdk if isinstance(sdk, str) else ",".join(sorted(set(sdk)))
     with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{date}\t{package}\t{version_code}\t{sdk}\n")
+        f.write(f"{date}\t{package}\t{version_code}\t{sdks}\n")
+
+
+def queued(path):
+    """The packages the lane-2 queue lists: never installed, scanned or launched by the lab again (the review's R2)."""
+    if not path or not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        return {v[1] for v in (line.rstrip("\n").split("\t") for line in f) if len(v) >= 4}

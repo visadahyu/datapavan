@@ -63,15 +63,28 @@ def draw(apps, addition=0):
     return sides
 
 
-def read_split(path):
-    """package -> side, from a split's output; None for no file (every app is then treated as held out)."""
-    if not path:
+def read_split(paths):
+    """package -> side, from a split's outputs: the first draw and each addition's (seed 20261128 + k), each checked
+    against the SHA-256 written beside it in PATH.sha256 (the review's minor 20); a package in two of them is refused.
+    None for no file (every app is then treated as held out)."""
+    if not paths:
         return None
     sides = {}
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            v = line.rstrip("\n").split("\t")
+    for path in [paths] if isinstance(paths, str) else paths:
+        with open(path, "rb") as f:
+            data = f.read()
+        try:
+            with open(path + ".sha256", encoding="utf-8") as f:
+                pinned = f.read().split()[0]
+        except (OSError, IndexError):
+            raise SystemExit(f"refused: {path} has no {os.path.basename(path)}.sha256 beside it")
+        if hashlib.sha256(data).hexdigest() != pinned:
+            raise SystemExit(f"refused: {path} is not the split its .sha256 records")
+        for line in data.decode("utf-8").splitlines():
+            v = line.split("\t")
             if len(v) == 3 and v[2] in ("calibrate", "holdout", OWN):
+                if v[0] in sides:
+                    raise SystemExit(f"refused: {v[0]} is in two splits")
                 sides[v[0]] = v[2]
     return sides
 
