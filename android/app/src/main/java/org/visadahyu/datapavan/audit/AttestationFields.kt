@@ -2,13 +2,17 @@ package org.visadahyu.datapavan.audit
 
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 /**
  * The fields of a key attestation's KeyDescription, as the Rust engine decodes them in the parsers' isolated
  * process (`core/jni`, `encode`). Absent values are null. [challenge] is the KeyDescription's own field. The others
  * after [securityLevel] (the lock and boot states, the OS version, the patch levels and the boot key and hash) come
  * from one authorization list: with a [securityLevel] of 1 or 2, the one the secure hardware enforces itself, never
- * the one the system writes; with 0, the system's, whose word they then are.
+ * the one the system writes; with 0, the system's, whose word they then are. So do the attested IDs (the identity
+ * unit, ADR 0056), present only for a key made with the device's properties: each is the keystore's bytes read as
+ * strict UTF-8, and absent where they are not.
  */
 class AttestationFields(
     val attestationVersion: Long,
@@ -29,10 +33,16 @@ class AttestationFields(
     val verifiedBootKey: ByteArray?,
     /** A digest of the verified boot images. */
     val verifiedBootHash: ByteArray?,
+    /** The attested brand, device, product, manufacturer and model, as the factory set them up. */
+    val brand: String? = null,
+    val device: String? = null,
+    val product: String? = null,
+    val manufacturer: String? = null,
+    val model: String? = null,
 ) {
     companion object {
         /** Format of the record, which `core/jni` writes. */
-        private const val FORMAT: Byte = 1
+        private const val FORMAT: Byte = 2
 
         /**
          * Reads the record that NativeCore.parseAttestation returns, or null when it is not one: it comes from
@@ -44,7 +54,7 @@ class AttestationFields(
                 null
             } else {
                 val numbers = LongArray(8) { buffer.getLong() }
-                val bytes = List(3) { bytes(buffer) }
+                val bytes = List(8) { bytes(buffer) }
                 val challenge = bytes[0]
                 val valid = numbers[0] in 0..UInt.MAX_VALUE.toLong() && numbers[1] in 0..2 && numbers[2] in -1..1 &&
                     numbers[3] in -1..3 && numbers.drop(4).all { it in -1..Int.MAX_VALUE.toLong() }
@@ -64,12 +74,28 @@ class AttestationFields(
                         challenge = challenge,
                         verifiedBootKey = bytes[1],
                         verifiedBootHash = bytes[2],
+                        brand = bytes[3]?.let(::utf8),
+                        device = bytes[4]?.let(::utf8),
+                        product = bytes[5]?.let(::utf8),
+                        manufacturer = bytes[6]?.let(::utf8),
+                        model = bytes[7]?.let(::utf8),
                     )
                 }
             }
         } catch (_: BufferUnderflowException) {
             null
         } catch (_: IllegalArgumentException) {
+            null
+        }
+
+        /** [bytes] as UTF-8, or null where they are not valid UTF-8. */
+        private fun utf8(bytes: ByteArray): String? = try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString()
+        } catch (_: CharacterCodingException) {
             null
         }
 

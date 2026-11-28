@@ -40,7 +40,8 @@ pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_version<'cal
 /// `securityLevel` is the weaker of the attestation's and the key's levels. The values after it come
 /// from the hardware-enforced list when it is 1 or 2, and from the software-enforced list only when
 /// it is 0, so a value the hardware left out is absent even where the system wrote one into the
-/// other list (see the engine's `attestation` module).
+/// other list (see the engine's `attestation` module). So do the attested IDs; the serial and the
+/// IMEI never reach the record, since the engine does not decode them.
 // SAFETY: `no_mangle` exports this function under the JNI-mangled name the JVM resolves for
 // `NativeCore.parseAttestation`. The name is unique within this library, and the signature matches
 // the static Kotlin declaration `external fun parseAttestation(extension: ByteArray): ByteArray`.
@@ -61,14 +62,16 @@ pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_parseAttesta
 }
 
 /// Format of the record [`encode`] writes, which `AttestationFields.decode` in the app checks.
-const ATTESTATION_RECORD: u8 = 1;
+const ATTESTATION_RECORD: u8 = 2;
 
 /// Writes a `KeyDescription` as the record `AttestationFields.decode` reads, big-endian: the format
 /// byte; eight 64-bit integers, -1 where absent: attestationVersion, securityLevel (0 software,
 /// 1 trusted environment, 2 `StrongBox`), deviceLocked (0 or 1), verifiedBoot (0 verified,
 /// 1 self-signed, 2 unverified, 3 failed), osVersion, then the OS, vendor and boot patch levels as
-/// `YYYYMM`; then three byte strings, each a 32-bit length, -1 where absent, and its bytes:
-/// attestationChallenge, verifiedBootKey and verifiedBootHash.
+/// `YYYYMM`; then eight byte strings, each a 32-bit length, -1 where absent, and its bytes:
+/// attestationChallenge, verifiedBootKey, verifiedBootHash, then the attested brand, device,
+/// product, manufacturer and model (format 2, the identity unit; each at most
+/// [`attestation::MAX_ID_BYTES`]).
 fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
     let level = match description.security_level {
         SecurityLevel::Software => 0,
@@ -96,10 +99,16 @@ fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
     ] {
         out.extend(value.to_be_bytes());
     }
+    let ids = description.attestation_ids;
     for bytes in [
         Some(description.attestation_challenge),
         root.map(|root| root.verified_boot_key),
         root.and_then(|root| root.verified_boot_hash),
+        ids.brand,
+        ids.device,
+        ids.product,
+        ids.manufacturer,
+        ids.model,
     ] {
         // An extension is far shorter than 2 GiB, so every length fits.
         let length = bytes.map_or(-1, |b| i32::try_from(b.len()).unwrap_or(i32::MAX));
@@ -268,7 +277,7 @@ mod tests {
     /// The record `AttestationFieldsTest` in the app decodes: the two tests hold the layout to one
     /// reading on both sides of the bridge.
     const RECORD: &str = concat!(
-        "01",
+        "02",
         "000000000000012c",
         "0000000000000001",
         "0000000000000001",
@@ -282,6 +291,14 @@ mod tests {
         "00000002",
         "aabb",
         "ffffffff",
+        "00000006",
+        "676f6f676c65",
+        "ffffffff",
+        "ffffffff",
+        "00000006",
+        "476f6f676c65",
+        "0000000b",
+        "506978656c20392050726f",
     );
 
     fn hex(bytes: &[u8]) -> String {
@@ -308,9 +325,84 @@ mod tests {
             os_patch_level: Some(202_507),
             vendor_patch_level: Some(202_502),
             boot_patch_level: None,
-            attestation_ids: AttestationIds::default(),
+            attestation_ids: AttestationIds {
+                brand: Some(b"google"),
+                device: None,
+                product: None,
+                manufacturer: Some(b"Google"),
+                model: Some(b"Pixel 9 Pro"),
+            },
         };
         assert_eq!(hex(&encode(&description)), RECORD);
+    }
+
+    /// One DER element.
+    fn der(tag: &[u8], content: &[u8]) -> Vec<u8> {
+        let mut out = tag.to_vec();
+        match u8::try_from(content.len()) {
+            Ok(short) if short < 0x80 => out.push(short),
+            // Long enough for this test's lists: two length bytes.
+            _ => {
+                out.push(0x82);
+                out.extend(
+                    u16::try_from(content.len())
+                        .unwrap_or(u16::MAX)
+                        .to_be_bytes(),
+                );
+            }
+        }
+        out.extend_from_slice(content);
+        out
+    }
+
+    #[test]
+    fn carries_the_attested_ids_and_never_the_phones_identifiers() {
+        // A trusted environment's attestation whose hardware list holds the five IDs beside the
+        // serial, the IMEI, the MEID and the second IMEI ([713] to [715], [723]), each a marker.
+        let marker = b"IMEI-MARKER-0001";
+        let entry = |tag: u8, value: &[u8]| der(&[0xbf, 0x85, tag], &der(&[0x04], value));
+        let hardware = [
+            entry(0x46, b"google"),
+            entry(0x47, b"caiman"),
+            entry(0x48, b"caiman"),
+            entry(0x49, marker),
+            entry(0x4a, marker),
+            entry(0x4b, marker),
+            entry(0x4c, b"Google"),
+            entry(0x4d, b"Pixel 9 Pro"),
+            entry(0x53, marker),
+        ]
+        .concat();
+        let fields = [
+            der(&[0x02], &[0x01, 0x90]),
+            der(&[0x0a], &[0x01]),
+            der(&[0x02], &[0x01, 0x90]),
+            der(&[0x0a], &[0x01]),
+            der(&[0x04], b"challenge"),
+            der(&[0x04], &[]),
+            der(&[0x30], &[]),
+            der(&[0x30], &hardware),
+        ]
+        .concat();
+        let extension = der(&[0x04], &der(&[0x30], &fields));
+        let description = attestation::parse_key_description(&extension);
+        assert!(description.is_ok(), "{description:?}");
+        let Ok(description) = description else { return };
+        let record = encode(&description);
+        assert!(!record.windows(marker.len()).any(|w| w == marker));
+        // The five IDs come back as the last byte strings, in their order.
+        let mut tail = Vec::new();
+        for id in [
+            &b"google"[..],
+            b"caiman",
+            b"caiman",
+            b"Google",
+            b"Pixel 9 Pro",
+        ] {
+            tail.extend(u32::try_from(id.len()).unwrap_or_default().to_be_bytes());
+            tail.extend_from_slice(id);
+        }
+        assert!(record.ends_with(&tail), "{}", hex(&record));
     }
 
     #[test]

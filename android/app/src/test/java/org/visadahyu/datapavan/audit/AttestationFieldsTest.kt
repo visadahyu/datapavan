@@ -8,7 +8,7 @@ import org.junit.Test
 class AttestationFieldsTest {
     /** The record `encodes_the_record_the_app_decodes` in `core/jni` writes: one layout on both sides. */
     private val record = (
-        "01" +
+        "02" +
             "000000000000012c" +
             "0000000000000001" +
             "0000000000000001" +
@@ -19,7 +19,12 @@ class AttestationFieldsTest {
             "ffffffffffffffff" +
             "00000003" + "616263" +
             "00000002" + "aabb" +
-            "ffffffff"
+            "ffffffff" +
+            "00000006" + "676f6f676c65" +
+            "ffffffff" +
+            "ffffffff" +
+            "00000006" + "476f6f676c65" +
+            "0000000b" + "506978656c20392050726f"
         ).chunked(2).map { it.toInt(16).toByte() }.toByteArray()
 
     @Test
@@ -36,6 +41,21 @@ class AttestationFieldsTest {
         assertArrayEquals("abc".toByteArray(), fields.challenge)
         assertArrayEquals(byteArrayOf(0xaa.toByte(), 0xbb.toByte()), fields.verifiedBootKey)
         assertNull(fields.verifiedBootHash)
+        assertEquals("google", fields.brand)
+        assertNull(fields.device)
+        assertNull(fields.product)
+        assertEquals("Google", fields.manufacturer)
+        assertEquals("Pixel 9 Pro", fields.model)
+    }
+
+    @Test
+    fun `reads an ID that is not UTF-8 as absent`() {
+        // The model's last byte made a lone continuation byte, then a lead byte without its continuation.
+        for (bad in listOf(0x80, 0xc3)) {
+            val fields = requireNotNull(AttestationFields.decode(record.copyOf().also { it[it.size - 1] = bad.toByte() }))
+            assertNull(fields.model)
+            assertEquals("Google", fields.manufacturer)
+        }
     }
 
     @Test
@@ -43,7 +63,11 @@ class AttestationFieldsTest {
         assertNull(AttestationFields.decode(ByteArray(0)))
         assertNull(AttestationFields.decode(record.copyOf(record.size - 1)))
         assertNull(AttestationFields.decode(record + 0))
-        assertNull(AttestationFields.decode(record.copyOf().also { it[0] = 2 }))
+        // Format 1, from before the attested IDs, and any other.
+        assertNull(AttestationFields.decode(record.copyOf().also { it[0] = 1 }))
+        assertNull(AttestationFields.decode(record.copyOf().also { it[0] = 3 }))
+        // An ID's length past the end.
+        assertNull(AttestationFields.decode(record.copyOf().also { it[it.size - 12] = 0x0c }))
         // A length beyond the record, a negative one other than -1, and a challenge that is absent.
         assertNull(AttestationFields.decode(record.copyOf().also { it[65 + 3] = 0x7f }))
         assertNull(AttestationFields.decode(record.copyOf().also { it[65] = 0xfe.toByte() }))
