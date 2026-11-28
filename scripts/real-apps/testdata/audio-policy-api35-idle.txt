@@ -1,0 +1,2 @@
+# dumpsys media.audio_policy, excerpt: emulator, API 35, idle, 2026-11-28
+ Phone state: AUDIO_MODE_NORMAL

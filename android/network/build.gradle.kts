@@ -167,6 +167,12 @@ abstract class CargoNdkTask : DefaultTask() {
             mapOf(
                 "ANDROID_NDK_HOME" to ndkPath.get(),
                 "CARGO_ENCODED_RUSTFLAGS" to rustFlags.get().joinToString("\u001f"),
+            ) +
+            // The lab's build in a target directory of its own: cargo-ndk builds every ABI before it copies the
+            // uplifted libraries from the target directory, so a release build beside it in the shared one could
+            // otherwise swap a lab library into a release APK, or the other way round (review-T-engine M1).
+            if (features.get().isEmpty()) emptyMap() else mapOf(
+                "CARGO_TARGET_DIR" to workspaceDir.get().asFile.resolve("target/lab-trace").absolutePath,
             )
         execOperations.exec {
             workingDir = workspaceDir.get().asFile
@@ -176,6 +182,12 @@ abstract class CargoNdkTask : DefaultTask() {
         abis.get().forEach { abi ->
             val kept = out.resolve("$abi/${library.get()}")
             if (!kept.isFile) throw GradleException("cargo-ndk left no ${library.get()} for $abi in $out")
+            // The library copied must be the one these features build: the lab's export in a lab build, never in
+            // another (review-T-engine M1).
+            val lab = String(kept.readBytes(), Charsets.ISO_8859_1).contains("nativeLabTrace")
+            if (lab != "lab-trace" in features.get()) {
+                throw GradleException("$kept ${if (lab) "carries" else "lacks"} the lab's trace, against this build's features")
+            }
             kept.parentFile.listFiles().orEmpty().filter { it != kept }.forEach { other ->
                 if (!other.delete()) throw GradleException("could not remove $other from the native libraries")
             }
@@ -281,8 +293,12 @@ androidComponents {
             workspaceDir.set(rustWorkspace)
             crate.set("datapavan-network-jni")
             features.set(if (labTrace && variant.buildType == "debug") listOf("lab-trace") else emptyList())
+            val rustRelease = providers.gradleProperty("datapavan.rustRelease").orNull == "true"
             if (labTrace && variant.buildType != "debug") {
                 refusal.set("-Pdatapavan.labTrace=true is for debug builds only: the lab's trace never ships in ${variant.name}")
+            } else if (labTrace && !rustRelease) {
+                // The lab measures the engine as it ships (audit-T-plan 1.2), never the dev profile (review-T-engine m1).
+                refusal.set("-Pdatapavan.labTrace=true needs -Pdatapavan.rustRelease=true: the lab measures the shipped engine")
             }
             library.set("libdatapavan_network.so")
             abis.set(shippedAbis)
@@ -290,7 +306,7 @@ androidComponents {
             // -Pdatapavan.rustRelease=true: optimised Rust in a debug build too, so that the CPU check
             // (scripts/network-lab/measure.sh) measures the engine as it ships, with the debug build's
             // test entry.
-            release.set(variant.buildType == "release" || providers.gradleProperty("datapavan.rustRelease").orNull == "true")
+            release.set(variant.buildType == "release" || rustRelease)
             cargo.set(cargoExecutable)
             cargoNdkVersion.set(cargoNdkVersionProvider)
             ndkPath.set(androidComponents.sdkComponents.ndkDirectory.map { it.asFile.absolutePath })

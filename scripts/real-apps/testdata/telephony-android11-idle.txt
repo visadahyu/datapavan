@@ -1,0 +1,3 @@
+# dumpsys telephony.registry, excerpt: Galaxy A40, two SIM slots, idle, 2026-11-28
+    mCallState=0
+    mCallState=0
