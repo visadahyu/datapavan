@@ -22,14 +22,25 @@ def rows(path):
         return [line.rstrip("\n").split("\t") for line in f if line.strip() and not line.startswith("#")]
 
 
+def prevalence(text):
+    """Each tracker's id and the number of apps εxodus found it in, from the text of the saved tracker list; also read
+    by scripts/real-apps/cover.py, so that both take the top 50 the same way."""
+    found = re.findall(r'href="/en/trackers/(\d+)/">\s*(.*?)&nbsp;.*?found in (\d+) applications', text, re.S)
+    return {i: int(n) for i, _, n in found}
+
+
+def ranked(apps):
+    """The tracker ids by app count, most first; ties keep the list's own order."""
+    return sorted(apps, key=lambda i: -apps[i])
+
+
 def main(page):
     trackers = {}
     for f in rows(os.path.join(HERE, "..", "exodus", "trackers.tsv")):
         alts = [a.replace("\\.", ".") for a in f[4].split("|")] if len(f) > 4 and f[4] else []
         trackers[f[0]] = (f[1], alts)
     with open(page, encoding="utf-8") as f:
-        found = re.findall(r'href="/en/trackers/(\d+)/">\s*(.*?)&nbsp;.*?found in (\d+) applications', f.read(), re.S)
-    apps = {i: int(n) for i, _, n in found}
+        apps = prevalence(f.read())
 
     def join(prefix):
         return {i for i, (_, alts) in trackers.items() if any(a.startswith(prefix) or prefix.startswith(a) for a in alts)}
@@ -47,12 +58,12 @@ def main(page):
     def score(i):
         return 1.0 if i in hosted and i not in waiting else 0.5 if i in hosted else 0.0
 
-    ranked = sorted(apps, key=lambda i: -apps[i])
-    top = ranked[:50]
+    order = ranked(apps)
+    top = order[:50]
     full = sum(1 for i in top if score(i) == 1.0)
     part = sum(1 for i in top if score(i) == 0.5)
     print(f"top 50 by apps: {full} covered, {part} partly, {50 - full - part} waiting")
-    for label, ids in (("top 50", top), ("all trackers", ranked)):
+    for label, ids in (("top 50", top), ("all trackers", order)):
         total = sum(apps[i] for i in ids)
         print(f"weighted by apps, {label}: {100 * sum(apps[i] * score(i) for i in ids) / total:.1f}%")
     print(f"host rows joined to no εxodus tracker: {len(unjoined)} ({', '.join(unjoined)})")

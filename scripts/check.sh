@@ -81,6 +81,9 @@ data_gates() {
     # The speed budget's verdict for direct apps' names (ADR 0039), on made-up numbers: the measure itself needs the
     # public operators and runs before each release (docs/RELEASE.md).
     python3 -I "$ROOT/scripts/dns-latency.py" --self-test || failed=1
+    # The A40 real-apps lab's tools (scripts/real-apps): PREREG-2b's features on synthetic traces, the lane-2 gate, the
+    # call check on synthetic dumps, the pool, the cover, the crossing, the split and the aggregate; no device.
+    python3 -I -B -m unittest discover -s "$ROOT/scripts/real-apps" -p 'test_*.py' || failed=1
     # The emulator checks find the ports of this computer their test servers take free before they start.
     "$ROOT/scripts/host-ports.sh" --self-test || failed=1
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,

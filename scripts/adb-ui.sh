@@ -616,6 +616,64 @@ wait_for_tracker_scan() {
     return 1
 }
 
+# The call check of the real-apps lab (scripts/real-apps, audit C1 of its tooling plan): true only when the phone is
+# known to be out of any call. It fails closed: Android's telephony registry ($1, the text of `dumpsys
+# telephony.registry`) must hold at least one mCallState= line and every one must be 0 (idle; 1 rings, 2 is off the
+# hook), and the audio service ($2, the text of `dumpsys audio`) must print its mode and every mode it prints must be
+# NORMAL. No line, a value that does not parse, or any other mode (RINGTONE, IN_CALL, IN_COMMUNICATION, ...) fails, so
+# that a dump Android words differently stops input rather than letting it through. The audio service prints
+# "- mode (internal) = NORMAL" and "- mode (external) = ..." on Android 11, "- actual mode = ..." and "- requested
+# mode = ..." from Android 12; an older "mMode=MODE_NORMAL" line is read too.
+call_idle_reading() {
+    local states modes value
+    states=$(grep -oE 'mCallState=[^[:space:],]*' <<<"$1" | cut -d= -f2) || states=""
+    [ -n "$states" ] || return 1
+    while IFS= read -r value; do
+        [ "$value" = 0 ] || return 1
+    done <<<"$states"
+    modes=$(sed -nE \
+        -e 's/^[[:space:]]*-[[:space:]]*(actual mode|requested mode|mode \((internal|external)\))[[:space:]]*=[[:space:]]*([A-Za-z_]*).*$/\3/p' \
+        -e 's/^[[:space:]]*mMode=([A-Za-z_]*).*$/\1/p' <<<"$2") || modes=""
+    [ -n "$modes" ] || return 1
+    while IFS= read -r value; do
+        case $value in
+            NORMAL | MODE_NORMAL) ;;
+            *) return 1 ;;
+        esac
+    done <<<"$modes"
+}
+
+# True when the phone is out of any call (call_idle_reading), read afresh; the lab calls it within one second before
+# every input it sends: each key event, am start, pm clear and tap (audit C1). The audio service is read first and the
+# telephony registry last, nearest the input, and only their lines that matter cross the cable. Says why on stderr when
+# it fails; a reading that takes more than a second fails too, since it would no longer be a reading of the moment.
+call_idle() {
+    local began=${EPOCHREALTIME//[.,]/} audio telephony took
+    audio=$(adb shell "dumpsys audio | grep -E 'mode|mMode'" </dev/null 2>/dev/null | tr -d '\r') || audio=""
+    telephony=$(adb shell "dumpsys telephony.registry | grep mCallState" </dev/null 2>/dev/null | tr -d '\r') || telephony=""
+    if ! call_idle_reading "$telephony" "$audio"; then
+        echo "call_idle: the phone is in a call, or its call state could not be read: no input is sent" >&2
+        return 1
+    fi
+    took=$(((${EPOCHREALTIME//[.,]/} - began) / 1000))
+    if [ "$took" -gt 1000 ]; then
+        echo "call_idle: reading the call state took $took ms, more than a second: no input is sent" >&2
+        return 1
+    fi
+}
+
+# Taps the element whose text is exactly $1 on the current screen, without scrolling, as tap_now does, with the call
+# check (call_idle) between reading where it is and the tap.
+tap_now_idle() {
+    dump_screen || return 1
+    local bounds
+    bounds=$(text_bounds "$1")
+    [ -n "$bounds" ] || return 1
+    call_idle || return 1
+    set -- $bounds
+    adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
 # Google Play on a test device or emulator on which someone has signed in by hand
 # (data/app-signers/from-play.sh, compare-exodus.sh).
 
@@ -637,21 +695,24 @@ tap_now() {
 # Opens the Play listing of $1, taps Install and waits up to seven minutes for the app. Fails when
 # the listing offers no Install button: the app is not listed, not in the account's country, or not
 # for this device. Offers Play shows on the way, such as payment set-up, are declined; the app is
-# never opened.
+# never opened. Every input it sends (the listing's start, each tap, the Back key) comes within a second after the call
+# check (call_idle), and none is sent while the phone is in a call or its call state cannot be read (the real-apps lab,
+# audit C1): the listing is then not opened, or the taps wait.
 install_from_play() {
+    call_idle || return 1
     adb shell am start -a android.intent.action.VIEW -d "market://details?id=$1" com.android.vending >/dev/null
     local tapped=no
     for _ in $(seq 1 10); do
         sleep 2
-        tap_now Install && { tapped=yes; break; }
+        tap_now_idle Install && { tapped=yes; break; }
     done
     if [ $tapped = no ]; then
-        adb shell input keyevent KEYCODE_BACK
+        call_idle && adb shell input keyevent KEYCODE_BACK
         return 1
     fi
     for _ in $(seq 1 200); do
         installed "$1" && return 0
-        tap_now Skip || tap_now "Not now" || true
+        tap_now_idle Skip || tap_now_idle "Not now" || true
         sleep 2
     done
     return 1
