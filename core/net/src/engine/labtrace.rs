@@ -14,24 +14,32 @@
 //! **Times.** A count is stamped where it is counted: TCP's bytes up once written upstream, UDP's datagrams as they
 //! are counted, a tunnel's packets in `Later::run`. TCP's bytes down are stamped at their read from upstream, before
 //! the write to the app, which a slow app can make wait ([`stamp`], [`At`]); so the events are in the order counted,
-//! and a TCP down event can follow a later one of another flow: readers sort by time. Bytes the blocking gate held, up
-//! to `blocks::HOLD`, are stamped at their release and carry the held bit ([`Held`]).
+//! and a TCP down event can follow a later one of another flow, or land in the drain after the one its time falls in:
+//! readers join a session's files, then sort by time. Bytes the blocking gate held, up to `blocks::HOLD`, are stamped
+//! at their release and carry the held bit ([`Held`]); a TCP hello read whole is released with the read that
+//! completed it, which shares its event and bit, while UDP marks only the datagrams it held. No other wait has the
+//! bit: a UDP datagram that waits while its flow opens, or while Android is asked again whose its socket is, and a
+//! tunnelled flow's packets that wait the same way, are stamped at their send, after the wait.
 //!
 //! **Merging and bounds.** A count merges into the newest event only, when it is of the same flow, direction and
 //! held bit and comes less than [`MERGE_US`] after that event's first count: an event's end is then within a
 //! millisecond of its time, and a stream of counts never chains into one long event. The buffer holds at most its
 //! capacity of events, 24 bytes each (6 MiB at [`DEFAULT_CAPACITY`]), allocated when the trace starts; once it is
-//! full, new events are dropped and counted, and nothing waits. A drain swaps the buffer under the lock and encodes
-//! outside it.
+//! full, new events are dropped and counted, and nothing waits. What is counted is the counts dropped, not events:
+//! counts that would have merged into one event are a drop each, so the count bounds the events lost from above. A
+//! drain swaps the buffer under the lock and encodes outside it.
 //!
 //! **Epochs.** Flow ids start again when an engine starts afresh, though not when one hands over to the next: each
-//! fresh start while the trace runs moves the epoch on and writes its marker, an event of flow [`MARKER`].
+//! fresh start while the trace runs moves the epoch on and writes its marker, an event of flow [`MARKER`]. A marker
+//! that finds the buffer full is dropped and counted, the epoch moved on all the same; a drain's header has no epoch,
+//! so a reader whose markers fall short takes it from the status ([`Status::epoch`]).
 //!
 //! A drain's file is the lab's format (`scripts/real-apps/FORMAT.md`, section 1): a header of [`HEADER`] bytes, then
 //! records of [`RECORD`] bytes, little-endian.
 
 use super::{Clock, SystemClock};
 use std::cell::Cell;
+use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -265,7 +273,8 @@ impl Trace {
         }
         let state = &mut *state;
         if !state.sealed
-            && us.abs_diff(state.newest_us) < MERGE_US
+            && us >= state.newest_us
+            && us - state.newest_us < MERGE_US
             && let Some(newest) = state.events.last_mut()
             && newest.flow == flow
             && newest.uid == uid
@@ -385,12 +394,15 @@ pub(super) fn stamp(clock: &dyn Clock) -> Option<Duration> {
 
 /// While it lives, the counts made on this thread are stamped with the time it was given, where it was given one. It
 /// is made just before a count and dropped after it, with no wait between: the engine's other tasks run on its
-/// thread only at a wait, so no count of theirs comes between.
+/// thread only at a wait, so no count of theirs comes between. It is not `Send`, so that a wait under it does not
+/// compile: the relay is spawned with `tokio::spawn`, which takes only a `Send` future.
 #[must_use]
 pub(super) struct At {
     /// Whether it set a stamp, and the stamp it put back when dropped.
     set: bool,
     before: Option<Duration>,
+    /// Not `Send`.
+    thread: PhantomData<*const ()>,
 }
 
 impl At {
@@ -400,10 +412,12 @@ impl At {
             Some(at) => Self {
                 set: true,
                 before: AT.replace(Some(at)),
+                thread: PhantomData,
             },
             None => Self {
                 set: false,
                 before: None,
+                thread: PhantomData,
             },
         }
     }
@@ -418,9 +432,9 @@ impl Drop for At {
 }
 
 /// While it lives, the counts made on this thread are of bytes the blocking gate held and released, as [`At`] is
-/// made and dropped around a count.
+/// made and dropped around a count; nor is it `Send`.
 #[must_use]
-pub(super) struct Held(Option<bool>);
+pub(super) struct Held(Option<bool>, PhantomData<*const ()>);
 
 impl Held {
     /// The counts until dropped are of held bytes.
@@ -430,7 +444,7 @@ impl Held {
 
     /// The counts until dropped are of held bytes where `held`; nothing changes otherwise.
     pub(super) fn when(held: bool) -> Self {
-        Self(held.then(|| HELD_NOW.replace(true)))
+        Self(held.then(|| HELD_NOW.replace(true)), PhantomData)
     }
 }
 
@@ -471,7 +485,17 @@ pub fn drain() -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::Shared;
+    use super::super::activity::tests::UID;
+    use super::super::logbook::FlowBytes;
     use super::*;
+    use std::io;
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    /// The tests that run the process's trace ([`TRACE`]), one at a time: each starts it and stops it.
+    static PROCESS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     /// The trace's start in the tests: an hour after the phone started.
     const BOOT: Duration = Duration::from_secs(3_600);
@@ -550,6 +574,13 @@ mod tests {
         let _ = trace.drain();
         trace.add(START_US + 20_100, 7, 10_001, 0, 1);
         assert_eq!(records(&trace.drain()), vec![(20, 7, 10_001, 1)]);
+        // A count stamped before the event's first count is not after it: no merge.
+        trace.add(START_US + 30_500, 7, 10_001, DOWN, 1);
+        trace.add(START_US + 30_400, 7, 10_001, DOWN, 1);
+        assert_eq!(
+            records(&trace.drain()),
+            vec![(30, 7, 10_001, DOWN | 1), (30, 7, 10_001, DOWN | 1)]
+        );
     }
 
     /// The bytes saturate at 30 bits, alone and merged.
@@ -700,6 +731,7 @@ mod tests {
     #[test]
     fn the_hook_in_flow_bytes_counts_the_apps_bytes() {
         const FLOW: u64 = 0xDA7A_0000_0000_0001;
+        let _process = PROCESS.blocking_lock();
         let shared = super::super::tests::shared();
         let bytes = super::super::activity::tests::open(&shared, FLOW);
         let uid = super::super::activity::tests::UID;
@@ -754,6 +786,193 @@ mod tests {
             "the stamp is the read's: {ours:?}"
         );
         assert_eq!(&file[6..8], &[0, 0], "stopped");
+    }
+
+    /// The guards cannot be held across a wait in a spawned task (review m2): neither is `Send`. Checked as it
+    /// compiles: were either `Send`, both impls would apply, and the trait's parameter could not be inferred.
+    #[test]
+    fn the_guards_are_not_send() {
+        trait AmbiguousIfSend<A> {
+            fn some_item() {}
+        }
+        impl<T: ?Sized> AmbiguousIfSend<()> for T {}
+        impl<T: ?Sized + Send> AmbiguousIfSend<u8> for T {}
+        let _ = <At as AmbiguousIfSend<_>>::some_item;
+        let _ = <Held as AmbiguousIfSend<_>>::some_item;
+    }
+
+    /// A TCP connection the relay carries for the tests of its hooks: the app's end, the server's, the flow's bytes,
+    /// and the relay's task.
+    struct Relayed {
+        app: TcpStream,
+        server: TcpStream,
+        bytes: Arc<FlowBytes>,
+        _task: tokio::task::JoinHandle<Option<usize>>,
+    }
+
+    /// A connection of the flow `id` of the app [`UID`], relayed as `tcp::accept` relays it, between two pairs of
+    /// loopback sockets.
+    async fn relayed(shared: &Arc<Shared>, id: u64) -> io::Result<Relayed> {
+        let pair = || async {
+            let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+            let near = TcpStream::connect(listener.local_addr()?).await?;
+            let (far, _) = listener.accept().await?;
+            io::Result::Ok((near, far))
+        };
+        let (app, app_end) = pair().await?;
+        let (upstream, server) = pair().await?;
+        let destination = server.local_addr()?;
+        let bytes = super::super::activity::tests::open(shared, id);
+        let upstream = super::super::tcp::Upstream {
+            stream: upstream,
+            opened: super::super::Opened {
+                id,
+                port: destination.port(),
+                destination,
+                sniffs: false,
+                dns: super::super::DnsUse::None,
+                uid: Some(UID),
+                dns_held_until: Duration::ZERO,
+            },
+            bytes: Some(Arc::clone(&bytes)),
+        };
+        let task = super::super::tcp::spawn_relay(app_end, upstream, shared);
+        Ok(Relayed {
+            app,
+            server,
+            bytes,
+            _task: task,
+        })
+    }
+
+    /// Reads `n` bytes, within five seconds.
+    async fn read_n(stream: &mut TcpStream, n: usize) -> io::Result<Vec<u8>> {
+        let mut got = vec![0; n];
+        tokio::time::timeout(Duration::from_secs(5), stream.read_exact(&mut got)).await??;
+        Ok(got)
+    }
+
+    /// The events of `flow` in a drain, as (uid, bits).
+    fn of_flow(file: &[u8], flow: u64) -> Vec<(u32, u32)> {
+        records(file)
+            .into_iter()
+            .filter(|r| r.1 == flow)
+            .map(|r| (r.2, r.3))
+            .collect()
+    }
+
+    /// The TCP relay's bytes that the blocking gate held carry the held bit at each of the gate's releases (review
+    /// m8): a hello read whole, whose event holds the read that completed it too; a hold that ran out
+    /// (`blocks::HOLD`); and an app that closed its side while held. Bytes after a release do not.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_tcp_relays_held_bytes_carry_the_held_bit() -> io::Result<()> {
+        const FLOW: u64 = 0xDA7A_0000_0000_0010;
+        let _process = PROCESS.lock().await;
+        let shared = Arc::new(super::super::tests::shared());
+        shared.set_blocking(super::super::BlockSetting {
+            on: true,
+            table: Some(Arc::new(crate::blocking::tests::table(&[(
+                "tracker.example",
+                "block",
+            )]))),
+            covered: vec![UID],
+            ..super::super::BlockSetting::default()
+        });
+        let hello = crate::tls::tests::hello("allowed.example", 16 * 1024);
+        let (first, second) = hello.split_at(hello.len() / 2);
+        assert!(start(MAX_CAPACITY).on);
+        // Held until the hello is whole, then released with the read that completed it.
+        let mut whole = relayed(&shared, FLOW).await?;
+        whole.app.write_all(first).await?;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        whole.app.write_all(second).await?;
+        assert_eq!(read_n(&mut whole.server, hello.len()).await?, hello);
+        whole.app.write_all(b"after").await?;
+        assert_eq!(read_n(&mut whole.server, 5).await?, b"after");
+        // Held until the hold ran out.
+        let mut ran_out = relayed(&shared, FLOW + 1).await?;
+        ran_out.app.write_all(first).await?;
+        assert_eq!(read_n(&mut ran_out.server, first.len()).await?, first);
+        // Held when the app closed its side.
+        let mut closed = relayed(&shared, FLOW + 2).await?;
+        closed.app.write_all(first).await?;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        closed.app.shutdown().await?;
+        assert_eq!(read_n(&mut closed.server, first.len()).await?, first);
+        stop();
+        let file = drain();
+        assert_eq!(dropped(&file), 0);
+        let length = |b: &[u8]| u32::try_from(b.len()).unwrap_or(u32::MAX);
+        assert_eq!(
+            of_flow(&file, FLOW),
+            vec![(UID, HELD | length(&hello)), (UID, 5)]
+        );
+        assert_eq!(of_flow(&file, FLOW + 1), vec![(UID, HELD | length(first))]);
+        assert_eq!(of_flow(&file, FLOW + 2), vec![(UID, HELD | length(first))]);
+        Ok(())
+    }
+
+    /// A TCP read from upstream is stamped at its read, and counted once the app has the bytes (review m8): with
+    /// the app's window full and the app paused, the read the relay made before the pause is counted after it,
+    /// with a time before it. Without the stamp, the events before the pause would add up to what was counted
+    /// before it, no more.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_tcp_read_keeps_its_time_while_the_app_is_slow() -> io::Result<()> {
+        const FLOW: u64 = 0xDA7A_0000_0000_0020;
+        const TOTAL: usize = 32 << 20;
+        let _process = PROCESS.lock().await;
+        let shared = Arc::new(super::super::tests::shared());
+        assert!(start(MAX_CAPACITY).on);
+        let Relayed {
+            mut app,
+            mut server,
+            bytes,
+            ..
+        } = relayed(&shared, FLOW).await?;
+        // A small window: the relay's writes to the app wait after a few megabytes at most.
+        nix::sys::socket::setsockopt(&app, nix::sys::socket::sockopt::RcvBuf, &65_536)?;
+        let _sending = tokio::spawn(async move {
+            let chunk = vec![0x5a_u8; 1 << 20];
+            for _ in 0..TOTAL >> 20 {
+                if server.write_all(&chunk).await.is_err() {
+                    break;
+                }
+            }
+            server
+        });
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let paused = SystemClock.since_boot();
+        let before = bytes.now()[1];
+        let mut buffer = vec![0; 1 << 16];
+        let mut read = 0;
+        while read < TOTAL {
+            let n = tokio::time::timeout(Duration::from_secs(10), app.read(&mut buffer)).await??;
+            assert!(n > 0, "the relay closed after {read} bytes");
+            read += n;
+        }
+        stop();
+        let file = drain();
+        assert_eq!(dropped(&file), 0);
+        let paused_ms = since(TRACE.lock().boot_us, micros(paused));
+        let down: Vec<_> = records(&file)
+            .into_iter()
+            .filter(|r| r.1 == FLOW && r.3 & DOWN != 0)
+            .map(|r| (r.0, u64::from(r.3 & BYTES)))
+            .collect();
+        let total = u64::try_from(TOTAL).unwrap_or(u64::MAX);
+        assert_eq!(
+            down.iter().map(|d| d.1).sum::<u64>(),
+            total,
+            "counted whole"
+        );
+        assert_eq!(bytes.now()[1], total);
+        assert!(before < total, "the app's window held the relay");
+        let stamped_before: u64 = down.iter().filter(|d| d.0 < paused_ms).map(|d| d.1).sum();
+        assert!(
+            stamped_before > before,
+            "{stamped_before} bytes stamped before the pause, {before} counted before it"
+        );
+        Ok(())
     }
 
     /// The table a debug build's `blocking-force` makes of the fixture, which the network part's Kotlin test checks it

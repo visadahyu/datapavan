@@ -1158,6 +1158,18 @@ pub(super) async fn drain(stream: &TcpStream) {
     }
 }
 
+/// The relay of the app's end `app` and `upstream`, spawned as `accept` spawns it: for the lab trace's tests of its
+/// hooks in [`relay`] (`labtrace::tests`).
+#[cfg(all(test, feature = "lab-trace"))]
+pub(super) fn spawn_relay(
+    app: TcpStream,
+    upstream: Upstream,
+    shared: &Arc<Shared>,
+) -> tokio::task::JoinHandle<Option<usize>> {
+    let shared = Arc::clone(shared);
+    tokio::spawn(async move { relay(app, upstream, &shared).await })
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::clock::ManualClock;
