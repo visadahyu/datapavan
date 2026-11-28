@@ -60,5 +60,11 @@ class DeviceArgumentsTest {
         }
         // At least the English of each, wherever it waits.
         assertEquals(true, found >= bodies.size)
+        // The identity button's spoken name takes the card's title alone (the review's n8).
+        val named = files.mapNotNull { file ->
+            Regex("<string name=\"identity_open_named\">(.*?)</string>").find(file.readText())?.groupValues?.get(1)
+        }
+        assertEquals(true, named.isNotEmpty())
+        for (text in named) assertEquals(text, listOf("1"), Regex("%([0-9]+)\\\$s").findAll(text).map { it.groupValues[1] }.toList())
     }
 }

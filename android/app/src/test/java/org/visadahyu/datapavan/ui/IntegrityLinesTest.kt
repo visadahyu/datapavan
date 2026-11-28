@@ -209,6 +209,10 @@ class IntegrityLinesTest {
             ),
             FindingKind.entries.filter(::opensIdentity).toSet(),
         )
+        // Each of those buttons is named in TalkBack with its card's title (the review's n8); no other card's.
+        for (kind in FindingKind.entries) {
+            assertEquals(kind.name, if (opensIdentity(kind)) R.string.identity_open_named else null, spokenAction(kind))
+        }
         // Android's own Developer options screen, under its label read from the phone, as for USB debugging.
         assertEquals("developer_options", (deviceAction(FindingKind.DEVELOPER_OPTIONS) as? DeviceAction.Labelled)?.key)
         assertEquals(6, IDENTITY_SECTIONS.size + 1)

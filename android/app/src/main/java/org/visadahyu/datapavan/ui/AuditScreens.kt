@@ -51,12 +51,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -115,6 +117,7 @@ import org.visadahyu.datapavan.audit.shownValue
 import org.visadahyu.datapavan.datapack.DataPackRules
 import org.visadahyu.datapavan.core.NativePacks
 import org.visadahyu.datapavan.datapack.DataPackStore
+import org.visadahyu.datapavan.text.inAppLanguage
 import java.text.DateFormat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -764,10 +767,17 @@ internal fun appSettings(packageName: String) =
 
 /**
  * A finding card: its title, its body with [arguments] (the phone's own values, [deviceArguments]) or [company], and its
- * action, if any.
+ * action, if any. Where other cards' buttons share the action's words, [spokenAction] (a string whose %1$s is the
+ * card's title) is what TalkBack says of the button, its visible words first (WCAG 2.4.4 and 2.5.3; [spokenAction]).
  */
 @Composable
-internal fun FindingCard(kind: FindingKind, company: String?, action: Pair<String, () -> Unit>?, arguments: List<String> = emptyList()) {
+internal fun FindingCard(
+    kind: FindingKind,
+    company: String?,
+    action: Pair<String, () -> Unit>?,
+    arguments: List<String> = emptyList(),
+    @StringRes spokenAction: Int? = null,
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -779,7 +789,14 @@ internal fun FindingCard(kind: FindingKind, company: String?, action: Pair<Strin
             val values = arguments.map(::isolateLtr).ifEmpty { listOf(company.orEmpty()) }
             val note = bodyNote(kind)?.let { " " + stringResource(it) }.orEmpty()
             Text(stringResource(body(kind), *values.toTypedArray()) + note, style = MaterialTheme.typography.bodyMedium)
-            action?.let { (label, onClick) -> TextButton(onClick = onClick) { Text(label) } }
+            action?.let { (label, onClick) ->
+                val spoken = spokenAction?.let { stringResource(it, stringResource(title(kind))) }
+                val language = stringResource(R.string.text_language)
+                TextButton(
+                    onClick = onClick,
+                    modifier = if (spoken == null) Modifier else Modifier.semantics { text = inAppLanguage(spoken, language) },
+                ) { Text(label, modifier = if (spoken == null) Modifier else Modifier.clearAndSetSemantics {}) }
+            }
         }
     }
 }
@@ -874,6 +891,13 @@ internal fun bodyNote(kind: FindingKind): Int? = when (kind) {
  * ([deviceAction]): the unlocked bootloader, the boot not verified and the three contradictions (the identity unit).
  */
 internal fun opensIdentity(kind: FindingKind): Boolean = kind in IDENTITY_KINDS
+
+/**
+ * What TalkBack says of a phone finding's button, with the card's title, where up to five buttons on the phone's page
+ * say "About the phone's identity" (the identity unit's review, n8); null where the button's words are its own.
+ */
+@StringRes
+internal fun spokenAction(kind: FindingKind): Int? = if (opensIdentity(kind)) R.string.identity_open_named else null
 
 private val IDENTITY_KINDS = setOf(
     FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED, FindingKind.MODEL_NOT_AS_ATTESTED,

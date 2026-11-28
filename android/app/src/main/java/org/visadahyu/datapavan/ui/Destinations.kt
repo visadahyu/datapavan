@@ -237,7 +237,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
     items(audit.deviceFindings) { kind ->
         val context = LocalContext.current
         FindingCard(
-            kind, company = null, arguments = deviceArguments(kind, audit.device),
+            kind, company = null, arguments = deviceArguments(kind, audit.device), spokenAction = spokenAction(kind),
             action = if (opensIdentity(kind)) {
                 stringResource(R.string.identity_open) to onIdentity
             } else {

@@ -52,6 +52,9 @@
     <!-- The button under the hardware check's lines, and on the cards of the unlocked bootloader, the boot not
          verified and the three contradictions. -->
     <string name="identity_open">About the phone\'s identity</string>
+    <!-- What TalkBack says of that button on a card, so that the buttons of up to five cards are told apart: its
+         visible words first, then %1$s, the card's title. -->
+    <string name="identity_open_named">About the phone\'s identity: %1$s</string>
     <!-- The page: static text, no country named, nothing chosen from the SIM, the location or the language. -->
     <string name="identity_title">The phone\'s identity</string>
     <string name="identity_imei_title">The IMEI</string>

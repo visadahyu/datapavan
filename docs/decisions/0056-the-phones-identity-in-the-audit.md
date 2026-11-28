@@ -67,7 +67,8 @@
 4. **Item 3, the boot's words.** The unlocked bootloader's and the boot not verified's cards stay high and keep
    their translated bodies; one string appended after both says: "Rooting or installing another system leaves a
    phone this way. So do some repair services, including those that change a phone's IMEI." Both cards, and the
-   three below, open "The phone's identity".
+   three below, open "The phone's identity", each button named in TalkBack with its card's title, so that up to
+   five buttons of the same words are told apart.
 5. **Item 5, three contradictions, at medium, behind one gate.** Each is told only where Google's root confirms a
    hardware answer that states an unlocked bootloader, or a boot not verified or failed (`Rules.bootOpen`), and is
    silent elsewhere:
