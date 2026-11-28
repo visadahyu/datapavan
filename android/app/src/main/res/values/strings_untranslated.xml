@@ -37,6 +37,35 @@
     <string name="finding_system_not_from_vendor_build_title">The system comes from another build than the vendor part</string>
     <string name="finding_system_not_from_vendor_build_body">The system part of this phone comes from build %1$s. The vendor part, which holds the maker\'s drivers, comes from build %2$s. Installing another system replaces the system part and leaves the vendor part, as some repair services and custom systems do. Some makers also update the two parts apart.</string>
 
+    <!-- The phone's page, under the hardware check's lines, only where Google's root confirms a hardware answer. %1$s is
+         the maker and the model as the hardware names them, for example "Sony SO-52B". -->
+    <string name="device_model_confirmed">The secure hardware confirms this phone\'s maker and model: %1$s.</string>
+    <!-- Where the hardware confirms a locked, verified boot and the system names the maker or model otherwise: shown,
+         not judged. %1$s as above, the system's. -->
+    <string name="device_model_system_names">The system names them: %1$s.</string>
+    <string name="device_model_not_confirmed">The secure hardware could not confirm the maker and model. Many phones do not offer this.</string>
+    <string name="device_model_unavailable">Confirming the maker and model in hardware needs Android 12 or later.</string>
+    <!-- Where the hardware confirms a locked, verified boot and the system states another patch: shown, not judged.
+         %1$s is a year and month (2026-10). -->
+    <string name="device_patch_system_states">The system states security patch %1$s.</string>
+
+    <!-- The button under the hardware check's lines, and on the cards of the unlocked bootloader, the boot not
+         verified and the three contradictions. -->
+    <string name="identity_open">About the phone\'s identity</string>
+    <!-- The page: static text, no country named, nothing chosen from the SIM, the location or the language. -->
+    <string name="identity_title">The phone\'s identity</string>
+    <string name="identity_imei_title">The IMEI</string>
+    <string name="identity_imei_body">Each phone that uses a mobile network has an IMEI, a number of 15 digits for each of its mobile radios. The network sees it each time the phone connects. Some countries keep a list of the IMEIs allowed on their networks. Dial *#06# to see it.</string>
+    <string name="identity_sees_title">What Datapavan can see</string>
+    <string name="identity_sees_body">Datapavan does not read the IMEI. Android keeps it from apps like this one. Datapavan asks the phone\'s secure hardware whether the bootloader is locked and the system verified. From Android 12, on phones that offer it, it also asks the hardware to confirm the maker and model it was set up with at the factory. Where the hardware says the bootloader is unlocked or the system not verified, Datapavan compares the maker and model, the security patch and the system part\'s build with what the system states.</string>
+    <string name="identity_limits_title">What Datapavan cannot see</string>
+    <string name="identity_limits_body">The IMEI lives in the phone\'s mobile radio, outside the checks that Android runs at start. It can be written again with no trace that an app can read, and the phone can still pass every check here. So Datapavan cannot tell whether this phone\'s IMEI is the one it had at the factory.</string>
+    <string name="identity_check_title">What you can check</string>
+    <string name="identity_check_body">Compare the IMEI that *#06# shows with the one on the box and on the invoice. Ask the seller. Check the phone\'s registration where you live. The maker\'s authorised service can say whether the main board was replaced.</string>
+    <string name="identity_restore_title">Bringing back the maker\'s system</string>
+    <string name="identity_restore_body">Use the maker\'s own software for this exact model, or its authorised service. Installing it erases the phone, so back up what matters first. Then run the audit again: the phone\'s page should say that the bootloader is locked and the system verified. Restoring the IMEI it had at the factory is a job for the maker\'s authorised service, which may ask for the box and the invoice.</string>
+    <string name="identity_kept">Datapavan keeps none of this and sends nothing.</string>
+
     <!-- Information. -->
     <string name="finding_developer_options_title">Developer options are on</string>
     <string name="finding_developer_options_body">Developer options hold settings for testing apps, such as USB debugging. Turn them off when you do not need them.</string>

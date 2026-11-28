@@ -102,6 +102,7 @@ internal fun Destinations(
     onTab: (Destination) -> Unit,
     onOpen: (String) -> Unit,
     onReview: () -> Unit,
+    onIdentity: () -> Unit,
     onData: () -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
@@ -139,7 +140,7 @@ internal fun Destinations(
                 // Android lists to an app only the apps of its own profile.
                 item { Note(stringResource(R.string.other_profiles)) }
             }
-            Destination.PHONE -> phone(audit)
+            Destination.PHONE -> phone(audit, onIdentity)
             Destination.NETWORK -> {
                 // Advanced: the network part, which shows where each app connects, above Android's counts.
                 if (BuildConfig.ADVANCED) item { NetworkEntry() }
@@ -231,21 +232,29 @@ private fun Shortcut(@StringRes title: Int, line: String, onClick: () -> Unit) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult) {
+private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult, onIdentity: () -> Unit) {
     if (audit.deviceFindings.isEmpty()) item { Text(stringResource(R.string.device_all_clear), style = MaterialTheme.typography.bodyMedium) }
     items(audit.deviceFindings) { kind ->
         val context = LocalContext.current
         FindingCard(
             kind, company = null, arguments = deviceArguments(kind, audit.device),
-            action = deviceAction(kind)?.let { action ->
-                when (action) {
-                    is DeviceAction.Labelled -> labelAlone(action.key)
-                    is DeviceAction.Worded -> stringResource(action.words)
-                } to { context.startActivity(action.intent) }
+            action = if (opensIdentity(kind)) {
+                stringResource(R.string.identity_open) to onIdentity
+            } else {
+                deviceAction(kind)?.let { action ->
+                    when (action) {
+                        is DeviceAction.Labelled -> labelAlone(action.key)
+                        is DeviceAction.Worded -> stringResource(action.words)
+                    } to { context.startActivity(action.intent) }
+                }
             },
         )
     }
     item { IntegrityLine(audit.device) }
+    // The identity unit's page (ADR 0056), under the hardware check's lines.
+    item {
+        TextButton(onClick = onIdentity, modifier = Modifier.testTag("identity-open")) { Text(stringResource(R.string.identity_open)) }
+    }
 }
 
 /** The app list's search, filters and order (ADR 0027, point 1); [shown] apps follow below it. */

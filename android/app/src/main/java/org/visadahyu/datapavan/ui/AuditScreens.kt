@@ -76,6 +76,7 @@ import org.visadahyu.datapavan.audit.Capability
 import org.visadahyu.datapavan.audit.DeviceCollector
 import org.visadahyu.datapavan.audit.DeviceFacts
 import org.visadahyu.datapavan.audit.FindingKind
+import org.visadahyu.datapavan.audit.Integrity
 import org.visadahyu.datapavan.audit.IntegrityFailure
 import org.visadahyu.datapavan.audit.FloorReason
 import org.visadahyu.datapavan.audit.HealthAnswer
@@ -296,6 +297,7 @@ internal fun DatapavanApp(
     var days by rememberSaveable { mutableIntStateOf(usageDays ?: UsageFacts.PERIODS.first()) }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var reviewing by rememberSaveable { mutableStateOf(false) }
+    var identityOpen by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -340,6 +342,7 @@ internal fun DatapavanApp(
                 settingsPage = SettingsPage.entries.firstOrNull { it.name.equals(argument, ignoreCase = true) }
             }
             "review" -> reviewing = true
+            "identity" -> identityOpen = true
             "journal" -> journaling = true
             "app" -> selected = argument
             "check" -> checking = argument
@@ -347,7 +350,7 @@ internal fun DatapavanApp(
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !reviewing && !planning && !journaling && !settingsOpen && settingsPage == null
+    val topLevel = audit != null && checked == null && entry == null && !reviewing && !identityOpen && !planning && !journaling && !settingsOpen && settingsPage == null
 
     Scaffold(
         // Stable names for the emulator scripts, which cannot read labels in every language.
@@ -396,6 +399,10 @@ internal fun DatapavanApp(
                         },
                     )
                 }
+            }
+            identityOpen -> {
+                BackHandler { identityOpen = false }
+                Pane(stringResource(R.string.identity_title)) { IdentityScreen(insets, onBack = { identityOpen = false }) }
             }
             reviewing -> {
                 BackHandler { reviewing = false }
@@ -459,7 +466,7 @@ internal fun DatapavanApp(
             }
             else -> Destinations(
                 tab, audit, scanProgress, usage, insets,
-                onTab = { tab = it }, onOpen = { selected = it }, onReview = { reviewing = true },
+                onTab = { tab = it }, onOpen = { selected = it }, onReview = { reviewing = true }, onIdentity = { identityOpen = true },
                 onData = { settingsPage = SettingsPage.DATA_SOURCES }, onAbout = { settingsPage = SettingsPage.ABOUT },
                 onSettings = { settingsOpen = true },
                 network = { UsageOverview(usage, days, audit.apps.map { it.first }, onDays = { days = it }, onOpen = { selected = it }) },
@@ -572,6 +579,7 @@ internal fun integrityLines(device: DeviceFacts, today: LocalDate): List<Pair<In
     // the hardware states it, since a forger could show any key.
     integrity.verifiedBootKey?.takeIf { confirmed && integrity.verifiedBoot == 1 }
         ?.let { lines += R.string.device_boot_key to it }
+    if (confirmed) lines += identityLines(device, integrity)
     // Every value above was confirmed against the revocation list as of its date, under them all: a key revoked
     // since then would pass. A list of unknown date cannot be called fresh. The phone's date is set by its
     // system, so a clock set back could make an old list look fresh; a system whose patch level Google's key
@@ -589,6 +597,31 @@ internal fun integrityLines(device: DeviceFacts, today: LocalDate): List<Pair<In
         }
     }
     return lines
+}
+
+/**
+ * The identity unit's lines (ADR 0056), where Google's root confirms a hardware answer: what the secure hardware says
+ * of the maker and model; and, where it confirms a locked, verified boot ([Rules.bootOpen] false), the system's names
+ * and security patch where they differ from the hardware's, shown and not judged, since there a difference is the
+ * maker's own. Where the boot is open, the findings' cards say it.
+ */
+private fun identityLines(device: DeviceFacts, integrity: Integrity): List<Pair<Int, String?>> = buildList {
+    val open = Rules.bootOpen(integrity)
+    when (val model = device.model) {
+        is ModelCheck.Confirmed -> {
+            add(R.string.device_model_confirmed to "${shownValue(model.manufacturer)} ${shownValue(model.model)}")
+            val alike = model.manufacturer.trim().equals(device.systemManufacturer.trim(), ignoreCase = true) &&
+                model.model.trim().equals(device.systemModel.trim(), ignoreCase = true)
+            if (!open && !alike) add(R.string.device_model_system_names to "${shownValue(device.systemManufacturer)} ${shownValue(device.systemModel)}")
+        }
+        ModelCheck.NotConfirmed -> add(R.string.device_model_not_confirmed to null)
+        ModelCheck.Unavailable -> add(R.string.device_model_unavailable to null)
+        ModelCheck.NotRun -> Unit
+    }
+    val stated = device.securityPatch
+    if (!open && stated != null && integrity.osPatchLevel != null && stated != integrity.osPatchLevel) {
+        add(R.string.device_patch_system_states to String.format(Locale.ROOT, "%04d-%02d", stated / 100, stated % 100))
+    }
 }
 
 @Composable
@@ -836,8 +869,20 @@ internal fun bodyNote(kind: FindingKind): Int? = when (kind) {
     else -> null
 }
 
+/**
+ * Whether a phone finding's button opens "The phone's identity" in the app, rather than a system screen
+ * ([deviceAction]): the unlocked bootloader, the boot not verified and the three contradictions (the identity unit).
+ */
+internal fun opensIdentity(kind: FindingKind): Boolean = kind in IDENTITY_KINDS
+
+private val IDENTITY_KINDS = setOf(
+    FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED, FindingKind.MODEL_NOT_AS_ATTESTED,
+    FindingKind.PATCH_NOT_AS_ATTESTED, FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD,
+)
+
 internal fun deviceAction(kind: FindingKind): DeviceAction? = when (kind) {
-    FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING -> DeviceAction.Labelled("developer_options", Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+    FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING, FindingKind.DEVELOPER_OPTIONS ->
+        DeviceAction.Labelled("developer_options", Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
     FindingKind.USER_CERTIFICATE_AUTHORITY -> DeviceAction.Worded(R.string.action_security_settings, Intent(Settings.ACTION_SECURITY_SETTINGS))
     else -> null
 }

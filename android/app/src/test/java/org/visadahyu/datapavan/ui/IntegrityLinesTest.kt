@@ -5,8 +5,10 @@ import org.junit.Test
 import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.AttestationTrust
 import org.visadahyu.datapavan.audit.DeviceFacts
+import org.visadahyu.datapavan.audit.FindingKind
 import org.visadahyu.datapavan.audit.Integrity
 import org.visadahyu.datapavan.audit.IntegrityFailure
+import org.visadahyu.datapavan.audit.ModelCheck
 import java.time.LocalDate
 
 class IntegrityLinesTest {
@@ -139,5 +141,74 @@ class IntegrityLinesTest {
             listOf(R.string.device_integrity_ok to null, R.string.device_patch to "2026-07", dated),
             lines(locked.copy(verifiedBootKey = "cd34", vendorPatchLevel = 202_607)),
         )
+    }
+
+    // The identity unit (ADR 0056).
+
+    private fun identity(integrity: Integrity?, model: ModelCheck, manufacturer: String = "Sony", systemModel: String = "SO-52B", patch: Int? = null) =
+        integrityLines(
+            device(integrity).copy(model = model, systemManufacturer = manufacturer, systemModel = systemModel, securityPatch = patch),
+            today,
+        )
+
+    @Test
+    fun `the model's three lines, before the revocation list's`() {
+        assertEquals(
+            listOf(R.string.device_integrity_ok to null, R.string.device_patch to "2026-07", R.string.device_model_confirmed to "Sony SO-52B", dated),
+            identity(locked, ModelCheck.Confirmed("Sony", "SO-52B")),
+        )
+        assertEquals(R.string.device_model_not_confirmed to null, identity(locked, ModelCheck.NotConfirmed)[2])
+        assertEquals(R.string.device_model_unavailable to null, identity(locked, ModelCheck.Unavailable)[2])
+        assertEquals(listOf(R.string.device_integrity_ok to null, R.string.device_patch to "2026-07", dated), identity(locked, ModelCheck.NotRun))
+        // A value is shown without what could reorder the line.
+        assertEquals(R.string.device_model_confirmed to "Sony SO-52B", identity(locked, ModelCheck.Confirmed("Sony\u202E", "SO-52B\u2066"))[2])
+    }
+
+    @Test
+    fun `no model line where the first check is not confirmed`() {
+        for (integrity in listOf(
+            locked.copy(trust = AttestationTrust.OTHER_ROOT), locked.copy(securityLevel = 0), locked.copy(trust = AttestationTrust.REVOKED),
+            locked.copy(trust = AttestationTrust.FORGED), null,
+        )) {
+            for (model in listOf(ModelCheck.Confirmed("Sony", "SO-52B"), ModelCheck.NotConfirmed, ModelCheck.Unavailable)) {
+                val lines = integrityLines(device(integrity, IntegrityFailure.FAILED).copy(model = model), today).map { it.first }
+                assertEquals(
+                    "$integrity $model",
+                    emptyList<Int>(),
+                    lines.filter { it in setOf(R.string.device_model_confirmed, R.string.device_model_not_confirmed, R.string.device_model_unavailable) },
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `on a locked, verified phone the system's other names and patch are shown, not judged`() {
+        val names = identity(locked, ModelCheck.Confirmed("Sony", "SO-52B"), systemModel = "XQ-BT52", patch = 202_609)
+        assertEquals(
+            listOf(
+                R.string.device_integrity_ok to null, R.string.device_patch to "2026-07", R.string.device_model_confirmed to "Sony SO-52B",
+                R.string.device_model_system_names to "Sony XQ-BT52", R.string.device_patch_system_states to "2026-09", dated,
+            ),
+            names,
+        )
+        // Alike once trimmed and without case: nothing more.
+        assertEquals(4, identity(locked, ModelCheck.Confirmed("Sony", "SO-52B"), manufacturer = " SONY", patch = 202_607).size)
+        // Where the hardware says the boot is open, the cards say it, not these lines.
+        val open = identity(locked.copy(deviceLocked = false, verifiedBoot = 2), ModelCheck.Confirmed("Sony", "SO-52B"), systemModel = "XQ-BT52", patch = 202_609)
+        assertEquals(false, open.any { it.first == R.string.device_model_system_names || it.first == R.string.device_patch_system_states })
+    }
+
+    @Test
+    fun `the cards of the boot and the contradictions open the identity page, developer options Android's screen`() {
+        assertEquals(
+            setOf(
+                FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED, FindingKind.MODEL_NOT_AS_ATTESTED,
+                FindingKind.PATCH_NOT_AS_ATTESTED, FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD,
+            ),
+            FindingKind.entries.filter(::opensIdentity).toSet(),
+        )
+        // Android's own Developer options screen, under its label read from the phone, as for USB debugging.
+        assertEquals("developer_options", (deviceAction(FindingKind.DEVELOPER_OPTIONS) as? DeviceAction.Labelled)?.key)
+        assertEquals(6, IDENTITY_SECTIONS.size + 1)
     }
 }

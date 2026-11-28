@@ -161,13 +161,13 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     begin; start_activity "$AUDIT"; sleep 6; walk summary
     for tab in apps phone network; do begin; click "nav-$tab"; walk "$tab"; done
     begin; click settings; walk settings
-    # The settings' pages, the strict review, the guided check and the journal are opened directly (debug builds'
+    # The settings' pages, the strict review, the guided check, the journal and the phone's identity are opened directly (debug builds'
     # screen_for_tests): TalkBack keeps its focus in a list, so a list cannot be scrolled to the way in.
     for page in data_sources own_copy privacy licences about; do
         adb shell am force-stop "$PKG"
         begin; start_activity "$AUDIT" --es screen_for_tests "settings:$page"; sleep 4; walk "settings-$page"
     done
-    for screen in review journal "check:$CHECKED"; do
+    for screen in review journal identity "check:$CHECKED"; do
         adb shell am force-stop "$PKG"
         begin; start_activity "$AUDIT" --es screen_for_tests "$screen"; sleep 4; walk "${screen%%:*}"
     done

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Screenshots of every destination, the settings, an app's page (ADR 0027) and the plan (ADR 0026),
-# opened by its launcher shortcut, in every UI language
+# Screenshots of every destination, the settings, an app's page (ADR 0027), the plan (ADR 0026), opened by its
+# launcher shortcut, and the phone's identity (ADR 0056), in every UI language
 # and in the pseudo-locales (accented and right-to-left), and in dark mode in English and Persian,
 # each with an accessibility check of the screen (scripts/a11y-check.py: labels, touch size, and the contrast of every
 # text and icon on the frame the picture is made from). Then, in LARGE_LOCALES (default English and Persian), the
@@ -218,6 +218,12 @@ for mode in light dark large; do
         for _ in $(seq 1 60); do has_id plan && break; sleep 1; done
         has_id plan || { echo "SCREENSHOTS FAILED: the plan did not open in $locale" >&2; exit 1; }
         capture plan
+        # The phone's identity (ADR 0056), as debug builds' screen_for_tests opens it once the audit has loaded.
+        adb shell am force-stop "$PKG"
+        adb shell am start -W -n "$PKG/.MainActivity" --es screen_for_tests identity --ez screenshots_for_tests true >/dev/null
+        for _ in $(seq 1 60); do has_id identity-page && break; sleep 1; done
+        has_id identity-page || { echo "SCREENSHOTS FAILED: the identity page did not open in $locale" >&2; exit 1; }
+        capture identity
         if [ -n "$passed" ]; then echo "ok: $locale ($mode)"; else echo "problems: $locale ($mode)"; failed=1; fi
     done
 done
