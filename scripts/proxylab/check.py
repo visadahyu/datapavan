@@ -30,10 +30,11 @@ hold the engine to) that the lab can carry (to port 80 or 8080, by the row's add
 the check makes the target's address on the lab's network and inner.proxylab.test) goes to squid, shipped tinyproxy
 and the lab's ConnectPort-443 tinyproxy as the engine writes it. What the target got, each request's line and Host,
 must be the row's measured `squid` or `tinyproxy` column (the forwarder's audit, m4: the proxy makes the origin's Host,
-not the engine), and each body must arrive whole; "no answer" is a request the proxy left hanging, as it would without
-the VPN (tinyproxy 1.11.2 reads a request's chunked body itself, knows no trailer and matches `chunked` in lower case
-alone, so for `Chunked` it sends no body and the target waits). PROXYLAB_WRITE_VECTORS=PATH writes the table with those two columns
-measured anew to PATH, for a new row or a new proxy version.
+not the engine), and each body must arrive whole; "no answer" is a request the proxy left with no byte of an answer for
+10 s (exchange), as tinyproxy 1.11.2 would without the VPN for a body written `Chunked` (it reads a request's chunked
+body itself, knows no trailer and matches `chunked` in lower case alone, so it sends no body and the target waits): the
+forwarder writes every Transfer-Encoding it forwards as `chunked`, and no row expects a hang. PROXYLAB_WRITE_VECTORS=PATH
+writes the table with those two columns measured anew to PATH, for a new row or a new proxy version.
 
     python3 -I check.py HOST PORT_SOCKS PORT_HTTP PORT_OPEN PORT_MTG USER PASSWORD MTG_SECRET TARGET_ADDRESS \
         PORT_SQUID PORT_DEBIAN PORT_SEEN
@@ -162,12 +163,17 @@ def engine_connect(host, port, request):
     return s, code
 
 
-def exchange(host, port, data, quiet=1.5):
-    """Sends data as it is and reads until the proxy closes or stays quiet for `quiet` seconds: the answers, each its
-    status code and its fields (names in lower case), in order, and whether the proxy closed."""
+def exchange(host, port, data, first=10, quiet=1.5):
+    """Sends data as it is and reads until the proxy closes, or until it stays quiet for `quiet` seconds once its first
+    bytes have come: the answers, each its status code and its fields (names in lower case), in order, and whether the
+    proxy closed. The first byte is waited for up to `first` seconds, since the proxy may still be resolving the name or
+    connecting to the target under load: with the short quiet from the start, shipped tinyproxy's first answer to a
+    vector row came after it and read as "no answer" (the proxies shard, 2026-11-28, docs/ci-flakes.md). No row expects
+    a proxy to hang since the forwarder's hardenings, so the long wait costs a passing run nothing; a proxy that refuses
+    early, or closes with nothing, still ends the read at once."""
     s = connect(host, port)
     s.sendall(data)
-    s.settimeout(quiet)
+    s.settimeout(first)
     got, closed = b"", False
     while len(got) < 1 << 20:
         try:
@@ -178,6 +184,7 @@ def exchange(host, port, data, quiet=1.5):
             closed = True
             break
         got += chunk
+        s.settimeout(quiet)
     s.close()
     answers = []
     while b"\r\n\r\n" in got:
