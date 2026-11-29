@@ -909,8 +909,9 @@ What was chosen where this ADR left room, and why.
   section), which opens "Now" for that app by a non-exported intent carrying only its package name, by class
   name as `NetworkEntry` opens the network screen. W9's summary and tile take the same entry: `NowActivity`
   (`org.visadahyu.datapavan.network.NowActivity`), with the extra `package` or none. Every screen is protected as
-  `MainActivity` is, the debug builds' screenshot switch included. **Advanced's own lock (ADR 0040) does not exist
-  yet: "Now" and the history go behind it in W9**, as decision 3's table says.
+  `MainActivity` is, the debug builds' screenshot switch included. **Advanced's own lock (ADR 0040) is built in W9's
+  part 1**: "Now" and the history go behind it, as decision 3's table says, every way in alike, and under ADR 0047's
+  profile "Now" opens only once the clear of this screen-on has run (`lock/LockGate.kt`).
 - **Strings** of `:network`, and one of `:app` (the audit's button), held to the plain-language gate
   (`scripts/check.sh`) and to ADR 0025's words; destinations, package names and sizes are isolated as
   left-to-right or first-strong tokens (`ui/Bidi.kt`, in `android/shared`). They are written in English in

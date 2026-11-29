@@ -403,3 +403,30 @@ Still open from decisions 5 and 7: the dataset of the boot keys that systems suc
 second phone (decision 6); and
 a run on real phones of each vendor, since the corpus holds only Pixels and one Sony, and the Galaxy A40 is the
 only phone this build has run on.
+
+## How decision 3 is built (W9, part 1)
+
+Advanced's own lock and the PanicKit answer are built on `w9-profile`, 2026-11-29 ([ADR
+0047](0047-profile-for-phones-that-may-be-searched.md), "How it is built (W9, part 1)"). The lock is optional, and on
+under ADR 0047's profile: a code of its own, at least six digits or letters, never stored; the lock's file
+(`noBackupFilesDir/lock`) holds a salt, a PBKDF2-HMAC-SHA256 count calibrated on the phone (at least 100,000), and the
+last of four HMAC-SHA256 values under a Keystore key that never leaves the phone (`network-lock`, StrongBox first,
+`setUnlockedDeviceRequired` where the phone allows it), each part of the derivation salted with the previous one's, so
+that no try can be run off the phone and each costs its hardware. A key gone never opens the lock and is never made
+again quietly: only the forgotten-code route is offered. Five tries are free, then 30 s, 1, 2, 4, 8 and 15 minutes, then
+30 minutes a try, the count saved before each check; nothing is wiped after failures. It guards every screen of the
+network part and reads nothing behind it while closed, and it locks at each process start, at screen-off, a minute after
+the last guarded screen left (at once under the profile), by "Lock now" and on any PanicKit trigger.
+
+**No biometric,** on purpose: this decision's threat is a forced unlock, and a finger or a face is easier to force than a
+code; `BiometricPrompt` with the device's credential would let the phone's own code open Advanced, which is what the lock
+is there to prevent. Signal's screen lock uses the phone's own lock and biometrics; this is below it for convenience and above it
+against that threat.
+
+**A gate, not encryption:** the tunnel reads the chain and the configurations while Advanced is locked, at boot
+included, so the lock keeps a person from reading the screens. An extraction is answered by ADR 0047's profile keeping
+nothing and by ADR 0037's keys.
+
+The PanicKit answer covers both editions: only the trigger app the user connected, pinned by package and signing
+certificate, can make the app wipe; while ADR 0047's profile is off its trigger locks Advanced or closes Basic by
+default, or wipes where the user chose so; any other trigger only locks Advanced and does nothing in Basic.

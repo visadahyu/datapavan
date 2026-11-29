@@ -30,6 +30,20 @@
 All of it stays in app-private storage and is never backed up or sent. Anyone who can open Datapavan on
 your unlocked phone can see it, as they can see the rest of the app.
 
+**"Keep nothing on this phone"** (in each edition's settings; on until you choose in Datapavan Advanced, off in
+Basic). With it on, the plan's journal, the sensor review and the scan's results are kept in memory only, and go
+when the screen turns off or the app stops; in Advanced the connection log keeps nothing, where your tool was found
+is looked up again at each start, and the apps whose proxies you chose to log are kept in memory only. Turning it on
+deletes what it would not have kept. It keeps a small file of its own that says whether it is on, which anyone who
+opens the settings can see too. With it on, "Delete everything now" deletes everything Datapavan keeps but that
+switch, your appearance and language settings and the data packs; in Advanced it also keeps Advanced's own code and
+the panic app you connected.
+
+**A panic app you connect,** such as Ripple: Datapavan keeps its package name, the fingerprint of its signing
+certificate and what its signal should do, to tell it from any other app. Datapavan's part that receives panic
+signals is the one part, beside the app's icon, that other apps can start; it reads nothing they send but the signal
+itself.
+
 **What the audit reads about the phone, and keeps nowhere.** Each audit asks the phone's secure hardware for a
 signed statement of the bootloader's state and the security patch and, from Android 12 on phones that offer it, of
 the maker and model the phone was set up with at the factory. It compares these with what the system states and,
@@ -111,19 +125,22 @@ is kept or sent: each audit reads it again.
   browsers and your tool's own lookups, when a pause ends, and the apps and trackers you allowed, by the app's
   package name and the tracker's host, with when each allowance ends. To tell, for a few hosts that serve both
   tracking and an app's own sign-in, which one an app uses, it reads the tracker scan's results already kept on
-  the phone. With the setting for phones that may be searched (planned), these settings stay behind Datapavan's
-  own lock and go with a wipe, and nothing of blocking is recorded.
+  the phone. With "Keep nothing on this phone", these settings stay behind Datapavan Advanced's own code and go with
+  a wipe, and nothing of blocking is recorded.
+- **Datapavan Advanced's own code, if you set one** (needed with "Keep nothing on this phone"): never the code itself,
+  only a value that checks it, made with a key that the phone's secure hardware keeps, and the count of wrong tries
+  and how long Advanced locks after you leave it.
 - **The apps whose proxies you chose to log, and the circumvention tools whose own connections you chose to log, if
   you choose any:** each one's package name and when it was first installed, never anything of its connections, so
   that an app installed again, or another app that Android comes to count with it, is not logged on your earlier
-  choice. A tool's choice is kept while Datapavan does not count it as a tool, and acts again once it does. With the setting for phones that may be searched (planned),
-  they are kept in memory only, until the screen turns off, and go with a wipe.
+  choice. A tool's choice is kept while Datapavan does not count it as a tool, and acts again once it does. With "Keep nothing on this phone",
+  they are kept in memory only, and go with a wipe.
 - **The WireGuard configurations you add,** at most eight: each one's text, which holds its private key and its
   server, and the name you gave it, encrypted under a key that Android's keystore keeps (in the phone's separate
   security chip where it has one), in storage that is never backed up or moved to another phone. Beside them, also
   encrypted, under a key that opens even while the phone is locked: which apps go through each, which one is the
-  default, and whether its apps reach your local network directly. With the setting for phones that may be searched
-  (planned), the configurations go under a second key, which opens only while the phone is unlocked: if Datapavan
+  default, and whether its apps reach your local network directly. With "Keep nothing on this phone", the configurations
+  go under a second key, which opens only while the phone is unlocked: if Datapavan
   starts again while the phone is locked, their apps wait until you unlock it, and one notification, naming no
   configuration, says so. Removing a configuration deletes its text and name; if you chose that its apps wait, their names stay
   until you give them another way. A photo of a QR code that the phone's camera takes for Datapavan is deleted as
