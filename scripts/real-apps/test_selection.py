@@ -49,27 +49,107 @@ class Pool(unittest.TestCase):
         seeds = {tuple(r["package"] for r in pool.freeze(rows, s, 3)) for s in range(20)}
         self.assertGreater(len(seeds), 1)
 
-    def test_dumps_reduce_to_packages_and_buckets(self):
-        xml = ('<hierarchy><node resource-id="v:id/row" text="" content-desc=""><node resource-id="" '
-               'content-desc="details?id=com.example.one, Example One"/></node>'
-               '<node resource-id="v:id/row"><node content-desc="no package here"/></node></hierarchy>')
-        self.assertEqual(pool.chart_packages(xml, "v:id/row", "content-desc", r"id=([\w.]+)"), ["com.example.one"])
-        self.assertEqual(pool.details_bucket('<hierarchy><node text="4.5"/><node text="10M+"/></hierarchy>'), "10M+")
+    PLAY = 'package="com.android.vending"'
+    MARK = " Star rating:"
 
-    def test_taps_refuse_install_price_and_tiles(self):
-        play = 'package="com.android.vending"'
+    def chart_screen(self):
+        """A chart screen as Play 54 dumps it on the A40: ranks as texts left of rows that carry only a description."""
+        p = self.PLAY
+        return ('<hierarchy>'
+                f'<node {p} content-desc="" bounds="[0,0][1080,2340]"/>'
+                f'<node {p} text="1" bounds="[36,544][144,604]"/>'
+                f'<node {p} content-desc="WhatsApp Communication Messaging Star rating: 4.5 91 MB" '
+                'bounds="[348,482][1044,667]"/>'
+                f'<node {p} content-desc="Top free" bounds="[36,302][404,398]"/>'
+                f'<node {p} content-desc="Communication" bounds="[428,302][943,398]"/>'
+                f'<node {p} text="2" bounds="[36,801][144,861]"/>'
+                f'<node {p} content-desc="Trendyol - Online Alışveriş Shopping Online marketplace Star rating: 4.5" '
+                'bounds="[348,739][1044,924]"/>'
+                f'<node {p} text="3" bounds="[36,1058][144,1118]"/>'
+                f'<node {p} content-desc="Telegram Communication Messaging Sharing Installed" '
+                'bounds="[348,996][1044,1181]"/>'
+                f'<node {p} content-desc="Cut Off Communication Star rating: 4.0" bounds="[348,2200][1044,2340]"/>'
+                '<node package="org.other" text="3" bounds="[36,2250][144,2300]"/>'
+                '<node package="org.other" content-desc="Elsewhere Star rating: 1.0" bounds="[348,2200][1044,2340]"/>'
+                f'<node {p} content-desc="Hidden Star rating: 2.0" bounds="[0,0][0,0]"/>'
+                '</hierarchy>')
+
+    def test_chart_rows_pair_ranks_with_labels_of_plays_own_rows(self):
+        self.assertEqual(pool.chart_rows(self.chart_screen(), self.MARK),
+                         [(1, "WhatsApp Communication Messaging"),
+                          (2, "Trendyol - Online Alışveriş Shopping Online marketplace"),
+                          (3, "Telegram Communication Messaging Sharing")])  # an installed app shows no rating
+        self.assertEqual(pool.chart_rows("not xml", self.MARK), [])
+        self.assertTrue(pool.has_desc(self.chart_screen(), "Top free"))
+        self.assertFalse(pool.has_desc(self.chart_screen(), "Hidden Star rating: 2.0"))  # no area on the screen
+
+    def test_titles_are_guessed_before_the_category_and_checked_on_the_details_page(self):
+        self.assertEqual(pool.guess_title("WhatsApp Communication Messaging", "Communication"), "WhatsApp")
+        self.assertEqual(pool.guess_title("Spotify: Music and Podcasts Music & Audio Podcast", "Music & Audio"),
+                         "Spotify: Music and Podcasts")
+        self.assertIsNone(pool.guess_title("TikTok Social Networking Live", "Entertainment"))
+        self.assertIsNone(pool.guess_title("Communication", "Communication"))  # never an empty title
+        p = self.PLAY
+        page = (f'<hierarchy><node {p} text="WhatsApp"/><node {p} text="WhatsApp LLC"/><node {p} text="4.5"/>'
+                f'<node {p} text="5B+"/><node {p} text="Install"/></hierarchy>')
+        label = "WhatsApp Communication Messaging"
+        self.assertEqual(pool.details_title(page, label, "WhatsApp"), "whatsapp")
+        self.assertEqual(pool.details_bucket(page), "5B+")
+        # another app's page: its title does not begin the label at a word boundary
+        self.assertIsNone(pool.details_title(page.replace('text="WhatsApp"', 'text="WhatsApp Business"'), label,
+                                             "WhatsApp"))
+        self.assertIsNone(pool.details_title(page, "WhatsAppX Communication", None))
+        # a shorter text that begins the label does not pass for a longer guessed title
+        self.assertIsNone(pool.details_title(page, "WhatsApp Business Communication", "WhatsApp Business"))
+        # texts of another app's window are never read
+        self.assertIsNone(pool.details_title(page.replace(p, 'package="org.other"'), label, None))
+
+    def test_web_details_give_the_install_bucket(self):
+        html = ('<div class="wVqUob"><div class="ClM7O">4.5star</div><div class="g1rdde">243M reviews</div></div>'
+                '<div class="wVqUob"><div class="ClM7O">10B+</div><div class="g1rdde">Downloads</div></div>')
+        self.assertEqual(pool.web_bucket(html), "10B+")
+        self.assertEqual(pool.bucket_value(pool.web_bucket(html.replace("10B+", "100K+"))), 10**5)
+        self.assertEqual(pool.web_bucket("<div>no count</div>"), "")
+
+    def test_search_candidates_keep_the_pages_order_without_repeats(self):
+        html = ('<a href="/store/apps/details?id=com.whatsapp">x</a><a href="/store/apps/details?id=com.whatsapp">'
+                '<a href="/store/apps/details?id=com.whatsapp.w4b&hl=en"><a href="details?id=org.telegram.messenger">'
+                '<a href="details?id=notapackage">')
+        self.assertEqual(pool.search_candidates(html, 2), ["com.whatsapp", "com.whatsapp.w4b"])
+        self.assertEqual(pool.search_candidates(html, 5), ["com.whatsapp", "com.whatsapp.w4b", "org.telegram.messenger"])
+
+    def test_taps_refuse_install_price_and_app_rows(self):
+        p = self.PLAY
         xml = ('<hierarchy><node package="org.other" content-desc="Top charts" bounds="[0,200][100,250]"/>'
-               f'<node {play} resource-id="v:id/tab" content-desc="Top charts" bounds="[0,0][100,50]"/>'
-               f'<node {play} resource-id="v:id/buy" text="Install" bounds="[0,60][100,90]"/>'
-               f'<node {play} resource-id="v:id/price" text="₺29,99" bounds="[0,60][100,90]"/>'
-               f'<node {play} resource-id="v:id/row" content-desc="Game" bounds="[0,100][100,150]"/></hierarchy>')
-        self.assertEqual(pool.tap_target(xml, {"desc": "Top charts"}, "v:id/row"), (50, 25))
-        self.assertIsNone(pool.tap_target(xml.replace(f'{play} resource-id="v:id/tab"', 'package="org.other"'),
-                                          {"desc": "Top charts"}, "v:id/row"))
-        for target in ({"id": "v:id/buy"}, {"id": "v:id/price"}, {"id": "v:id/row"}):
+               f'<node {p} resource-id="v:id/tab" content-desc="Top charts" bounds="[0,0][100,50]"/>'
+               f'<node {p} resource-id="v:id/buy" text="Install" bounds="[0,60][100,90]"/>'
+               f'<node {p} resource-id="v:id/price" text="₺29,99" bounds="[0,60][100,90]"/>'
+               f'<node {p} content-desc="Communication" bounds="[75,1964][1005,2110]"/>'
+               f'<node {p} content-desc="Game Star rating: 4.0" bounds="[0,100][100,150]"/>'
+               f'<node {p} content-desc="Telegram Communication Installed" bounds="[0,160][100,190]"/></hierarchy>')
+        self.assertEqual(pool.tap_target(xml, {"desc": "Top charts"}, self.MARK), (50, 25))
+        self.assertEqual(pool.tap_target(xml, {"desc": "Communication"}, self.MARK), (540, 2037))
+        self.assertIsNone(pool.tap_target(xml.replace(f'{p} resource-id="v:id/tab"', 'package="org.other"'),
+                                          {"desc": "Top charts"}, self.MARK))
+        for target in ({"id": "v:id/buy"}, {"id": "v:id/price"}, {"desc": "Game Star rating: 4.0"},
+                       {"desc": "Telegram Communication Installed"}):
             with self.assertRaises(device.Refused):
-                pool.tap_target(xml, target, "v:id/row")
-        self.assertIsNone(pool.tap_target(xml, {"id": "v:id/none"}, "v:id/row"))
+                pool.tap_target(xml, target, self.MARK)
+        self.assertIsNone(pool.tap_target(xml, {"id": "v:id/none"}, self.MARK))
+
+    def test_swipes_stay_inside_plays_window(self):
+        self.assertEqual(pool.swipe_points(self.chart_screen()), (540, 1755, 540, 702))
+        self.assertIsNone(pool.swipe_points('<hierarchy><node package="org.other" bounds="[0,0][1080,2340]"/></hierarchy>'))
+
+    def test_label_listings_round_trip(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "labels.tsv")
+            rows = [{"date": "2026-11-29", "category": "Communication", "rank": 1, "label": "WhatsApp Communication"}]
+            digest = pool.write_table(path, rows, pool.LABEL_COLUMNS)
+            self.assertEqual(digest, hashlib.sha256(get(path).encode()).hexdigest())
+            self.assertEqual(pool.read_table(path, pool.LABEL_COLUMNS),
+                             [{"date": "2026-11-29", "category": "Communication", "rank": "1",
+                               "label": "WhatsApp Communication"}])
 
 
 class Cover(unittest.TestCase):
