@@ -1,0 +1,394 @@
+#!/usr/bin/env bash
+# W9 part 1's emulator check (ADR 0047, the profile for phones that may be searched; ADR 0040, decision 3): the switch,
+# what turning it on deletes, Advanced's own lock, Recents and the keyboard under the profile, the PanicKit responder
+# against the project's own fixture (scripts/panic-fixture), the wipes, and that ordinary use keeps everything; then
+# Basic's switch, Recents and the connected wipe. The app's files are read with run-as, and its Keystore's aliases by
+# the debug build's lab command (`profile-state`); nothing names a real app or server.
+#   1. ordinary use keeps everything: with the switch off, every store a debug-only lab command seeds survives a restart;
+#   2. the switch turned on by taps, with a code set in the same flow, leaves the files and the aliases decision 3 keeps;
+#   3. the lock: the phone's PIN set by locksettings (removed after), five wrong codes and the wait, the right code;
+#      Home under the profile locks at once; screen off and on locks; the keyboard is asked not to learn;
+#      `dumpsys activity recents` lists no task of Advanced once it was left;
+#   4. PanicKit: .a connected by its CONNECT and the user's tap behind the lock; .b, the impostor (.a signed with another
+#      key), .a's plain startActivity and .a's trigger relayed by .b with FLAG_ACTIVITY_FORWARD_RESULT each only lock and
+#      change no file; .a's trigger wipes everything but the kept list, the switch still on, the code and the pin kept;
+#   5. the network process killed between the markers: the wipe is finished at its next start;
+#   6. the phone's screen lock removed: the code is not let through without its key, and no key is made quietly;
+#   7. Basic: the switch, Recents, and .a's connected wipe, with no lock.
+#
+#   scripts/verify-profile.sh [Advanced's debug APK] [Basic's debug APK]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ADVANCED_APK="${1:-$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk}"
+BASIC_APK="${2:-$ROOT/android/app/build/outputs/apk/debug/app-debug.apk}"
+PKG=org.visadahyu.datapavan.advanced
+BASIC=org.visadahyu.datapavan
+NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
+SERVICE=org.visadahyu.datapavan.network.NetworkVpnService
+FIXTURE=org.visadahyu.datapavan.panicfixture
+A=$FIXTURE.a
+B=$FIXTURE.b
+CODE=246813
+PIN=1111
+# shellcheck source=scripts/adb-ui.sh
+. "$ROOT/scripts/adb-ui.sh"
+
+[ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL to the emulator's serial" >&2; exit 2; }
+is_emulator || { echo "verify-profile.sh runs on an emulator only" >&2; exit 2; }
+SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+PIN_SET=""
+
+cleanup() {
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    if [ -n "$PIN_SET" ]; then adb shell locksettings clear --old "$PIN" >/dev/null 2>&1 || true; fi
+    for app in "$A" "$B"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
+    adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+    adb shell pm clear "$BASIC" >/dev/null 2>&1 || true
+}
+check_evidence_on cleanup
+
+fail() {
+    check_failed "$*"
+    echo "PROFILE CHECK FAILED: $*" >&2
+    echo "the profile's state:" >&2
+    state >&2 || true
+    echo "the fixture's lines:" >&2
+    fixture_log | tail -20 >&2 || true
+    adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
+    exit 1
+}
+ok() { echo "ok: $*"; }
+
+dump() { adb shell dumpsys activity service "$PKG/$SERVICE" "$@" | tr -d '\r'; }
+state() { dump profile-state; }
+state_of() { sed -n "s/^ *$1 //p" <<<"$(state)"; }
+fixture_log() { adb logcat -d -s DatapavanPanicFixture | tr -d '\r' | sed -n 's/.*DatapavanPanicFixture: //p'; }
+vpn_up() {
+    local uid
+    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
+    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
+}
+
+# The app's files, as `ls -R` names them from its data folder, the folders the sweep goes through only; lib, code_cache
+# and Android's own are not the app's to keep.
+files_of() {
+    adb shell run-as "$1" sh -c "'cd /data/data/$1 && for d in files no_backup cache databases shared_prefs; do [ -d \$d ] && find \$d; done'" </dev/null |
+        tr -d '\r' | grep -v '^\(files\|no_backup\|cache\|databases\|shared_prefs\)$' | sort
+}
+# A hash of the app's files, names and bytes, the lock's file left out (a right code rewrites its count).
+hash_of() {
+    adb shell run-as "$1" sh -c "'cd /data/data/$1 && find files no_backup databases shared_prefs -type f ! -name lock ! -name lock.new 2>/dev/null | sort | xargs md5sum'" </dev/null | tr -d '\r' | md5sum | cut -d' ' -f1
+}
+has_file() { grep -qx "$2" <<<"$(files_of "$1")"; }
+
+# A file of the audit's own, put in place while its process does not run, as the audit writes it.
+put_file() {
+    local pkg=$1 path=$2 text=$3
+    adb shell run-as "$pkg" sh -c "'mkdir -p \$(dirname /data/data/$pkg/$path) && printf \"%b\" \"$text\" > /data/data/$pkg/$path'" </dev/null
+}
+seed_audit() {
+    local pkg=$1
+    adb shell am force-stop "$pkg"
+    put_file "$pkg" files/journal.txt 'datapavan-journal 1\nsession\t1000\tLIGHT\t-\n'
+    put_file "$pkg" shared_prefs/sensor_review.xml "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\\\\\"$A\\\\\">MICROPHONE</string>\n</map>\n"
+    put_file "$pkg" no_backup/tracker-scan.tsv "data\tlab\n$A\t1\t0\t1\t\n"
+}
+
+# Turns the switch off for the checks of ordinary use, by its file, while no process of the app runs (debug builds).
+switch_file() { adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf $2 > /data/data/$1/no_backup/profile'" </dev/null; }
+
+# Types the code into the field tagged $1 and taps the button tagged $2.
+type_code() {
+    tap_id "$1" || fail "no field $1 on the screen"
+    sleep 1
+    adb shell input text "$3"
+    adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+    tap_id "$2" || fail "no button $2 on the screen"
+}
+locked_screen() { dump_screen && has_id lock-code; }
+unlock() {
+    within 10 locked_screen || fail "the lock screen did not show"
+    type_code lock-code lock-open "$CODE"
+    within 20 gone_id lock-code || fail "the right code did not open Advanced"
+}
+open_network() {
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
+    sleep 2
+}
+# Unlocks the phone's own keyguard (the PIN set for the lock's key).
+phone_unlock() {
+    adb shell input keyevent KEYCODE_WAKEUP
+    sleep 1
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input text "$PIN"
+    adb shell input keyevent KEYCODE_ENTER
+    sleep 2
+}
+# Whether Android lists a task of the package $1 in Recents that is not excluded.
+in_recents() {
+    local dump
+    dump=$(adb shell dumpsys activity recents </dev/null | tr -d '\r')
+    awk -v pkg="$1" '/\* Recent #|^  \* Recent/ { inside = 0 } index($0, "A=") && index($0, pkg) { inside = 1 }
+        inside && /isExcluded=false|mExcludeFromRecents=false|excludeFromRecents=false/ { found = 1 } END { exit found ? 0 : 1 }' <<<"$dump" &&
+        return 0
+    # Older dumps print each task's intent: a task of the package without the exclusion flag shown counts.
+    grep -A12 "Recent #" <<<"$dump" | grep -q "cmp=$1/" && ! grep -A12 "cmp=$1/" <<<"$dump" | grep -q "flg=0x[0-9a-f]*8[0-9a-f]\{5\}"
+}
+# Whether the input method's dump holds the code's field (a number password, inputType 0x12) with
+# IME_FLAG_NO_PERSONALIZED_LEARNING (0x1000000) among its options.
+no_learning() {
+    local value
+    for value in $(grep -o 'inputType=0x12 imeOptions=0x[0-9a-f]*' <<<"$1" | sed 's/.*imeOptions=//'); do
+        [ $((value & 0x1000000)) -ne 0 ] && return 0
+    done
+    return 1
+}
+fixture() {
+    local app=$1 action=$2 how=${3:-result}
+    adb logcat -c
+    adb shell am start -n "$app/$FIXTURE.Send" --es action "$action" --es target "$4" --es how "$how" --es relay "$B" >/dev/null
+}
+answer_of() {
+    local line=""
+    for _ in $(seq 1 20); do
+        line=$(fixture_log | grep -E "^answer $1 " | tail -1 || true)
+        [ -n "$line" ] && break
+        sleep 0.5
+    done
+    printf '%s\n' "${line#"answer $1 "}"
+}
+
+"$ROOT/scripts/panic-fixture/build.sh" >/dev/null
+adb install -r "$ADVANCED_APK" >/dev/null
+adb shell pm clear "$PKG" >/dev/null
+for role in a b; do
+    adb uninstall "$FIXTURE.$role" >/dev/null 2>&1 || true
+    adb install "$ROOT/build/panic-fixture/panic-fixture-$role.apk" >/dev/null
+done
+allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+[ "$SDK" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
+
+echo "== 1. ordinary use keeps everything"
+switch_file "$PKG" off
+seed_audit "$PKG"
+adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 20 vpn_up || fail "the network part's tunnel did not come up"
+[ "$(dump profile-seed "$A" | grep -c '^ *profile-seeded')" = 1 ] || fail "the lab did not seed the network part's stores"
+# Preferences written with apply reach the disk a moment after.
+sleep 3
+seeded=$(files_of "$PKG")
+for path in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv databases/log.db shared_prefs/chain.xml \
+    shared_prefs/log.xml shared_prefs/logged_proxies.xml shared_prefs/left_out.xml shared_prefs/blocking.xml shared_prefs/network_proxy.xml \
+    shared_prefs/network-dns.xml shared_prefs/now_screen.xml no_backup/tunnels no_backup/profile; do
+    grep -qx "$path" <<<"$seeded" || fail "the seed left no $path"
+done
+for key in network-chain network-log network-tunnels; do grep -qw "$key" <<<"$(state_of profile-keys)" || fail "the seed made no key $key"; done
+# The audit's process starts, reads the switch off, and keeps its journal; the network part keeps retention 7.
+start_audit "$PKG" || fail "the audit did not open"
+adb shell am force-stop "$PKG"
+adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 20 vpn_up || fail "the tunnel did not come up again"
+has_file "$PKG" files/journal.txt || fail "with the switch off, the journal did not survive a restart"
+[ "$(state_of profile-log)" = "stored 7 holds 7" ] || fail "with the switch off, the log does not keep its retention: $(state_of profile-log)"
+[ "$(state_of profile-tool)" = "disk chain true" ] || fail "with the switch off, the tool is not kept: $(state_of profile-tool)"
+adb shell input keyevent KEYCODE_HOME
+sleep 1
+in_recents "$PKG" || fail "with the switch off, Advanced's card left Recents"
+ok "with the switch off, every store survives a restart, the log keeps 7 days and the card stays in Recents"
+
+echo "== 2. the switch turned on by taps, with a code set in the same flow"
+adb shell locksettings set-pin "$PIN" >/dev/null
+PIN_SET=1
+adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" --es screen_for_tests settings >/dev/null
+within 60 tap_text "Keep nothing on this phone" || fail "the audit's settings show no row for the switch"
+within 15 tap_id profile-switch || fail "the profile's screen shows no switch"
+within 10 tap_text "Turn on and delete" || fail "turning the switch on asked for no confirmation"
+within 10 has_id lock-set-code || fail "turning the switch on asked for no code"
+tap_id lock-set-code
+adb shell input text "$CODE"
+tap_id lock-set-again
+adb shell input text "$CODE"
+adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+tap_id lock-set-save || fail "no button to set the code"
+within 20 sh -c "[ \"\$(adb shell run-as $PKG cat no_backup/profile </dev/null | tr -d '\r')\" = on ]" || fail "the switch did not turn on"
+sleep 3
+after=$(files_of "$PKG")
+for gone in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv databases/log.db; do
+    grep -qx "$gone" <<<"$after" && fail "turning the switch on left $gone"
+done
+for kept in shared_prefs/chain.xml shared_prefs/left_out.xml shared_prefs/blocking.xml shared_prefs/network_proxy.xml shared_prefs/network-dns.xml \
+    shared_prefs/now_screen.xml no_backup/tunnels no_backup/profile no_backup/lock; do
+    grep -qx "$kept" <<<"$after" || fail "turning the switch on deleted $kept, which the profile keeps"
+done
+chain=$(adb shell run-as "$PKG" cat shared_prefs/chain.xml </dev/null | tr -d '\r')
+grep -q '"tool"\|"host"\|"port"' <<<"$chain" && fail "the chain still keeps the tool, its host or its port"
+grep -q "$A" <<<"$chain" || fail "the chain lost its chosen apps, which the profile keeps"
+grep -q "$A" <<<"$(adb shell run-as "$PKG" cat shared_prefs/logged_proxies.xml </dev/null 2>/dev/null | tr -d '\r')" &&
+    fail "the apps' proxies chosen are still on the disk"
+grep -qw network-log <<<"$(state_of profile-keys)" && fail "turning the switch on left the log's key pair"
+grep -qw network-lock <<<"$(state_of profile-keys)" || fail "the lock made no key of its own"
+[ "$(state_of profile-log)" = "stored 0 holds 0" ] || fail "the log keeps a retention under the profile: $(state_of profile-log)"
+ok "turning the switch on deleted the journal, the review, the scan, the log and its key, and the tool; it kept the rest"
+
+echo "== 3. the lock, Recents and the keyboard under the profile"
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+in_recents "$PKG" && fail "under the profile, Advanced's card stays in Recents once left"
+[ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "Home under the profile did not lock: $(state_of profile-lock)"
+open_network
+within 10 locked_screen || fail "the network screen opened without the code"
+# The keyboard is asked not to learn from the code's field.
+tap_id lock-code || fail "no code field"
+sleep 1
+no_learning "$(adb shell dumpsys input_method | tr -d '\r')" ||
+    fail "the field under the profile does not ask the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING)"
+adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+ok "the keyboard is asked not to learn from the field"
+for try in 1 2 3 4 5; do
+    type_code lock-code lock-open 000000
+    sleep 2
+done
+dump_screen
+adb shell cat "$DUMP" | grep -q "Try again in [0-9]* seconds" || fail "five wrong codes asked for no wait"
+type_code lock-code lock-open "$CODE"
+sleep 2
+locked_screen || fail "the right code opened during the wait"
+sleep 30
+unlock
+ok "five wrong codes, then a wait of 30 s, then the right code opens"
+adb shell input keyevent KEYCODE_SLEEP
+sleep 2
+phone_unlock
+[ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "the screen's turning off did not lock"
+open_network
+within 10 locked_screen || fail "after the screen turned off and on, the network screen opened without the code"
+unlock
+ok "the screen off and on locks Advanced; Home under the profile locks it at once and takes its card from Recents"
+
+echo "== 4. PanicKit"
+# Left first: under the profile Home locks at once, so the connection must ask for the code.
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+fixture "$A" connect result "$PKG"
+within 10 locked_screen || fail "the connection's screen is not behind the lock"
+unlock
+within 10 tap_id panic-connect-yes || fail "no connection's screen for $A"
+[ "$(answer_of connect)" = ok ] || fail "the connection did not answer yes: $(answer_of connect)"
+[ "$(state_of profile-panic)" = "$A" ] || fail "the pin is not $A: $(state_of profile-panic)"
+fixture "$B" connect result "$PKG"
+[ "$(answer_of connect)" = canceled ] || fail "a second app's CONNECT was not refused while $A is connected"
+[ "$(state_of profile-panic)" = "$A" ] || fail "a second app's CONNECT replaced the pin"
+ok "$A connected by its CONNECT and the user's tap behind the lock; $B's CONNECT refused"
+only_locks() {
+    local what=$1 before
+    open_network
+    locked_screen && unlock
+    before=$(hash_of "$PKG")
+    shift
+    "$@"
+    sleep 3
+    [ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "$what did not lock Advanced"
+    [ "$(hash_of "$PKG")" = "$before" ] || fail "$what changed a file"
+    [ "$(state_of profile-value)" = "on on true" ] || fail "$what changed the switch"
+    ok "$what only locks, and changes no file"
+}
+only_locks "a stranger's trigger" fixture "$B" trigger result "$PKG"
+only_locks "the connected app's plain startActivity" fixture "$A" trigger plain "$PKG"
+only_locks "the connected app's trigger relayed with FLAG_ACTIVITY_FORWARD_RESULT" fixture "$A" trigger relay "$PKG"
+# The flag survived to the responder, which read the connected app as the sender and refused it for the flag.
+adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q "TRIGGER caller=$A pinned=true forwarded=true answer=LOCK" ||
+    fail "the responder did not see FLAG_ACTIVITY_FORWARD_RESULT on the relayed trigger: $(adb logcat -d -s DatapavanPanic | tr -d '\r' | tail -3)"
+ok "FLAG_ACTIVITY_FORWARD_RESULT survives to the responder, which names the connected app as the sender and refuses it"
+adb uninstall "$A" >/dev/null
+adb install "$ROOT/build/panic-fixture/panic-fixture-a-impostor.apk" >/dev/null
+only_locks "the impostor's trigger (the pinned package, another key)" fixture "$A" trigger result "$PKG"
+adb uninstall "$A" >/dev/null
+adb install "$ROOT/build/panic-fixture/panic-fixture-a.apk" >/dev/null
+fixture "$A" trigger result "$PKG"
+[ "$(answer_of trigger)" = ok ] || fail "the connected app's trigger got no answer: $(answer_of trigger)"
+adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q "TRIGGER caller=$A pinned=true forwarded=false answer=WIPE" || fail "the connected app's trigger was not answered by the wipe"
+sleep 2
+within 30 sh -c "! adb shell run-as $PKG ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "the wipe's markers stayed"
+sleep 3
+left=$(files_of "$PKG" | grep -v '^\(no_backup/lab\|files/dnslab\|files/attestation-lab\|files/tunnel-key-probe\)\(/.*\)\?$' |
+    grep -v '^shared_prefs/log-model\.xml$\|^databases/log-model\.db\(-.*\)\?$\|^files/profileInstalled$' || true)
+expected=$(printf '%s\n' no_backup/lock no_backup/panic no_backup/panic.lock no_backup/profile no_backup/profile.lock | sort)
+extra=$(comm -23 <(grep -v '^no_backup/datapack\(/.*\)\?$\|^shared_prefs/settings\.xml$' <<<"$left" | sort) <(echo "$expected"))
+[ -z "$extra" ] || fail "the connected app's wipe left: $(echo $extra)"
+[ "$(state_of profile-value)" = "on on true" ] || fail "the wipe changed the switch"
+[ "$(state_of profile-panic)" = "$A" ] || fail "the wipe took the pin, which the maintainer's word of 2026-11-29 keeps"
+[ "$(state_of profile-lock | cut -d' ' -f2)" = true ] || fail "the wipe took the code, which the maintainer's word of 2026-11-29 keeps"
+keys=$(state_of profile-keys)
+[ "$keys" = network-lock ] || fail "the wipe left keys beside the lock's: $keys"
+[ "$(state_of profile-frozen)" = true ] || fail "the running tunnel's chain was not frozen at the wipe"
+vpn_up || fail "the tunnel stopped at the wipe"
+ok "$A's trigger wiped everything but the kept list; the switch, the code and the pin stayed; the tunnel's chain is frozen"
+
+echo "== 5. the network process killed between the markers"
+adb shell am force-stop "$PKG"
+for marker in wipe-sweep wipe-app wipe-network; do
+    adb shell run-as "$PKG" sh -c "'printf full > /data/data/$PKG/no_backup/$marker'" </dev/null
+done
+put_file "$PKG" shared_prefs/a_store_added_later.xml "<map/>"
+adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 30 sh -c "! adb shell run-as $PKG ls no_backup shared_prefs </dev/null | tr -d '\r' | grep -q '^wipe-\|a_store_added_later'" ||
+    fail "the wipe cut short was not finished at the next start"
+# The wipe finished every task of the app as it ran. The code stayed through it: the screen asks for it, and once
+# open, the tunnel starts as the screen was asked.
+sleep 2
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+unlock
+within 20 vpn_up || fail "the tunnel did not come up after the code"
+ok "a wipe cut between its markers is finished at the next start, a store added later with it"
+
+echo "== 6. the phone's screen lock removed"
+adb shell locksettings clear --old "$PIN" >/dev/null
+PIN_SET=""
+# Left, which under the profile locks at once.
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+open_network
+within 10 locked_screen || fail "the lock screen did not show"
+type_code lock-code lock-open "$CODE"
+sleep 3
+dump_screen
+if screen_has "The code can no longer be checked"; then
+    ok "with the screen lock removed, the code can no longer be checked, and only the forgotten-code route is offered"
+elif gone_id lock-code && grep -qw network-lock <<<"$(state_of profile-keys)"; then
+    ok "with the screen lock removed, the lock's key stayed and the code still checks (Android $SDK keeps it)"
+else
+    fail "with the screen lock removed, the lock neither checked the code nor said that it cannot"
+fi
+
+echo "== 7. Basic: the switch, Recents and the connected wipe"
+adb install -r "$BASIC_APK" >/dev/null
+adb shell pm clear "$BASIC" >/dev/null
+seed_audit "$BASIC"
+adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" --es screen_for_tests settings >/dev/null
+within 60 tap_text "Keep nothing on this phone" || fail "Basic's settings show no switch"
+within 10 tap_text "Turn on and delete" || fail "Basic's switch asked for no confirmation"
+sleep 3
+for gone in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv; do has_file "$BASIC" "$gone" && fail "Basic's switch left $gone"; done
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+in_recents "$BASIC" && fail "under the profile, Basic's card stays in Recents once left"
+fixture "$A" connect result "$BASIC"
+within 10 tap_id panic-connect-yes || fail "no connection's screen in Basic"
+[ "$(answer_of connect)" = ok ] || fail "Basic's connection did not answer yes"
+seed_audit "$BASIC"
+fixture "$A" trigger result "$BASIC"
+[ "$(answer_of trigger)" = ok ] || fail "Basic's connected trigger got no answer: $(answer_of trigger)"
+adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q "TRIGGER caller=$A pinned=true forwarded=false answer=WIPE" || fail "Basic's connected trigger was not answered by the wipe"
+sleep 2
+within 30 sh -c "! adb shell run-as $BASIC ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "Basic's wipe's markers stayed"
+sleep 3
+# androidx.profileinstaller writes its own record again at the process's next start (Stores.patterns).
+left=$(files_of "$BASIC" | grep -v '^files/attestation-lab$\|^files/profileInstalled$\|^no_backup/datapack\(/.*\)\?$\|^shared_prefs/settings\.xml$' || true)
+extra=$(comm -23 <(sort <<<"$left") <(printf '%s\n' no_backup/panic no_backup/panic.lock no_backup/profile no_backup/profile.lock | sort))
+[ -z "$extra" ] || fail "Basic's connected wipe left: $(echo $extra)"
+ok "Basic: the switch deletes the journal, the review and the scan, takes the card from Recents, and .a's trigger wipes"
+
+echo "== the profile check passed"

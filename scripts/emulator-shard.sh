@@ -38,7 +38,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SHARDS="network audit screens dns proxies blocking wireguard"
+SHARDS="network audit screens dns proxies blocking profile wireguard"
 
 # The checks of shard $1, in order.
 checks_of() {
@@ -71,6 +71,10 @@ checks_of() {
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
         # start, unless BLOCKING_REQUIRED=1, as on CI.
         blocking) echo verify-blocking.sh ;;
+        # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
+        # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
+        # a PIN, so it has an emulator of its own.
+        profile) echo verify-profile.sh ;;
         *) return 1 ;;
     esac
 }

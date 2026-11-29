@@ -284,6 +284,8 @@ echo "ok: phone in Persian, Datapavan in English: the plan's card says '$card'"
 if [ -f "$ADVANCED_APK" ]; then
     adb shell pm list packages "$ADVANCED" | grep -q "package:$ADVANCED\$" || INSTALLED_ADVANCED=1
     adb install -r "$ADVANCED_APK" >/dev/null
+    # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+    profile_off "$ADVANCED"
     # Whether the names' section's limits quote $1, the screen opened afresh in the language $2. The sentence holds
     # quotes, which the dump may write in other quotes, so the line above it, as that language's file has it, leads
     # there.

@@ -196,6 +196,8 @@ if ! wait_up 90 wifi; then
 fi
 wait_settled 60 || fail "the emulator's networks kept changing for 60 s ($(networks)); this is the emulator, not the network part"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null

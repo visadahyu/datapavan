@@ -148,6 +148,8 @@ adb install -r "$APK" >/dev/null
 # As a new install: the log's default is then what a new user gets (ADR 0040).
 adb shell pm clear "$PKG" >/dev/null
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 # The screen checks read English. Android 13 and later can set the network part's language alone; before, the

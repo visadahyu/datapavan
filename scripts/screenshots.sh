@@ -130,6 +130,8 @@ now_screens() {
     }
     CHECK_CLEANUP=now_restore
     allow_vpn "$PKG" || { echo "SCREENSHOTS FAILED: no VPN consent for $PKG" >&2; exit 1; }
+    # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+    profile_off "$PKG"
     adb shell appops set "$PKG" GET_USAGE_STATS allow
     for mode in light dark; do
         if [ "$mode" = dark ]; then locales="${NOW_DARK_LOCALES:-en fa}"; adb shell cmd uimode night yes >/dev/null; else locales="${NOW_LOCALES:-en fr de es ru zh-CN ar fa en-XA ar-XB}"; adb shell cmd uimode night no >/dev/null; fi

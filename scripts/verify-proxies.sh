@@ -301,6 +301,8 @@ WHATSAPP_UID=$(uid_of "$FIXTURE.whatsapp")
 SIGNAL_UID=$(uid_of "$FIXTURE.signal")
 [ -n "$APP_UID" ] && [ -n "$TELEGRAM_UID" ] && [ -n "$WHATSAPP_UID" ] && [ -n "$SIGNAL_UID" ] || fail "the fixtures did not install"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null

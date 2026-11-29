@@ -278,6 +278,8 @@ emulator rust-toolchain.toml
 emulator scripts/verify-network.sh
 emulator scripts/verify-identity.sh
 emulator scripts/identity-probe/src/org/visadahyu/datapavan/identityprobe/ProbeActivity.java
+emulator scripts/verify-profile.sh
+emulator scripts/panic-fixture/src/org/visadahyu/datapavan/panicfixture/Send.java
 emulator scripts/adb-ui.sh
 emulator scripts/emulator-shard.sh
 emulator scripts/test-tool/src/Tool.java
@@ -435,21 +437,21 @@ TABLE
 full           build=false emulator=false wireguard=false shards=[]
 docs           build=false emulator=false wireguard=false shards=[]
 lab            build=true emulator=false wireguard=false shards=[]
-app            build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
-again          build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
-moved          build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
-failing        build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking"]
-fixed          build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking"]
+app            build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
+again          build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
+moved          build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
+failing        build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking","profile"]
+fixed          build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking","profile"]
 build_only     build=false emulator=false wireguard=false shards=[]
 none_proved    build=false emulator=false wireguard=false shards=[]
-half           build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking"]
-symlink        build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
-submodule      build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
-unproved       build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
+half           build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking","profile"]
+symlink        build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
+submodule      build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
+unproved       build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
 legacy         build=true emulator=false wireguard=true shards=["wireguard"]
 legacy_docs    build=true emulator=false wireguard=true shards=["wireguard"]
-wg_only        build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","wireguard"]
-not_wg         build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking"]
+wg_only        build=true emulator=true wireguard=true shards=["network","audit","screens","dns","proxies","blocking","profile","wireguard"]
+not_wg         build=true emulator=true wireguard=false shards=["network","audit","screens","dns","proxies","blocking","profile"]
 wg_failed      build=true emulator=false wireguard=true shards=["wireguard"]
 wg_failed_docs build=true emulator=false wireguard=true shards=["wireguard"]
 CASES

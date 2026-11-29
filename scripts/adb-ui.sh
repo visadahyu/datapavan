@@ -510,6 +510,25 @@ allow_vpn() {
     return 1
 }
 
+# Datapavan Advanced reads ADR 0047's switch, never answered, as on (W9, part 1): the checks of ordinary use turn it off,
+# as a user who answered "No" has it, by its file, in a debug build, with no process of the app running. Basic reads it
+# as off until its own question; scripts/verify-profile.sh checks the switch itself.
+profile_off() {
+    adb shell am force-stop "$1" </dev/null
+    adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf off > /data/data/$1/no_backup/profile'" </dev/null
+}
+
+# The same in a release build, which has no run-as, by taps: the audit's settings, the row of the switch, and the switch
+# on the network part's screen, which no code guards yet. The app's process is stopped after.
+profile_off_by_taps() {
+    start_audit "$1" || return 1
+    tap_id settings || return 1
+    within 30 tap_text "Keep nothing on this phone" || return 1
+    within 15 tap_id profile-switch || return 1
+    sleep 2
+    adb shell am force-stop "$1" </dev/null
+}
+
 # Wakes the screen, starts Datapavan in English and waits for the summary's navigation bar: Basic, or the
 # edition whose package is $1. The audit's screen keeps its class name in every edition (ADR 0045).
 start_audit() {

@@ -249,6 +249,8 @@ adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 WORKLOAD_UID=$(adb shell cmd package list packages -U "$WORKLOAD" | tr -d '\r' | sed -n "s/^package:$WORKLOAD uid:\([0-9]*\)$/\1/p")
 [ -n "$WORKLOAD_UID" ] || fail "the workload app did not install"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"

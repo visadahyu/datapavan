@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    W9 part 1's PanicKit fixture (scripts/verify-profile.sh; ADR 0047, decision 7): an app of this project's own that
+    plays a PanicKit trigger app, as Ripple does, from PanicKit's protocol (info.guardianproject.panic, read at aa55a38):
+    a CONNECT and a DISCONNECT activity that a responder's own settings reach, and one activity that sends a responder
+    TRIGGER, CONNECT or DISCONNECT, started for a result as PanicKit's triggers send them, or by a plain startActivity.
+    The check builds it as .a, the app it connects; .b, a stranger; and .a again signed with a second throwaway key, an
+    impostor of the connected app. .b also relays a launch it was started with for a result to Datapavan with
+    FLAG_ACTIVITY_FORWARD_RESULT, as another responder could pass Ripple's on. No permission, no network. Emulators only;
+    never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.datapavan.panicfixture">
+
+    <application android:label="Datapavan panic fixture" android:hasCode="true">
+        <!-- Started by adb: sends one PanicKit action to Datapavan and logs the answer. -->
+        <activity android:name="org.visadahyu.datapavan.panicfixture.Send" android:exported="true" />
+        <!-- A trigger app's own: a responder connects or disconnects itself here (PanicResponder.setTriggerPackageName). -->
+        <activity android:name="org.visadahyu.datapavan.panicfixture.Connected" android:exported="true">
+            <intent-filter>
+                <action android:name="info.guardianproject.panic.action.CONNECT" />
+                <action android:name="info.guardianproject.panic.action.DISCONNECT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- The stranger's relay: what it was started with for a result goes on to Datapavan, the result forwarded. -->
+        <activity android:name="org.visadahyu.datapavan.panicfixture.Relay" android:exported="true" />
+    </application>
+</manifest>

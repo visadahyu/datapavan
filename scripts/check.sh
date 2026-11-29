@@ -301,6 +301,15 @@ android_gates() {
     for pending in "$ROOT"/android/*/src/main/res/values/strings_untranslated.xml; do
         [ ! -f "$pending" ] || python3 -I "$ROOT/scripts/plain-language.py" "$pending"
     done
+    # Every copy to the clipboard goes through SensitiveCopy, which marks it sensitive under ADR 0047's profile and a
+    # secret always (W9, part 1, decision 7). Read from a file list, not a pipe that grep could close early.
+    echo "== Android: the clipboard is written in one place (shared/.../safety/SensitiveCopy.kt)"
+    local copies
+    copies=$(grep -rl --include='*.kt' 'setPrimaryClip' "$ROOT/android" | grep -v '/build' | sed "s|^$ROOT/||" | sort || true)
+    if [ "$copies" != "android/shared/src/main/java/org/visadahyu/datapavan/safety/SensitiveCopy.kt" ]; then
+        echo "setPrimaryClip outside SensitiveCopy.kt: $copies" >&2
+        exit 1
+    fi
     echo "== Android: the network part's colours are the audit app's (network/.../ui/Theme.kt)"
     diff <(grep -o 'Color(0x[0-9A-F]*)' "$ROOT/android/app/src/main/java/org/visadahyu/datapavan/ui/Theme.kt") \
         <(grep -o 'Color(0x[0-9A-F]*)' "$ROOT/android/network/src/main/java/org/visadahyu/datapavan/network/ui/Theme.kt")

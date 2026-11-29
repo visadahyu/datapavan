@@ -137,6 +137,8 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then ope
 wait_for "$(string values status_off)" 15 || fail "the network part does not say it is off"
 [ -z "$(vpn_line)" ] || fail "Android lists the network part's VPN before it was turned on"
 if is_emulator; then allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"; fi
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+profile_off "$PKG"
 tap_now "$(string values turn_on)" || fail "no button to turn the network part on"
 if ! wait_for "$(string values status_on)" 5; then
     echo "Waiting three minutes for the VPN request to be allowed on the phone's screen"

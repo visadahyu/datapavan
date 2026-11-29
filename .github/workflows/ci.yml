@@ -392,6 +392,8 @@ jobs:
   # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);
   # - blocking: tracker blocking and its undo (W8, part 3a, ADR 0053), the project's blocking fixture against the
   #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;
+  # - profile: ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the
+  #   project's own fixture and Advanced's own lock (W9, part 1, scripts/verify-profile.sh), in both editions;
   # - wireguard: the network part's WireGuard upstream and the import of its configurations against the lab's peers of the
   #   kernel's WireGuard on the runner (scripts/verify-wireguard.sh, verify-wireguard-import.sh), only where the
   #   scope rule's WireGuard checks run, and in the weekly run.

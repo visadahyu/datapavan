@@ -99,6 +99,9 @@ keytool -genkeypair -keystore "$WORK/throwaway.jks" -storepass throwaway -keypas
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$WORK/network-release.apk" >/dev/null
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+# ADR 0047's switch, never answered, reads as on in Advanced (W9, part 1): turned off by taps, as a user who answered
+# "No" has it, so that the log keeps what the retention chosen below says.
+profile_off_by_taps "$PKG" || fail "the switch could not be turned off by taps in the release build"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 # In a release build the network screen is not exported (ADR 0045): it is reached as users reach it, from
 # the audit's network page. start_audit sets the app's language to English, so that buttons are found by

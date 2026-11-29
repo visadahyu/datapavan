@@ -57,6 +57,8 @@ restore() {
 trap restore EXIT
 
 adb install -r -g "$APK" >/dev/null
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
+profile_off "$PKG"
 # The speech log is signed with a key made at each build: an older copy is removed first.
 adb uninstall org.visadahyu.datapavan.speechlog >/dev/null 2>&1 || true
 adb install "$LOG_APK" >/dev/null
