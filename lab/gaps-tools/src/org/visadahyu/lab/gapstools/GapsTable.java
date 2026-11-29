@@ -55,14 +55,14 @@ public final class GapsTable {
 
     static String results(List<List<String>> rows) {
         StringBuilder out = new StringBuilder();
-        out.append("| Behaviour | Part | Android | Result | Measured | Trials: events, rate (95 % interval) | Source (read) | What Datapavan Advanced does | Run |\n");
-        out.append("|---|---|---|---|---|---|---|---|---|\n");
+        out.append("| Behaviour | Part | Android | Result | Measured | Trials: events, rate (95 % interval) | Source (read) | What Datapavan Advanced does | Run | Repeated |\n");
+        out.append("|---|---|---|---|---|---|---|---|---|---|\n");
         for (List<String> row : rows) {
             Map<String, String> r = named(row);
             String timing = r.get("events").equals("-") ? "-" : r.get("trials") + ": " + r.get("events") + ", " + r.get("rate") + " (" + r.get("ci95") + ")";
             String run = r.get("run").equals("-") ? "-" : "[" + r.get("date") + "](" + r.get("run") + ")";
             out.append(line(List.of("`" + r.get("behaviour") + "`", r.get("part"), r.get("android"), r.get("result"), r.get("measured"), timing,
-                    r.get("source") + " (" + r.get("source_read") + ")", r.get("watch"), run)));
+                    r.get("source") + " (" + r.get("source_read") + ")", r.get("advanced"), run, r.get("repeated"))));
         }
         return out.toString();
     }

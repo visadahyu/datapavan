@@ -265,6 +265,20 @@ Also outside this ADR:
 - runs on phones of other makers beyond the lab's own;
 - what Advanced does about a route beyond decision 3's labels, which the ADR that builds it decides.
 
+## Amendments
+
+**Proposed 2026-11-29, not accepted** (the maintainer accepts or refuses it; until then it changes nothing). For
+roadmap step M1 ([the pre-registration](../platform-gaps/M1-PREREGISTRATION.md)): decision 2's row gains a field,
+**`repeated`**, the project's own second run of the row: two runs on the same debug build of Advanced (its APK's
+SHA-256 recorded with each run), on two boots of the same image, compared by the pre-registered rules; `replicated`
+stays for the person or organisation outside the project who ran the command, and a repeat is never called a
+replication. `carried-by-system` gains a statement for its two cache parts (`resolver-cache-answer`,
+`resolver-cache-nxdomain`), since "carried" does not describe a lookup that never leaves: "An answer that Android's
+resolver keeps for one app answers another app's lookup of the same name on the same network, without a lookup that
+any VPN sees; the time to live decides how long", whose public source is AOSP's DnsResolver (one cache per network),
+read and dated with the rows. Decision 2's versions are Android 10, 11, 12, 14, 15, 16 and 17, as the table already
+covers.
+
 ## Sources
 
 - Android 10 privacy changes: https://developer.android.com/about/versions/10/privacy/changes (read on 2026-11-14)

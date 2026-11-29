@@ -28,7 +28,7 @@ final class FixtureMicrophone {
             } finally {
                 recorder.release();
             }
-            GapsFixture.out("read kind=mic answer=read count=" + total);
+            GapsFixture.out("read kind=mic answer=read count=" + total + GapsFixture.at());
         } catch (RuntimeException e) {
             GapsFixture.out("read kind=mic answer=refused error=" + e.getClass().getSimpleName());
         } finally {

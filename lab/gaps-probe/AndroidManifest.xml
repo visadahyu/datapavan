@@ -28,6 +28,12 @@
         </intent>
     </queries>
 
+    <!-- appops-closed, G5's control: this app instrumenting itself, an instrumented caller of getHistoricalOps. -->
+    <instrumentation
+        android:name="org.visadahyu.lab.gapsprobe.AppOpsClosed$Instrumented"
+        android:label="Gaps probe (lab)"
+        android:targetPackage="org.visadahyu.lab.gapsprobe" />
+
     <application android:label="Gaps probe (lab)" android:hasCode="true" android:usesCleartextTraffic="true">
         <activity android:name="org.visadahyu.lab.gapsprobe.GapsProbe" android:exported="true" />
         <service

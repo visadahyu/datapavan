@@ -7,7 +7,9 @@ import android.content.pm.ResolveInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import java.net.InetAddress;
+import java.util.Locale;
 import java.net.UnknownHostException;
 
 /**
@@ -15,15 +17,52 @@ import java.net.UnknownHostException;
  * download service fetch a fixed file from the lab's server; "tab" opens a page of the lab's server as
  * a Custom Tab, which the image's browser loads; "resolve" looks up names under .example (RFC 2606),
  * a new one each trial, so that no answer comes from a cache. The run reads which UID the network part was given
- * for each, against the capture.
+ * for each, against the capture. "cache" makes one lookup of the name the run's trial gives, for Android's shared
+ * cache (the run has the probe and its peer, two UIDs, look the same name up): for the kind "answer", name
+ * trial mod 6 of a fixed list of names that resolve (RFC 2606, section 3); for "nxdomain", a name that does not
+ * exist, built here under a fixed reserved suffix from the trial and the run's token, which is checked first. It
+ * logs the answer and how long the lookup took. The probe takes no name from outside (ADR 0048, decision 3).
  */
 final class CarriedBySystem {
+    /** The names of the kind "answer": RFC 2606's second-level names and their www. names. */
+    static final String[] ANSWER_NAMES = {"example.com", "example.net", "example.org", "www.example.com", "www.example.net", "www.example.org"};
+
     private CarriedBySystem() {}
 
-    static void run(Activity activity, String step, int trials) throws Exception {
+    static void run(Activity activity, String step, int trials, Intent intent) throws Exception {
         if (step.equals("download")) download(activity);
         else if (step.equals("tab")) tab(activity);
         else if (step.startsWith("resolve")) resolve(step, trials);
+        else if (step.equals("cache")) cache(activity, intent.getStringExtra("kind"), intent.getIntExtra("trial", -1), intent.getStringExtra("token"));
+    }
+
+    /** The name of one cache trial, or null when the kind, the trial or the token is not one this probe makes. */
+    static String cacheName(String kind, int trial, String token) {
+        if (trial < 0 || trial > 9999) return null;
+        if ("answer".equals(kind)) return ANSWER_NAMES[trial % ANSWER_NAMES.length];
+        if ("nxdomain".equals(kind) && token != null && token.matches("[0-9a-z]{1,8}")) return "c" + trial + "-" + token + ".cache.gaps.example";
+        return null;
+    }
+
+    private static void cache(Activity activity, String kind, int trial, String token) {
+        String who = activity.getPackageName().endsWith(".peer") ? "peer" : "probe";
+        String name = cacheName(kind, trial, token);
+        String step = "cache-" + ("nxdomain".equals(kind) ? "nxdomain" : "answer");
+        if (name == null) {
+            GapsProbe.out("carried-by-system", step, "trial=" + trial + " who=" + who + " answer=refused");
+            return;
+        }
+        long start = SystemClock.elapsedRealtimeNanos();
+        String answer;
+        try {
+            InetAddress.getAllByName(name);
+            answer = "address";
+        } catch (UnknownHostException e) {
+            answer = "none";
+        }
+        double ms = (SystemClock.elapsedRealtimeNanos() - start) / 1e6;
+        GapsProbe.out("carried-by-system", step, "trial=" + trial + " who=" + who + " name=" + name + " answer=" + answer
+                + " ms=" + String.format(Locale.ROOT, "%.3f", ms));
     }
 
     private static void download(Activity activity) throws InterruptedException {

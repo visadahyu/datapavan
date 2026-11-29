@@ -1,10 +1,13 @@
 package org.visadahyu.lab.gapsprobe;
 
+import android.app.Activity;
 import android.app.AppOpsManager;
+import android.app.Instrumentation;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
@@ -12,6 +15,7 @@ import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.IBinder;
 import android.os.Process;
 import java.lang.reflect.InvocationTargetException;
@@ -32,14 +36,26 @@ import java.util.function.Consumer;
  * microphone and the camera for 40 seconds, from a foreground service, so that Android neither freezes
  * nor ends this app while the fixture is on screen; "self-mic" records one second with this app's own
  * microphone, the watcher's control. The recording stays in memory and is dropped.
+ *
+ * G5's control (M1): "history-default" asks for the own history again 30 seconds later ("scope=own-later");
+ * {@link Instrumented}, this app's own instrumentation, asks the same history as an instrumented caller, which
+ * AOSP's AppOpsService names among the callers it answers. lab/run.sh starts it over adb ("history-instrumented",
+ * am instrument), and the step "self-instrument" has this app start it itself, without adb, through
+ * Context.startInstrumentation, as any installed app may try: the step it names ("as") then runs in the
+ * instrumented process, and this line records whether Android let it start.
  */
 final class AppOpsClosed {
     private static final String FIXTURE = "org.visadahyu.lab.gapsfixture";
 
     private AppOpsClosed() {}
 
-    static void run(Context context, String step) throws Exception {
-        if (step.startsWith("history")) history(context, step);
+    /** The steps an instrumented process may run. */
+    static final java.util.List<String> INSTRUMENTED_STEPS = java.util.List.of("history-instrumented", "history-self-instrumented",
+            "history-self-instrumented-granted");
+
+    static void run(Context context, String step, String as) throws Exception {
+        if (step.equals("self-instrument")) selfInstrument(context, as);
+        else if (step.startsWith("history")) history(context, step);
         else if (step.equals("watch")) context.startForegroundService(new Intent(context, Watcher.class));
         else if (step.equals("self-mic")) GapsProbe.out("appops-closed", step, "recorded bytes=" + recordOneSecond());
     }
@@ -49,6 +65,55 @@ final class AppOpsClosed {
         GapsProbe.out("appops-closed", step, "scope=all " + ask(context, -1, fixture));
         // The control: the same call for this app's own UID only.
         GapsProbe.out("appops-closed", step, "scope=own " + ask(context, Process.myUid(), Process.myUid()));
+        if (step.equals("history-default")) {
+            // The same, 30 seconds later: a history written with a delay would open now.
+            Thread.sleep(30_000);
+            GapsProbe.out("appops-closed", step, "scope=own-later " + ask(context, Process.myUid(), Process.myUid()));
+        }
+    }
+
+    /** Starts this app's own instrumentation, without adb, for the step "as"; the process is then started again. */
+    private static void selfInstrument(Context context, String as) {
+        if (!INSTRUMENTED_STEPS.contains(as)) {
+            GapsProbe.out("appops-closed", "self-instrument", "as=" + as + " answer=unknown-step");
+            return;
+        }
+        Bundle arguments = new Bundle();
+        arguments.putString("step", as);
+        try {
+            boolean started = context.startInstrumentation(new ComponentName(context, Instrumented.class), null, arguments);
+            GapsProbe.out("appops-closed", "self-instrument", "as=" + as + " answer=" + (started ? "started" : "failed"));
+        } catch (RuntimeException e) {
+            GapsProbe.out("appops-closed", "self-instrument", "as=" + as + " answer=refused error=" + e.getClass().getSimpleName());
+        }
+    }
+
+    /**
+     * This app instrumenting itself: the history asked as an instrumented caller, then the instrumentation ends.
+     * Its step comes from its arguments ("step"), one of {@link #INSTRUMENTED_STEPS}.
+     */
+    public static final class Instrumented extends Instrumentation {
+        private String step = "history-instrumented";
+
+        @Override
+        public void onCreate(Bundle arguments) {
+            super.onCreate(arguments);
+            String asked = arguments == null ? null : arguments.getString("step");
+            if (asked != null && INSTRUMENTED_STEPS.contains(asked)) step = asked;
+            start();
+        }
+
+        @Override
+        public void onStart() {
+            try {
+                GapsProbe.out("appops-closed", step, "instrumented uid=" + Process.myUid());
+                history(getTargetContext(), step);
+            } catch (Throwable t) {
+                GapsProbe.out("appops-closed", step, "error " + GapsProbe.word(t));
+            }
+            GapsProbe.out("appops-closed", step, "done");
+            finish(Activity.RESULT_OK, new Bundle());
+        }
     }
 
     /** One call of getHistoricalOps for the last hour, for every UID (-1) or one; the first stage that fails. */

@@ -9,10 +9,32 @@ final class GapsCsv {
     static final List<String> COLUMNS = List.of(
             "behaviour", "part", "android", "api", "image", "image_revision", "archive_sha1", "image_files_sha256",
             "fingerprint", "security_patch", "play_update", "resolver", "emulator", "result", "measured", "trials",
+            "events", "rate", "ci95", "source", "source_read", "advanced", "probe_commit", "date", "run",
+            "capture_sha256", "repeated", "replicated");
+
+    /**
+     * The columns before M1 (2026-11-14 to 2026-11-29): "watch" where "advanced" is now, and no "repeated". A
+     * results.csv with this header is still read, and written again with the columns of today.
+     */
+    static final List<String> COLUMNS_BEFORE_M1 = List.of(
+            "behaviour", "part", "android", "api", "image", "image_revision", "archive_sha1", "image_files_sha256",
+            "fingerprint", "security_patch", "play_update", "resolver", "emulator", "result", "measured", "trials",
             "events", "rate", "ci95", "source", "source_read", "watch", "probe_commit", "date", "run",
             "capture_sha256", "replicated");
 
     private GapsCsv() {}
+
+    /** A row read under the header given, in today's columns: "watch" becomes "advanced", "repeated" is "not yet". */
+    static List<String> migrate(List<String> header, List<String> row) {
+        if (header.equals(COLUMNS)) return row;
+        if (!header.equals(COLUMNS_BEFORE_M1)) throw new IllegalArgumentException("a header of neither today's columns nor those before M1: " + header);
+        List<String> out = new ArrayList<>();
+        for (String column : COLUMNS) {
+            if (column.equals("repeated")) out.add("not yet");
+            else out.add(row.get(header.indexOf(column.equals("advanced") ? "watch" : column)));
+        }
+        return out;
+    }
 
     static List<String> parse(String line) {
         List<String> fields = new ArrayList<>();

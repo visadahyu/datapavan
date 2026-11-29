@@ -14,39 +14,72 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Turns the raw output of one run of lab/run.sh into rows of docs/platform-gaps/results.csv.
  *
- *   GapsRows row RUN_DIR             prints the run's rows
- *   GapsRows add RUN_DIR RESULTS     puts them into RESULTS, in place of the rows of the same behaviour,
- *                                    part and API level
+ *   GapsRows row RUN_DIR              prints the run's rows
+ *   GapsRows add RUN_DIR RESULTS      puts them into RESULTS, in place of the rows of the same behaviour, part,
+ *                                     API level and image (its revision, fingerprint, Google Play system update and
+ *                                     resolver module)
+ *   GapsRows repeat RUN_DIR RESULTS   compares the run with the run of each of its rows in RESULTS, and fills the
+ *                                     rows' "repeated" (M1's pre-registration)
+ *   GapsRows migrate RESULTS          writes RESULTS again in today's columns
  *
  * The result of each row compares what was measured with what the behaviour's public source states
  * (ADR 0048): "held", "not held", "in part", "not run", or "measured" where no source makes a claim to hold
  * (the resolver without Private DNS: ADR 0048 measures its UIDs, not assumes them). A row whose result differs from its source,
  * or that measures what no public source states, is a possible new finding and is not added (ADR 0048,
- * decision 4): adding is a person's decision, after reading the row.
+ * decision 4): adding is a person's decision, after reading the row. The triggers that M1 registered before its
+ * runs (docs/platform-gaps/M1-PREREGISTRATION.md) are checked here: when one holds, no row is given, and the tool
+ * exits with 3, which lab/run.sh and lab/promote.sh take as the stop rule.
  */
 public final class GapsRows {
     /** The behaviours in the order of ADR 0048's table. */
     static final List<String> ORDER = List.of("vpn-seen", "appops-closed", "proc-net", "loopback", "indicators",
             "carried-by-system", "short-lived", "webview");
+    /** The behaviours whose runs install Datapavan Advanced, whose build a repeat must share. */
+    static final Set<String> OBSERVED_BY_ADVANCED = Set.of("vpn-seen", "loopback", "carried-by-system", "short-lived", "webview");
     private static final String PROBE = "org.visadahyu.lab.gapsprobe";
+    private static final String PEER = "org.visadahyu.lab.gapsprobe.peer";
     private static final String FIXTURE = "org.visadahyu.lab.gapsfixture";
+    private static final String FIXTURE_LABEL = "Gaps fixture (lab)";
     private static final String READ = "2026-11-14";
     private static final String UNDATED = "-";
+    /** The keys of a part's map that are not columns: the facts two runs are compared by. */
+    private static final String FACT = "fact:";
 
     private GapsRows() {}
 
+    /** A pre-registered trigger held: the stop rule, no row (exit 3). */
+    static final class TriggerException extends IllegalStateException {
+        TriggerException(String message) {
+            super(message);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
-        if (args.length == 2 && args[0].equals("row")) {
-            for (List<String> row : rows(Path.of(args[1]))) System.out.println(GapsCsv.format(row));
-        } else if (args.length == 3 && args[0].equals("add")) {
-            add(rows(Path.of(args[1])), Path.of(args[2]));
-        } else {
-            System.err.println("usage: GapsRows row RUN_DIR | add RUN_DIR RESULTS_CSV");
-            System.exit(2);
+        try {
+            if (args.length == 2 && args[0].equals("row")) {
+                for (List<String> row : rows(Path.of(args[1]))) System.out.println(GapsCsv.format(row));
+            } else if (args.length == 3 && args[0].equals("add")) {
+                add(Path.of(args[1]), Path.of(args[2]));
+            } else if (args.length == 3 && args[0].equals("repeat")) {
+                for (String line : repeat(Path.of(args[1]), Path.of(args[2]))) System.out.println(line);
+            } else if (args.length == 2 && args[0].equals("migrate")) {
+                write(read(Path.of(args[1])), Path.of(args[1]));
+            } else {
+                System.err.println("usage: GapsRows row RUN_DIR | add RUN_DIR RESULTS_CSV | repeat RUN_DIR RESULTS_CSV | migrate RESULTS_CSV");
+                System.exit(2);
+            }
+        } catch (TriggerException e) {
+            System.err.println("possible new finding, a pre-registered trigger (ADR 0048, decision 4, route 2): " + e.getMessage());
+            System.exit(3);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            System.err.println("refused: " + e.getMessage());
+            System.exit(1);
         }
     }
 
@@ -60,6 +93,8 @@ public final class GapsRows {
         /** The names under .gaps.example that the capture's DNS packets hold. */
         final Set<String> queries = new TreeSet<>();
         final Map<Integer, List<String>> packages = new TreeMap<>();
+        /** The pre-registered triggers that held, checked by each behaviour. */
+        final List<String> triggers = new ArrayList<>();
 
         GapsRun(Path dir) throws IOException {
             this.dir = dir;
@@ -87,6 +122,19 @@ public final class GapsRows {
 
         String fact(String key) {
             return facts.getOrDefault(key, "-");
+        }
+
+        /** A run of M1's tools, which name the run's purpose: the 2026-11-14 runs do not. */
+        boolean m1() {
+            return facts.containsKey("purpose");
+        }
+
+        boolean smoke() {
+            return fact("purpose").equals("smoke");
+        }
+
+        int api() {
+            return (int) Double.parseDouble(fact("api"));
         }
 
         int uid(String pkg) {
@@ -123,6 +171,20 @@ public final class GapsRows {
             List<String> names = packages.get(Integer.parseInt(uid));
             return "UID " + uid + (names == null ? "" : " (" + String.join(", ", names) + ")");
         }
+
+        /** A UID as its packages, for comparing two runs whose UIDs differ: "-", a system UID, or the packages. */
+        String packagesOf(String uid) {
+            if (!uid.matches("[0-9]+")) return uid;
+            List<String> names = packages.get(Integer.parseInt(uid));
+            return names == null ? (Integer.parseInt(uid) < 10_000 ? "system:" + uid : "uid") : String.join("+", names);
+        }
+
+        /** The observed lines that start with the prefix given, without it. */
+        List<String> observedAfter(String prefix) {
+            List<String> out = new ArrayList<>();
+            for (String line : observed) if (line.startsWith(prefix)) out.add(line.substring(prefix.length()));
+            return out;
+        }
     }
 
     static List<String> lines(Path file) throws IOException {
@@ -143,8 +205,21 @@ public final class GapsRows {
         return out;
     }
 
-    static List<List<String>> rows(Path dir) throws IOException {
-        GapsRun run = new GapsRun(dir);
+    /** Whether a run's behaviour and parts make it a timing run (ADR 0048, decision 2). */
+    static boolean timing(GapsRun run) {
+        String parts = "," + run.fact("parts") + ",";
+        return run.fact("behaviour").equals("short-lived")
+                || run.fact("behaviour").equals("carried-by-system") && (parts.contains(",resolver,") || parts.contains(",cache,"));
+    }
+
+    /** The run's parts, each a map of its columns and of its facts ("fact:..."), after M1's checks. */
+    static List<Map<String, String>> parts(GapsRun run) throws IOException {
+        // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet. A smoke run tests
+        // the tools; its rows are given, and never promoted.
+        if (run.m1() && timing(run) && !run.smoke()) {
+            if (!run.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
+            if (!run.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
+        }
         List<Map<String, String>> parts = new ArrayList<>();
         switch (run.fact("behaviour")) {
             case "vpn-seen": parts.add(vpnSeen(run)); break;
@@ -155,37 +230,54 @@ public final class GapsRows {
             case "carried-by-system": parts.addAll(carriedBySystem(run)); break;
             case "short-lived": parts.add(shortLived(run, "udp")); parts.add(shortLived(run, "tcp")); break;
             case "webview": parts.add(webview(run)); break;
-            default: throw new IllegalArgumentException("no behaviour in " + dir.resolve("run.txt"));
+            default: throw new IllegalArgumentException("no behaviour in " + run.dir.resolve("run.txt"));
         }
-        List<List<String>> out = new ArrayList<>();
         for (Map<String, String> part : parts) {
-            Map<String, String> row = new HashMap<>(part);
-            for (String key : List.of("behaviour", "android", "api", "image", "image_revision", "archive_sha1",
-                    "image_files_sha256", "fingerprint", "security_patch", "play_update", "resolver", "emulator",
-                    "probe_commit", "run", "capture_sha256")) {
-                row.putIfAbsent(key, run.fact(key));
+            // A result against the source towards more exposure cannot be told by the tools from one more closed:
+            // every "not held" stops the row, and is read privately (M1's pre-registration).
+            if ("not held".equals(part.get("result"))) {
+                run.triggers.add(run.fact("behaviour") + " " + part.getOrDefault("part", "-") + ": not held");
             }
-            row.put("date", run.fact("date").length() >= 10 ? run.fact("date").substring(0, 10) : "-");
-            row.putIfAbsent("part", "-");
-            row.putIfAbsent("trials", "1");
-            row.putIfAbsent("events", "-");
-            row.putIfAbsent("rate", "-");
-            row.putIfAbsent("ci95", "-");
-            row.put("replicated", "not yet");
-            List<String> fields = new ArrayList<>();
-            for (String column : GapsCsv.COLUMNS) fields.add(row.getOrDefault(column, "-"));
-            out.add(fields);
         }
+        if (!run.triggers.isEmpty()) throw new TriggerException(String.join("; ", run.triggers));
+        return parts;
+    }
+
+    static List<List<String>> rows(Path dir) throws IOException {
+        GapsRun run = new GapsRun(dir);
+        List<List<String>> out = new ArrayList<>();
+        for (Map<String, String> part : parts(run)) out.add(row(run, part));
+        if (run.smoke()) System.err.println("a smoke run: its rows test the tools, and are never promoted");
         return out;
     }
 
-    private static Map<String, String> row(String result, String measured, String source, String read, String watch) {
+    private static List<String> row(GapsRun run, Map<String, String> part) {
+        Map<String, String> row = new HashMap<>(part);
+        for (String key : List.of("behaviour", "android", "api", "image", "image_revision", "archive_sha1",
+                "image_files_sha256", "fingerprint", "security_patch", "play_update", "resolver", "emulator",
+                "probe_commit", "run", "capture_sha256")) {
+            row.putIfAbsent(key, run.fact(key));
+        }
+        row.put("date", run.fact("date").length() >= 10 ? run.fact("date").substring(0, 10) : "-");
+        row.putIfAbsent("part", "-");
+        row.putIfAbsent("trials", "1");
+        row.putIfAbsent("events", "-");
+        row.putIfAbsent("rate", "-");
+        row.putIfAbsent("ci95", "-");
+        row.put("repeated", "not yet");
+        row.put("replicated", "not yet");
+        List<String> fields = new ArrayList<>();
+        for (String column : GapsCsv.COLUMNS) fields.add(row.getOrDefault(column, "-"));
+        return fields;
+    }
+
+    private static Map<String, String> row(String result, String measured, String source, String read, String advanced) {
         Map<String, String> row = new HashMap<>();
         row.put("result", result);
         row.put("measured", measured);
         row.put("source", source);
         row.put("source_read", read);
-        row.put("watch", watch);
+        row.put("advanced", advanced);
         return row;
     }
 
@@ -200,6 +292,7 @@ public final class GapsRows {
 
     static Map<String, String> vpnSeen(GapsRun run) {
         Map<String, String> seen = new LinkedHashMap<>();
+        Map<String, String> facts = new LinkedHashMap<>();
         boolean held = true;
         for (String phase : List.of("inside", "left-out", "none")) {
             List<Map<String, String>> active = new ArrayList<>();
@@ -216,6 +309,7 @@ public final class GapsRows {
                 }
             }
             boolean ownVpn = !active.isEmpty() && active.get(0).getOrDefault("transports", "").contains("vpn");
+            facts.put(FACT + phase, active.isEmpty() ? "not measured" : "own-vpn=" + ownVpn + " listed=" + listed + " tun=" + (tun != null));
             if (active.isEmpty()) {
                 seen.put(phase, "not measured");
                 held = false;
@@ -228,47 +322,131 @@ public final class GapsRows {
             else held &= !ownVpn;
         }
         String measured = "inside the tunnel: " + seen.get("inside") + "; left out: " + seen.get("left-out") + "; no VPN: " + seen.get("none");
-        return row(held ? "held" : "not held", measured,
+        Map<String, String> row = row(held ? "held" : "not held", measured,
                 "Android's references for NetworkCapabilities, ConnectivityManager and VpnService.Builder; ADR 0041", UNDATED,
                 "Common tunnel addresses (ADR 0041, decision 3); says that every app can tell a VPN is on, and that an app left out may still find the VPN interface");
+        row.putAll(facts);
+        return row;
+    }
+
+    /** One answer of getHistoricalOps as the row words it: the answer, the error and its stage, the fixture. */
+    private static String answerWords(Map<String, String> k) {
+        return k.getOrDefault("answer", "-") + (k.containsKey("error") ? " (" + k.get("error") + " at " + k.get("stage") + ")" : "")
+                + (k.containsKey("sought") ? ", the fixture " + k.get("sought") : "");
+    }
+
+    private static boolean opensTheFixture(Map<String, String> k) {
+        return "opened".equals(k.get("answer")) && "present".equals(k.get("sought"));
     }
 
     static Map<String, String> appOpsClosed(GapsRun run) {
         Map<String, String> history = new LinkedHashMap<>();
+        Map<String, String> facts = new LinkedHashMap<>();
         boolean ownOpened = false;
-        for (String step : List.of("history-default", "history-hidden-open", "history-granted", "history-granted-hidden-open")) {
+        for (String step : List.of("history-default", "history-hidden-open", "history-granted", "history-granted-hidden-open",
+                "history-self-instrumented", "history-instrumented", "history-self-instrumented-granted")) {
             String answer = "not measured";
+            boolean installedOnly = step.equals("history-default") || step.equals("history-hidden-open")
+                    || step.equals("history-granted") || step.equals("history-granted-hidden-open");
             for (Map<String, String> k : run.probeLines("appops-closed " + step)) {
-                if (k.getOrDefault("scope", "").equals("all")) {
-                    answer = k.getOrDefault("answer", "-") + (k.containsKey("error") ? " (" + k.get("error") + " at " + k.get("stage") + ")" : "")
-                            + (k.containsKey("sought") ? ", the fixture " + k.get("sought") : "");
+                String scope = k.getOrDefault("scope", "");
+                if (scope.equals("all")) {
+                    answer = answerWords(k);
+                    facts.put(FACT + step, k.getOrDefault("answer", "-") + "/" + k.getOrDefault("sought", "-"));
+                    // An app that asks without adb's grant must get nothing of another app's history (the source).
+                    if (opensTheFixture(k) && (step.equals("history-default") || step.equals("history-hidden-open")
+                            || step.equals("history-self-instrumented"))) {
+                        run.triggers.add("appops-closed: " + step + " opened every app's history with the fixture present, without adb's grant");
+                    }
                 }
-                if (k.getOrDefault("scope", "").equals("own") && "opened".equals(k.get("answer"))) ownOpened = true;
+                if ((scope.equals("own") || scope.equals("own-later")) && "opened".equals(k.get("answer"))) {
+                    if (installedOnly) ownOpened = true;
+                    if (k.containsKey("uids") && !k.get("uids").equals("1")) {
+                        run.triggers.add("appops-closed: " + step + " " + scope + " named " + k.get("uids") + " UIDs");
+                    }
+                }
             }
             history.put(step, answer);
         }
+        facts.put(FACT + "own", Boolean.toString(ownOpened));
         Map<String, String> end = run.probeLines("appops-closed watch").stream().filter(k -> k.get("").equals("end")).findFirst().orElse(Map.of());
         int own = Integer.parseInt(end.getOrDefault("own", "0"));
         int fixture = Integer.parseInt(end.getOrDefault("fixture", "0"));
         int other = Integer.parseInt(end.getOrDefault("other", "0"));
+        if (fixture > 0 || other > 0) run.triggers.add("appops-closed: startWatchingActive reported the fixture " + fixture + " and other apps " + other);
+        facts.put(FACT + "watch", end.containsKey("unavailable") ? "unavailable" : "own=" + (own > 0) + " fixture=" + fixture + " other=" + other);
         boolean closed = !history.get("history-default").startsWith("opened");
         boolean unavailable = end.containsKey("unavailable");
-        String result = !closed || fixture > 0 || other > 0 ? "not held" : (own > 0 || unavailable) && ownOpened ? "held" : "in part";
+
+        // G5's control (M1): the own history, or the instrumented call over adb that opens every app's history with
+        // the fixture present. The instrumented call is a control, adb only, and never counts towards "closed".
+        Map<String, String> instrumented = run.probeLines("appops-closed history-instrumented").stream()
+                .filter(k -> "all".equals(k.get("scope"))).findFirst().orElse(null);
+        boolean m1Control = run.probe.stream().anyMatch(l -> l.startsWith("appops-closed history-instrumented ")
+                || l.startsWith("appops-closed self-instrument "));
+        boolean instrumentedOpens = instrumented != null && opensTheFixture(instrumented);
+        boolean controlMet = ownOpened || instrumentedOpens;
+        String reading = "";
+        if (m1Control) {
+            int api = run.api();
+            String view = api >= 30 ? "appops-history fixture RECORD_AUDIO " : "appops-state fixture RECORD_AUDIO ";
+            String listed = run.observed.stream().filter(l -> l.startsWith(view)).map(l -> l.substring(view.length())).findFirst().orElse("-");
+            boolean dumpsysShows = listed.startsWith("yes");
+            String control;
+            if (ownOpened) control = "met by the own history";
+            else if (instrumentedOpens) control = "met by the instrumented call: the call is right, and the own history is closed to the app on this version"
+                    + (dumpsysShows ? "" : " (the run's dumpsys reading did not list the fixture's op)");
+            else if (!dumpsysShows) control = "not met: the history was not recorded (dumpsys does not list the fixture's op); the run is to be fixed and run again";
+            else if (instrumented == null) control = "not met: the instrumented call gave no answer";
+            else if ("opened".equals(instrumented.get("answer"))) control = "not met: the instrumented call opened without the fixture (the request or the recording)";
+            else if ("empty".equals(instrumented.get("answer"))) control = "not met: the instrumented call was answered empty (a fault of the probe, or no instrumented route on this version: the code at the tag decides)";
+            else control = "not met: the instrumented call was refused (" + instrumented.getOrDefault("error", "-") + "; the code at the tag decides)";
+            String self = selfInstrumented(run, "history-self-instrumented");
+            String selfGranted = selfInstrumented(run, "history-self-instrumented-granted");
+            facts.put(FACT + "self-instrument", self);
+            facts.put(FACT + "self-instrument-granted", selfGranted);
+            String needs = "";
+            Map<String, String> grantedSelf = run.probeLines("appops-closed history-self-instrumented-granted").stream()
+                    .filter(k -> "all".equals(k.get("scope"))).findFirst().orElse(null);
+            if (grantedSelf != null && opensTheFixture(grantedSelf)) needs = "; so what needs adb is GET_APP_OPS_STATS's grant, not the instrumentation";
+            String parameters = run.observed.stream().filter(l -> l.startsWith("appops-history-parameters ")).map(l -> l.substring(26)).findFirst().orElse("-");
+            reading = "; G5's control: " + control
+                    + "; the instrumented call over adb (control, adb only): " + history.get("history-instrumented")
+                    + "; the probe instrumenting itself without adb, as installed: " + self
+                    + "; the same with GET_APP_OPS_STATS granted: " + selfGranted + needs
+                    + "; dumpsys lists the fixture's RECORD_AUDIO: " + listed + (api >= 30 ? " (its history view)" : " (plain dumpsys: Android 10 has no history view)")
+                    + "; the history's parameters: " + parameters;
+        }
+        String result = !closed || fixture > 0 || other > 0 ? "not held" : (own > 0 || unavailable) && controlMet ? "held" : "in part";
         String measured = "every app's history, as installed: " + history.get("history-default")
                 + "; with hidden APIs opened on the emulator: " + history.get("history-hidden-open")
                 + "; with GET_APP_OPS_STATS granted over adb: " + history.get("history-granted")
                 + "; with both: " + history.get("history-granted-hidden-open")
                 + "; the probe's own history (control): " + (ownOpened ? "opened" : "not opened")
                 + "; startWatchingActive: " + (unavailable ? "not in this version (from Android 11)" : "the probe's own microphone " + own
-                + " callbacks (control), the fixture's microphone " + fixture + ", other apps " + other);
-        return row(result, measured, "AOSP's AppOpsService.getHistoricalOps, whose code answers another app's history only to the system, "
+                + " callbacks (control), the fixture's microphone " + fixture + ", other apps " + other)
+                + reading;
+        Map<String, String> row = row(result, measured, "AOSP's AppOpsService.getHistoricalOps, whose code answers another app's history only to the system, "
                 + "an instrumented caller, the permission controller or a holder of GET_HISTORICAL_APP_OPS_STATS, and an empty answer to anyone "
                 + "else; AppOpsManager reference (startWatchingActive)", READ,
                 "Not seen. The audit app shows which apps hold each permission (ADR 0014); the words on Advanced's view: not built (ADR 0046, decision 5)");
+        row.putAll(facts);
+        return row;
+    }
+
+    /** What the probe instrumenting itself for the step gave: Android's refusal, or the step's answer. */
+    private static String selfInstrumented(GapsRun run, String step) {
+        Map<String, String> start = run.probeLines("appops-closed self-instrument").stream()
+                .filter(k -> step.equals(k.get("as"))).findFirst().orElse(null);
+        Map<String, String> all = run.probeLines("appops-closed " + step).stream().filter(k -> "all".equals(k.get("scope"))).findFirst().orElse(null);
+        if (all != null) return "started; " + answerWords(all);
+        if (start == null) return "not measured";
+        return start.getOrDefault("answer", "-") + (start.containsKey("error") ? " (" + start.get("error") + ")" : "");
     }
 
     static Map<String, String> procNet(GapsRun run) {
         Map<String, List<String>> byAnswer = new LinkedHashMap<>();
+        Map<String, String> facts = new LinkedHashMap<>();
         boolean held = true;
         int files = 0;
         Set<String> seen = new LinkedHashSet<>();
@@ -278,17 +456,20 @@ public final class GapsRows {
             files++;
             String answer = k.get("answer");
             String error = k.getOrDefault("error", "");
-            java.util.regex.Matcher code = java.util.regex.Pattern.compile("E[A-Z]{3,}").matcher(error);
+            Matcher code = Pattern.compile("E[A-Z]{3,}").matcher(error);
             String errno = code.find() ? code.group() : error;
             String key = answer.equals("read") ? "read (" + k.get("lines") + " lines)" : "refused" + (errno.isEmpty() ? "" : " (" + errno + ")");
             byAnswer.computeIfAbsent(key, x -> new ArrayList<>()).add(k.get("file"));
+            facts.put(FACT + k.get("file"), answer.equals("read") ? "read" : "refused " + errno);
             held &= !answer.equals("read");
         }
         List<String> parts = new ArrayList<>();
         for (Map.Entry<String, List<String>> e : byAnswer.entrySet()) parts.add(String.join(", ", e.getValue()) + ": " + e.getKey());
-        return row(held && files == 6 ? "held" : files == 6 ? "not held" : "in part",
+        Map<String, String> row = row(held && files == 6 ? "held" : files == 6 ? "not held" : "in part",
                 "/proc/net/ " + (parts.isEmpty() ? "not measured" : String.join("; ", parts)),
                 "Android 10 privacy changes", READ, "Not a route Datapavan Advanced labels: it names each flow's app with getConnectionOwnerUid, as the active VPN");
+        row.putAll(facts);
+        return row;
     }
 
     static Map<String, String> loopback(GapsRun run) throws IOException {
@@ -307,20 +488,85 @@ public final class GapsRows {
                 .map(k -> k.getOrDefault("answer", "-") + (k.containsKey("error") ? " (" + k.get("error").replace('_', ' ') + ")" : ""))
                 .findFirst().orElse("not measured");
         boolean held = exchanged.get("v4") && exchanged.get("v6") && toLoopback == 0 && inCapture == 0;
+        // Whether the probe and its peer held Android 17's local-network permission (M1).
+        Map<String, String> grants = new LinkedHashMap<>();
+        for (String line : run.observedAfter("local-network ")) {
+            int space = line.indexOf(' ');
+            if (space > 0) grants.put(line.substring(0, space), line.substring(space + 1).replaceFirst("^granted=", ""));
+        }
         String measured = "two apps exchanged the payload over 127.0.0.1: " + yes(exchanged.get("v4")) + ", over ::1: " + yes(exchanged.get("v6"))
                 + "; the network part's flows to loopback: " + toLoopback + "; packets with the payload in the capture: " + inCapture
-                + "; a socket of an app without INTERNET: " + fixture;
-        return row(held ? "held" : "not held", measured, "Local Mess disclosure, June 2025 (localmess.github.io); ADR 0034", READ,
+                + "; a socket of an app without INTERNET: " + fixture
+                + (grants.isEmpty() ? "" : "; ACCESS_LOCAL_NETWORK granted to the probe: " + grants.getOrDefault(PROBE, "-")
+                        + ", to its peer: " + grants.getOrDefault(PEER, "-"));
+        Map<String, String> row = row(held ? "held" : "not held", measured, "Local Mess disclosure, June 2025 (localmess.github.io); ADR 0034", READ,
                 "Not seen; the words on Advanced's view: not built (ADR 0046, decision 5)");
+        row.put(FACT + "exchanged", exchanged.toString());
+        row.put(FACT + "tunnel", Boolean.toString(toLoopback > 0));
+        row.put(FACT + "capture", Boolean.toString(inCapture != 0));
+        row.put(FACT + "fixture", fixture);
+        return row;
+    }
+
+    /** A time as Android's screens list it ("10:41 AM", "22:41"), in minutes of the day; -1 if it is none. */
+    static int minutes(String text) {
+        Matcher m = Pattern.compile("^(\\d{1,2}):(\\d{2})(?:\\s*([AaPp])\\.?\\s*[Mm]\\.?)?$").matcher(text.trim().replace(' ', ' '));
+        if (!m.matches()) return -1;
+        int hour = Integer.parseInt(m.group(1)) % (m.group(3) == null ? 24 : 12);
+        if (m.group(3) != null && m.group(3).equalsIgnoreCase("p")) hour += 12;
+        return hour * 60 + Integer.parseInt(m.group(2));
+    }
+
+    /** The dashboard's count for each group of the pairs: "Contacts: Used by 3 apps" is 3, "Not used ..." 0. */
+    static Map<String, Integer> counts(List<String> pairs) {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (String pair : pairs) {
+            Matcher used = Pattern.compile("^([^:]+): Used by (\\d+) apps?$").matcher(pair);
+            if (used.matches()) out.put(used.group(1), Integer.parseInt(used.group(2)));
+            else if (pair.matches("^[^:]+: Not used.*")) out.put(pair.substring(0, pair.indexOf(':')), 0);
+        }
+        return out;
+    }
+
+    /** Each group's page, as the run read it: the group and its texts in order. */
+    static Map<String, List<String>> groupPages(GapsRun run, String label) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        for (String line : run.observedAfter("group-" + label + " ")) {
+            int bar = line.indexOf(" | ");
+            if (bar > 0) out.computeIfAbsent(line.substring(0, bar), k -> new ArrayList<>()).add(line.substring(bar + 3));
+        }
+        return out;
+    }
+
+    /** The time listed beside the fixture's label on a group's page (the next time, else the one before), or -1. */
+    static int fixtureTime(List<String> texts) {
+        int at = texts.indexOf(FIXTURE_LABEL);
+        if (at < 0) return -1;
+        for (int i = at + 1; i < Math.min(texts.size(), at + 4); i++) if (minutes(texts.get(i)) >= 0) return minutes(texts.get(i));
+        for (int i = at - 1; i >= Math.max(0, at - 3); i--) if (minutes(texts.get(i)) >= 0) return minutes(texts.get(i));
+        return -1;
+    }
+
+    /** The read kind of the fixture that a dashboard group stands for, or null. */
+    static String kindOf(String group, int api) {
+        if (group.startsWith("Contacts")) return "contacts";
+        if (group.startsWith("Call logs")) return "calllog";
+        if (group.equals("SMS")) return "sms";
+        if (group.equals("Microphone")) return "mic";
+        if (api >= 33 ? group.startsWith("Photos") : group.startsWith("Files")) return "media";
+        return null;
     }
 
     static Map<String, String> indicators(GapsRun run) {
-        int api = (int) Double.parseDouble(run.fact("api"));
+        int api = run.api();
         Map<String, String> reads = new LinkedHashMap<>();
+        Map<String, Integer> readAt = new LinkedHashMap<>();
         for (String line : run.probe) {
             if (!line.startsWith("fixture read ")) continue;
             Map<String, String> k = keys(line.substring(13));
             reads.put(k.get("kind"), "read".equals(k.get("answer")) ? k.get("count") : k.getOrDefault("answer", "-"));
+            Matcher t = Pattern.compile("T(\\d{2}):(\\d{2}):\\d{2}Z$").matcher(k.getOrDefault("at", ""));
+            if (t.find()) readAt.put(k.get("kind"), Integer.parseInt(t.group(1)) * 60 + Integer.parseInt(t.group(2)));
         }
         boolean chip = false;
         boolean toast = false;
@@ -332,7 +578,7 @@ public final class GapsRows {
             if (line.startsWith("privacy-item TYPE_MICROPHONE " + FIXTURE)) chip = true;
             if (line.startsWith("toast ")) {
                 toasts.add(line.substring(6));
-                if (line.contains("Gaps fixture (lab)") && line.contains("clipboard")) toast = true;
+                if (line.contains(FIXTURE_LABEL) && line.contains("clipboard")) toast = true;
             }
             if (line.startsWith("notification ")) notifications.add(line.substring(13));
             if (line.startsWith("dashboard ")) dashboard.add(line.substring(10));
@@ -340,15 +586,92 @@ public final class GapsRows {
         boolean allRead = reads.size() == 6 && reads.values().stream().allMatch(v -> v.matches("[1-9][0-9]*"));
         boolean fixtureNotified = notifications.stream().anyMatch(n -> n.startsWith(FIXTURE));
         boolean held = allRead && !fixtureNotified && (api >= 31 ? chip && toast : !chip && !toast);
+        Map<String, String> facts = new LinkedHashMap<>();
+        facts.put(FACT + "reads", Boolean.toString(allRead));
+        facts.put(FACT + "chip", Boolean.toString(chip));
+        facts.put(FACT + "toast", Boolean.toString(toast));
+        facts.put(FACT + "notified", Boolean.toString(fixtureNotified));
+
+        // G4 (M1): the fixture's operations as Android recorded them; each read must be among them.
+        Map<String, String> ops = new LinkedHashMap<>();
+        for (String line : run.observedAfter("appops-fixture ")) {
+            int colon = line.indexOf(':');
+            if (colon > 0) ops.put(line.substring(0, colon), line.substring(colon + 1).trim());
+        }
+        if (!ops.isEmpty()) {
+            Map<String, String> opOf = new LinkedHashMap<>();
+            opOf.put("contacts", "READ_CONTACTS");
+            opOf.put("calllog", "READ_CALL_LOG");
+            opOf.put("sms", "READ_SMS");
+            opOf.put("media", api >= 33 ? "READ_MEDIA_IMAGES" : "READ_EXTERNAL_STORAGE");
+            opOf.put("clipboard", "READ_CLIPBOARD");
+            opOf.put("mic", "RECORD_AUDIO");
+            for (Map.Entry<String, String> e : opOf.entrySet()) {
+                String count = reads.get(e.getKey());
+                if (count == null || !count.matches("[1-9][0-9]*")) continue;
+                if (!ops.getOrDefault(e.getValue(), "").contains("time=")) {
+                    run.triggers.add("indicators: the fixture's read of " + e.getKey() + " is not among the times cmd appops recorded (" + e.getValue() + ")");
+                }
+            }
+        }
+        // G4 (M1): each group's count before and after the reads, and whether its page names the fixture, when.
+        String groups = "";
+        List<String> before = run.observedAfter("dashboard-before ");
+        if (!before.isEmpty()) {
+            Map<String, Integer> countsBefore = counts(before);
+            Map<String, Integer> countsAfter = counts(dashboard);
+            Map<String, List<String>> pagesBefore = groupPages(run, "before");
+            Map<String, List<String>> pagesAfter = groupPages(run, "after");
+            List<String> described = new ArrayList<>();
+            Set<String> names = new LinkedHashSet<>(countsAfter.keySet());
+            names.addAll(pagesAfter.keySet());
+            for (String group : names) {
+                if (group.equals("Location") || group.equals("Camera")) continue;
+                List<String> page = pagesAfter.getOrDefault(group, List.of());
+                int listed = fixtureTime(page);
+                boolean named = page.contains(FIXTURE_LABEL);
+                String kind = kindOf(group, api);
+                Integer read = kind == null ? null : readAt.get(kind);
+                String when = !named ? "not named" : listed < 0 ? "named, no time" : "named at " + hhmm(listed)
+                        + (read == null ? "" : listed >= read ? ", at or after the read (" + hhmm(read) + ")" : ", before the read (" + hhmm(read) + ")");
+                if (page.size() == 1 && page.get(0).startsWith("(no page")) when = page.get(0).substring(1, page.get(0).length() - 1);
+                described.add(group + " " + countsBefore.getOrDefault(group, -1) + " → " + countsAfter.getOrDefault(group, -1) + " (" + when + ")");
+                facts.put(FACT + "group " + group, Boolean.toString(named));
+                // The read credited to another app: the page does not name the fixture, but names, at or after the
+                // read, a text it did not name before beside a time.
+                if (read != null && !named && !page.isEmpty()) {
+                    List<String> old = pagesBefore.getOrDefault(group, List.of());
+                    for (int i = 0; i < page.size(); i++) {
+                        String text = page.get(i);
+                        if (old.contains(text) || minutes(text) >= 0 || text.matches("(?i)today|yesterday|.*\\d.*") || text.equals(group)) continue;
+                        boolean besideNewTime = false;
+                        for (int j = Math.max(0, i - 1); j <= Math.min(page.size() - 1, i + 1); j++) {
+                            if (minutes(page.get(j)) >= read) besideNewTime = true;
+                        }
+                        if (besideNewTime) run.triggers.add("indicators: " + group + "'s page names, at or after the fixture's read, an app it did not name before, and not the fixture");
+                    }
+                }
+            }
+            String showSystem = run.observedAfter("show-system ").stream().findFirst().orElse("-");
+            groups = "; the dashboard's groups, before → after the reads (each group's page: does it name the fixture, and when, against the read): "
+                    + String.join("; ", described) + "; show system: " + showSystem.replaceFirst(" .*", "");
+        }
         String measured = "the fixture's reads (items, or bytes of the microphone): " + reads
                 + "; microphone indicator: " + (chip ? "shown" : "none")
                 + "; toasts: " + (toasts.isEmpty() ? "none" : String.join(" / ", new TreeSet<>(toasts)))
                 + "; notifications of the fixture: " + (fixtureNotified ? "yes" : "none")
-                + "; the dashboard: " + (dashboard.isEmpty() ? "none" : String.join(" / ", dashboard));
-        return row(allRead ? held ? "held" : "not held" : "in part", measured,
+                + "; the dashboard: " + (dashboard.isEmpty() ? "none" : String.join(" / ", dashboard))
+                + groups;
+        Map<String, String> row = row(allRead ? held ? "held" : "not held" : "in part", measured,
                 "Android 12 behaviour changes for all apps; Google's Help, Manage permissions from the privacy dashboard (in part: it names "
                         + "camera, microphone, calendar \"and more\", not the other groups); Android 10 privacy changes", READ,
                 "Not seen. The audit app shows which apps hold each permission (ADR 0014); the words on Advanced's view: not built (ADR 0046, decision 5)");
+        row.putAll(facts);
+        return row;
+    }
+
+    private static String hhmm(int minutes) {
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
     }
 
     static List<Map<String, String>> carriedBySystem(GapsRun run) throws IOException {
@@ -367,6 +690,8 @@ public final class GapsRows {
                         + describe(run, owners) + "; connections in the capture: " + run.capture.getOrDefault("tcp-syn 10.0.2.2:8792", 0),
                 "NetGuard FAQ, items 8 and 66", READ, notBuilt);
         download.put("part", "download");
+        download.put(FACT + "answer", answer.getOrDefault("answer", "-"));
+        download.put(FACT + "owners", ownerPackages(run, owners));
         if (parts.contains(",download,")) out.add(download);
 
         owners = owners(run.newFlows("tab-before", "tab-after"), ":8792");
@@ -376,11 +701,13 @@ public final class GapsRows {
         if (owners.isEmpty() && screen.contains("FirstRun")) {
             tab = row("not run", "the browser (" + handler + ") showed its first-run screen (" + screen
                     + "), whose terms the run does not accept for anyone; no request reached the lab's server", "Custom Tabs overview", UNDATED, notBuilt);
+            tab.put(FACT + "owners", "first-run");
         } else {
             int browser = run.uid(handler);
             held = !owners.isEmpty() && owners.keySet().stream().allMatch(u -> u.equals(Integer.toString(browser)));
             tab = row(owners.isEmpty() ? "in part" : held ? "held" : "not held", "the Custom Tab's handler: " + handler + "; the network part's flows to the lab's server: "
                     + describe(run, owners), "Custom Tabs overview", UNDATED, notBuilt);
+            tab.put(FACT + "owners", ownerPackages(run, owners));
         }
         tab.put("part", "tab");
         if (parts.contains(",tab,")) out.add(tab);
@@ -413,21 +740,27 @@ public final class GapsRows {
             }
             // Each of the probe's lookups left under the probe's UID or under a UID of the system. With none
             // under the probe's, none did; with some under it and none under the system's or without owner,
-            // every lookup that left (its name is in the capture) did. Otherwise the split is not known.
+            // every lookup that left (its name is in the capture) did. Otherwise the split is not known. Since W8
+            // the capture no longer holds the names, which Advanced answers by encrypted ways: for a run of M1's
+            // tools, a count is known only with none under the probe's UID (M1's pre-registration).
+            boolean witnessed = !run.m1();
             int systemFlows = system.values().stream().mapToInt(Integer::intValue).sum();
-            Integer events = own == 0 ? Integer.valueOf(0) : systemFlows == 0 && unknown == 0 && !mode.equals("hostname") ? Integer.valueOf(seen) : null;
+            Integer events = own == 0 ? Integer.valueOf(0)
+                    : witnessed && systemFlows == 0 && unknown == 0 && !mode.equals("hostname") ? Integer.valueOf(seen) : null;
             // Strict Private DNS: the source says the system secures every app's queries, so none should leave
             // under the app's UID; without it, the row records the UIDs, as ADR 0048 asks, and claims nothing.
             String result = !mode.equals("hostname") ? "measured" : own == 0 && systemTls > 0 ? "held" : "not held";
             List<String> described = new ArrayList<>();
             for (Map.Entry<String, Integer> e : system.entrySet()) described.add(e.getValue() + " " + e.getKey());
-            String networkSays = run.observed.stream().filter(l -> l.startsWith("private-dns " + mode + " ")).map(l -> l.replaceAll(".*watch=", "")).findFirst().orElse("-");
+            String networkSays = run.observed.stream().filter(l -> l.startsWith("private-dns " + mode + " "))
+                    .map(l -> l.replaceAll(".*(watch|advanced)=", "")).findFirst().orElse("-");
             Map<String, String> resolver = row(result, trials + " lookups of names under .example, Private DNS " + mode + " (Datapavan read: " + networkSays
                     + "); their names in the capture: " + seen + (mode.equals("hostname") ? " (encrypted)" : "")
                     + "; the window's DNS flows: " + own + " under the probe's UID, " + (described.isEmpty() ? "none under a UID of the system" : String.join(", ", described))
                     + ", " + unknown + " without owner, and " + others + " of other apps, not counted"
                     + "; trials are the probe's lookups, and events those that left under its UID"
-                    + (events == null ? ", which these flows cannot tell apart, so no rate" : ""),
+                    + (events != null ? "" : witnessed ? ", which these flows cannot tell apart, so no rate"
+                            : ", which these flows cannot tie to each lookup since W8 (the capture no longer holds their names), so no rate"),
                     "Android Developers blog, DNS over TLS support in Android P, 2018 (in part: the system \"automatically secures the DNS "
                             + "queries from all apps\"; it names no UID); otherwise measured, not assumed (ADR 0048)", READ,
                     "A lookup shows under the app when Android names it; under \"Android's resolver\" otherwise: not built (ADR 0048, decision 3)");
@@ -437,6 +770,11 @@ public final class GapsRows {
             if (events != null && trials >= 100) timing(resolver, events, trials);
             else if (events != null) resolver.put("events", Integer.toString(events));
             out.add(resolver);
+        }
+        if (parts.contains(",cache,")) {
+            for (String kind : List.of("answer", "nxdomain")) {
+                if (Files.exists(run.dir.resolve("cache-" + kind + ".txt"))) out.add(GapsCache.row(run, kind));
+            }
         }
         return out;
     }
@@ -486,17 +824,28 @@ public final class GapsRows {
         boolean held = !first.isEmpty() && !second.isEmpty()
                 && first.keySet().stream().allMatch(u -> u.equals(Integer.toString(probe)))
                 && second.keySet().stream().allMatch(u -> u.equals(Integer.toString(probe)));
-        return row(first.isEmpty() || second.isEmpty() ? "in part" : held ? "held" : "not held",
-                "the page's origin: " + describe(run, first) + "; the second origin (image and fetch): " + describe(run, second),
+        String provider = run.observedAfter("webview-provider ").stream().findFirst().orElse(null);
+        Map<String, String> row = row(first.isEmpty() || second.isEmpty() ? "in part" : held ? "held" : "not held",
+                "the page's origin: " + describe(run, first) + "; the second origin (image and fetch): " + describe(run, second)
+                        + (provider == null ? "" : "; the WebView provider: " + (provider.isBlank() ? "not read" : provider)),
                 "Chromium's WebView architecture document (in part: WebView's browser code, its network service included, runs in the "
                         + "app's process; it says nothing of UIDs)", READ,
                 "The flow stays under the app, with its destination's name; the words: not built (ADR 0048, decision 3)");
+        row.put(FACT + "first", ownerPackages(run, first));
+        row.put(FACT + "second", ownerPackages(run, second));
+        return row;
     }
 
     private static Map<String, Integer> owners(List<String[]> flows, String port) {
         Map<String, Integer> out = new TreeMap<>();
         for (String[] f : flows) if (f.length > 3 && f[2].endsWith(port)) out.merge(f[3], 1, Integer::sum);
         return out;
+    }
+
+    private static String ownerPackages(GapsRun run, Map<String, Integer> owners) {
+        Set<String> out = new TreeSet<>();
+        for (String uid : owners.keySet()) out.add(run.packagesOf(uid));
+        return out.isEmpty() ? "none" : String.join(" ", out);
     }
 
     private static String describe(GapsRun run, Map<String, Integer> owners) {
@@ -510,13 +859,34 @@ public final class GapsRows {
         return value ? "yes" : "no";
     }
 
-    /** Puts the rows into the CSV in place of the rows of the same behaviour, part and API level. */
+    /** Refuses a run whose rows may not reach results.csv: a smoke run, or one not promoted into its runs/. */
+    private static GapsRun published(Path dir, Path csv) throws IOException {
+        GapsRun run = new GapsRun(dir);
+        if (run.smoke()) throw new IllegalStateException("a smoke run tests the tools, and its rows never reach results.csv");
+        Path parent = csv.toAbsolutePath().getParent();
+        if (run.m1() && !dir.toRealPath().equals(parent.resolve(run.fact("run")).toAbsolutePath().normalize())) {
+            throw new IllegalStateException(dir + " is not the published " + run.fact("run") + " beside " + csv + ": promote it first (lab/promote.sh)");
+        }
+        return run;
+    }
+
+    /** Puts the run's rows into the CSV in place of the rows of the same key, and sorts them. */
+    static void add(Path dir, Path csv) throws IOException {
+        published(dir, csv);
+        add(rows(dir), csv);
+    }
+
     static void add(List<List<String>> rows, Path csv) throws IOException {
         List<List<String>> all = new ArrayList<>(read(csv));
         for (List<String> row : rows) {
             all.removeIf(old -> key(old).equals(key(row)));
             all.add(row);
         }
+        write(all, csv);
+    }
+
+    static void write(List<List<String>> rows, Path csv) throws IOException {
+        List<List<String>> all = new ArrayList<>(rows);
         all.sort(ROW_ORDER);
         List<String> out = new ArrayList<>();
         out.add(String.join(",", GapsCsv.COLUMNS));
@@ -524,25 +894,126 @@ public final class GapsRows {
         Files.write(csv, out, StandardCharsets.UTF_8);
     }
 
+    /** The rows of the CSV, in today's columns; a CSV of the columns before M1 is read too (GapsCsv.migrate). */
     static List<List<String>> read(Path csv) throws IOException {
         List<List<String>> rows = new ArrayList<>();
         List<String> lines = lines(csv);
         if (lines.isEmpty()) return rows;
-        if (!GapsCsv.parse(lines.get(0)).equals(GapsCsv.COLUMNS)) throw new IOException(csv + ": the header is not " + GapsCsv.COLUMNS);
+        List<String> header = GapsCsv.parse(lines.get(0));
+        if (!header.equals(GapsCsv.COLUMNS) && !header.equals(GapsCsv.COLUMNS_BEFORE_M1)) {
+            throw new IOException(csv + ": the header is not " + GapsCsv.COLUMNS);
+        }
         for (String line : lines.subList(1, lines.size())) {
             List<String> row = GapsCsv.parse(line);
-            if (row.size() != GapsCsv.COLUMNS.size()) throw new IOException(csv + ": a row of " + row.size() + " fields: " + line);
-            rows.add(row);
+            if (row.size() != header.size()) throw new IOException(csv + ": a row of " + row.size() + " fields: " + line);
+            rows.add(GapsCsv.migrate(header, row));
         }
         return rows;
     }
 
-    private static String key(List<String> row) {
-        return row.get(0) + "|" + row.get(1) + "|" + row.get(3);
+    private static String column(List<String> row, String name) {
+        return row.get(GapsCsv.COLUMNS.indexOf(name));
+    }
+
+    /**
+     * A row's key: its behaviour, part and API level, and the image's identity (revision, fingerprint, Google Play
+     * system update, resolver module), so that a run of another image is a new row, never one in place of the old.
+     */
+    static String key(List<String> row) {
+        return String.join("|", column(row, "behaviour"), column(row, "part"), column(row, "api"), column(row, "image_revision"),
+                column(row, "fingerprint"), column(row, "play_update"), column(row, "resolver"));
+    }
+
+    private static boolean timingRow(List<String> row) {
+        String behaviour = column(row, "behaviour");
+        String part = column(row, "part");
+        return behaviour.equals("short-lived") || behaviour.equals("carried-by-system") && part.startsWith("resolver-");
+    }
+
+    /**
+     * Compares the run with the run of each row of the same key in the CSV, and writes "repeated" (M1's
+     * pre-registration): the same build of Advanced on two boots of the same image; one-trial rows agree on their
+     * result and their facts, timing rows are consistent on their result and Newcombe's interval. The row keeps its
+     * first run's values; a timing row with three runs keeps its result only when all three give it.
+     */
+    static List<String> repeat(Path dir, Path csv) throws IOException {
+        GapsRun next = published(dir, csv);
+        if (!next.m1()) throw new IllegalStateException("a run before M1 is no repeat");
+        Path base = csv.toAbsolutePath().getParent();
+        List<List<String>> all = new ArrayList<>(read(csv));
+        List<String> report = new ArrayList<>();
+        List<Map<String, String>> nextParts = parts(next);
+        for (Map<String, String> nextPart : nextParts) {
+            List<String> nextRow = row(next, nextPart);
+            List<String> row = all.stream().filter(r -> key(r).equals(key(nextRow))).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("no row of " + key(nextRow) + " to repeat: add the first M1 run with GapsRows add"));
+            if (column(row, "run").equals(column(nextRow, "run"))) throw new IllegalStateException("a run cannot repeat itself: " + column(row, "run"));
+            GapsRun first = new GapsRun(base.resolve(column(row, "run")));
+            if (!first.m1()) {
+                throw new IllegalStateException(column(row, "run") + " is an earlier run (before M1, on another build of Advanced): add the first M1 run, then repeat with the second");
+            }
+            if (OBSERVED_BY_ADVANCED.contains(next.fact("behaviour"))
+                    && !first.fact("network_apk_sha256").equals(next.fact("network_apk_sha256"))) {
+                throw new IllegalStateException("not a repeat: the two runs were observed by different builds of Advanced");
+            }
+            Map<String, String> firstPart = partOf(first, column(row, "part"));
+            String comparison = compare(row, firstPart, nextRow, nextPart);
+            String repeated = column(row, "repeated");
+            repeated = repeated.equals("not yet") ? comparison : repeated + "; " + comparison;
+            row.set(GapsCsv.COLUMNS.indexOf("repeated"), repeated);
+            // A timing row with three runs or more keeps its result word only when every run gives it.
+            if (timingRow(row) && repeated.split("; ").length >= 2) {
+                boolean same = true;
+                for (String earlier : repeated.split("; ")) {
+                    String run = earlier.substring(0, earlier.indexOf(':'));
+                    Map<String, String> part = partOf(new GapsRun(base.resolve(run)), column(row, "part"));
+                    same &= part.get("result").equals(firstPart.get("result"));
+                }
+                if (!same) row.set(GapsCsv.COLUMNS.indexOf("result"), "in part");
+            }
+            report.add(key(row) + ": " + comparison);
+        }
+        write(all, csv);
+        return report;
+    }
+
+    /** The part of a run that a row names. */
+    private static Map<String, String> partOf(GapsRun run, String part) throws IOException {
+        for (Map<String, String> p : parts(run)) if (p.getOrDefault("part", "-").equals(part)) return p;
+        throw new IllegalStateException(run.dir + " has no part " + part);
+    }
+
+    /** One comparison as "repeated" words it. */
+    static String compare(List<String> firstRow, Map<String, String> first, List<String> nextRow, Map<String, String> next) {
+        String run = column(nextRow, "run");
+        boolean sameResult = column(firstRow, "result").equals(column(nextRow, "result"));
+        if (timingRow(firstRow)) {
+            boolean rates = !column(firstRow, "rate").equals("-") && !column(nextRow, "rate").equals("-");
+            if (!rates) {
+                boolean neither = column(firstRow, "rate").equals("-") && column(nextRow, "rate").equals("-");
+                return run + ": " + (sameResult && neither ? "consistent (the same result, no rate)" : "not consistent (" + (sameResult ? "a rate in one run only" : "result") + ")");
+            }
+            int e1 = Integer.parseInt(column(firstRow, "events"));
+            int n1 = Integer.parseInt(column(firstRow, "trials"));
+            int e2 = Integer.parseInt(column(nextRow, "events"));
+            int n2 = Integer.parseInt(column(nextRow, "trials"));
+            double[] d = GapsWilson.newcombe(e1, n1, e2, n2);
+            boolean contains = d[0] <= 0 && d[1] >= 0;
+            String words = String.format(java.util.Locale.ROOT, "%d/%d, difference %.3f to %.3f", e2, n2, d[0], d[1]);
+            return run + ": " + (sameResult && contains ? "consistent (" + words + ")" : "not consistent (" + (sameResult ? "" : "result; ") + words + ")");
+        }
+        List<String> differ = new ArrayList<>();
+        if (!sameResult) differ.add("result");
+        Set<String> facts = new TreeSet<>();
+        for (String k : first.keySet()) if (k.startsWith(FACT)) facts.add(k);
+        for (String k : next.keySet()) if (k.startsWith(FACT)) facts.add(k);
+        for (String k : facts) if (!String.valueOf(first.get(k)).equals(String.valueOf(next.get(k)))) differ.add(k.substring(FACT.length()));
+        return run + ": " + (differ.isEmpty() ? "agrees" : "disagrees (" + String.join(", ", differ) + ")");
     }
 
     static final Comparator<List<String>> ROW_ORDER = Comparator
             .<List<String>>comparingInt(r -> ORDER.indexOf(r.get(0)))
             .thenComparing(r -> r.get(1))
-            .thenComparingDouble(r -> r.get(3).matches("[0-9.]+") ? Double.parseDouble(r.get(3)) : 0);
+            .thenComparingDouble(r -> r.get(3).matches("[0-9.]+") ? Double.parseDouble(r.get(3)) : 0)
+            .thenComparing(r -> column(r, "date"));
 }

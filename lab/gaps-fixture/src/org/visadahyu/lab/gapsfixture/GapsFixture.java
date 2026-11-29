@@ -22,6 +22,12 @@ public final class GapsFixture extends Activity {
         Log.i("GapsFixture", "fixture " + line);
     }
 
+    /** A read's line ends with when it happened, in UTC to the second, so that a row can set the times Android's
+     * screens list against it. */
+    static String at() {
+        return " at=" + java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);

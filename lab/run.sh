@@ -2,18 +2,20 @@
 # Runs one behaviour of the lab's probe of Android's platform gaps (ADR 0048) on a fresh emulator, and
 # writes its raw output and the row it gives. One command per row:
 #
-#   lab/run.sh <behaviour> <api> [--trials N] [--parts LIST] [--cores LIST] [--out DIR]
+#   lab/run.sh <behaviour> <api> [--trials N] [--parts LIST] [--cores LIST] [--out DIR] [--purpose WHY]
 #
 #   behaviour  vpn-seen, appops-closed, proc-net, loopback, indicators, carried-by-system, short-lived
 #              or webview (ADR 0048, decision 2)
 #   api        29, 30, 31, 34, 35, 36 or 37: the system image of that version named below. An image that is
 #              not installed is named and the run stops: this script downloads nothing.
-#   --trials   trials of a timing behaviour (short-lived, the resolver's part of carried-by-system);
-#              at least 100, the default
-#   --parts    carried-by-system only: some of its parts, comma-separated: download, tab, push, resolver
-#              (default all; push is not run, and its row says why)
+#   --trials   trials of a timing behaviour (short-lived, the resolver's and the cache's parts of
+#              carried-by-system); at least 100, the default; the cache tries each cell 8 more, in whole blocks of 6
+#   --parts    carried-by-system only: some of its parts, comma-separated: download, tab, push, resolver, cache
+#              (default all but cache; push is not run, and its row says why)
 #   --cores    the host's threads the emulator is pinned to with taskset (default 16-23)
-#   --out      where the raw output goes (default docs/platform-gaps/runs/<date>-<behaviour>-api<api>)
+#   --out      where the raw output goes, under build/ (default build/gaps-out/<date>-<behaviour>-api<api>)
+#   --purpose  m1 (the default), third (a timing row's third run) or smoke (a test of the tools: never promoted,
+#              the quiet gate only recorded, fewer trials allowed)
 #
 # It creates an AVD of its own (under build/gaps-avd, apart from any other), boots it with -no-snapshot
 # -wipe-data -tcpdump, installs the probe, the fixture and the network part's Advanced debug build where the behaviour
@@ -23,11 +25,15 @@
 #
 # The machine's rule (ADR 0048, decision 7): no set number of emulators at once (lifted by the maintainer on
 # 2026-11-24), together on all of the machine's threads but four, with at least 14 GB of memory left free; a timing
-# behaviour runs alone. The script refuses to start otherwise.
+# behaviour runs alone. The script refuses to start otherwise. A timing behaviour also waits for a quiet computer
+# and checks it around every timing phase (the quiet gate of docs/platform-gaps/M1-PREREGISTRATION.md).
 #
-# The row is printed and written to <out>/rows.csv. It reaches docs/platform-gaps/results.csv only once
-# someone has checked it under ADR 0048, decision 4: a result that differs from its public source, or a
-# behaviour no public source states, is a possible new finding, and stays out of the repository.
+# The row is printed and written to <out>/rows.csv. The run stays under build/ until lab/promote.sh copies it
+# into docs/platform-gaps/runs/ after its checks, and its rows reach docs/platform-gaps/results.csv only once
+# someone has checked them under ADR 0048, decision 4: a result that differs from its public source, or a
+# behaviour no public source states, is a possible new finding, and stays out of the repository. When the rows'
+# tool finds a pre-registered trigger, the run moves to build/gaps-hold/, and so does its ledger line. Every
+# attempt, a refusal included, is a line of docs/platform-gaps/ledger.csv.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -45,7 +51,7 @@ FIXTURE=org.visadahyu.lab.gapsfixture
 RAM_MB=4096
 
 usage() {
-    sed -n '4,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '5,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -57,12 +63,14 @@ TRIALS=100
 PARTS=download,tab,push,resolver
 CORES=16-23
 OUT=""
+PURPOSE=m1
 while [ $# -gt 0 ]; do
     case $1 in
         --trials) TRIALS=$2; shift 2 ;;
         --parts) PARTS=$2; shift 2 ;;
         --cores) CORES=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
+        --purpose) PURPOSE=$2; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -70,12 +78,23 @@ case $BEHAVIOUR in
     vpn-seen | appops-closed | proc-net | loopback | indicators | carried-by-system | short-lived | webview) ;;
     *) usage ;;
 esac
+case $PURPOSE in m1 | third | smoke) ;; *) usage ;; esac
+case $TRIALS in '' | *[!0-9]*) usage ;; esac
 case $BEHAVIOUR:$PARTS in
-    short-lived:* | carried-by-system:*resolver*)
+    short-lived:* | carried-by-system:*resolver* | carried-by-system:*cache*)
         TIMING=yes
-        [ "$TRIALS" -ge 100 ] || { echo "a timing behaviour needs at least 100 trials (ADR 0048, decision 2)" >&2; exit 2; } ;;
+        # A smoke run tests the tools with few trials; its rows are never promoted.
+        if [ "$PURPOSE" = smoke ]; then
+            [ "$TRIALS" -ge 6 ] || { echo "a smoke run needs at least 6 trials" >&2; exit 2; }
+        else
+            [ "$TRIALS" -ge 100 ] || { echo "a timing behaviour needs at least 100 trials (ADR 0048, decision 2)" >&2; exit 2; }
+        fi ;;
     *) TIMING=no ;;
 esac
+# The cache's cells: the trials asked plus 8, in whole blocks of 6 (one network each for the kind "answer"), so
+# that a rate can rest on the trials asked when a few are excluded (M1's pre-registration).
+CACHE_TRIALS=$(((TRIALS + 8 + 5) / 6 * 6))
+[ "$PURPOSE" != smoke ] || CACHE_TRIALS=$(((TRIALS + 5) / 6 * 6))
 # The stock emulator images: Google APIs, x86_64. Android 17's image is the one with Google Play and 16 KB
 # pages, the only one of that version on this machine.
 case $API in
@@ -88,27 +107,75 @@ case $API in
     37) IMAGE="system-images;android-37.0;google_apis_playstore_ps16k;x86_64"; ANDROID=17 ;;
     *) usage ;;
 esac
-IMAGE_DIR="$SDK/${IMAGE//;//}"
-if [ ! -f "$IMAGE_DIR/source.properties" ]; then
-    echo "$IMAGE is not installed. It needs the maintainer's word: sdkmanager \"$IMAGE\"" >&2
+DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+NAME="$(date -u +%Y%m%dT%H%M%SZ)-$BEHAVIOUR-api$API"
+[ "$BEHAVIOUR" != carried-by-system ] || NAME="$NAME-${PARTS//,/-}"
+# Every run writes under build/, never into the published runs: lab/promote.sh copies a run there after its checks.
+OUT=${OUT:-$ROOT/build/gaps-out/$NAME}
+case $(realpath -m "$OUT")/ in
+    "$ROOT"/build/*) ;;
+    *) echo "--out must be under $ROOT/build: a run reaches docs/platform-gaps/runs only through lab/promote.sh" >&2; exit 2 ;;
+esac
+ATTEMPT=$(basename "$OUT")
+
+# The ledger (docs/platform-gaps/ledger.csv): one line for every event of every attempt, refusals included; the
+# line of a run held under ADR 0048, decision 4 goes to build/gaps-hold/ledger.csv instead (M1's pre-registration).
+LEDGER="$ROOT/docs/platform-gaps/ledger.csv"
+LEDGER_EVENT=""
+LEDGER_DETAIL=""
+STAGE=start
+NETWORK_SHA=-
+ledger() {
+    local file=${3:-$LEDGER} detail
+    detail=$(printf '%s' "$2" | tr ',"\n' ';  ' | cut -c1-200)
+    mkdir -p "$ROOT/build" "$(dirname "$file")"
+    (
+        flock 8
+        [ -s "$file" ] || echo "when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail" >"$file"
+        echo "$(date -u +%Y-%m-%dT%H:%M:%SZ),$ATTEMPT,$BEHAVIOUR,$API,$([ "$BEHAVIOUR" = carried-by-system ] && echo "${PARTS//,/+}" || echo -),$PURPOSE,$NETWORK_SHA,$1,${detail:--}" >>"$file"
+    ) 8>"$ROOT/build/gaps-ledger.lock"
+}
+# Refuses before the run starts, with the reason in the ledger.
+refuse() {
+    LEDGER_EVENT=refused
+    LEDGER_DETAIL=$1
+    echo "$1" >&2
     exit 2
-fi
+}
+# Set once the run's emulator may exist: the cleanup below stops it.
+CLEANUP=""
+on_exit() {
+    local status=$?
+    [ -z "$CLEANUP" ] || cleanup
+    case $status:$LEDGER_EVENT in
+        *:refused | *:quiet-no) ledger "$LEDGER_EVENT" "$LEDGER_DETAIL" ;;
+        0:*) ledger done "${LEDGER_DETAIL:-rows in build}" ;;
+        3:*) ledger held "decision 4: see the run in build/gaps-hold" "$ROOT/build/gaps-hold/ledger.csv" ;;
+        *) ledger failed "exit $status at $STAGE" ;;
+    esac
+}
+trap on_exit EXIT
+
+IMAGE_DIR="$SDK/${IMAGE//;//}"
+[ -f "$IMAGE_DIR/source.properties" ] || refuse "$IMAGE is not installed. It needs the maintainer's word: sdkmanager \"$IMAGE\""
 case $BEHAVIOUR in
     vpn-seen | loopback | carried-by-system | short-lived | webview)
-        [ -f "$NETWORK_APK" ] || {
-            echo "no debug build of Advanced at $NETWORK_APK; build it with:" >&2
-            echo "  cd android && ./gradlew -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleDebug" >&2
-            exit 2
-        } ;;
+        [ -f "$NETWORK_APK" ] || refuse "no debug build of Advanced at $NETWORK_APK; build it with lab/build-advanced.sh"
+        # The build of Advanced that observes this run, and what it was built from (lab/build-advanced.sh's record).
+        NETWORK_SHA=$(sha256sum "$NETWORK_APK" | cut -d' ' -f1)
+        NETWORK_FROM=unrecorded
+        if [ -f "$NETWORK_APK.built-from" ]; then
+            if [ "$(sed -n 's/^apk_sha256 //p' "$NETWORK_APK.built-from")" = "$NETWORK_SHA" ]; then
+                NETWORK_FROM=$(sed -n 's/^commit //p' "$NETWORK_APK.built-from")
+                [ "$(sed -n 's/^dirty //p' "$NETWORK_APK.built-from")" = no ] || NETWORK_FROM="$NETWORK_FROM-dirty"
+            else
+                NETWORK_FROM=record-does-not-match
+            fi
+        fi ;;
 esac
-DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-OUT=${OUT:-$ROOT/docs/platform-gaps/runs/$(date -u +%Y%m%dT%H%M%SZ)-$BEHAVIOUR-api$API}
-mkdir -p "$OUT"
-OUT=$(cd "$OUT" && pwd)
 # The capture and the emulator's own log stay on this machine, under build/: the capture holds the emulator's
 # own traffic to Google's services too, and the log this machine's paths. The capture's SHA-256 is recorded.
-KEEP="$ROOT/build/gaps-runs/$(basename "$OUT")"
-mkdir -p "$KEEP"
+KEEP="$ROOT/build/gaps-runs/$ATTEMPT"
 
 # The machine's rule, before anything starts.
 threads_in() {
@@ -131,14 +198,81 @@ free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
 # All of the machine's online threads but four, as scripts/emulator-shards.sh counts them, not those this script may
 # run on.
 allowed=$(($(getconf _NPROCESSORS_ONLN) - 4))
-[ $((used + threads)) -le "$allowed" ] || { echo "the emulators would use $((used + threads)) of the machine's threads; at most $allowed, all but four" >&2; exit 2; }
-[ $((free_mb - RAM_MB)) -ge 14336 ] || { echo "only $free_mb MB of memory available; 14 GB must stay free beside the emulator's $RAM_MB MB" >&2; exit 2; }
-[ "$TIMING" = no ] || [ "$running" -eq 0 ] || { echo "a timing behaviour runs alone, and $running emulator(s) run" >&2; exit 2; }
+[ $((used + threads)) -le "$allowed" ] || refuse "the emulators would use $((used + threads)) of the machine's threads; at most $allowed, all but four"
+[ $((free_mb - RAM_MB)) -ge 14336 ] || refuse "only $free_mb MB of memory available; 14 GB must stay free beside the emulator's $RAM_MB MB"
+[ "$TIMING" = no ] || [ "$running" -eq 0 ] || refuse "a timing behaviour runs alone, and $running emulator(s) run"
 case $BEHAVIOUR in
     carried-by-system | short-lived | webview)
         ! grep -qE "[:.](8792|8793)\s" <<<"$(ss -ltn)" && ! grep -qE "[:.]8796\s" <<<"$(ss -lun)" ||
-            { echo "the lab's server's ports (8792, 8793, 8796) are in use: another run uses them" >&2; exit 2; } ;;
+            refuse "the lab's server's ports (8792, 8793, 8796) are in use: another run uses them" ;;
 esac
+
+# The quiet gate of a timing run (M1's pre-registration): the one-minute load at most 2.0 before boot, and the
+# processes other than the run's own at most 100 % of one thread, in two samples in a row. The run's own: the
+# emulator and its children, this script and all it started (adb's calls, the lab's server, logcat), and the adb
+# server. A sample is the CPU those others used over one second, read from /proc.
+QUIET=yes
+EMU_PID=""
+quiet_sample() {
+    python3 -I - "$$" "${EMU_PID:-0}" $(pgrep -f '^[^ ]*adb .*fork-server' || true) <<'PY'
+import os, sys, time
+roots = {int(a) for a in sys.argv[1:] if a.isdigit() and int(a) > 0}
+def read():
+    out = {}
+    for name in os.listdir("/proc"):
+        if not name.isdigit():
+            continue
+        try:
+            with open(f"/proc/{name}/stat") as f:
+                text = f.read()
+        except OSError:
+            continue
+        rest = text[text.rindex(")") + 2:].split()
+        out[int(name)] = (int(rest[1]), int(rest[11]) + int(rest[12]))
+    return out
+before = read()
+time.sleep(1)
+after = read()
+parents = {pid: value[0] for pid, value in after.items()}
+def ours(pid):
+    seen = set()
+    while pid > 1 and pid not in seen:
+        if pid in roots:
+            return True
+        seen.add(pid)
+        pid = parents.get(pid, 0)
+    return False
+ticks = os.sysconf("SC_CLK_TCK")
+other = sum(after[p][1] - before[p][1] for p in after if p in before and not ours(p))
+print(f"load={open('/proc/loadavg').read().split()[0]} other={round(other * 100 / ticks)}%")
+PY
+}
+# True when the sample $1 is within the thresholds; the load counts only when $2 is "load".
+quiet_within() {
+    awk -v sample="$1" -v with="$2" 'BEGIN {
+        split(sample, f, /[ =%]+/); load = f[2] + 0; other = f[4] + 0
+        exit !((with != "load" || load <= 2.0) && other <= 100) }'
+}
+QUIET_BEFORE=-
+if [ "$TIMING" = yes ]; then
+    deadline=$((SECONDS + 1200))
+    while :; do
+        sample=$(quiet_sample)
+        if quiet_within "$sample" load; then
+            sleep 5
+            second=$(quiet_sample)
+            if quiet_within "$second" load; then QUIET_BEFORE="$sample then $second"; break; fi
+            sample="$sample then $second"
+        fi
+        if [ "$PURPOSE" = smoke ]; then QUIET_BEFORE="$sample (smoke: recorded only)"; QUIET=no; break; fi
+        [ "$SECONDS" -lt "$deadline" ] || refuse "the computer was not quiet for 20 minutes (quiet gate): $sample"
+        echo "not quiet yet ($sample): the next sample in 60 s" >&2
+        sleep 60
+    done
+fi
+mkdir -p "$OUT" "$KEEP"
+OUT=$(cd "$OUT" && pwd)
+STAGE=boot
 
 # Whether this run's emulator is the only one: checked at the start, after boot, around each timing step and
 # at the end, and recorded for every run; a timing run that is not alone stops (ADR 0048, decision 7).
@@ -149,6 +283,29 @@ check_alone() {
     [ "${others:-0}" -eq 0 ] && return 0
     ALONE=no
     [ "$TIMING" = no ] || { echo "another emulator runs ($1), and a timing run must run alone: run it again" >&2; exit 1; }
+}
+# The quiet gate around a timing phase ($1 names it): a sample, and a second one five seconds later when the first
+# is above the threshold; two above in a row make the run "quiet no", and it stops (a smoke run only records it).
+quiet_check() {
+    [ "$TIMING" = yes ] || return 0
+    local sample second
+    sample=$(quiet_sample)
+    if ! quiet_within "$sample" other; then
+        sleep 5
+        second=$(quiet_sample)
+        sample="$sample then $second"
+        if ! quiet_within "$second" other; then
+            echo "quiet_$1 $sample" >>"$OUT/run.txt"
+            QUIET=no
+            [ "$PURPOSE" != smoke ] || return 0
+            echo "quiet no" >>"$OUT/run.txt"
+            LEDGER_EVENT=quiet-no
+            LEDGER_DETAIL="$1: $sample"
+            echo "the computer was not quiet at $1 ($sample): run it again" >&2
+            exit 1
+        fi
+    fi
+    echo "quiet_$1 $sample" >>"$OUT/run.txt"
 }
 
 # What ran beside the emulator: the load, the memory, the emulators, and the processes that used at least
@@ -179,7 +336,7 @@ for p in $(seq 5600 2 5680); do
         break
     fi
 done
-[ -n "$PORT" ] || { echo "no free emulator port between 5600 and 5680" >&2; exit 2; }
+[ -n "$PORT" ] || refuse "no free emulator port between 5600 and 5680"
 SERIAL=emulator-$PORT
 export ANDROID_SERIAL=$SERIAL
 export PATH="$SDK/platform-tools:$PATH"
@@ -213,8 +370,9 @@ cleanup() {
     "$AVDMANAGER" delete avd -n "$AVD" >/dev/null 2>&1
     rm -rf "$ANDROID_AVD_HOME/$AVD.avd" "$ANDROID_AVD_HOME/$AVD.ini" "$HOME/.android/modem-nv-ram-$PORT"
     rmdir "$ANDROID_AVD_HOME/port-$PORT" 2>/dev/null
+    return 0
 }
-trap cleanup EXIT
+CLEANUP=yes
 
 echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), cores $CORES, raw output in $OUT"
 {
@@ -225,12 +383,22 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     commit=$(git -C "$ROOT" rev-parse --short=12 HEAD)
     [ -z "$(git -C "$ROOT" status --porcelain -- lab)" ] || commit="$commit-dirty"
     echo "probe_commit $commit"
+    echo "purpose $PURPOSE"
     echo "trials $([ "$TIMING" = yes ] && echo "$TRIALS" || echo 1)"
     [ "$BEHAVIOUR" != carried-by-system ] || echo "parts $PARTS"
+    case ,$PARTS, in *,cache,*) [ "$BEHAVIOUR" != carried-by-system ] || echo "cache_trials $CACHE_TRIALS" ;; esac
+    if [ "$NETWORK_SHA" != - ]; then
+        echo "network_apk_sha256 $NETWORK_SHA"
+        echo "network_built_from $NETWORK_FROM"
+    fi
     echo "serial $SERIAL"
     echo "cores $CORES"
     echo "run runs/$(basename "$OUT")"
     beside before
+    if [ "$TIMING" = yes ]; then
+        echo "quiet_threshold load1<=2.0 other<=100%"
+        echo "quiet_before $QUIET_BEFORE"
+    fi
 } >"$OUT/run.txt"
 
 # The lab's apps, built now with a throwaway key each, and copied for this run: another run may build them
@@ -324,7 +492,8 @@ for name in sorted(glob.glob(os.path.join(cache, "sdkbin-*sys-img2*"))):
 print("not-in-sdk-cache")
 PY
 )"
-    echo "image_files_sha256 $( (cd "$IMAGE_DIR" && find . -type f -print0 | sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1)"
+    # Sorted by path in byte order, whatever the computer's locale: the 2026-11-14 runs sorted in en_US.UTF-8's order.
+    echo "image_files_sha256 $( (cd "$IMAGE_DIR" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1)"
     echo "fingerprint $(a shell getprop ro.build.fingerprint | tr -d '\r')"
     echo "security_patch $(a shell getprop ro.build.version.security_patch | tr -d '\r')"
     play=$(a shell dumpsys package com.google.android.modulemetadata | tr -d '\r' | sed -n 's/^ *versionName=\([0-9]\{4\}-[0-9]\{2\}\).*/\1/p' | head -1)
@@ -433,6 +602,7 @@ flows_during() {
     shift 3
     a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *flow //p' | sort -u >"$OUT/flows-$label.before"
     check_alone "before $label"
+    quiet_check "before-$label"
     probe "$@"
     set -- "$label" "$line" "$seconds"
     : >"$OUT/flows-$1.tmp"
@@ -447,6 +617,7 @@ flows_during() {
     rm -f "$OUT/flows-$1.tmp" "$OUT/flows-$1.before"
     grep -qF -- "$2" "$OUT/probe.raw" || { collect; echo "no line '$2' after $3 s" >&2; return 1; }
     check_alone "after $1"
+    quiet_check "after-$1"
 }
 
 vpn_seen() {
@@ -487,20 +658,113 @@ appops_closed() {
     probe "$PROBE" appops-closed self-mic
     wait_line "appops-closed self-mic done" 30
     wait_line "appops-closed watch end" 60
-    # The history, as installed, then with the emulator's setting that opens hidden APIs to apps, then with
-    # GET_APP_OPS_STATS granted over adb (DESIGN's advanced mode), then with both. Each in a new process.
+    # The history, as installed (and the own history again 30 seconds later), then with the emulator's setting that
+    # opens hidden APIs to apps, then the probe instrumenting itself without adb; then with GET_APP_OPS_STATS granted
+    # over adb (DESIGN's advanced mode), then with both; then G5's control, the instrumented call over adb, and the
+    # probe instrumenting itself again with the grant. Each in a new process, with the same request.
     local step
-    for step in history-default history-hidden-open history-granted history-granted-hidden-open; do
+    for step in history-default history-hidden-open self history-granted history-granted-hidden-open; do
         case $step in
             *hidden-open) a shell settings put global hidden_api_policy 1 ;;
             *) a shell settings delete global hidden_api_policy >/dev/null ;;
         esac
+        if [ "$step" = self ]; then
+            self_instrument history-self-instrumented
+            continue
+        fi
         [ "$step" != history-granted ] || a shell pm grant "$PROBE" android.permission.GET_APP_OPS_STATS
         a shell am force-stop "$PROBE"
         probe "$PROBE" appops-closed "$step"
-        wait_line "appops-closed $step done" 30
+        wait_line "appops-closed $step done" 60
     done
     a shell settings delete global hidden_api_policy >/dev/null
+    # The instrumented call over adb (am instrument), without --no-hidden-api-checks: the control, adb only.
+    STAGE="appops-closed history-instrumented"
+    a shell am force-stop "$PROBE"
+    a shell "am instrument -w -e step history-instrumented '$PROBE/org.visadahyu.lab.gapsprobe.AppOpsClosed\$Instrumented'" \
+        </dev/null >"$KEEP/instrument-adb.txt" 2>&1 || true
+    echo "instrument-adb $(tr -d '\r' <"$KEEP/instrument-adb.txt" | sed -n 's/^INSTRUMENTATION_CODE: \(-\{0,1\}[0-9]*\)$/code=\1/p;s/^\(Error\|java\.[a-zA-Z.]*Exception\).*/error=\1/p' | head -1)" >>"$OUT/observed.txt"
+    wait_line "appops-closed history-instrumented done" 30 || true
+    self_instrument history-self-instrumented-granted
+    STAGE="appops-closed ground truth"
+    appops_ground_truth
+}
+
+# The probe instruments itself, without adb, for the step $1 (G5's check of whether an app needs adb for it): it
+# waits for the instrumented step's end or for the probe's word that Android refused it.
+self_instrument() {
+    STAGE="appops-closed $1"
+    a shell am force-stop "$PROBE"
+    probe "$PROBE" appops-closed self-instrument --es as "$1" || true
+    local _
+    for _ in $(seq 1 45); do
+        grep -qF "appops-closed $1 done" "$OUT/probe.raw" && return 0
+        grep -qE "appops-closed self-instrument as=$1 answer=(refused|failed|unknown-step)" "$OUT/probe.raw" && return 0
+        sleep 1
+    done
+    echo "self-instrument $1 neither ended nor was refused within 45 s" >>"$OUT/observed.txt"
+}
+
+# G5's ground truth, in observed.txt: whether Android's own dumps list the fixture's and the probe's RECORD_AUDIO,
+# the history's view (Android 11 and later) and the plain one, and the history's parameters. Only those facts are
+# published; the dumps stay under build/.
+appops_ground_truth() {
+    {
+        local who pkg view listed
+        for who in fixture probe; do
+            pkg=$([ "$who" = fixture ] && echo "$FIXTURE" || echo "$PROBE")
+            # Each package's own: Android 17's history view lists only its latest 100 records when it is not narrowed.
+            for view in state history; do
+                [ "$view" = state ] || [ "$SDK_INT" -ge 30 ] || continue
+                a shell dumpsys appops $([ "$view" = state ] || echo --history) --package "$pkg" </dev/null | tr -d '\r' >"$KEEP/appops-$view-$who.txt" || true
+                # An image that does not narrow by package: the whole dump.
+                grep -qF "$pkg" "$KEEP/appops-$view-$who.txt" ||
+                    a shell dumpsys appops $([ "$view" = state ] || echo --history) </dev/null | tr -d '\r' >"$KEEP/appops-$view-$who.txt" || true
+                listed=$(appops_lists "$KEEP/appops-$view-$who.txt" "$pkg" RECORD_AUDIO)
+                # Android 17's history view lists the latest 100 records of all apps; the plain dump's own "History:"
+                # section lists the last hour's microphone, camera and location records.
+                if [ "$view" = history ] && [ "$listed" = no ] &&
+                    [ "$(appops_lists "$KEEP/appops-state-$who.txt" "$pkg" RECORD_AUDIO history)" = yes ]; then
+                    listed="yes (in the plain dump's History section)"
+                fi
+                echo "appops-$view $who RECORD_AUDIO $listed"
+            done
+        done
+        [ "$SDK_INT" -ge 30 ] || echo "appops-history none (Android $ANDROID's dumpsys appops has no history view)"
+        echo "appops-history-parameters $(a shell settings get global appop_history_parameters </dev/null | tr -d '\r' | tr ' ,' '_;')"
+    } >>"$OUT/observed.txt"
+}
+
+# "yes" when the dump $1 lists the operation $3 under the package $2: in the lines indented below a line that names
+# the package, until the indentation comes back, or in a row of the history's table (UID|PACKAGE|DEVICE|OP|..., as
+# Android 17 prints it); with $4 "history", only in such rows below a line "History:". "no" otherwise.
+appops_lists() {
+    python3 -I - "$@" <<'PY'
+import re, sys
+path, package, op = sys.argv[1:4]
+history_only = sys.argv[4:] == ["history"]
+try:
+    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+except OSError:
+    lines = []
+name = re.compile(r"(^|[\s=(])" + re.escape(package) + r"($|[\s:,)])")
+indent = lambda line: len(line) - len(line.lstrip())
+found = False
+in_history = False
+for i, line in enumerate(lines):
+    in_history = in_history or line.startswith("History:")
+    cells = line.strip().split("|")
+    if len(cells) >= 4 and cells[1] == package and cells[3] == op and (in_history or not history_only):
+        found = True
+    if history_only or not name.search(line):
+        continue
+    for below in lines[i + 1:]:
+        if below.strip() and indent(below) <= indent(line):
+            break
+        if re.search(r"\b" + op + r"\b", below):
+            found = True
+print("yes" if found else "no")
+PY
 }
 
 proc_net() {
@@ -525,6 +789,18 @@ loopback() {
     wait_line "fixture done" 30
     sleep 2
     flows after
+    # Whether the probe and its peer held Android 17's local-network permission: the run grants it to neither.
+    local app granted
+    for app in "$PROBE" "$PEER"; do
+        if [ "$SDK_INT" -lt 37 ]; then
+            granted="none (no such permission before Android 17)"
+        else
+            granted=$(a shell dumpsys package "$app" </dev/null | tr -d '\r' |
+                sed -n 's/^ *android\.permission\.ACCESS_LOCAL_NETWORK: granted=\([a-z]*\).*/\1/p' | head -1)
+            granted=${granted:-not-listed}
+        fi
+        echo "local-network $app granted=$granted" >>"$OUT/observed.txt"
+    done
 }
 
 # Text of the screen as "title: summary" pairs, from the XML dumps given (one per scroll).
@@ -546,9 +822,79 @@ for name in sys.argv[1:]:
 print("\n".join(p.replace("\n", " ") for p in seen))
 PY
 }
+# Every text of the screen, in order and once each, from the XML dumps given: labels and times only, as Android's
+# own screens show them.
+screen_texts() {
+    python3 -I - "$@" <<'PY'
+import re, sys, html
+seen = []
+for name in sys.argv[1:]:
+    for t in re.findall(r'text="([^"]*)"', open(name, encoding="utf-8").read()):
+        t = html.unescape(t).replace("\n", " ").strip()
+        if t and t not in seen:
+            seen.append(t)
+print("\n".join(seen))
+PY
+}
+# A dump of the screen into $1; uiautomator dump may write nothing, so it is tried up to three times.
 dump_to() {
-    a shell uiautomator dump /sdcard/gaps-ui.xml >/dev/null 2>&1 || true
-    a shell cat /sdcard/gaps-ui.xml >"$1" 2>/dev/null || : >"$1"
+    local _
+    for _ in 1 2 3; do
+        a shell "rm -f /sdcard/gaps-ui.xml; uiautomator dump /sdcard/gaps-ui.xml" </dev/null >/dev/null 2>&1 || true
+        a shell cat /sdcard/gaps-ui.xml </dev/null >"$1" 2>/dev/null || : >"$1"
+        grep -q '<hierarchy' "$1" && return 0
+        sleep 1
+    done
+}
+# The privacy dashboard from its start, in a task of its own, so that no page of an earlier read is on top.
+dashboard_open() {
+    a shell am start -W -f 0x10008000 -a android.intent.action.REVIEW_PERMISSION_USAGE </dev/null >/dev/null
+    sleep 3
+}
+# The dashboard's lists as "title: summary" pairs: its main page (location, camera, microphone) and "See other
+# permissions", scrolled. $1 names the screenshot of the main page, if one is wanted.
+dashboard_list() {
+    local i
+    dashboard_open
+    dump_to "$OUT/dashboard-1.xml"
+    [ -z "${1:-}" ] || a exec-out screencap -p >"$OUT/screens/$1.png"
+    if (. "$ROOT/scripts/adb-ui.sh" && tap_text "See other permissions") >/dev/null; then
+        sleep 2
+        for i in 2 3 4 5 6; do
+            dump_to "$OUT/dashboard-$i.xml"
+            (. "$ROOT/scripts/adb-ui.sh" && swipe_up) >/dev/null
+        done
+    fi
+    screen_pairs "$OUT"/dashboard-*.xml
+    rm -f "$OUT"/dashboard-*.xml
+}
+# Each group's page, opened from the dashboard by a tap as a user would, read as its labels and times into
+# observed.txt as "group-$1 <group> | <text>": the microphone on the main page, the others under "See other
+# permissions". $2 holds the list's pairs, which name the groups.
+dashboard_groups() {
+    local label=$1 group groups
+    # Read whole first: adb, inside a loop that reads its input, would take that input as its own.
+    mapfile -t groups < <(sed -n 's/^\([^:]*\): \(Used by\|Not used\).*/\1/p' <<<"$2" | grep -vxE 'Location|Camera' | sort -u)
+    for group in "${groups[@]}"; do
+        [ -n "$group" ] || continue
+        dashboard_open
+        if [ "$group" != Microphone ] && ! (. "$ROOT/scripts/adb-ui.sh" && tap_text "See other permissions") >/dev/null 2>&1; then
+            echo "group-$label $group | (no page: See other permissions not found)" >>"$OUT/observed.txt"
+            continue
+        fi
+        sleep 2
+        if ! (. "$ROOT/scripts/adb-ui.sh" && tap_text "$group") >/dev/null 2>&1; then
+            echo "group-$label $group | (no page: the group was not found)" >>"$OUT/observed.txt"
+            continue
+        fi
+        sleep 3
+        dump_to "$OUT/group-1.xml"
+        (. "$ROOT/scripts/adb-ui.sh" && swipe_up) >/dev/null
+        dump_to "$OUT/group-2.xml"
+        screen_texts "$OUT"/group-*.xml | sed "s/^/group-$label $group | /" >>"$OUT/observed.txt"
+        rm -f "$OUT"/group-*.xml
+    done
+    a shell input keyevent KEYCODE_HOME
 }
 
 indicators() {
@@ -600,6 +946,16 @@ sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBB
     else
         a shell pm grant "$FIXTURE" android.permission.READ_EXTERNAL_STORAGE
     fi
+    # G4's baseline (Android 12 and later): the dashboard's lists and each group's page before the fixture reads.
+    mkdir -p "$OUT/screens"
+    if [ "$SDK_INT" -ge 31 ]; then
+        STAGE="indicators dashboard before"
+        local before
+        before=$(dashboard_list)
+        sed 's/^/dashboard-before /' <<<"$before" >>"$OUT/observed.txt"
+        dashboard_groups before "$before"
+        STAGE="indicators"
+    fi
     a shell input keyevent KEYCODE_HOME
     probe "$PROBE" indicators clip
     wait_line "indicators clip done" 30
@@ -635,21 +991,22 @@ sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBB
     # Notifications that came while the fixture read: their apps and channels only.
     a shell dumpsys notification --noredact | tr -d '\r' |
         sed -n 's/^ *NotificationRecord([^:]*: pkg=\([^ ]*\) .*channel=\([^ ]*\) .*/notification \1 \2/p' | sort -u >>"$OUT/observed.txt"
-    # The privacy dashboard (Android 12 and later), and what it lists beyond location, camera and microphone.
+    # The times Android recorded for the fixture's operations (G4's ground truth): names, modes and times ago only.
+    a shell cmd appops get "$FIXTURE" </dev/null | tr -d '\r' | grep -E '^ *[A-Z_]+: ' | sed 's/^ */appops-fixture /' >>"$OUT/observed.txt" || true
+    # The privacy dashboard (Android 12 and later), and what it lists beyond location, camera and microphone: read
+    # again until two reads in a row agree, at most 60 seconds, then each group's page again.
     if [ "$SDK_INT" -ge 31 ]; then
-        a shell am start -W -a android.intent.action.REVIEW_PERMISSION_USAGE >/dev/null
-        sleep 3
-        dump_to "$OUT/dashboard-1.xml"
-        a exec-out screencap -p >"$OUT/screens/dashboard.png"
-        if (. "$ROOT/scripts/adb-ui.sh" && tap_text "See other permissions"); then
-            sleep 2
-            for i in 2 3 4 5 6; do
-                dump_to "$OUT/dashboard-$i.xml"
-                (. "$ROOT/scripts/adb-ui.sh" && swipe_up)
-            done
-        fi
-        screen_pairs "$OUT"/dashboard-*.xml | sed 's/^/dashboard /' >>"$OUT/observed.txt"
-        rm -f "$OUT"/dashboard-*.xml
+        STAGE="indicators dashboard after"
+        local previous="" current deadline=$((SECONDS + 60))
+        while :; do
+            current=$(dashboard_list dashboard)
+            [ "$current" != "$previous" ] || break
+            previous=$current
+            [ "$SECONDS" -lt "$deadline" ] || break
+        done
+        sed 's/^/dashboard /' <<<"$current" >>"$OUT/observed.txt"
+        dashboard_groups after "$current"
+        echo "show-system off (Android's default: the run never turns it on)" >>"$OUT/observed.txt"
     else
         echo "dashboard none (Android $ANDROID has no privacy dashboard)" >>"$OUT/observed.txt"
     fi
@@ -686,19 +1043,95 @@ carried_tab_and_resolver() {
 }
 
 carried_resolver() {
-    case ,$PARTS, in *,resolver,*) ;; *) return 0 ;; esac
+    case ,$PARTS, in *,resolver,*) ;; *) carried_cache; return ;; esac
     # The resolver, by Private DNS mode: off, automatic (Android's default) and strict with a provider.
     local mode
     for mode in off opportunistic hostname; do
         if [ "$mode" = hostname ]; then a shell settings put global private_dns_specifier dns.google; fi
         a shell settings put global private_dns_mode "$mode"
         sleep 10
-        echo "private-dns $mode watch=$(a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *private-dns //p' | tr ' ' _)" >>"$OUT/observed.txt"
+        echo "private-dns $mode advanced=$(a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *private-dns //p' | tr ' ' _)" >>"$OUT/observed.txt"
         flows_during "resolve-$mode" "carried-by-system resolve-$mode done" $((TRIALS * 6 + 120)) \
             "$PROBE" carried-by-system "resolve-$mode" --ei trials "$TRIALS"
     done
     a shell settings delete global private_dns_specifier >/dev/null
     a shell settings delete global private_dns_mode >/dev/null
+    carried_cache
+}
+
+# G10's shared cache, as two parts of carried-by-system (M1's pre-registration): the probe and its peer, two UIDs,
+# look the same name up, and the run reads Advanced's state around each lookup. Blocks of 6 trials alternate between
+# answers as Advanced gives them ("normal") and answers with a time to live of 0 ("zero", the debug build's
+# dns-uncached on); for the kind "answer" each block starts a new tunnel, a new network with an empty cache. Each
+# kind's trials and Advanced's states go into cache-<kind>.txt.
+carried_cache() {
+    case ,$PARTS, in *,cache,*) ;; *) return 0 ;; esac
+    STAGE="cache setup"
+    install "$PEER_APK"
+    lan_permission "$PEER"
+    a shell settings put global private_dns_mode off
+    sleep 5
+    echo "cache private_dns_mode $(a shell settings get global private_dns_mode </dev/null | tr -d '\r')" >>"$OUT/observed.txt"
+    # The nxdomain names' token, the run's own: letters and digits, under the fixed suffix .cache.gaps.example.
+    local token kind block ttl j g netid previous_netid uncached blocks=$((CACHE_TRIALS / 6))
+    token=$(python3 -I -c 'import secrets, string; print("".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(8)))')
+    for kind in answer nxdomain; do
+        : >"$OUT/cache-$kind.txt"
+        previous_netid=-
+        for block in $(seq 0 $((2 * blocks - 1))); do
+            STAGE="cache $kind block $block"
+            ttl=$([ $((block % 2)) -eq 0 ] && echo normal || echo zero)
+            if [ "$kind" = answer ] || [ "$block" -eq 0 ]; then
+                # A new network: the tunnel started again, and both apps stopped, so that no app's own cache answers.
+                a shell am force-stop "$PROBE"
+                a shell am force-stop "$PEER"
+                a shell am force-stop "$ADVANCED"
+                # The old tunnel's network gone first, so that the new one is not taken for it.
+                for _ in $(seq 1 20); do vpn_up || break; sleep 0.5; done
+                network_start
+                sleep 2
+            fi
+            check_alone "cache $kind block $block"
+            netid=$(a shell dumpsys connectivity </dev/null | tr -d '\r' |
+                sed -n 's/^.*NetworkAgentInfo *{ *network *{ *\([0-9]*\) *}.*ni *{ *\(VPN \|\[type: VPN\).*$/\1/p' | head -1)
+            uncached=$(a shell dumpsys activity service "$NETWORK_SERVICE" dns-uncached "$([ "$ttl" = zero ] && echo on || echo off)" </dev/null |
+                tr -d '\r' | sed -n 's/^ *dns-uncached \(on\|off\)$/\1/p' | head -1)
+            quiet_check "cache-$kind-$block"
+            echo "block $block ttl=$ttl netid=${netid:--} previous_netid=$previous_netid uncached=${uncached:--}" >>"$OUT/cache-$kind.txt"
+            previous_netid=${netid:--}
+            cache_state "start $block" >>"$OUT/cache-$kind.txt"
+            for j in 0 1 2 3 4 5; do
+                g=$((block * 6 + j))
+                cache_lookup "$PROBE" probe "$kind" "$g" "$token"
+                cache_state "probe $g" >>"$OUT/cache-$kind.txt"
+                cache_lookup "$PEER" peer "$kind" "$g" "$token"
+                cache_state "peer $g" >>"$OUT/cache-$kind.txt"
+            done
+        done
+    done
+    a shell dumpsys activity service "$NETWORK_SERVICE" dns-uncached off </dev/null >/dev/null
+    a shell settings delete global private_dns_mode >/dev/null
+}
+
+# One lookup of a cache trial by the app $1 ($2: probe or peer): it waits for the app's line, then a grace of one
+# second, so that Advanced has the lookup's flow and its owner before its state is read.
+cache_lookup() {
+    probe "$1" carried-by-system cache --es kind "$3" --ei trial "$4" --es token "$5" || true
+    wait_line "carried-by-system cache-$3 trial=$4 who=$2 " 30 || true
+    sleep 1
+}
+
+# Advanced's state, each line after the label $1: three of its counters (owner_unknown, udp_ambiguous, udp_late, at
+# their places in the counters line), its answers by way, its resolver's way (its kind only), and its DNS flows,
+# redacted as every flow is.
+cache_state() {
+    local dump
+    dump=$(a shell dumpsys activity service "$NETWORK_SERVICE" </dev/null | tr -d '\r')
+    awk -v label="$1" '
+        /^ *counters / { print label, "counters owner_unknown=" $6, "udp_ambiguous=" $31, "udp_late=" $32 }
+        /^ *dns-answers / { sub(/^ */, ""); print label, $0 }
+        /^ *dns-way / { print label, "dns-way", $2 }' <<<"$dump"
+    sed -n 's/^ *flow //p' <<<"$dump" | awk -f "$ROOT/lab/redact-flows.awk" | awk -v label="$1" '$3 ~ /:(53|853)$/ { print label, "flow", $0 }'
 }
 
 short_lived() {
@@ -722,9 +1155,14 @@ webview() {
     wait_line "webview page loaded" 60
     sleep 5
     flows after
+    # The WebView provider and its version, as Android's WebView update service names them.
+    echo "webview-provider $(a shell dumpsys webviewupdate </dev/null | tr -d '\r' |
+        sed -n 's/^.*Current WebView package (name, version): (\([^,]*\), \([^)]*\)).*$/\1 \2/p' | head -1)" >>"$OUT/observed.txt"
 }
 
+STAGE="$BEHAVIOUR"
 "${BEHAVIOUR//-/_}"
+STAGE=end
 a shell cmd package list packages -U | tr -d '\r' | sort >"$OUT/uids.txt"
 if ! grep -q '^Wi-Fi is disabled' <<<"$(a shell dumpsys wifi | tr -d '\r')"; then
     echo "Wi-Fi came back on during the run, so the capture missed traffic; run it again" >&2
@@ -738,6 +1176,7 @@ rm -f "$OUT/probe.raw"
 beside after >>"$OUT/run.txt"
 check_alone "at the end"
 echo "alone $ALONE" >>"$OUT/run.txt"
+[ "$TIMING" = no ] || echo "quiet $QUIET" >>"$OUT/run.txt"
 [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
 stop_emulator
@@ -746,10 +1185,23 @@ stop_emulator
 python3 -I "$ROOT/lab/capture-summary.py" "$KEEP/capture.pcap" >"$OUT/capture.txt"
 echo "capture_sha256 $(sha256sum "$KEEP/capture.pcap" | cut -d' ' -f1)" >>"$OUT/run.txt"
 
+STAGE=rows
+rows_status=0
 (
     flock 9
     "$ROOT/lab/gaps-tools/build.sh" >/dev/null
     java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv"
-) 9>"$ROOT/build/gaps-build.lock"
+) 9>"$ROOT/build/gaps-build.lock" || rows_status=$?
+# A pre-registered trigger (exit 3): the stop rule of ADR 0048, decision 4, route 2. No row; the run and its ledger
+# line go to build/gaps-hold/, which git ignores.
+if [ "$rows_status" -eq 3 ]; then
+    rm -f "$OUT/rows.csv"
+    mkdir -p "$ROOT/build/gaps-hold"
+    mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
+    echo "== stopped: a pre-registered trigger held; the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
+    exit 3
+fi
+[ "$rows_status" -eq 0 ] || exit "$rows_status"
 cat "$OUT/rows.csv"
 echo "== done: $OUT (the capture and the emulator's log: $KEEP); the emulator $SERIAL is stopped and its AVD deleted"
+echo "   promote it after reading its rows: lab/promote.sh $OUT"

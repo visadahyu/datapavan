@@ -127,11 +127,35 @@ lab_gates() {
     "$ROOT/lab/gaps-tools/build.sh"
     java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsTable check \
         "$ROOT/docs/platform-gaps/results.csv" "$ROOT/docs/platform-gaps/README.md"
+    echo "== Lab: the platform gaps' snapshots: published runs unchanged, and each tag's results.csv as its sums record"
+    platform_gaps_snapshots
     echo "== Lab: no published run holds an address or a name of the network that ran it"
     python3 -I "$ROOT/scripts/check-lab-privacy.py" --self-test
     python3 -I "$ROOT/scripts/check-lab-privacy.py"
     echo "== Lab: the release check's lab strings cover every lab app"
     python3 -I "$ROOT/scripts/check-lab-classes.py" --self-test --lab "$ROOT/lab"
+}
+
+# The signed snapshots of docs/platform-gaps (ADR 0048, decision 2): every run file a snapshot lists is unchanged,
+# since published runs never change (GapsSums check); and for each snapshot whose tag exists, the results.csv that
+# the tag holds is the one its sums record. results.csv itself may change after a tag (the next step's rows), so it is
+# the tagged blob that is checked, never the file at HEAD. Until a tag exists, its check says so and passes. CI checks
+# out the whole history with its tags (fetch-depth: 0).
+platform_gaps_snapshots() {
+    local docs="$ROOT/docs/platform-gaps" sums tag blob
+    java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsSums check "$docs"
+    for sums in "$docs"/snapshots/platform-gaps-*.sha256; do
+        [ -e "$sums" ] || { echo "no snapshot of the platform gaps yet"; return 0; }
+        tag=$(basename "$sums" .sha256)
+        if ! git -C "$ROOT" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag: no such tag yet, so its results.csv is not checked"
+            continue
+        fi
+        blob=$(mktemp)
+        git -C "$ROOT" show "$tag:docs/platform-gaps/results.csv" >"$blob"
+        java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsSums results "$sums" "$blob" || { rm -f "$blob"; return 1; }
+        rm -f "$blob"
+    done
 }
 
 # The fixture's manifest, and the APK its build made, name no INTERNET permission. Its build script refuses the

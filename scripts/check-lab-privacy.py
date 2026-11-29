@@ -8,7 +8,7 @@
 An emulator reaches the Internet through its computer's network, and the image's own components talk to
 servers near it: their addresses and names would name the network's provider and region. So in the runs'
 files and the results' measured values:
-- every flow (runs/*/flows-*.txt) goes to the lab's own addresses or is the placeholder "other:<port>", with
+- every flow (runs/*/flows-*.txt, and the shared cache's states in runs/*/cache-*.txt) goes to the lab's own addresses or is the placeholder "other:<port>", with
   names only under .example or another name reserved for testing (lab/redact-flows.awk): its DNS name, the
   tenth field since W5's first part, and its name, the rest of the line, each one name with no space (a flow
   written before has its name tenth and nothing after);
@@ -59,19 +59,31 @@ def addresses(text):
     return found
 
 
-def main(base):
-    problems = []
+def flow_lines(base):
+    """Every flow a run published, with where it is: the lines of runs/*/flows-*.txt, and the flows of the shared
+    cache's states in runs/*/cache-*.txt ("<label> <n> flow <the flow>", M1)."""
     for path in sorted(base.glob("runs/*/flows-*.txt")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-            fields = line.split(" ")
-            if len(fields) < 4:
-                continue
-            dns_name = fields[9] if len(fields) > 9 else "-"
-            name = " ".join(fields[10:]) or "-"
-            destination_ours = OURS.match(host(fields[2])) or re.fullmatch(r"other:(\d+|-)", fields[2])
-            names_reserved = RESERVED.match(dns_name) and RESERVED.match(name)
-            if not destination_ours or not (fields[1] == "-" or OURS.match(host(fields[1]))) or not names_reserved:
-                problems.append(f"{shown(path)}:{number}: a flow that is not the lab's: {line}")
+            yield path, number, line
+    for path in sorted(base.glob("runs/*/cache-*.txt")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            words = line.split(" ", 3)
+            if len(words) == 4 and words[2] == "flow":
+                yield path, number, words[3]
+
+
+def main(base):
+    problems = []
+    for path, number, line in flow_lines(base):
+        fields = line.split(" ")
+        if len(fields) < 4:
+            continue
+        dns_name = fields[9] if len(fields) > 9 else "-"
+        name = " ".join(fields[10:]) or "-"
+        destination_ours = OURS.match(host(fields[2])) or re.fullmatch(r"other:(\d+|-)", fields[2])
+        names_reserved = RESERVED.match(dns_name) and RESERVED.match(name)
+        if not destination_ours or not (fields[1] == "-" or OURS.match(host(fields[1]))) or not names_reserved:
+            problems.append(f"{shown(path)}:{number}: a flow that is not the lab's: {line}")
     for path in sorted(base.glob("runs/**/*")):
         # image.txt and rows.csv hold the emulator's version, dotted like an address; rows.csv's measured
         # values are checked in results.csv below.
@@ -120,6 +132,13 @@ def self_test():
         (runs / "flows-leaking.txt").write_text("\n".join(redacted + [written_before]) + "\n", encoding="utf-8")
         if main_quiet(pathlib.Path(base)) != 0:
             failures.append("the redacted flows, and one written before W5, failed the check")
+        # The shared cache's states (M1) hold flows too: one with a name of the network fails.
+        (runs / "cache-answer.txt").write_text("probe 3 flow " + leaking + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) == 0:
+            failures.append("a flow of the shared cache's states with a DNS name of the network passed the check")
+        (runs / "cache-answer.txt").write_text("probe 3 flow " + kept + "\nprobe 3 counters owner_unknown=0\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) != 0:
+            failures.append("the shared cache's redacted states failed the check")
     for failure in failures:
         print(failure, file=sys.stderr)
     print("lab privacy: the redaction and the check read the DNS name apart" if not failures else "self-test failed")

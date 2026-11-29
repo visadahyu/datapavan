@@ -26,7 +26,7 @@ OUT="$ROOT/build/$NAME"
 rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/dex"
 if [ "$NAME" = gaps-probe-peer ]; then
     sed 's/android:label="Gaps probe (lab)"/android:label="Gaps probe peer (lab)"/' "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
-    RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.peer)
+    RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.peer --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.peer)
 else
     cp "$HERE/AndroidManifest.xml" "$OUT/AndroidManifest.xml"
     RENAME=()

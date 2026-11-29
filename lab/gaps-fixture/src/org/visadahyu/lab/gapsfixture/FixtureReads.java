@@ -27,7 +27,7 @@ final class FixtureReads {
             default: uri = MediaStore.Images.Media.EXTERNAL_CONTENT_URI; break;
         }
         try (Cursor rows = context.getContentResolver().query(uri, new String[] {BaseColumns._ID}, null, null, null)) {
-            GapsFixture.out("read kind=" + kind + " answer=read count=" + (rows == null ? 0 : rows.getCount()));
+            GapsFixture.out("read kind=" + kind + " answer=read count=" + (rows == null ? 0 : rows.getCount()) + GapsFixture.at());
         } catch (RuntimeException e) {
             GapsFixture.out("read kind=" + kind + " answer=refused error=" + e.getClass().getSimpleName());
         }
@@ -35,6 +35,6 @@ final class FixtureReads {
 
     static void clipboard(Context context) {
         ClipData clip = context.getSystemService(ClipboardManager.class).getPrimaryClip();
-        GapsFixture.out("read kind=clipboard answer=" + (clip == null ? "empty count=0" : "read count=" + clip.getItemCount()));
+        GapsFixture.out("read kind=clipboard answer=" + (clip == null ? "empty count=0" : "read count=" + clip.getItemCount()) + GapsFixture.at());
     }
 }

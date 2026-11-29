@@ -50,10 +50,10 @@ public final class GapsProbe extends Activity {
             try {
                 switch (behaviour) {
                     case "vpn-seen": VpnSeen.run(this, step); break;
-                    case "appops-closed": AppOpsClosed.run(this, step); break;
+                    case "appops-closed": AppOpsClosed.run(this, step, getIntent().getStringExtra("as")); break;
                     case "proc-net": ProcNet.run(step); break;
                     case "loopback": LoopbackExchange.run(step); break;
-                    case "carried-by-system": CarriedBySystem.run(this, step, trials); break;
+                    case "carried-by-system": CarriedBySystem.run(this, step, trials, getIntent()); break;
                     case "short-lived": ShortLived.run(step, trials); break;
                     default: out(behaviour, step, "unknown");
                 }

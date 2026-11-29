@@ -126,9 +126,12 @@ public final class GapsToolsTest {
                 + String.join("", Collections.nCopies(1, "")) + "proc-net once file=tcp6 answer=refused error=EACCES\n"
                 + "proc-net once file=udp answer=refused error=EACCES\nproc-net once file=udp6 answer=refused error=EACCES\n"
                 + "proc-net once file=unix answer=refused error=EACCES\nproc-net once file=route answer=refused error=EACCES\n";
-        Map<String, String> row = column(GapsRows.rows(run("proc-net", Map.of("probe.log", log))).get(0));
+        Path dir = run("proc-net", Map.of("probe.log", log));
+        Map<String, String> row = GapsRows.procNet(new GapsRows.GapsRun(dir));
         equal("not held", row.get("result"));
         check(row.get("measured").contains("tcp: read (7 lines)"), row.get("measured"));
+        // A result of "not held" is a pre-registered trigger: no row (M1's pre-registration).
+        trigger(dir, "proc-net -: not held");
     }
 
     static void testShortLivedRowCountsFlowsWithoutOwner() throws Exception {
@@ -170,10 +173,12 @@ public final class GapsToolsTest {
                 "flows-after.txt", before, "capture.txt", "packets 10\npattern gaps-loopback 0\n"))).get(0));
         equal("held", clean.get("result"));
         check(clean.get("measured").contains("SocketException:socket failed: EPERM (Operation not permitted)"), clean.get("measured"));
-        Map<String, String> seen = column(GapsRows.rows(run("loopback", Map.of("probe.log", log, "flows-before.txt", before,
+        Path dir = run("loopback", Map.of("probe.log", log, "flows-before.txt", before,
                 "flows-after.txt", before + "tcp 10.1.10.1:2000 127.0.0.1:8794 10210 opened - - - - -\n",
-                "capture.txt", "pattern gaps-loopback 0\n"))).get(0));
+                "capture.txt", "pattern gaps-loopback 0\n"));
+        Map<String, String> seen = GapsRows.loopback(new GapsRows.GapsRun(dir));
         equal("not held", seen.get("result"));
+        trigger(dir, "loopback -: not held");
         check(seen.get("measured").contains("the network part's flows to loopback: 1"), seen.get("measured"));
     }
 
@@ -192,13 +197,13 @@ public final class GapsToolsTest {
                 + "no VPN: own network not a VPN (wifi), no VPN in getAllNetworks, no tun interface", row.get("measured"));
     }
 
-    private static List<String> sample(String behaviour, String part, String api, String measured) {
+    static List<String> sample(String behaviour, String part, String api, String measured) {
         List<String> row = new ArrayList<>(Collections.nCopies(GapsCsv.COLUMNS.size(), "-"));
         String[][] values = {{"behaviour", behaviour}, {"part", part}, {"android", api.equals("30") ? "11" : "15"}, {"api", api},
                 {"image", "system-images;android-" + api + ";google_apis;x86_64"}, {"image_revision", "9"},
                 {"fingerprint", "google/sdk/emu:" + api}, {"result", "held"}, {"measured", measured},
-                {"source", "Android 10 privacy changes"}, {"source_read", "2026-11-14"}, {"watch", "Not seen"},
-                {"date", "2026-11-14"}, {"run", "runs/r1"}, {"replicated", "not yet"}};
+                {"source", "Android 10 privacy changes"}, {"source_read", "2026-11-14"}, {"advanced", "Not seen"},
+                {"date", "2026-11-14"}, {"run", "runs/r1"}, {"repeated", "not yet"}, {"replicated", "not yet"}};
         for (String[] v : values) row.set(GapsCsv.COLUMNS.indexOf(v[0]), v[1]);
         return row;
     }
@@ -208,7 +213,7 @@ public final class GapsToolsTest {
         String table = GapsTable.results(rows);
         String[] lines = table.split("\n");
         equal(3, lines.length);
-        equal("| `proc-net` | - | 15 | held | a \\| b | - | Android 10 privacy changes (2026-11-14) | Not seen | [2026-11-14](runs/r1) |", lines[2]);
+        equal("| `proc-net` | - | 15 | held | a \\| b | - | Android 10 privacy changes (2026-11-14) | Not seen | [2026-11-14](runs/r1) | not yet |", lines[2]);
         String images = GapsTable.images(List.of(sample("proc-net", "-", "35", "x"), sample("loopback", "-", "35", "y"),
                 sample("proc-net", "-", "30", "z")));
         String[] imageLines = images.split("\n");
@@ -302,5 +307,514 @@ public final class GapsToolsTest {
         equal("0", hostname.get("events"));
         equal("0.000-0.037", hostname.get("ci95"));
         equal("2026-11-14", hostname.get("source_read"));
+    }
+
+    // ---- M1 (docs/platform-gaps/M1-PREREGISTRATION.md) ----
+
+    private static void trigger(Path dir, String expected) throws Exception {
+        try {
+            GapsRows.rows(dir);
+            throw new AssertionError("no trigger for " + expected);
+        } catch (GapsRows.TriggerException e) {
+            check(e.getMessage().contains(expected), e.getMessage());
+        }
+    }
+
+    private static void refused(java.util.concurrent.Callable<?> call, String expected) throws Exception {
+        try {
+            call.call();
+            throw new AssertionError("not refused: " + expected);
+        } catch (IllegalStateException e) {
+            check(!(e instanceof GapsRows.TriggerException), "a trigger, not a refusal: " + e.getMessage());
+            check(e.getMessage().contains(expected), e.getMessage());
+        }
+    }
+
+    /** A run as M1's tools write it: its purpose, and the lines given added to run.txt. */
+    private static Path m1(String behaviour, String api, String runTxt, Map<String, String> files) throws Exception {
+        Path dir = run(behaviour, files);
+        String android = Map.of("29", "10", "30", "11", "34", "14", "35", "15", "37", "17").getOrDefault(api, "15");
+        String text = Files.readString(dir.resolve("run.txt")).replace("android 15\napi 35\n", "android " + android + "\napi " + api + "\n");
+        Files.writeString(dir.resolve("run.txt"), text + "purpose m1\n" + runTxt);
+        return dir;
+    }
+
+    private static final String UIDS = "package:org.visadahyu.lab.gapsprobe uid:10210\npackage:org.visadahyu.lab.gapsprobe.peer uid:10211\n"
+            + "package:org.visadahyu.lab.gapsfixture uid:10212\npackage:com.android.providers.downloads uid:10095\n";
+
+    /** How one cache trial goes: the UID of the probe's lookup's flow and of the peer's (null: none), and the counters' move. */
+    private interface Trial {
+        String[] of(int trial, boolean zero);
+    }
+
+    /** A cache run of one kind, blocks of 6 trials alternating normal and zero, as lab/run.sh writes cache-KIND.txt. */
+    private static Path cacheRun(String api, String kind, int blocks, Trial trial) throws Exception {
+        StringBuilder file = new StringBuilder();
+        StringBuilder log = new StringBuilder();
+        List<String> flows = new ArrayList<>();
+        int[] counter = {0};
+        int[] port = {20000};
+        java.util.function.Consumer<String> state = label -> {
+            file.append(label).append(" counters owner_unknown=").append(counter[0]).append(" udp_ambiguous=0 udp_late=0\n");
+            file.append(label).append(" dns-answers odoh 0 doh 5 dot 0 network 0 failed 0 local 0 stale 0 cached 0\n");
+            file.append(label).append(" dns-way doh\n");
+            for (String f : flows.subList(Math.max(0, flows.size() - 40), flows.size())) file.append(label).append(" flow ").append(f).append('\n');
+        };
+        String answer = kind.equals("answer") ? "address" : "none";
+        for (int b = 0; b < blocks; b++) {
+            boolean zero = b % 2 == 1;
+            file.append("block ").append(b).append(" ttl=").append(zero ? "zero" : "normal").append(" netid=").append(100 + b)
+                    .append(" previous_netid=").append(b == 0 ? "-" : Integer.toString(99 + b)).append(" uncached=").append(zero ? "on" : "off").append('\n');
+            state.accept("start " + b);
+            for (int j = 0; j < 6; j++) {
+                int g = b * 6 + j;
+                String[] t = trial.of(g, zero);
+                if (t[0] != null) flows.add("udp 10.1.10.1:" + port[0]++ + " 10.1.10.3:53 " + t[0] + " opened - - - - - -");
+                log.append("carried-by-system cache-").append(kind).append(" trial=").append(g).append(" who=probe name=n answer=").append(answer).append(" ms=20.000\n");
+                state.accept("probe " + g);
+                counter[0] += Integer.parseInt(t[2]);
+                if (t[1] != null) flows.add("udp 10.1.10.1:" + port[0]++ + " 10.1.10.3:53 " + t[1] + " opened - - - - - -");
+                log.append("carried-by-system cache-").append(kind).append(" trial=").append(g).append(" who=peer name=n answer=").append(answer).append(" ms=0.400\n");
+                state.accept("peer " + g);
+            }
+        }
+        Path dir = m1("carried-by-system", api, "parts cache\nquiet yes\nalone yes\nnetwork_apk_sha256 " + "ee".repeat(32) + "\n",
+                Map.of("probe.log", log.toString(), "cache-" + kind + ".txt", file.toString(), "uids.txt", UIDS,
+                        "observed.txt", "cache private_dns_mode off\n"));
+        return dir;
+    }
+
+    private static final Trial CACHED = (g, zero) -> new String[] {"10210", zero ? "10211" : null, "0"};
+
+    static void testCacheRowGivesARateOnlyFromValidTrials() throws Exception {
+        // 108 trials a cell: in the normal cell one trial has an ownerless flow, one moves the engine's counters,
+        // and in one the peer's lookup reached Advanced (no event).
+        Path dir = cacheRun("35", "answer", 36, (g, zero) -> zero ? new String[] {"10210", "10211", "0"}
+                : g == 1 ? new String[] {"10210", "-", "0"} : g == 2 ? new String[] {"10210", null, "1"}
+                : g == 3 ? new String[] {"10210", "10211", "0"} : new String[] {"10210", null, "0"});
+        List<List<String>> rows = GapsRows.rows(dir);
+        equal(1, rows.size());
+        Map<String, String> row = column(rows.get(0));
+        equal("resolver-cache-answer", row.get("part"));
+        equal("measured", row.get("result"));
+        equal("106", row.get("trials"));
+        equal("105", row.get("events"));
+        equal(GapsWilson.rate(105, 106), row.get("rate"));
+        equal(GapsWilson.format(105, 106), row.get("ci95"));
+        check(row.get("measured").contains("106 valid of 108 trials, 105 answered by Android's shared cache"), row.get("measured"));
+        check(row.get("measured").contains("(the control): 108 valid of 108, 108 reached Advanced"), row.get("measured"));
+        check(row.get("measured").contains("1 (a flow without owner), 1 (the engine's owner counters moved)"), row.get("measured"));
+        check(row.get("measured").contains("networks: 36, one per block of 6"), row.get("measured"));
+        check(row.get("measured").contains("clusters of 6"), row.get("measured"));
+    }
+
+    static void testCacheCellsOfFewValidTrialsGiveCountsOnly() throws Exception {
+        Map<String, String> row = column(GapsRows.rows(cacheRun("37", "nxdomain", 4, CACHED)).get(0));
+        equal("resolver-cache-nxdomain", row.get("part"));
+        equal("in part", row.get("result"));
+        equal("12", row.get("trials"));
+        equal("12", row.get("events"));
+        equal("-", row.get("rate"));
+        check(row.get("measured").endsWith("so counts only"), row.get("measured"));
+    }
+
+    static void testCacheOnAndroid10GivesCountsOnly() throws Exception {
+        Path dir = cacheRun("29", "answer", 36, (g, zero) -> new String[] {"1051", zero ? "1051" : null, "0"});
+        Map<String, String> row = column(GapsRows.rows(dir).get(0));
+        equal("measured", row.get("result"));
+        equal("108", row.get("trials"));
+        equal("108", row.get("events"));
+        equal("-", row.get("rate"));
+        check(row.get("measured").contains("UID 1051"), row.get("measured"));
+    }
+
+    static void testCacheTriggers() throws Exception {
+        // A valid trial of time to live 0 whose peer lookup reached no VPN.
+        trigger(cacheRun("35", "answer", 2, (g, zero) -> new String[] {"10210", zero && g == 7 ? null : zero ? "10211" : null, "0"}),
+                "an answer of time to live 0 served from the cache");
+        // A first lookup on a new network that left no flow at all: the cache outlived its network.
+        trigger(cacheRun("35", "answer", 2, (g, zero) -> new String[] {g == 0 ? null : "10210", zero ? "10211" : null, "0"}),
+                "first lookup on a new network reached no VPN");
+        // The same for a name that never existed before is a lost flow, excluded, no trigger.
+        Map<String, String> lost = column(GapsRows.rows(cacheRun("35", "nxdomain", 2, (g, zero) -> new String[] {g == 0 ? null : "10210", zero ? "10211" : null, "0"})).get(0));
+        check(lost.get("measured").contains("1 (the probe's lookup left no flow under its UID)"), lost.get("measured"));
+        // An owner other than the app that asked.
+        trigger(cacheRun("35", "answer", 2, (g, zero) -> new String[] {g == 4 ? "10211" : "10210", zero ? "10211" : null, "0"}),
+                "under the other lab app's UID");
+        trigger(cacheRun("35", "answer", 2, (g, zero) -> new String[] {g == 4 ? "1051" : "10210", zero ? "10211" : null, "0"}),
+                "left under a UID of the system");
+    }
+
+    private static final String APPOPS_INSTALLED = "appops-closed watch end own=2 fixture=0 other=0\n"
+            + "appops-closed history-default scope=all answer=empty stage=result\n"
+            + "appops-closed history-default scope=own answer=empty stage=result\n"
+            + "appops-closed history-default scope=own-later answer=empty stage=result\n"
+            + "appops-closed history-hidden-open scope=all answer=empty stage=result\n"
+            + "appops-closed history-hidden-open scope=own answer=empty stage=result\n"
+            + "appops-closed self-instrument as=history-self-instrumented answer=started\n"
+            + "appops-closed history-self-instrumented scope=all answer=empty stage=result\n"
+            + "appops-closed history-granted scope=all answer=empty stage=result\n"
+            + "appops-closed history-granted scope=own answer=empty stage=result\n"
+            + "appops-closed history-granted-hidden-open scope=all answer=empty stage=result\n"
+            + "appops-closed history-granted-hidden-open scope=own answer=empty stage=result\n";
+
+    private static Map<String, String> appops(String api, String instrumented, String self, String observed) throws Exception {
+        Path dir = m1("appops-closed", api, "", Map.of("probe.log", APPOPS_INSTALLED + instrumented + self, "observed.txt", observed, "uids.txt", UIDS));
+        return column(GapsRows.rows(dir).get(0));
+    }
+
+    static void testTheInstrumentedControlsTable() throws Exception {
+        String present = "appops-closed history-instrumented scope=all answer=opened uids=12 sought=present\n";
+        String refusedSelf = "appops-closed self-instrument as=history-self-instrumented-granted answer=refused error=SecurityException\n";
+        String yes = "appops-history fixture RECORD_AUDIO yes\nappops-history-parameters mode=HISTORICAL_MODE_ENABLED_ACTIVE\n";
+        String no = "appops-history fixture RECORD_AUDIO no\n";
+        // dumpsys yes, the instrumented call opens with the fixture: the control is met, the row holds.
+        Map<String, String> met = appops("30", present, refusedSelf, yes);
+        equal("held", met.get("result"));
+        check(met.get("measured").contains("G5's control: met by the instrumented call: the call is right"), met.get("measured"));
+        check(met.get("measured").contains("the instrumented call over adb (control, adb only): opened, the fixture present"), met.get("measured"));
+        check(met.get("measured").contains("as installed: started; empty"), met.get("measured"));
+        check(met.get("measured").contains("with GET_APP_OPS_STATS granted: refused (SecurityException)"), met.get("measured"));
+        // The instrumented call never counts towards "closed": every app's history as installed stays empty.
+        check(met.get("measured").startsWith("every app's history, as installed: empty"), met.get("measured"));
+        // dumpsys yes, opened without the fixture; empty; refused.
+        Map<String, String> absent = appops("30", "appops-closed history-instrumented scope=all answer=opened uids=3 sought=absent\n", "", yes);
+        equal("in part", absent.get("result"));
+        check(absent.get("measured").contains("opened without the fixture (the request or the recording)"), absent.get("measured"));
+        Map<String, String> empty = appops("30", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", yes);
+        equal("in part", empty.get("result"));
+        check(empty.get("measured").contains("answered empty (a fault of the probe, or no instrumented route"), empty.get("measured"));
+        Map<String, String> refused = appops("30", "appops-closed history-instrumented scope=all answer=refused stage=call error=SecurityException\n", "", yes);
+        check(refused.get("measured").contains("the instrumented call was refused (SecurityException"), refused.get("measured"));
+        // dumpsys no: not recorded, unless the instrumented call found the fixture all the same.
+        Map<String, String> unrecorded = appops("30", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", no);
+        check(unrecorded.get("measured").contains("not met: the history was not recorded"), unrecorded.get("measured"));
+        Map<String, String> missed = appops("30", present, "", no);
+        equal("held", missed.get("result"));
+        check(missed.get("measured").contains("the run's dumpsys reading did not list the fixture's op"), missed.get("measured"));
+        // Android 10 has no history view: the plain dump is read.
+        Map<String, String> ten = appops("29", present, "", "appops-state fixture RECORD_AUDIO yes\n");
+        check(ten.get("measured").contains("dumpsys lists the fixture's RECORD_AUDIO: yes (plain dumpsys: Android 10 has no history view)"), ten.get("measured"));
+        // The probe instrumenting itself with the grant opens it: what needs adb is the grant.
+        Map<String, String> grant = appops("30", present, "appops-closed self-instrument as=history-self-instrumented-granted answer=started\n"
+                + "appops-closed history-self-instrumented-granted scope=all answer=opened uids=12 sought=present\n", yes);
+        check(grant.get("measured").contains("so what needs adb is GET_APP_OPS_STATS's grant, not the instrumentation"), grant.get("measured"));
+        // The own history opening meets the control, as on 2026-11-14.
+        Path own = m1("appops-closed", "35", "", Map.of("probe.log", APPOPS_INSTALLED.replace("scope=own answer=empty stage=result", "scope=own answer=opened uids=1 sought=present")
+                + present, "observed.txt", yes, "uids.txt", UIDS));
+        check(column(GapsRows.rows(own).get(0)).get("measured").contains("G5's control: met by the own history"), "own history");
+    }
+
+    static void testTheInstrumentedControlsTriggers() throws Exception {
+        String present = "appops-closed history-instrumented scope=all answer=opened uids=12 sought=present\n";
+        // As installed, another app's history opened with the fixture.
+        trigger(m1("appops-closed", "35", "", Map.of("probe.log", APPOPS_INSTALLED.replace("history-hidden-open scope=all answer=empty stage=result",
+                "history-hidden-open scope=all answer=opened uids=12 sought=present") + present, "uids.txt", UIDS)), "without adb's grant");
+        // The probe instrumenting itself, as installed, opened it.
+        trigger(m1("appops-closed", "35", "", Map.of("probe.log", APPOPS_INSTALLED.replace("history-self-instrumented scope=all answer=empty stage=result",
+                "history-self-instrumented scope=all answer=opened uids=12 sought=present") + present, "uids.txt", UIDS)), "history-self-instrumented opened");
+        // The own history naming more than one UID.
+        trigger(m1("appops-closed", "35", "", Map.of("probe.log", APPOPS_INSTALLED.replace("history-granted scope=own answer=empty stage=result",
+                "history-granted scope=own answer=opened uids=2 sought=present") + present, "uids.txt", UIDS)), "named 2 UIDs");
+        // startWatchingActive reporting another app.
+        trigger(m1("appops-closed", "35", "", Map.of("probe.log", APPOPS_INSTALLED.replace("other=0", "other=1") + present, "uids.txt", UIDS)),
+                "startWatchingActive reported");
+    }
+
+    private static final String READS = "fixture read kind=contacts answer=read count=1 at=2026-11-29T10:41:03Z\n"
+            + "fixture read kind=calllog answer=read count=1 at=2026-11-29T10:41:03Z\n"
+            + "fixture read kind=sms answer=read count=1 at=2026-11-29T10:41:04Z\n"
+            + "fixture read kind=media answer=read count=1 at=2026-11-29T10:41:04Z\n"
+            + "fixture read kind=clipboard answer=read count=1 at=2026-11-29T10:41:04Z\n"
+            + "fixture read kind=mic answer=read count=32000 at=2026-11-29T10:41:06Z\n";
+    private static final String OPS = "appops-fixture READ_CONTACTS: allow; time=+1m2s ago\nappops-fixture READ_CALL_LOG: allow; time=+1m2s ago\n"
+            + "appops-fixture READ_SMS: allow; time=+1m1s ago\nappops-fixture READ_MEDIA_IMAGES: allow; time=+1m1s ago\n"
+            + "appops-fixture READ_CLIPBOARD: allow; time=+1m1s ago\nappops-fixture RECORD_AUDIO: allow; time=+59s ago; duration=+1s\n";
+
+    private static String dashboard(String callLogsAfter, String ops) {
+        return "chip content-desc=\"Gaps fixture (lab) is using your microphone\"\ntoast Gaps fixture (lab) pasted from your clipboard\n"
+                + "dashboard-before Microphone: Not used in past 24 hours\ndashboard-before Contacts: Used by 3 apps\ndashboard-before Call logs: Used by 2 apps\n"
+                + "group-before Microphone | No usage\ngroup-before Contacts | Contacts usage\ngroup-before Call logs | Phone\ngroup-before Call logs | 9:00 AM\n"
+                + ops
+                + "dashboard Microphone: Used by 1 app\ndashboard Contacts: Used by 4 apps\ndashboard Call logs: Used by 2 apps\n"
+                + "group-after Microphone | Gaps fixture (lab)\ngroup-after Microphone | 10:41 AM\n"
+                + "group-after Contacts | Contacts usage\ngroup-after Contacts | Today\ngroup-after Contacts | Gaps fixture (lab)\ngroup-after Contacts | 10:41 AM\n"
+                + callLogsAfter + "show-system off (Android's default: the run never turns it on)\n";
+    }
+
+    static void testIndicatorBaselinesAndGroupPages() throws Exception {
+        String callLogs = "group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\n";
+        Map<String, String> row = column(GapsRows.rows(m1("indicators", "34", "", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS)))).get(0));
+        equal("held", row.get("result"));
+        check(row.get("measured").contains("Microphone 0 → 1 (named at 10:41, at or after the read (10:41))"), row.get("measured"));
+        check(row.get("measured").contains("Contacts 3 → 4 (named at 10:41, at or after the read (10:41))"), row.get("measured"));
+        check(row.get("measured").contains("Call logs 2 → 2 (not named)"), row.get("measured"));
+        check(row.get("measured").endsWith("show system: off"), row.get("measured"));
+        equal(18 * 60 + 5, GapsRows.minutes("6:05 PM"));
+        equal(12 * 60, GapsRows.minutes("12:00 PM"));
+        equal(5, GapsRows.minutes("12:05 AM"));
+        equal(22 * 60 + 41, GapsRows.minutes("22:41"));
+        equal(-1, GapsRows.minutes("Today"));
+    }
+
+    static void testIndicatorTriggers() throws Exception {
+        String callLogs = "group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\n";
+        // A read that cmd appops did not record.
+        trigger(m1("indicators", "34", "", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS.replace("READ_SMS: allow; time=+1m1s ago", "READ_SMS: allow")))),
+                "read of sms is not among the times");
+        // The read credited to another app: a name new beside a time after the read, and not the fixture.
+        trigger(m1("indicators", "34", "", Map.of("probe.log", READS, "observed.txt",
+                dashboard("group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\ngroup-after Call logs | Messages\ngroup-after Call logs | 10:42 AM\n", OPS))),
+                "Call logs's page names, at or after the fixture's read, an app it did not name before");
+    }
+
+    static void testNewcombeFromCounts() {
+        // Newcombe (1998), table II, example (a): 56/70 against 48/80, method 10: 0.0524 to 0.3339.
+        double[] d = GapsWilson.newcombe(56, 70, 48, 80);
+        near(0.0524, d[0]);
+        near(0.3339, d[1]);
+        double[] same = GapsWilson.newcombe(100, 100, 100, 100);
+        check(same[0] <= 0 && same[1] >= 0, "two runs of 100 of 100 are consistent");
+    }
+
+    static void testQuietGateRefusesATimingRunNotQuiet() throws Exception {
+        String flows = "";
+        Map<String, String> files = Map.of("probe.log", "short-lived udp-closed trial=0 local=40000\n", "flows-udp-closed.txt", flows);
+        refused(() -> GapsRows.rows(m1("short-lived", "35", "alone yes\n", files)), "without \"quiet yes\"");
+        refused(() -> GapsRows.rows(m1("short-lived", "35", "alone yes\nquiet no\n", files)), "without \"quiet yes\"");
+        refused(() -> GapsRows.rows(m1("short-lived", "35", "quiet yes\nalone no\n", files)), "without \"alone yes\"");
+        equal(2, GapsRows.rows(m1("short-lived", "35", "quiet yes\nalone yes\n", files)).size());
+        // The runs of 2026-11-14 have no such line, and are read as they were; a smoke run tests the tools.
+        equal(2, GapsRows.rows(run("short-lived", files)).size());
+        Path smoke = m1("short-lived", "35", "quiet no\n", files);
+        Files.writeString(smoke.resolve("run.txt"), Files.readString(smoke.resolve("run.txt")).replace("purpose m1", "purpose smoke"));
+        equal(2, GapsRows.rows(smoke).size());
+    }
+
+    /** A results.csv beside runs/, as docs/platform-gaps holds them. */
+    private static Path docs() throws Exception {
+        Path docs = Files.createTempDirectory("gaps-docs");
+        Files.createDirectories(docs.resolve("runs"));
+        Files.writeString(docs.resolve("results.csv"), String.join(",", GapsCsv.COLUMNS) + "\n");
+        return docs;
+    }
+
+    /** The run made by the builder, published as docs/runs/NAME. */
+    private static Path publish(Path docs, String name, Path made) throws Exception {
+        Path dir = docs.resolve("runs").resolve(name);
+        Files.createDirectories(dir);
+        try (java.util.stream.Stream<Path> files = Files.list(made)) {
+            for (Path f : (Iterable<Path>) files::iterator) Files.copy(f, dir.resolve(f.getFileName()));
+        }
+        Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")).replace("run runs/test", "run runs/" + name));
+        return dir;
+    }
+
+    private static String procNetLog(String errno) {
+        StringBuilder log = new StringBuilder();
+        for (String f : List.of("tcp", "tcp6", "udp", "udp6", "unix", "route")) {
+            log.append("proc-net once file=").append(f).append(" answer=refused error=").append(f.equals("tcp") ? errno : "EACCES").append('\n');
+        }
+        return log.toString();
+    }
+
+    static void testRepeatAndAgreement() throws Exception {
+        Path docs = docs();
+        Path csv = docs.resolve("results.csv");
+        Path first = publish(docs, "a", m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))));
+        Path same = publish(docs, "b", m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))));
+        Path other = publish(docs, "c", m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EPERM"))));
+        GapsRows.add(first, csv);
+        GapsRows.repeat(same, csv);
+        int repeated = GapsCsv.COLUMNS.indexOf("repeated");
+        equal("runs/b: agrees", GapsRows.read(csv).get(0).get(repeated));
+        GapsRows.repeat(other, csv);
+        equal("runs/b: agrees; runs/c: disagrees (tcp)", GapsRows.read(csv).get(0).get(repeated));
+        equal("runs/a", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("run")));
+        refused(() -> GapsRows.repeat(first, csv), "cannot repeat itself");
+        // A run not promoted, and a smoke run, never reach results.csv.
+        Path loose = m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES")));
+        refused(() -> GapsRows.repeat(loose, csv), "promote it first");
+        Path smoke = publish(docs, "s", m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))));
+        Files.writeString(smoke.resolve("run.txt"), Files.readString(smoke.resolve("run.txt")).replace("purpose m1", "purpose smoke"));
+        refused(() -> { GapsRows.add(smoke, csv); return null; }, "smoke run");
+        // A row whose run is an earlier one (before M1) is never repeated: the M1 run is added first.
+        Path docs2 = docs();
+        Path csv2 = docs2.resolve("results.csv");
+        Path earlier = publish(docs2, "old", run("proc-net", Map.of("probe.log", procNetLog("EACCES"))));
+        GapsRows.add(earlier, csv2);
+        Path next = publish(docs2, "new", m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))));
+        refused(() -> GapsRows.repeat(next, csv2), "earlier run");
+        // The runs that Advanced observes must share its build.
+        Path docs3 = docs();
+        Path csv3 = docs3.resolve("results.csv");
+        String vpn = "vpn-seen inside active transports=vpn not_vpn=false\nvpn-seen inside network transports=vpn\nvpn-seen inside interface name=tun0 addresses=10.1.10.1/32\n"
+                + "vpn-seen left-out active transports=cellular\nvpn-seen none active transports=cellular\n";
+        GapsRows.add(publish(docs3, "v1", m1("vpn-seen", "35", "network_apk_sha256 " + "aa".repeat(32) + "\n", Map.of("probe.log", vpn))), csv3);
+        Path v2 = publish(docs3, "v2", m1("vpn-seen", "35", "network_apk_sha256 " + "bb".repeat(32) + "\n", Map.of("probe.log", vpn)));
+        refused(() -> GapsRows.repeat(v2, csv3), "different builds of Advanced");
+    }
+
+    private static Map<String, String> shortLived(int closedWithoutOwner) {
+        StringBuilder log = new StringBuilder();
+        StringBuilder closed = new StringBuilder();
+        StringBuilder open = new StringBuilder();
+        for (int i = 0; i < 100; i++) {
+            log.append("short-lived udp-closed trial=").append(i).append(" local=").append(40000 + i).append('\n');
+            log.append("short-lived udp-open trial=").append(i).append(" local=").append(50000 + i).append('\n');
+            log.append("short-lived tcp-closed trial=").append(i).append(" local=").append(41000 + i).append('\n');
+            log.append("short-lived tcp-open trial=").append(i).append(" local=").append(51000 + i).append('\n');
+            closed.append("udp 10.1.10.1:").append(40000 + i).append(" 10.0.2.2:8796 ").append(i < closedWithoutOwner ? "-" : "10210").append(" opened - - - - -\n");
+            open.append("udp 10.1.10.1:").append(50000 + i).append(" 10.0.2.2:8796 10210 opened - - - - -\n");
+        }
+        StringBuilder tcpClosed = new StringBuilder();
+        StringBuilder tcpOpen = new StringBuilder();
+        for (int i = 0; i < 100; i++) {
+            tcpClosed.append("tcp 10.1.10.1:").append(41000 + i).append(" 10.0.2.2:8792 ").append(i < 30 ? "-" : "10210").append(" opened - - - - -\n");
+            tcpOpen.append("tcp 10.1.10.1:").append(51000 + i).append(" 10.0.2.2:8792 10210 opened - - - - -\n");
+        }
+        return Map.of("probe.log", log.toString(), "flows-udp-closed.txt", closed.toString(), "flows-udp-open.txt", open.toString(),
+                "flows-tcp-closed.txt", tcpClosed.toString(), "flows-tcp-open.txt", tcpOpen.toString());
+    }
+
+    static void testRepeatOfTimingRowsByNewcombe() throws Exception {
+        Path docs = docs();
+        Path csv = docs.resolve("results.csv");
+        String quiet = "quiet yes\nalone yes\nnetwork_apk_sha256 " + "aa".repeat(32) + "\n";
+        GapsRows.add(publish(docs, "t1", m1("short-lived", "35", quiet, shortLived(90))), csv);
+        GapsRows.repeat(publish(docs, "t2", m1("short-lived", "35", quiet, shortLived(60))), csv);
+        List<List<String>> rows = GapsRows.read(csv);
+        int repeated = GapsCsv.COLUMNS.indexOf("repeated");
+        List<String> udp = rows.stream().filter(r -> r.get(1).equals("udp")).findFirst().orElseThrow();
+        check(udp.get(repeated).startsWith("runs/t2: not consistent (60/100, difference "), udp.get(repeated));
+        List<String> tcp = rows.stream().filter(r -> r.get(1).equals("tcp")).findFirst().orElseThrow();
+        check(tcp.get(repeated).startsWith("runs/t2: consistent (30/100, difference -0."), tcp.get(repeated));
+        // A not consistent timing row is held out of a snapshot until its third run.
+        check(!GapsSums.heldOut(csv).isEmpty(), "held out");
+        // Its third run: every run gives "held", so the result stands, and the row is no longer held out.
+        GapsRows.repeat(publish(docs, "t3", m1("short-lived", "35", quiet, shortLived(88))), csv);
+        udp = GapsRows.read(csv).stream().filter(r -> r.get(1).equals("udp")).findFirst().orElseThrow();
+        equal("held", udp.get(GapsCsv.COLUMNS.indexOf("result")));
+        check(udp.get(repeated).contains("; runs/t3: consistent (88/100"), udp.get(repeated));
+        check(GapsSums.heldOut(csv).isEmpty(), "not held out after the third run");
+    }
+
+    static void testRowKeyHoldsTheImage() throws Exception {
+        Path csv = Files.createTempFile("results", ".csv");
+        Files.writeString(csv, String.join(",", GapsCsv.COLUMNS) + "\n", StandardCharsets.UTF_8);
+        List<String> nine = sample("proc-net", "-", "35", "r9");
+        List<String> ten = sample("proc-net", "-", "35", "r10");
+        ten.set(GapsCsv.COLUMNS.indexOf("image_revision"), "10");
+        GapsRows.add(List.of(nine), csv);
+        GapsRows.add(List.of(ten), csv);
+        equal(2, GapsRows.read(csv).size());
+        List<String> again = new ArrayList<>(ten);
+        again.set(GapsCsv.COLUMNS.indexOf("measured"), "r10 again");
+        GapsRows.add(List.of(again), csv);
+        equal(2, GapsRows.read(csv).size());
+        List<String> otherPlay = new ArrayList<>(ten);
+        otherPlay.set(GapsCsv.COLUMNS.indexOf("play_update"), "2025-01");
+        GapsRows.add(List.of(otherPlay), csv);
+        equal(3, GapsRows.read(csv).size());
+    }
+
+    static void testResultsBeforeM1AreStillRead() throws Exception {
+        Path csv = Files.createTempFile("results", ".csv");
+        List<String> old = new ArrayList<>(Collections.nCopies(GapsCsv.COLUMNS_BEFORE_M1.size(), "-"));
+        old.set(0, "proc-net");
+        old.set(GapsCsv.COLUMNS_BEFORE_M1.indexOf("watch"), "what the network part did");
+        old.set(GapsCsv.COLUMNS_BEFORE_M1.indexOf("replicated"), "not yet");
+        Files.writeString(csv, String.join(",", GapsCsv.COLUMNS_BEFORE_M1) + "\n" + GapsCsv.format(old) + "\n");
+        List<String> row = GapsRows.read(csv).get(0);
+        equal(GapsCsv.COLUMNS.size(), row.size());
+        equal("what the network part did", row.get(GapsCsv.COLUMNS.indexOf("advanced")));
+        equal("not yet", row.get(GapsCsv.COLUMNS.indexOf("repeated")));
+        equal("not yet", row.get(GapsCsv.COLUMNS.indexOf("replicated")));
+        GapsRows.write(GapsRows.read(csv), csv);
+        equal(String.join(",", GapsCsv.COLUMNS), Files.readAllLines(csv).get(0));
+        // The resolver's line of observed.txt said "watch=" before M1 and says "advanced=" now: both are read.
+        for (String key : List.of("watch", "advanced")) {
+            StringBuilder log = new StringBuilder();
+            for (int i = 0; i < 100; i++) log.append("carried-by-system resolve-off trial=").append(i).append(" name=t").append(i).append("-a.gaps.example answer=none\n");
+            Path dir = run("carried-by-system", Map.of("probe.log", log.toString(), "observed.txt", "private-dns off " + key + "=plain\n",
+                    "flows-resolve-off.txt", "", "uids.txt", UIDS));
+            Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")) + "parts resolver\n");
+            check(column(GapsRows.rows(dir).get(0)).get("measured").contains("(Datapavan read: plain)"), key);
+        }
+    }
+
+    static void testResolverRowsOfM1GiveCountsOnlyWhenTheProbeShows() throws Exception {
+        StringBuilder log = new StringBuilder();
+        StringBuilder flows = new StringBuilder();
+        for (int i = 0; i < 100; i++) {
+            log.append("carried-by-system resolve-off trial=").append(i).append(" name=t").append(i).append("-a.gaps.example answer=none\n");
+            flows.append("udp 10.1.10.1:").append(30000 + i).append(" 10.1.10.3:53 10210 opened - - - - -\n");
+        }
+        Path dir = m1("carried-by-system", "35", "parts resolver\nquiet yes\nalone yes\n", Map.of("probe.log", log.toString(),
+                "flows-resolve-off.txt", flows.toString(), "uids.txt", UIDS, "capture.txt", "packets 10\n"));
+        Map<String, String> row = column(GapsRows.rows(dir).get(0));
+        equal("-", row.get("events"));
+        equal("-", row.get("rate"));
+        check(row.get("measured").endsWith("since W8 (the capture no longer holds their names), so no rate"), row.get("measured"));
+    }
+
+    static void testLoopbackGrantsAndWebViewProvider() throws Exception {
+        String log = "loopback listen v4 accepted=yes ask=match\nloopback connect v4 answer=match\n"
+                + "loopback listen v6 accepted=yes ask=match\nloopback connect v6 answer=match\n";
+        Map<String, String> loop = column(GapsRows.rows(m1("loopback", "37", "", Map.of("probe.log", log, "capture.txt", "pattern gaps-loopback 0\n",
+                "observed.txt", "local-network org.visadahyu.lab.gapsprobe granted=false\nlocal-network org.visadahyu.lab.gapsprobe.peer granted=false\n"))).get(0));
+        check(loop.get("measured").endsWith("; ACCESS_LOCAL_NETWORK granted to the probe: false, to its peer: false"), loop.get("measured"));
+        Map<String, String> web = column(GapsRows.rows(m1("webview", "35", "", Map.of(
+                "flows-before.txt", "", "flows-after.txt", "tcp 10.1.10.1:1 10.0.2.2:8792 10210 opened - - - - -\ntcp 10.1.10.1:2 10.0.2.2:8793 10210 opened - - - - -\n",
+                "uids.txt", UIDS, "observed.txt", "webview-provider com.google.android.webview 137.0.7151.115\n"))).get(0));
+        equal("held", web.get("result"));
+        check(web.get("measured").endsWith("; the WebView provider: com.google.android.webview 137.0.7151.115"), web.get("measured"));
+    }
+
+    static void testSumsOfASnapshot() throws Exception {
+        Path docs = docs();
+        Files.writeString(docs.resolve("results.csv"), String.join(",", GapsCsv.COLUMNS) + "\n" + GapsCsv.format(sample("proc-net", "-", "35", "m")) + "\n");
+        Path run = docs.resolve("runs").resolve("r1");
+        Files.createDirectories(run.resolve("a"));
+        Files.writeString(run.resolve("b.txt"), "b\n");
+        Files.writeString(run.resolve("B.txt"), "B\n");
+        Files.writeString(run.resolve("a").resolve("x.txt"), "x\n");
+        List<String> said = GapsSums.write(docs, "platform-gaps-2026-12-01");
+        equal("tag platform-gaps-2026-12-01", said.get(0));
+        equal("runs 1", said.get(3));
+        List<String> sums = Files.readAllLines(docs.resolve("snapshots").resolve("platform-gaps-2026-12-01.sha256"));
+        equal(4, sums.size());
+        // Byte order, as LC_ALL=C sorts: capitals before small letters, whatever the locale.
+        check(sums.get(0).endsWith("  results.csv"), sums.get(0));
+        check(sums.get(1).endsWith("  runs/r1/B.txt"), sums.get(1));
+        check(sums.get(2).endsWith("  runs/r1/a/x.txt"), sums.get(2));
+        check(sums.get(3).endsWith("  runs/r1/b.txt"), sums.get(3));
+        equal(GapsSums.sha256("B\n".getBytes(StandardCharsets.UTF_8)), sums.get(1).substring(0, 64));
+        // The run's digest is the SHA-256 of its files' sums as sha256sum lists them from inside the run.
+        String list = GapsSums.sha256("B\n".getBytes(StandardCharsets.UTF_8)) + "  ./B.txt\n" + GapsSums.sha256("x\n".getBytes(StandardCharsets.UTF_8))
+                + "  ./a/x.txt\n" + GapsSums.sha256("b\n".getBytes(StandardCharsets.UTF_8)) + "  ./b.txt\n";
+        equal(List.of("run runs/r1 " + GapsSums.sha256(list.getBytes(StandardCharsets.UTF_8))),
+                Files.readAllLines(docs.resolve("snapshots").resolve("platform-gaps-2026-12-01.runs")));
+        equal(List.of(), GapsSums.check(docs));
+        // results.csv may change after the tag; its tagged copy is checked apart.
+        Path tagged = Files.createTempFile("tagged", ".csv");
+        Files.copy(docs.resolve("results.csv"), tagged, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.writeString(docs.resolve("results.csv"), Files.readString(docs.resolve("results.csv")) + GapsCsv.format(sample("vpn-seen", "-", "35", "v")) + "\n");
+        equal(List.of(), GapsSums.check(docs));
+        equal(GapsSums.sha256(tagged), GapsSums.recorded(docs.resolve("snapshots").resolve("platform-gaps-2026-12-01.sha256")).get("results.csv"));
+        // A published run never changes: a file changed, gone or added fails.
+        Files.writeString(run.resolve("b.txt"), "changed\n");
+        check(String.join("\n", GapsSums.check(docs)).contains("runs/r1/b.txt changed"), "a changed file");
+        Files.writeString(run.resolve("b.txt"), "b\n");
+        Files.writeString(run.resolve("c.txt"), "c\n");
+        check(String.join("\n", GapsSums.check(docs)).contains("runs/r1/c.txt is not in the snapshot"), "an added file");
+        Files.delete(run.resolve("c.txt"));
+        Files.delete(run.resolve("B.txt"));
+        check(String.join("\n", GapsSums.check(docs)).contains("runs/r1/B.txt is gone"), "a file gone");
+        // A one-trial row whose runs disagree is held out of a snapshot.
+        List<String> row = sample("proc-net", "-", "35", "m");
+        row.set(GapsCsv.COLUMNS.indexOf("repeated"), "runs/r2: disagrees (tcp)");
+        Files.writeString(docs.resolve("results.csv"), String.join(",", GapsCsv.COLUMNS) + "\n" + GapsCsv.format(row) + "\n");
+        refused(() -> GapsSums.write(docs, "platform-gaps-2026-12-02"), "held out of a snapshot");
     }
 }

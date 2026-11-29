@@ -30,4 +30,22 @@ final class GapsWilson {
     static String rate(int events, int trials) {
         return String.format(Locale.ROOT, "%.3f", events / (double) trials);
     }
+
+    /**
+     * Newcombe's hybrid score interval (his method 10, 1998) for the difference of two rates, e1/n1 minus e2/n2,
+     * built from each rate's Wilson interval: from the counts, never from a rounded interval. M1's agreement rule
+     * for timing rows (docs/platform-gaps/M1-PREREGISTRATION.md): two runs are consistent when it contains 0.
+     */
+    static double[] newcombe(int e1, int n1, int e2, int n2) {
+        double p1 = e1 / (double) n1;
+        double p2 = e2 / (double) n2;
+        double[] w1 = interval(e1, n1);
+        double[] w2 = interval(e2, n2);
+        double d = p1 - p2;
+        return new double[] {d - Math.sqrt(sq(p1 - w1[0]) + sq(w2[1] - p2)), d + Math.sqrt(sq(w1[1] - p1) + sq(p2 - w2[0]))};
+    }
+
+    private static double sq(double x) {
+        return x * x;
+    }
 }

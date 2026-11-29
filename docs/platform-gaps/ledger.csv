@@ -1,0 +1,4 @@
+when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
+2026-11-29T09:15:12Z,20261129T091055Z-carried-by-system-api37-cache,carried-by-system,37,cache,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T09:17:53Z,20261129T091539Z-appops-closed-api37,appops-closed,37,-,smoke,-,done,rows in build
+2026-11-29T09:20:52Z,20261129T091849Z-appops-closed-api37,appops-closed,37,-,smoke,-,done,rows in build
