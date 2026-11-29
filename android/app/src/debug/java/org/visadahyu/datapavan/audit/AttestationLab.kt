@@ -34,19 +34,20 @@ object AttestationLab {
     const val TAG = "DatapavanAttestationLab"
 
     /** The file, in the app's files directory, whose presence turns the record on. */
-    const val SWITCH = "attestation-lab"
+    val SWITCH = org.visadahyu.datapavan.safety.Stores.ATTESTATION_LAB.name
 
     /** Under logcat's limit of about 4,000 bytes for one message. */
     private const val PART = 3000
 
     /** Whether the lab asks for the second key on every check: while [SWITCH] is in the app's files. */
-    fun asksForModel(context: Context): Boolean = File(context.filesDir, SWITCH).isFile
+    fun asksForModel(context: Context): Boolean = File(context.filesDir, SWITCH).isFile // Stores: ATTESTATION_LAB
 
     /** The record for the check, to logcat, or nothing while the lab has not turned it on. */
     fun recorder(context: Context): (AttestationSeen) -> Unit = recorder(context.filesDir) { Log.i(TAG, it) }
 
     /** The record that writes each line to [log] while [files] holds [SWITCH], or nothing. */
     fun recorder(files: File, log: (String) -> Unit): (AttestationSeen) -> Unit =
+        // Stores: ATTESTATION_LAB
         if (File(files, SWITCH).isFile) { seen -> lines(seen).forEach(log) } else { _ -> }
 
     /** The lines logged for [seen]: a summary, each certificate in parts, and an end mark. */

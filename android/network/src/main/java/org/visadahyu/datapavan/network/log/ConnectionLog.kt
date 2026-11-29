@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.network.log
 
+import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.Profile
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
@@ -42,6 +44,8 @@ class ConnectionLog internal constructor(
     private val clock: LogClock,
     /** Asked to keep the expiry job scheduled (true) or to cancel it (false). */
     private val expiryJob: (Boolean) -> Unit = {},
+    /** ADR 0047's switch, which makes the retention 0. */
+    private val profileOn: () -> Boolean = { false },
 ) {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "network-log") }
     private var database: Database? = null
@@ -74,14 +78,26 @@ class ConnectionLog internal constructor(
         )
     }
 
-    /** Days the log keeps: 0 (none), 1, 7 or 30. */
+    /**
+     * Days the log keeps: 0 (none), 1, 7 or 30. With ADR 0047's profile on it is 0 whatever is stored, so that nothing is
+     * written, nothing read back and whatever is left goes (W9, part 1, decision 2); turning the profile on stores 0
+     * ([storedRetentionDays]), which turning it off leaves as it is.
+     */
     var retentionDays: Int
-        get() = prefs.getInt(RETENTION, DEFAULT_RETENTION)
+        get() = if (profileOn()) 0 else storedRetentionDays
         set(days) {
             require(days in RETENTION_CHOICES)
             prefs.edit { putInt(RETENTION, days) }
             worker.execute(guarded { tidy(force = true) })
         }
+
+    /** The retention as the user chose it, whatever the profile says. */
+    val storedRetentionDays: Int get() = prefs.getInt(RETENTION, DEFAULT_RETENTION)
+
+    /** ADR 0047's wipe (decision 7): the log's settings too, through the preferences, the retention back to none. */
+    fun forgetSettings() {
+        if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+    }
 
     /** What failed on the log's thread since the process made the log: none means every record offered was kept. */
     val failures: Int get() = failed.get()
@@ -172,7 +188,7 @@ class ConnectionLog internal constructor(
     }
 
     /** Whether the database file exists. */
-    internal val hasFile: Boolean get() = context.getDatabasePath(name).exists()
+    internal val hasFile: Boolean get() = context.getDatabasePath(name).exists() // Stores: LOG_DB
 
     /**
      * The records of [day] (days since 1970, local), or null when the day cannot be opened now: a locked
@@ -332,7 +348,7 @@ class ConnectionLog internal constructor(
         forgetKeys { true }
         database?.close()
         database = null
-        context.deleteDatabase(name)
+        context.deleteDatabase(name) // Stores: LOG_DB
         expiredBefore = null
         wrap.destroy()
         lockFlow.value = lockNow()
@@ -404,7 +420,7 @@ class ConnectionLog internal constructor(
         Log.w(TAG, if (e == null) what else "$what: ${e.javaClass.name}")
     }
 
-    private class Database(context: Context, name: String) : SQLiteOpenHelper(context, name, null, 1) {
+    private class Database(context: Context, name: String) : SQLiteOpenHelper(context, name, null, 1) { // Stores: LOG_DB
         override fun onConfigure(db: SQLiteDatabase) {
             // Deleted rows' pages are overwritten in the file; what flash memory keeps is sealed anyway.
             // A pragma that answers with a row: Android's execSQL refuses it.
@@ -435,9 +451,9 @@ class ConnectionLog internal constructor(
 
     companion object {
         private const val TAG = "NetworkLog"
-        private const val NAME = "log.db"
-        private const val PREFS = "log"
-        private const val ALIAS = "network-log"
+        private val NAME = Stores.LOG_DB.name
+        private val PREFS = Stores.LOG_PREFS.name
+        private val ALIAS = Stores.LOG_KEY.name
         private const val RETENTION = "retention_days"
         // No log becomes evidence by default (ADR 0040): it keeps nothing until the user chooses, at
         // onboarding once W9 brings it, and in the log's settings until then.
@@ -469,7 +485,7 @@ class ConnectionLog internal constructor(
             instance ?: run {
                 val app = context.applicationContext
                 val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, ALIAS), LogClock.Phone) { keep -> LogExpiryJob.keep(app, keep) }
+                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, ALIAS), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
                     .also { instance = it }
             }
         }

@@ -3,6 +3,7 @@ package org.visadahyu.datapavan.network
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import org.visadahyu.datapavan.safety.Stores
 
 /**
  * The apps the user left out of the network part's tunnel (ADR 0041, decision 2): when an app does not work with
@@ -17,11 +18,20 @@ class LeftOut private constructor(private val prefs: SharedPreferences, private 
         set(value) = prefs.edit { putStringSet(APPS, value - self) }
 
     companion object {
-        private const val PREFS = "left_out"
         private const val APPS = "apps"
 
+        /**
+         * ADR 0047's wipe (decision 7): every app left out, on the disk, through the preferences; a copy [Frozen] took for
+         * the running tunnel stays until it stops.
+         */
+        fun wipeDisk(context: Context) {
+            val prefs = context.applicationContext.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE)
+            if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+        }
+
+        /** The apps left out: after a wipe while the tunnel runs, as they were ([Frozen]) until it stops. */
         fun of(context: Context) = LeftOut(
-            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE),
+            Frozen.leftOut ?: context.applicationContext.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE),
             context.packageName,
         )
     }

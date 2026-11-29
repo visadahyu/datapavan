@@ -68,7 +68,7 @@ object Grades {
  */
 object ScanResults {
     /** The file's name in the app's no-backup files. */
-    const val FILE = "tracker-scan.tsv"
+    val FILE = org.visadahyu.datapavan.safety.Stores.TRACKER_SCAN.name
 
     /** One app's scan: the app's version it was made of ([lastUpdate]), whether its code could not be read, and the ids found. */
     data class Scan(val lastUpdate: Long, val unreadable: Boolean, val embedded: Set<Int>)

@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.blocking
 
+import org.visadahyu.datapavan.safety.Stores
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -117,7 +118,6 @@ class BlockingSettings internal constructor(private val store: Store, private va
         /** How long the global pause lasts: ten minutes, or until "Block again now". */
         const val PAUSE_MS = 10 * 60 * 1000L
 
-        private const val PREFS = "blocking"
         private const val ON = "on"
         private const val BROWSERS = "browsers"
         private const val TOOL_DNS = "tool_dns"
@@ -126,7 +126,7 @@ class BlockingSettings internal constructor(private val store: Store, private va
         private const val ENTRIES = "entries_allowed"
 
         fun of(context: Context): BlockingSettings {
-            val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val prefs = context.applicationContext.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE)
             return BlockingSettings(Preferences(prefs), context.packageName)
         }
     }
@@ -138,7 +138,7 @@ class BlockingSettings internal constructor(private val store: Store, private va
         override fun putLong(key: String, value: Long) = prefs.edit { putLong(key, value) }
         override fun strings(key: String): Set<String> = prefs.getStringSet(key, emptySet()).orEmpty().toSet()
         override fun putStrings(key: String, value: Set<String>) = prefs.edit { putStringSet(key, value) }
-        override fun clear() = prefs.edit { clear() }
+        override fun clear() = prefs.edit(commit = true) { clear() }
     }
 }
 

@@ -15,6 +15,8 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.core.NativePacks
 import org.visadahyu.datapavan.datapack.DataPackStore
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.Stores
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -111,14 +113,17 @@ class TrackerScanner(private val context: Context) {
         } ?: return@coroutineScope emptyMap()
         // Native-library names are part of the data a cached result was made with.
         val dataVersion = sha256(signatures + sdkList.nativeLibraries.toSortedMap())
-        val cached = ScanCache.read(cacheFile, dataVersion)
+        // With ADR 0047's profile on, the results are kept in memory alone ([SessionMemory]).
+        val memoryOnly = Profile.on(context)
+        val cached = if (memoryOnly) ScanCache.parse(SessionMemory.scan, dataVersion) else ScanCache.read(cacheFile, dataVersion)
         val done = AtomicInteger()
         // Saved every few apps as well, so that a first scan cut short (the user leaves, Android
         // stops the app) does not start again from the beginning.
         val completed = ConcurrentHashMap<String, Pair<Long, AppTrackers>>()
         val save = Mutex()
         suspend fun saveCache(entries: Map<String, Pair<Long, AppTrackers>>) = save.withLock {
-            ScanCache.write(cacheFile, dataVersion, entries.map { (name, entry) -> Triple(name, entry.first, entry.second) })
+            val rows = entries.map { (name, entry) -> Triple(name, entry.first, entry.second) }
+            if (memoryOnly) SessionMemory.scan = ScanCache.text(dataVersion, rows) else ScanCache.write(cacheFile, dataVersion, rows)
         }
         val permits = Semaphore(parallelScans())
         apps.map { app ->
@@ -138,7 +143,7 @@ class TrackerScanner(private val context: Context) {
             apps.filter { !completed.containsKey(it.packageName) }.associate { it.packageName to UNREADABLE }
     }
 
-    private val cacheFile: File get() = File(context.noBackupFilesDir, "tracker-scan.tsv")
+    private val cacheFile: File get() = File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name)
 
     /**
      * How many apps to scan at once. A scan maps most DEX files, but holds a compressed one in
@@ -188,13 +193,19 @@ class TrackerScanner(private val context: Context) {
     private fun sha256(text: String): String =
         MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(Locale.ROOT, it) }
 
-    private companion object {
-        const val SAVE_EVERY = 20
-        const val MIB = 1024L * 1024
-        val UNREADABLE = AppTrackers(emptyList(), emptyList(), unreadable = true)
+    companion object {
+        private const val SAVE_EVERY = 20
+        private const val MIB = 1024L * 1024
+        private val UNREADABLE = AppTrackers(emptyList(), emptyList(), unreadable = true)
 
         /** The same answer, when the parsers' process failed rather than the app's code. */
-        val UNREADABLE_BY_PARSERS = AppTrackers(emptyList(), emptyList(), unreadable = true)
+        private val UNREADABLE_BY_PARSERS = AppTrackers(emptyList(), emptyList(), unreadable = true)
+
+        /** Deletes the results' file and the one a write left beside it, as turning the profile on and a wipe do. */
+        fun deleteCache(context: Context) {
+            File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name).delete()
+            File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name + ".new").delete()
+        }
     }
 }
 
@@ -204,12 +215,18 @@ class TrackerScanner(private val context: Context) {
  * made with, so new signatures start a new scan.
  */
 internal object ScanCache {
-    fun read(file: File, dataVersion: String): Map<String, Pair<Long, AppTrackers>> {
-        val lines = try {
-            file.readLines()
+    fun read(file: File, dataVersion: String): Map<String, Pair<Long, AppTrackers>> = parse(
+        try {
+            file.readText()
         } catch (_: IOException) {
-            return emptyMap()
-        }
+            null
+        },
+        dataVersion,
+    )
+
+    /** The results of [text], as [write] writes them, made with the signatures of [dataVersion]. */
+    fun parse(text: String?, dataVersion: String): Map<String, Pair<Long, AppTrackers>> {
+        val lines = text?.lines()?.filter { it.isNotEmpty() } ?: return emptyMap()
         if (lines.firstOrNull() != "data\t$dataVersion") return emptyMap()
         return lines.drop(1).mapNotNull { line ->
             val columns = line.split('\t')
@@ -220,15 +237,7 @@ internal object ScanCache {
     }
 
     fun write(file: File, dataVersion: String, entries: List<Triple<String, Long, AppTrackers>>) {
-        val text = buildString {
-            append("data\t").append(dataVersion).append('\n')
-            for ((packageName, lastUpdate, result) in entries) {
-                append(packageName).append('\t').append(lastUpdate).append('\t')
-                append(if (result.unreadable) "1" else "0").append('\t')
-                append(result.embedded.joinToString(",")).append('\t')
-                append(result.referencedOnly.joinToString(",")).append('\n')
-            }
-        }
+        val text = text(dataVersion, entries)
         val temporary = File(file.parentFile, file.name + ".new")
         try {
             temporary.writeText(text)
@@ -237,6 +246,18 @@ internal object ScanCache {
             temporary.delete()
         }
     }
+
+    /** The file's text for [entries]. */
+    fun text(dataVersion: String, entries: List<Triple<String, Long, AppTrackers>>): String =
+        buildString {
+            append("data\t").append(dataVersion).append('\n')
+            for ((packageName, lastUpdate, result) in entries) {
+                append(packageName).append('\t').append(lastUpdate).append('\t')
+                append(if (result.unreadable) "1" else "0").append('\t')
+                append(result.embedded.joinToString(",")).append('\t')
+                append(result.referencedOnly.joinToString(",")).append('\n')
+            }
+        }
 
     private fun ids(column: String): List<Int> = column.split(',').mapNotNull { it.toIntOrNull() }
 }

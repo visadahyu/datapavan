@@ -2,15 +2,12 @@ package org.visadahyu.datapavan.network
 
 import android.app.KeyguardManager
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Color
 import android.net.VpnService
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -31,7 +28,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.visadahyu.datapavan.network.lock.Guarded
+import org.visadahyu.datapavan.network.lock.LockGate
+import org.visadahyu.datapavan.safety.ProtectedContent
 import org.visadahyu.datapavan.safety.ScreenProtection
+import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.ui.isolate
 import org.visadahyu.datapavan.network.tunnel.Changes
 import org.visadahyu.datapavan.network.tunnel.DocumentRead
@@ -195,6 +196,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NetworkProcess.ensure(this)
         // The window's title is what a screen reader says as the screen opens (the accessibility unit, part 2).
         setTitle(R.string.network_title)
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -204,6 +206,12 @@ class MainActivity : ComponentActivity() {
         // script, never release builds.
         val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ScreenProtection.attach(this, screenshotsForTests = testBuild && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
+        // Behind Advanced's own lock (W9, part 1, decision 6): nothing below is read until it is open.
+        LockGate.guard(this) { opened(savedInstanceState) }
+    }
+
+    /** The screen's set-up, once Advanced's own lock is open: its reads, its loop and its content. */
+    private fun opened(savedInstanceState: Bundle?) {
         val log = ConnectionLog.of(this)
         retention.intValue = log.retentionDays
         leftOut.value = LeftOut.of(this).apps
@@ -229,6 +237,11 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
+                    // Nothing read while the lock is closed (W9, part 1).
+                    if (!org.visadahyu.datapavan.network.lock.AppLock.isOpen(this@MainActivity)) {
+                        delay(STATES_EVERY_MS)
+                        continue
+                    }
                     readStates()
                     readDns()
                     // The pause ends by itself: the screen says so within a second.
@@ -241,7 +254,10 @@ class MainActivity : ComponentActivity() {
             val running by NetworkVpnService.running.collectAsState()
             val privateDns by NetworkVpnService.privateDns.collectAsState()
             val logLock by log.lock.collectAsState()
+            val profile by org.visadahyu.datapavan.safety.Profile.state.collectAsState()
             NetworkTheme {
+                ProtectedContent {
+                Guarded {
                 NetworkScreen(
                     running = running,
                     privateDns = privateDns,
@@ -274,7 +290,17 @@ class MainActivity : ComponentActivity() {
                     onLogSwitchShown = { logSwitch.value = logSwitch.value.copy(asks = 0) },
                     blocking = blocking.value,
                     blockingActions = blockingActions,
+                    profile = profile,
+                    codeSet = org.visadahyu.datapavan.network.lock.AppLock.of(this).hasCode,
+                    onLock = {
+                        org.visadahyu.datapavan.network.lock.AppLock.lock(this)
+                        if (org.visadahyu.datapavan.safety.Profile.on(this)) ScreenProtection.finishTasks(this)
+                    },
+                    onProfile = { startActivity(android.content.Intent(this, ProfileActivity::class.java)) },
+                    onWipe = { org.visadahyu.datapavan.safety.Wipe.start(this, org.visadahyu.datapavan.safety.Wipe.Kind.FULL) },
                 )
+                }
+                }
             }
         }
         // Debug builds only: scripts/verify-network.sh starts the tunnel for its own apps from adb, since
@@ -470,9 +496,7 @@ class MainActivity : ComponentActivity() {
     /** Copies the network part's password for the tool, marked sensitive so that Android does not show it. */
     private fun copyPassword() {
         val password = chain.value.password ?: return
-        val clip = ClipData.newPlainText(getString(R.string.chain_copy), password)
-        clip.description.extras = PersistableBundle().apply { putBoolean(EXTRA_IS_SENSITIVE, true) }
-        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+        SensitiveCopy.copy(this, getString(R.string.chain_copy), password, secret = true)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1039,9 +1063,6 @@ class MainActivity : ComponentActivity() {
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_LOG_SWITCH, true)
                 .addFlags(LogSwitch.LINK_FLAGS)
-
-        /** ClipDescription.EXTRA_IS_SENSITIVE, which Android 13 added; earlier versions ignore it. */
-        private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
         /** Debug builds: start the tunnel at once (scripts/verify-network.sh). */
         private const val EXTRA_START = "start"

@@ -79,7 +79,7 @@ class KeystoreWrap(private val prefs: SharedPreferences, private val alias: Stri
     private fun generate() {
         for ((strongBox, bits, unlocked) in listOf(Triple(true, 2048, true), Triple(false, 3072, true), Triple(false, 3072, false))) {
             try {
-                val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT) // Stores: LOG_KEY
                     .setAlgorithmParameterSpec(RSAKeyGenParameterSpec(bits, RSAKeyGenParameterSpec.F4))
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
                     .setDigests(KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA1)

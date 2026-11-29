@@ -1,5 +1,8 @@
 package org.visadahyu.datapavan.network.blocking
 
+import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.ScanShare
+import org.visadahyu.datapavan.safety.Profile
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -79,11 +82,7 @@ internal class BlockingFacts(
                 browsers = browsers,
                 includeBrowsers = browsersIncluded,
             )
-            val scans = try {
-                ScanResults.parse(File(context.noBackupFilesDir, ScanResults.FILE).readText())
-            } catch (e: IOException) {
-                emptyMap()
-            }
+            val scans = scans(context)
             val exceptions = Exceptions.parse(store?.text(Exceptions.PATH).orEmpty())
             val byUid = installed.groupBy { it.uid }
             val decided = covered.associateWith { uid ->
@@ -94,6 +93,20 @@ internal class BlockingFacts(
                 Grades.forApp(table, trackers, known.takeIf { it.isNotEmpty() }?.flatten()?.toSet(), excepted)
             }.filterValues { it.isNotEmpty() }
             return BlockingFacts(table, counts, trackers, covered, browsers.toList(), LabForce.decided(decided), uids)
+        }
+
+        /**
+         * The audit's scan of each app's code: its file, or under ADR 0047's profile, which keeps no such file, the
+         * audit's memory, served by its process while it runs (ScanShare; W9, part 1): without it, no scan, and every
+         * code-dependent row is kept, as the grades wait for this session's audit.
+         */
+        private fun scans(context: Context): Map<String, ScanResults.Scan> {
+            if (Profile.on(context)) return ScanShare.read(context)?.let(ScanResults::parse).orEmpty()
+            return try {
+                ScanResults.parse(File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name).readText())
+            } catch (e: IOException) {
+                emptyMap()
+            }
         }
 
         /**

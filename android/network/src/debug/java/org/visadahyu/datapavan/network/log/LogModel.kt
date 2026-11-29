@@ -111,7 +111,7 @@ private class FaultyWrap(private val inner: KeyWrap) : KeyWrap {
 
 private class Run(private val context: Context, private val seed: Long, private val steps: Int, private val state: AtomicReference<String>) {
     private val random = Random(seed)
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_MODEL_PREFS
     private val wrap = FaultyWrap(KeystoreWrap(prefs, ALIAS))
     private val clock = ModelClock(System.currentTimeMillis(), ZoneId.systemDefault())
     private lateinit var log: ConnectionLog
@@ -176,7 +176,7 @@ private class Run(private val context: Context, private val seed: Long, private 
     }
 
     private fun clean() {
-        context.deleteDatabase(NAME)
+        context.deleteDatabase(NAME) // Stores: LOG_MODEL_DB
         KeystoreWrap(prefs, ALIAS).destroy()
         prefs.edit { clear() }
     }
@@ -475,8 +475,8 @@ private class Run(private val context: Context, private val seed: Long, private 
     }
 
     private companion object {
-        const val NAME = "log-model.db"
-        const val PREFS = "log-model"
+        val NAME = org.visadahyu.datapavan.safety.Stores.LOG_MODEL_DB.name
+        val PREFS = org.visadahyu.datapavan.safety.Stores.LOG_MODEL_PREFS.name
         const val ALIAS = "network-log-model"
         const val MAX_PAGES = 1_073_741_823L
 

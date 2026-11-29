@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.network.proxy
 
+import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.Profile
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -183,16 +185,19 @@ class LoggedApps internal constructor(
      */
     fun setProfile(on: Boolean) {
         synchronized(session) {
-            when {
-                on && !store.memoryOnly() -> {
-                    session.lines = store.lines()
+            if (on) {
+                // Lines on disk go to memory, also where the switch's own file says on already (W9: the switch is the
+                // only source of the flag, and a change cut short is finished at the next start).
+                val disk = store.lines()
+                if (disk.isNotEmpty() || !store.memoryOnly()) {
+                    session.lines = session.lines + disk
                     store.write(emptySet(), memoryOnly = true, durable = true)
                 }
-                !on && store.memoryOnly() -> {
-                    session.lines = emptySet()
-                    session.ended.clear()
-                    store.write(emptySet(), memoryOnly = false, durable = true)
-                }
+            } else {
+                // The session's go, whatever the flag says: nothing is written and nothing restored.
+                session.lines = emptySet()
+                session.ended.clear()
+                if (store.memoryOnly()) store.write(emptySet(), memoryOnly = false, durable = true)
             }
         }
         changed()
@@ -225,7 +230,6 @@ class LoggedApps internal constructor(
     }
 
     companion object {
-        private const val PREFS = "logged_proxies"
         private const val LINES = "lines"
         private const val MEMORY_ONLY = "memory_only"
 
@@ -236,7 +240,7 @@ class LoggedApps internal constructor(
         fun of(context: Context): LoggedApps {
             check(android.app.Application.getProcessName().endsWith(":network")) { "The choice for one app is the network process's alone" }
             val app = context.applicationContext
-            return LoggedApps(Preferences(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE))) { apply(app) }
+            return LoggedApps(Preferences(app.getSharedPreferences(Stores.LOGGED_PROXIES.name, Context.MODE_PRIVATE)) { Profile.on(app) }) { apply(app) }
         }
 
         /** Has the running service hand the choice to the engine again; nothing while the tunnel is off. */
@@ -391,12 +395,20 @@ class LoggedApps internal constructor(
         }
     }
 
-    private class Preferences(private val prefs: SharedPreferences) : Store {
+    /**
+     * The preferences, with ADR 0047's switch as the only source of the profile's flag (W9, part 1, the audit's major 2):
+     * the flag an earlier build wrote is removed, and nothing is written where nothing would change, so that no store
+     * comes back after a wipe.
+     */
+    private class Preferences(private val prefs: SharedPreferences, private val profile: () -> Boolean) : Store {
         override fun lines(): Set<String> = prefs.getStringSet(LINES, emptySet()).orEmpty().toSet()
-        override fun memoryOnly() = prefs.getBoolean(MEMORY_ONLY, false)
-        override fun write(lines: Set<String>, memoryOnly: Boolean, durable: Boolean) = prefs.edit(commit = durable) {
-            if (lines.isEmpty()) remove(LINES) else putStringSet(LINES, lines)
-            putBoolean(MEMORY_ONLY, memoryOnly)
+        override fun memoryOnly() = profile()
+        override fun write(lines: Set<String>, memoryOnly: Boolean, durable: Boolean) {
+            if (lines == lines() && !prefs.contains(MEMORY_ONLY)) return
+            prefs.edit(commit = durable) {
+                if (lines.isEmpty()) remove(LINES) else putStringSet(LINES, lines)
+                remove(MEMORY_ONLY)
+            }
         }
     }
 }

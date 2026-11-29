@@ -18,7 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import java.io.FileDescriptor
 import java.io.PrintWriter
+import org.visadahyu.datapavan.audit.AuditProcess
 import org.visadahyu.datapavan.core.NativeCore
+import org.visadahyu.datapavan.safety.ProtectedContent
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.ui.AndroidLabels
 import org.visadahyu.datapavan.ui.AppPreferences
@@ -43,6 +45,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // ADR 0047's profile and a wipe left unfinished, before anything is read (W9, part 1).
+        AuditProcess.ensure(this)
         val preferences = AppPreferences(this)
         edgeToEdge(preferences.theme)
         val engineVersion = NativeCore.version()
@@ -66,17 +70,19 @@ class MainActivity : ComponentActivity() {
             val locales = LocalConfiguration.current.locales
             val labels = remember(locales) { AndroidLabels.of(this) }
             DatapavanTheme(theme) {
-                CompositionLocalProvider(LocalAndroidLabels provides labels) {
-                    DatapavanApp(
-                        engineVersion = engineVersion, usageUntil = usageUntil, usageDays = usageDays, theme = theme,
-                        launch = launch.value, onLaunched = { launch.value = null }, testScreen = testScreen,
-                        onTheme = {
-                            theme = it
-                            preferences.theme = it
-                            edgeToEdge(it)
-                            applyNightMode(this, it)
-                        },
-                    )
+                ProtectedContent {
+                    CompositionLocalProvider(LocalAndroidLabels provides labels) {
+                        DatapavanApp(
+                            engineVersion = engineVersion, usageUntil = usageUntil, usageDays = usageDays, theme = theme,
+                            launch = launch.value, onLaunched = { launch.value = null }, testScreen = testScreen,
+                            onTheme = {
+                                theme = it
+                                preferences.theme = it
+                                edgeToEdge(it)
+                                applyNightMode(this, it)
+                            },
+                        )
+                    }
                 }
             }
         }

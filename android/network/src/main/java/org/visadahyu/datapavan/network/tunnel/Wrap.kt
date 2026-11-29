@@ -161,7 +161,7 @@ class KeystoreWrap(private val alias: String = ALIAS, private val unlockedOnly: 
     private fun generate(): SecretKey {
         for (strongBox in listOf(true, false)) {
             try {
-                val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT) // Stores: TUNNELS_KEY_A, TUNNELS_KEY_B
                     .setKeySize(KEY_BITS)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
@@ -183,10 +183,10 @@ class KeystoreWrap(private val alias: String = ALIAS, private val unlockedOnly: 
     private fun lockedNow(): Boolean = locked()
 
     companion object {
-        const val ALIAS = "network-tunnels"
+        val ALIAS = org.visadahyu.datapavan.safety.Stores.TUNNELS_KEY_A.name
 
         /** Key B: needs an unlocked phone. */
-        const val UNLOCKED_ALIAS = "network-tunnels-unlocked"
+        val UNLOCKED_ALIAS = org.visadahyu.datapavan.safety.Stores.TUNNELS_KEY_B.name
         private const val TAG = "NetworkTunnels"
         private const val PROVIDER = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"

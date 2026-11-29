@@ -1,0 +1,147 @@
+package org.visadahyu.datapavan.network
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.visadahyu.datapavan.network.chain.ChainSettings
+import org.visadahyu.datapavan.network.tunnel.TunnelStore
+
+/**
+ * The network part's one holder in memory of the chain and the routes (W9, part 1, the audit's critical 1): every
+ * caller of [ChainSettings.of], [LeftOut.of] and the service's routes reads it first.
+ *
+ * - **Under ADR 0047's profile** the tool, its host and port are never on the disk: [tool] holds where the tool was
+ *   found in this process, found again at each start.
+ * - **After a wipe while the tunnel runs** the chain, the apps left out and the configurations' routes are kept here as
+ *   they were ([freeze]) until the tunnel stops ([thaw]), so that no app sent through the user's tool or a WireGuard
+ *   configuration goes out directly once their stores are gone (VPN.md: "Advanced must not become the leak"), not even
+ *   for an app installed after the wipe. The next start finds the stores empty and asks for the apps again.
+ */
+internal object Frozen {
+    /** Where the tool was found in this process, under the profile. */
+    @Volatile
+    var tool: ChainSettings.Remembered? = null
+
+    @Volatile
+    var chain: SharedPreferences? = null
+        private set
+
+    @Volatile
+    var leftOut: SharedPreferences? = null
+        private set
+
+    @Volatile
+    var routes: TunnelStore.State? = null
+        private set
+
+    /** Where the tool was last found, in the frozen copy: the tool the running tunnel goes through. */
+    @Volatile
+    var frozenTool: ChainSettings.Remembered? = null
+
+    /** The chain's password, opened before its key went. */
+    @Volatile
+    var password: String? = null
+        private set
+
+    val on: Boolean get() = chain != null
+
+    /**
+     * Copies the chain, the apps left out and the routes as the stores hold them now, before a wipe deletes them, while
+     * the tunnel runs. A second freeze keeps the first's.
+     */
+    fun freeze(context: Context) {
+        if (on) return
+        val settings = ChainSettings.of(context)
+        password = if (settings.on) settings.password() else null
+        frozenTool = settings.lastTool
+        routes = try {
+            TunnelStore.of(context).state()
+        } catch (e: Exception) {
+            if (e !is java.io.IOException && e !is java.security.GeneralSecurityException) throw e
+            null
+        }
+        leftOut = MemoryPreferences(context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.LEFT_OUT.name, Context.MODE_PRIVATE).all)
+        chain = MemoryPreferences(context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.CHAIN.name, Context.MODE_PRIVATE).all)
+    }
+
+    /** The tunnel stopped: the stores speak again. */
+    fun thaw() {
+        chain = null
+        leftOut = null
+        routes = null
+        password = null
+        frozenTool = null
+    }
+}
+
+/**
+ * Preferences held in memory alone, for [Frozen]: they read as the copy was taken, and a write changes the copy, never
+ * a file.
+ */
+internal class MemoryPreferences(initial: Map<String, *>) : SharedPreferences {
+    private val values = java.util.concurrent.ConcurrentHashMap<String, Any>().apply { initial.forEach { (k, v) -> if (v != null) put(k, v) } }
+
+    override fun getAll(): MutableMap<String, *> = HashMap(values)
+
+    override fun getString(key: String, defValue: String?): String? = values[key] as? String ?: defValue
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? =
+        (values[key] as? Set<String>)?.toMutableSet() ?: defValues
+
+    override fun getInt(key: String, defValue: Int): Int = values[key] as? Int ?: defValue
+
+    override fun getLong(key: String, defValue: Long): Long = values[key] as? Long ?: defValue
+
+    override fun getFloat(key: String, defValue: Float): Float = values[key] as? Float ?: defValue
+
+    override fun getBoolean(key: String, defValue: Boolean): Boolean = values[key] as? Boolean ?: defValue
+
+    override fun contains(key: String): Boolean = values.containsKey(key)
+
+    override fun edit(): SharedPreferences.Editor = Editor()
+
+    private inner class Editor : SharedPreferences.Editor {
+        private val puts = HashMap<String, Any>()
+        private val removes = HashSet<String>()
+        private var clearing = false
+
+        private fun put(key: String, value: Any?): SharedPreferences.Editor {
+            if (value == null) removes += key else puts[key] = value
+            return this
+        }
+
+        override fun putString(key: String, value: String?) = put(key, value)
+
+        override fun putStringSet(key: String, values: MutableSet<String>?) = put(key, values?.toSet())
+
+        override fun putInt(key: String, value: Int) = put(key, value)
+
+        override fun putLong(key: String, value: Long) = put(key, value)
+
+        override fun putFloat(key: String, value: Float) = put(key, value)
+
+        override fun putBoolean(key: String, value: Boolean) = put(key, value)
+
+        override fun remove(key: String) = put(key, null)
+
+        override fun clear(): SharedPreferences.Editor {
+            clearing = true
+            return this
+        }
+
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+
+        override fun apply() {
+            if (clearing) values.clear()
+            removes.forEach { values.remove(it) }
+            values.putAll(puts)
+        }
+    }
+
+    override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+
+    override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+}

@@ -1,0 +1,157 @@
+package org.visadahyu.datapavan.safety
+
+/**
+ * Every file, folder, preference file, database and Keystore alias that either edition keeps, with the process that
+ * owns it and what ADR 0047's profile and its wipes do to it (W9, part 1, decision 8). The call sites that make a store
+ * take its name from here (`getSharedPreferences(Stores.CHAIN.name, …)`), and a JVM test (StoresTest) fails on any
+ * such call in the sources that names none, so that no later store escapes the profile. The wipes read the same list:
+ * the full wipe's sweep deletes everything under the app's folders that [kept] does not keep.
+ */
+object Stores {
+    /** Where a store lives. */
+    enum class Place {
+        /** `filesDir`. */
+        FILES,
+
+        /** `noBackupFilesDir`. */
+        NO_BACKUP,
+
+        /** `cacheDir`. */
+        CACHE,
+
+        /** `shared_prefs`, by file name without `.xml`. */
+        PREFS,
+
+        /** `databases`, with its `-wal`, `-shm` and `-journal`. */
+        DATABASE,
+
+        /** The app's AndroidKeyStore. */
+        KEY,
+    }
+
+    /** The process that writes it. */
+    enum class Owner { AUDIT, NETWORK, BOTH }
+
+    /** What the profile and the wipes do with it. */
+    enum class Fate {
+        /** Kept by everything: the switch, the appearance, the language, the data packs. */
+        KEPT,
+
+        /** Kept by the profile, deleted by the full wipe (ADR 0047, decision 7). */
+        WIPED,
+
+        /** Not kept while the profile is on (decision 3): deleted when it is turned on, and by the full wipe. */
+        PROFILE,
+
+        /** Part of a store whose other part stays under the profile: `chain`'s tool, host and port (decision 3). */
+        PROFILE_PART,
+
+        /**
+         * Kept by the button's and the panic's wipes, at the maintainer's word of 2026-11-29 ([Wipe.KEEPS_LOCK_AND_PIN]);
+         * the lock's are deleted by the forgotten-code wipe.
+         */
+        LOCK_AND_PIN,
+
+        /** Debug builds' lab files: kept, never written by a release build. */
+        LAB,
+
+        /** The wipe's own markers, deleted by the wipe itself. */
+        MARKER,
+    }
+
+    /** One store: [name] is the file, folder, preference file, database or alias as the code names it. */
+    data class Store(val name: String, val place: Place, val owner: Owner, val fate: Fate, val advancedOnly: Boolean = false)
+
+    /**
+     * Names the code builds at run time, by pattern: the hardware check's keys (one alias per check), `AtomicFile`'s and
+     * the code's own `.new` and `.bak` files beside a store, and libraries' files (androidx.profileinstaller).
+     */
+    data class Pattern(val regex: Regex, val place: Place, val fate: Fate, val why: String)
+
+    // The audit, in both editions (the main process).
+    val JOURNAL = Store("journal.txt", Place.FILES, Owner.AUDIT, Fate.PROFILE)
+    val SENSOR_REVIEW = Store("sensor_review", Place.PREFS, Owner.AUDIT, Fate.PROFILE)
+    val TRACKER_SCAN = Store("tracker-scan.tsv", Place.NO_BACKUP, Owner.AUDIT, Fate.PROFILE)
+    val SETTINGS = Store("settings", Place.PREFS, Owner.AUDIT, Fate.KEPT)
+    val DATAPACK = Store("datapack", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
+
+    // ADR 0047's switch and the PanicKit pin, read by both processes.
+    val PROFILE = Store("profile", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
+    val PROFILE_LOCK = Store("profile.lock", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
+    val PANIC = Store("panic", Place.NO_BACKUP, Owner.BOTH, Fate.LOCK_AND_PIN)
+    val PANIC_LOCK = Store("panic.lock", Place.NO_BACKUP, Owner.BOTH, Fate.LOCK_AND_PIN)
+
+    // The wipe's markers (Wipe.kt).
+    val WIPE_AUDIT = Store("wipe-app", Place.NO_BACKUP, Owner.AUDIT, Fate.MARKER)
+    val WIPE_NETWORK = Store("wipe-network", Place.NO_BACKUP, Owner.NETWORK, Fate.MARKER, advancedOnly = true)
+    val WIPE_SWEEP = Store("wipe-sweep", Place.NO_BACKUP, Owner.BOTH, Fate.MARKER)
+
+    // The network part, in Advanced only (the :network process).
+    val LOG_DB = Store("log.db", Place.DATABASE, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
+    val LOG_PREFS = Store("log", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val LOG_KEY = Store("network-log", Place.KEY, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
+    val CHAIN = Store("chain", Place.PREFS, Owner.NETWORK, Fate.PROFILE_PART, advancedOnly = true)
+    val CHAIN_KEY = Store("network-chain", Place.KEY, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val TUNNELS = Store("tunnels", Place.NO_BACKUP, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val TUNNELS_KEY_A = Store("network-tunnels", Place.KEY, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val TUNNELS_KEY_B = Store("network-tunnels-unlocked", Place.KEY, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val LOGGED_PROXIES = Store("logged_proxies", Place.PREFS, Owner.NETWORK, Fate.PROFILE_PART, advancedOnly = true)
+    val LEFT_OUT = Store("left_out", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val BLOCKING = Store("blocking", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val NETWORK_PROXY = Store("network_proxy", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val DNS = Store("network-dns", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val NOW_SCREEN = Store("now_screen", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val QR_CAPTURE = Store("qr-capture", Place.CACHE, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val LOCK = Store("lock", Place.NO_BACKUP, Owner.NETWORK, Fate.LOCK_AND_PIN, advancedOnly = true)
+    val LOCK_KEY = Store("network-lock", Place.KEY, Owner.NETWORK, Fate.LOCK_AND_PIN, advancedOnly = true)
+
+    // Debug builds' labs, which only `adb shell run-as` or the debug builds' dump put there.
+    val ATTESTATION_LAB = Store("attestation-lab", Place.FILES, Owner.AUDIT, Fate.LAB)
+    val NETWORK_LAB = Store("lab", Place.NO_BACKUP, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+    val DNS_LAB = Store("dnslab", Place.FILES, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+    val TUNNEL_KEY_PROBE = Store("tunnel-key-probe", Place.FILES, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+    /**
+     * The files an emulator check puts in `filesDir` by a name it chooses (a configuration's text for `tunnel-add`, a
+     * picture for `qr-decode`): read only by the debug builds' dump, and deleted by the full wipe like any other file.
+     */
+    val LAB_INPUT = Store("lab-input", Place.FILES, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+    val LOG_MODEL_PREFS = Store("log-model", Place.PREFS, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+    val LOG_MODEL_DB = Store("log-model.db", Place.DATABASE, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+
+    val all: List<Store> = listOf(
+        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK,
+        WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
+        LOG_DB, LOG_PREFS, LOG_KEY, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
+        BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, QR_CAPTURE, LOCK, LOCK_KEY,
+        ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB,
+    )
+
+    /** The hardware check's keys: one alias per check (audit/HardwareCheck.kt), deleted when it ends. */
+    const val ATTESTATION_KEY_PREFIX = "datapavan-integrity-check"
+
+    val patterns: List<Pattern> = listOf(
+        Pattern(Regex("${Regex.escape(ATTESTATION_KEY_PREFIX)}-.*"), Place.KEY, Fate.WIPED, "the hardware check's key, one per check"),
+        Pattern(Regex(".+\\.(new|bak)"), Place.FILES, Fate.WIPED, "AtomicFile's and the stores' own files beside a store"),
+        Pattern(Regex(".+\\.(new|bak)"), Place.NO_BACKUP, Fate.WIPED, "AtomicFile's and the stores' own files beside a store"),
+        Pattern(Regex("profileinstaller_.*|profileInstalled"), Place.FILES, Fate.WIPED, "androidx.profileinstaller's records"),
+        Pattern(Regex("log\\.db-(wal|shm|journal)"), Place.DATABASE, Fate.PROFILE, "SQLite's files beside the log"),
+    )
+
+    /**
+     * Whether the full wipe's sweep keeps the entry [name] directly under [place]: the stores whose fate is [Fate.KEPT],
+     * the lock's while the wipe keeps it ([keepLock]) and the PanicKit pin while it keeps that ([keepPin]), the marker
+     * that the sweep deletes last, and in a debuggable build ([lab]) the labs' files. Anything else goes.
+     */
+    fun kept(place: Place, name: String, keepLock: Boolean, keepPin: Boolean, lab: Boolean): Boolean = all.any { store ->
+        store.place == place && store.name == name && when (store.fate) {
+            Fate.KEPT -> true
+            Fate.LOCK_AND_PIN -> if (store == PANIC || store == PANIC_LOCK) keepPin else keepLock
+            Fate.LAB -> lab
+            Fate.MARKER -> store == WIPE_SWEEP
+            Fate.WIPED, Fate.PROFILE, Fate.PROFILE_PART -> false
+        }
+    }
+
+    /** The Keystore aliases the full wipe keeps: the lock's key while it keeps the lock ([keepLock]). */
+    fun keptAlias(alias: String, keepLock: Boolean): Boolean = keepLock && alias == LOCK_KEY.name
+}

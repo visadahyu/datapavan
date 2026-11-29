@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    W9, part 1 (ADR 0047, the profile for phones that may be searched; ADR 0040, decision 3, PanicKit): the switch "Keep
+    nothing on this phone", what it changes and what it costs, the confirmation that deletes what it would not have
+    kept, "Delete everything now", and the PanicKit responder's settings and connection, which both editions share.
+    In English only until ADR 0030's round of part 4 translates them, with their review, into the seven other
+    languages; they then move into strings.xml. Until then the plain-language gate holds this file (scripts/check.sh),
+    and lint's check for missing translations is lifted for it alone. A release needs it gone (docs/RELEASE.md,
+    "Strings").
+
+    For translators: the switch is named for what it does, never for who the user is (ADR 0047, decision 2). No string
+    names a country or a region, a search, a border, the police or a reason for choosing it: the profile's words say
+    what the app keeps, never why. Ripple is an app's name and stays in Latin letters.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- The switch's label, in each edition's Settings. -->
+    <string name="profile_switch">Keep nothing on this phone</string>
+    <string name="profile_title">Keep nothing on this phone</string>
+    <!-- Under the switch. -->
+    <string name="profile_what">With this on, Datapavan keeps no record of what you or other apps did. It works out what it shows again each time.</string>
+    <!-- Under a setting the switch sets, which shows greyed with its value. -->
+    <string name="profile_sets_this">Keep nothing on this phone sets this.</string>
+    <string name="profile_costs_title">What it costs</string>
+    <string name="profile_costs">There is no history. You can undo a change of the plan only until the screen turns off. Each check of your apps reads every app again.</string>
+    <string name="profile_costs_advanced">Datapavan Advanced asks for its own code each time you come back to it. The connection log keeps nothing.</string>
+    <string name="profile_limits">Anyone who has your unlocked phone can still see that Datapavan is installed and that this switch is on.</string>
+    <string name="profile_keyboard">Keyboards are asked not to learn from what you type in Datapavan. Some keyboards ignore this.</string>
+    <string name="profile_other_edition">Datapavan Basic and Datapavan Advanced each have a switch of their own.</string>
+    <string name="profile_off_note">Turning this off brings nothing back.</string>
+    <!-- Advanced's audit settings: the switch's value, and a row that opens its screen in the network part. -->
+    <string name="profile_value_on">On</string>
+    <string name="profile_value_off">Off</string>
+    <string name="profile_row_open">Its settings, with Datapavan Advanced\'s own code and the panic app, are behind that code.</string>
+    <!-- The one confirmation before turning the switch on. -->
+    <string name="profile_on_title">Turn on and delete?</string>
+    <string name="profile_on_body">Datapavan deletes now what it would not keep with this on: the plan\'s history, the sensor review and the saved results of the last check of your apps.</string>
+    <string name="profile_on_body_advanced">Datapavan Advanced also deletes its connection log and where it last found your tool. The apps you chose to log one by one are kept only until the screen turns off.</string>
+    <string name="profile_on_confirm">Turn on and delete</string>
+    <string name="profile_cancel">Cancel</string>
+    <!-- The screen after the answer "I'm not sure" (part 2's onboarding, part 3's question in Basic). -->
+    <string name="profile_unsure_title">Keep nothing on this phone is on</string>
+    <string name="profile_unsure_body">When you are not sure, Datapavan keeps nothing, the safer choice. You can turn it off below.</string>
+
+    <!-- "Delete everything now": in each edition's menu with the switch on, and on Datapavan Advanced's lock screen. -->
+    <string name="wipe_now">Delete everything now</string>
+    <string name="wipe_title">Delete everything?</string>
+    <string name="wipe_body">Datapavan deletes everything it keeps on this phone but this switch, the appearance, the language and the data packs. This cannot be undone.</string>
+    <string name="wipe_body_advanced">Datapavan Advanced\'s own code and the connected panic app stay. Apps sent through your tool or a WireGuard configuration keep going that way until the network part stops; then you choose them again.</string>
+    <string name="wipe_confirm">Delete everything</string>
+
+    <!-- PanicKit (ADR 0040, decision 3; ADR 0047, decision 7). A panic app is an app such as Ripple that sends one
+         signal to the apps you connect to it. -->
+    <string name="panic_title">Panic app</string>
+    <string name="panic_what">A panic app, such as Ripple, sends one signal to the apps you connect to it.</string>
+    <string name="panic_none">No panic app is connected.</string>
+    <!-- %1$s is the app's name. -->
+    <string name="panic_connected">Connected: %1$s</string>
+    <string name="panic_connect">Connect a panic app</string>
+    <string name="panic_no_app">No panic app is installed.</string>
+    <string name="panic_disconnect">Disconnect</string>
+    <string name="panic_answer_title">When the connected app sends its signal</string>
+    <string name="panic_answer_lock">Lock Datapavan Advanced</string>
+    <string name="panic_answer_close">Close Datapavan Basic</string>
+    <string name="panic_answer_wipe">Delete everything</string>
+    <string name="panic_others_advanced">A signal from any other app only locks Datapavan Advanced. It deletes nothing.</string>
+    <string name="panic_others_basic">A signal from any other app does nothing.</string>
+    <!-- The connection's confirmation. %1$s is the app's name, %2$s its package name, %3$s the first bytes of the SHA-256
+         of its signing certificate, in hex. -->
+    <string name="panic_connect_title">Connect %1$s?</string>
+    <string name="panic_connect_body">%1$s (%2$s, signed by a certificate whose fingerprint starts %3$s) asks to send its panic signal to Datapavan.</string>
+    <string name="panic_connect_does_wipe">When it does, Datapavan deletes everything it keeps.</string>
+    <string name="panic_connect_does_lock">When it does, Datapavan Advanced locks. You can choose to delete everything instead in its settings.</string>
+    <string name="panic_connect_does_close">When it does, Datapavan Basic closes. You can choose to delete everything instead in its settings.</string>
+    <string name="panic_connect_no_code">Datapavan Advanced has no code of its own yet, so locking it does nothing until you set one.</string>
+    <string name="panic_connect_yes">Connect</string>
+    <!-- %1$s is the app's name. -->
+    <string name="panic_disconnect_title">Disconnect %1$s?</string>
+    <string name="panic_disconnect_body_advanced">Its signal will then only lock Datapavan Advanced, as any other app\'s does.</string>
+    <string name="panic_disconnect_body_basic">Its signal will then do nothing, as any other app\'s does.</string>
+</resources>

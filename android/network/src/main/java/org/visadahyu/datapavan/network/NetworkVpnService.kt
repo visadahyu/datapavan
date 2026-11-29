@@ -1029,7 +1029,7 @@ class NetworkVpnService : VpnService() {
      */
     private fun followBlockingFiles() {
         if (blockingFiles.isNotEmpty()) return
-        val pack = java.io.File(noBackupFilesDir, PACK_DIRECTORY)
+        val pack = java.io.File(noBackupFilesDir, PACK_DIRECTORY) // Stores: DATAPACK
         val watched = listOf(
             noBackupFilesDir to setOf(org.visadahyu.datapavan.network.blocking.ScanResults.FILE, PACK_DIRECTORY),
             pack to setOf("installed.pack", "installed.chain"),
@@ -1071,15 +1071,23 @@ class NetworkVpnService : VpnService() {
     private fun applyChain() {
         val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         val remembered = settings.lastTool
-        if (!settings.on || remembered == null) {
-            Engine.nativeChain("", 0, null, null, 0, null, udp = false, logDestinations = false)
-            return
-        }
         fun uidOf(packageName: String): Int? = try {
             @Suppress("DEPRECATION")
             packageManager.getApplicationInfo(packageName, 0).uid
         } catch (e: PackageManager.NameNotFoundException) {
             null
+        }
+        if (settings.on && remembered == null) {
+            // Under ADR 0047's profile the tool is not kept, and is found again at each start (W9, part 1, the audit's
+            // critical 1): until it is, the chosen apps are held, handed with a tool that has no UID and a port nothing
+            // of the tool's answers on, so that none goes directly.
+            val held = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
+            Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinations)
+            return
+        }
+        if (!settings.on || remembered == null) {
+            Engine.nativeChain("", 0, null, null, 0, null, udp = false, logDestinations = false)
+            return
         }
         val known = try {
             org.visadahyu.datapavan.network.chain.Tools.table(this).find { it.packageName == remembered.packageName }
@@ -1131,6 +1139,9 @@ class NetworkVpnService : VpnService() {
      * keeps them for the engines to come while none runs; the default tunnel goes first.
      */
     private fun applyTunnels() {
+        // After a wipe while the tunnel runs, the engine keeps the configurations and routes it has until it stops
+        // (Frozen; W9, part 1): the store is gone, and reading it would send their apps directly.
+        if (Frozen.on) return
         val store = org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this)
         val state = try {
             store.state()
@@ -1201,7 +1212,7 @@ class NetworkVpnService : VpnService() {
         // first flow (routeOfApp), never sent on a default way before the network part says where (the maintainer,
         // 2026-11-20).
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        Engine.nativeKnownApps(if (state.routes.isNotEmpty() || (chain.on && chain.lastTool != null)) installedUids() else null)
+        Engine.nativeKnownApps(if (state.routes.isNotEmpty() || chain.on) installedUids() else null)
         if (locked) waitForUnlock() else stopWaitingForUnlock()
         Notices.show(this, Notices.Kind.UNLOCK, locked)
         tryAgainLater(unavailable)
@@ -1226,7 +1237,8 @@ class NetworkVpnService : VpnService() {
     @Suppress("unused")
     fun routeOfApp(uid: Int): String {
         val packages = packageManager.getPackagesForUid(uid)?.sorted() ?: return ""
-        val state = try {
+        // After a wipe while the tunnel runs, the routes as they were (Frozen; W9, part 1).
+        val state = if (Frozen.on) Frozen.routes ?: return "" else try {
             org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this).state()
         } catch (e: IOException) {
             return ""
@@ -1238,7 +1250,8 @@ class NetworkVpnService : VpnService() {
         packages.firstOrNull { it !in left && it in state.routes }?.let { return "tunnel ${state.routes.getValue(it)}" }
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         val tool = chain.lastTool?.packageName
-        val chained = chain.on && tool != null && tool !in packages &&
+        // A tool not found yet (the profile's, W9) leaves the chosen apps held on the tool's way, never direct.
+        val chained = chain.on && (tool == null || tool !in packages) &&
             (chain.allApps || packages.any { it !in left && it in chain.apps })
         return if (chained) "tool" else "direct"
     }
@@ -1588,6 +1601,8 @@ class NetworkVpnService : VpnService() {
     }
 
     private fun close() {
+        // A wipe's frozen chain and routes last only as long as the tunnel (W9, part 1).
+        Frozen.thaw()
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()
         // The next run reads the tools again before it hands any app or tool the user chose (the proxy record's units C
         // and D).
@@ -1650,6 +1665,8 @@ class NetworkVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        // ADR 0047's profile, a wipe left unfinished and the lock's screen watch (W9, part 1).
+        NetworkProcess.ensure(this)
         exchangerNow = exchanger
     }
 
@@ -1776,7 +1793,7 @@ class NetworkVpnService : VpnService() {
      */
     private fun labRoots(): List<java.security.cert.X509Certificate> {
         if (!debuggable) return emptyList()
-        val file = java.io.File(java.io.File(filesDir, org.visadahyu.datapavan.network.dns.DnsSettings.LAB_DIR), "ca.pem")
+        val file = java.io.File(java.io.File(filesDir, org.visadahyu.datapavan.network.dns.DnsSettings.LAB_DIR), "ca.pem") // Stores: DNS_LAB
         if (!file.isFile) return emptyList()
         return try {
             file.inputStream().use { input ->
@@ -2191,7 +2208,7 @@ class NetworkVpnService : VpnService() {
     private val labNumbers = HashMap<String, Int>()
 
     /** The lab's folder in the app's no-backup files (scripts/real-apps/FORMAT.md). */
-    private val labFolder: java.io.File get() = java.io.File(noBackupFilesDir, LabCommands.FOLDER)
+    private val labFolder: java.io.File get() = java.io.File(noBackupFilesDir, LabCommands.FOLDER) // Stores: NETWORK_LAB
 
     /** The number of the next lab file `PREFIX-N.SUFFIX`, taken now; null where the lab's folder cannot be made. */
     private fun labNumber(prefix: String, suffix: String): Int? = synchronized(labNumbers) {
@@ -2636,7 +2653,7 @@ class NetworkVpnService : VpnService() {
         after("tunnel-add", 3)?.let { given ->
             val id = given.getOrNull(0)?.toIntOrNull() ?: return@let
             val name = given.getOrNull(1)?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) } ?: return@let
-            val text = java.io.File(filesDir, name).takeIf { it.isFile }?.readBytes()
+            val text = java.io.File(filesDir, name).takeIf { it.isFile }?.readBytes() // Stores: LAB_INPUT
             if (text == null) {
                 writer.println("tunnel-refused $id no-file")
                 return@let
@@ -2775,7 +2792,7 @@ class NetworkVpnService : VpnService() {
             // The store sets how the network part tells a locked phone; the probe's key is read the same way.
             org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this)
             val wrap = org.visadahyu.datapavan.network.tunnel.KeystoreWrap(PROBE_ALIAS, unlockedOnly = true)
-            val file = java.io.File(filesDir, "tunnel-key-probe")
+            val file = java.io.File(filesDir, org.visadahyu.datapavan.safety.Stores.TUNNEL_KEY_PROBE.name)
             val started = SystemClock.elapsedRealtimeNanos()
             val said = when (probe) {
                 "make" -> {
@@ -2802,7 +2819,7 @@ class NetworkVpnService : VpnService() {
         val picture = args.indexOf("qr-decode").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
             ?.takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) }
         if (picture != null) {
-            val file = java.io.File(filesDir, picture)
+            val file = java.io.File(filesDir, picture) // Stores: LAB_INPUT
             val started = SystemClock.elapsedRealtimeNanos()
             var result: org.visadahyu.datapavan.network.tunnel.qr.QrDecode.Result? = null
             // The binding's callbacks come on a thread of their own; this one waits for the answer.
@@ -2992,7 +3009,7 @@ class NetworkVpnService : VpnService() {
         private const val FILES_SETTLE_MS = 2_000L
 
         /** The folder of the imported data pack in the app's no-backup files (DataPackStore). */
-        private const val PACK_DIRECTORY = "datapack"
+        private val PACK_DIRECTORY = org.visadahyu.datapavan.safety.Stores.DATAPACK.name
 
         /** How long the debug command `activity-read` waits for the reading. */
         private const val ACTIVITY_READ_WAIT_MS = 10_000L
@@ -3014,6 +3031,10 @@ class NetworkVpnService : VpnService() {
 
         /** The UID given for a tool that is not installed: no app has it. */
         private const val NO_UID = Int.MAX_VALUE
+
+        /** Where the chain points while the profile's tool is not found yet: loopback's first port, which no tool uses. */
+        private const val HELD_PROXY = "127.0.0.1"
+        private const val HELD_PORT = 1
 
         /** Debug builds: a comma-separated list of the only apps to send through the tunnel. */
         const val EXTRA_ONLY_APPS = "only_apps"

@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import java.io.IOException
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.Stores
 
 /**
  * The state that a plan item concerns (ADR 0026, point 8): for an app, whether it is installed and
@@ -221,17 +223,25 @@ object JournalCodec {
 /**
  * Keeps the journal in app-private storage (ADR 0026, point 8). Nothing leaves the phone, and backups
  * exclude it like all of Datapavan's data. Writes are atomic, so a crash never leaves half a journal.
+ * With ADR 0047's profile on it is held in memory alone ([SessionMemory]), and the file is not written.
  */
-class JournalStore(context: Context) {
-    private val file = AtomicFile(File(context.filesDir, "journal.txt"))
+class JournalStore(private val context: Context) {
+    private val file = AtomicFile(File(context.filesDir, Stores.JOURNAL.name))
 
-    fun load(): Journal = try {
-        JournalCodec.decode(file.readFully().toString(Charsets.UTF_8))
-    } catch (_: IOException) {
-        Journal()
+    fun load(): Journal {
+        if (Profile.on(context)) return SessionMemory.journal
+        return try {
+            JournalCodec.decode(file.readFully().toString(Charsets.UTF_8))
+        } catch (_: IOException) {
+            Journal()
+        }
     }
 
     fun save(journal: Journal) {
+        if (Profile.on(context)) {
+            SessionMemory.journal = journal
+            return
+        }
         val out = file.startWrite()
         try {
             out.write(JournalCodec.encode(journal).toByteArray(Charsets.UTF_8))
@@ -243,4 +253,9 @@ class JournalStore(context: Context) {
     }
 
     fun delete() = file.delete()
+
+    companion object {
+        /** Deletes the journal's file and its `AtomicFile` backup, as turning the profile on and a wipe do. */
+        fun deleteFile(context: Context) = AtomicFile(File(context.filesDir, Stores.JOURNAL.name)).delete()
+    }
 }

@@ -68,6 +68,54 @@
         </activity>
 
         <!--
+            The PanicKit responder (ADR 0040, decision 3; ADR 0047, decision 7; W9, part 1): exported with no
+            permission, since any app may send a trigger, and with no screen. It reads only the intent's action, the
+            sender Android names and whether the intent was passed on; only the trigger app the user connected, pinned
+            by its package and signing certificate, can make it delete anything (panic/PanicActivity.kt). Its own task,
+            out of Recents and of the back stack. build.gradle.kts allows it as the one exported component beside the
+            launcher, in both editions.
+        -->
+        <activity
+            android:name=".panic.PanicActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="info.guardianproject.panic.action.TRIGGER" />
+                <action android:name="info.guardianproject.panic.action.CONNECT" />
+                <action android:name="info.guardianproject.panic.action.DISCONNECT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Basic's screen for a connection or a disconnection a trigger app asked for, reached only from the responder.
+            Not exported. Advanced's is the network part's own, behind its lock.
+        -->
+        <activity
+            android:name=".panic.PanicConnectActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
+
+        <!--
+            ADR 0047's switch and wipes, the audit's side, in the main process: only this app's own explicit intents
+            reach it (safety/Profile.kt).
+        -->
+        <receiver
+            android:name=".ProfileReceiver"
+            android:exported="false" />
+
+        <!--
+            The tracker scan from the audit's memory, for Advanced's network part while the profile keeps it off the
+            disk (audit/ScanService.kt). Not exported; it answers this app's own UID alone.
+        -->
+        <service
+            android:name=".audit.ScanService"
+            android:exported="false" />
+
+        <!--
             The parsers of untrusted input (ADR 0045, decision 9): other apps' DEX files and ZIP
             directories, and the key-attestation extension, in an isolated process with no permissions,
             no network and none of this app's files. It gets each APK as a file descriptor

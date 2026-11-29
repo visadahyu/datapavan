@@ -73,7 +73,7 @@ enum class AppLanguage(val tag: String?) {
  * is stored here only before Android 13; later versions keep it as the system's per-app language.
  */
 class AppPreferences(context: Context) {
-    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.SETTINGS.name, Context.MODE_PRIVATE)
 
     var theme: ThemeMode
         get() = ThemeMode.entries.firstOrNull { it.name == prefs.getString(THEME, null) } ?: ThemeMode.SYSTEM
@@ -170,6 +170,8 @@ internal fun SettingsScreen(theme: ThemeMode, insets: PaddingValues, onTheme: (T
             SectionTitle(R.string.screenshots_title)
             ScreenshotSetting()
         }
+        item { HorizontalDivider() }
+        item { ProfileSettings() }
         item { HorizontalDivider() }
         items(SettingsPage.entries) { page ->
             Text(

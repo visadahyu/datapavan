@@ -309,7 +309,9 @@ internal fun DatapavanApp(
     var journaling by rememberSaveable { mutableStateOf(false) }
     // The remediation plan's journal (ADR 0026), small enough to read and write in one go.
     val journalStore = remember { JournalStore(context) }
-    var journal by remember { mutableStateOf(journalStore.load()) }
+    // Under ADR 0047's profile the journal lives in memory alone, which the screen-off clears: the copy here goes too.
+    val memory by org.visadahyu.datapavan.audit.SessionMemory.generation.collectAsState()
+    var journal by remember(memory) { mutableStateOf(journalStore.load()) }
     val saveJournal: (Journal) -> Unit = {
         journal = it
         journalStore.save(it)

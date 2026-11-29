@@ -6,6 +6,8 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.Stores
 
 /**
  * The WireGuard configurations the network part keeps (W7, part 2, ADR 0035), each in a slot of its own, numbered from
@@ -34,6 +36,13 @@ class TunnelStore(
     private val unlockedWrap: Wrap = wrap,
     private val disk: Disk = Disk.SYNCED,
 ) {
+    /**
+     * ADR 0047's switch as its own file holds it (W9, part 1): the only source of the flag for a store that has no state
+     * yet, as after a wipe; the switch's receiver brings the state's own into line at each start ([setProfile]).
+     */
+    @Volatile
+    var profileOn: () -> Boolean = { false }
+
     /** Writes a file's bytes to the disk, flushed; the tests' own fills up. */
     fun interface Disk {
         fun write(file: File, bytes: ByteArray)
@@ -195,7 +204,9 @@ class TunnelStore(
     @Synchronized
     fun setProfile(on: Boolean): Rewrapped {
         val state = read()
-        if (state.profile != on) write(state.copy(profile = on))
+        // An empty store writes nothing (a wipe left none, ADR 0047): the first configuration added carries the profile.
+        profileWanted = on
+        if (state.profile != on && stateFile.isFile) write(state.copy(profile = on))
         val target = if (on) Key.B else Key.A
         val moved = mutableListOf<Int>()
         val unmoved = mutableListOf<Int>()
@@ -330,6 +341,10 @@ class TunnelStore(
 
     private fun keyFor(state: State): Key = if (state.profile) Key.B else Key.A
 
+    /** The profile [setProfile] last set in this process, for a store that has no state yet. */
+    @Volatile
+    private var profileWanted: Boolean? = null
+
     /** Where the key lives, for the screen. */
     fun home(): KeyHome = wrap.home()
 
@@ -383,7 +398,7 @@ class TunnelStore(
      * exists, and reads as an empty store once it is gone, as after Android clears the app's data.
      */
     private fun read(): State {
-        if (!stateFile.isFile) return if (marker.isFile) throw StateLost() else State()
+        if (!stateFile.isFile) return if (marker.isFile) throw StateLost() else State(profile = profileWanted ?: profileOn())
         val bytes = stateFile.readBytes()
         if (bytes.firstOrNull() == 'o'.code.toByte()) return parse(String(bytes, Charsets.US_ASCII))
         return when (val opened = unsealed(0, Wrap.Part.STATE, bytes)) {
@@ -447,6 +462,19 @@ class TunnelStore(
         dir.listFiles()?.forEach { it.delete() }
         names.clear()
         writes.clear()
+    }
+
+    /**
+     * ADR 0047's wipe (decision 7): the folder whole, the names this process opened, and both Keystore keys, so that no
+     * copy of a wrap made before can be opened. The user adds the configurations again afterwards.
+     */
+    @Synchronized
+    fun wipe() {
+        profileWanted = null
+        forget()
+        dir.delete()
+        wrap.destroy()
+        unlockedWrap.destroy()
     }
 
     /** The state as its file holds it: wrapped under key A, which opens while the phone is locked. */
@@ -513,10 +541,13 @@ class TunnelStore(
                 // An error the Keystore gives without saying why is told by the lock's own state.
                 KeystoreWrap.locked = { app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == true }
                 TunnelStore(
-                    File(app.noBackupFilesDir, "tunnels"),
+                    File(app.noBackupFilesDir, Stores.TUNNELS.name),
                     KeystoreWrap(),
                     KeystoreWrap(KeystoreWrap.UNLOCKED_ALIAS, unlockedOnly = true),
-                ).also { store = it }
+                ).also {
+                    it.profileOn = { Profile.on(app) }
+                    store = it
+                }
             }
         }
     }

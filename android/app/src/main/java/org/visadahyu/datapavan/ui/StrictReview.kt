@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,9 @@ internal fun StrictReviewEntry(apps: List<AppFacts>, onStart: () -> Unit) {
 internal fun StrictReview(apps: List<AppFacts>, insets: PaddingValues, onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember { ReviewStore(context) }
-    val reviewed = remember { mutableStateMapOf<String, Set<Sensor>>().apply { putAll(store.all()) } }
+    // Under ADR 0047's profile the review lives in memory alone, which the screen-off clears: the copy here goes too.
+    val memory by org.visadahyu.datapavan.audit.SessionMemory.generation.collectAsState()
+    val reviewed = remember(memory) { mutableStateMapOf<String, Set<Sensor>>().apply { putAll(store.all()) } }
     var includeSystem by rememberSaveable { mutableStateOf(false) }
     val candidates = reviewCandidates(apps, includeSystem).sortedWith(
         compareBy<AppFacts> { Rules.reviewStatus(it.sensors, reviewed[it.packageName]) == ReviewStatus.REVIEWED }

@@ -73,7 +73,7 @@ internal object LabCommands {
     const val MAX_WINDOW_MS = 31L * 24 * 60 * 60 * 1000
 
     /** The folder of the lab's files in the app's no-backup files. */
-    const val FOLDER = "lab"
+    val FOLDER = org.visadahyu.datapavan.safety.Stores.NETWORK_LAB.name
 
     /** The largest number of a lab file or job, as [next] gives them (nine digits). */
     const val MAX_NUMBER = 999_999_999

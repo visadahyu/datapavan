@@ -253,4 +253,45 @@
          tool's, not now_proxy_past_shared's (review D-rest M1). It states the rule, so it stays true after the switch or
          the choice is turned on. -->
     <string name="now_tool_proxy_past">Through the %1$s. Its address is no longer shown: while \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Now shows where this tool connects only while the connection is open and for ten minutes after it ends, unless you chose to log where it connects for itself.</string>
+
+    <!-- W9, part 1 (ADR 0040, decision 3; ADR 0047): Datapavan Advanced's own lock, a code of its own that the phone's
+         unlock code does not open. No biometric, by design. The code is never stored. -->
+    <string name="lock_title">Datapavan Advanced is locked</string>
+    <string name="lock_code">Code</string>
+    <string name="lock_letters">Use letters too</string>
+    <string name="lock_open">Unlock</string>
+    <string name="lock_wrong">That is not the code.</string>
+    <!-- %1$d is a number of seconds. -->
+    <string name="lock_wait">Try again in %1$d seconds.</string>
+    <string name="lock_busy">The code could not be checked just now. Try again.</string>
+    <string name="lock_forgot">Forgot the code</string>
+    <string name="lock_forgot_title">Delete what the code protects?</string>
+    <string name="lock_forgot_body">There is no way to get the code back. Datapavan Advanced can delete its connection log, your chain, your WireGuard configurations and the apps you left out, and then open without a code.</string>
+    <string name="lock_forgot_body_profile">With Keep nothing on this phone on, Datapavan deletes everything it keeps, and you then set a new code.</string>
+    <string name="lock_forgot_confirm">Delete and open</string>
+    <string name="lock_lost_title">The code can no longer be checked</string>
+    <string name="lock_lost_body">The phone's screen lock changed or was removed, which deletes the key that checks Datapavan Advanced's code. The only way in is to delete what the code protects.</string>
+    <string name="lock_set_title">Set a code for Datapavan Advanced</string>
+    <string name="lock_set_body">Use at least 6 digits or letters. It is not your phone's unlock code, so someone who makes you unlock the phone does not get in here. It cannot be recovered.</string>
+    <string name="lock_set_again">The code again</string>
+    <string name="lock_set_short">Use at least 6 digits or letters, nothing else.</string>
+    <string name="lock_set_differ">The two codes differ.</string>
+    <string name="lock_set_save">Set the code</string>
+    <string name="lock_now">Lock now</string>
+    <!-- The lock's settings, on the profile's screen. -->
+    <string name="lock_settings_title">Datapavan Advanced's own code</string>
+    <string name="lock_settings_none">No code is set. Anyone who opens the network part sees it.</string>
+    <string name="lock_settings_set">A code is set.</string>
+    <string name="lock_change">Change the code</string>
+    <string name="lock_remove">Remove the code</string>
+    <string name="lock_profile_needs">Keep nothing on this phone needs a code, so it cannot be removed while that is on.</string>
+    <string name="lock_timeout_title">Lock after leaving</string>
+    <string name="lock_timeout_now">At once</string>
+    <!-- %1$d is a number of minutes: 1, 5 or 15. -->
+    <plurals name="lock_timeout_minutes">
+        <item quantity="one">After %1$d minute</item>
+        <item quantity="other">After %1$d minutes</item>
+    </plurals>
+    <string name="lock_screen_off">It also locks when the screen turns off, and when a panic app sends its signal.</string>
+    <string name="profile_open">Keep nothing on this phone, the code and the panic app</string>
 </resources>

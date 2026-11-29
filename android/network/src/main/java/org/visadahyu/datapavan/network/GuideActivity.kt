@@ -31,6 +31,7 @@ class GuideActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NetworkProcess.ensure(this)
         // A screen reader says the window's title as it opens; the guide's own title replaces it once it is read.
         setTitle(R.string.guide_index_title)
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -38,9 +39,18 @@ class GuideActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ScreenProtection.attach(this, screenshotsForTests = testBuild && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
+        // Behind Advanced's own lock (W9, part 1, decision 6).
+        org.visadahyu.datapavan.network.lock.LockGate.guard(this) { opened() }
+    }
+
+    private fun opened() {
         val id = intent.getStringExtra(EXTRA_GUIDE)
         val packageName = intent.getStringExtra(EXTRA_PACKAGE)
-        setContent { NetworkTheme { GuideScreen(view.value) } }
+        setContent {
+            NetworkTheme {
+                org.visadahyu.datapavan.safety.ProtectedContent { org.visadahyu.datapavan.network.lock.Guarded { GuideScreen(view.value) } }
+            }
+        }
         Thread {
             val book = Guides.book(this)
             val guide = id?.let(book::guide) ?: packageName?.let(book::guideOf)

@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.dns
 
+import org.visadahyu.datapavan.safety.Stores
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -46,6 +47,11 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putBoolean(NOTIFY, value) }
 
     /** The setting as the engine reads it (`DnsConfig::read`). */
+    /** ADR 0047's wipe (decision 7): the user's choices, through the preferences, a resolver of the user's own included. */
+    fun wipe() {
+        if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+    }
+
     fun engineSetting(): String = buildString {
         append("strict ").append(if (strict) 1 else 0).append('\n')
         append("only ").append(if (only && choice != Choice.Odoh) 1 else 0).append('\n')
@@ -177,18 +183,18 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
          * Debug builds: the DNS lab's tables and root, put in the network part's files by scripts/verify-dns.sh, in
          * place of the pack's.
          */
-        const val LAB_DIR = "dnslab"
+        val LAB_DIR = Stores.DNS_LAB.name
 
         @Volatile
         private var instance: DnsSettings? = null
 
         fun of(context: Context): DnsSettings = instance ?: synchronized(this) {
-            instance ?: DnsSettings(context.applicationContext.getSharedPreferences("network-dns", Context.MODE_PRIVATE)).also { instance = it }
+            instance ?: DnsSettings(context.applicationContext.getSharedPreferences(Stores.DNS.name, Context.MODE_PRIVATE)).also { instance = it }
         }
 
         /** The four tables: the DNS lab's in a debug build that has them, else the data pack's. */
         fun tables(context: Context): List<String> {
-            val lab = File(context.filesDir, LAB_DIR)
+            val lab = File(context.filesDir, LAB_DIR) // Stores: DNS_LAB
             val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
             if (debuggable && File(lab, "relays.tsv").isFile) {
                 return listOf("relays.tsv", "targets.tsv", "pairs.tsv", "presets.tsv").map { File(lab, it).takeIf(File::isFile)?.readText().orEmpty() }

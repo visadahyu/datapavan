@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.safety
 
+import android.app.ActivityManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +22,11 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * A person who needs a screenshot to ask for help lifts the protection for [LIFT_MS]. It comes back by
  * itself then, or as soon as the app starts to leave the screen, whichever comes first.
+ *
+ * With ADR 0047's profile on (decision 5; W9, part 1, decision 7), each time a screen comes to the front every task of
+ * the app is marked excluded from Recents, at run time, and the mark is taken off again with the profile off: the
+ * manifest's attribute would apply to every user. On Android 10 and 11, where no app can hide other apps' overlays, a
+ * window under the profile also ignores touches while another app's window covers it.
  */
 object ScreenProtection {
     /** How long screenshots stay allowed after the user allows them. */
@@ -55,6 +61,9 @@ object ScreenProtection {
                 override fun onResume(owner: LifecycleOwner) {
                     window = activity.window
                     neverProtect = screenshotsForTests
+                    val profile = Profile.on(activity)
+                    excludeFromRecents(activity, profile)
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) activity.window.decorView.filterTouchesWhenObscured = profile
                 }
 
                 // From the first moment the app starts to leave the screen: before Android takes the
@@ -68,6 +77,28 @@ object ScreenProtection {
                 }
             },
         )
+    }
+
+    /** Marks every task of the app excluded from Recents ([on]), or no longer. */
+    fun excludeFromRecents(activity: ComponentActivity, on: Boolean) {
+        activity.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { task ->
+            try {
+                task.setExcludeFromRecents(on)
+            } catch (e: IllegalArgumentException) {
+                // The task ended meanwhile.
+            }
+        }
+    }
+
+    /** Ends every task of the app, as a wipe and a lock under the profile do (W9, part 1, the audit's minors). */
+    fun finishTasks(context: android.content.Context) {
+        context.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { task ->
+            try {
+                task.finishAndRemoveTask()
+            } catch (e: IllegalArgumentException) {
+                // The task ended meanwhile.
+            }
+        }
     }
 
     /** Allows screenshots for [LIFT_MS], or until the app leaves the screen. */

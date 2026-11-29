@@ -1,0 +1,154 @@
+package org.visadahyu.datapavan.safety
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.util.Log
+import java.io.File
+import java.security.GeneralSecurityException
+import java.security.KeyStore
+
+/**
+ * ADR 0047's wipes (decision 7; W9, part 1, decision 4): "Delete everything now", a trigger from the connected PanicKit
+ * app, and "Forgot the code" on Advanced's lock screen. Two layers:
+ * 1. each store's own wipe in its own process, through the store, so that no live copy in memory writes it back (the
+ *    audit's in the main process, the network part's in `:network`);
+ * 2. the wipe's owner (Basic's main process, Advanced's `:network`) then deletes every file under the app's folders that
+ *    [Stores.kept] does not keep, and every alias in the app's AndroidKeyStore but the lock's, so that a store or a key
+ *    added later cannot outlive a wipe ([sweep]).
+ *
+ * Crash-safe by markers in `noBackupFilesDir` ([Stores.WIPE_SWEEP] first, then one per process): each process deletes
+ * its own after its part, and runs its part at its start while the marker is there; the sweep runs once both are gone,
+ * and deletes its marker last, so that a sweep cut short runs again. No count or date of wipes is kept. Each marker
+ * holds the wipe's [Kind], since the forgotten-code wipe also deletes the lock.
+ */
+object Wipe {
+    /**
+     * Whether the button's and the panic's wipes keep the lock's verifier, its attempt state and the PanicKit pin: yes,
+     * at the maintainer's word of 2026-11-29 («بله، نگه دار», ADR 0047 decision 7 as amended that day), so that whoever
+     * holds the phone after a wipe cannot set a new code and watch "Now". The forgotten-code wipe deletes the lock all
+     * the same.
+     */
+    const val KEEPS_LOCK_AND_PIN = true
+
+    /** Which wipe: they differ in whether the lock goes, and whether the audit's stores and the sweep take part. */
+    enum class Kind(internal val word: String) {
+        /** The button, or the connected PanicKit app (decision 4). */
+        FULL("full"),
+
+        /** A forgotten code under the profile: the full wipe, and the lock with it. */
+        FORGOT_FULL("forgot-full"),
+
+        /** A forgotten code without the profile: the network part's stores and the lock, never the audit's journal. */
+        FORGOT_NETWORK("forgot-network"),
+        ;
+
+        /** Whether the lock's verifier and key go. */
+        val deletesLock: Boolean get() = this != FULL || !KEEPS_LOCK_AND_PIN
+
+        /** Whether the PanicKit pin goes: only where the wipes keep nothing of the lock. */
+        val deletesPin: Boolean get() = !KEEPS_LOCK_AND_PIN
+
+        /** Whether the audit's stores and the sweep take part. */
+        val whole: Boolean get() = this != FORGOT_NETWORK
+
+        companion object {
+            fun of(bytes: ByteArray?): Kind? = bytes?.toString(Charsets.US_ASCII)?.trim()?.let { word -> entries.firstOrNull { it.word == word } }
+        }
+    }
+
+    /** The markers a wipe of [kind] begins with, in [advanced] or Basic: the sweep's first, then each process's. */
+    fun markers(kind: Kind, advanced: Boolean): List<Stores.Store> = buildList {
+        if (kind.whole) add(Stores.WIPE_SWEEP)
+        if (kind.whole) add(Stores.WIPE_AUDIT)
+        if (advanced) add(Stores.WIPE_NETWORK)
+    }
+
+    /** Begins a wipe of [kind]: writes its markers, then tells each process, which does its part ([Profile.tellAll]). */
+    fun start(context: Context, kind: Kind) {
+        val dir = context.noBackupFilesDir
+        for (marker in markers(kind, Profile.advanced(context))) {
+            Profile.atomicIo.write(File(dir, marker.name), kind.word.toByteArray(Charsets.US_ASCII))
+        }
+        Profile.tellAll(context, ACTION)
+    }
+
+    /** The action each process's receiver runs its part on, and the network part its sweep. */
+    const val ACTION = "org.visadahyu.datapavan.profile.WIPE"
+
+    /** The wipe whose [marker] is there, or null. */
+    fun pending(context: Context, marker: Stores.Store): Kind? {
+        val file = File(context.noBackupFilesDir, marker.name)
+        return if (file.isFile) Kind.of(Profile.atomicIo.read(file)) ?: Kind.FULL else null
+    }
+
+    /** Deletes [marker], once its process's part is done. */
+    fun done(context: Context, marker: Stores.Store) = Profile.atomicIo.delete(File(context.noBackupFilesDir, marker.name))
+
+    /** Whether the sweep may run now: its marker is there and every process's part is done. */
+    fun sweepDue(context: Context): Kind? {
+        val kind = pending(context, Stores.WIPE_SWEEP) ?: return null
+        if (pending(context, Stores.WIPE_AUDIT) != null || pending(context, Stores.WIPE_NETWORK) != null) return null
+        return kind
+    }
+
+    /** The folders the sweep goes through, each with the place its entries are named under. */
+    fun folders(context: Context): List<Pair<File, Stores.Place>> = listOfNotNull(
+        context.filesDir to Stores.Place.FILES,
+        context.noBackupFilesDir to Stores.Place.NO_BACKUP,
+        context.cacheDir to Stores.Place.CACHE,
+        context.getDatabasePath("x").parentFile?.let { it to Stores.Place.DATABASE },
+        File(context.applicationInfo.dataDir, "shared_prefs") to Stores.Place.PREFS,
+    )
+
+    /**
+     * The entries under [folders] that the sweep deletes, by place and name: everything [Stores.kept] does not keep. Pure,
+     * for the JVM tests. A preference file is named without `.xml`, as `getSharedPreferences` names it.
+     */
+    fun doomed(folders: List<Pair<File, Stores.Place>>, kind: Kind, lab: Boolean): List<Pair<File, Stores.Place>> =
+        folders.flatMap { (folder, place) ->
+            folder.listFiles().orEmpty().sortedBy { it.name }.filter { entry ->
+                val name = if (place == Stores.Place.PREFS) entry.name.removeSuffix(".xml") else entry.name
+                !Stores.kept(place, name, keepLock = !kind.deletesLock, keepPin = !kind.deletesPin, lab = lab)
+            }.map { it to place }
+        }
+
+    /**
+     * Layer 2 (decision 4): deletes [doomed] whole, preferences by `deleteSharedPreferences` and databases by
+     * `deleteDatabase`, so that Android forgets their copies in memory, then every Keystore alias but the lock's
+     * while the wipe keeps it, then the sweep's marker. The owner runs it once every process's part is done; each
+     * store's memory was cleared through the store in layer 1, so nothing writes a deleted file back.
+     */
+    fun sweep(context: Context, kind: Kind) {
+        val lab = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        for ((entry, place) in doomed(folders(context), kind, lab)) {
+            when (place) {
+                Stores.Place.PREFS -> if (entry.name.endsWith(".xml")) context.deleteSharedPreferences(entry.name.removeSuffix(".xml")) else entry.delete()
+                Stores.Place.DATABASE -> if (entry.name.endsWith(".db")) context.deleteDatabase(entry.name) else entry.deleteRecursively()
+                else -> entry.deleteRecursively()
+            }
+        }
+        sweepKeys(keepLock = !kind.deletesLock)
+        done(context, Stores.WIPE_SWEEP)
+    }
+
+    /** Deletes every alias of the app's AndroidKeyStore, but the lock's key while [keepLock]. */
+    fun sweepKeys(keepLock: Boolean) {
+        try {
+            val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            for (alias in store.aliases().toList()) {
+                if (Stores.keptAlias(alias, keepLock)) continue
+                try {
+                    store.deleteEntry(alias)
+                } catch (e: GeneralSecurityException) {
+                    Log.w(TAG, "A key could not be deleted", e)
+                }
+            }
+        } catch (e: GeneralSecurityException) {
+            Log.w(TAG, "The keys could not be listed", e)
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "The keys could not be listed", e)
+        }
+    }
+
+    private const val TAG = "DatapavanWipe"
+}

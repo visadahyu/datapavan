@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.datapack
 
+import org.visadahyu.datapavan.safety.Stores
 import android.content.ContentResolver
 import android.content.Context
 import android.content.res.AssetManager
@@ -126,7 +127,7 @@ class DataPackStore private constructor(
 
         /** The process's store, read through [native], kept for the process's life (the audit's). */
         fun get(context: Context, native: PackNative): DataPackStore = instance ?: synchronized(this) {
-            instance ?: DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, "datapack"), native, cleans = true)
+            instance ?: DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = true)
                 .also { instance = it }
         }
 
@@ -135,7 +136,7 @@ class DataPackStore private constructor(
          * which needs one file of the pack now and then and keeps no copy of the pack in its memory.
          */
         fun read(context: Context, native: PackNative): DataPackStore =
-            DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, "datapack"), native, cleans = false)
+            DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = false)
 
         /**
          * The imported pack in [directory], checked again with [native] against the chain it was imported with

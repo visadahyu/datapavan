@@ -82,13 +82,17 @@ val neverRequested = if (advanced) {
 check(neverRequested.none { it in allowedPermissions }) { "The $edition allowlist holds a permission the edition never requests" }
 // The permissions the build may define: androidx.core's, signature only.
 val allowedPermissionDefinitions = listOf("$editionApplicationId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
-// Exported components, each with the permission that guards it ("" for none): the launcher entry, and
-// androidx's profile installer, which only the shell's DUMP may reach. Advanced's debug builds also export
-// the network screen for the emulator checks (network/src/debug).
+// Exported components, each with the permission that guards it ("" for none): the launcher entry, the PanicKit
+// responder, which any app may send a trigger and which reads nothing of the intent but its action and its sender (ADR
+// 0047, decision 7; W9, part 1), and androidx's profile installer, which only the shell's DUMP may reach. Advanced's
+// debug builds also export the network screen for the emulator checks (network/src/debug).
 val allowedExported = mapOf(
     "org.visadahyu.datapavan.MainActivity" to "",
+    "org.visadahyu.datapavan.panic.PanicActivity" to "",
     "androidx.profileinstaller.ProfileInstallReceiver" to "android.permission.DUMP",
 )
+// Advanced's own exported components beyond the shared ones, none yet: W9's part 2 adds its Quick Settings tiles here.
+val allowedExportedAdvanced: Map<String, String> = emptyMap()
 val allowedExportedInDebug = if (advanced) mapOf("org.visadahyu.datapavan.network.MainActivity" to "") else emptyMap()
 
 // The services that parse untrusted input, which must stay in an isolated process (ADR 0045, decision 9): the audit's
@@ -888,7 +892,8 @@ androidComponents {
             permissions.set(allowedPermissions)
             never.set(neverRequested)
             definitions.set(allowedPermissionDefinitions)
-            exported.set(if (variant.buildType == "debug") allowedExported + allowedExportedInDebug else allowedExported)
+            val shipped = allowedExported + if (advanced) allowedExportedAdvanced else emptyMap()
+            exported.set(if (variant.buildType == "debug") shipped + allowedExportedInDebug else shipped)
             isolated.set(isolatedServices)
         }
         variant.artifacts.use(manifestCheck)

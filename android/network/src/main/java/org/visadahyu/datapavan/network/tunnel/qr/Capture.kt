@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.tunnel.qr
 
+import org.visadahyu.datapavan.safety.Stores
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -23,7 +24,7 @@ import java.security.SecureRandom
  * picture.
  */
 object Capture {
-    private const val FOLDER = "qr-capture"
+    private val FOLDER = Stores.QR_CAPTURE.name
 
     /** The FileProvider's authority (the network module's manifest). */
     fun authority(context: Context) = "${context.packageName}.network.capture"

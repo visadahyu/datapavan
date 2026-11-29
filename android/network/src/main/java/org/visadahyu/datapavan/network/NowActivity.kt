@@ -111,7 +111,7 @@ class NowActivity : ComponentActivity() {
     }
 
     /** The screen's own preferences (S2, m8). */
-    private val nowPrefs by lazy { getSharedPreferences(NOW_PREFS, MODE_PRIVATE) }
+    private val nowPrefs by lazy { getSharedPreferences(org.visadahyu.datapavan.safety.Stores.NOW_SCREEN.name, MODE_PRIVATE) }
 
     /** The grant's answer: the service settles the proxy again, which reads the grant at each settle. */
     private val askLocal = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
@@ -197,6 +197,7 @@ class NowActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        NetworkProcess.ensure(this)
         // The window's title is what a screen reader says as the screen opens (the accessibility unit, part 2).
         setTitle(R.string.now_title)
         val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -205,6 +206,13 @@ class NowActivity : ComponentActivity() {
         // Every screen is protected (ADR 0040); debug builds may keep it off for screenshots taken by a script.
         val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ScreenProtection.attach(this, screenshotsForTests = testBuild && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
+        // Behind Advanced's own lock, and once this screen-on's clear has run under ADR 0047's profile (W9, part 1,
+        // decision 2): nothing below is read until then.
+        org.visadahyu.datapavan.network.lock.LockGate.guard(this, now = true) { opened(savedInstanceState) }
+    }
+
+    /** The screen's set-up, once the lock is open. */
+    private fun opened(savedInstanceState: Bundle?) {
         appNames = AppNames.of(packageManager)
         // Only a package name crosses from the audit's page; anything else in the intent is not read.
         only.value = if (savedInstanceState != null) {
@@ -225,6 +233,8 @@ class NowActivity : ComponentActivity() {
             val running by NetworkVpnService.running.collectAsState()
             val proxies by org.visadahyu.datapavan.network.proxy.ProxyContext.state.collectAsState()
             NetworkTheme {
+                org.visadahyu.datapavan.safety.ProtectedContent {
+                org.visadahyu.datapavan.network.lock.Guarded {
                 NowScreen(
                     view = NowView(
                         snapshot = snapshot.value,
@@ -267,6 +277,15 @@ class NowActivity : ComponentActivity() {
                     proxyActions = proxyActions,
                     toolActions = toolActions,
                 )
+                }
+                }
+            }
+        }
+        // Under ADR 0047's profile, at each screen-off and screen-on the engine's live memory is cleared, and this screen
+        // drops its copy with it (decision 6).
+        lifecycleScope.launch {
+            NetworkProcess.screen.collect { screen ->
+                if (screen.ons > 0 || !screen.on) dropCopy()
             }
         }
         lifecycleScope.launch {
@@ -313,6 +332,11 @@ class NowActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
+        dropCopy()
+    }
+
+    /** What the view holds of the engine's memory and of the log goes; it is read again when it comes back. */
+    private fun dropCopy() {
         snapshot.value = null
         trackers.clear()
         history.value = history.value?.copy(day = null, reading = false, closed = false)
@@ -606,8 +630,13 @@ class NowActivity : ComponentActivity() {
         const val EXTRA_PACKAGE = "package"
 
         /** The screen's own preferences: whether Android was asked for the local-network grant once (S2, m8). */
-        private const val NOW_PREFS = "now_screen"
         private const val ASKED_LOCAL = "asked_local_network"
+
+        /** ADR 0047's wipe (decision 7): the screen's own preferences, through the preferences. */
+        fun wipe(context: Context) {
+            val prefs = context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.NOW_SCREEN.name, Context.MODE_PRIVATE)
+            if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+        }
 
         /** Debug builds: keep the screen unprotected, for screenshots taken by a script. */
         const val EXTRA_SCREENSHOTS = "screenshots_for_tests"

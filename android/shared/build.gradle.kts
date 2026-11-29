@@ -1,10 +1,14 @@
 plugins {
     alias(libs.plugins.android.library)
+    // The root composable of every screen (safety/ProtectedContent.kt) and the screens both editions share for ADR
+    // 0047's profile and PanicKit (W9, part 1).
+    alias(libs.plugins.kotlin.compose)
 }
 
-// Code every edition shares (ADR 0045, decision 10): the rules that judge a copy's signing key (ADR 0018)
-// and the protection of every screen (ADR 0040). A library rather than a source directory added to each
-// module, since Advanced includes the network part's module and would otherwise compile the same classes twice.
+// Code every edition shares (ADR 0045, decision 10): the rules that judge a copy's signing key (ADR 0018),
+// the protection of every screen (ADR 0040), and ADR 0047's profile, its wipes and the PanicKit responder's rules. A
+// library rather than a source directory added to each module, since Advanced includes the network part's module and
+// would otherwise compile the same classes twice.
 android {
     namespace = "org.visadahyu.datapavan.shared"
     compileSdk = 37
@@ -16,6 +20,10 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
     }
 
     lint {
@@ -31,5 +39,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
     testImplementation(libs.junit)
 }

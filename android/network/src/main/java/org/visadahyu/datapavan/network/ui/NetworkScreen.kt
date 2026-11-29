@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import org.visadahyu.datapavan.safety.WipeButton
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.PrivateDns
 import org.visadahyu.datapavan.network.R
@@ -81,6 +83,13 @@ internal fun NetworkScreen(
     onLogSwitchShown: () -> Unit = {},
     blocking: BlockingSettingsView = BlockingSettingsView(),
     blockingActions: BlockingSettingsActions = BlockingSettingsActions(),
+    /** ADR 0047's switch (W9, part 1): the retention's choice hidden while it is on, "Delete everything now" shown. */
+    profile: Boolean = false,
+    /** Whether Advanced's own code is set, for "Lock now". */
+    codeSet: Boolean = false,
+    onLock: () -> Unit = {},
+    onProfile: () -> Unit = {},
+    onWipe: () -> Unit = {},
 ) {
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
@@ -125,6 +134,11 @@ internal fun NetworkScreen(
                 modifier = Modifier.semantics { heading() },
             )
             Text(stringResource(R.string.network_tagline), style = MaterialTheme.typography.bodyLarge)
+            // The menu's three ways (W9, part 1): lock now, the profile's screen with the code and the panic app, and
+            // with the profile on, "Delete everything now".
+            if (codeSet) OutlinedButton(onClick = onLock, modifier = Modifier.testTag("lock-now")) { Text(stringResource(R.string.lock_now)) }
+            OutlinedButton(onClick = onProfile, modifier = Modifier.testTag("profile-open")) { Text(stringResource(R.string.profile_open)) }
+            if (profile) WipeButton(advanced = true, onWipe = onWipe)
             Text(
                 stringResource(if (running) R.string.status_on else R.string.status_off),
                 style = MaterialTheme.typography.titleMedium,
@@ -171,7 +185,7 @@ internal fun NetworkScreen(
                 actions = tunnelActions,
             )
             LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut)
-            LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete) {
+            LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
                 if (LogSwitch.Place.ALONE in places) {
                     LogSwitchAlone(
                         chain.logDestinations, chainActions.onLogDestinations, Modifier.bringingIntoView(at(LogSwitch.Place.ALONE)),
@@ -224,6 +238,7 @@ private fun LogSettings(
     screenLock: Boolean,
     onRetention: (Int) -> Unit,
     onDelete: () -> Unit,
+    profile: Boolean = false,
     logSwitch: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -247,8 +262,10 @@ private fun LogSettings(
                 else -> Unit
             }
         }
-        Text(stringResource(R.string.log_keep), style = MaterialTheme.typography.bodyMedium)
-        Column(Modifier.selectableGroup()) {
+        // Under ADR 0047's profile the log keeps nothing, and its choice is not shown (W9, part 1, decision 2).
+        if (profile) Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_sets_this), style = MaterialTheme.typography.bodyMedium)
+        if (!profile) Text(stringResource(R.string.log_keep), style = MaterialTheme.typography.bodyMedium)
+        if (!profile) Column(Modifier.selectableGroup()) {
             for (days in ConnectionLog.RETENTION_CHOICES) {
                 val label = if (days == 0) {
                     stringResource(R.string.log_keep_none)

@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.proxy
 
+import org.visadahyu.datapavan.safety.Stores
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -53,8 +54,12 @@ class ThroughProxy private constructor(private val prefs: SharedPreferences, pri
         }
     }
 
+    /** ADR 0047's wipe (decision 7): every choice, through the preferences. */
+    fun wipe() {
+        if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+    }
+
     companion object {
-        private const val PREFS = "network_proxy"
         private const val KEYS = "through"
 
         /** The prefix of the day a choice's setting was last seen, by its key. */
@@ -74,7 +79,7 @@ class ThroughProxy private constructor(private val prefs: SharedPreferences, pri
 
         fun of(context: Context): ThroughProxy {
             val app = context.applicationContext
-            return ThroughProxy(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)) {
+            return ThroughProxy(app.getSharedPreferences(Stores.NETWORK_PROXY.name, Context.MODE_PRIVATE)) {
                 if (NetworkVpnService.running.value) {
                     try {
                         app.startService(Intent(app, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_PROXIES))

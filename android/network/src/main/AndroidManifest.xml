@@ -104,6 +104,36 @@
             android:process=":network"
             android:theme="@style/Theme.Network" />
 
+        <!--
+            ADR 0047's switch, with Advanced's own code and the PanicKit settings (W9, part 1), in the network process,
+            behind the lock: opened from the audit's settings. Not exported.
+        -->
+        <activity
+            android:name=".ProfileActivity"
+            android:exported="false"
+            android:process=":network"
+            android:theme="@style/Theme.Network" />
+
+        <!--
+            A PanicKit connection or disconnection a trigger app asked for, behind Advanced's lock: reached only from the
+            responder in the audit's process, which forwards the trigger app's request for a result here. Not exported.
+        -->
+        <activity
+            android:name=".PanicConnectActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:process=":network"
+            android:theme="@style/Theme.Network" />
+
+        <!--
+            The network part's side of ADR 0047's switch, its wipes and the lock: only this app's own explicit intents
+            reach it, which start the network process where it does not run (NetworkProcess.kt).
+        -->
+        <receiver
+            android:name=".ProfileReceiver"
+            android:exported="false"
+            android:process=":network" />
+
         <!-- Only Android may bind to it (BIND_VPN_SERVICE). -->
         <service
             android:name=".NetworkVpnService"

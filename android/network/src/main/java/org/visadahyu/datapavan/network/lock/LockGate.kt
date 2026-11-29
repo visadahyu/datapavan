@@ -1,0 +1,301 @@
+package org.visadahyu.datapavan.network.lock
+
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.visadahyu.datapavan.network.NetworkProcess
+import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.ui.NetworkTheme
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.ProtectedContent
+import org.visadahyu.datapavan.safety.ScreenProtection
+import org.visadahyu.datapavan.safety.Wipe
+import org.visadahyu.datapavan.safety.WipeButton
+
+/**
+ * The gate at the root of every screen of the network part (W9, part 1, decision 6): while [AppLock] is not open, the
+ * lock screen is composed in place of the screen's own, and nothing behind it is read. [guard] runs the screen's own
+ * set-up ([opened]: its reads and its `setContent`) only once the lock is open, so that a screen started locked reads
+ * no store at all until then; [Guarded] covers a screen that locks again while it lives. Each guarded screen counts
+ * for the timeout ([LockCore.started], [LockCore.stopped]), worked out when it starts from `elapsedRealtime`; under
+ * ADR 0047's profile the lock closes as soon as the last one leaves, and every task is finished, so that no screen's
+ * saved state outlives the lock.
+ */
+object LockGate {
+    /** Guards [activity]; [now] is "Now", which also waits for this screen-on's clear (ADR 0047, decision 6). */
+    fun guard(activity: ComponentActivity, now: Boolean = false, opened: () -> Unit) {
+        val lock = AppLock.of(activity)
+        activity.lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) {
+                    lock.started(atOnce = Profile.on(activity))
+                    AppLock.refresh(activity)
+                }
+
+                override fun onStop(owner: LifecycleOwner) {
+                    if (activity.isChangingConfigurations) return
+                    val profile = Profile.on(activity)
+                    if (lock.stopped(atOnce = profile)) {
+                        AppLock.refresh(activity)
+                        ScreenProtection.finishTasks(activity)
+                    }
+                }
+            },
+        )
+        if (AppLock.isOpen(activity) && (!now || cleared(activity))) {
+            opened()
+            return
+        }
+        var done = false
+        activity.setContent {
+            NetworkTheme {
+                ProtectedContent {
+                    val gate by AppLock.gate.collectAsState()
+                    val screen by NetworkProcess.screen.collectAsState()
+                    val open = gate == AppLock.Gate.OPEN && (!now || screen.cleared == screen.ons)
+                    LaunchedEffect(open) {
+                        if (open && !done) {
+                            done = true
+                            opened()
+                        }
+                    }
+                    if (!open) GateScreens(gate)
+                }
+            }
+        }
+    }
+
+    private fun cleared(activity: ComponentActivity): Boolean = NetworkProcess.screen.value.let { it.cleared == it.ons }
+}
+
+/** The screen's own content while the lock is open; the lock's screens in its place otherwise. */
+@Composable
+fun Guarded(content: @Composable () -> Unit) {
+    val gate by AppLock.gate.collectAsState()
+    if (gate == AppLock.Gate.OPEN) content() else GateScreens(gate)
+}
+
+@Composable
+private fun GateScreens(gate: AppLock.Gate) {
+    val view = LocalView.current
+    // Android 10 and 11 cannot hide other apps' overlays: the code is not typed through a window that covers it.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) LaunchedEffect(Unit) { view.filterTouchesWhenObscured = true }
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            when (gate) {
+                AppLock.Gate.LOCKED -> LockScreen()
+                AppLock.Gate.SET_CODE -> SetCode(onSet = {})
+                AppLock.Gate.KEY_LOST -> KeyLost()
+                AppLock.Gate.OPEN -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockScreen() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var letters by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<String?>(null) }
+    var trying by remember { mutableStateOf(false) }
+    val wrong = stringResource(R.string.lock_wrong)
+    val busy = stringResource(R.string.lock_busy)
+    Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+    CodeField(code, letters, stringResource(R.string.lock_code), "lock-code") { code = it }
+    LettersBox(letters) { letters = it }
+    Button(
+        enabled = !trying && code.isNotEmpty(),
+        onClick = {
+            val chars = code.toCharArray()
+            code = ""
+            trying = true
+            scope.launch {
+                val tried = withContext(Dispatchers.Default) { AppLock.of(context).unlock(chars) }
+                trying = false
+                said = when (tried) {
+                    LockCore.Tried.Opened -> null
+                    is LockCore.Tried.Wrong -> if (tried.waitMs > 0) "$wrong ${context.getString(R.string.lock_wait, (tried.waitMs / 1000).toInt())}" else wrong
+                    is LockCore.Tried.Waiting -> context.getString(R.string.lock_wait, ((tried.leftMs + 999) / 1000).toInt())
+                    LockCore.Tried.KeyLost -> null.also { AppLock.lost(context) }
+                    LockCore.Tried.Unavailable -> busy
+                }
+                AppLock.refresh(context)
+            }
+        },
+        modifier = Modifier.testTag("lock-open"),
+    ) { Text(stringResource(R.string.lock_open)) }
+    said?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("lock-said")) }
+    Forgot()
+    if (Profile.on(context)) WipeButton(advanced = true) { Wipe.start(context, Wipe.Kind.FULL) }
+}
+
+/** The code's field: a password field, digits by default, letters once the user asks for them. */
+@Composable
+internal fun CodeField(value: String, letters: Boolean, label: String, tag: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = if (letters) KeyboardType.Password else KeyboardType.NumberPassword, autoCorrectEnabled = false),
+        modifier = Modifier.fillMaxWidth().testTag(tag),
+    )
+}
+
+@Composable
+internal fun LettersBox(letters: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.toggleable(value = letters, role = Role.Checkbox, onValueChange = onChange).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = letters, onCheckedChange = null)
+        Text(stringResource(R.string.lock_letters), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+/** "Forgot the code": no recovery, hint, question or account; only the forgotten-code wipe, after one confirmation. */
+@Composable
+private fun Forgot() {
+    val context = LocalContext.current
+    var asking by remember { mutableStateOf(false) }
+    TextButton(onClick = { asking = true }, modifier = Modifier.testTag("lock-forgot")) { Text(stringResource(R.string.lock_forgot)) }
+    if (asking) {
+        val profile = Profile.on(context)
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text(stringResource(R.string.lock_forgot_title)) },
+            text = { Text(stringResource(if (profile) R.string.lock_forgot_body_profile else R.string.lock_forgot_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        asking = false
+                        Wipe.start(context, if (profile) Wipe.Kind.FORGOT_FULL else Wipe.Kind.FORGOT_NETWORK)
+                    },
+                    modifier = Modifier.testTag("lock-forgot-confirm"),
+                ) { Text(stringResource(R.string.lock_forgot_confirm)) }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun KeyLost() {
+    Text(stringResource(R.string.lock_lost_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+    Text(stringResource(R.string.lock_lost_body), style = MaterialTheme.typography.bodyLarge)
+    Forgot()
+}
+
+/**
+ * Setting a code, twice: on the gate where the profile needs one, on the profile's screen as it is turned on, and to
+ * change it. [onSet] runs once it is set.
+ */
+@Composable
+internal fun SetCode(onSet: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    var letters by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<Int?>(null) }
+    var setting by remember { mutableStateOf(false) }
+    Text(stringResource(R.string.lock_set_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+    Text(stringResource(R.string.lock_set_body), style = MaterialTheme.typography.bodyLarge)
+    CodeField(first, letters, stringResource(R.string.lock_code), "lock-set-code") { first = it }
+    CodeField(second, letters, stringResource(R.string.lock_set_again), "lock-set-again") { second = it }
+    LettersBox(letters) { letters = it }
+    Button(
+        enabled = !setting,
+        onClick = {
+            val a = first.toCharArray()
+            val b = second.toCharArray()
+            said = when {
+                !LockCore.acceptable(a) -> R.string.lock_set_short
+                !a.contentEquals(b) -> R.string.lock_set_differ
+                else -> null
+            }
+            b.fill('\u0000')
+            if (said != null) {
+                a.fill('\u0000')
+                return@Button
+            }
+            first = ""
+            second = ""
+            setting = true
+            scope.launch {
+                withContext(Dispatchers.Default) { AppLock.set(context, a) }
+                setting = false
+                onSet()
+            }
+        },
+        modifier = Modifier.testTag("lock-set-save"),
+    ) { Text(stringResource(R.string.lock_set_save)) }
+    said?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+}
+
+/** A code-change or a code for the profile, as a full screen with a way back. */
+@Composable
+internal fun SetCodeScreen(onSet: () -> Unit, onCancel: () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SetCode(onSet)
+            OutlinedButton(onClick = onCancel) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) }
+        }
+    }
+}
