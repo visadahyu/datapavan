@@ -92,6 +92,7 @@ All notable changes to this project are documented here. The format follows
   - **More of the attestation is read:** a locked phone running a system signed with its owner's key is reported as such, with its verified boot key to compare with the one its project publishes; a value is shown as the hardware's only when Google's root confirms it, and otherwise as the system's word.
   - **One check at a time,** each with a key of its own, so that turning the phone during a check cannot make a sound phone's check look tampered with.
   - **The parser reads the extension as leniently as Google's verifier where the meaning is not in doubt,** and as strictly where it is, and says where it differs. It is tested against the chains of seven real phones in Google's test data, cut at every element, and fuzzed inside valid extensions.
+- RUSTSEC-2026-0620 (curve25519-dalek's AVX-512 backend, 2026-11-29): the copy that the engine's tests use moved to 5.1.0, which fixes it. The copy that ships, 4.1.3 under x25519-dalek 2.0.1, has no fix in its line and is not affected, on the advisory's own terms: its AVX-512 backend needs a nightly compiler and the build uses stable Rust, and X25519's x-only multiplication is unaffected. `core/deny.toml` records the exception and when it goes.
 
 ## [0.1.2] - 2026-11-08
 
