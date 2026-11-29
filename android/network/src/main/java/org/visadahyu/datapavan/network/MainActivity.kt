@@ -184,14 +184,21 @@ class MainActivity : ComponentActivity() {
     private var capture: File? = null
 
     /** A configuration's file, from the documents screen: no storage permission. */
-    private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importFile) }
+    private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        // Arriving while the lock is closed: held until it opens, or dropped under the profile (W9, part 1).
+        uri?.let { LockGate.afterUnlock(this) { importFile(it) } }
+    }
 
     /** A picture of a QR code, from the photo picker (the documents screen where there is none): no permission. */
-    private val pickPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::importPicture) }
+    private val pickPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { LockGate.afterUnlock(this) { importPicture(it) } }
+    }
 
     /** A photo of a QR code, taken by the phone's own camera for the network part, which never holds CAMERA. */
     private val takePhoto = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        photoTaken(result.resultCode == RESULT_OK)
+        // A photo left behind under the profile goes at the next start (Capture.deleteLeftovers).
+        val taken = result.resultCode == RESULT_OK
+        LockGate.afterUnlock(this) { photoTaken(taken) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -49,7 +49,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.network.NetworkProcess
@@ -111,6 +113,23 @@ object LockGate {
                     if (!open) GateScreens(gate)
                 }
             }
+        }
+    }
+
+    /**
+     * Runs [action], a result another app gave a guarded screen (a document picked, a photo taken), now while the lock
+     * is open; while it is closed, once it opens, and under ADR 0047's profile never, since the profile closed the lock
+     * and every task as the screen left for the other app (the audit's minor of W9, part 1).
+     */
+    fun afterUnlock(activity: ComponentActivity, action: () -> Unit) {
+        if (AppLock.isOpen(activity)) {
+            action()
+            return
+        }
+        if (Profile.on(activity)) return
+        activity.lifecycleScope.launch {
+            AppLock.gate.first { it == AppLock.Gate.OPEN }
+            action()
         }
     }
 

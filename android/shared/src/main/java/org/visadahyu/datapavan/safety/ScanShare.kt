@@ -26,7 +26,7 @@ object ScanShare {
     const val READ = IBinder.FIRST_CALL_TRANSACTION
 
     /** The scan's text from the audit's memory, waiting at most [waitMs]; null where none is there. Never the main thread. */
-    fun read(context: Context, waitMs: Long = 2_000): String? {
+    fun read(context: Context, waitMs: Long = 500): String? {
         check(Looper.myLooper() != Looper.getMainLooper()) { "The scan is read off the main thread" }
         val ready = CountDownLatch(1)
         var binder: IBinder? = null
