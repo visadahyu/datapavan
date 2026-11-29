@@ -21,11 +21,15 @@ import java.net.UnknownHostException;
  * cache (the run has the probe and its peer, two UIDs, look the same name up): for the kind "answer", name
  * trial mod 6 of a fixed list of names that resolve (RFC 2606, section 3); for "nxdomain", a name that does not
  * exist, built here under a fixed reserved suffix from the trial and the run's token, which is checked first. It
- * logs the answer and how long the lookup took. The probe takes no name from outside (ADR 0048, decision 3).
+ * logs the answer, whether its addresses are the lab's reference observer's own one alone (192.0.2.1, TEST-NET-1:
+ * "testnet=yes", the witness that the reference observer answered the name, directly or through the cache), and how
+ * long the lookup took. The probe takes no name from outside (ADR 0048, decision 3).
  */
 final class CarriedBySystem {
     /** The names of the kind "answer": RFC 2606's second-level names and their www. names. */
     static final String[] ANSWER_NAMES = {"example.com", "example.net", "example.org", "www.example.com", "www.example.net", "www.example.org"};
+    /** The one address the lab's reference observer answers those names with (lab/gaps-observer, ObserverPackets). */
+    static final String REFERENCE_ADDRESS = "192.0.2.1";
 
     private CarriedBySystem() {}
 
@@ -54,15 +58,18 @@ final class CarriedBySystem {
         }
         long start = SystemClock.elapsedRealtimeNanos();
         String answer;
+        boolean testNet = false;
         try {
-            InetAddress.getAllByName(name);
+            InetAddress[] addresses = InetAddress.getAllByName(name);
             answer = "address";
+            testNet = addresses.length > 0;
+            for (InetAddress a : addresses) testNet &= a.getHostAddress().equals(REFERENCE_ADDRESS);
         } catch (UnknownHostException e) {
             answer = "none";
         }
         double ms = (SystemClock.elapsedRealtimeNanos() - start) / 1e6;
         GapsProbe.out("carried-by-system", step, "trial=" + trial + " who=" + who + " name=" + name + " answer=" + answer
-                + " ms=" + String.format(Locale.ROOT, "%.3f", ms));
+                + " testnet=" + (testNet ? "yes" : "no") + " ms=" + String.format(Locale.ROOT, "%.3f", ms));
     }
 
     private static void download(Activity activity) throws InterruptedException {

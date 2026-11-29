@@ -13,21 +13,29 @@ import java.util.TreeMap;
  * from lab/run.sh's cache-<kind>.txt and the probe's lines, by the rules M1 registered before its runs
  * (docs/platform-gaps/M1-PREREGISTRATION.md, "The shared cache"):
  *
- * - each state of Advanced the run read is a label ("start B", "probe G", "peer G"), its three counters, its answers
- *   by way and its DNS flows; a window's flows are those whose protocol, app address and destination the state
- *   before did not list;
+ * - each state of the observer the run read is a label ("start B", "probe G", "peer G"); for Advanced, its three
+ *   counters (read from a counters line of the 86 counters registered), its answers by way; for the reference
+ *   observer, its tunnel's liveness ("running" and "since"); and the DNS flows; a window's flows are those whose
+ *   protocol, app address and destination the state before did not list;
  * - a trial is valid when both apps logged their answer and its milliseconds, the probe's lookup left a flow under its
- *   UID, the answers agree with each other and with the kind, no flow of either window has no owner, the counters
- *   owner_unknown, udp_ambiguous and udp_late did not change, and no answer came from the network's resolver or failed;
- *   for the kind "answer", its block's network must be new;
+ *   UID, the answers agree with each other and with the kind, no flow of either window has no owner; in Advanced's
+ *   boots, the counters owner_unknown, udp_ambiguous and udp_late did not change and no answer came from the network's
+ *   resolver or failed; in the reference observer's boots, its tunnel ran over the whole trial without starting again,
+ *   and for the kind "answer" both apps got its own address, 192.0.2.1 (the peer's positive witness); for the kind
+ *   "answer", its block's network must be new; and, in a block of answers as the observer gives them, the peer's
+ *   lookup did not leave under a UID of the system alone (an exclusion, not an event);
  * - the event: a valid trial whose peer lookup left no flow under the peer's UID, answered by the shared cache;
  * - the control: in blocks whose answers carry a time to live of 0, every valid trial's peer lookup reaches Advanced.
+ * The triggers (M1's pre-registration, "Possible new findings") are checked on the trials that pass every rule but
+ * the probe's own flow.
  */
 final class GapsCache {
     private static final String PROBE = "org.visadahyu.lab.gapsprobe";
     private static final String PEER = "org.visadahyu.lab.gapsprobe.peer";
     /** Android 10's lookups leave under this UID, whoever asked. */
     private static final String RESOLVER_10 = "1051";
+    /** The counters Advanced's dump lists (core/net's COUNTERS), whose places lab/run.sh reads. */
+    static final int COUNTERS = 86;
 
     private GapsCache() {}
 
@@ -38,6 +46,8 @@ final class GapsCache {
         final Map<String, Long> answers = new HashMap<>();
         /** The DNS flows to Advanced's DNS address, by their identity (protocol, app, destination), with their UID. */
         final Map<String, String> flows = new LinkedHashMap<>();
+        /** The reference observer's liveness, "running=... since=...", or null where the read had none. */
+        String liveness;
 
         State(String label) {
             this.label = label;
@@ -83,6 +93,11 @@ final class GapsCache {
         boolean reference = run.observer().equals("reference");
         String observer = reference ? "the reference observer" : "Advanced";
         boolean counts = api < 30;
+        // Private DNS off is a gate of the part (M1's pre-registration): every lookup then goes to the observer's address.
+        for (GapsRows.GapsRun boot : boots) {
+            String mode = boot.observed.stream().filter(l -> l.startsWith("cache private_dns_mode ")).map(l -> l.substring(23).trim()).findFirst().orElse("-");
+            if (!mode.equals("off")) throw new IllegalStateException(boot.dir + ": the cache part ran with Private DNS " + mode + ", not off");
+        }
         boolean enough = normal.valid >= 100 && zero.valid >= 100 && zero.reached == zero.valid;
         String result = counts ? "measured" : enough ? "measured" : "in part";
         String what = kind.equals("answer") ? "names that resolve (example.com, .net, .org and their www. names)" : "names that do not exist, under .cache.gaps.example";
@@ -140,7 +155,9 @@ final class GapsCache {
                 states.add(state);
             }
             String rest = line.substring(label.length() + 1);
-            if (rest.startsWith("counters ")) {
+            if (rest.startsWith("observer ")) {
+                state.liveness = rest.substring(9).trim();
+            } else if (rest.startsWith("counters ")) {
                 for (Map.Entry<String, String> e : GapsRows.keys(rest.substring(9)).entrySet()) state.counters.put(e.getKey(), number(e.getValue()));
             } else if (rest.startsWith("dns-answers ")) {
                 String[] w = rest.substring(12).split(" ");
@@ -180,8 +197,13 @@ final class GapsCache {
             String why = null;
             if (probeSaid == null || peerSaid == null || !probeSaid.containsKey("ms") || !peerSaid.containsKey("ms")) why = "no answer logged";
             else if (!expected.equals(probeSaid.get("answer")) || !expected.equals(peerSaid.get("answer"))) why = "an answer not of its kind";
-            else if (first.containsValue("-") || second.containsValue("-")) why = "a flow without owner";
-            else if (engine && (changed(before, peerState, "owner_unknown") || changed(before, peerState, "udp_ambiguous") || changed(before, peerState, "udp_late"))) {
+            else if (!engine && !alive(before, probeState, peerState)) why = "the reference observer's tunnel was not up, or started again, over the trial";
+            else if (!engine && kind.equals("answer") && !(probeSaid.get("testnet") + peerSaid.get("testnet")).equals("yesyes")) {
+                why = "an answer that was not the reference observer's own (192.0.2.1)";
+            } else if (first.containsValue("-") || second.containsValue("-")) why = "a flow without owner";
+            else if (engine && (length(before) != COUNTERS || length(probeState) != COUNTERS || length(peerState) != COUNTERS)) {
+                why = "a counters line not of the " + COUNTERS + " counters registered";
+            } else if (engine && (changed(before, peerState, "owner_unknown") || changed(before, peerState, "udp_ambiguous") || changed(before, peerState, "udp_late"))) {
                 why = "the engine's owner counters moved";
             } else if (engine && (answered(before, peerState, "network") || answered(before, peerState, "failed"))) why = "an answer of the network's resolver, or none";
             else if (kind.equals("answer") && !block.newNetwork) why = "its block's network was not new";
@@ -205,6 +227,10 @@ final class GapsCache {
                 }
                 why = "the probe's lookup left no flow under its UID";
             }
+            boolean peerUnderSystem = clean && !peerReached && api >= 30 && second.values().stream().anyMatch(GapsCache::system);
+            // In a block of answers as the observer gives them, a peer lookup that left under a UID of the system alone
+            // is not the cache's answer: it is excluded, never an event and never a trigger (M1's pre-registration).
+            if (why == null && peerUnderSystem && !block.zero) why = "the peer's lookup left no flow under its UID, but one under a UID of the system";
             if (why != null) {
                 cell.excluded.merge(why, 1, Integer::sum);
                 continue;
@@ -213,7 +239,7 @@ final class GapsCache {
             if (peerReached) cell.reached++;
             else cell.events++;
             if (block.zero && !peerReached) {
-                if (api >= 30 && second.values().stream().anyMatch(GapsCache::system)) {
+                if (peerUnderSystem) {
                     run.triggers.add("resolver-cache-" + kind + ": trial " + trial + "'s peer lookup left under a UID of the system, not the peer's");
                 } else {
                     run.triggers.add("resolver-cache-" + kind + ": trial " + trial + ", an answer of time to live 0 served from the cache");
@@ -230,6 +256,24 @@ final class GapsCache {
         List<String> out = new ArrayList<>();
         all.forEach((k, v) -> out.add(v + " (" + k + ")"));
         return String.join(", ", out);
+    }
+
+    /** Whether the reference observer's tunnel ran, the same one, in every read given. */
+    private static boolean alive(State... states) {
+        String since = null;
+        for (State s : states) {
+            if (s.liveness == null) return false;
+            Map<String, String> k = GapsRows.keys(s.liveness);
+            if (!"true".equals(k.get("running")) || !k.getOrDefault("since", "").matches("[1-9][0-9]*")) return false;
+            if (since != null && !since.equals(k.get("since"))) return false;
+            since = k.get("since");
+        }
+        return true;
+    }
+
+    /** How many counters the read's counters line listed, or -1. */
+    private static long length(State s) {
+        return s.counters.getOrDefault("length", -1L);
     }
 
     private static long number(String text) {

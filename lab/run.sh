@@ -15,7 +15,7 @@
 #              observer for a timing behaviour and 2 of each for a one-trial one; at least 2 of each observer
 #   --observer advanced, reference or both: the VPN that observes each boot. "both" (the default where the reference
 #              observer serves the behaviour: short-lived, loopback, the resolver's and the cache's parts) alternates
-#              them by boot, Advanced first; Android allows one VPN at a time
+#              them by boot in the order A, R, R, A, A, R, R, A, ...; Android allows one VPN at a time
 #   --parts    carried-by-system only: some of its parts, comma-separated: download, tab, push, resolver, cache
 #              (default all but cache; push is not run, and its row says why)
 #   --cores    the host's threads the emulator is pinned to with taskset (default 16-23)
@@ -31,6 +31,12 @@
 # also when a step fails. Each boot is this script again, as a child that the run starts (GAPS_BOOT set). Every adb command names the
 # emulator's serial: a phone plugged into the machine is never touched.
 #
+# The run's code is fixed at its start (M1's pre-registration, "Rules for every run"): the script, its helpers and the
+# built gaps tools are copied into the run's own directory under build/gaps-runs/<run>/tools, and the run, every boot
+# and the rows run from that copy, whatever happens to the working tree meanwhile; run.txt records the commit
+# (probe_commit, "-dirty" when lab/ had changes not committed) and the copy's digest (tools_sha256), which every boot
+# records too.
+#
 # The machine's rule (ADR 0048, decision 7): no set number of emulators at once (lifted by the maintainer on
 # 2026-11-24), together on all of the machine's threads but four, with at least 14 GB of memory left free; a timing
 # behaviour runs alone. The script refuses to start otherwise. A timing behaviour also waits for a quiet computer
@@ -44,7 +50,13 @@
 # attempt, a refusal included, is a line of docs/platform-gaps/ledger.csv.
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# The repository; a run's copy of this script (below) is told it, since the copy lives under build/.
+ROOT=${GAPS_ROOT:-"$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"}
+# The run's copy of its tools, once it is made; the helpers come from it, or from lab/ before it exists.
+TOOLS=${GAPS_TOOLS:-}
+# shellcheck source=lab/gaps-lib.sh
+. "${TOOLS:-$ROOT/lab}/gaps-lib.sh"
+ARGS=("$@")
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
 ADB="$SDK/platform-tools/adb"
 EMULATOR="$SDK/emulator/emulator"
@@ -95,6 +107,9 @@ case $BEHAVIOUR:$PARTS in
     short-lived:* | carried-by-system:*resolver* | carried-by-system:*cache*) TIMING=yes ;;
     *) TIMING=no ;;
 esac
+# A timing behaviour runs alone, and so does indicators: a toast missed under load would read as a result.
+MUST_ALONE=$TIMING
+[ "$BEHAVIOUR" != indicators ] || MUST_ALONE=yes
 TRIALS=${TRIALS:-$([ "$TIMING" = yes ] && echo 20 || echo 1)}
 case $TRIALS in '' | *[!0-9]*) usage ;; esac
 # The behaviours the reference observer serves without changing what they measure (M1's pre-registration, "The
@@ -116,19 +131,13 @@ case $OBSERVED:$OBSERVER_PLAN in
         [ "$REFERENCE_SERVES" = yes ] || { echo "the reference observer does not serve $BEHAVIOUR$([ "$BEHAVIOUR" != carried-by-system ] || echo " --parts $PARTS"): it forwards nothing (M1's pre-registration)" >&2; exit 2; } ;;
     *) usage ;;
 esac
-# The boots: by default 5 of each observer for a timing behaviour and 2 for a one-trial one, alternating by boot,
-# Advanced first.
+# The boots: by default 5 of each observer for a timing behaviour and 2 for a one-trial one, alternating by boot in
+# the order A, R, R, A, ...
 per=$([ "$TIMING" = yes ] && echo 5 || echo 2)
 BOOTS=${BOOTS:-$([ "$OBSERVER_PLAN" = both ] && echo $((2 * per)) || echo "$per")}
 case $BOOTS in '' | *[!0-9]* | 0) usage ;; esac
-OBSERVERS=""
-for i in $(seq 1 "$BOOTS"); do
-    case $OBSERVER_PLAN in
-        both) who=$([ $((i % 2)) -eq 1 ] && echo advanced || echo reference) ;;
-        *) who=$OBSERVER_PLAN ;;
-    esac
-    OBSERVERS="${OBSERVERS:+$OBSERVERS,}$who"
-done
+# The order A, R, R, A, ... (lab/gaps-lib.sh), Advanced first.
+OBSERVERS=$(observer_plan "$OBSERVER_PLAN" "$BOOTS")
 # The fewest boots of any observer in the plan.
 fewest=$(tr ',' '\n' <<<"$OBSERVERS" | sort | uniq -c | awk 'NR == 1 || $1 < m {m = $1} END {print m}')
 if [ -z "${GAPS_BOOT:-}" ]; then
@@ -157,7 +166,7 @@ case $API in
     37) IMAGE="system-images;android-37.0;google_apis_playstore_ps16k;x86_64"; ANDROID=17 ;;
     *) usage ;;
 esac
-DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+DATE=${GAPS_DATE:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 NAME="$(date -u +%Y%m%dT%H%M%SZ)-$BEHAVIOUR-api$API"
 [ "$BEHAVIOUR" != carried-by-system ] || NAME="$NAME-${PARTS//,/-}"
 # Every run writes under build/, never into the published runs: lab/promote.sh copies a run there after its checks.
@@ -167,9 +176,11 @@ case $(realpath -m "$OUT")/ in
     *) echo "--out must be under $ROOT/build: a run reaches docs/platform-gaps/runs only through lab/promote.sh" >&2; exit 2 ;;
 esac
 # A boot of a run of several is this script again, a child: GAPS_BOOT ("<i>/<n>"), GAPS_OBSERVER, GAPS_ATTEMPT (the
-# run's name), GAPS_APKS (the lab's apps, built once for all the boots), GAPS_KEEP and GAPS_STATUS (where it says how it
-# ended, for the run's ledger line) come from the run.
+# run's name), GAPS_APKS (the lab's apps, built once for all the boots), GAPS_TOOLS and GAPS_ROOT (the run's copy of its
+# tools, and the repository), GAPS_KEEP and GAPS_STATUS (where it says how it ended: done, failed, refused, quiet-no
+# or held, and why, for the run's ledger line and its stop rule) come from the run.
 CHILD=${GAPS_BOOT:+yes}
+[ -z "$CHILD" ] || [ -n "$TOOLS" ] || { echo "a boot runs from its run's copy of the tools (GAPS_TOOLS)" >&2; exit 2; }
 ATTEMPT=${GAPS_ATTEMPT:-$(basename "$OUT")}
 OBSERVER=${GAPS_OBSERVER:-advanced}
 case $OBSERVER in advanced | reference | none) ;; *) usage ;; esac
@@ -224,18 +235,21 @@ refuse() {
 CLEANUP=""
 on_exit() {
     local status=$?
+    # A boot that ends part-way leaves what it wrote readable for the run's trigger check (M1's pre-registration, "The
+    # stop rule"): the probe's lines, the apps' UIDs and the window of flows it was reading, before the cleanup.
+    [ "$status" -eq 0 ] || [ -z "$CHILD" ] || [ -z "$CLEANUP" ] || partial_output
     [ -z "$CLEANUP" ] || cleanup
     if [ -n "$CHILD" ]; then
-        # A boot: the run writes the ledger's line, from what the boot says here.
+        # A boot: the run writes the ledger's line, and holds the run, from what the boot says here.
         printf '%s\n%s\n' "${LEDGER_EVENT:-$([ "$status" -eq 0 ] && echo done || echo failed)}" \
             "${LEDGER_DETAIL:-exit $status at $STAGE}" >"$GAPS_STATUS"
         return
     fi
     case $status:$LEDGER_EVENT in
         *:refused | *:quiet-no) ledger "$LEDGER_EVENT" "$LEDGER_DETAIL" ;;
+        *:held | 3:*) ledger held "decision 4: ${LEDGER_DETAIL:-see the run in build/gaps-hold}" "$ROOT/build/gaps-hold/ledger.csv" ;;
         0:*) ledger done "${LEDGER_DETAIL:-rows in build}" ;;
-        3:*) ledger held "decision 4: see the run in build/gaps-hold" "$ROOT/build/gaps-hold/ledger.csv" ;;
-        *) ledger failed "exit $status at $STAGE" ;;
+        *) ledger failed "exit $status at $STAGE${LEDGER_DETAIL:+; $LEDGER_DETAIL}" ;;
     esac
 }
 trap on_exit EXIT
@@ -261,28 +275,55 @@ esac
 # own traffic to Google's services too, and the log this machine's paths. The capture's SHA-256 is recorded.
 KEEP=${GAPS_KEEP:-$ROOT/build/gaps-runs/$ATTEMPT}
 
-# The run: its boots, one after the other, each a child of this script on a fresh emulator, then the rows of them all
-# (GapsRows). The lab's apps are built once, so that every boot installs the same APKs.
-if [ -z "$CHILD" ]; then
+# The digest of a copy of the tools ($1): the SHA-256 of its files' sums, in byte order of their paths.
+tools_digest() {
+    (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1
+}
+# The commit the run's tools came from, "-dirty" when lab/, the UI helpers or the pre-registration had changes not
+# committed.
+probe_commit() {
+    local commit
+    commit=$(git -C "$ROOT" rev-parse --short=12 HEAD)
+    [ -z "$(git -C "$ROOT" status --porcelain -- lab scripts/adb-ui.sh docs/platform-gaps/M1-PREREGISTRATION.md)" ] || commit="$commit-dirty"
+    echo "$commit"
+}
+
+# The run's first step: the lab's apps and the gaps tools built once, under the build lock, and copied with this script
+# and its helpers into the run's own tools; then the run starts again from that copy, which every boot runs too.
+if [ -z "$CHILD" ] && [ -z "$TOOLS" ]; then
     [ ! -e "$OUT" ] || refuse "$OUT exists already: a run writes into a directory of its own"
-    mkdir -p "$OUT" "$KEEP/apks"
-    OUT=$(cd "$OUT" && pwd)
     STAGE=build
+    mkdir -p "$KEEP/apks" "$KEEP/tools"
     (
         flock 9
         cp "$("$ROOT/lab/gaps-probe/build.sh" | tail -1)" "$KEEP/apks/gaps-probe.apk"
         cp "$("$ROOT/lab/gaps-probe/build.sh" --peer | tail -1)" "$KEEP/apks/gaps-probe-peer.apk"
         cp "$("$ROOT/lab/gaps-fixture/build.sh" | tail -1)" "$KEEP/apks/gaps-fixture.apk"
         cp "$("$ROOT/lab/gaps-observer/build.sh" | tail -1)" "$KEEP/apks/gaps-observer.apk"
+        "$ROOT/lab/gaps-tools/build.sh" >/dev/null
+        rm -rf "$KEEP/tools/classes"
+        cp -a "$ROOT/build/gaps-tools/classes" "$KEEP/tools/classes"
     ) 9>"$ROOT/build/gaps-build.lock"
+    cp "$ROOT/lab/run.sh" "$ROOT/lab/gaps-lib.sh" "$ROOT/lab/redact-flows.awk" "$ROOT/lab/server.py" "$ROOT/lab/capture-summary.py" \
+        "$ROOT/scripts/adb-ui.sh" "$KEEP/tools/"
+    trap - EXIT
+    GAPS_ROOT=$ROOT GAPS_TOOLS="$KEEP/tools" GAPS_DATE=$DATE exec "$KEEP/tools/run.sh" "${ARGS[@]}" --out "$OUT"
+fi
+
+# The run: its boots, one after the other, each a child of this script's copy on a fresh emulator, then the rows of
+# them all (GapsRows). The lab's apps were built once, so that every boot installs the same APKs.
+if [ -z "$CHILD" ]; then
+    [ ! -e "$OUT" ] || refuse "$OUT exists already: a run writes into a directory of its own"
+    mkdir -p "$OUT"
+    OUT=$(cd "$OUT" && pwd)
+    TOOLS_SHA=$(tools_digest "$TOOLS")
     {
         echo "behaviour $BEHAVIOUR"
         echo "android $ANDROID"
         echo "api $API"
         echo "date $DATE"
-        commit=$(git -C "$ROOT" rev-parse --short=12 HEAD)
-        [ -z "$(git -C "$ROOT" status --porcelain -- lab)" ] || commit="$commit-dirty"
-        echo "probe_commit $commit"
+        echo "probe_commit $(probe_commit)"
+        echo "tools_sha256 $TOOLS_SHA"
         echo "purpose $PURPOSE"
         echo "trials $([ "$TIMING" = yes ] && echo "$TRIALS" || echo 1)"
         echo "boots $BOOTS"
@@ -296,50 +337,76 @@ if [ -z "$CHILD" ]; then
         ! grep -q reference <<<"$OBSERVERS" || echo "observer_apk_sha256 $(sha256sum "$KEEP/apks/gaps-observer.apk" | cut -d' ' -f1)"
         echo "run runs/$(basename "$OUT")"
     } >"$OUT/run.txt"
+    # The stop rule (ADR 0048, decision 4, route 2; M1's pre-registration): the whole run, with no row, into
+    # build/gaps-hold/, and its ledger line there, never in the public ledger.
+    hold() {
+        rm -f "$OUT/rows.csv"
+        mkdir -p "$ROOT/build/gaps-hold"
+        mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
+        LEDGER_EVENT=held
+        LEDGER_DETAIL="$1; the run is in build/gaps-hold/$ATTEMPT"
+        echo "== stopped: a pre-registered trigger held ($1); the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
+        exit 3
+    }
     i=0
     for who in ${OBSERVERS//,/ }; do
         i=$((i + 1))
-        STAGE="boot $i of $BOOTS ($who)"
-        echo "== boot $i of $BOOTS, observed by $([ "$who" = advanced ] && echo Advanced || echo "the reference observer")"
-        status=0
-        args=("$BEHAVIOUR" "$API" --trials "$TRIALS" --parts "$PARTS" --cores "$CORES" --purpose "$PURPOSE" --out "$OUT/boot-$i")
-        GAPS_BOOT="$i/$BOOTS" GAPS_OBSERVER=$who GAPS_ATTEMPT=$ATTEMPT GAPS_APKS="$KEEP/apks" GAPS_KEEP="$KEEP/boot-$i" \
-            GAPS_STATUS="$OUT/boot-$i.status" "${BASH_SOURCE[0]}" "${args[@]}" || status=$?
-        if [ "$status" -eq 3 ]; then
-            # A pre-registered trigger in a boot: the stop rule holds the whole run (ADR 0048, decision 4, route 2).
-            mkdir -p "$ROOT/build/gaps-hold"
-            mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
-            echo "== stopped: a pre-registered trigger held in boot $i; the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
-            exit 3
-        fi
-        if [ "$status" -ne 0 ]; then
+        try=0
+        while :; do
+            try=$((try + 1))
+            STAGE="boot $i of $BOOTS ($who)"
+            echo "== boot $i of $BOOTS, observed by $([ "$who" = advanced ] && echo Advanced || echo "the reference observer")$([ "$try" -eq 1 ] || echo ", made again ($try)")"
+            status=0
+            rm -f "$OUT/boot-$i.status"
+            args=("$BEHAVIOUR" "$API" --trials "$TRIALS" --parts "$PARTS" --cores "$CORES" --purpose "$PURPOSE" --out "$OUT/boot-$i")
+            GAPS_BOOT="$i/$BOOTS" GAPS_OBSERVER=$who GAPS_ATTEMPT=$ATTEMPT GAPS_APKS="$KEEP/apks" GAPS_KEEP="$KEEP/boot-$i" \
+                GAPS_ROOT=$ROOT GAPS_TOOLS=$TOOLS GAPS_STATUS="$OUT/boot-$i.status" "$TOOLS/run.sh" "${args[@]}" || status=$?
             event=$(sed -n 1p "$OUT/boot-$i.status" 2>/dev/null || true)
             detail=$(sed -n 2p "$OUT/boot-$i.status" 2>/dev/null || true)
+            rm -f "$OUT/boot-$i.status"
+            if [ "$status" -eq 0 ] && [ "$event" != held ]; then break; fi
+            [ "$status" -ne 0 ] || status=3
+            # A trigger in the boot's rows: the boot says so in its status, and with exit 3.
+            [ "$event" != held ] && [ "$status" -ne 3 ] || hold "boot $i of $BOOTS ($who): ${detail:-its rows}"
+            # A boot that ended part-way: the triggers of what it wrote, before any line of the public ledger.
+            if [ -d "$OUT/boot-$i" ]; then
+                check=0
+                java -cp "$TOOLS/classes" org.visadahyu.lab.gapstools.GapsRows triggers "$OUT/boot-$i" >/dev/null 2>"$KEEP/boot-$i.triggers" || check=$?
+                [ "$check" -ne 3 ] || hold "boot $i of $BOOTS ($who), which ended part-way: $(tail -1 "$KEEP/boot-$i.triggers")"
+                [ "$check" -eq 0 ] || detail="$detail; what it wrote could not all be read for triggers"
+            fi
+            # A boot that was not quiet is made again, at most twice (M1's pre-registration, "The quiet gate"): the
+            # boot that was not quiet stays under build/gaps-runs, out of the run, and has its ledger line.
+            if [ "$event" = quiet-no ] && [ "$try" -lt 3 ]; then
+                ledger quiet-no "boot $i of $BOOTS ($who): $detail; made again"
+                mkdir -p "$KEEP/not-quiet"
+                mv "$OUT/boot-$i" "$KEEP/not-quiet/boot-$i-try-$try"
+                [ ! -d "$KEEP/boot-$i" ] || mv "$KEEP/boot-$i" "$KEEP/not-quiet/boot-$i-try-$try-kept"
+                continue
+            fi
             case $event in
                 refused | quiet-no) LEDGER_EVENT=$event; LEDGER_DETAIL="boot $i of $BOOTS ($who): $detail" ;;
                 *) STAGE="boot $i of $BOOTS ($who): ${detail:-exit $status}" ;;
             esac
             exit "$status"
-        fi
-        rm -f "$OUT/boot-$i.status"
+        done
     done
     STAGE=rows
     rows_status=0
-    (
-        flock 9
-        "$ROOT/lab/gaps-tools/build.sh" >/dev/null
-        java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv"
-    ) 9>"$ROOT/build/gaps-build.lock" || rows_status=$?
-    if [ "$rows_status" -eq 3 ]; then
+    java -cp "$TOOLS/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv" 2>"$KEEP/rows.err" || rows_status=$?
+    cat "$KEEP/rows.err" >&2
+    [ "$rows_status" -ne 3 ] || hold "the run's rows: $(tail -1 "$KEEP/rows.err")"
+    if [ "$rows_status" -ne 0 ]; then
+        # The rows refused (a gate, the boots' bookkeeping): the triggers of what the boots wrote all the same.
+        check=0
+        java -cp "$TOOLS/classes" org.visadahyu.lab.gapstools.GapsRows triggers "$OUT" >/dev/null 2>"$KEEP/run.triggers" || check=$?
+        [ "$check" -ne 3 ] || hold "the run's boots: $(tail -1 "$KEEP/run.triggers")"
         rm -f "$OUT/rows.csv"
-        mkdir -p "$ROOT/build/gaps-hold"
-        mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
-        echo "== stopped: a pre-registered trigger held; the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
-        exit 3
+        LEDGER_DETAIL="the rows refused: $(tail -1 "$KEEP/rows.err")"
+        exit "$rows_status"
     fi
-    [ "$rows_status" -eq 0 ] || exit "$rows_status"
     cat "$OUT/rows.csv"
-    echo "== done: $OUT, $BOOTS boots (the captures and the emulators' logs: $KEEP); every emulator is stopped and its AVD deleted"
+    echo "== done: $OUT, $BOOTS boots (the captures, the emulators' logs and the run's tools: $KEEP); every emulator is stopped and its AVD deleted"
     echo "   promote it after reading its rows: lab/promote.sh $OUT"
     exit 0
 fi
@@ -367,7 +434,7 @@ free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
 allowed=$(($(getconf _NPROCESSORS_ONLN) - 4))
 [ $((used + threads)) -le "$allowed" ] || refuse "the emulators would use $((used + threads)) of the machine's threads; at most $allowed, all but four"
 [ $((free_mb - RAM_MB)) -ge 14336 ] || refuse "only $free_mb MB of memory available; 14 GB must stay free beside the emulator's $RAM_MB MB"
-[ "$TIMING" = no ] || [ "$running" -eq 0 ] || refuse "a timing behaviour runs alone, and $running emulator(s) run"
+[ "$MUST_ALONE" = no ] || [ "$running" -eq 0 ] || refuse "$([ "$TIMING" = yes ] && echo "a timing behaviour" || echo "$BEHAVIOUR") runs alone, and $running emulator(s) run"
 case $BEHAVIOUR in
     carried-by-system | short-lived | webview)
         ! grep -qE "[:.](8792|8793)\s" <<<"$(ss -ltn)" && ! grep -qE "[:.]8796\s" <<<"$(ss -lun)" ||
@@ -376,12 +443,13 @@ esac
 
 # The quiet gate of a timing run (M1's pre-registration): the one-minute load at most 2.0 before boot, and the
 # processes other than the run's own at most 100 % of one thread, in two samples in a row. The run's own: the
-# emulator and its children, this script and all it started (adb's calls, the lab's server, logcat), and the adb
-# server. A sample is the CPU those others used over one second, read from /proc.
+# emulator and its children, this script and all it started (adb's calls, the lab's server, logcat). The adb server is
+# not: it serves every device on the machine, another lane's phone too, so its use counts as the others'. A sample is
+# the CPU those others used over one second, read from /proc.
 QUIET=yes
 EMU_PID=""
 quiet_sample() {
-    python3 -I - "$$" "${EMU_PID:-0}" $(pgrep -f '^[^ ]*adb .*fork-server' || true) <<'PY'
+    python3 -I - "$$" "${EMU_PID:-0}" <<'PY'
 import os, sys, time
 roots = {int(a) for a in sys.argv[1:] if a.isdigit() and int(a) > 0}
 def read():
@@ -414,12 +482,7 @@ other = sum(after[p][1] - before[p][1] for p in after if p in before and not our
 print(f"load={open('/proc/loadavg').read().split()[0]} other={round(other * 100 / ticks)}%")
 PY
 }
-# True when the sample $1 is within the thresholds; the load counts only when $2 is "load".
-quiet_within() {
-    awk -v sample="$1" -v with="$2" 'BEGIN {
-        split(sample, f, /[ =%]+/); load = f[2] + 0; other = f[4] + 0
-        exit !((with != "load" || load <= 2.0) && other <= 100) }'
-}
+# quiet_within, the thresholds, is lab/gaps-lib.sh's.
 QUIET_BEFORE=-
 if [ "$TIMING" = yes ]; then
     deadline=$((SECONDS + 1200))
@@ -442,14 +505,15 @@ OUT=$(cd "$OUT" && pwd)
 STAGE=boot
 
 # Whether this run's emulator is the only one: checked at the start, after boot, around each timing step and
-# at the end, and recorded for every run; a timing run that is not alone stops (ADR 0048, decision 7).
+# at the end, and recorded for every run; a timing run, or one of indicators, that is not alone stops (ADR 0048,
+# decision 7; M1's pre-registration).
 ALONE=$([ "$running" -eq 0 ] && echo yes || echo no)
 check_alone() {
     local others
     others=$(pgrep -af '^[^ ]*qemu-system' | grep -vc -- "-avd $AVD " || true)
     [ "${others:-0}" -eq 0 ] && return 0
     ALONE=no
-    [ "$TIMING" = no ] || { echo "another emulator runs ($1), and a timing run must run alone: run it again" >&2; exit 1; }
+    [ "$MUST_ALONE" = no ] || { echo "another emulator runs ($1), and this run must run alone: run it again" >&2; exit 1; }
 }
 # The quiet gate around a timing phase ($1 names it): a sample, and a second one five seconds later when the first
 # is above the threshold; two above in a row make the run "quiet no", and it stops (a smoke run only records it).
@@ -526,6 +590,26 @@ stop_emulator() {
     kill -9 "$EMU_PID" 2>/dev/null || true
     EMU_PID=""
 }
+# What a boot that ends part-way leaves for the run's trigger check: the probe's lines so far, the apps' UIDs while
+# the emulator still answers, and each window of flows it was reading, redacted as every flow is. Best effort: nothing
+# here may stop the cleanup that follows.
+partial_output() {
+    set +e
+    [ ! -f "$OUT/probe.raw" ] || ! declare -F collect >/dev/null || collect
+    if [ ! -s "$OUT/uids.txt" ] && [ -n "$IDENTIFIED" ] && [ -n "$EMU_PID" ]; then
+        timeout 20 "$ADB" -s "$SERIAL" shell cmd package list packages -U </dev/null 2>/dev/null | tr -d '\r' | sort >"$OUT/uids.tmp"
+        if [ -s "$OUT/uids.tmp" ]; then mv "$OUT/uids.tmp" "$OUT/uids.txt"; else rm -f "$OUT/uids.tmp"; fi
+    fi
+    local tmp label
+    for tmp in "$OUT"/flows-*.tmp; do
+        [ -f "$tmp" ] || continue
+        label=${tmp##*/flows-}
+        label=${label%.tmp}
+        [ -f "$OUT/flows-$label.before" ] && [ ! -f "$OUT/flows-$label.txt" ] || continue
+        new_flows "$OUT/flows-$label.before" <"$tmp" | awk -f "$TOOLS/redact-flows.awk" >"$OUT/flows-$label.txt"
+    done
+    set -e
+}
 cleanup() {
     set +e
     [ -z "$IDENTIFIED" ] || a shell settings delete global hidden_api_policy >/dev/null 2>&1
@@ -547,9 +631,8 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     echo "android $ANDROID"
     echo "api $API"
     echo "date $DATE"
-    commit=$(git -C "$ROOT" rev-parse --short=12 HEAD)
-    [ -z "$(git -C "$ROOT" status --porcelain -- lab)" ] || commit="$commit-dirty"
-    echo "probe_commit $commit"
+    echo "probe_commit $(probe_commit)"
+    echo "tools_sha256 $(tools_digest "$TOOLS")"
     echo "purpose $PURPOSE"
     echo "trials $([ "$TIMING" = yes ] && echo "$TRIALS" || echo 1)"
     echo "boot $GAPS_BOOT"
@@ -674,7 +757,7 @@ PY
 # time uses it.
 case $BEHAVIOUR in
     carried-by-system | short-lived | webview)
-        python3 -I "$ROOT/lab/server.py" "$OUT/server.log" &
+        python3 -I "$TOOLS/server.py" "$OUT/server.log" &
         SERVER_PID=$!
         for _ in $(seq 1 10); do grep -q ready "$OUT/server.log" 2>/dev/null && break; sleep 0.5; done
         grep -q ready "$OUT/server.log" || { echo "the lab's server did not start" >&2; exit 1; } ;;
@@ -711,7 +794,22 @@ probe() {
 fixture() {
     a shell am start -W -f 0x10008000 -n "$FIXTURE/org.visadahyu.lab.gapsfixture.GapsFixture" --es reads "$1" >/dev/null
     wait_line "fixture waiting confirm" 30
-    (. "$ROOT/scripts/adb-ui.sh" && tap_text Confirm) || { echo "the fixture's Confirm button was not found" >&2; return 1; }
+    tap_on "${FIXTURE//./\\.}" Confirm || { echo "the fixture's Confirm button was not found" >&2; return 1; }
+}
+# The screens the run drives by a tap: Android's Settings and PermissionController (M1's pre-registration, "G4's
+# groups"), and the fixture's own.
+SETTINGS_SCREENS='com\.android\.settings|com\.(google\.)?android\.permissioncontroller'
+# Taps the text $2, only while the app on top of the screen is one of $1 (an extended regular expression of
+# packages): a tap never reaches another app's screen, such as a dialog that came up meanwhile.
+tap_on() {
+    local dump top
+    dump=$(a shell dumpsys activity activities </dev/null | tr -d '\r') || dump=""
+    top=$(resumed_package <<<"$dump")
+    if ! grep -qxE "$1" <<<"$top"; then
+        echo "tap_on: the screen on top is ${top:-nobody}'s, not one of $1: \"$2\" was not tapped" >&2
+        return 1
+    fi
+    (. "$TOOLS/adb-ui.sh" && tap_text "$2")
 }
 lan_permission() {
     [ "$SDK_INT" -lt 37 ] || a shell pm grant "$1" android.permission.ACCESS_LOCAL_NETWORK
@@ -747,7 +845,9 @@ network_start() {
     local try
     for try in 1 2 3; do
         if [ "$OBSERVER" = reference ]; then
-            a shell am start -W -n "$NET_PKG/$NET_SCREEN" --es routes "$ROUTES" --es apps "$APPS" >/dev/null
+            # Without -W: its screen finishes before it draws, and on Android 11 "am start -W" then waits for ever
+            # (the smoke run of 2026-11-29); the loop below waits for the tunnel instead.
+            a shell am start -n "$NET_PKG/$NET_SCREEN" --es routes "$ROUTES" --es apps "$APPS" >/dev/null
         else
             a shell am start -W -n "$NET_PKG/$NET_SCREEN" --ez start true >/dev/null
         fi
@@ -763,7 +863,7 @@ network_start() {
 # flow to anything but the lab's own addresses keeps its count, port and UID only.
 flows() {
     a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *flow //p' |
-        awk -f "$ROOT/lab/redact-flows.awk" >"$OUT/flows-$1.txt"
+        awk -f "$TOOLS/redact-flows.awk" >"$OUT/flows-$1.txt"
 }
 # Starts the probe's step and reads the network part's flows every few seconds until the line $2 shows (at most $3
 # seconds): a step of many flows could push its first ones out of the 512 the network part keeps. flows-$1.txt gets the
@@ -771,7 +871,7 @@ flows() {
 flows_during() {
     local label=$1 line=$2 seconds=$3
     shift 3
-    a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *flow //p' | sort -u >"$OUT/flows-$label.before"
+    a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *flow //p' >"$OUT/flows-$label.before"
     check_alone "before $label"
     quiet_check "before-$label"
     probe "$@"
@@ -784,7 +884,8 @@ flows_during() {
     done
     sleep 3
     a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *flow //p' >>"$OUT/flows-$1.tmp"
-    sort -u "$OUT/flows-$1.tmp" | comm -23 - "$OUT/flows-$1.before" | awk -f "$ROOT/lab/redact-flows.awk" >"$OUT/flows-$1.txt"
+    # New by identity, not by whole line: a flow whose outcome or count moved over the window is not a new flow.
+    new_flows "$OUT/flows-$1.before" <"$OUT/flows-$1.tmp" | awk -f "$TOOLS/redact-flows.awk" >"$OUT/flows-$1.txt"
     rm -f "$OUT/flows-$1.tmp" "$OUT/flows-$1.before"
     grep -qF -- "$2" "$OUT/probe.raw" || { collect; echo "no line '$2' after $3 s" >&2; return 1; }
     check_alone "after $1"
@@ -1007,7 +1108,8 @@ for name in sys.argv[1:]:
 print("\n".join(seen))
 PY
 }
-# A dump of the screen into $1; uiautomator dump may write nothing, so it is tried up to three times.
+# A dump of the screen into $1; uiautomator dump may write nothing, so it is tried up to three times, and it fails
+# after the third: the caller records the screen as unknown, "(no dump)", which GapsRows never reads as a page.
 dump_to() {
     local _
     for _ in 1 2 3; do
@@ -1016,6 +1118,7 @@ dump_to() {
         grep -q '<hierarchy' "$1" && return 0
         sleep 1
     done
+    return 1
 }
 # The privacy dashboard from its start, in a task of its own, so that no page of an earlier read is on top.
 dashboard_open() {
@@ -1025,18 +1128,20 @@ dashboard_open() {
 # The dashboard's lists as "title: summary" pairs: its main page (location, camera, microphone) and "See other
 # permissions", scrolled. $1 names the screenshot of the main page, if one is wanted.
 dashboard_list() {
-    local i
+    local i failed=no
     dashboard_open
-    dump_to "$OUT/dashboard-1.xml"
+    dump_to "$OUT/dashboard-1.xml" || failed=yes
     [ -z "${1:-}" ] || a exec-out screencap -p >"$OUT/screens/$1.png"
-    if (. "$ROOT/scripts/adb-ui.sh" && tap_text "See other permissions") >/dev/null; then
+    if tap_on "$SETTINGS_SCREENS" "See other permissions" >/dev/null; then
         sleep 2
         for i in 2 3 4 5 6; do
-            dump_to "$OUT/dashboard-$i.xml"
-            (. "$ROOT/scripts/adb-ui.sh" && swipe_up) >/dev/null
+            dump_to "$OUT/dashboard-$i.xml" || failed=yes
+            (. "$TOOLS/adb-ui.sh" && swipe_up) >/dev/null
         done
     fi
     screen_pairs "$OUT"/dashboard-*.xml
+    # A list whose dump failed is read as far as it went, and says so.
+    [ "$failed" = no ] || echo "(no dump)"
     rm -f "$OUT"/dashboard-*.xml
 }
 # Each group's page, opened from the dashboard by a tap as a user would, read as its labels and times into
@@ -1049,20 +1154,26 @@ dashboard_groups() {
     for group in "${groups[@]}"; do
         [ -n "$group" ] || continue
         dashboard_open
-        if [ "$group" != Microphone ] && ! (. "$ROOT/scripts/adb-ui.sh" && tap_text "See other permissions") >/dev/null 2>&1; then
-            echo "group-$label $group | (no page: See other permissions not found)" >>"$OUT/observed.txt"
+        if [ "$group" != Microphone ] && ! tap_on "$SETTINGS_SCREENS" "See other permissions" >/dev/null 2>&1; then
+            echo "group-$label $group | (no page: See other permissions not found, or not on Android's screens)" >>"$OUT/observed.txt"
             continue
         fi
         sleep 2
-        if ! (. "$ROOT/scripts/adb-ui.sh" && tap_text "$group") >/dev/null 2>&1; then
-            echo "group-$label $group | (no page: the group was not found)" >>"$OUT/observed.txt"
+        if ! tap_on "$SETTINGS_SCREENS" "$group" >/dev/null 2>&1; then
+            echo "group-$label $group | (no page: the group was not found, or not on Android's screens)" >>"$OUT/observed.txt"
             continue
         fi
         sleep 3
-        dump_to "$OUT/group-1.xml"
-        (. "$ROOT/scripts/adb-ui.sh" && swipe_up) >/dev/null
-        dump_to "$OUT/group-2.xml"
-        screen_texts "$OUT"/group-*.xml | sed "s/^/group-$label $group | /" >>"$OUT/observed.txt"
+        local dumped=yes
+        dump_to "$OUT/group-1.xml" || dumped=no
+        (. "$TOOLS/adb-ui.sh" && swipe_up) >/dev/null
+        dump_to "$OUT/group-2.xml" || dumped=no
+        if [ "$dumped" = yes ]; then
+            screen_texts "$OUT"/group-*.xml | sed "s/^/group-$label $group | /" >>"$OUT/observed.txt"
+        else
+            # A page only half read could miss the fixture's name: the whole page is unknown.
+            echo "group-$label $group | (no dump)" >>"$OUT/observed.txt"
+        fi
         rm -f "$OUT"/group-*.xml
     done
     a shell input keyevent KEYCODE_HOME
@@ -1245,7 +1356,12 @@ carried_cache() {
     lan_permission "$PEER"
     a shell settings put global private_dns_mode off
     sleep 5
-    echo "cache private_dns_mode $(a shell settings get global private_dns_mode </dev/null | tr -d '\r')" >>"$OUT/observed.txt"
+    # A gate of the part (M1's pre-registration): Private DNS off, read back, so that every lookup goes to the observer's
+    # DNS address; otherwise the boot fails here, before any trial.
+    local mode
+    mode=$(a shell settings get global private_dns_mode </dev/null | tr -d '\r')
+    echo "cache private_dns_mode $mode" >>"$OUT/observed.txt"
+    [ "$mode" = off ] || { echo "Private DNS reads '$mode', not off: the cache part does not run" >&2; return 1; }
     # The nxdomain names' token, the run's own: letters and digits, under the fixed suffix .cache.gaps.example.
     local token kind block ttl j g netid previous_netid uncached blocks=$((CACHE_TRIALS / 6))
     token=$(python3 -I -c 'import secrets, string; print("".join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(8)))')
@@ -1266,8 +1382,8 @@ carried_cache() {
                 sleep 2
             fi
             check_alone "cache $kind block $block"
-            netid=$(a shell dumpsys connectivity </dev/null | tr -d '\r' |
-                sed -n 's/^.*NetworkAgentInfo *{ *network *{ *\([0-9]*\) *}.*ni *{ *\(VPN \|\[type: VPN\).*$/\1/p' | head -1)
+            # The VPN's network, as Android 12 and later and as Android 10 and 11 print it (lab/gaps-lib.sh).
+            netid=$(a shell dumpsys connectivity </dev/null | tr -d '\r' | vpn_netid)
             uncached=$(a shell dumpsys activity service "$NETWORK_SERVICE" dns-uncached "$([ "$ttl" = zero ] && echo on || echo off)" </dev/null |
                 tr -d '\r' | sed -n 's/^ *dns-uncached \(on\|off\)$/\1/p' | head -1)
             quiet_check "cache-$kind-$block"
@@ -1296,18 +1412,27 @@ cache_lookup() {
 }
 
 # The observer's state, each line after the label $1: a line "read"; for Advanced, three of its counters
-# (owner_unknown, udp_ambiguous, udp_late, at their places in the counters line), its answers by way and its
-# resolver's way (its kind only); and the observer's DNS flows, redacted as every flow is.
+# (owner_unknown, udp_ambiguous, udp_late, at their places 4, 29 and 30 of the 86 that core/net's engine lists, read
+# only from a counters line of that length, and its length always), its answers by way and its resolver's way (its kind
+# only); for the reference observer, its tunnel's liveness ("running" and the "since" of its start); and the observer's
+# DNS flows, redacted as every flow is.
+COUNTERS_LEN=86
 cache_state() {
     local dump
     dump=$(a shell dumpsys activity service "$NETWORK_SERVICE" </dev/null | tr -d '\r')
     # A line for every read, so that a read with no DNS flow yet (the reference observer has no counters) is a state.
     echo "$1 read"
-    awk -v label="$1" '
-        /^ *counters / { print label, "counters owner_unknown=" $6, "udp_ambiguous=" $31, "udp_late=" $32 }
+    awk -v label="$1" -v want="$COUNTERS_LEN" '
+        /^ *counters / {
+            if (NF - 1 == want) print label, "counters length=" NF - 1, "owner_unknown=" $6, "udp_ambiguous=" $31, "udp_late=" $32
+            else print label, "counters length=" NF - 1
+        }
         /^ *dns-answers / { sub(/^ */, ""); print label, $0 }
-        /^ *dns-way / { print label, "dns-way", $2 }' <<<"$dump"
-    sed -n 's/^ *flow //p' <<<"$dump" | awk -f "$ROOT/lab/redact-flows.awk" | awk -v label="$1" '$3 ~ /:(53|853)$/ { print label, "flow", $0 }'
+        /^ *dns-way / { print label, "dns-way", $2 }
+        /^ *running (true|false)$/ { running = $2 }
+        /^ *observer .*since=/ { if (match($0, /since=[0-9]+/)) since = substr($0, RSTART + 6, RLENGTH - 6) }
+        END { if (running != "") print label, "observer running=" running, "since=" (since == "" ? "-" : since) }' <<<"$dump"
+    sed -n 's/^ *flow //p' <<<"$dump" | awk -f "$TOOLS/redact-flows.awk" | awk -v label="$1" '$3 ~ /:(53|853)$/ { print label, "flow", $0 }'
 }
 
 short_lived() {
@@ -1358,20 +1483,19 @@ SERVER_PID=""
 stop_emulator
 
 # The capture is the ground truth where traffic matters: what left the virtual phone, whoever sent it.
-python3 -I "$ROOT/lab/capture-summary.py" "$KEEP/capture.pcap" >"$OUT/capture.txt"
+python3 -I "$TOOLS/capture-summary.py" "$KEEP/capture.pcap" >"$OUT/capture.txt"
 echo "capture_sha256 $(sha256sum "$KEEP/capture.pcap" | cut -d' ' -f1)" >>"$OUT/run.txt"
 
 STAGE=rows
 rows_status=0
-(
-    flock 9
-    "$ROOT/lab/gaps-tools/build.sh" >/dev/null
-    java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv"
-) 9>"$ROOT/build/gaps-build.lock" || rows_status=$?
-# A pre-registered trigger (exit 3): the stop rule of ADR 0048, decision 4, route 2. No row; the run moves the whole
-# run and its ledger line to build/gaps-hold/, which git ignores.
+java -cp "$TOOLS/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv" 2>"$KEEP/rows.err" || rows_status=$?
+cat "$KEEP/rows.err" >&2
+# A pre-registered trigger (exit 3): the stop rule of ADR 0048, decision 4, route 2. No row; the boot says "held" in its
+# status, and the run moves the whole run and its ledger line to build/gaps-hold/, which git ignores.
 if [ "$rows_status" -eq 3 ]; then
     rm -f "$OUT/rows.csv"
+    LEDGER_EVENT=held
+    LEDGER_DETAIL=$(tail -1 "$KEEP/rows.err")
     exit 3
 fi
 [ "$rows_status" -eq 0 ] || exit "$rows_status"

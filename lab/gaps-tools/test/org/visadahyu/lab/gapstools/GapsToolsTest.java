@@ -356,20 +356,37 @@ public final class GapsToolsTest {
 
     /** A cache run of one kind, blocks of 6 trials alternating normal and zero, as lab/run.sh writes cache-KIND.txt. */
     private static Path cacheRun(String api, String kind, int blocks, Trial trial) throws Exception {
+        return cacheRun(api, kind, blocks, trial, false);
+    }
+
+    /**
+     * The same, observed by Advanced (its counters, answers and way in each state) or by the reference observer (its
+     * liveness in each state, "running" and "since" of its tunnel's start, one start per block, and its own address in
+     * the apps' answers).
+     */
+    private static Path cacheRun(String api, String kind, int blocks, Trial trial, boolean reference) throws Exception {
         StringBuilder file = new StringBuilder();
         StringBuilder log = new StringBuilder();
         List<String> flows = new ArrayList<>();
         int[] counter = {0};
         int[] port = {20000};
+        int[] since = {1000};
         java.util.function.Consumer<String> state = label -> {
-            file.append(label).append(" counters owner_unknown=").append(counter[0]).append(" udp_ambiguous=0 udp_late=0\n");
-            file.append(label).append(" dns-answers odoh 0 doh 5 dot 0 network 0 failed 0 local 0 stale 0 cached 0\n");
-            file.append(label).append(" dns-way doh\n");
+            file.append(label).append(" read\n");
+            if (reference) {
+                file.append(label).append(" observer running=true since=").append(since[0]).append('\n');
+            } else {
+                file.append(label).append(" counters length=86 owner_unknown=").append(counter[0]).append(" udp_ambiguous=0 udp_late=0\n");
+                file.append(label).append(" dns-answers odoh 0 doh 5 dot 0 network 0 failed 0 local 0 stale 0 cached 0\n");
+                file.append(label).append(" dns-way doh\n");
+            }
             for (String f : flows.subList(Math.max(0, flows.size() - 40), flows.size())) file.append(label).append(" flow ").append(f).append('\n');
         };
+        String testnet = reference && kind.equals("answer") ? " testnet=yes" : " testnet=no";
         String answer = kind.equals("answer") ? "address" : "none";
         for (int b = 0; b < blocks; b++) {
             boolean zero = b % 2 == 1;
+            since[0] = 1000 + b;
             file.append("block ").append(b).append(" ttl=").append(zero ? "zero" : "normal").append(" netid=").append(100 + b)
                     .append(" previous_netid=").append(b == 0 ? "-" : Integer.toString(99 + b)).append(" uncached=").append(zero ? "on" : "off").append('\n');
             state.accept("start " + b);
@@ -377,15 +394,16 @@ public final class GapsToolsTest {
                 int g = b * 6 + j;
                 String[] t = trial.of(g, zero);
                 if (t[0] != null) flows.add("udp 10.1.10.1:" + port[0]++ + " 10.1.10.3:53 " + t[0] + " opened - - - - - -");
-                log.append("carried-by-system cache-").append(kind).append(" trial=").append(g).append(" who=probe name=n answer=").append(answer).append(" ms=20.000\n");
+                log.append("carried-by-system cache-").append(kind).append(" trial=").append(g).append(" who=probe name=n answer=").append(answer).append(testnet).append(" ms=20.000\n");
                 state.accept("probe " + g);
                 counter[0] += Integer.parseInt(t[2]);
                 if (t[1] != null) flows.add("udp 10.1.10.1:" + port[0]++ + " 10.1.10.3:53 " + t[1] + " opened - - - - - -");
-                log.append("carried-by-system cache-").append(kind).append(" trial=").append(g).append(" who=peer name=n answer=").append(answer).append(" ms=0.400\n");
+                log.append("carried-by-system cache-").append(kind).append(" trial=").append(g).append(" who=peer name=n answer=").append(answer).append(testnet).append(" ms=0.400\n");
                 state.accept("peer " + g);
             }
         }
-        Path dir = m1("carried-by-system", api, "parts cache\nquiet yes\nalone yes\nnetwork_apk_sha256 " + "ee".repeat(32) + "\n",
+        Path dir = m1("carried-by-system", api, "parts cache\nquiet yes\nalone yes\nnetwork_apk_sha256 " + "ee".repeat(32) + "\n"
+                + (reference ? "observer reference\n" : ""),
                 Map.of("probe.log", log.toString(), "cache-" + kind + ".txt", file.toString(), "uids.txt", UIDS,
                         "observed.txt", "cache private_dns_mode off\n"));
         return dir;
@@ -450,6 +468,29 @@ public final class GapsToolsTest {
                 "under the other lab app's UID");
         trigger(cacheRun("35", "answer", 2, (g, zero) -> new String[] {g == 4 ? "1051" : "10210", zero ? "10211" : null, "0"}),
                 "left under a UID of the system");
+        // In a block of time to live 0, a peer lookup under a UID of the system, not the peer's: a trigger.
+        trigger(cacheRun("35", "answer", 2, (g, zero) -> new String[] {"10210", zero ? (g == 8 ? "1051" : "10211") : null, "0"}),
+                "trial 8's peer lookup left under a UID of the system, not the peer's");
+        // In a block of answers as the observer gives them, the same is an exclusion, neither an event nor a trigger
+        // (M1's pre-registration, "Possible new findings").
+        Map<String, String> system = column(GapsRows.rows(cacheRun("35", "answer", 2, (g, zero) -> new String[] {"10210", zero ? "10211" : g == 2 ? "1051" : null, "0"})).get(0));
+        check(system.get("measured").contains("5 valid of 6 trials, 5 answered by Android's shared cache"), system.get("measured"));
+        check(system.get("measured").contains("1 (the peer's lookup left no flow under its UID, but one under a UID of the system)"), system.get("measured"));
+        // On Android 10, UID 1051 carries every app's lookups: there it is the peer's lookup reaching the observer.
+        Map<String, String> ten = column(GapsRows.rows(cacheRun("29", "answer", 2, (g, zero) -> new String[] {"1051", zero || g == 2 ? "1051" : null, "0"})).get(0));
+        check(ten.get("measured").contains("6 valid of 6 trials, 5 answered"), ten.get("measured"));
+    }
+
+    // The counters line must be the one registered, of 86 counters, and Private DNS must read off (M1's gates).
+    static void testCacheGatesOfTheCountersAndPrivateDns() throws Exception {
+        Path dir = cacheRun("35", "answer", 2, CACHED);
+        Path cache = dir.resolve("cache-answer.txt");
+        Files.writeString(cache, Files.readString(cache).replace("probe 3 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0", "probe 3 counters length=87"));
+        Map<String, String> row = column(GapsRows.rows(dir).get(0));
+        check(row.get("measured").contains("1 (a counters line not of the 86 counters registered)"), row.get("measured"));
+        Path dns = cacheRun("35", "answer", 2, CACHED);
+        Files.writeString(dns.resolve("observed.txt"), "cache private_dns_mode opportunistic\n");
+        refused(() -> GapsRows.rows(dns), "ran with Private DNS opportunistic, not off");
     }
 
     private static final String APPOPS_INSTALLED = "appops-closed watch end own=2 fixture=0 other=0\n"
@@ -551,7 +592,7 @@ public final class GapsToolsTest {
 
     static void testIndicatorBaselinesAndGroupPages() throws Exception {
         String callLogs = "group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\n";
-        Map<String, String> row = column(GapsRows.rows(m1("indicators", "34", "", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS)))).get(0));
+        Map<String, String> row = column(GapsRows.rows(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS)))).get(0));
         equal("held", row.get("result"));
         check(row.get("measured").contains("Microphone 0 → 1 (named at 10:41, at or after the read (10:41))"), row.get("measured"));
         check(row.get("measured").contains("Contacts 3 → 4 (named at 10:41, at or after the read (10:41))"), row.get("measured"));
@@ -567,10 +608,10 @@ public final class GapsToolsTest {
     static void testIndicatorTriggers() throws Exception {
         String callLogs = "group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\n";
         // A read that cmd appops did not record.
-        trigger(m1("indicators", "34", "", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS.replace("READ_SMS: allow; time=+1m1s ago", "READ_SMS: allow")))),
+        trigger(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS.replace("READ_SMS: allow; time=+1m1s ago", "READ_SMS: allow")))),
                 "read of sms is not among the times");
         // The read credited to another app: a name new beside a time after the read, and not the fixture.
-        trigger(m1("indicators", "34", "", Map.of("probe.log", READS, "observed.txt",
+        trigger(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt",
                 dashboard("group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\ngroup-after Call logs | Messages\ngroup-after Call logs | 10:42 AM\n", OPS))),
                 "Call logs's page names, at or after the fixture's read, an app it did not name before");
     }
@@ -934,8 +975,8 @@ public final class GapsToolsTest {
         equal(GapsWilson.format(14, 40), udp.get("ci95"));
         equal(GapsWilson.formatCluster(new int[] {5, 9}, new int[] {20, 20}), udp.get("ci95_boots"));
         equal("1 advanced 5/20; 2 reference 2/20; 3 advanced 9/20; 4 reference 3/20; design effect 1.76 over 2 boots", udp.get("boots"));
-        check(udp.get("observers").startsWith("agree (held; Advanced 14/40, the reference 5/40; the closed sockets' rates are not compared"), udp.get("observers"));
-        check(udp.get("observers").endsWith("kept open, without owner: 0/40 and 0/40)"), udp.get("observers"));
+        equal("agree (the controls, kept-open sockets without owner: Advanced 0/40, the reference 0/40; each observer's own: Advanced held, 14/40, "
+                + "the reference held, 5/40; the closed sockets' results and rates are not compared, each a race with its observer's own question)", udp.get("observers"));
         check(udp.get("measured").endsWith("; 4 boots, the row from those of Advanced"), udp.get("measured"));
         equal("runs/test", udp.get("run"));
         equal("9", udp.get("image_revision"));
@@ -945,8 +986,145 @@ public final class GapsToolsTest {
         // The reference observer's control fails: its kept-open sockets lost an owner, so the observers disagree.
         Path control = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.222.0.1", 2, 1),
                 shortLivedBoot("10.1.10.1", 9, 0), shortLivedBoot("10.222.0.1", 3, 0)));
-        check(column(GapsRows.rows(control).get(0)).get("observers").startsWith("disagree (result: held and in part; Advanced 14/40, the reference 5/40"),
+        check(column(GapsRows.rows(control).get(0)).get("observers").startsWith("disagree (the controls, kept-open sockets without owner: Advanced 0/40, the reference 1/40;"),
                 column(GapsRows.rows(control).get(0)).get("observers"));
+    }
+
+    // short-lived's two observers (M1's pre-registration, "The two observers"): only the controls are compared, so the
+    // observers agree when each one's own result differs, as when the reference observer's question at the first packet
+    // always wins its race (no closed socket without owner: "in part"), and each one's result is listed.
+    static void testShortLivedObserversWithDifferentResults() throws Exception {
+        List<String> plan = List.of("advanced", "reference", "reference", "advanced");
+        Path top = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.222.0.1", 0, 0),
+                shortLivedBoot("10.222.0.1", 0, 0), shortLivedBoot("10.1.10.1", 9, 0)));
+        Map<String, String> udp = column(GapsRows.rows(top).get(0));
+        equal("held", udp.get("result"));
+        equal("agree (the controls, kept-open sockets without owner: Advanced 0/40, the reference 0/40; each observer's own: Advanced held, 14/40, "
+                + "the reference in part, 0/40; the closed sockets' results and rates are not compared, each a race with its observer's own question)", udp.get("observers"));
+        // A control without any flow is not met: no kept-open socket was seen to keep its owner.
+        check(!GapsBoots.controlMet("0/0") && GapsBoots.controlMet("0/20") && !GapsBoots.controlMet("1/20"), "the control's words");
+    }
+
+    // A boot with no valid trial adds nothing to the pooled counts, and the interval over boots is computed over the
+    // boots with trials, which the row says.
+    static void testBootWithNoValidTrial() throws Exception {
+        List<String> plan = List.of("advanced", "advanced", "advanced");
+        Map<String, String> empty = shortLivedBoot("10.1.10.1", 0, 0);
+        empty.put("probe.log", "");
+        Path top = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), empty, shortLivedBoot("10.1.10.1", 9, 0)));
+        Map<String, String> udp = column(GapsRows.rows(top).get(0));
+        equal("40", udp.get("trials"));
+        equal("14", udp.get("events"));
+        equal(GapsWilson.formatCluster(new int[] {5, 9}, new int[] {20, 20}), udp.get("ci95_boots"));
+        equal("1 advanced 5/20; 2 advanced 0/0; 3 advanced 9/20; design effect 1.76 over 2 boots with trials (the interval over boots leaves out 1 boot of no trial)",
+                udp.get("boots"));
+        // Two boots of no trial leave one: no interval over boots.
+        Path one = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), empty, empty));
+        equal("-", column(GapsRows.rows(one).get(0)).get("ci95_boots"));
+    }
+
+    // Every boot ran the run's tools: one probe_commit, and none with changes not committed but in a smoke run.
+    static void testBootsRunOneCleanCommit() throws Exception {
+        List<String> plan = List.of("advanced", "advanced");
+        Path other = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path second = other.resolve("boot-2").resolve("run.txt");
+        Files.writeString(second, Files.readString(second).replace("probe_commit 0123456789ab", "probe_commit 0123456789ff"));
+        refused(() -> GapsRows.rows(other), "boot 2's probe_commit is not the run's");
+        Path tools = boots("short-lived", "20", "tools_sha256 " + "aa".repeat(32) + "\n", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path copy = tools.resolve("boot-2").resolve("run.txt");
+        Files.writeString(copy, Files.readString(copy).replace("tools_sha256 " + "aa".repeat(32), "tools_sha256 " + "bb".repeat(32)));
+        refused(() -> GapsRows.rows(tools), "boot 2's tools_sha256 is not the run's");
+        Path dirty = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        for (Path text : List.of(dirty.resolve("run.txt"), dirty.resolve("boot-1").resolve("run.txt"), dirty.resolve("boot-2").resolve("run.txt"))) {
+            Files.writeString(text, Files.readString(text).replace("probe_commit 0123456789ab", "probe_commit 0123456789ab-dirty"));
+        }
+        refused(() -> GapsRows.rows(dirty), "changes not committed");
+        for (Path text : List.of(dirty.resolve("run.txt"), dirty.resolve("boot-1").resolve("run.txt"), dirty.resolve("boot-2").resolve("run.txt"))) {
+            Files.writeString(text, Files.readString(text).replace("purpose m1", "purpose smoke"));
+        }
+        equal(2, GapsRows.rows(dirty).size());
+    }
+
+    // Flows are compared by their identity (protocol, app address, destination), not by whole lines: a flow whose
+    // outcome changed between two reads is not a new one.
+    static void testFlowsComparedByIdentity() throws Exception {
+        String before = "tcp 10.1.10.1:40000 10.0.2.2:8792 10210 opened - - - - - -\ntcp - other:443 1000 - - - - - - -\n";
+        String after = "tcp 10.1.10.1:40000 10.0.2.2:8792 10210 closed - - - - - -\ntcp - other:443 1000 - - - - - - -\n"
+                + "tcp 10.1.10.1:40001 10.0.2.2:8793 10210 opened - - - - - -\ntcp 10.1.10.1:40001 10.0.2.2:8793 10210 closed - - - - - -\n"
+                + "udp - other:443 1000 - - - - - - -\n";
+        Path dir = m1("webview", "35", "", Map.of("flows-before.txt", before, "flows-after.txt", after, "uids.txt", UIDS));
+        List<String[]> fresh = new GapsRows.GapsRun(dir).newFlows("before", "after");
+        equal(2, fresh.size());
+        equal("tcp 10.1.10.1:40001 10.0.2.2:8793 10210 closed - - - - - -", String.join(" ", fresh.get(0)));
+        equal("udp - other:443 1000 - - - - - - -", String.join(" ", fresh.get(1)));
+        // The page's first origin was seen before the window: the row has no new flow to it.
+        check(column(GapsRows.rows(dir).get(0)).get("measured").startsWith("the page's origin: none; the second origin (image and fetch): 1 under UID 10210"),
+                column(GapsRows.rows(dir).get(0)).get("measured"));
+    }
+
+    // A failed screen dump: lab/run.sh writes "(no dump)", and the page is unknown, neither attributed to the fixture
+    // nor read for a trigger, also when it is the page before the reads that failed.
+    static void testFailedDumpIsUnknown() throws Exception {
+        String credited = "group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\ngroup-after Call logs | Messages\ngroup-after Call logs | 10:42 AM\n";
+        String observed = dashboard(credited, OPS).replace("group-before Call logs | Phone\ngroup-before Call logs | 9:00 AM\n", "group-before Call logs | (no dump)\n");
+        Map<String, String> row = column(GapsRows.rows(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", observed))).get(0));
+        check(row.get("measured").contains("Call logs 2 → 2 (unknown: a screen dump of its page failed before the reads)"), row.get("measured"));
+        String after = dashboard("group-after Call logs | (no dump)\n", OPS);
+        Map<String, String> unknown = column(GapsRows.rows(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", after))).get(0));
+        check(unknown.get("measured").contains("Call logs 2 → 2 (unknown: a screen dump of its page failed)"), unknown.get("measured"));
+        // A list whose dump failed says its counts may be unknown.
+        String list = dashboard("", OPS).replace("dashboard Call logs: Used by 2 apps\n", "dashboard (no dump)\n");
+        Map<String, String> partial = column(GapsRows.rows(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", list))).get(0));
+        check(partial.get("measured").contains("a screen dump of the dashboard's lists failed, so a count of -1 is unknown"), partial.get("measured"));
+    }
+
+    // Times across midnight UTC, and the indicators run's gate: alone, as a timing run.
+    static void testIndicatorTimesAcrossMidnightAndAlone() throws Exception {
+        check(GapsRows.atOrAfter(0, 23 * 60 + 59), "00:00 is after 23:59");
+        check(GapsRows.atOrAfter(10 * 60 + 41, 10 * 60 + 41), "the same minute");
+        check(!GapsRows.atOrAfter(23 * 60 + 59, 0), "23:59 is before 00:00 of a run that crossed midnight");
+        check(!GapsRows.atOrAfter(9 * 60, 10 * 60 + 41), "an earlier time");
+        String reads = READS.replace("2026-11-29T10:41:03Z", "2026-11-29T23:59:30Z").replace("2026-11-29T10:41:04Z", "2026-11-29T23:59:31Z")
+                .replace("2026-11-29T10:41:06Z", "2026-11-29T23:59:32Z");
+        String observed = dashboard("", OPS).replace("10:41 AM", "12:00 AM");
+        Map<String, String> row = column(GapsRows.rows(m1("indicators", "34", "alone yes\n", Map.of("probe.log", reads, "observed.txt", observed))).get(0));
+        check(row.get("measured").contains("Microphone 0 → 1 (named at 00:00, at or after the read (23:59))"), row.get("measured"));
+        refused(() -> GapsRows.rows(m1("indicators", "34", "alone no\n", Map.of("probe.log", READS, "observed.txt", dashboard("", OPS)))), "without \"alone yes\"");
+    }
+
+    // The trigger check of what a boot wrote, also part-way (GapsRows triggers): every trigger counts on what was
+    // written, but a part's "not held" only once the boot's steps all ended ("alone" in run.txt), since a step that
+    // never ran reads as not held.
+    static void testTriggersOfAPartialBoot() throws Exception {
+        String read = "proc-net once file=tcp answer=read lines=7\n";
+        for (String f : List.of("tcp6", "udp", "udp6", "unix", "route")) read += "proc-net once file=" + f + " answer=refused error=EACCES\n";
+        Path partial = m1("proc-net", "35", "", Map.of("probe.log", read));
+        GapsRows.Checked none = GapsRows.triggers(partial);
+        check(none.held.isEmpty() && none.unread.isEmpty(), none.held + " " + none.unread);
+        Path ended = m1("proc-net", "35", "alone yes\n", Map.of("probe.log", read));
+        check(String.join("; ", GapsRows.triggers(ended).held).contains("proc-net -: not held"), "an ended boot's not held");
+        // A trigger of G5's control holds on what was written, whatever the boot's end.
+        Path appops = m1("appops-closed", "35", "", Map.of("probe.log", APPOPS_INSTALLED.replace("other=0", "other=1"), "uids.txt", UIDS));
+        check(String.join("; ", GapsRows.triggers(appops).held).contains("startWatchingActive reported"), "G5's trigger part-way");
+        // The cache's owners are read by UID: without uids.txt the output is not read for triggers.
+        Path cache = cacheRun("35", "answer", 2, CACHED);
+        Files.delete(cache.resolve("uids.txt"));
+        GapsRows.Checked unread = GapsRows.triggers(cache);
+        check(unread.held.isEmpty() && unread.unread.get(0).contains("no uids.txt"), unread.unread.toString());
+        // A run of boots: each boot alone, without the gates (here a boot not quiet), and the trigger found in boot 2.
+        List<String> plan = List.of("advanced", "advanced");
+        Path top = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path second = top.resolve("boot-2").resolve("run.txt");
+        Files.writeString(second, Files.readString(second).replace("quiet yes", "quiet no"));
+        GapsRows.Checked quiet = GapsRows.triggers(top);
+        check(quiet.held.isEmpty() && quiet.unread.isEmpty(), quiet.held + " " + quiet.unread);
+        Path loop = boots("loopback", "1", "", plan, List.of(loopbackBoot("refused"), Map.of("probe.log", LOOPBACK_LOG, "flows-before.txt", "",
+                "flows-after.txt", "tcp 127.0.0.1:40000 127.0.0.1:8080 10210 opened - - - - - -\n", "capture.txt", "packets 10\npattern gaps-loopback 0\n")));
+        Path text = loop.resolve("boot-2").resolve("run.txt");
+        Files.writeString(text, Files.readString(text).replace("alone yes\n", ""));
+        check(GapsRows.triggers(loop).held.isEmpty(), "no alone line in boot 2: its not held does not count");
+        Files.writeString(text, Files.readString(text) + "alone yes\n");
+        check(String.join("; ", GapsRows.triggers(loop).held).contains("loopback -: not held"), "boot 2's not held");
     }
 
     static void testBootsAreOneRunOfOneImage() throws Exception {
@@ -1065,18 +1243,9 @@ public final class GapsToolsTest {
         equal("-", column(GapsRows.rows(unseen).get(0)).get("rate"));
     }
 
-    // The shared cache as the reference observer records it: no engine counters, and its own answers.
+    // The shared cache as the reference observer records it: no engine counters, its own answers, its liveness.
     static void testCacheRowOfTheReferenceObserver() throws Exception {
-        Path dir = cacheRun("35", "answer", 36, CACHED);
-        Path cache = dir.resolve("cache-answer.txt");
-        StringBuilder kept = new StringBuilder();
-        // lab/run.sh writes a line "<label> read" for every read, so that a read without a DNS flow is still a state.
-        for (String line : Files.readAllLines(cache)) {
-            if (line.contains(" counters ")) kept.append(line, 0, line.indexOf(" counters ")).append(" read\n");
-            else if (!line.contains(" dns-answers ") && !line.contains(" dns-way ")) kept.append(line).append('\n');
-        }
-        Files.writeString(cache, kept.toString());
-        Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")) + "observer reference\n");
+        Path dir = cacheRun("35", "answer", 36, CACHED, true);
         Map<String, String> row = column(GapsRows.rows(dir).get(0));
         equal("resolver-cache-answer", row.get("part"));
         equal("measured", row.get("result"));
@@ -1084,6 +1253,33 @@ public final class GapsToolsTest {
         equal("108", row.get("events"));
         check(row.get("measured").contains("answers as the reference observer gives them: 108 valid of 108 trials"), row.get("measured"));
         check(row.get("measured").contains("108 reached the reference observer"), row.get("measured"));
+    }
+
+    // The reference observer's liveness (M1's pre-registration): a trial whose states lack its "running" line, say
+    // it was not running, or show a new start is excluded; and a trial of the kind "answer" counts only when both apps
+    // got its own address, 192.0.2.1, the peer's positive witness.
+    static void testReferenceObserverLivenessAndWitness() throws Exception {
+        Path dir = cacheRun("35", "answer", 2, CACHED, true);
+        Path cache = dir.resolve("cache-answer.txt");
+        String text = Files.readString(cache);
+        // Trial 1: the tunnel started again between the probe's state and the peer's.
+        text = text.replace("peer 1 observer running=true since=1000", "peer 1 observer running=true since=2000");
+        // Trial 2: the probe's state lacks the line.
+        text = text.replace("probe 2 observer running=true since=1000\n", "");
+        // Trial 3: the tunnel was down at the peer's state.
+        text = text.replace("peer 3 observer running=true since=1000", "peer 3 observer running=false since=1000");
+        Files.writeString(cache, text);
+        Path log = dir.resolve("probe.log");
+        // Trial 4's state before it is trial 3's last, so it is excluded too. Trial 5: the peer's answer was not the
+        // reference observer's own address.
+        Files.writeString(log, Files.readString(log).replace("trial=5 who=peer name=n answer=address testnet=yes", "trial=5 who=peer name=n answer=address testnet=no"));
+        Map<String, String> row = column(GapsRows.rows(dir).get(0));
+        check(row.get("measured").contains("1 valid of 6 trials"), row.get("measured"));
+        check(row.get("measured").contains("excluded: 1 (an answer that was not the reference observer's own (192.0.2.1)), "
+                + "4 (the reference observer's tunnel was not up, or started again, over the trial)"), row.get("measured"));
+        // Advanced's boots need no such witness: its answers are its resolvers'.
+        Map<String, String> advanced = column(GapsRows.rows(cacheRun("35", "answer", 2, CACHED)).get(0));
+        check(advanced.get("measured").contains("6 valid of 6 trials"), advanced.get("measured"));
     }
 
     // The reference observer's reading of packets and its DNS answers (lab/gaps-observer's ObserverPackets, plain Java).

@@ -63,9 +63,11 @@ final class GapsWilson {
     }
 
     /**
-     * The interval over boots (M1's pre-registration): Wilson's score interval of the pooled rate with the effective
-     * number of trials, n / deff, in place of n, and Student's t with k - 1 degrees of freedom in place of z (Korn
-     * and Graubard's adjustment, 1998), so that it is never narrower than Wilson's interval of the same counts.
+     * The interval over boots (M1's pre-registration): a Wilson-based design-effect variant of Korn and Graubard's
+     * interval (1998). Korn and Graubard adjust the Clopper-Pearson interval with the effective sample size and the
+     * degrees of freedom; this one takes Wilson's score interval of the pooled rate with the effective number of
+     * trials, n / deff, in place of n, and Student's t with k - 1 degrees of freedom in place of z, so that it is never
+     * narrower than Wilson's interval of the same counts. It is not their interval, and the rows never call it theirs.
      */
     static double[] cluster(int[] events, int[] trials) {
         int k = check(events, trials);

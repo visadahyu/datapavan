@@ -1,0 +1,344 @@
+#!/usr/bin/env bash
+# The shell paths of the gaps lab (ADR 0048; M1's pre-registration), tested without an emulator or a device:
+#
+#   lab/gaps-tools/test-shell.sh
+#
+# - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new
+#   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top;
+# - lab/gaps-tools/snapshots.sh against a temporary local tag in a throwaway repository: a sums file at HEAD that is
+#   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
+# - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
+#   pre-registration's last commit, a commit not in the repository, and an Advanced build unrecorded, not its record's,
+#   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger;
+# - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
+#   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
+#   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
+#   fails part-way with no trigger in what it wrote, a public "failed" line; and one that fails after its steps with a
+#   trigger in what it wrote, held. These need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free
+#   beside the emulator's 4 GB); where it does not hold, as on CI's runners, they are said NOT RUN.
+# Everything is written under build/gaps-shell-test/, which each run makes anew.
+set -euo pipefail
+
+REAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+CLASSES="$REAL/build/gaps-tools/classes"
+[ -d "$CLASSES" ] || { echo "build the gaps tools first: lab/gaps-tools/build.sh" >&2; exit 2; }
+H="$REAL/build/gaps-shell-test"
+rm -rf "$H"
+mkdir -p "$H/home"
+export HOME="$H/home" GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=lab GIT_AUTHOR_EMAIL=lab@example.invalid \
+    GIT_COMMITTER_NAME=lab GIT_COMMITTER_EMAIL=lab@example.invalid
+passed=0
+fail() {
+    echo "FAIL $*" >&2
+    exit 1
+}
+ok() {
+    passed=$((passed + 1))
+}
+expect() {
+    [ "$1" = "$2" ] || fail "$3: expected <$1> but was <$2>"
+    ok
+}
+contains() {
+    grep -qF -- "$2" <<<"$1" || fail "$3: <$2> not in <$1>"
+    ok
+}
+
+# --- lab/gaps-lib.sh ---------------------------------------------------------------------------------------------
+# shellcheck source=lab/gaps-lib.sh
+. "$REAL/lab/gaps-lib.sh"
+# Android 12 and later, and Android 10 and 11 (as scripts/real-apps/test_device.py records Android 11's lines).
+expect 102 "$(vpn_netid <<'EOF'
+  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[HSPA] CONNECTED extra: x} nc{[ Transports: CELLULAR Capabilities: INTERNET&NOT_VPN OwnerUid: 1001 ]}}
+  NetworkAgentInfo{network{102}  handle{3}  ni{VPN CONNECTED extra: VPN:org.visadahyu.datapavan.advanced} nc{[ Transports: WIFI|VPN OwnerUid: 10209 ]}}
+EOF
+)" "the netId on Android 12 and later"
+expect 105 "$(vpn_netid <<'EOF'
+  NetworkAgentInfo{ ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED]}  network{100}  nc{[ Capabilities: NOT_VPN OwnerUid: 1001 ]}}
+  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, reason: agentConnect, extra: (none)]}  network{105}  nc{[ Transports: VPN OwnerUid: 10321 ]}}
+EOF
+)" "the netId on Android 10 and 11"
+expect "" "$(vpn_netid <<<'  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}')" "no VPN, no netId"
+printf 'udp 10.1.10.1:1 10.1.10.3:53 10210 opened - -\ntcp 10.1.10.1:2 10.0.2.2:8792 10210 opened - -\n' >"$H/before"
+expect "tcp 10.1.10.1:3 10.0.2.2:8792 10210 closed - -
+udp 10.1.10.1:4 10.1.10.3:53 - opened - -" "$(new_flows "$H/before" <<'EOF'
+udp 10.1.10.1:1 10.1.10.3:53 10210 closed - -
+tcp 10.1.10.1:2 10.0.2.2:8792 10210 closed - -
+tcp 10.1.10.1:3 10.0.2.2:8792 10210 opened - -
+udp 10.1.10.1:4 10.1.10.3:53 - opened - -
+tcp 10.1.10.1:3 10.0.2.2:8792 10210 closed - -
+EOF
+)" "flows new by identity, each as last read"
+: >"$H/empty"
+expect "udp 10.1.10.1:1 10.1.10.3:53 10210 opened - -" "$(new_flows "$H/empty" <<<'udp 10.1.10.1:1 10.1.10.3:53 10210 opened - -')" "an empty window before"
+expect advanced,reference,reference,advanced,advanced,reference,reference,advanced,advanced,reference "$(observer_plan both 10)" "the order A, R, R, A"
+expect advanced,advanced "$(observer_plan advanced 2)" "one observer"
+quiet_within "load=1.50 other=80%" load || fail "a quiet sample"
+quiet_within "load=2.50 other=80%" load && fail "a load above 2.0"
+quiet_within "load=2.50 other=80%" other || fail "the load counts only before boot"
+quiet_within "load=0.10 other=120%" other && fail "others above one thread"
+ok
+expect com.google.android.permissioncontroller "$(resumed_package <<'EOF'
+  mResumedActivity: ActivityRecord{c0ffee u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.ManagePermissionsActivity t12}
+  topResumedActivity=ActivityRecord{c0ffee u0 com.android.settings/.Settings t13}
+EOF
+)" "the screen on top, the first line"
+
+# --- lab/gaps-tools/snapshots.sh against a local tag ----------------------------------------------------------------
+S="$H/snapshots"
+mkdir -p "$S/docs/platform-gaps/runs/r1"
+git -C "$S" init -q
+head -1 "$REAL/docs/platform-gaps/results.csv" >"$S/docs/platform-gaps/results.csv"
+echo a >"$S/docs/platform-gaps/runs/r1/a.txt"
+java -cp "$CLASSES" org.visadahyu.lab.gapstools.GapsSums write "$S/docs/platform-gaps" platform-gaps-2026-12-01 >/dev/null
+git -C "$S" add -A && git -C "$S" commit -qm snapshot
+out=$("$REAL/lab/gaps-tools/snapshots.sh" "$S" "$CLASSES" 2>&1) || fail "a snapshot before its tag: $out"
+contains "$out" "no such tag yet" "a snapshot before its tag"
+git -C "$S" tag platform-gaps-2026-12-01
+out=$("$REAL/lab/gaps-tools/snapshots.sh" "$S" "$CLASSES" 2>&1) || fail "the tagged snapshot: $out"
+contains "$out" "the tagged results.csv is the one its sums record" "a tagged snapshot"
+# results.csv may change after its tag.
+# A row of the header's columns, each "x".
+row=$(head -1 "$REAL/docs/platform-gaps/results.csv" | sed 's/[^,]*/x/g')
+echo "$row" >>"$S/docs/platform-gaps/results.csv"
+out=$("$REAL/lab/gaps-tools/snapshots.sh" "$S" "$CLASSES" 2>&1) || fail "results.csv after its tag: $out"
+# The sums file at HEAD rewritten after its tag, to the new results.csv.
+java -cp "$CLASSES" org.visadahyu.lab.gapstools.GapsSums write "$S/docs/platform-gaps" platform-gaps-2026-12-01 >/dev/null
+out=$("$REAL/lab/gaps-tools/snapshots.sh" "$S" "$CLASSES" 2>&1) && fail "a sums file rewritten after its tag passed"
+contains "$out" "is not the tag's copy of it" "a sums file rewritten after its tag"
+git -C "$S" checkout -q -- docs/platform-gaps
+# A tag whose results.csv is not the one its sums record.
+echo "$row" >>"$S/docs/platform-gaps/results.csv"
+git -C "$S" commit -qam "results changed before the tag"
+git -C "$S" tag -f platform-gaps-2026-12-01 >/dev/null
+out=$("$REAL/lab/gaps-tools/snapshots.sh" "$S" "$CLASSES" 2>&1) && fail "a tag of another results.csv passed"
+contains "$out" "is not the results.csv that" "a tag of another results.csv"
+
+# --- a throwaway repository with the lab, for lab/promote.sh and lab/run.sh -----------------------------------------
+R="$H/repo"
+mkdir -p "$R/docs/platform-gaps/runs" "$R/scripts"
+cp -a "$REAL/lab" "$R/lab"
+rm -rf "$R/lab/gaps-tools/test"
+cp "$REAL/scripts/adb-ui.sh" "$REAL/scripts/check-lab-privacy.py" "$R/scripts/"
+cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$R/docs/platform-gaps/"
+head -1 "$REAL/docs/platform-gaps/ledger.csv" >"$R/docs/platform-gaps/ledger.csv"
+PIN=$(printf 'the pinned build' | sha256sum | cut -d' ' -f1)
+printf 'network_apk_sha256 %s\n' "$PIN" >"$R/docs/platform-gaps/m1-build.txt"
+printf 'build/\n' >"$R/.gitignore"
+# The lab's builds, stubbed: an app's build prints a file of its own, and the tools' build copies the built classes.
+for app in gaps-probe gaps-fixture gaps-observer; do
+    cat >"$R/lab/$app/build.sh" <<'EOF'
+#!/usr/bin/env bash
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+mkdir -p "$root/build"
+apk="$root/build/fake-$(basename "$(dirname "${BASH_SOURCE[0]}")")${1:-}.apk"
+echo fake >"$apk"
+echo "$apk"
+EOF
+done
+cat >"$R/lab/gaps-tools/build.sh" <<'EOF'
+#!/usr/bin/env bash
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+rm -rf "$root/build/gaps-tools" && mkdir -p "$root/build/gaps-tools"
+cp -a "$GAPS_TEST_CLASSES" "$root/build/gaps-tools/classes"
+EOF
+export GAPS_TEST_CLASSES="$CLASSES"
+git -C "$R" init -q
+git -C "$R" add -A
+git -C "$R" commit -qm "the lab"
+LEDGER="$R/docs/platform-gaps/ledger.csv"
+HOLD="$R/build/gaps-hold/ledger.csv"
+
+# A synthetic run of one boot of proc-net, as lab/run.sh writes it, under build/gaps-out/$1; the lines $2 added to
+# its run.txt, and probe_commit $3 (HEAD by default).
+synthetic() {
+    local dir="$R/build/gaps-out/$1"
+    mkdir -p "$dir"
+    {
+        printf 'behaviour proc-net\nandroid 15\napi 35\ndate 2026-11-29T10:00:00Z\nprobe_commit %s\npurpose m1\ntrials 1\n' "${3:-$(git -C "$R" rev-parse --short=12 HEAD)}"
+        printf 'run runs/%s\n%s' "$1" "$2"
+    } >"$dir/run.txt"
+    for file in image.txt capture.txt uids.txt rows.csv; do echo x >"$dir/$file"; done
+    echo "$dir"
+}
+# Promotes $1 and expects a refusal that says $2, with its ledger line.
+refused() {
+    local out
+    out=$("$R/lab/promote.sh" "$1" 2>&1) && fail "promoted: $1"
+    contains "$out" "$2" "promote's refusal"
+    contains "$(tail -1 "$LEDGER")" ",not-promoted," "promote's ledger line"
+}
+refused "$(synthetic dirty "" "$(git -C "$R" rev-parse --short=12 HEAD)-dirty")" "its tools had changes not committed"
+refused "$(synthetic unknown "" 0123456789ab)" "is not in this repository"
+refused "$(synthetic unrecorded "network_apk_sha256 $PIN
+network_built_from unrecorded
+")" "has no record of what it was built from"
+refused "$(synthetic mismatch "network_apk_sha256 $PIN
+network_built_from record-does-not-match
+")" "is not the one its record names"
+refused "$(synthetic dirtybuild "network_apk_sha256 $PIN
+network_built_from 0123456789abcdef-dirty
+")" "built with changes not committed"
+refused "$(synthetic other "network_apk_sha256 $(printf other | sha256sum | cut -d' ' -f1)
+network_built_from 0123456789abcdef
+")" "is not M1's"
+refused "$(synthetic stale "")" "is not what GapsRows makes of its raw output now"
+smoke=$(synthetic smokerun "")
+sed -i 's/^purpose m1$/purpose smoke/' "$smoke/run.txt"
+refused "$smoke" "a smoke run tests the tools and is never promoted"
+# Tools older than the pre-registration's last commit.
+older=$(synthetic older "" "$(git -C "$R" rev-parse --short=12 HEAD)")
+echo "A dated change." >>"$R/docs/platform-gaps/M1-PREREGISTRATION.md"
+git -C "$R" commit -qam "the pre-registration changed"
+refused "$older" "are older than the pre-registration's last commit"
+
+# --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
+free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
+if [ "$(getconf _NPROCESSORS_ONLN)" -lt 12 ] || [ "$free_mb" -lt $((14336 + 4096 + 1024)) ] || [ -n "$(pgrep -f '^[^ ]*qemu-system' || true)" ]; then
+    echo "!! lab/run.sh's ends were NOT RUN here: they need the machine's rule (12 threads or more, 19.5 GB free, no emulator running); $passed checks passed"
+    exit 0
+fi
+SDK="$H/sdk"
+mkdir -p "$SDK/platform-tools" "$SDK/emulator" "$SDK/cmdline-tools/latest/bin" "$SDK/system-images/android-35/google_apis/x86_64" "$H/state"
+echo "Pkg.Revision=9" >"$SDK/system-images/android-35/google_apis/x86_64/source.properties"
+cat >"$SDK/platform-tools/adb" <<'EOF'
+#!/usr/bin/env bash
+# A fake adb: it answers lab/run.sh's commands for a boot of proc-net. FAKE_PROC=read makes the probe read
+# /proc/net/tcp (not held: a trigger); FAKE_FAIL=uids makes the list of UIDs fail.
+S=$FAKE_STATE
+[ "${1:-}" != -s ] || shift 2
+cmd=${1:-}
+shift || true
+case $cmd in
+    devices) echo "List of devices attached"; exit 0 ;;
+    install) echo Success; exit 0 ;;
+    logcat)
+        if [ "${1:-}" = -c ]; then : >"$S/logcat"; exit 0; fi
+        [ "${1:-}" != -d ] || exit 0
+        touch "$S/logcat"
+        exec tail -n +1 -F "$S/logcat" 2>/dev/null ;;
+    emu)
+        case ${1:-} in
+            avd) cat "$S/avd"; echo OK ;;
+            kill) kill "$(cat "$S/emu.pid")" 2>/dev/null; echo OK ;;
+            *) echo OK ;;
+        esac
+        exit 0 ;;
+    shell) ;;
+    *) exit 0 ;;
+esac
+case "$*" in
+    "getprop sys.boot_completed" | "getprop ro.boot.qemu") echo 1 ;;
+    "getprop persist.sys.timezone") echo Etc/UTC ;;
+    "getprop ro.build.version.sdk") echo 35 ;;
+    "getprop ro.build.fingerprint") echo google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys ;;
+    "getprop ro.build.version.security_patch") echo 2024-09-05 ;;
+    "dumpsys wifi") echo "Wi-Fi is disabled" ;;
+    "dumpsys connectivity") echo "  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}" ;;
+    "dumpsys package com.google.android.modulemetadata") echo "    versionName=2024-07-01" ;;
+    "pm list packages --apex-only --show-versioncode") echo "package:com.google.android.resolv versionCode:350820300" ;;
+    "cmd package list packages -U")
+        [ "${FAKE_FAIL:-}" != uids ] || exit 1
+        echo "package:org.visadahyu.lab.gapsprobe uid:10210" ;;
+    *"--es behaviour proc-net --es step once"*)
+        {
+            for f in tcp tcp6 udp udp6 unix route; do
+                if [ "$f" = tcp ] && [ "${FAKE_PROC:-}" = read ]; then echo "proc-net once file=tcp answer=read lines=7"
+                else echo "proc-net once file=$f answer=refused error=EACCES"; fi
+            done
+            echo "proc-net once done"
+        } >>"$S/logcat" ;;
+esac
+exit 0
+EOF
+cat >"$SDK/emulator/emulator" <<'EOF'
+#!/usr/bin/env bash
+# A fake emulator: it records its AVD and its process, writes an empty capture (FAKE_PCAP=corrupt: a broken one), and
+# waits to be stopped.
+S=$FAKE_STATE
+if [ "${1:-}" = -version ]; then echo "Android emulator version 36.1.9.0 (build_id 1) (CL:N/A)"; exit 0; fi
+avd=""
+pcap=""
+while [ $# -gt 0 ]; do
+    case $1 in
+        -avd) avd=$2; shift 2 ;;
+        -tcpdump) pcap=$2; shift 2 ;;
+        *) shift ;;
+    esac
+done
+echo "$avd" >"$S/avd"
+echo $$ >"$S/emu.pid"
+if [ "${FAKE_PCAP:-}" = corrupt ]; then printf 'xyz' >"$pcap"
+else printf '\xd4\xc3\xb2\xa1\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00\x01\x00\x00\x00' >"$pcap"; fi
+exec sleep 600
+EOF
+cat >"$SDK/cmdline-tools/latest/bin/avdmanager" <<'EOF'
+#!/usr/bin/env bash
+# A fake avdmanager: "create avd -n NAME ..." makes the AVD's config, "delete" does nothing.
+[ "${1:-}" = create ] || exit 0
+shift 2
+name=""
+while [ $# -gt 0 ]; do
+    case $1 in -n) name=$2; shift 2 ;; *) shift ;; esac
+done
+mkdir -p "$ANDROID_AVD_HOME/$name.avd"
+printf 'hw.ramSize=2048\nhw.cpu.ncore=2\n' >"$ANDROID_AVD_HOME/$name.avd/config.ini"
+EOF
+chmod +x "$SDK/platform-tools/adb" "$SDK/emulator/emulator" "$SDK/cmdline-tools/latest/bin/avdmanager"
+export ANDROID_HOME="$SDK" FAKE_STATE="$H/state"
+unset ANDROID_SDK_ROOT ANDROID_SERIAL
+
+# Runs proc-net of $1 boots into build/gaps-out/$2, with the fake's settings that follow; its exit status in $status.
+run() {
+    local boots=$1 name=$2
+    shift 2
+    status=0
+    env "$@" "$R/lab/run.sh" proc-net 35 --boots "$boots" --out "$R/build/gaps-out/$name" >"$H/$name.log" 2>&1 || status=$?
+}
+lines() { [ -f "$1" ] && grep -c "$2" "$1" || echo 0; }
+
+# A run of two boots, done: its rows from both boots, its ledger line, and its tools copied, which it ran.
+run 2 done FAKE_PROC=refused
+expect 0 "$status" "a run that is done ($(tail -3 "$H/done.log"))"
+contains "$(cat "$R/build/gaps-out/done/rows.csv")" "1 none held; 2 none held" "the rows of both boots"
+contains "$(tail -1 "$LEDGER")" ",done,rows in build" "the done run's ledger line"
+contains "$(cat "$R/build/gaps-out/done/run.txt")" "tools_sha256 " "the run's tools' digest"
+contains "$(grep '^probe_commit ' "$R/build/gaps-out/done/boot-1/run.txt")" "probe_commit $(git -C "$R" rev-parse --short=12 HEAD)" "a clean commit"
+grep -q -- '-dirty' "$R/build/gaps-out/done/run.txt" && fail "the run's tools read as dirty"
+[ -x "$R/build/gaps-runs/done/tools/run.sh" ] && [ -d "$R/build/gaps-runs/done/tools/classes" ] || fail "the run's copy of its tools"
+ok
+expect "$(sed -n 's/^tools_sha256 //p' "$R/build/gaps-out/done/run.txt")" "$(sed -n 's/^tools_sha256 //p' "$R/build/gaps-out/done/boot-2/run.txt")" "every boot ran the run's copy"
+# The run promotes: the registered code, no Advanced, its rows made again from its raw output.
+out=$("$R/lab/promote.sh" "$R/build/gaps-out/done" 2>&1) || fail "the done run did not promote: $out"
+contains "$(tail -1 "$LEDGER")" ",promoted,runs/done" "the promoted run's ledger line"
+
+# A trigger in the first boot's rows: the boot's status says "held", the run is held with no row, and its line is in
+# build/gaps-hold's ledger only.
+before=$(wc -l <"$LEDGER")
+run 2 held FAKE_PROC=read
+expect 3 "$status" "a held run ($(tail -3 "$H/held.log"))"
+[ -d "$R/build/gaps-hold/held" ] && [ ! -e "$R/build/gaps-out/held" ] && [ ! -e "$R/build/gaps-hold/held/rows.csv" ] || fail "the held run's place"
+ok
+[ ! -d "$R/build/gaps-hold/held/boot-2" ] || fail "a held run waits for no further boot"
+ok
+expect "$before" "$(wc -l <"$LEDGER")" "no public ledger line for a held run"
+contains "$(tail -1 "$HOLD")" ",held,decision 4: boot 1 of 2 (none)" "the hold's ledger line"
+
+# A boot that fails part-way, before its steps ended: the probe's "not held" there counts for nothing (a step not
+# run reads so), no trigger holds, and the public ledger says failed.
+run 2 failed FAKE_PROC=read FAKE_FAIL=uids
+expect 1 "$status" "a failed run ($(tail -3 "$H/failed.log"))"
+contains "$(tail -1 "$LEDGER")" ",failed,exit 1 at boot 1 of 2 (none)" "the failed run's ledger line"
+[ -s "$R/build/gaps-out/failed/boot-1/probe.log" ] || fail "the failed boot keeps its probe's lines for the check"
+ok
+
+# A boot that fails after its steps ended (its capture's summary): the trigger in what it wrote holds the run.
+held_before=$(wc -l <"$HOLD")
+run 2 late FAKE_PROC=read FAKE_PCAP=corrupt
+expect 3 "$status" "a run held after a late failure ($(tail -3 "$H/late.log"))"
+[ -d "$R/build/gaps-hold/late" ] || fail "the late run's place"
+ok
+contains "$(tail -1 "$HOLD")" "which ended part-way" "the late hold's ledger line"
+expect $((held_before + 1)) "$(wc -l <"$HOLD")" "one hold line"
+contains "$(tail -1 "$LEDGER")" ",failed,exit 1 at boot 1 of 2" "the public ledger's last line is still the failed run's"
+echo "lab shell paths: $passed checks passed"

@@ -10,9 +10,12 @@
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsRows row RUN_DIR
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsRows add RUN_DIR docs/platform-gaps/results.csv
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsRows repeat RUN_DIR docs/platform-gaps/results.csv
+#   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsRows triggers RUN_DIR
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsTable write|check docs/platform-gaps/results.csv docs/platform-gaps/README.md
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsSums write docs/platform-gaps platform-gaps-YYYY-MM-DD
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsSums check docs/platform-gaps
+#   lab/gaps-tools/snapshots.sh . build/gaps-tools/classes      (the snapshots against their tags)
+#   lab/gaps-tools/test-shell.sh                                (lab/run.sh's and lab/promote.sh's shell paths)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

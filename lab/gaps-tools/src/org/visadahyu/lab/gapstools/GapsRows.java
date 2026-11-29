@@ -27,6 +27,9 @@ import java.util.regex.Pattern;
  *   GapsRows repeat RUN_DIR RESULTS   compares the run with the run of each of its rows in RESULTS, and fills the
  *                                     rows' "repeated" (M1's pre-registration)
  *   GapsRows migrate RESULTS          writes RESULTS again in today's columns
+ *   GapsRows triggers RUN_DIR         checks a run's pre-registered triggers alone, on what it wrote, also when a boot
+ *                                     ended part-way (M1's pre-registration, "The stop rule"): exits with 3 when one
+ *                                     holds, 0 when none does, and 1 when its output cannot be read for them
  *
  * RUN_DIR is a run of one boot (the runs of 2026-11-14), or, since M1, a run of several boots, each in boot-<i>/, whose
  * rows GapsBoots makes from them all (the boots, the interval over boots and the two observers).
@@ -49,6 +52,8 @@ public final class GapsRows {
     private static final String PEER = "org.visadahyu.lab.gapsprobe.peer";
     private static final String FIXTURE = "org.visadahyu.lab.gapsfixture";
     private static final String FIXTURE_LABEL = "Gaps fixture (lab)";
+    /** What lab/run.sh writes for a screen it could not dump after three tries: unknown, never read as a page. */
+    static final String NO_DUMP = "(no dump)";
     private static final String READ = "2026-11-14";
     private static final String UNDATED = "-";
     /** The keys of a part's map that are not columns: the facts two runs are compared by. */
@@ -73,8 +78,14 @@ public final class GapsRows {
                 for (String line : repeat(Path.of(args[1]), Path.of(args[2]))) System.out.println(line);
             } else if (args.length == 2 && args[0].equals("migrate")) {
                 write(read(Path.of(args[1])), Path.of(args[1]));
+            } else if (args.length == 2 && args[0].equals("triggers")) {
+                Checked checked = triggers(Path.of(args[1]));
+                for (String unread : checked.unread) System.err.println("not read for its triggers: " + unread);
+                if (!checked.held.isEmpty()) throw new TriggerException(String.join("; ", checked.held));
+                if (!checked.unread.isEmpty()) System.exit(1);
+                System.out.println("no pre-registered trigger in what the run wrote");
             } else {
-                System.err.println("usage: GapsRows row RUN_DIR | add RUN_DIR RESULTS_CSV | repeat RUN_DIR RESULTS_CSV | migrate RESULTS_CSV");
+                System.err.println("usage: GapsRows row RUN_DIR | add RUN_DIR RESULTS_CSV | repeat RUN_DIR RESULTS_CSV | migrate RESULTS_CSV | triggers RUN_DIR");
                 System.exit(2);
             }
         } catch (TriggerException e) {
@@ -166,12 +177,20 @@ public final class GapsRows {
             return out;
         }
 
-        /** The flows in "after" that were not in "before". */
+        /**
+         * The flows in "after" whose identity (protocol, app address, destination) "before" did not list, each once, as
+         * "after" last lists it: a flow whose outcome or count changed between the two reads is the same flow. A flow
+         * that the redaction made "other:<port>" has lost its addresses, so it is compared whole.
+         */
         List<String[]> newFlows(String before, String after) throws IOException {
-            Set<String> old = new LinkedHashSet<>(lines(dir.resolve("flows-" + before + ".txt")));
-            List<String[]> out = new ArrayList<>();
-            for (String line : lines(dir.resolve("flows-" + after + ".txt"))) if (!old.contains(line)) out.add(line.split(" "));
-            return out;
+            Set<String> old = new LinkedHashSet<>();
+            for (String line : lines(dir.resolve("flows-" + before + ".txt"))) old.add(identity(line));
+            Map<String, String[]> out = new LinkedHashMap<>();
+            for (String line : lines(dir.resolve("flows-" + after + ".txt"))) {
+                String id = identity(line);
+                if (!old.contains(id)) out.put(id, line.split(" "));
+            }
+            return new ArrayList<>(out.values());
         }
 
         String who(String uid) {
@@ -193,6 +212,13 @@ public final class GapsRows {
             for (String line : observed) if (line.startsWith(prefix)) out.add(line.substring(prefix.length()));
             return out;
         }
+    }
+
+    /** A flow's identity: its protocol, app address and destination, or the whole line for a redacted one. */
+    static String identity(String flow) {
+        String[] f = flow.split(" ");
+        if (f.length < 3 || f[2].startsWith("other:")) return flow;
+        return f[0] + " " + f[1] + " " + f[2];
     }
 
     static List<String> lines(Path file) throws IOException {
@@ -225,20 +251,76 @@ public final class GapsRows {
         return parts(List.of(run));
     }
 
+    static List<Map<String, String>> parts(List<GapsRun> boots) throws IOException {
+        return parts(boots, true);
+    }
+
+    /** The triggers that held in a run's output, and the boots or groups whose output could not be read for them. */
+    static final class Checked {
+        final Set<String> held = new LinkedHashSet<>();
+        final List<String> unread = new ArrayList<>();
+    }
+
+    /**
+     * The pre-registered triggers of what a run wrote, without its gates (quiet, alone, the boots' bookkeeping): each
+     * boot alone, then each observer's boots together. A boot that ended part-way is read as far as it got: a part's
+     * "not held" counts only once the boot's steps all ended (its run.txt says "alone"), since a step that never ran
+     * reads as not held; every other trigger counts on whatever was written.
+     */
+    static Checked triggers(Path dir) throws IOException {
+        Checked out = new Checked();
+        GapsRun top = new GapsRun(dir);
+        List<Path> dirs = new ArrayList<>();
+        if (top.facts.containsKey("boots")) {
+            for (int i = 1; Files.isDirectory(dir.resolve("boot-" + i)); i++) dirs.add(dir.resolve("boot-" + i));
+        } else dirs.add(dir);
+        Map<String, List<Path>> byObserver = new LinkedHashMap<>();
+        for (Path d : dirs) {
+            GapsRun boot = new GapsRun(d);
+            byObserver.computeIfAbsent(boot.observer(), k -> new ArrayList<>()).add(d);
+            check(List.of(d), out);
+        }
+        for (List<Path> group : byObserver.values()) if (group.size() > 1) check(group, out);
+        return out;
+    }
+
+    private static void check(List<Path> dirs, Checked out) throws IOException {
+        List<GapsRun> boots = new ArrayList<>();
+        for (Path d : dirs) boots.add(new GapsRun(d));
+        try {
+            // A part's owners are read by UID: without uids.txt, a lookup's flow cannot be told the app's.
+            if (boots.stream().anyMatch(b -> b.packages.isEmpty() && b.fact("behaviour").equals("carried-by-system"))) {
+                out.unread.add(dirs + ": no uids.txt");
+                return;
+            }
+            parts(boots, false);
+        } catch (TriggerException e) {
+            out.held.add(e.getMessage());
+        } catch (RuntimeException e) {
+            out.unread.add(dirs + ": " + e);
+        }
+    }
+
     /**
      * The parts of one observer's boots taken together: a timing part pools its counts over the boots, and a
      * one-trial part is the first boot's (the boots are compared in GapsBoots). Each boot passes M1's checks.
      */
-    static List<Map<String, String>> parts(List<GapsRun> boots) throws IOException {
+    static List<Map<String, String>> parts(List<GapsRun> boots, boolean gates) throws IOException {
         GapsRun run = boots.get(0);
         for (GapsRun boot : boots) {
-            // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet. A smoke run tests
-            // the tools; its rows are given, and never promoted.
-            if (boot.m1() && timing(boot) && !boot.smoke()) {
+            // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet; indicators only
+            // alone, since a toast missed under load would read as a result. A smoke run tests the tools; its rows are
+            // given, and never promoted.
+            if (gates && boot.m1() && timing(boot) && !boot.smoke()) {
                 if (!boot.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
                 if (!boot.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
             }
+            if (gates && boot.m1() && boot.fact("behaviour").equals("indicators") && !boot.smoke() && !boot.fact("alone").equals("yes")) {
+                throw new IllegalStateException("an indicators run of M1 without \"alone yes\" in run.txt");
+            }
         }
+        // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
+        boolean ended = boots.stream().allMatch(b -> b.facts.containsKey("alone") || !b.m1());
         List<Map<String, String>> parts = new ArrayList<>();
         switch (run.fact("behaviour")) {
             case "vpn-seen": parts.add(vpnSeen(run)); break;
@@ -254,7 +336,7 @@ public final class GapsRows {
         for (Map<String, String> part : parts) {
             // A result against the source towards more exposure cannot be told by the tools from one more closed:
             // every "not held" stops the row, and is read privately (M1's pre-registration).
-            if ("not held".equals(part.get("result"))) {
+            if ("not held".equals(part.get("result")) && (gates || ended)) {
                 run.triggers.add(run.fact("behaviour") + " " + part.getOrDefault("part", "-") + ": not held");
             }
         }
@@ -555,6 +637,14 @@ public final class GapsRows {
         return hour * 60 + Integer.parseInt(m.group(2));
     }
 
+    /**
+     * Whether a time of day, in minutes, is at or after another, to the minute, across midnight UTC: within the twelve
+     * hours that follow it. A run lasts minutes, so a time listed at 00:01 for a read at 23:59 is after it.
+     */
+    static boolean atOrAfter(int listed, int read) {
+        return listed >= 0 && read >= 0 && Math.floorMod(listed - read, 24 * 60) < 12 * 60;
+    }
+
     /** The dashboard's count for each group of the pairs: "Contacts: Used by 3 apps" is 3, "Not used ..." 0. */
     static Map<String, Integer> counts(List<String> pairs) {
         Map<String, Integer> out = new LinkedHashMap<>();
@@ -664,35 +754,41 @@ public final class GapsRows {
             Set<String> names = new LinkedHashSet<>(countsAfter.keySet());
             names.addAll(pagesAfter.keySet());
             for (String group : names) {
-                if (group.equals("Location") || group.equals("Camera")) continue;
+                if (group.equals("Location") || group.equals("Camera") || group.equals(NO_DUMP)) continue;
                 List<String> page = pagesAfter.getOrDefault(group, List.of());
                 int listed = fixtureTime(page);
                 boolean named = page.contains(FIXTURE_LABEL);
                 String kind = kindOf(group, api);
                 Integer read = kind == null ? null : readAt.get(kind);
                 String when = !named ? "not named" : listed < 0 ? "named, no time" : "named at " + hhmm(listed)
-                        + (read == null ? "" : listed >= read ? ", at or after the read (" + hhmm(read) + ")" : ", before the read (" + hhmm(read) + ")");
+                        + (read == null ? "" : atOrAfter(listed, read) ? ", at or after the read (" + hhmm(read) + ")" : ", before the read (" + hhmm(read) + ")");
                 if (page.size() == 1 && page.get(0).startsWith("(no page")) when = page.get(0).substring(1, page.get(0).length() - 1);
+                // A page whose screen dump failed, after or before, is unknown: neither attributed nor read for a trigger.
+                List<String> old = pagesBefore.getOrDefault(group, List.of());
+                boolean unknown = page.contains(NO_DUMP) || old.contains(NO_DUMP);
+                if (unknown) when = "unknown: a screen dump of its page failed" + (page.contains(NO_DUMP) ? "" : " before the reads");
                 described.add(group + " " + countsBefore.getOrDefault(group, -1) + " → " + countsAfter.getOrDefault(group, -1) + " (" + when + ")");
-                facts.put(FACT + "group " + group, Boolean.toString(named));
+                facts.put(FACT + "group " + group, unknown ? "unknown" : Boolean.toString(named));
                 // The read credited to another app: the page does not name the fixture, but names, at or after the
                 // read, a text it did not name before beside a time.
-                if (read != null && !named && !page.isEmpty()) {
-                    List<String> old = pagesBefore.getOrDefault(group, List.of());
+                if (read != null && !named && !unknown && !page.isEmpty()) {
                     for (int i = 0; i < page.size(); i++) {
                         String text = page.get(i);
                         if (old.contains(text) || minutes(text) >= 0 || text.matches("(?i)today|yesterday|.*\\d.*") || text.equals(group)) continue;
                         boolean besideNewTime = false;
                         for (int j = Math.max(0, i - 1); j <= Math.min(page.size() - 1, i + 1); j++) {
-                            if (minutes(page.get(j)) >= read) besideNewTime = true;
+                            if (atOrAfter(minutes(page.get(j)), read)) besideNewTime = true;
                         }
                         if (besideNewTime) run.triggers.add("indicators: " + group + "'s page names, at or after the fixture's read, an app it did not name before, and not the fixture");
                     }
                 }
             }
             String showSystem = run.observedAfter("show-system ").stream().findFirst().orElse("-");
+            boolean listUnknown = before.contains(NO_DUMP) || dashboard.contains(NO_DUMP);
             groups = "; the dashboard's groups, before → after the reads (each group's page: does it name the fixture, and when, against the read): "
-                    + String.join("; ", described) + "; show system: " + showSystem.replaceFirst(" .*", "");
+                    + String.join("; ", described)
+                    + (listUnknown ? "; a screen dump of the dashboard's lists failed, so a count of -1 is unknown" : "")
+                    + "; show system: " + showSystem.replaceFirst(" .*", "");
         }
         String measured = "the fixture's reads (items, or bytes of the microphone): " + reads
                 + "; microphone indicator: " + (chip ? "shown" : "none")

@@ -1,0 +1,7 @@
+# The build of Datapavan Advanced that observes every run of M1 (docs/platform-gaps/M1-PREREGISTRATION.md, "What
+# runs"), pinned by its APK's SHA-256 before any counted run. lab/promote.sh refuses a run observed by any other build.
+# It is lab/build-advanced.sh's debug build of the commit below, made without changes not committed; the commits after
+# it, up to the pre-registration's, change nothing under android/, core/ or data/.
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+pinned 2026-11-29

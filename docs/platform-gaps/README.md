@@ -36,8 +36,9 @@ computer's local time, installs the probe, the fixture and the boot's observer (
 the lab's reference observer) where the behaviour needs them, runs the behaviour's steps, records the image's
 identity and the capture's SHA-256, then stops the emulator and deletes the AVD. Since M1 a row is several boots: 5
 boots of 20 trials of each observer for a timing row, at least 2 boots of each observer for a one-trial row, the
-observers alternating by boot where the reference observer serves the behaviour ([M1's
-pre-registration](M1-PREREGISTRATION.md), "Boots"). Every adb command names the emulator's serial, so a phone
+observers alternating by boot in the order A, R, R, A, … where the reference observer serves the behaviour ([M1's
+pre-registration](M1-PREREGISTRATION.md), "Boots"). A run copies its script, helpers and built tools into its own
+directory at its start, and every boot runs that copy. Every adb command names the emulator's serial, so a phone
 plugged into the machine is never touched. The script downloads nothing: an image that is not installed is
 named and the run stops. A run writes under `build/gaps-out/`, never here: `lab/promote.sh` copies it into
 [runs/](runs) only after its checks (its rows made again from its raw output, no pre-registered trigger, a timing
@@ -148,13 +149,14 @@ assumes. Since M1 a timing row pools the counts of Advanced's boots (k boots, bo
 trials, n = Σ m_i, p = Σ y_i / n) and gives, beside Wilson's interval, a cluster-robust one over the boots
 (`ci95_boots`): the design effect deff = V / (p (1 − p) / n), never below 1, where V = k / (k − 1) · Σ (y_i − p
 m_i)² / n² is the cluster-robust variance of p; then Wilson's score interval with n / deff trials and Student's t
-quantile of 0.975 with k − 1 degrees of freedom in place of 1.96 (Korn and Graubard's effective sample size and
-degrees of freedom). It is never narrower than Wilson's. `boots` records each boot's observer and counts.
+quantile of 0.975 with k − 1 degrees of freedom in place of 1.96: a Wilson-based design-effect variant of Korn and
+Graubard's interval, not their Clopper-Pearson one. It is never narrower than Wilson's, and it is computed over the
+boots with at least one trial. `boots` records each boot's observer and counts.
 
 **Two observers.** Where the reference observer ran, `observers` compares it with Advanced: the same result, and
 for rates both give, the MOVER interval (Zou and Donner, 2008) of their difference, from each one's interval over
-boots, containing 0; `short-lived`'s rates are each a race with the observer's own question, so only its result and
-its control are compared. A row whose observers disagree is not cited as agreeing until the capture explains it.
+boots, containing 0; `short-lived`'s rates, and the results they give, are each a race with the observer's own
+question, so only its controls are compared, and each observer's result is listed. A row whose observers disagree is not cited as agreeing until the capture explains it.
 
 **The machine's rule** (ADR 0048, decision 7): no set number of emulators at once (the maintainer lifted the cap of
 three on 2026-11-24), together on all of the machine's threads but four, with at least 14 GB of memory left free.
