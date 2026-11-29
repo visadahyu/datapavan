@@ -2,12 +2,17 @@
 """Tests of the pool, the cover, the crossing and the split (T-PLAN Parts D and E, PREREG-2b section 5) on toy data."""
 import contextlib
 import hashlib
+import html
 import io
 import json
 import os
+import shlex
 import sys
 import tempfile
 import unittest
+import urllib.error
+import urllib.parse
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,6 +34,188 @@ def put(path, text, mode="w"):
 def get(path, mode="r"):
     with open(path, mode, **({} if "b" in mode else {"encoding": "utf-8"})) as f:
         return f.read()
+
+
+# Play's screens as nested uiautomator dumps: Play's window, its views inside it, and other windows after it.
+PLAY_PKG = 'package="com.android.vending"'
+FOCUS_PLAY = "  mCurrentFocus=Window{9e4c0e0 u0 com.android.vending/com.google.android.finsky.activities.MainActivity}\n"
+FOCUS_OTHER = "  mCurrentFocus=Window{1a2b3c u0 org.other/org.other.Main}\n"
+
+
+def leaf(desc="", text="", b="[0,0][10,10]", pkg=PLAY_PKG):
+    desc, text = html.escape(desc), html.escape(text)  # as uiautomator writes "Art & Design"
+    return f'<node {pkg} class="android.view.View" text="{text}" content-desc="{desc}" bounds="{b}"/>'
+
+
+def group(b, *children):
+    return (f'<node {PLAY_PKG} class="androidx.recyclerview.widget.RecyclerView" text="" content-desc="" bounds="{b}">'
+            + "".join(children) + "</node>")
+
+
+def screen(*children, overlay=""):
+    return (f'<hierarchy><node {PLAY_PKG} class="android.widget.FrameLayout" text="" content-desc="" '
+            'bounds="[0,0][1080,2340]">' + "".join(children) + "</node>" + overlay + "</hierarchy>")
+
+
+def chips(category=None):
+    return leaf("Top free", b="[36,302][404,398]") + leaf(category or "Categories", b="[428,302][943,398]")
+
+
+def chart_page(first, labels, category=None, installed=()):
+    items = []
+    for i, label in enumerate(labels):
+        top = 450 + i * 300
+        items.append(leaf(text=str(first + i), b=f"[36,{top + 60}][144,{top + 120}]"))
+        tail = " Installed" if first + i in installed else " Star rating: 4.5 91 MB"
+        items.append(leaf(label + tail, b=f"[348,{top}][1044,{top + 185}]"))
+    return screen(chips(category), group("[0,420][1080,2340]", *items))
+
+
+def category_list(names):
+    return screen(chips(), group("[0,420][1080,2340]",
+                                 *[leaf(n, b=f"[75,{450 + i * 200}][1005,{600 + i * 200}]") for i, n in enumerate(names)]))
+
+
+def details_page(title, developer):
+    return screen(leaf("Back"), leaf(text=title, b="[200,300][900,380]"), leaf(text=developer, b="[200,390][900,440]"),
+                  leaf(text="4.5", b="[100,500][300,560]"), leaf(text="12+", b="[400,500][600,560]"),
+                  leaf(text="Install", b="[60,700][1020,820]"))
+
+
+HOME = screen(leaf("Home"), leaf("Top charts", b="[0,2200][270,2340]"))
+PROMPT = screen(leaf(text="Want to stay in the loop?", b="[100,900][980,1000]"), leaf(text="No thanks", b="[100,1100][500,1200]"))
+UI = {"home": {"apps": "https://play.google.com/store/apps", "games": "https://play.google.com/store/games"},
+      "chart_tab": {"desc": "Top charts"}, "chart_page": {"desc": "Top free"},
+      "categories_chip": {"desc": "Categories"}, "row_marker": " Star rating:", "rows": 7, "swipes": 8}
+
+
+class FakePhone:
+    """A phone that records every input and every check, and answers each dump with the screen of its state; a tap
+    moves the state by the description of the node it reaches, a swipe, Back and an intent by their own names."""
+
+    def __init__(self, screens, moves, focus=FOCUS_PLAY):
+        self.screens, self.moves, self.focus = screens, moves, focus
+        self.state, self.inputs, self.events, self.pkgs = "blank", [], [], {"a.b", "com.android.vending"}
+        self.whats = []  # what each input reached, on the screen it was sent to
+
+    def what(self, command):
+        if command.startswith("am start"):
+            words = shlex.split(command)
+            return "start:" + words[words.index("-d") + 1]
+        if command.startswith("input tap"):
+            x, y = map(int, command.split()[2:4])
+            hit = pool.top_node(pool.nodes(self.xml()), (x, y))
+            return "tap:" + ((hit.get("content-desc") or hit.get("text")) if hit is not None else "")
+        if command.startswith("input swipe"):
+            return "swipe"
+        return command.replace("input keyevent KEYCODE_", "").lower()
+
+    def xml(self):
+        if self.state.startswith("d:"):
+            return self.screens.get(self.state, screen())
+        return self.screens[self.state]
+
+    def input(self, command, wait=True, what="input"):
+        self.inputs.append(command)
+        self.events.append("input")
+        w = self.what(command)
+        self.whats.append(w)
+        if w.startswith("start:market://details?id="):
+            self.state = "d:" + w.split("=", 1)[1]
+        else:
+            self.state = self.moves.get((self.state, w), self.moves.get((None, w), self.state))
+
+    def key(self, name):
+        return self.input(f"input keyevent {name}", what=f"key {name}")
+
+    def shell(self, command, check=True, timeout=600):
+        if command != pool.FOCUS_COMMAND:  # every input goes through input(); the shell only reads the focus
+            raise AssertionError(f"pool sent {command!r} through shell")
+        self.events.append("focus")
+        return self.focus(self) if callable(self.focus) else self.focus
+
+    def ui_dump(self):
+        self.events.append("dump")
+        return self.xml().encode()
+
+    def packages(self):
+        self.events.append("packages")
+        return set(self.pkgs)
+
+    def taps(self):
+        return [c for c in self.inputs if c.startswith("input tap") or c.startswith("input swipe")]
+
+    def checked(self):
+        """True when every tap and swipe followed a fresh dump and then a focus check."""
+        out = True
+        for i, e in enumerate(self.events):
+            if e == "input" and self.inputs[self.events[:i + 1].count("input") - 1].startswith(("input tap",
+                                                                                                "input swipe")):
+                out = out and self.events[i - 2:i] == ["dump", "focus"]
+        return out
+
+
+def run_quietly(argv, phone, web=None):
+    """pool.main with a fake phone (and Play's web site, as urlopen), no waiting; (SystemExit or None, stderr)."""
+    err, out = io.StringIO(), io.StringIO()
+    patches = [mock.patch.object(pool.device, "Phone", lambda: phone), mock.patch.object(pool, "pause", lambda s: None)]
+    if web is not None:
+        patches.append(mock.patch.object(pool.urllib.request, "urlopen", web))
+    with contextlib.ExitStack() as stack:
+        for p in patches:
+            stack.enter_context(p)
+        stack.enter_context(contextlib.redirect_stderr(err))
+        stack.enter_context(contextlib.redirect_stdout(out))
+        try:
+            pool.main(argv)
+            stop = None
+        except SystemExit as e:
+            stop = e
+    return stop, err.getvalue() + out.getvalue()
+
+
+class Response:
+    def __init__(self, url, body):
+        self.url, self.body = url, body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def geturl(self):
+        return self.url
+
+    def read(self):
+        return self.body.encode()
+
+
+def fake_web(searches, details, sent=None):
+    """urlopen over Play's web site: `searches` maps a query, `details` a package, to a page, an error code, or a
+    (final URL, page) pair for a redirect; anything else is a 404."""
+    def urlopen(request, timeout=None):
+        url = request.full_url
+        parts = urllib.parse.urlsplit(url)
+        q = urllib.parse.parse_qs(parts.query)
+        value = (searches.get(q["q"][0], 404) if parts.path.endswith("/search")
+                 else details.get(q["id"][0], 404) if parts.path.endswith("/details") else 404)
+        if sent is not None:
+            sent.append(url)
+        if isinstance(value, int):
+            raise urllib.error.HTTPError(url, value, "error", {}, None)
+        if isinstance(value, tuple):
+            return Response(*value)
+        return Response(url, value)
+    return urlopen
+
+
+def links(*packages):
+    return "".join(f'<a href="/store/apps/details?id={p}">x</a>' for p in packages)
+
+
+def downloads(bucket):
+    return f'<div class="wVqUob"><div class="ClM7O">{bucket}</div><div class="g1rdde">Downloads</div></div>'
 
 
 
@@ -80,36 +267,118 @@ class Pool(unittest.TestCase):
                           (2, "Trendyol - Online Alışveriş Shopping Online marketplace"),
                           (3, "Telegram Communication Messaging Sharing")])  # an installed app shows no rating
         self.assertEqual(pool.chart_rows("not xml", self.MARK), [])
+
+    def test_a_row_is_a_description_with_the_marker_or_installed(self):
+        p = self.PLAY
+        rank = f'<node {p} text="1" bounds="[36,544][144,604]"/>'
+        for desc in ("Sponsored WhatsApp Communication", "Top free", "Installed", "Communication Installed now"):
+            xml = f'<hierarchy>{rank}<node {p} content-desc="{desc}" bounds="[348,482][1044,667]"/></hierarchy>'
+            self.assertEqual(pool.chart_rows(xml, self.MARK), [], desc)
+        xml = (f'<hierarchy>{rank}<node {p} content-desc="Ad Shown Here" bounds="[348,482][1044,667]"/>'
+               f'<node {p} content-desc="WhatsApp Communication Star rating: 4.5" bounds="[348,482][1044,667]"/>'
+               '</hierarchy>')
+        self.assertEqual(pool.chart_rows(xml, self.MARK), [(1, "WhatsApp Communication")])
+
+    def test_two_labels_at_one_rank_stop(self):
+        p = self.PLAY
+        rank = f'<node {p} text="1" bounds="[36,544][144,604]"/>'
+        two = (f'<hierarchy>{rank}<node {p} content-desc="WhatsApp Communication Star rating: 4.5" '
+               f'bounds="[348,482][1044,667]"/><node {p} content-desc="Telegram Communication Star rating: 4.4" '
+               'bounds="[348,500][1044,600]"/></hierarchy>')
+        with self.assertRaises(SystemExit):
+            pool.chart_rows(two, self.MARK)
+        twice = (f'<hierarchy>{rank}<node {p} content-desc="WhatsApp Communication Star rating: 4.5" '
+                 f'bounds="[348,482][1044,667]"/><node {p} text="1" bounds="[36,844][144,904]"/>'
+                 f'<node {p} content-desc="Telegram Communication Star rating: 4.4" bounds="[348,782][1044,967]"/>'
+                 '</hierarchy>')
+        with self.assertRaises(SystemExit):
+            pool.chart_rows(twice, self.MARK)
+        # one row's description on a node and its child: one label
+        same = two.replace("Telegram Communication Star rating: 4.4", "WhatsApp Communication Star rating: 4.5")
+        self.assertEqual(pool.chart_rows(same, self.MARK), [(1, "WhatsApp Communication")])
         self.assertTrue(pool.has_desc(self.chart_screen(), "Top free"))
         self.assertFalse(pool.has_desc(self.chart_screen(), "Hidden Star rating: 2.0"))  # no area on the screen
 
-    def test_titles_are_guessed_before_the_category_and_checked_on_the_details_page(self):
+    def test_titles_are_guessed_before_a_category_or_genre_name(self):
         self.assertEqual(pool.guess_title("WhatsApp Communication Messaging", "Communication"), "WhatsApp")
+        # the chart's own category first: a genre or category word inside the title does not cut it
         self.assertEqual(pool.guess_title("Spotify: Music and Podcasts Music & Audio Podcast", "Music & Audio"),
                          "Spotify: Music and Podcasts")
-        self.assertIsNone(pool.guess_title("TikTok Social Networking Live", "Entertainment"))
+        # any app category of Play's list, not only the chart's: TikTok names Social in Entertainment's chart
+        self.assertEqual(pool.guess_title("TikTok Social Networking Live", "Entertainment"), "TikTok")
+        # Games rows name a genre after the title, and their tags may name more genres
+        self.assertEqual(pool.guess_title("Subway Surfers Arcade Casual Single player", "Games"), "Subway Surfers")
+        self.assertEqual(pool.guess_title("Roblox Adventure Multiplayer Casual", "Games"), "Roblox")
+        self.assertEqual(pool.guess_title("Candy Crush Saga Puzzle Match 3 Casual", "Games"), "Candy Crush Saga")
+        self.assertEqual(pool.guess_title("8 Ball Pool Sports Billiards", "Games"), "8 Ball Pool")
+        self.assertIsNone(pool.guess_title("King Legends Fun Times", "Entertainment"))
         self.assertIsNone(pool.guess_title("Communication", "Communication"))  # never an empty title
-        p = self.PLAY
-        page = (f'<hierarchy><node {p} text="WhatsApp"/><node {p} text="WhatsApp LLC"/><node {p} text="4.5"/>'
-                f'<node {p} text="5B+"/><node {p} text="Install"/></hierarchy>')
+        self.assertIsNone(pool.guess_title("Racing", "Games"))
+
+    def test_the_details_page_must_show_the_title(self):
+        page = details_page("WhatsApp", "WhatsApp LLC")
         label = "WhatsApp Communication Messaging"
         self.assertEqual(pool.details_title(page, label, "WhatsApp"), "whatsapp")
-        self.assertEqual(pool.details_bucket(page), "5B+")
-        # another app's page: its title does not begin the label at a word boundary
-        self.assertIsNone(pool.details_title(page.replace('text="WhatsApp"', 'text="WhatsApp Business"'), label,
-                                             "WhatsApp"))
-        self.assertIsNone(pool.details_title(page, "WhatsAppX Communication", None))
-        # a shorter text that begins the label does not pass for a longer guessed title
+        # with a guess, a text equal to it: another app's page whose title only begins with it does not pass
+        self.assertIsNone(pool.details_title(details_page("WhatsApp Business", "WhatsApp LLC"), label, "WhatsApp"))
         self.assertIsNone(pool.details_title(page, "WhatsApp Business Communication", "WhatsApp Business"))
         # texts of another app's window are never read
-        self.assertIsNone(pool.details_title(page.replace(p, 'package="org.other"'), label, None))
+        self.assertIsNone(pool.details_title(page.replace(PLAY_PKG, 'package="org.other"'), label, "WhatsApp"))
+
+    def test_with_no_guess_the_text_must_be_the_pages_title_not_the_developers_name(self):
+        label = "King Legends Fun Times"
+        # Candy Crush's page: King, its developer, begins the label at a word boundary, but is not the page's title
+        self.assertIsNone(pool.details_title(details_page("Candy Crush Saga", "King"), label))
+        self.assertEqual(pool.details_title(details_page("King Legends", "Legends Studio"), label), "king legends")
+        # the title is Play's topmost text, with the developer's line below it
+        self.assertIsNone(pool.details_title(details_page("Legends Studio", "King Legends"), label))
+        self.assertIsNone(pool.details_title(screen(leaf(text="King Legends", b="[200,300][900,380]")), label))
+        # at least 4 characters
+        self.assertIsNone(pool.details_title(details_page("Abc", "Dev"), "Abc Fun Times"))
+        self.assertIsNone(pool.details_title(details_page("WhatsAppX", "Dev"), "WhatsApp Fun"))
 
     def test_web_details_give_the_install_bucket(self):
         html = ('<div class="wVqUob"><div class="ClM7O">4.5star</div><div class="g1rdde">243M reviews</div></div>'
                 '<div class="wVqUob"><div class="ClM7O">10B+</div><div class="g1rdde">Downloads</div></div>')
         self.assertEqual(pool.web_bucket(html), "10B+")
         self.assertEqual(pool.bucket_value(pool.web_bucket(html.replace("10B+", "100K+"))), 10**5)
+        self.assertEqual(pool.web_bucket(html.replace("10B+", "500+")), "500+")
         self.assertEqual(pool.web_bucket("<div>no count</div>"), "")
+
+    def test_an_age_rating_is_never_a_bucket(self):
+        for text in ("12+", "18+", "3+", "50+", "99+"):
+            self.assertIsNone(pool.BUCKET.match(text), text)
+            self.assertEqual(pool.bucket_value(text), 0, text)
+        for text, value in (("100+", 100), ("1,000+", 1000), ("5K+", 5000), ("1.5K+", 1500), ("1B+", 10**9)):
+            self.assertEqual(pool.bucket_value(text), value, text)
+        html = '<div class="ClM7O"><span>12+</span></div><div class="g1rdde">Downloads</div>'
+        self.assertEqual(pool.web_bucket(html.replace("<span>12+</span>", "12+")), "")
+        self.assertEqual(pool.web_bucket('<div>Rated for 12+</div><div>Downloads</div>'), "")
+
+    def test_the_focus_is_read_from_dumpsys_window(self):
+        self.assertEqual(pool.focused_package(FOCUS_PLAY), "com.android.vending")
+        self.assertEqual(pool.focused_package(FOCUS_OTHER), "org.other")
+        self.assertEqual(pool.focused_package(FOCUS_PLAY + FOCUS_PLAY), "com.android.vending")
+        for text in ("", "  mCurrentFocus=null\n", FOCUS_PLAY + FOCUS_OTHER, FOCUS_PLAY + "  mCurrentFocus=null\n",
+                     "  mCurrentFocus=Window{ab12 u0 PopupWindow:1d2e3f}\n"):
+            self.assertIsNone(pool.focused_package(text), text)
+
+    def test_a_tap_must_hit_its_target(self):
+        tab = leaf("Top charts", b="[0,2200][270,2340]")
+        key = pool.node_key(pool.target_nodes(screen(tab), {"desc": "Top charts"}, self.MARK)[0])
+        self.assertTrue(pool.hit_ok(screen(tab), key, [(135, 2270)]))
+        # a view drawn after it over the point, of Play or of another window
+        self.assertFalse(pool.hit_ok(screen(tab, leaf(b="[0,2000][1080,2340]")), key, [(135, 2270)]))
+        self.assertFalse(pool.hit_ok(screen(tab, overlay=leaf(b="[0,2000][1080,2340]", pkg='package="org.other"')),
+                                     key, [(135, 2270)]))
+        # a child of the target is the target
+        nested = (f'<node {PLAY_PKG} class="c" text="" content-desc="Top charts" bounds="[0,2200][270,2340]">'
+                  + leaf(text="Top charts", b="[20,2250][250,2300]") + '</node>')
+        key = pool.node_key(pool.target_nodes(screen(nested), {"desc": "Top charts"}, self.MARK)[0])
+        self.assertTrue(pool.hit_ok(screen(nested), key, [(135, 2270)]))
+        # the same node with other bounds is not the same node
+        self.assertFalse(pool.hit_ok(screen(nested.replace("[0,2200][270,2340]", "[0,2100][270,2340]")), key,
+                                     [(135, 2270)]))
 
     def test_search_candidates_keep_the_pages_order_without_repeats(self):
         html = ('<a href="/store/apps/details?id=com.whatsapp">x</a><a href="/store/apps/details?id=com.whatsapp">'
@@ -137,9 +406,17 @@ class Pool(unittest.TestCase):
                 pool.tap_target(xml, target, self.MARK)
         self.assertIsNone(pool.tap_target(xml, {"id": "v:id/none"}, self.MARK))
 
-    def test_swipes_stay_inside_plays_window(self):
-        self.assertEqual(pool.swipe_points(self.chart_screen()), (540, 1755, 540, 702))
-        self.assertIsNone(pool.swipe_points('<hierarchy><node package="org.other" bounds="[0,0][1080,2340]"/></hierarchy>'))
+    def test_swipes_run_over_the_list_that_holds_the_rows(self):
+        def is_row(x, n):
+            return pool.is_row_desc(pool.desc_of(n), self.MARK)
+        page = chart_page(1, ["A Communication", "B Communication"], "Communication")
+        view = pool.scroll_view(page, is_row)
+        self.assertEqual(pool.bounds(view), (0, 420, 1080, 2340))
+        self.assertEqual(pool.swipe_points(pool.bounds(view)), (540, 1860, 540, 996))
+        self.assertIsNone(pool.scroll_view(chart_page(1, ["A Communication"], "Communication"), is_row))  # one row
+        self.assertIsNone(pool.scroll_view(page.replace(PLAY_PKG, 'package="org.other"'), is_row))
+        short = page.replace('bounds="[0,420][1080,2340]"', 'bounds="[0,420][1080,800]"')
+        self.assertIsNone(pool.scroll_view(short, is_row))
 
     def test_label_listings_round_trip(self):
         with tempfile.TemporaryDirectory() as d:
@@ -150,6 +427,287 @@ class Pool(unittest.TestCase):
             self.assertEqual(pool.read_table(path, pool.LABEL_COLUMNS),
                              [{"date": "2026-11-29", "category": "Communication", "rank": "1",
                                "label": "WhatsApp Communication"}])
+
+
+class Chart(unittest.TestCase):
+    """pool.py chart on a fake phone: every input through Phone.input, each tap and swipe checked."""
+    LABELS = [f"App{i} Communication Messaging" for i in range(1, 10)]
+
+    def screens(self, **change):
+        s = {"blank": screen(), "home": HOME, "prompt": PROMPT,
+             "chart0": chart_page(1, ["Other Tools", "More Tools"]),
+             "listA": category_list(["Art & Design", "Auto & Vehicles", "Beauty", "Books & Reference", "Business"]),
+             "listB": category_list(["Comics", "Communication", "Dating", "Education", "Entertainment"]),
+             "c1": chart_page(1, self.LABELS[0:3], "Communication"),
+             "c2": chart_page(3, self.LABELS[2:6], "Communication", installed=(4,)),
+             "c3": chart_page(7, self.LABELS[6:9], "Communication")}
+        s.update(change)
+        return s
+
+    MOVES = {(None, "start:https://play.google.com/store/apps"): "home", ("home", "tap:Top charts"): "chart0",
+             ("chart0", "tap:Categories"): "listA", ("listA", "swipe"): "listB", ("listB", "tap:Communication"): "c1",
+             ("c1", "swipe"): "c2", ("c2", "swipe"): "c3", ("prompt", "back"): "home", (None, "home"): "blank"}
+
+    def run_chart(self, phone, ui=UI, category="Communication"):
+        with tempfile.TemporaryDirectory() as d:
+            ui_path, out = os.path.join(d, "ui.json"), os.path.join(d, "labels.tsv")
+            put(ui_path, json.dumps(ui))
+            stop, text = run_quietly(["chart", category, "--ui", ui_path, "--date", "2026-11-29", "--out", out], phone)
+            rows = pool.read_table(out, pool.LABEL_COLUMNS) if os.path.exists(out) else None
+        return stop, rows, text
+
+    def assert_closed(self, phone):
+        """Home, then the package list, on every path."""
+        self.assertEqual(phone.inputs[-1], "input keyevent KEYCODE_HOME")
+        self.assertEqual(phone.events[-1], "packages")
+        self.assertEqual(phone.events.count("packages"), 2)
+        self.assertTrue(phone.checked())
+
+    def test_a_category_is_read_through_checked_inputs(self):
+        phone = FakePhone(self.screens(), self.MOVES)
+        stop, rows, text = self.run_chart(phone)
+        self.assertIsNone(stop, text)
+        self.assertEqual([(r["rank"], r["label"]) for r in rows],
+                         [(str(i), self.LABELS[i - 1]) for i in range(1, 8)])
+        self.assertEqual(phone.whats[1:-1],
+                         ["tap:Top charts", "tap:Categories", "swipe", "tap:Communication", "swipe", "swipe"])
+        self.assertIn("--activity-clear-task", phone.inputs[0])
+        self.assertNotIn("input keyevent KEYCODE_BACK", phone.inputs)
+        self.assert_closed(phone)
+
+    def test_no_swipe_on_a_chart_that_does_not_show_its_category(self):
+        # after one swipe the chip no longer names the category: the round is not the chart, and the reading stops
+        phone = FakePhone(self.screens(c2=chart_page(3, self.LABELS[2:6])), self.MOVES)
+        stop, rows, text = self.run_chart(phone)
+        self.assertIsNone(stop, text)
+        self.assertEqual([r["rank"] for r in rows], ["1", "2", "3"])
+        self.assertIn("found no rows", text)
+        self.assertEqual(sum(c.startswith("input swipe") for c in phone.inputs), 2)  # the list's and the chart's one
+        self.assert_closed(phone)
+        # the chip names another category: the switch's check stops before any swipe on the chart
+        phone = FakePhone(self.screens(c1=chart_page(1, self.LABELS[0:3], "Dating")), self.MOVES)
+        stop, rows, _ = self.run_chart(phone)
+        self.assertIn("did not switch", str(stop))
+        self.assertEqual(sum(c.startswith("input swipe") for c in phone.inputs), 1)
+        self.assert_closed(phone)
+        # the category shown, but not at the chip's height
+        moved = chart_page(1, self.LABELS[0:3], "Communication").replace("[428,302][943,398]", "[428,1302][943,1398]")
+        phone = FakePhone(self.screens(c1=moved), self.MOVES)
+        stop, _, _ = self.run_chart(phone)
+        self.assertIn("did not switch", str(stop))
+
+    def test_no_input_while_another_app_holds_the_focus(self):
+        phone = FakePhone(self.screens(), self.MOVES, focus=FOCUS_OTHER)
+        stop, rows, _ = self.run_chart(phone)
+        self.assertIsInstance(stop, pool.device.Refused)
+        self.assertEqual(phone.taps(), [])
+        self.assert_closed(phone)
+        # the focus leaves Play on the chart: no swipe there
+        phone = FakePhone(self.screens(), self.MOVES, focus=lambda p: FOCUS_OTHER if p.state == "c1" else FOCUS_PLAY)
+        stop, _, _ = self.run_chart(phone)
+        self.assertIsInstance(stop, pool.device.Refused)
+        self.assertEqual(phone.whats[-2], "tap:Communication")
+        self.assert_closed(phone)
+
+    def test_no_tap_when_another_view_covers_the_point(self):
+        for overlay in (dict(overlay=leaf(b="[0,2000][1080,2340]", pkg='package="org.other"')),
+                        dict(cover=leaf("Sheet", b="[0,2000][1080,2340]"))):
+            cover = overlay.pop("cover", "")
+            home = screen(leaf("Home"), leaf("Top charts", b="[0,2200][270,2340]"), cover, **overlay)
+            phone = FakePhone(self.screens(home=home), self.MOVES)
+            stop, _, _ = self.run_chart(phone)
+            self.assertIsInstance(stop, pool.device.Refused)
+            self.assertIn("covers", str(stop))
+            self.assertEqual(phone.taps(), [])
+            self.assert_closed(phone)
+
+    def test_no_tap_when_the_fresh_dump_differs(self):
+        # the tab moves between the dump the step waited for and the fresh one
+        dumps = iter([HOME, HOME.replace("[0,2200][270,2340]", "[0,2100][270,2240]")] + [HOME] * 20)
+        screens = self.screens()
+        phone = FakePhone(screens, self.MOVES)
+        real = phone.xml
+        phone.xml = lambda: next(dumps) if phone.state == "home" else real()
+        stop, _, _ = self.run_chart(phone)
+        self.assertIsInstance(stop, pool.device.Refused)
+        self.assertEqual(phone.taps(), [])
+        self.assert_closed(phone)
+
+    def test_back_once_and_only_over_a_known_prompt_in_plays_focus(self):
+        moves = dict(self.MOVES)
+        moves[(None, "start:https://play.google.com/store/apps")] = "prompt"
+        phone = FakePhone(self.screens(), moves)
+        stop, rows, text = self.run_chart(phone)
+        self.assertIsNone(stop, text)
+        self.assertEqual(phone.inputs.count("input keyevent KEYCODE_BACK"), 1)
+        # a prompt that stays: Back once, then a stop
+        moves[("prompt", "back")] = "prompt"
+        phone = FakePhone(self.screens(), moves)
+        stop, _, _ = self.run_chart(phone)
+        self.assertIn("shows no 'Top charts'", str(stop))
+        self.assertEqual(phone.inputs.count("input keyevent KEYCODE_BACK"), 1)
+        self.assert_closed(phone)
+        # an unknown screen, or a known prompt while another app holds the focus: no Back at all
+        for screens, focus in ((self.screens(prompt=screen(leaf(text="Sign in to continue"))), FOCUS_PLAY),
+                               (self.screens(), FOCUS_OTHER)):
+            phone = FakePhone(screens, moves, focus=focus)
+            stop, _, _ = self.run_chart(phone)
+            self.assertIsNotNone(stop)
+            self.assertNotIn("input keyevent KEYCODE_BACK", phone.inputs)
+            self.assert_closed(phone)
+
+    def test_a_rank_with_two_labels_across_rounds_stops(self):
+        c2 = chart_page(3, ["Changed Communication"] + self.LABELS[3:6], "Communication")
+        phone = FakePhone(self.screens(c2=c2), self.MOVES)
+        stop, rows, _ = self.run_chart(phone)
+        self.assertIn("rank 3 with two labels", str(stop))
+        self.assertIsNone(rows)
+        self.assert_closed(phone)
+
+    def test_gaps_in_the_ranks_are_reported(self):
+        c2 = chart_page(5, self.LABELS[4:6], "Communication")
+        phone = FakePhone(self.screens(c2=c2), self.MOVES)
+        stop, rows, text = self.run_chart(phone)
+        self.assertIsNone(stop, text)
+        self.assertEqual([r["rank"] for r in rows], ["1", "2", "3", "5", "6", "7", "8"])
+        self.assertIn("gaps in the ranks: 4", text)
+
+    def test_the_package_list_is_checked_after_an_error(self):
+        phone = FakePhone(self.screens(home=screen(leaf("Home"))), self.MOVES)
+        real = phone.packages
+        calls = []
+
+        def packages():
+            calls.append(1)
+            return real() | ({"new.app"} if len(calls) > 1 else set())
+        phone.packages = packages
+        stop, _, _ = self.run_chart(phone)
+        self.assertIn("package list changed", str(stop))
+        self.assertEqual(phone.inputs[-1], "input keyevent KEYCODE_HOME")
+
+    def test_the_games_chart_needs_no_category(self):
+        games = [f"Game{i} Arcade Casual" for i in range(1, 8)]
+        screens = {"blank": screen(), "home": HOME, "g1": chart_page(1, games[:4]), "g2": chart_page(4, games[3:])}
+        moves = {(None, "start:https://play.google.com/store/games"): "home", ("home", "tap:Top charts"): "g1",
+                 ("g1", "swipe"): "g2", (None, "home"): "blank"}
+        phone = FakePhone(screens, moves)
+        stop, rows, text = self.run_chart(phone, category="Games")
+        self.assertIsNone(stop, text)
+        self.assertEqual([r["label"] for r in rows], games)
+        self.assertEqual(phone.whats[1:-1], ["tap:Top charts", "swipe"])
+        self.assert_closed(phone)
+
+
+class Resolve(unittest.TestCase):
+    """pool.py resolve on a fake phone and a fake Play web site."""
+    LABELS = [("Communication", "1", "WhatsApp Communication Messaging"),
+              ("Games", "1", "Subway Surfers Arcade Casual Single player"),
+              ("Entertainment", "2", "King Legends Fun Times")]
+    PAGES = {"d:com.whatsapp.w4b": details_page("WhatsApp Business", "WhatsApp LLC"),
+             "d:com.whatsapp": details_page("WhatsApp", "WhatsApp LLC"),
+             "d:a.fake": details_page("Subway Surfers", "Copycat"),
+             "d:com.kiloo.subwaysurf": details_page("Subway Surfers", "SYBO Games"),
+             "d:com.king.candycrushsaga": details_page("Candy Crush Saga", "King")}
+    SEARCHES = {"WhatsApp": links("com.whatsapp.w4b", "com.whatsapp"),
+                "Subway Surfers": links("a.fake", "com.kiloo.subwaysurf"),
+                "King Legends Fun Times": links("com.king.candycrushsaga")}
+    DETAILS = {"com.whatsapp": downloads("5B+"), "a.fake": 404, "com.kiloo.subwaysurf": downloads("1B+"),
+               "com.king.candycrushsaga": downloads("1B+")}
+
+    def run_resolve(self, searches=None, details=None, labels=None):
+        phone = FakePhone(dict(self.PAGES, blank=screen()), {(None, "home"): "blank"})
+        sent = []
+        web = fake_web(self.SEARCHES if searches is None else searches, self.DETAILS if details is None else details,
+                       sent)
+        with tempfile.TemporaryDirectory() as d:
+            src, out, miss = (os.path.join(d, n) for n in ("labels.tsv", "raw.tsv", "unresolved.tsv"))
+            pool.write_table(src, [dict(zip(pool.LABEL_COLUMNS, ("2026-11-29",) + row)) for row in
+                                   (labels or self.LABELS)], pool.LABEL_COLUMNS)
+            stop, text = run_quietly(["resolve", "--in", src, "--out", out, "--unresolved", miss], phone, web)
+            rows, unresolved = pool.read_rows(out), pool.read_table(miss, pool.UNRESOLVED_COLUMNS)
+        return stop, rows, unresolved, phone, sent, text
+
+    def test_each_candidate_is_checked_on_a_fresh_page_and_the_bucket_comes_from_the_web(self):
+        stop, rows, unresolved, phone, sent, text = self.run_resolve()
+        self.assertIsNone(stop, text)
+        self.assertEqual([(r["package"], r["bucket"]) for r in rows],
+                         [("com.whatsapp", "5B+"), ("com.kiloo.subwaysurf", "1B+")])  # a.fake: web 404, a miss
+        self.assertEqual([r["rank"] for r in unresolved], ["2"])  # the developer's name is not the page's title
+        self.assertEqual(unresolved[0]["tried"], "com.king.candycrushsaga")
+        starts = [c for c in phone.inputs if c.startswith("am start")]
+        self.assertEqual(len(starts), 5)
+        self.assertTrue(all("--activity-clear-task" in c for c in starts))
+        self.assertEqual(phone.taps(), [])
+        self.assertEqual(phone.inputs[-1], "input keyevent KEYCODE_HOME")
+        self.assertEqual(phone.events[-1], "packages")
+        self.assertIn("0 unknown buckets, 0 duplicate packages", text)
+        # only the guessed title, then the label, is sent; nothing of the phone's screen
+        queries = [urllib.parse.parse_qs(urllib.parse.urlsplit(u).query).get("q", [None])[0] for u in sent]
+        self.assertEqual([q for q in queries if q], ["WhatsApp", "Subway Surfers", "King Legends Fun Times"])
+
+    def test_a_search_404_is_a_miss_and_an_unknown_bucket_is_counted(self):
+        searches = dict(self.SEARCHES, WhatsApp=404)
+        searches["WhatsApp Communication Messaging"] = links("com.whatsapp")
+        stop, rows, _, _, _, text = self.run_resolve(searches, dict(self.DETAILS, **{"com.whatsapp": "<div/>"}))
+        self.assertIsNone(stop, text)
+        self.assertEqual(rows[0]["bucket"], "unknown")
+        self.assertIn("1 unknown buckets", text)
+
+    def test_duplicate_packages_are_counted(self):
+        labels = [("Communication", "1", "WhatsApp Communication Messaging"),
+                  ("Social", "4", "WhatsApp Communication Messaging")]
+        stop, rows, _, _, _, text = self.run_resolve(labels=labels)
+        self.assertIsNone(stop, text)
+        self.assertIn("1 duplicate packages (com.whatsapp)", text)
+
+    def test_a_429_stops_cleanly_and_keeps_the_rows_written(self):
+        searches = dict(self.SEARCHES, **{"Subway Surfers": 429})
+        stop, rows, unresolved, phone, sent, text = self.run_resolve(searches)
+        self.assertIn("429", str(stop))
+        self.assertEqual([r["package"] for r in rows], ["com.whatsapp"])
+        self.assertEqual(unresolved, [])
+        self.assertFalse(any("King" in u for u in sent))  # never retried, nothing after the stop
+        self.assertEqual(phone.inputs[-1], "input keyevent KEYCODE_HOME")
+        self.assertEqual(phone.events[-1], "packages")
+
+    def test_a_consent_page_stops(self):
+        details = dict(self.DETAILS, **{"com.whatsapp": ("https://consent.google.com/ml?continue=x", "<form>")})
+        stop, rows, _, phone, _, _ = self.run_resolve(details=details)
+        self.assertIn("consent or CAPTCHA", str(stop))
+        self.assertEqual(rows, [])
+        self.assertEqual(phone.events[-1], "packages")
+
+    def test_web_errors(self):
+        for code, kind in ((404, pool.WebMiss), (429, pool.WebStop), (500, pool.WebStop)):
+            with mock.patch.object(pool.urllib.request, "urlopen", fake_web({}, {"a.b": code})):
+                with self.assertRaises(kind):
+                    pool.web_get(pool.DETAILS.format(p="a.b"))
+
+        def offline(request, timeout=None):
+            raise urllib.error.URLError("no route")
+        with mock.patch.object(pool.urllib.request, "urlopen", offline):
+            with self.assertRaises(pool.WebStop):
+                pool.web_get(pool.DETAILS.format(p="a.b"))
+        for final, page in (("https://www.google.com/sorry/index?continue=x", "<p>unusual traffic</p>"),
+                            ("https://play.google.com/store/apps", '<div id="captcha-form"></div>')):
+            with mock.patch.object(pool.urllib.request, "urlopen", fake_web({}, {"a.b": (final, page)})):
+                with self.assertRaises(pool.WebStop):
+                    pool.web_get(pool.DETAILS.format(p="a.b"))
+
+    def test_the_phone_is_left_at_home_and_checked_when_the_phone_fails(self):
+        phone = FakePhone(dict(self.PAGES, blank=screen()), {(None, "home"): "blank"})
+
+        def broken():
+            raise RuntimeError("adb went away")
+        phone.ui_dump = broken
+        with tempfile.TemporaryDirectory() as d:
+            src, out = os.path.join(d, "labels.tsv"), os.path.join(d, "raw.tsv")
+            pool.write_table(src, [dict(zip(pool.LABEL_COLUMNS, ("2026-11-29",) + self.LABELS[0]))],
+                             pool.LABEL_COLUMNS)
+            with self.assertRaises(RuntimeError):
+                run_quietly(["resolve", "--in", src, "--out", out], phone, fake_web(self.SEARCHES, self.DETAILS))
+        self.assertEqual(phone.inputs[-1], "input keyevent KEYCODE_HOME")
+        self.assertEqual(phone.events[-1], "packages")
 
 
 class Cover(unittest.TestCase):
