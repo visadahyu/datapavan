@@ -213,6 +213,15 @@ class MainActivity : ComponentActivity() {
         // script, never release builds.
         val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ScreenProtection.attach(this, screenshotsForTests = testBuild && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
+        // Debug builds only: scripts/verify-network.sh and the other checks start the tunnel for their own apps from adb,
+        // since the VPN service itself is not exported; starting it reads and shows nothing, so it does not wait for the
+        // lock, which a check on a locked phone under ADR 0047's profile could not open (scripts/verify-wireguard-import.sh).
+        val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (debuggable && savedInstanceState == null && intent.getBooleanExtra(EXTRA_START, false)) {
+            onlyApps = intent.getStringExtra(NetworkVpnService.EXTRA_ONLY_APPS)
+            requestStart()
+        }
+        if (debuggable && intent.getBooleanExtra(EXTRA_STOP, false)) stopTunnel()
         // Behind Advanced's own lock (W9, part 1, decision 6): nothing below is read until it is open.
         LockGate.guard(this) { opened(savedInstanceState) }
     }
@@ -310,14 +319,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        // Debug builds only: scripts/verify-network.sh starts the tunnel for its own apps from adb, since
-        // the VPN service itself is not exported.
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        if (debuggable && savedInstanceState == null && intent.getBooleanExtra(EXTRA_START, false)) {
-            onlyApps = intent.getStringExtra(NetworkVpnService.EXTRA_ONLY_APPS)
-            requestStart()
-        }
-        if (debuggable && intent.getBooleanExtra(EXTRA_STOP, false)) stopTunnel()
         if (debuggable) openNow(intent)
     }
 

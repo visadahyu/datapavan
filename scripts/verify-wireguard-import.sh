@@ -535,6 +535,9 @@ pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
 adb shell run-as "$PKG" kill -9 "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
+# ADR 0047's switch itself on (W9, part 1): the network process brings the store's own flag into line with it at its
+# start, so the dump's turning on alone would be undone.
+adb shell run-as "$PKG" sh -c "'printf on > /data/data/$PKG/no_backup/profile'" </dev/null
 adb shell am start -S -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up on the locked phone"
 within 10 store_has 1 "name locked unset routes 1$" ||
@@ -564,6 +567,7 @@ within 20 store_has 1 "name known set routes 1$" || fail "after the unlock the f
 within 10 notice_is none || fail "the notification stayed after the unlock: $(notice)"
 workload --es tcp 10.77.0.1:80
 grep -qx "tcp 10.77.0.1:80 pong" <<<"$(workload_log)" || fail "after the unlock the app's TCP did not reach the peer"
+adb shell run-as "$PKG" sh -c "'printf off > /data/data/$PKG/no_backup/profile'" </dev/null
 moved=$(sed -n 's/^ *tunnel-profile off moved //p' <<<"$(dump tunnel-profile off)")
 [ "$moved" = "2 unmoved 0" ] || fail "the profile turned off did not move both configurations back under key A: ${moved:-nothing said}"
 adb shell locksettings clear --old "$PIN" >/dev/null && PIN=""
