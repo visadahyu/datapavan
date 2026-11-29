@@ -4,7 +4,8 @@
 #   lab/gaps-tools/test-shell.sh
 #
 # - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new
-#   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top;
+#   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top, "am start -W"
+#   bounded;
 # - lab/gaps-tools/snapshots.sh against a temporary local tag in a throwaway repository: a sums file at HEAD that is
 #   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
 # - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
@@ -73,6 +74,19 @@ EOF
 expect "udp 10.1.10.1:1 10.1.10.3:53 10210 opened - -" "$(new_flows "$H/empty" <<<'udp 10.1.10.1:1 10.1.10.3:53 10210 opened - -')" "an empty window before"
 expect advanced,reference,reference,advanced,advanced,reference,reference,advanced,advanced,reference "$(observer_plan both 10)" "the order A, R, R, A"
 expect advanced,advanced "$(observer_plan advanced 2)" "one observer"
+# "am start -W", bounded: a fake adb that answers, one that fails, and one that never answers.
+printf '#!/bin/sh\necho "Status: ok $*"\n' >"$H/adb-ok"
+printf '#!/bin/sh\nexit 3\n' >"$H/adb-fail"
+printf '#!/bin/sh\nexec sleep 30\n' >"$H/adb-hang"
+chmod +x "$H/adb-ok" "$H/adb-fail" "$H/adb-hang"
+expect "Status: ok -s emulator-5600 shell am start -W -n a/.B" "$(start_w_within 5 "$H/adb-ok" emulator-5600 -n a/.B)" "a start that answers"
+code=0; start_w_within 5 "$H/adb-fail" emulator-5600 -n a/.B 2>/dev/null || code=$?
+expect 3 "$code" "a start that fails keeps adb's status"
+code=0; started=$SECONDS; err=$(start_w_within 1 "$H/adb-hang" emulator-5600 -n a/.B 2>&1 >/dev/null) || code=$?
+expect 124 "$code" "a start that never answers ends at its bound"
+contains "$err" "did not return within 1 s" "the bound's line"
+[ $((SECONDS - started)) -lt 10 ] || fail "the bound did not stop the hung start"
+ok
 quiet_within "load=1.50 other=80%" load || fail "a quiet sample"
 quiet_within "load=2.50 other=80%" load && fail "a load above 2.0"
 quiet_within "load=2.50 other=80%" other || fail "the load counts only before boot"

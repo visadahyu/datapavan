@@ -580,6 +580,9 @@ LOGCAT_PID=""
 IDENTIFIED=""
 # Every adb command names this emulator's serial.
 a() { "$ADB" -s "$SERIAL" "$@"; }
+# "am start -W" on this emulator, bounded at 120 s (lab/gaps-lib.sh's start_w_within): past it the step fails, as any
+# failed step does, and the boot with it.
+start_w() { start_w_within 120 "$ADB" "$SERIAL" "$@"; }
 
 stop_emulator() {
     [ -n "$EMU_PID" ] || return 0
@@ -787,12 +790,19 @@ install() { a install --no-incremental -r "$1" >/dev/null; }
 probe() {
     local app=$1 behaviour=$2 step=$3
     shift 3
-    a shell am start -W -f 0x10008000 -n "$app/org.visadahyu.lab.gapsprobe.GapsProbe" \
+    start_w -f 0x10008000 -n "$app/org.visadahyu.lab.gapsprobe.GapsProbe" \
+        --es behaviour "$behaviour" --es step "$step" "$@" >/dev/null
+}
+# The same, without waiting for the screen: for a step whose process may end before its screen is drawn.
+probe_nowait() {
+    local app=$1 behaviour=$2 step=$3
+    shift 3
+    a shell am start -f 0x10008000 -n "$app/org.visadahyu.lab.gapsprobe.GapsProbe" \
         --es behaviour "$behaviour" --es step "$step" "$@" >/dev/null
 }
 # Starts the fixture with the reads $1 and confirms its screen, as the maintainer would on a lab phone.
 fixture() {
-    a shell am start -W -f 0x10008000 -n "$FIXTURE/org.visadahyu.lab.gapsfixture.GapsFixture" --es reads "$1" >/dev/null
+    start_w -f 0x10008000 -n "$FIXTURE/org.visadahyu.lab.gapsfixture.GapsFixture" --es reads "$1" >/dev/null
     wait_line "fixture waiting confirm" 30
     tap_on "${FIXTURE//./\\.}" Confirm || { echo "the fixture's Confirm button was not found" >&2; return 1; }
 }
@@ -849,7 +859,7 @@ network_start() {
             # (the smoke run of 2026-11-29); the loop below waits for the tunnel instead.
             a shell am start -n "$NET_PKG/$NET_SCREEN" --es routes "$ROUTES" --es apps "$APPS" >/dev/null
         else
-            a shell am start -W -n "$NET_PKG/$NET_SCREEN" --ez start true >/dev/null
+            start_w -n "$NET_PKG/$NET_SCREEN" --ez start true >/dev/null
         fi
         for _ in $(seq 1 20); do vpn_up && return 0; sleep 1; done
         a shell am force-stop "$NET_PKG"
@@ -967,7 +977,9 @@ appops_closed() {
 self_instrument() {
     STAGE="appops-closed $1"
     a shell am force-stop "$PROBE"
-    probe "$PROBE" appops-closed self-instrument --es as "$1" || true
+    # Without -W: the probe's startInstrumentation stops its own process, at times before its screen is drawn (the
+    # hang above); the loop below waits for the step's word instead.
+    probe_nowait "$PROBE" appops-closed self-instrument --es as "$1" || true
     local _
     for _ in $(seq 1 45); do
         grep -qF "appops-closed $1 done" "$OUT/probe.raw" && return 0
@@ -1122,7 +1134,7 @@ dump_to() {
 }
 # The privacy dashboard from its start, in a task of its own, so that no page of an earlier read is on top.
 dashboard_open() {
-    a shell am start -W -f 0x10008000 -a android.intent.action.REVIEW_PERMISSION_USAGE </dev/null >/dev/null
+    start_w -f 0x10008000 -a android.intent.action.REVIEW_PERMISSION_USAGE </dev/null >/dev/null
     sleep 3
 }
 # The dashboard's lists as "title: summary" pairs: its main page (location, camera, microphone) and "See other
