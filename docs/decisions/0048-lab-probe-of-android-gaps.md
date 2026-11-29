@@ -1,6 +1,6 @@
 # 0048. A lab probe of where stock Android leaves privacy tools blind or exposed
 
-- Status: Accepted (by the maintainer on 2026-11-15)
+- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, the amendment accepted the same day ("Amendments")
 - Date: 2026-11-14
 - Fulfils: the probe app of [ADR 0041](0041-visibility-and-coexistence.md), decision 2. Its runs happen on the
   maintainer's machine, and CI only builds and unit-tests the probe (decision 7).
@@ -267,8 +267,7 @@ Also outside this ADR:
 
 ## Amendments
 
-**Proposed 2026-11-29, not accepted** (the maintainer accepts or refuses it before M1's build is merged; until then
-it changes nothing). For roadmap step M1 ([the pre-registration](../platform-gaps/M1-PREREGISTRATION.md)), as M1's
+**Accepted 2026-11-29 by the maintainer** («بله، می پذیرم»), before M1's build was merged. For roadmap step M1 ([the pre-registration](../platform-gaps/M1-PREREGISTRATION.md)), as M1's
 build of 2026-11-29 implements it:
 
 - **Boots, in place of a second run.** Decision 2's "one command" runs a row as several boots, each a fresh emulator
