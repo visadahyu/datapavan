@@ -60,11 +60,13 @@ resumed_package() {
 # "am start -W" through the adb $2 on the serial $3, with the rest of the arguments, bounded at $1 seconds. When the
 # started screen's process ends before the screen is drawn, Android never answers and "am start -W" waits for ever
 # (Android 10 on 2026-11-29: the probe instrumenting itself stopped its own process, and M1's queue waited 3 h 45 min).
-# Its status is adb's, or 124 past the bound, with a line on stderr.
+# Its status is adb's, or 124 past the bound, with a line on stderr. adb reads /dev/null: under timeout it is not in
+# the terminal's foreground group, and a read of the terminal would stop it; and a KILL follows 5 s after a TERM
+# that adb ignores.
 start_w_within() {
     local within=$1 adb=$2 serial=$3 code=0
     shift 3
-    timeout "$within" "$adb" -s "$serial" shell am start -W "$@" || code=$?
+    timeout -k 5 "$within" "$adb" -s "$serial" shell am start -W "$@" </dev/null || code=$?
     [ "$code" -ne 124 ] || echo "am start -W $* did not return within $within s" >&2
     return "$code"
 }
