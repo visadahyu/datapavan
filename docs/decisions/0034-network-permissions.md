@@ -316,10 +316,15 @@ org.visadahyu.datapavan.advanced.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 `<queries>`: exactly the one MAIN/LAUNCHER intent above. Libraries can add `<queries>` too, so they are
 checked like permissions.
 
-Exported components: the launcher activity, which is the audit's (Advanced has one launcher entry); the tile service,
-guarded by `BIND_QUICK_SETTINGS_TILE`; from 0.2.1, the home-screen widget's receiver, which accepts nothing from the
+Exported components: the launcher activity, which is the audit's (Advanced has one launcher entry); the PanicKit
+responder, `org.visadahyu.datapavan.panic.PanicActivity`, in both editions, with no permission since any app may send a
+trigger: it has no screen, reads nothing of the intent but its action, its sender and whether it was passed on, and
+only the trigger app the user connected, pinned by package and signing certificate, can make it delete anything
+([ADR 0047](0047-profile-for-phones-that-may-be-searched.md), decision 7; W9, part 1); the tile service, guarded by
+`BIND_QUICK_SETTINGS_TILE`; from 0.2.1, the home-screen widget's receiver, which accepts nothing from the
 intent and only redraws the network part's own numbers ([ADR 0046](0046-live-activity.md), decision 2 (b)); and
-`androidx.profileinstaller.ProfileInstallReceiver`, guarded by `DUMP`. The VpnService is not exported and is guarded by
+`androidx.profileinstaller.ProfileInstallReceiver`, guarded by `DUMP`. The build's list is `allowedExported` for both
+editions, with `allowedExportedAdvanced` beside it for Advanced's own (the tiles, W9's part 2). The VpnService is not exported and is guarded by
 `BIND_VPN_SERVICE`.
 
 Added by libraries: the `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` pair comes from androidx.core (the
@@ -352,8 +357,8 @@ amendment.
 - **Onboarding (W9)** asks for the local-network permission on Android 17 and says that each app still
   needs its own; asks for notifications in context; recommends always-on with "Block connections
   without VPN"; opens the battery settings and the vendor guides.
-- **The threat model** (DESIGN §8) gets a line for Advanced's exported components: the launcher, the
-  tile, the widget's receiver, and `ProfileInstallReceiver`.
+- **The threat model** (DESIGN §8) gets a line for Advanced's exported components: the launcher, the PanicKit
+  responder, the tile, the widget's receiver, and `ProfileInstallReceiver`.
 - **Basic on Google Play** has no connection log, as ADR 0031 intends.
 - **Without always-on,** the tunnel is off after a restart and perhaps after an update (open question 5).
 - **A tool in a work profile or Private Space** cannot be chained: each profile has its own VPN, and

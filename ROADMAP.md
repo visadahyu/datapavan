@@ -162,7 +162,10 @@ lets the user log one app's proxy from its row or its page), tracker blocking
 ([ADR 0053](docs/decisions/0053-tracker-blocking.md)) and the per-tool guides, translated; an ODoH relay of the
 project's own is proposed in [ADR 0055](docs/decisions/0055-an-odoh-relay-of-the-projects-own.md); Android's own labels, read from the phone in both
 editions ([ADR 0054](docs/decisions/0054-android-labels-read-from-the-phone.md), accepted 2026-11-21), are built on
-`android-labels` on 2026-11-22; W9 is not built yet
+`android-labels` on 2026-11-22; W9's part 1, the profile's core of
+[ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md) with its wipes, the PanicKit responder and
+Advanced's own lock, is built on `w9-profile` (2026-11-29; ADR 0047's decision 7 amended that day at the maintainer's
+word), and the rest of W9 is not
 ([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has what is left).
 How W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in
 [ADR 0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched,

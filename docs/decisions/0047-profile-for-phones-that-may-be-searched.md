@@ -3,6 +3,9 @@
 - Status: Accepted (by the maintainer on 2026-11-15)
 - Amended by the maintainer on 2026-11-24: decision 7, a PanicKit trigger from an app the user has not connected only
   locks («تایید شد», "approved", to the proxy record's plan).
+- Amended by the maintainer on 2026-11-29: decision 7, the button's and the panic's wipes keep Advanced's own code (its
+  verifier and its count of wrong codes) and the PanicKit pin; the forgotten-code wipe still deletes the code
+  («بله، نگه دار», "yes, keep them", to W9 part 1's brief).
 - Date: 2026-11-14
 
 ## Context
@@ -78,8 +81,10 @@ is not shown: the log keeps nothing.
 ### 2. One switch, named for what it does
 
 The profile is one switch in each edition's Settings, labelled for what it does, not for who the user is:
-**"Keep nothing on this phone"**. The switch is stored in the app's settings, so a searcher who opens Settings
-can see that it is on. The label says only that the app keeps nothing, which many people choose for ordinary
+**"Keep nothing on this phone"**. The switch is a file of its own, `noBackupFilesDir/profile`, holding only `unasked`,
+`on` or `off`, not one of the app's settings: Advanced's two processes read it from the disk at each read, and
+Android's preferences are not safe across processes (W9, part 1). A searcher who opens Settings can see that it is
+on. The label says only that the app keeps nothing, which many people choose for ordinary
 privacy; it does not say that the user expects a search.
 
 While it is on, the settings it sets are shown with their value and greyed out, with one line saying that the
@@ -101,6 +106,9 @@ asks the question and keeps its own switch; each says that the other edition has
 | The chosen apps, the UDP choice and the proxy password (Advanced) | Kept | Kept, since the chain cannot work without them. Behind Advanced's lock, and wiped by a wipe. "All apps through the tool" keeps no list |
 | The apps left out of the tunnel (Advanced) | Kept | Kept, and wiped by a wipe |
 | Tracker blocking's settings and allowances (Advanced, ADR 0053) | Kept | Kept, behind Advanced's lock, and wiped by a wipe (`BlockingSettings.wipe`); nothing of blocking is recorded: its counts are in memory, cleared with the live view's |
+| The choice "Send apps through this proxy" for a network's own proxy (Advanced, ADR 0052, decision 11; `network_proxy` preferences): the proxy's host and port, and the day each was last seen | Kept | Kept, behind Advanced's lock, and wiped by a wipe |
+| The names' settings (Advanced, ADR 0042; `network-dns` preferences): the way chosen, a resolver of the user's own included, strict, "only this resolver", the notice | Kept | Kept, behind Advanced's lock, and wiped by a wipe: a resolver of the user's own names a server they chose |
+| "Now"'s own preferences (Advanced, ADR 0046; `now_screen`): whether Android was asked once for the local-network grant | Kept | Kept, and wiped by a wipe |
 | The WireGuard configurations (Advanced) | Kept, wrapped under key A, which opens at any time | Kept, since the apps sent through them cannot work without them, and wrapped again under key B, which needs an unlocked phone (the maintainer, 2026-11-20; ADR 0035): the network part started again while the phone is locked holds their apps until the unlock and says so in one notification that names no provider or configuration. What decides the routes stays under key A, so the apps are held, never sent directly. A wipe deletes all of `noBackupFilesDir/tunnels` and both Keystore keys, which leaves any copy of the wraps unreadable; the user adds the configurations again afterwards. W9 wires the switch to the store's call (`TunnelStore.setProfile`) |
 | ADR 0046's widget | Offered | Its provider is disabled, so it cannot be added. One already placed shows only the app's mark, and the switch's screen asks the user to remove it, since no app can remove a widget from a launcher |
 | ADR 0046's summary notification | Asked at onboarding, with this profile's question | Off. If Advanced still posts an ongoing notification, its text is a neutral "On": no count, no app, no tool and no word for VPN; hidden on the lock screen (`VISIBILITY_SECRET`); silent |
@@ -193,8 +201,12 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
 
 - **In the app.** With the profile on, "Delete everything now" is in each app's main menu and on Advanced's lock
   screen, one tap and one confirmation. It deletes everything the app keeps but the profile's switch, the
-  appearance, the language and the data packs, with the public list of keys in them. Keys the user pinned or
-  confirmed are wiped. In Advanced it covers the WireGuard configurations (W7): the folder
+  appearance, the language and the data packs, with the public list of keys in them, and, at the maintainer's word
+  of 2026-11-29, Advanced's own code (its verifier, its key and its count of wrong codes) and the PanicKit app the
+  user connected (its pin): whoever holds the phone after a wipe must not be able to set a new code and watch "Now",
+  which a wipe that took the code would let them do, and a second trigger of the connected app still wipes. They show
+  no more than the switch and the installed apps do. "Forgot the code" on Advanced's lock screen deletes the code with
+  the rest (W9, part 1). Keys the user pinned or confirmed are wiped. In Advanced it covers the WireGuard configurations (W7): the folder
   `noBackupFilesDir/tunnels`, the configurations' wraps and the routes' alike, and both Keystore keys,
   `network-tunnels` and `network-tunnels-unlocked`, deleted with it so that no copy of a wrap made before can be
   opened (the security review of W7's part 2, m6); and the apps whose own proxies the user chose to log, on disk and
@@ -203,7 +215,9 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   0040 decided for Advanced. PanicKit's rules hold: a trigger app may make an app destroy data only once the user
   has connected the two, and the connection is never made automatically. With the profile on:
   - from the connected trigger app, the answer is the wipe above;
-  - from any other app, the answer is only to lock Advanced, and it clears nothing, the flows in memory included.
+  - from any other app, the connected app's package under another signing key, a trigger with no sender (a plain
+    `startActivity`), or one another app passed on with `FLAG_ACTIVITY_FORWARD_RESULT`, the answer is only to lock
+    Advanced, and it clears nothing, the flows in memory included; Basic, which has no lock, does nothing.
     Clearing memory stays with the connected trigger, the screen-off and the wipe. So an app that sends the trigger
     on its own cannot make Datapavan delete anything, nor take its own proxy's address out of "Now" (ADR 0052,
     decision 8, R8: no app makes Datapavan keep less).
@@ -217,9 +231,12 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   The responder is a small exported activity with no screen. It is added to each edition's allowlist of exported
   components (ADR 0045, decision 9). The protocol is a few intents; the project implements it itself rather than
   take its library (`info.guardianproject.panic:panic:1.0`), as ADR 0037 kept to Android's own cryptography. The connected trigger app is pinned by
-  its package and signing certificate when the user connects it. Onboarding names trigger apps with which the
-  responder was tested (Ripple, and Wasted, which also offers a tile, a shortcut and a wipe after the phone stays
-  locked too long) without installing anything.
+  its package and signing certificate when the user connects it; the library pins by package alone. A connection is
+  never replaced from outside: while one app is connected, another's CONNECT is refused until the user disconnects in
+  Settings, and the connected app's own DISCONNECT is confirmed by the user behind the lock. Onboarding names Ripple,
+  the trigger app the responder was tested with, without installing anything. Wasted is a responder, not a trigger:
+  PanicKit can start it from the same Ripple trigger beside Datapavan, and it offers a tile, a shortcut and a wipe
+  after the phone stays locked too long.
 - **The tunnel after a wipe.** A wipe while Advanced's tunnel runs keeps the chain only in memory until the tunnel
   stops, so the chosen apps never go out directly (VPN.md: "Advanced must not become the leak"). The next start asks for the
   apps again.
@@ -342,8 +359,9 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
   - the plan's round trip to Settings and back still works.
 - **Turning the profile on** deletes, at once, what it would not have kept; **turning it off** restores nothing.
 - **PanicKit:** a test trigger app connected to the responder makes it wipe everything decision 7 names; the same
-  trigger from an app that is not connected only locks Advanced and clears memory, and deletes no file. Checked by
-  hand once with Ripple and Wasted. The model-based test of ADR 0037 gains the profile and the wipe among its steps.
+  trigger from an app that is not connected only locks Advanced and clears nothing, the flows in memory included
+  (decision 7 as amended on 2026-11-24), and deletes no file. Checked by hand once with Ripple, with Wasted answering
+  the same trigger beside Datapavan. The model-based test of ADR 0037 gains the profile and the wipe among its steps.
 - **Ordinary use keeps everything:** with the profile off, the journal survives a restart, the log keeps the chosen
   retention, the widget and the summary show, and the app's card stays in Recents, blank.
 - **Measured:** the time of a full audit without the scan's results on the A40, which decision 8 states to the user.
@@ -397,6 +415,77 @@ No frontier research is needed. One piece of lab work is: measuring what Android
   §6.4 and §8, W9's onboarding in §13.2, and the website's guide for people whose phone may be searched.
 - **RESTRICTED-REGIONS.md's row on phone inspection** points here.
 - **Strings in eight languages,** with the closest reading for the question and the limits, which carry real weight.
+
+## How it is built (W9, part 1)
+
+Built on `w9-profile`, 2026-11-29, from the brief of W9's part 1 and its one audit (1 critical, 5 major, 6 minor),
+with the maintainer's word on what a wipe keeps.
+
+- **The switch.** `safety/Profile.kt` in `:shared`: the file `noBackupFilesDir/profile`, written whole through
+  `AtomicFile`, under a lock file beside it (`profile.lock`), shared for reads and exclusive for writes, with a mutex
+  inside each process, since a `FileLock` belongs to the whole JVM (`LockedFile.kt`). It is read from the disk at every
+  read. "Yes" and "I'm not sure" store `on`, "No" `off` (`Profile.answer`, the one call part 2's onboarding and part
+  3's question make). Unasked, Advanced reads it as on and Basic as off. After a write each process is told by a
+  receiver that is not exported (`org.visadahyu.datapavan.ProfileReceiver`; `org.visadahyu.datapavan.network.
+  ProfileReceiver` in `:network`), which starts it if needed; and each process brings its stores into line at its start,
+  so that a change cut short is finished. The switch is the only source of the profile's flag: the stores' own flags
+  (`LoggedApps`'s, `TunnelStore`'s state) are applied again from it, and no store writes where nothing changes.
+- **What the profile keeps in memory.** The audit's journal, sensor review and scan results live in `SessionMemory`,
+  cleared at screen-off and at the process's end; the plan's trip to Settings keeps them. The log's retention reads 0
+  whatever is stored, and turning the profile on stores 0, which turning it off leaves. The tool, its host and port live
+  in the network process's memory and are found again at each start; until the tool is found, the chosen apps are
+  handed to the engine with no tool's UID and a loopback port no tool uses, so that none goes directly (the audit's
+  critical 1). At each screen-off and screen-on the engine's live memory is cleared (`Engine.nativeClearActivity`) and
+  "Now" drops its copy; "Now" opens only once the clear of this screen-on has run. Tracker blocking reads the audit's
+  scan from the audit's memory through a service that is not exported (`ScanShare`), and keeps every code-dependent row
+  without it.
+- **Turning it on** deletes, after one confirmation and in Advanced once a code is set, the journal and its backup,
+  the review, the scan's file, the log (its database, write-ahead log, day keys and key pair) and the tool, its host
+  and port; the apps whose own proxies were chosen leave the disk; the configurations go under key B. Each store is
+  cleared through the store, so that no copy in memory writes a deleted file back. Turning it off restores nothing.
+- **The wipes** (`Wipe.kt`). Layer 1: each store's own wipe in its own process. Layer 2, the sweep, by the wipe's owner
+  (Basic's main process, Advanced's `:network`) once every process's part is done: every entry under `filesDir`,
+  `noBackupFilesDir`, `cacheDir`, `databases` and `shared_prefs` that the registry does not keep, preferences by
+  `deleteSharedPreferences` and databases by `deleteDatabase`, then every alias of the app's AndroidKeyStore but the
+  lock's, after the audit's part, so that its attestation key in use is not deleted under it. Crash-safe by markers
+  (`wipe-sweep` first and last, `wipe-app`, `wipe-network`), each holding the wipe's kind; no count or date of wipes is
+  kept. The button and the connected trigger keep the code, its count and the pin (`Wipe.KEEPS_LOCK_AND_PIN`, the
+  maintainer's word of 2026-11-29); "Forgot the code" under the profile is the same wipe and takes the code too, and
+  without the profile takes the network part's stores and the code, never the audit's journal. A wipe also finishes
+  every task of the app, cancels its notifications and clears what it copied. A wipe while the tunnel runs freezes its
+  chain, the apps left out and the configurations' routes in memory (`Frozen.kt`) until it stops: no app sent through
+  the tool or a configuration goes out directly, not even one installed after the wipe.
+- **The registry** (`safety/Stores.kt`) lists every file, folder, preference file, database and Keystore alias of both
+  editions with its process and fate, and patterns for the names built at run time (the hardware check's aliases,
+  `AtomicFile`'s `.new` and `.bak`, androidx.profileinstaller's records). A JVM test fails on any call in the sources
+  that makes a store (`getSharedPreferences(`, `File(…Dir`, `KeyGenParameterSpec.Builder(`, `deleteDatabase` and the
+  rest) without naming its entry, and on any entry no source uses.
+- **PanicKit, as read** from Guardian Project's library at aa55a38 (2019-07-05; `Panic.java`, `PanicResponder.java`,
+  `PanicTrigger.java`, `PanicUtils.java`, static reading): three actions, `info.guardianproject.panic.action.TRIGGER`,
+  `CONNECT` and `DISCONNECT`, each an activity the sender starts for a result, so that the receiver reads the sender
+  with `getCallingActivity()` (`PanicUtils.getCallingPackageName`). A trigger app (Ripple) declares a CONNECT activity
+  and no TRIGGER one (`PanicResponder.resolveTriggerApps`); its `sendTrigger` starts every enabled responder's TRIGGER
+  activity for a result when it runs from an activity, and by a plain `startActivity` otherwise, which no responder can
+  trace. A responder connects by sending the trigger app a CONNECT of its own for a result
+  (`PanicResponder.setTriggerPackageName`), and keeps the trigger's package name alone. Datapavan's responder
+  (`panic/PanicActivity.kt`, in the main process of both editions) is exported with no permission, has no screen and
+  finishes at once; it reads only the action, the sender and whether `FLAG_ACTIVITY_FORWARD_RESULT` is set, which
+  another responder could set to pass Ripple's launch on with Ripple as its sender (checked on the emulator: the flag
+  reaches the responder). The rules are a pure function the JVM tests hold (`PanicDecision`). A connection is confirmed
+  on a screen of the responder's own, reached with the trigger's request forwarded, behind Advanced's lock, naming the
+  app, its package and its certificate's first bytes and what a trigger will do; the pin (`noBackupFilesDir/panic`)
+  holds the package, the signer's SHA-256, checked with `hasSigningCertificate` so that a rotated signer passes through
+  its lineage, and the answer while the profile is off: Advanced "Lock" or "Delete everything", Basic "Close the app"
+  or "Delete everything".
+- **Recents, the keyboard and the clipboard,** with the profile on: every task is marked excluded from Recents at each
+  resume and as the switch changes (`ScreenProtection`), and on Android 10 and 11 a window ignores touches while another
+  app's covers it; every Compose field asks the keyboard not to learn (`ProtectedContent`, `InterceptPlatformTextInput`,
+  Compose fields only, which are all the apps have); every copy goes through `SensitiveCopy`, the only caller of
+  `setPrimaryClip` (`scripts/check.sh`), marked sensitive under the profile and for a secret always.
+- **Checked by** JVM tests (the answers, the file under two writers, each wipe's survivors against the registry, a wipe
+  cut at every step, PanicKit's callers, the lock, the routes before the tool is found and after a wipe, the registry
+  over the sources), ADR 0037's model-based test with the switch and the full wipe among its steps, and the emulator's
+  `profile` shard (`scripts/verify-profile.sh`, with the project's PanicKit fixture `scripts/panic-fixture`).
 
 ## Settled by the maintainer on 2026-11-14
 
