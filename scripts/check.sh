@@ -115,7 +115,8 @@ netlab_gate() {
 
 # The lab's probe of Android's platform gaps (ADR 0048, decision 7): its apps built with the SDK's build tools
 # alone, the fixture and the reference observer without the INTERNET permission (decision 5; M1), the JVM tests of
-# the tools that turn a run into rows, and the README's tables, which only the tools write, against results.csv.
+# the tools that turn a run into rows, and the README's and the pages' tables, which only the tools write, against
+# results.csv.
 lab_gates() {
     mkdir -p "$ROOT/build"
     # Under the lab's build lock, as lab/run.sh and lab/promote.sh build: a run copies these builds at its start.
@@ -134,6 +135,16 @@ lab_gates() {
     ) 9>"$ROOT/build/gaps-build.lock"
     java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsTable check \
         "$ROOT/docs/platform-gaps/results.csv" "$ROOT/docs/platform-gaps/README.md"
+    # The gaps' public pages, once they are in the repository: their tables and figures, and every row in a block or
+    # left out by name (GapsPages).
+    local pages=("$ROOT"/docs/platform-gaps/gaps/*.md)
+    if [ -e "${pages[0]}" ]; then
+        echo "== Lab: the gaps' pages' tables and figures against results.csv, every row shown or left out by name"
+        java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsPages check \
+            "$ROOT/docs/platform-gaps/results.csv" "${pages[@]}"
+    else
+        echo "== Lab: no public pages of the gaps yet (docs/platform-gaps/gaps/*.md), so no pages' tables to check"
+    fi
     echo "== Lab: the platform gaps' snapshots: published runs unchanged, each tag's sums file and results.csv as the tag holds them"
     "$ROOT/lab/gaps-tools/snapshots.sh" "$ROOT" "$ROOT/build/gaps-tools/classes"
     echo "== Lab: lab/run.sh's and lab/promote.sh's shell paths, on a fake SDK and a throwaway repository (no emulator)"

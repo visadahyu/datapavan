@@ -1431,4 +1431,253 @@ public final class GapsToolsTest {
         equal("runs/b: agrees", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("repeated")));
         equal("1 none held; 2 none held", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("boots")));
     }
+
+    // ---- GapsPages: the pages' tables and figures, written from results.csv ----
+
+    /** A row of the pages' tests: its behaviour, part, Android version, API level and measured text. */
+    private static List<String> pageRow(String behaviour, String part, String android, String api, String measured) {
+        List<String> row = sample(behaviour, part, api, measured);
+        row.set(GapsCsv.COLUMNS.indexOf("android"), android);
+        row.set(GapsCsv.COLUMNS.indexOf("run"), "runs/20261114T1200" + api + "Z-" + behaviour + "-api" + api);
+        row.set(GapsCsv.COLUMNS.indexOf("probe_commit"), "0123456789ab");
+        return row;
+    }
+
+    private static List<List<String>> pageRows() {
+        return List.of(
+                pageRow("proc-net", "-", "10", "29", "/proc/net/ tcp: refused (EACCES)"),
+                pageRow("proc-net", "-", "15", "35", "/proc/net/ tcp: refused | read"),
+                pageRow("carried-by-system", "download", "10", "29", "the download service: done, 4096 bytes; flows: 1 under UID 10055"),
+                pageRow("carried-by-system", "download", "15", "35", "the download service: done, 4096 bytes; flows: 1 under UID 10093"),
+                pageRow("carried-by-system", "push", "10", "29", "needs a Firebase project"),
+                pageRow("carried-by-system", "push", "15", "35", "needs a Firebase project"));
+    }
+
+    /** A page of two blocks, an inline figure and a left-out marker, before the tool has written it. */
+    private static final String PAGE = "# G1\n\nMeasured on <!-- versions behaviour=carried-by-system part=download -->old<!-- /versions -->.\n\n"
+            + "<!-- rows behaviour=carried-by-system part=download columns=android,\"measured:the download service\",probe_commit,run: "
+            + "written from results.csv by lab/gaps-tools; do not edit -->\n| old |\n" + GapsPages.ROWS_END + "\n\n"
+            + "<!-- rows behaviour=proc-net part=- columns=android,result,measured,trials -->\n" + GapsPages.ROWS_END + "\n\n"
+            + "<!-- rows left out behaviour=carried-by-system part=push: no Firebase account -->\nThe end.\n";
+
+    private static void pageRefused(String page, String expected) throws Exception {
+        refused(() -> GapsPages.write("P.md", page, pageRows()), expected);
+    }
+
+    private static String block(String marker) {
+        return "<!-- rows " + marker + " -->\n" + GapsPages.ROWS_END + "\n";
+    }
+
+    static void testPagesTwoBlocksWrittenThenCheckedClean() {
+        List<List<String>> rows = pageRows();
+        GapsPages.Page page = GapsPages.write("G1.md", PAGE, rows);
+        equal(List.of("G1.md:3", "G1.md:5", "G1.md:9"), page.drift);
+        check(page.text.contains("\n<!-- rows behaviour=carried-by-system part=download columns=android,\"measured:the download service\",probe_commit,run: "
+                + "written from results.csv by lab/gaps-tools; do not edit -->\n"
+                + "| Android | the download service | Probe commit | Run |\n|---|---|---|---|\n"
+                + "| 10 | done, 4096 bytes | `0123456789ab` | [20261114T120029Z-carried-by-system-api29](../runs/20261114T120029Z-carried-by-system-api29) |\n"
+                + "| 15 | done, 4096 bytes | `0123456789ab` | [20261114T120035Z-carried-by-system-api35](../runs/20261114T120035Z-carried-by-system-api35) |\n"
+                + GapsPages.ROWS_END + "\n"), page.text);
+        check(page.text.contains("| Android | Result | Measured | Trials: events, rate (95 % interval; over boots) |\n"), page.text);
+        check(page.text.contains("Measured on <!-- versions behaviour=carried-by-system part=download -->10 and 15<!-- /versions -->.\n"), page.text);
+        check(page.text.startsWith("# G1\n\n") && page.text.endsWith("<!-- rows left out behaviour=carried-by-system part=push: no Firebase account -->\nThe end.\n"), page.text);
+        // Written again, the page is the same and checks clean, every row shown or left out by name.
+        GapsPages.Page again = GapsPages.write("G1.md", page.text, rows);
+        equal(page.text, again.text);
+        equal(List.of(), again.drift);
+        equal(List.of(), GapsPages.coverage(List.of(again), rows));
+    }
+
+    static void testPagesCheckFindsAChangedCell() {
+        List<List<String>> rows = pageRows();
+        String written = GapsPages.write("G1.md", PAGE, rows).text;
+        String edited = written.replace("| 10 | done, 4096 bytes |", "| 10 | finished |");
+        check(!edited.equals(written), "the edit changed nothing");
+        equal(List.of("G1.md:5"), GapsPages.write("G1.md", edited, rows).drift);
+        equal(written, GapsPages.write("G1.md", edited, rows).text);
+        String figure = written.replace("-->10 and 15<!--", "-->10, 12 and 15<!--");
+        equal(List.of("G1.md:3"), GapsPages.write("G1.md", figure, rows).drift);
+    }
+
+    static void testPagesRefuseMalformedMarkers() throws Exception {
+        pageRefused(block("behaviour=nothing part=- columns=android"), "P.md:1: behaviour=nothing selects no row");
+        pageRefused(block("behaviour=carried-by-system part=download,tab columns=android"), "P.md:1: part=tab selects no row");
+        pageRefused(block("behaviour=proc-net part=download columns=android"), "P.md:1: part=download selects no row");
+        pageRefused(block("behaviour=proc-net part=- android=10,13 columns=android"), "P.md:1: android=13 selects no row");
+        pageRefused(block("behaviour=proc-net part=- colour=red columns=android"), "P.md:1: an unknown key colour=");
+        pageRefused(block("behaviour=proc-net part=- columns=android,colour"), "P.md:1: an unknown column colour");
+        pageRefused(block("part=- columns=android"), "P.md:1: a rows marker without behaviour=");
+        pageRefused(block("behaviour=proc-net columns=android"), "P.md:1: a rows marker without part=");
+        pageRefused(block("behaviour=proc-net part=-"), "P.md:1: a rows marker without columns=");
+        pageRefused(block("behaviour=carried-by-system part=-,download columns=android"), "P.md:1: part=- stands alone");
+        pageRefused(block("behaviour=proc-net part=- columns=android,\"measured:a b"), "P.md:1: an unclosed double quote in columns=");
+        pageRefused(block("behaviour=proc-net part=- columns=android by=android"), "P.md:1: by= takes only part");
+        pageRefused(block("behaviour=proc-net part=- columns= android"), "P.md:1: an empty value in columns=");
+        pageRefused("# P\n\n<!-- rows behaviour=proc-net part=- columns=android -->\n| a |\n", "P.md:3: a block with no " + GapsPages.ROWS_END);
+        pageRefused("<!-- rows behaviour=proc-net part=- columns=android -->\n" + block("behaviour=proc-net part=- columns=android"),
+                "P.md:2: a marker inside the block opened at line 1");
+        pageRefused("Words.\n" + GapsPages.ROWS_END + "\n", "P.md:2: an end marker without an opening one");
+        pageRefused("<!-- rows behaviour=proc-net part=-\ncolumns=android -->\n" + GapsPages.ROWS_END + "\n", "P.md:1: a rows marker is one line");
+        pageRefused("<!-- rows left out behaviour=carried-by-system part=push -->\n", "P.md:1: a rows left out marker without its reason");
+        pageRefused("<!-- rows left out behaviour=carried-by-system part=tab: no reason -->\n", "P.md:1: part=tab selects no row");
+        pageRefused("A <!-- count behaviour=proc-net part=- -->2 rows.\n", "P.md:1: a count marker without its <!-- /count --> on the same line");
+        pageRefused("A 2<!-- /count --> rows.\n", "P.md:1: <!-- /count --> without an opening marker");
+        pageRefused("A <!-- count behaviour=proc-net part=- result=gone -->2<!-- /count -->.\n", "P.md:1: result=gone selects no row");
+        pageRefused("A <!-- versions behaviour=proc-net part=- android=10 -->10<!-- /versions -->.\n", "P.md:1: an unknown key android= in a versions marker");
+    }
+
+    static void testPagesCellsEscapedAndRunLinked() {
+        List<String> plain = pageRow("loopback", "-", "17", "37", "a | b <!-- not a comment -->");
+        plain.set(GapsCsv.COLUMNS.indexOf("run"), "-");
+        List<List<String>> rows = List.of(pageRow("loopback", "-", "15", "35", "<b>"), plain);
+        String text = GapsPages.write("P.md", block("behaviour=loopback part=- columns=android,measured,run"), rows).text;
+        check(text.contains("| 15 | &lt;b> | [20261114T120035Z-loopback-api35](../runs/20261114T120035Z-loopback-api35) |\n"), text);
+        check(text.contains("| 17 | a \\| b &lt;!-- not a comment --> | - |\n"), text);
+        // The cell opens no comment, so the page written again reads the same.
+        equal(text, GapsPages.write("P.md", text, rows).text);
+    }
+
+    static void testPagesWithoutABlockUnchanged() {
+        for (String page : List.of("# Plain\n\nNo markers, <!-- a comment --> and `code`.\n", "no line break at the end", "", "\n\n")) {
+            GapsPages.Page written = GapsPages.write("P.md", page, pageRows());
+            equal(page, written.text);
+            equal(List.of(), written.drift);
+        }
+    }
+
+    static void testPagesInlineCountAndVersions() {
+        List<List<String>> rows = new ArrayList<>(pageRows());
+        rows.add(pageRow("carried-by-system", "download", "17", "37", "the download service: failed"));
+        rows.get(rows.size() - 1).set(GapsCsv.COLUMNS.indexOf("result"), "not held");
+        String page = "Held on <!-- count behaviour=carried-by-system part=download result=held -->x<!-- /count --> images "
+                + "(<!-- versions behaviour=carried-by-system part=download result=held -->x<!-- /versions -->), of "
+                + "<!-- count behaviour=carried-by-system part=download,push -->x<!-- /count --> rows; on "
+                + "<!-- count behaviour=carried-by-system part=download android=17 -->x<!-- /count -->: "
+                + "<!-- versions behaviour=carried-by-system part=download result=\"not held\" -->x<!-- /versions -->.\n";
+        equal("Held on <!-- count behaviour=carried-by-system part=download result=held -->2<!-- /count --> images "
+                + "(<!-- versions behaviour=carried-by-system part=download result=held -->10 and 15<!-- /versions -->), of "
+                + "<!-- count behaviour=carried-by-system part=download,push -->5<!-- /count --> rows; on "
+                + "<!-- count behaviour=carried-by-system part=download android=17 -->1<!-- /count -->: "
+                + "<!-- versions behaviour=carried-by-system part=download result=\"not held\" -->17<!-- /versions -->.\n",
+                GapsPages.write("P.md", page, rows).text);
+        equal("10, 15 and 17", GapsPages.versions(rows.subList(2, rows.size())));
+    }
+
+    static void testPagesMeasuredSegments() throws Exception {
+        List<List<String>> rows = List.of(pageRow("webview", "-", "15", "35", "the page's origin: 2 under UID 10146; the second origin: 2 under UID 10146"),
+                pageRow("webview", "-", "17", "37", "the page's origin: 1 under UID 10150; the second origin (image): 0; a note without a label"));
+        String text = GapsPages.write("P.md", block("behaviour=webview part=- columns=android,\"measured:the second origin\",\"measured:the page's\""), rows).text;
+        check(text.contains("| Android | the second origin | the page's |\n"), text);
+        check(text.contains("| 15 | 2 under UID 10146 | 2 under UID 10146 |\n| 17 | 0 | 1 under UID 10150 |\n"), text);
+        refused(() -> GapsPages.write("P.md", block("behaviour=webview part=- columns=android,\"measured:a third\""), rows),
+                "P.md:1: no segments of measured labelled \"a third\" in the row of Android 15, part -");
+        refused(() -> GapsPages.write("P.md", block("behaviour=webview part=- columns=\"measured:the \""), rows),
+                "P.md:1: 2 segments of measured labelled \"the \" in the row of Android 15");
+        // Unquoted, the colon begins the marker's free text, so the column is the whole of measured.
+        String whole = GapsPages.write("P.md", block("behaviour=webview part=- columns=measured:the second origin"), rows).text;
+        check(whole.contains("\n| Measured |\n"), whole);
+    }
+
+    static void testPagesPartsSideBySide() {
+        List<List<String>> rows = new ArrayList<>(pageRows());
+        rows.add(pageRow("carried-by-system", "download", "11", "30", "the download service: done"));
+        String text = GapsPages.write("P.md", block("behaviour=carried-by-system part=push,download by=part columns=android,result,run"), rows).text;
+        equal("<!-- rows behaviour=carried-by-system part=push,download by=part columns=android,result,run -->\n"
+                + "| Android | push: Result | push: Run | download: Result | download: Run |\n|---|---|---|---|---|\n"
+                + "| 10 | held | [20261114T120029Z-carried-by-system-api29](../runs/20261114T120029Z-carried-by-system-api29) | held | [20261114T120029Z-carried-by-system-api29](../runs/20261114T120029Z-carried-by-system-api29) |\n"
+                + "| 11 | - | - | held | [20261114T120030Z-carried-by-system-api30](../runs/20261114T120030Z-carried-by-system-api30) |\n"
+                + "| 15 | held | [20261114T120035Z-carried-by-system-api35](../runs/20261114T120035Z-carried-by-system-api35) | held | [20261114T120035Z-carried-by-system-api35](../runs/20261114T120035Z-carried-by-system-api35) |\n"
+                + GapsPages.ROWS_END + "\n", text);
+    }
+
+    static void testPagesRowsInTheCsvsOrder() {
+        // Without by=part, the rows of several parts come part by part, in the CSV's order, whatever part= says.
+        String text = GapsPages.write("P.md", block("behaviour=carried-by-system part=push,download columns=part,android"), pageRows()).text;
+        check(text.contains("|---|---|\n| download | 10 |\n| download | 15 |\n| push | 10 |\n| push | 15 |\n"), text);
+    }
+
+    static void testPagesTwoImagesOfOneVersion() throws Exception {
+        List<List<String>> rows = new ArrayList<>(pageRows());
+        List<String> second = pageRow("proc-net", "-", "15", "35", "/proc/net/ tcp: refused (EACCES)");
+        second.set(GapsCsv.COLUMNS.indexOf("image_revision"), "10");
+        second.set(GapsCsv.COLUMNS.indexOf("date"), "2026-11-30");
+        rows.add(second);
+        refused(() -> GapsPages.write("P.md", block("behaviour=proc-net part=- columns=android,result"), rows),
+                "P.md:1: two rows of Android 15, part -: show image_revision or fingerprint");
+        String text = GapsPages.write("P.md", block("behaviour=proc-net part=- columns=android,image_revision"), rows).text;
+        check(text.contains("| 10 | 9 |\n| 15 | 9 |\n| 15 | 10 |\n"), text);
+        String side = GapsPages.write("P.md", block("behaviour=proc-net part=- by=part columns=android,image_revision"), rows).text;
+        check(side.contains("| Android | -: Image revision |\n|---|---|\n| 10 | 9 |\n| 15 | 9 |\n| 15 | 10 |\n"), side);
+    }
+
+    static void testPagesFencedCodeIgnored() {
+        String page = "# P\n\n```\n<!-- rows behaviour=nothing -->\n<!-- count -->\n" + GapsPages.ROWS_END + "\n```\n\n"
+                + "~~~~\n```\n<!-- rows end -->\n~~~~\n"
+                + "<!-- count behaviour=proc-net part=- -->x<!-- /count -->\n";
+        GapsPages.Page written = GapsPages.write("P.md", page, pageRows());
+        equal(page.replace("-->x<!--", "-->2<!--"), written.text);
+        equal(List.of("P.md:13"), written.drift);
+    }
+
+    static void testPagesCoverage() throws Exception {
+        List<List<String>> rows = pageRows();
+        GapsPages.Page download = GapsPages.write("A.md", block("behaviour=carried-by-system part=download columns=android"), rows);
+        List<String> problems = GapsPages.coverage(List.of(download), rows);
+        equal(4, problems.size());
+        equal("A.md: no block shows the row of proc-net, part -, Android 10 (image revision 9), and no rows left out marker names it", problems.get(0));
+        check(problems.get(2).contains("the row of carried-by-system, part push, Android 10"), problems.get(2));
+        // A second page shows the rest, or names it as left out, with its reason.
+        GapsPages.Page rest = GapsPages.write("B.md", block("behaviour=proc-net part=- columns=android")
+                + "<!-- rows left out behaviour=carried-by-system part=push android=10,15: no Firebase account -->\n", rows);
+        equal(List.of(), GapsPages.coverage(List.of(download, rest), rows));
+        // A row both shown and named as left out is refused: the reason would be stale.
+        GapsPages.Page both = GapsPages.write("C.md", "<!-- rows left out behaviour=proc-net part=- android=15: kept back -->\n", rows);
+        equal(List.of("C.md:1: names as left out the row of proc-net, part -, Android 15 (image revision 9), which the block at B.md:1 shows"),
+                GapsPages.coverage(List.of(download, rest, both), rows));
+    }
+
+    static void testPagesImagesTableAlone() {
+        List<List<String>> rows = pageRows();
+        String page = "# Index\n\n" + GapsTable.IMAGES_START + "\nold\n" + GapsTable.IMAGES_END + "\n";
+        String expected = "# Index\n\n" + GapsTable.IMAGES_START + "\n" + GapsTable.images(rows) + GapsTable.IMAGES_END + "\n";
+        equal(expected, GapsPages.write("index.md", page, rows).text);
+        equal(expected, GapsTable.writeImages(page, rows));
+    }
+
+    static void testPagesWriteAllOrNone() throws Exception {
+        Path dir = Files.createTempDirectory("gaps-pages");
+        Path csv = dir.resolve("results.csv");
+        GapsRows.write(pageRows(), csv);
+        Path good = dir.resolve("G1.md");
+        Path bad = dir.resolve("G2.md");
+        Files.writeString(good, PAGE, StandardCharsets.UTF_8);
+        Files.writeString(bad, block("behaviour=proc-net part=- columns=colour"), StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream err = new java.io.ByteArrayOutputStream();
+        equal(1, GapsPages.run("write", csv, List.of(good, bad), new java.io.PrintStream(err, true, StandardCharsets.UTF_8)));
+        check(err.toString(StandardCharsets.UTF_8).contains(bad + ":1: an unknown column colour\nno page written"), err.toString(StandardCharsets.UTF_8));
+        equal(PAGE, Files.readString(good));
+        // Once the refusal is gone, both are written, and check passes; a hand edit then fails it, naming the command.
+        Files.writeString(bad, "No blocks here.\n", StandardCharsets.UTF_8);
+        equal(0, GapsPages.run("write", csv, List.of(good, bad), new java.io.PrintStream(new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8)));
+        equal(GapsPages.write("G1.md", PAGE, pageRows()).text, Files.readString(good));
+        equal(0, GapsPages.run("check", csv, List.of(good, bad), new java.io.PrintStream(new java.io.ByteArrayOutputStream(), true, StandardCharsets.UTF_8)));
+        Files.writeString(good, Files.readString(good).replace("| 10 | held |", "| 10 | not held |"), StandardCharsets.UTF_8);
+        err.reset();
+        equal(1, GapsPages.run("check", csv, List.of(good, bad), new java.io.PrintStream(err, true, StandardCharsets.UTF_8)));
+        check(err.toString(StandardCharsets.UTF_8).contains(good + ":12: not what " + csv + " gives; run lab/gaps-tools/build.sh and java -cp "
+                + "build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsPages write " + csv + " " + good), err.toString(StandardCharsets.UTF_8));
+    }
+
+    static void testPagesOnTheRealResults() throws Exception {
+        // One real segment of measured from the published results.csv: the download service's, on every image.
+        Path csv = Path.of(System.getProperty("gaps.root", "."), "docs/platform-gaps/results.csv");
+        List<List<String>> rows = GapsRows.read(csv);
+        String text = GapsPages.write("P.md", block("behaviour=carried-by-system part=download columns=android,\"measured:the download service\",run"), rows).text;
+        String[] lines = text.split("\n");
+        check(lines.length > 4, text);
+        for (int i = 3; i < lines.length - 1; i++) {
+            String[] cells = lines[i].split(" \\| ");
+            check(cells.length == 3 && !cells[1].isBlank() && !cells[1].contains("; ") && cells[2].contains("](../runs/"), lines[i]);
+        }
+    }
 }

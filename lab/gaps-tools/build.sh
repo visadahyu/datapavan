@@ -2,7 +2,8 @@
 # Builds the lab's gaps tools (ADR 0048) with javac alone, into build/gaps-tools/classes, and runs their unit
 # tests on the JVM: turning a run's raw output into rows (M1's pre-registered rules and triggers included), Wilson's
 # and Newcombe's intervals, the interval over boots, the boots' and the two observers' agreement, a repeat's
-# agreement, the README's tables, a snapshot's sums, and the reference observer's reading of packets and DNS answers.
+# agreement, the README's tables, the pages' tables and figures, a snapshot's sums, and the reference observer's
+# reading of packets and DNS answers.
 #
 #   lab/gaps-tools/build.sh
 #
@@ -12,6 +13,7 @@
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsRows repeat RUN_DIR docs/platform-gaps/results.csv
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsRows triggers RUN_DIR
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsTable write|check docs/platform-gaps/results.csv docs/platform-gaps/README.md
+#   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsPages write|check docs/platform-gaps/results.csv docs/platform-gaps/gaps/*.md
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsSums write docs/platform-gaps platform-gaps-YYYY-MM-DD
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsSums check docs/platform-gaps
 #   lab/gaps-tools/snapshots.sh . build/gaps-tools/classes      (the snapshots against their tags)
@@ -26,4 +28,5 @@ rm -rf "$OUT" && mkdir -p "$OUT/classes"
 # With the reference observer's packet code, which has nothing of Android's, so that its tests run here too.
 javac --release 17 -XDsuppressNotes -d "$OUT/classes" $(find "$HERE/src" "$HERE/test" -name '*.java') \
     "$ROOT/lab/gaps-observer/src/org/visadahyu/lab/gapsobserver/ObserverPackets.java"
-java -cp "$OUT/classes" org.visadahyu.lab.gapstools.GapsToolsTest
+# The tests read the published results.csv too, from the repository's root.
+java -Dgaps.root="$ROOT" -cp "$OUT/classes" org.visadahyu.lab.gapstools.GapsToolsTest

@@ -43,7 +43,15 @@ public final class GapsTable {
 
     /** The README with both tables written from the rows. */
     static String write(String readme, List<List<String>> rows) {
-        return between(between(readme, RESULTS_START, RESULTS_END, results(rows)), IMAGES_START, IMAGES_END, images(rows));
+        return writeImages(between(readme, RESULTS_START, RESULTS_END, results(rows)), rows);
+    }
+
+    /**
+     * A text with the images' table alone written between its markers, so that the table can stand without the
+     * results' one, as on the gaps' index page (GapsPages writes it there, with images).
+     */
+    static String writeImages(String text, List<List<String>> rows) {
+        return between(text, IMAGES_START, IMAGES_END, images(rows));
     }
 
     private static String between(String text, String start, String end, String table) {
@@ -59,8 +67,7 @@ public final class GapsTable {
         out.append("|---|---|---|---|---|---|---|---|---|---|---|\n");
         for (List<String> row : rows) {
             Map<String, String> r = named(row);
-            String timing = r.get("events").equals("-") ? "-" : r.get("trials") + ": " + r.get("events") + ", " + r.get("rate") + " (" + r.get("ci95")
-                    + (r.get("ci95_boots").equals("-") ? "" : "; " + r.get("ci95_boots")) + ")";
+            String timing = timing(r);
             String run = r.get("run").equals("-") ? "-" : "[" + r.get("date") + "](" + r.get("run") + ")";
             out.append(line(List.of("`" + r.get("behaviour") + "`", r.get("part"), r.get("android"), r.get("result"), r.get("measured"), timing,
                     r.get("source") + " (" + r.get("source_read") + ")", r.get("advanced"), run, r.get("observers"), r.get("repeated"))));
@@ -87,16 +94,22 @@ public final class GapsTable {
         return out.toString();
     }
 
-    private static double api(List<String> row) {
+    /** The "Trials: events, rate (95 % interval; over boots)" cell; "-" for a row that counts no events. */
+    static String timing(Map<String, String> r) {
+        return r.get("events").equals("-") ? "-" : r.get("trials") + ": " + r.get("events") + ", " + r.get("rate") + " (" + r.get("ci95")
+                + (r.get("ci95_boots").equals("-") ? "" : "; " + r.get("ci95_boots")) + ")";
+    }
+
+    static double api(List<String> row) {
         String api = row.get(GapsCsv.COLUMNS.indexOf("api"));
         return api.matches("[0-9.]+") ? Double.parseDouble(api) : 0;
     }
 
-    private static String code(String value) {
+    static String code(String value) {
         return value.equals("-") ? "-" : "`" + value + "`";
     }
 
-    private static Map<String, String> named(List<String> row) {
+    static Map<String, String> named(List<String> row) {
         Map<String, String> out = new LinkedHashMap<>();
         for (int i = 0; i < GapsCsv.COLUMNS.size(); i++) out.put(GapsCsv.COLUMNS.get(i), row.get(i));
         return out;
