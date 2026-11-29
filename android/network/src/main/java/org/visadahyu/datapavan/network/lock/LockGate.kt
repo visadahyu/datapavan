@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -150,10 +151,8 @@ private fun LockScreen() {
     val scope = rememberCoroutineScope()
     var code by remember { mutableStateOf("") }
     var letters by remember { mutableStateOf(false) }
-    var said by remember { mutableStateOf<String?>(null) }
+    var said by remember { mutableStateOf<Said?>(null) }
     var trying by remember { mutableStateOf(false) }
-    val wrong = stringResource(R.string.lock_wrong)
-    val busy = stringResource(R.string.lock_busy)
     Text(stringResource(R.string.lock_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
     CodeField(code, letters, stringResource(R.string.lock_code), "lock-code") { code = it }
     LettersBox(letters) { letters = it }
@@ -168,20 +167,30 @@ private fun LockScreen() {
                 trying = false
                 said = when (tried) {
                     LockCore.Tried.Opened -> null
-                    is LockCore.Tried.Wrong -> if (tried.waitMs > 0) "$wrong ${context.getString(R.string.lock_wait, (tried.waitMs / 1000).toInt())}" else wrong
-                    is LockCore.Tried.Waiting -> context.getString(R.string.lock_wait, ((tried.leftMs + 999) / 1000).toInt())
+                    is LockCore.Tried.Wrong -> Said(wrong = true, waitSeconds = (tried.waitMs / 1000).toInt())
+                    is LockCore.Tried.Waiting -> Said(wrong = false, waitSeconds = ((tried.leftMs + 999) / 1000).toInt())
                     LockCore.Tried.KeyLost -> null.also { AppLock.lost(context) }
-                    LockCore.Tried.Unavailable -> busy
+                    LockCore.Tried.Unavailable -> Said(wrong = false, waitSeconds = 0, busy = true)
                 }
                 AppLock.refresh(context)
             }
         },
         modifier = Modifier.testTag("lock-open"),
     ) { Text(stringResource(R.string.lock_open)) }
-    said?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("lock-said")) }
+    said?.let { what ->
+        val text = listOfNotNull(
+            stringResource(R.string.lock_wrong).takeIf { what.wrong },
+            pluralStringResource(R.plurals.lock_wait, what.waitSeconds, what.waitSeconds).takeIf { what.waitSeconds > 0 },
+            stringResource(R.string.lock_busy).takeIf { what.busy },
+        ).joinToString(" ")
+        Text(text, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("lock-said"))
+    }
     Forgot()
     if (Profile.on(context)) WipeButton(advanced = true) { Wipe.start(context, Wipe.Kind.FULL) }
 }
+
+/** What the lock screen says after a try: a wrong code, the wait before the next, or a Keystore busy now. */
+private data class Said(val wrong: Boolean, val waitSeconds: Int, val busy: Boolean = false)
 
 /** The code's field: a password field, digits by default, letters once the user asks for them. */
 @Composable

@@ -31,6 +31,8 @@ object PanicKit {
      * activity and no TRIGGER activity, by package. Both editions hold QUERY_ALL_PACKAGES (the audit's), so every app
      * is visible.
      */
+    // Every app: both editions hold QUERY_ALL_PACKAGES, the audit's (ADR 0014).
+    @android.annotation.SuppressLint("QueryPermissionsNeeded")
     fun triggerApps(manager: PackageManager): List<String> {
         @Suppress("DEPRECATION")
         val connects = manager.queryIntentActivities(Intent(ACTION_CONNECT), 0).map { it.activityInfo.packageName }

@@ -23,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,6 +75,7 @@ internal fun ProfileSettings() {
     var panic by remember { mutableStateOf<PanicView?>(null) }
     LaunchedEffect(reads, on) { panic = withContext(Dispatchers.IO) { PanicConnect.view(context) } }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(SharedR.string.profile_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         ProfileSection(on = on, advanced = false, onTurnOn = { Profile.set(context, true) }, onTurnOff = { Profile.set(context, false) })
         if (on) WipeButton(advanced = false) { Wipe.start(context, Wipe.Kind.FULL) }
         panic?.let { view ->

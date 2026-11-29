@@ -111,6 +111,8 @@ object Profile {
     }
 
     /** Sends [action] to the receiver [name] of this package, if this edition has it. */
+    // The app's own receivers, which an app always sees.
+    @android.annotation.SuppressLint("QueryPermissionsNeeded")
     fun tell(context: Context, name: String, action: String) {
         val intent = Intent(action).setClassName(context, name).setPackage(context.packageName)
         if (context.packageManager.queryBroadcastReceivers(intent, 0).isEmpty()) return

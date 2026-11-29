@@ -61,12 +61,9 @@ object AppLock {
     @Volatile
     private var core: LockCore? = null
 
-    @Volatile
-    private var app: Context? = null
-
     fun of(context: Context): LockCore = core ?: synchronized(this) {
         core ?: run {
-            val app = context.applicationContext.also { this.app = it }
+            val app = context.applicationContext
             LockCore(FileStore(File(app.noBackupFilesDir, Stores.LOCK.name)), KeystoreHmac, SystemClock::elapsedRealtime) { size ->
                 ByteArray(size).also { SecureRandom().nextBytes(it) }
             }.also { core = it }

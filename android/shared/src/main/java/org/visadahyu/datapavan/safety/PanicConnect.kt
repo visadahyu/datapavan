@@ -58,6 +58,8 @@ object PanicConnect {
     /** The first eight bytes of a SHA-256 fingerprint, in pairs: enough to tell two signers apart by eye. */
     fun fingerprintStart(sha256: String): String = sha256.take(16).chunked(2).joinToString(":").uppercase(java.util.Locale.ROOT)
 
+    // Every app: both editions hold QUERY_ALL_PACKAGES, the audit's (ADR 0014).
+    @android.annotation.SuppressLint("QueryPermissionsNeeded")
     private fun tell(activity: Activity, action: String, packageName: String) {
         val intent = Intent(action).setPackage(packageName)
         @Suppress("DEPRECATION")

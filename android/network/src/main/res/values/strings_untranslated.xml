@@ -262,7 +262,10 @@
     <string name="lock_open">Unlock</string>
     <string name="lock_wrong">That is not the code.</string>
     <!-- %1$d is a number of seconds. -->
-    <string name="lock_wait">Try again in %1$d seconds.</string>
+    <plurals name="lock_wait">
+        <item quantity="one">Try again in %1$d second.</item>
+        <item quantity="other">Try again in %1$d seconds.</item>
+    </plurals>
     <string name="lock_busy">The code could not be checked just now. Try again.</string>
     <string name="lock_forgot">Forgot the code</string>
     <string name="lock_forgot_title">Delete what the code protects?</string>
