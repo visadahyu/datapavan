@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.lock
 
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -127,7 +128,8 @@ private fun GateScreens(gate: AppLock.Gate) {
     val view = LocalView.current
     // Android 10 and 11 cannot hide other apps' overlays: the code is not typed through a window that covers it.
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) LaunchedEffect(Unit) { view.filterTouchesWhenObscured = true }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    // Test tags as resource ids, for the emulator check (scripts/verify-profile.sh), as the audit's screens have them.
+    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -289,7 +291,7 @@ internal fun SetCode(onSet: () -> Unit) {
 /** A code-change or a code for the profile, as a full screen with a way back. */
 @Composable
 internal fun SetCodeScreen(onSet: () -> Unit, onCancel: () -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

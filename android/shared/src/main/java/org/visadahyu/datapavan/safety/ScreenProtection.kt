@@ -9,6 +9,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +56,12 @@ object ScreenProtection {
             activity.window.setHideOverlayWindows(true)
         }
         protect()
+        // The switch turned on or off while the screen is shown: Recents follows at once, not at the next resume.
+        activity.lifecycleScope.launch {
+            activity.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                Profile.state.collect { on -> excludeFromRecents(activity, on) }
+            }
+        }
         activity.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 // The window on screen is the one the setting acts on: a process with two screens, as the network

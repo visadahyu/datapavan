@@ -270,16 +270,16 @@
     <string name="lock_forgot_body_profile">With Keep nothing on this phone on, Datapavan deletes everything it keeps, and you then set a new code.</string>
     <string name="lock_forgot_confirm">Delete and open</string>
     <string name="lock_lost_title">The code can no longer be checked</string>
-    <string name="lock_lost_body">The phone's screen lock changed or was removed, which deletes the key that checks Datapavan Advanced's code. The only way in is to delete what the code protects.</string>
+    <string name="lock_lost_body">The phone\'s screen lock changed or was removed, which deletes the key that checks Datapavan Advanced\'s code. The only way in is to delete what the code protects.</string>
     <string name="lock_set_title">Set a code for Datapavan Advanced</string>
-    <string name="lock_set_body">Use at least 6 digits or letters. It is not your phone's unlock code, so someone who makes you unlock the phone does not get in here. It cannot be recovered.</string>
+    <string name="lock_set_body">Use at least 6 digits or letters. It is not your phone\'s unlock code, so someone who makes you unlock the phone does not get in here. It cannot be recovered.</string>
     <string name="lock_set_again">The code again</string>
     <string name="lock_set_short">Use at least 6 digits or letters, nothing else.</string>
     <string name="lock_set_differ">The two codes differ.</string>
     <string name="lock_set_save">Set the code</string>
     <string name="lock_now">Lock now</string>
     <!-- The lock's settings, on the profile's screen. -->
-    <string name="lock_settings_title">Datapavan Advanced's own code</string>
+    <string name="lock_settings_title">Datapavan Advanced\'s own code</string>
     <string name="lock_settings_none">No code is set. Anyone who opens the network part sees it.</string>
     <string name="lock_settings_set">A code is set.</string>
     <string name="lock_change">Change the code</string>

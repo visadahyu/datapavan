@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network
 
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Color
@@ -112,7 +113,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
         return
     }
     val hasCode = remember(reads, gate) { lock.hasCode }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

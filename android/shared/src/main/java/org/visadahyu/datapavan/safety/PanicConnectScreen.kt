@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.safety
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import android.app.Activity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +31,7 @@ fun PanicConnectScreen(activity: Activity, caller: String, codeSet: Boolean) {
         activity.setResult(if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED)
         activity.finish()
     }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
         Box(Modifier.safeDrawingPadding().padding(24.dp)) {
             if (disconnecting) {
                 // Only the connected app's own request reaches here (PanicDecision); the user still confirms.

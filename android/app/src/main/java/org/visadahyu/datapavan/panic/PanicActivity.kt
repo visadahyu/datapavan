@@ -29,7 +29,13 @@ class PanicActivity : Activity() {
         val pin = PanicPin.read(this)
         val pinned = caller != null && pin != null && caller == pin.packageName && PanicKit.signedBy(packageManager, caller, pin.sha256)
         val advanced = Profile.advanced(this)
-        when (PanicDecision.decide(intent.action, caller, pinned, forwarded, pin, Profile.on(this), advanced)) {
+        val response = PanicDecision.decide(intent.action, caller, pinned, forwarded, pin, Profile.on(this), advanced)
+        // Debug builds only, for scripts/verify-profile.sh: what the responder read and answered, the forwarded flag
+        // among it (checked on a device that it survives). Release builds log nothing of it.
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.util.Log.i(LAB_TAG, "${intent.action?.substringAfterLast('.')} caller=${caller ?: "-"} pinned=$pinned forwarded=$forwarded answer=$response")
+        }
+        when (response) {
             PanicDecision.Response.WIPE -> {
                 setResult(RESULT_OK)
                 Wipe.start(this, Wipe.Kind.FULL)
@@ -55,5 +61,9 @@ class PanicActivity : Activity() {
             PanicDecision.Response.REFUSED, PanicDecision.Response.NOTHING -> setResult(RESULT_CANCELED)
         }
         finish()
+    }
+
+    private companion object {
+        const val LAB_TAG = "DatapavanPanic"
     }
 }

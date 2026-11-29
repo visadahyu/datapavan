@@ -1819,6 +1819,11 @@ class NetworkVpnService : VpnService() {
      * Release builds print no destination and no provider.
      */
     override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
+        // Debug builds: ADR 0047's profile lab (W9, part 1; src/debug/.../ProfileLab.kt), before anything else is read.
+        if (debuggable && args.orEmpty().any { it == "profile-seed" || it == "profile-state" }) {
+            ProfileLab.dump(this, args.orEmpty().toList(), writer)
+            return
+        }
         // Debug builds: the file as it is, before the status line below runs expiry.
         if (debuggable && args.orEmpty().contains("log-raw")) {
             val (records, keys) = ConnectionLog.of(this).stored()

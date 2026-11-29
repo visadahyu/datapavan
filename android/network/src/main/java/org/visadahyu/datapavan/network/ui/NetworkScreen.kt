@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.ui
 
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import android.text.BidiFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -119,7 +120,7 @@ internal fun NetworkScreen(
         }
     }
     val at = { place: LogSwitch.Place -> requester.takeIf { place == target } }
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
         Column(
             modifier = Modifier
                 .safeDrawingPadding()

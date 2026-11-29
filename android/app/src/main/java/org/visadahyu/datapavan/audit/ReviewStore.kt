@@ -37,6 +37,7 @@ class ReviewStore(private val context: Context) {
      */
     fun forgetDisk() {
         if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+        context.deleteSharedPreferences(Stores.SENSOR_REVIEW.name)
     }
 
     private fun decode(value: String): Set<Sensor> =
