@@ -21,8 +21,9 @@ public final class Send extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        if (saved != null) return;
+        // Made again while it waits (Android 10 does so as the responder's tasks close): the answer still names its action.
         action = getIntent().getStringExtra("action");
+        if (saved != null) return;
         String target = getIntent().getStringExtra("target");
         String how = getIntent().getStringExtra("how");
         String name = "info.guardianproject.panic.action." + (action == null ? "TRIGGER" : action.toUpperCase(java.util.Locale.ROOT));
