@@ -149,6 +149,9 @@ android {
         // Basic 0.2.0, and scripts/prepare-signing.sh refuses Advanced at another versionName (ADR 0045; the
         // maintainer, 2026-11-14).
         if (advanced) { versionCode = 1; versionName = "0.2.0" }
+        // Basic on Google Play's closed test (ADR 0031; the maintainer, 2026-11-29): a version line of its own, so that
+        // the open channels' Basic keeps 0.1.2 until its next release; each upload to the test takes the next code.
+        if (play) { versionCode = 4; versionName = "0.1.3-ct1" }
         // The release's date, set with the version (docs/RELEASE.md, step 1). The app has no internet
         // access, so this date is all it knows of how old it is (Release.kt).
         buildConfigField("String", "RELEASE_DATE", "\"2026-11-08\"")
