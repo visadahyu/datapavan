@@ -1537,6 +1537,56 @@ public final class GapsToolsTest {
         equal(text, GapsPages.write("P.md", text, rows).text);
     }
 
+    static void testPagesFencesAsCommonMarkReadsThem() throws Exception {
+        String stale = "<!-- count behaviour=proc-net part=- -->99<!-- /count -->";
+        // Inline code, a fence indented four spaces (indented code), and an indented fence inside a real one: none
+        // of them hides the stale figure after it.
+        for (String before : List.of("```x``` is code\n", "    ```\n", "```\n    ```\n```\n", "~~~ `info` with a backtick\n~~~\n")) {
+            equal(List.of("P.md:" + (before.split("\n").length + 1)), GapsPages.write("P.md", before + stale + "\n", pageRows()).drift);
+        }
+        // A closer must be as long as its opener, of the same character, with nothing after it.
+        String inside = "````\n```\n~~~~\n```` not a closer\n" + stale + "\n````\n";
+        equal(inside, GapsPages.write("P.md", inside, pageRows()).text);
+        pageRefused("# P\n\n```\n" + stale + "\n", "P.md:3: a fenced code block never closed");
+        pageRefused("````\n````x\n", "P.md:1: a fenced code block never closed");
+    }
+
+    static void testPagesNearMissMarkersRefused() throws Exception {
+        String count = "<!-- count behaviour=proc-net part=- -->2<!-- /count -->";
+        pageRefused("> <!-- rows behaviour=proc-net part=- columns=android -->\n> " + GapsPages.ROWS_END + "\n",
+                "P.md:1: a rows marker stands alone on its line, from its first character");
+        pageRefused("The table: <!-- rows behaviour=proc-net part=- columns=android -->\n" + GapsPages.ROWS_END + "\n",
+                "P.md:1: a rows marker stands alone on its line");
+        pageRefused("  " + GapsPages.ROWS_END + "\n", "P.md:1: a rows marker stands alone on its line");
+        pageRefused("<!--  rows behaviour=proc-net part=- columns=android -->\n", "P.md:1: a rows marker begins \"<!-- rows\"");
+        pageRefused("Seen <!--\tcount behaviour=proc-net part=- -->99<!-- /count -->.\n", "P.md:1: a count marker begins \"<!-- count\"");
+        pageRefused("Seen <!-- COUNT behaviour=proc-net part=- -->99<!-- /COUNT -->.\n", "P.md:1: a count marker begins");
+        pageRefused("Seen " + count.replace("<!-- /count -->", "<!--/count-->") + ".\n", "P.md:1: a /count marker begins");
+        pageRefused("<!-- Rows end -->\n", "P.md:1: a rows marker begins");
+        pageRefused(GapsPages.ROWS_END + " \n", "P.md:1: a rows marker is one line, alone");
+        pageRefused("<!-- rows  end -->\n", "P.md:1: the end marker is written " + GapsPages.ROWS_END);
+        pageRefused("<!-- images: by hand -->\n", "P.md:1: not one of GapsTable's images markers");
+        pageRefused("<!-- rows behaviour=proc-net part=- columns=android -->\n" + count + "\n" + GapsPages.ROWS_END + "\n",
+                "P.md:2: a marker inside the block opened at line 1");
+        // Another comment is still plain text.
+        equal("<!-- a note for the reviewer -->\n", GapsPages.write("P.md", "<!-- a note for the reviewer -->\n", pageRows()).text);
+    }
+
+    static void testPagesRefuseCarriageReturns() throws Exception {
+        pageRefused("# P\n\nWords.\r\nMore.\n", "P.md:3: a carriage return: write the page with LF line ends alone");
+    }
+
+    static void testPagesEscapeBackslashesAndAmpersands() throws Exception {
+        List<List<String>> rows = List.of(pageRow("loopback", "-", "15", "35", "a\\|b & c\\d &lt;"));
+        String text = GapsPages.write("P.md", block("behaviour=loopback part=- columns=measured"), rows).text;
+        check(text.contains("| a\\\\\\|b &amp; c\\\\d &amp;lt; |\n"), text);
+        equal(text, GapsPages.write("P.md", text, rows).text);
+        List<String> odd = pageRow("loopback", "-", "15", "35", "m");
+        odd.set(GapsCsv.COLUMNS.indexOf("probe_commit"), "0123`456");
+        refused(() -> GapsPages.write("P.md", block("behaviour=loopback part=- columns=probe_commit"), List.of(odd)),
+                "P.md:1: a '`' in probe_commit of the row of Android 15, part -, which a code cell cannot show");
+    }
+
     static void testPagesWithoutABlockUnchanged() {
         for (String page : List.of("# Plain\n\nNo markers, <!-- a comment --> and `code`.\n", "no line break at the end", "", "\n\n")) {
             GapsPages.Page written = GapsPages.write("P.md", page, pageRows());
@@ -1573,9 +1623,17 @@ public final class GapsToolsTest {
                 "P.md:1: no segments of measured labelled \"a third\" in the row of Android 15, part -");
         refused(() -> GapsPages.write("P.md", block("behaviour=webview part=- columns=\"measured:the \""), rows),
                 "P.md:1: 2 segments of measured labelled \"the \" in the row of Android 15");
-        // Unquoted, the colon begins the marker's free text, so the column is the whole of measured.
-        String whole = GapsPages.write("P.md", block("behaviour=webview part=- columns=measured:the second origin"), rows).text;
-        check(whole.contains("\n| Measured |\n"), whole);
+        // Unquoted, "measured:LABEL" would read as the whole of measured and free text: refused, with the way to quote it.
+        refused(() -> GapsPages.write("P.md", block("behaviour=webview part=- columns=measured:the second origin"), rows),
+                "P.md:1: a ':' inside columns= unquoted: write the value in double quotes, as \"measured:LABEL\"");
+        refused(() -> GapsPages.write("P.md", block("behaviour=webview part=- columns=android,run:x"), rows), "P.md:1: a ':' inside columns= unquoted");
+        // A label that is the one given wins over those it begins; a ": " inside parentheses ends no label.
+        List<List<String>> close = List.of(pageRow("webview", "-", "15", "35", "the origin: 1; the origin (image): 2; lookups (read: plain): 3"));
+        String exact = GapsPages.write("P.md", block("behaviour=webview part=- columns=\"measured:the origin\",\"measured:the origin (\""), close).text;
+        check(exact.contains("| 1 | 2 |\n"), exact);
+        String whole = GapsPages.write("P.md", block("behaviour=webview part=- columns=\"measured:lookups (read: plain)\""), close).text;
+        check(whole.contains("| lookups (read: plain) |\n|---|\n| 3 |\n"), whole);
+        check(GapsPages.write("P.md", block("behaviour=webview part=- columns=\"measured:lookups\""), close).text.contains("| 3 |\n"), "lookups");
     }
 
     static void testPagesPartsSideBySide() {
@@ -1679,5 +1737,8 @@ public final class GapsToolsTest {
             String[] cells = lines[i].split(" \\| ");
             check(cells.length == 3 && !cells[1].isBlank() && !cells[1].contains("; ") && cells[2].contains("](../runs/"), lines[i]);
         }
+        // A ": " inside parentheses ends no label: the strict row's first segment, "100 lookups ... (Watch read: ...)", has none.
+        refused(() -> GapsPages.write("P.md", block("behaviour=carried-by-system part=resolver-hostname columns=\"measured:100 lookups\""), rows),
+                "P.md:1: no segments of measured labelled \"100 lookups\"");
     }
 }

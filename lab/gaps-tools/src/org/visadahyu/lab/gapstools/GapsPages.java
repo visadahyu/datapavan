@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -38,6 +39,10 @@ public final class GapsPages {
     static final String ROWS_END = "<!-- rows end -->";
     private static final String LEFT_OUT = "rows left out";
     private static final String MEASURED = "measured:";
+    /** A line that holds count or versions markers. */
+    private static final String INLINE = "inline";
+    /** The first words that make a comment one of this tool's markers, or GapsTable's images markers. */
+    private static final Set<String> KEYWORDS = Set.of("rows", "count", "versions", "/count", "/versions", "images");
 
     /** The columns a block may show, in no order of their own, with the headers the tool gives them. */
     static final Map<String, String> HEADERS = new LinkedHashMap<>();
@@ -139,43 +144,49 @@ public final class GapsPages {
     static Page write(String name, String text, List<List<String>> rows) {
         Page page = new Page(name, text);
         String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].indexOf('\r') >= 0) throw refused(name + ":" + (i + 1), "a carriage return: write the page with LF line ends alone");
+        }
         List<String> out = new ArrayList<>();
         String fence = null;
+        int fenceLine = 0;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
             String where = name + ":" + (i + 1);
-            String stripped = line.strip();
             if (fence != null) {
-                if (closes(stripped, fence)) fence = null;
+                if (closes(line, fence)) fence = null;
                 out.add(line);
                 continue;
             }
-            fence = opens(stripped);
+            fence = opens(line);
             if (fence != null) {
+                fenceLine = i + 1;
                 out.add(line);
                 continue;
             }
-            String kind = kind(stripped, where);
+            String kind = kind(line, where);
             if (kind == null) {
+                out.add(line);
+            } else if (kind.equals(INLINE)) {
                 out.add(inline(line, where, rows, page));
             } else if (kind.equals(ROWS_END) || kind.equals(GapsTable.IMAGES_END)) {
                 throw refused(where, "an end marker without an opening one");
             } else if (kind.equals(LEFT_OUT)) {
-                Marker marker = marker(LEFT_OUT, body(stripped, LEFT_OUT), where);
+                Marker marker = marker(LEFT_OUT, body(line, LEFT_OUT), where);
                 for (List<String> row : select(marker, rows, where)) page.leftOut.putIfAbsent(GapsRows.key(row), where);
                 out.add(line);
             } else {
                 String end = kind.equals("rows") ? ROWS_END : GapsTable.IMAGES_END;
                 int last = -1;
                 for (int j = i + 1; j < lines.length && last < 0; j++) {
-                    String inside = kind(lines[j].strip(), name + ":" + (j + 1));
+                    String inside = kind(lines[j], name + ":" + (j + 1));
                     if (end.equals(inside)) last = j;
                     else if (inside != null) throw refused(name + ":" + (j + 1), "a marker inside the block opened at line " + (i + 1));
                 }
                 if (last < 0) throw refused(where, "a block with no " + end);
                 String table;
                 if (kind.equals("rows")) {
-                    Marker marker = marker("rows", body(stripped, "rows"), where);
+                    Marker marker = marker("rows", body(line, "rows"), where);
                     List<List<String>> selected = select(marker, rows, where);
                     table = table(marker, selected, where);
                     for (List<String> row : selected) page.shown.putIfAbsent(GapsRows.key(row), where);
@@ -190,23 +201,34 @@ public final class GapsPages {
                 i = last;
             }
         }
+        // A fence left open hides the rest of the page from the check, so it is refused, as CommonMark would not.
+        if (fence != null) throw refused(name + ":" + fenceLine, "a fenced code block never closed");
         page.text = String.join("\n", out);
         return page;
     }
 
-    /** The fence a line opens (its run of ``` or ~~~), or null. */
-    private static String opens(String stripped) {
+    /**
+     * The fence a line opens, as CommonMark reads one: at most three spaces, then three or more ` or ~; after
+     * backticks, the info string holds no backtick (else the line is inline code). Null for any other line.
+     */
+    private static String opens(String line) {
+        int indent = run(line, ' ');
+        if (indent > 3) return null;
+        String rest = line.substring(indent);
         for (char c : new char[] {'`', '~'}) {
-            int run = run(stripped, c);
-            if (run >= 3) return String.valueOf(c).repeat(run);
+            int run = run(rest, c);
+            if (run >= 3 && !(c == '`' && rest.substring(run).indexOf('`') >= 0)) return String.valueOf(c).repeat(run);
         }
         return null;
     }
 
-    /** Whether a line closes the fence: the same character, at least as many times, and nothing after it. */
-    private static boolean closes(String stripped, String fence) {
-        int run = run(stripped, fence.charAt(0));
-        return run >= fence.length() && stripped.substring(run).isBlank();
+    /** Whether a line closes the fence: at most three spaces, the same character at least as many times, no info string. */
+    private static boolean closes(String line, String fence) {
+        int indent = run(line, ' ');
+        if (indent > 3) return false;
+        String rest = line.substring(indent);
+        int run = run(rest, fence.charAt(0));
+        return run >= fence.length() && rest.substring(run).isBlank();
     }
 
     private static int run(String text, char c) {
@@ -216,37 +238,57 @@ public final class GapsPages {
     }
 
     /**
-     * A line marker's kind: "rows", "rows left out", the end marker, or GapsTable's images markers; null for any other
-     * line. A line that begins as a rows marker but is not one whole line ending in "-->" is refused.
+     * What a line outside fenced code holds: "rows", "rows left out", the rows end marker, one of GapsTable's images
+     * markers, INLINE for a line with count or versions markers, or null for a line with none. Any "<!--" whose first
+     * word is one of the markers' keywords, in any case and after any whitespace, must be that marker well formed and
+     * in its place, or the line is refused: a near miss is never read as plain text.
      */
-    private static String kind(String stripped, String where) {
-        if (stripped.equals(GapsTable.IMAGES_START) || stripped.equals(GapsTable.IMAGES_END)) return stripped;
-        if (!stripped.startsWith("<!--") || !word(stripped, 4).equals("rows")) return null;
-        if (!stripped.endsWith("-->") || stripped.indexOf("-->") != stripped.length() - 3) {
-            throw refused(where, "a rows marker is one line, ending with its only \"-->\"");
+    private static String kind(String line, String where) {
+        boolean inline = false;
+        for (int open = line.indexOf("<!--"); open >= 0; open = line.indexOf("<!--", open + 4)) {
+            String word = word(line, open + 4);
+            String keyword = word.toLowerCase(Locale.ROOT);
+            if (!KEYWORDS.contains(keyword)) continue;
+            if (!word.equals(keyword) || !line.startsWith("<!-- " + keyword, open)) {
+                throw refused(where, "a " + keyword + " marker begins \"<!-- " + keyword + "\": one space, and the keyword in lower case");
+            }
+            if (keyword.equals("rows") || keyword.equals("images")) {
+                if (open != 0) throw refused(where, "a " + keyword + " marker stands alone on its line, from its first character");
+            } else {
+                inline = true;
+            }
         }
-        String body = stripped.substring(4, stripped.length() - 3).strip().substring(4).strip();
-        if (body.equals("end")) return ROWS_END;
+        if (line.equals(GapsTable.IMAGES_START) || line.equals(GapsTable.IMAGES_END)) return line;
+        if (line.startsWith("<!-- images")) throw refused(where, "not one of GapsTable's images markers, word for word");
+        if (!line.startsWith("<!-- rows")) return inline ? INLINE : null;
+        if (!line.endsWith("-->") || line.indexOf("-->") != line.length() - 3 || line.indexOf("<!--", 4) >= 0) {
+            throw refused(where, "a rows marker is one line, alone, ending with its only \"-->\"");
+        }
+        String body = line.substring(4, line.length() - 3).strip().substring(4).strip();
+        if (body.equals("end")) {
+            if (!line.equals(ROWS_END)) throw refused(where, "the end marker is written " + ROWS_END);
+            return ROWS_END;
+        }
         if (body.equals("left out") || body.startsWith("left out ") || body.startsWith("left out:")) return LEFT_OUT;
         return "rows";
     }
 
     /** The words after a line marker's keyword ("rows", or "rows left out"), up to its "-->". */
-    private static String body(String stripped, String keyword) {
-        String inside = stripped.substring(4, stripped.length() - 3).strip().substring("rows".length()).strip();
+    private static String body(String line, String keyword) {
+        String inside = line.substring(4, line.length() - 3).strip().substring("rows".length()).strip();
         return keyword.equals(LEFT_OUT) ? inside.substring("left out".length()) : inside;
     }
 
-    /** The word (letters, '/' and '_') that begins at or after the spaces at a position. */
+    /** The word (letters, '/' and '_') that begins at or after any whitespace at a position. */
     private static String word(String text, int from) {
         int i = from;
-        while (i < text.length() && text.charAt(i) == ' ') i++;
+        while (i < text.length() && Character.isWhitespace(text.charAt(i))) i++;
         int start = i;
         while (i < text.length() && (Character.isLetter(text.charAt(i)) || text.charAt(i) == '/' || text.charAt(i) == '_')) i++;
         return text.substring(start, i);
     }
 
-    /** A line with its inline count and versions markers written; other comments are left as they are. */
+    /** A line with its inline count and versions markers written (kind has checked their keywords); other comments are left. */
     private static String inline(String line, String where, List<List<String>> rows, Page page) {
         StringBuilder out = new StringBuilder();
         int from = 0;
@@ -254,7 +296,7 @@ public final class GapsPages {
             int open = line.indexOf("<!--", from);
             if (open < 0) break;
             String word = word(line, open + 4);
-            if (!List.of("count", "versions", "/count", "/versions").contains(word)) {
+            if (!KEYWORDS.contains(word)) {
                 out.append(line, from, open + 4);
                 from = open + 4;
                 continue;
@@ -328,6 +370,10 @@ public final class GapsPages {
                     value.append(c);
                     i++;
                 }
+            }
+            // An unquoted ':' begins the free text only before a space or the end: "measured:LABEL" must be quoted.
+            if (i + 1 < body.length() && body.charAt(i) == ':' && !Character.isWhitespace(body.charAt(i + 1))) {
+                throw refused(where, "a ':' inside " + key + "= unquoted: write the value in double quotes, as \"measured:LABEL\"");
             }
             values.add(value.toString());
             if (values.contains("")) throw refused(where, "an empty value in " + key + "=");
@@ -465,26 +511,52 @@ public final class GapsPages {
         String value = r.get(column);
         if (column.equals("trials")) return GapsTable.timing(r);
         if (column.equals("run")) return value.equals("-") ? "-" : "[" + value.substring(value.lastIndexOf('/') + 1) + "](../" + value + ")";
-        if (CODE.contains(column)) return GapsTable.code(value);
+        if (CODE.contains(column)) {
+            // Inside a code span, escapes and entities show as typed, so a value that needs one is refused instead.
+            for (char c : "`|<&\\".toCharArray()) {
+                if (value.indexOf(c) >= 0) {
+                    throw refused(where, "a '" + c + "' in " + column + " of the row of Android " + r.get("android") + ", part " + r.get("part")
+                            + ", which a code cell cannot show");
+                }
+            }
+            return GapsTable.code(value);
+        }
         return value;
     }
 
     /**
-     * The value of the one segment of "measured" whose label begins with the label given. "measured" is GapsRows'
-     * "label: value" segments joined by "; ", and a segment's label ends at its first ": ". None, or several, is
-     * refused.
+     * The value of the one segment of "measured" whose label is the label given, or else the one whose label begins
+     * with it. "measured" is GapsRows' "label: value" segments joined by "; ", and a segment's label ends at its first
+     * ": " outside parentheses (so "hostname (Watch read: strict)" holds no label). None, or several, is refused.
      */
     static String segment(List<String> row, String label, String where) {
-        List<String> found = new ArrayList<>();
+        List<String> exact = new ArrayList<>();
+        List<String> begins = new ArrayList<>();
         for (String segment : column(row, "measured").split("; ", -1)) {
-            int colon = segment.indexOf(": ");
-            if (colon >= 0 && segment.substring(0, colon).startsWith(label)) found.add(segment.substring(colon + 2));
+            int colon = labelEnd(segment);
+            if (colon < 0) continue;
+            String name = segment.substring(0, colon);
+            if (name.equals(label)) exact.add(segment.substring(colon + 2));
+            if (name.startsWith(label)) begins.add(segment.substring(colon + 2));
         }
+        List<String> found = exact.isEmpty() ? begins : exact;
         if (found.size() != 1) {
             throw refused(where, (found.isEmpty() ? "no" : found.size()) + " segments of measured labelled \"" + label
                     + "\" in the row of Android " + column(row, "android") + ", part " + column(row, "part") + "; one is needed");
         }
         return found.get(0);
+    }
+
+    /** Where a segment's label ends: its first ": " outside parentheses, or -1. */
+    private static int labelEnd(String segment) {
+        int depth = 0;
+        for (int i = 0; i + 1 < segment.length(); i++) {
+            char c = segment.charAt(i);
+            if (c == '(') depth++;
+            else if (c == ')' && depth > 0) depth--;
+            else if (c == ':' && depth == 0 && segment.charAt(i + 1) == ' ') return i;
+        }
+        return -1;
     }
 
     /** The rows' Android versions, each once, in the order of API level: "10, 11 and 12". */
@@ -528,9 +600,12 @@ public final class GapsPages {
         return row.get(GapsCsv.COLUMNS.indexOf(name));
     }
 
-    /** A cell made safe for a page: a pipe escaped, and '<' written "&lt;", so that no cell opens HTML or a comment. */
+    /**
+     * A cell made safe for a page: '&' written "&amp;" and '<' "&lt;", so that no cell opens HTML, a comment or an
+     * entity; a backslash doubled, then a pipe escaped, so that neither ends the cell nor escapes what follows.
+     */
     static String escape(String cell) {
-        return cell.replace("<", "&lt;").replace("|", "\\|");
+        return cell.replace("&", "&amp;").replace("<", "&lt;").replace("\\", "\\\\").replace("|", "\\|");
     }
 
     private static String line(List<String> cells) {
