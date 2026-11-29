@@ -31,7 +31,7 @@ object Capture {
 
     /** A new, empty file for one photo, its name drawn at random. */
     fun newFile(context: Context): File {
-        val folder = File(context.cacheDir, FOLDER).apply { mkdirs() }
+        val folder = File(context.cacheDir, FOLDER).apply { mkdirs() } // Stores: QR_CAPTURE
         val name = ByteArray(12).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
         return File(folder, "$name.jpg").apply { createNewFile() }
     }
@@ -94,7 +94,7 @@ object Capture {
     }
 
     /** Deletes every photo left but [keep], which a camera may still be writing for a screen that comes back. */
-    fun deleteLeftovers(context: Context, keep: String? = null) = deleteLeftovers(File(context.cacheDir, FOLDER), keep)
+    fun deleteLeftovers(context: Context, keep: String? = null) = deleteLeftovers(File(context.cacheDir, FOLDER), keep) // Stores: QR_CAPTURE
 
     /** Deletes every file in [folder] but [keep]. */
     fun deleteLeftovers(folder: File, keep: String?) {

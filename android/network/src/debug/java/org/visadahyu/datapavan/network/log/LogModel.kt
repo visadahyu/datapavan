@@ -20,7 +20,8 @@ import kotlin.random.Random
  *
  * From a seed it draws a sequence of what can happen to the log: writes, reads, the clock moving on,
  * back and past midnight, a change of time zone, the process starting again, the phone locked and
- * unlocked, a change of retention, the wipe, Android's expiry job, a database that is full, a batch that
+ * unlocked, a change of retention, the wipe, ADR 0047's switch turned on and off and its full wipe (W9, part 1),
+ * Android's expiry job, a database that is full, a batch that
  * fails once after its key rows, and a Keystore that fails. It applies each to a log of its own (its own file, preferences and Keystore key,
  * never the user's) and checks the log against a small model of what it must give back and what it must
  * not:
@@ -116,7 +117,10 @@ private class Run(private val context: Context, private val seed: Long, private 
     private val clock = ModelClock(System.currentTimeMillis(), ZoneId.systemDefault())
     private lateinit var log: ConnectionLog
 
-    private var retention = 30
+    /** The retention as stored; under ADR 0047's profile the log keeps none, whatever is stored. */
+    private var stored = 30
+    private var profile = false
+    private val retention: Int get() = if (profile) 0 else stored
     private var diskFull = false
 
     /** The next batch fails once, after its key rows and before its records: a disk that fills in the middle. */
@@ -142,7 +146,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         clean()
         log = newLog()
         // The model starts from 30 days, whatever the log's own default (none, ADR 0040).
-        log.retentionDays = retention
+        log.retentionDays = stored
         try {
             for (step in 1..steps) {
                 if (step % 10 == 0) state.set("log-model running seed $seed step $step/$steps")
@@ -181,7 +185,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         prefs.edit { clear() }
     }
 
-    private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock).also {
+    private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }).also {
         it.beforeRecord = {
             if (failOnce) {
                 failOnce = false
@@ -205,8 +209,10 @@ private class Run(private val context: Context, private val seed: Long, private 
             roll < 85 -> lock()
             roll < 88 -> keystoreFault()
             roll < 91 -> diskFault()
-            roll < 95 -> retention()
-            roll < 97 -> wipe()
+            roll < 94 -> retention()
+            roll < 96 -> wipe()
+            roll < 97 -> fullWipe()
+            roll < 98 -> profile()
             else -> job()
         }
         if (maintained && !faulty()) checkFile()
@@ -370,7 +376,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         val days = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }
         note("retention $days")
         log.retentionDays = days
-        retention = days
+        stored = days
         log.settle(SETTLE)
         expireModel()
         return true
@@ -390,6 +396,31 @@ private class Run(private val context: Context, private val seed: Long, private 
             done != true && failures == failuresBefore -> throw Violation("the wipe left something and counted no failure")
         }
         return true
+    }
+
+    /**
+     * ADR 0047's switch (W9, part 1): on, as the network process brings the log into line, retention 0 stored and what
+     * is left gone; off, nothing restored, the stored 0 kept.
+     */
+    private fun profile(): Boolean {
+        profile = !profile
+        note("profile ${if (profile) "on" else "off"}")
+        if (profile) {
+            if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
+            stored = 0
+            log.settle(SETTLE)
+        }
+        expireModel()
+        return true
+    }
+
+    /** ADR 0047's full wipe: the log's wipe and its settings with it, the retention back to none. */
+    private fun fullWipe(): Boolean {
+        val maintained = wipe()
+        note("full-wipe")
+        log.forgetSettings()
+        stored = 0
+        return maintained
     }
 
     private fun job(): Boolean {

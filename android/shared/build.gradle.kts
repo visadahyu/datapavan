@@ -26,6 +26,12 @@ android {
         compose = true
     }
 
+    testOptions {
+        // The keyboard's flag is set on an EditorInfo, a plain holder of fields: Android's defaults in the JVM tests
+        // rather than a stub's error (safety/ProtectedContentTest.kt).
+        unitTests.isReturnDefaultValues = true
+    }
+
     lint {
         abortOnError = true
         warningsAsErrors = true

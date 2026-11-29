@@ -65,29 +65,37 @@ object Wipe {
 
     /** Begins a wipe of [kind]: writes its markers, then tells each process, which does its part ([Profile.tellAll]). */
     fun start(context: Context, kind: Kind) {
-        val dir = context.noBackupFilesDir
-        for (marker in markers(kind, Profile.advanced(context))) {
-            Profile.atomicIo.write(File(dir, marker.name), kind.word.toByteArray(Charsets.US_ASCII))
-        }
+        begin(context.noBackupFilesDir, kind, Profile.advanced(context))
         Profile.tellAll(context, ACTION)
     }
 
     /** The action each process's receiver runs its part on, and the network part its sweep. */
     const val ACTION = "org.visadahyu.datapavan.profile.WIPE"
 
+    /** Writes the markers of a wipe of [kind] in [dir], the sweep's first. */
+    fun begin(dir: File, kind: Kind, advanced: Boolean, io: LockedFile.Io = Profile.atomicIo) {
+        for (marker in markers(kind, advanced)) io.write(File(dir, marker.name), kind.word.toByteArray(Charsets.US_ASCII))
+    }
+
     /** The wipe whose [marker] is there, or null. */
-    fun pending(context: Context, marker: Stores.Store): Kind? {
-        val file = File(context.noBackupFilesDir, marker.name)
-        return if (file.isFile) Kind.of(Profile.atomicIo.read(file)) ?: Kind.FULL else null
+    fun pending(context: Context, marker: Stores.Store): Kind? = pending(context.noBackupFilesDir, marker)
+
+    fun pending(dir: File, marker: Stores.Store, io: LockedFile.Io = Profile.atomicIo): Kind? {
+        val file = File(dir, marker.name)
+        return if (file.isFile) Kind.of(io.read(file)) ?: Kind.FULL else null
     }
 
     /** Deletes [marker], once its process's part is done. */
-    fun done(context: Context, marker: Stores.Store) = Profile.atomicIo.delete(File(context.noBackupFilesDir, marker.name))
+    fun done(context: Context, marker: Stores.Store) = done(context.noBackupFilesDir, marker)
+
+    fun done(dir: File, marker: Stores.Store, io: LockedFile.Io = Profile.atomicIo) = io.delete(File(dir, marker.name))
 
     /** Whether the sweep may run now: its marker is there and every process's part is done. */
-    fun sweepDue(context: Context): Kind? {
-        val kind = pending(context, Stores.WIPE_SWEEP) ?: return null
-        if (pending(context, Stores.WIPE_AUDIT) != null || pending(context, Stores.WIPE_NETWORK) != null) return null
+    fun sweepDue(context: Context): Kind? = sweepDue(context.noBackupFilesDir)
+
+    fun sweepDue(dir: File, io: LockedFile.Io = Profile.atomicIo): Kind? {
+        val kind = pending(dir, Stores.WIPE_SWEEP, io) ?: return null
+        if (pending(dir, Stores.WIPE_AUDIT, io) != null || pending(dir, Stores.WIPE_NETWORK, io) != null) return null
         return kind
     }
 

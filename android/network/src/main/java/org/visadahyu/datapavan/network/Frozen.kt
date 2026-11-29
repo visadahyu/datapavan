@@ -63,6 +63,26 @@ internal object Frozen {
         chain = MemoryPreferences(context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.CHAIN.name, Context.MODE_PRIVATE).all)
     }
 
+    /**
+     * Where the packages [packages] of one UID go, as the service tells the engine for an app it did not name (an app
+     * installed since): `tunnel N`, `tool` or `direct`, by the rules the routes are handed by, as a pure function the
+     * JVM tests hold. Packages that share a UID share a route, the first by name deciding. A tool not found yet (the
+     * profile's, at a start) leaves the chosen apps on the tool's way, held, never direct.
+     */
+    fun routeOf(
+        packages: List<String>,
+        routes: Map<String, Int>,
+        left: Set<String>,
+        chainOn: Boolean,
+        allApps: Boolean,
+        chosen: Set<String>,
+        tool: String?,
+    ): String {
+        packages.firstOrNull { it !in left && it in routes }?.let { return "tunnel ${routes.getValue(it)}" }
+        val chained = chainOn && (tool == null || tool !in packages) && (allApps || packages.any { it !in left && it in chosen })
+        return if (chained) "tool" else "direct"
+    }
+
     /** The tunnel stopped: the stores speak again. */
     fun thaw() {
         chain = null

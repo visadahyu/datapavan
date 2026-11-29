@@ -143,7 +143,8 @@ object Stores {
      * that the sweep deletes last, and in a debuggable build ([lab]) the labs' files. Anything else goes.
      */
     fun kept(place: Place, name: String, keepLock: Boolean, keepPin: Boolean, lab: Boolean): Boolean = all.any { store ->
-        store.place == place && store.name == name && when (store.fate) {
+        // A kept file's own `AtomicFile` backup or new copy is kept with it, since a crash may leave the value there.
+        store.place == place && (store.name == name || name.removeSuffix(".bak") == store.name || name.removeSuffix(".new") == store.name) && when (store.fate) {
             Fate.KEPT -> true
             Fate.LOCK_AND_PIN -> if (store == PANIC || store == PANIC_LOCK) keepPin else keepLock
             Fate.LAB -> lab

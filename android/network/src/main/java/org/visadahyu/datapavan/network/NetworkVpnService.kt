@@ -1245,15 +1245,8 @@ class NetworkVpnService : VpnService() {
         } catch (e: java.security.GeneralSecurityException) {
             return ""
         }
-        val left = LeftOut.of(this).apps
-        // As Routes.forEngine: packages that share a UID share a route, the first by name deciding.
-        packages.firstOrNull { it !in left && it in state.routes }?.let { return "tunnel ${state.routes.getValue(it)}" }
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        val tool = chain.lastTool?.packageName
-        // A tool not found yet (the profile's, W9) leaves the chosen apps held on the tool's way, never direct.
-        val chained = chain.on && (tool == null || tool !in packages) &&
-            (chain.allApps || packages.any { it !in left && it in chain.apps })
-        return if (chained) "tool" else "direct"
+        return Frozen.routeOf(packages, state.routes, LeftOut.of(this).apps, chain.on, chain.allApps, chain.apps, chain.lastTool?.packageName)
     }
 
     /** Whether this run handed the engine the routes from the store at least once. Main thread only. */

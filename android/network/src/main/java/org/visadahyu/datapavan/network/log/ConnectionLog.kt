@@ -484,7 +484,7 @@ class ConnectionLog internal constructor(
         fun of(context: Context): ConnectionLog = instance ?: synchronized(this) {
             instance ?: run {
                 val app = context.applicationContext
-                val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_PREFS
                 ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, ALIAS), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
                     .also { instance = it }
             }

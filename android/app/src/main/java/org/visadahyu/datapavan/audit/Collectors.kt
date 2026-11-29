@@ -575,7 +575,7 @@ private class AndroidAttestationKeystore : AttestationKeystore {
 
     override fun generate(alias: String, challenge: ByteArray, deviceProperties: Boolean): PublicKey {
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE)
-        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN)
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_SIGN) // Stores: ATTESTATION_KEY_PREFIX
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setAttestationChallenge(challenge)
         // HardwareCheck asks for the device's properties on Android 12 and later only. No permission: keystore2

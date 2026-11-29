@@ -231,7 +231,7 @@ class HardwareCheck(
 
     companion object {
         /** The aliases of the check's keys start with this; the bare prefix is the alias of earlier versions. */
-        const val ALIAS_PREFIX = "datapavan-integrity-check"
+        const val ALIAS_PREFIX = org.visadahyu.datapavan.safety.Stores.ATTESTATION_KEY_PREFIX
         const val CHALLENGE_BYTES = 16
 
         /** API 31: device properties in an attestation (`setDevicePropertiesAttestationIncluded`). */
