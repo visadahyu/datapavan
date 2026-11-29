@@ -1,4 +1,5 @@
-# Keeps, of the network part's flows (protocol app destination uid outcome named-by ech dns network dns-name name), only
+# Keeps, of the network part's flows (protocol app destination uid outcome named-by ech dns network dns-name name; the
+# reference observer writes its own in the same columns), only
 # what belongs to the lab: flows to the lab's server and the emulator's own addresses (10.0.2.0/24), loopback,
 # and the tunnel's addresses, with names only under .gaps.example or another name reserved for testing (RFC
 # 2606). The DNS name beside a connection's own (since W5's first part) and the name are each kept only so,
@@ -19,9 +20,12 @@ function port_of(address) {
     return "-"
 }
 
+# The lab's own: the emulator's network, Advanced's tunnel addresses (both sets), the reference observer's (lab/gaps-observer:
+# 10.222.0.0/24 and fd00:2:fd00:2:fd00:2:fd00::/112), and loopback.
 function ours(host) {
     return host ~ /^10\.0\.2\.[0-9]+$/ || host ~ /^10\.1\.10\.[0-9]+$/ || host ~ /^10\.215\.173\.[0-9]+$/ ||
-        host ~ /^127\.[0-9]+\.[0-9]+\.[0-9]+$/ || host == "[::1]" || host ~ /^\[fd00:1:fd00:1:fd00:1:fd00:[0-9a-f]+\]$/
+        host ~ /^10\.222\.0\.[0-9]+$/ || host ~ /^127\.[0-9]+\.[0-9]+\.[0-9]+$/ || host == "[::1]" ||
+        host ~ /^\[fd00:1:fd00:1:fd00:1:fd00:[0-9a-f]+\]$/ || host ~ /^\[fd00:2:fd00:2:fd00:2:fd00:[0-9a-f]+\]$/
 }
 
 function reserved(name) {

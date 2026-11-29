@@ -1,0 +1,218 @@
+package org.visadahyu.lab.gapsobserver;
+
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.VpnService;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+import android.util.Log;
+import java.io.FileDescriptor;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The reference observer's VPN (M1's pre-registration, "The reference observer"). With apps=lab its tunnel takes
+ * only the lab's apps (the probe, its peer and the fixture); with apps=every it takes every app, as Advanced's does,
+ * since getConnectionOwnerUid names only UIDs inside the VPN's own range, and the resolver's lookups may leave under
+ * a UID of the system. With routes=lab it routes only the lab's own addresses: the lab's server (10.0.2.2) and its
+ * own DNS address (10.222.0.53); with routes=all, every address of both families, for loopback.
+ * It reads each packet, and at the first packet of each new five-tuple asks getConnectionOwnerUid for its owner at
+ * once, keeping the time it read the packet and how long the question took. It drops every packet, except that a DNS
+ * query to its own address is answered (ObserverPackets.answer). It forwards nothing and opens no socket.
+ *
+ * Its record is read with `dumpsys activity service org.visadahyu.lab.gapsobserver/.ObserverService`:
+ * "running", "observer routes=... ttl=... since=...", then one line per flow in the columns of Advanced's debug flows,
+ * so that lab/run.sh and lab/redact-flows.awk read both alike:
+ *
+ *   flow <tcp|udp> <app address:port> <destination:port> <uid or -> seen first=<ms, UTC epoch> ask_us=<µs> packets=<n> - <query name or -> -
+ *
+ * The argument "dns-uncached on|off" sets its answers' time to live to 0 or back to 300 seconds, and the line
+ * "dns-uncached on|off" says it was done.
+ */
+public final class ObserverService extends VpnService {
+    static final String TAG = "GapsObserver";
+    static final String TUN4 = "10.222.0.1";
+    static final String DNS4 = "10.222.0.53";
+    static final String TUN6 = "fd00:2:fd00:2:fd00:2:fd00:1";
+    static final String LAB_SERVER = "10.0.2.2";
+    /** The lab's apps, the only ones in its tunnel; it takes no list from outside. */
+    private static final String[] LAB_APPS = {"org.visadahyu.lab.gapsprobe", "org.visadahyu.lab.gapsprobe.peer", "org.visadahyu.lab.gapsfixture"};
+    /** The flows it keeps, the latest ones (a run reads them every few seconds). */
+    private static final int KEPT = 4096;
+
+    private ParcelFileDescriptor tun;
+    private Thread reader;
+    private volatile boolean zero;
+    private String routes = "lab";
+    private boolean every;
+    private long since;
+    private final List<String> apps = new ArrayList<>();
+    private final Map<String, Flow> flows = new LinkedHashMap<String, Flow>(KEPT, 0.75f, false) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Flow> eldest) {
+            return size() > KEPT;
+        }
+    };
+
+    /** One flow: the owner Android named at its first packet, when, and how long the question took. */
+    private static final class Flow {
+        final String uid;
+        final long first;
+        final long askMicros;
+        final String name;
+        int packets = 1;
+
+        Flow(String uid, long first, long askMicros, String name) {
+            this.uid = uid;
+            this.first = first;
+            this.askMicros = askMicros;
+            this.name = name;
+        }
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (tun == null) {
+            routes = intent != null && "all".equals(intent.getStringExtra("routes")) ? "all" : "lab";
+            every = intent != null && "every".equals(intent.getStringExtra("apps"));
+            try {
+                establish();
+            } catch (Exception e) {
+                Log.i(TAG, "observer establish failed " + e.getClass().getSimpleName());
+                stopSelf();
+            }
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void establish() throws IOException {
+        Builder builder = new Builder().setSession("Gaps observer (lab)").setMtu(1500).setBlocking(true)
+                .addAddress(TUN4, 32).addDnsServer(DNS4).addRoute(DNS4, 32).addRoute(LAB_SERVER, 32);
+        if (routes.equals("all")) builder.addRoute("0.0.0.0", 0).addAddress(TUN6, 128).addRoute("::", 0);
+        apps.clear();
+        if (every) {
+            apps.add("every");
+        } else {
+            for (String app : LAB_APPS) {
+                try {
+                    builder.addAllowedApplication(app);
+                    apps.add(app);
+                } catch (PackageManager.NameNotFoundException e) {
+                    // Not installed in this run.
+                }
+            }
+            if (apps.isEmpty()) throw new IOException("none of the lab's apps is installed");
+        }
+        tun = builder.establish();
+        if (tun == null) throw new IOException("not prepared");
+        since = System.currentTimeMillis();
+        ParcelFileDescriptor mine = tun;
+        reader = new Thread(() -> read(mine), "gaps-observer");
+        reader.start();
+        Log.i(TAG, "observer up routes=" + routes + " apps=" + apps.size());
+    }
+
+    private void read(ParcelFileDescriptor pfd) {
+        ConnectivityManager connectivity = getSystemService(ConnectivityManager.class);
+        byte[] packet = new byte[65536];
+        try (FileInputStream in = new FileInputStream(pfd.getFileDescriptor());
+                FileOutputStream out = new FileOutputStream(pfd.getFileDescriptor())) {
+            while (!Thread.currentThread().isInterrupted()) {
+                int length = in.read(packet);
+                if (length <= 0) continue;
+                long first = System.currentTimeMillis();
+                ObserverPackets.Tuple t = ObserverPackets.read(packet, length);
+                if (t == null) continue;
+                String key = t.key();
+                synchronized (flows) {
+                    Flow known = flows.get(key);
+                    if (known != null) known.packets++;
+                }
+                if (!flowKnown(key)) {
+                    long start = SystemClock.elapsedRealtimeNanos();
+                    String uid = owner(connectivity, t);
+                    long askMicros = (SystemClock.elapsedRealtimeNanos() - start) / 1000;
+                    String name = t.protocol == ObserverPackets.UDP && t.destinationPort == 53 ? ObserverPackets.queryName(packet, t.payload, length - t.payload) : null;
+                    synchronized (flows) {
+                        flows.put(key, new Flow(uid, first, askMicros, name == null ? "-" : name));
+                    }
+                }
+                byte[] answer = ObserverPackets.answer(t, packet, length, zero);
+                if (answer != null && ObserverPackets.address(t.destination, 53).equals(DNS4 + ":53")) out.write(answer);
+            }
+        } catch (IOException e) {
+            Log.i(TAG, "observer read ended " + e.getClass().getSimpleName());
+        }
+    }
+
+    private boolean flowKnown(String key) {
+        synchronized (flows) {
+            return flows.containsKey(key);
+        }
+    }
+
+    /** The owner Android names for the tuple now: its UID, "-" when it names none, or "error" when it refuses. */
+    private static String owner(ConnectivityManager connectivity, ObserverPackets.Tuple t) {
+        try {
+            int uid = connectivity.getConnectionOwnerUid(t.protocol,
+                    new InetSocketAddress(InetAddress.getByAddress(t.source), t.sourcePort),
+                    new InetSocketAddress(InetAddress.getByAddress(t.destination), t.destinationPort));
+            return uid < 0 ? "-" : Integer.toString(uid);
+        } catch (RuntimeException | IOException e) {
+            return "error";
+        }
+    }
+
+    @Override
+    protected void dump(FileDescriptor fd, PrintWriter writer, String[] args) {
+        List<String> words = args == null ? List.of() : List.of(args);
+        int uncached = words.indexOf("dns-uncached");
+        if (uncached >= 0 && uncached + 1 < words.size()) {
+            String value = words.get(uncached + 1);
+            if (value.equals("on") || value.equals("off")) {
+                zero = value.equals("on");
+                writer.println("dns-uncached " + value);
+            }
+        }
+        writer.println("running " + (tun != null));
+        writer.println("observer routes=" + routes + " ttl=" + (zero ? 0 : ObserverPackets.TTL) + " since=" + since + " apps=" + String.join(",", apps));
+        synchronized (flows) {
+            for (Map.Entry<String, Flow> e : flows.entrySet()) {
+                Flow f = e.getValue();
+                writer.println("flow " + e.getKey() + " " + f.uid + " seen first=" + f.first + " ask_us=" + f.askMicros + " packets=" + f.packets
+                        + " - " + f.name + " -");
+            }
+        }
+    }
+
+    @Override
+    public void onRevoke() {
+        close();
+        super.onRevoke();
+    }
+
+    @Override
+    public void onDestroy() {
+        close();
+        super.onDestroy();
+    }
+
+    private void close() {
+        if (reader != null) reader.interrupt();
+        try {
+            if (tun != null) tun.close();
+        } catch (IOException ignored) {
+            // Closing anyway.
+        }
+        tun = null;
+    }
+}

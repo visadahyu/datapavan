@@ -1,0 +1,252 @@
+package org.visadahyu.lab.gapstools;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * The rows of a run of several boots (M1's pre-registration, "Boots" and "The reference observer"): lab/run.sh
+ * writes one directory boot-<i> for each, a whole run of one boot, and the run's run.txt names the boots and the
+ * observer of each. A row:
+ * - takes its values from the boots of Datapavan Advanced, the VPN under test (ADR 0048), or from all the boots
+ *   where no VPN observes the behaviour: a timing part pools their counts, with Wilson's interval, and the interval
+ *   over boots ("ci95_boots", GapsWilson.cluster) beside it; a one-trial part is the first boot's;
+ * - records each boot's counts, or its result, and its observer ("boots"); a one-trial row whose boots of one
+ *   observer differ in result or facts says "the boots disagree", and is held out of a snapshot (GapsSums);
+ * - compares the two observers, where the reference observer ran ("observers"): the same result, and for rates both
+ *   observers give, the MOVER interval of their difference, from each one's interval over boots, containing 0.
+ */
+final class GapsBoots {
+    /** The image's identity, which every boot of a run must share. */
+    private static final List<String> IMAGE = List.of("image", "image_revision", "archive_sha1", "image_files_sha256", "fingerprint",
+            "security_patch", "play_update", "resolver", "emulator");
+
+    private GapsBoots() {}
+
+    /** Why the reference observer does not serve a part (M1's pre-registration), or null where it does. */
+    static String notServed(String behaviour, String part) {
+        switch (behaviour) {
+            case "short-lived":
+            case "loopback":
+                return null;
+            case "carried-by-system":
+                if (part.startsWith("resolver-cache-") || part.equals("resolver-off") || part.equals("resolver-opportunistic")) return null;
+                if (part.equals("resolver-hostname")) return "strict Private DNS waits for an encrypted connection, which it never carries to its end";
+                if (part.equals("push")) return "not run";
+                return "the transfer needs its connection carried to its end, which it never does";
+            case "webview":
+                return "the page must load before its second origin is asked for, and it carries no connection to its end";
+            case "vpn-seen":
+                return "a VPN's facts as the app sees them, not a flow's owner";
+            default:
+                return null;
+        }
+    }
+
+    static boolean timingPart(String behaviour, String part) {
+        return behaviour.equals("short-lived") || behaviour.equals("carried-by-system") && part.startsWith("resolver-");
+    }
+
+    static GapsRows.Loaded combine(GapsRows.GapsRun top) throws IOException {
+        int count = Integer.parseInt(top.fact("boots"));
+        String[] plan = top.fact("observers").split(",");
+        if (plan.length != count) throw new IllegalStateException("run.txt names " + count + " boots and " + plan.length + " observers");
+        String behaviour = top.fact("behaviour");
+        boolean observed = GapsRows.OBSERVED_BY_ADVANCED.contains(behaviour);
+        List<GapsRows.GapsRun> boots = new ArrayList<>();
+        Map<String, List<GapsRows.GapsRun>> byObserver = new LinkedHashMap<>();
+        for (int i = 1; i <= count; i++) {
+            Path dir = top.dir.resolve("boot-" + i);
+            if (!Files.isDirectory(dir)) throw new IllegalStateException("the run names " + count + " boots, and boot-" + i + " is missing");
+            GapsRows.GapsRun boot = new GapsRows.GapsRun(dir);
+            for (String key : List.of("behaviour", "api", "purpose", "parts", "trials")) {
+                if (!boot.fact(key).equals(top.fact(key))) throw new IllegalStateException("boot " + i + "'s " + key + " is not the run's");
+            }
+            String who = observed ? boot.observer() : "none";
+            if (observed && !who.equals(plan[i - 1])) throw new IllegalStateException("boot " + i + " was observed by " + who + ", not " + plan[i - 1]);
+            if (who.equals("advanced") && !boot.fact("network_apk_sha256").equals(top.fact("network_apk_sha256"))) {
+                throw new IllegalStateException("boot " + i + " was observed by another build of Advanced");
+            }
+            if (!boots.isEmpty()) {
+                for (String key : IMAGE) {
+                    if (!boot.fact(key).equals(boots.get(0).fact(key))) throw new IllegalStateException("boot " + i + "'s " + key + " is not boot 1's: one run, one image");
+                }
+            }
+            boots.add(boot);
+            byObserver.computeIfAbsent(who, k -> new ArrayList<>()).add(boot);
+        }
+        // Each boot alone, which checks its gates and its triggers, then each observer's boots together.
+        List<List<Map<String, String>>> each = new ArrayList<>();
+        for (GapsRows.GapsRun boot : boots) each.add(GapsRows.parts(boot));
+        String primary = byObserver.containsKey("advanced") ? "advanced" : byObserver.containsKey("none") ? "none" : "reference";
+        List<Map<String, String>> pooled = GapsRows.parts(byObserver.get(primary));
+        List<Map<String, String>> reference = primary.equals("reference") || !byObserver.containsKey("reference") ? null
+                : GapsRows.parts(byObserver.get("reference"));
+
+        // The run's facts for its rows: the image's from boot 1, and one SHA-256 for the boots' captures.
+        for (String key : IMAGE) top.facts.putIfAbsent(key, boots.get(0).fact(key));
+        StringBuilder captures = new StringBuilder();
+        for (int i = 0; i < boots.size(); i++) captures.append(boots.get(i).fact("capture_sha256")).append("  boot-").append(i + 1).append('\n');
+        top.facts.put("capture_sha256", sha256(captures.toString()));
+
+        List<Map<String, String>> out = new ArrayList<>();
+        for (Map<String, String> part : pooled) {
+            String name = part.getOrDefault("part", "-");
+            boolean timing = timingPart(behaviour, name);
+            Map<String, String> row = new HashMap<>(part);
+            List<String> words = new ArrayList<>();
+            for (int i = 0; i < boots.size(); i++) {
+                Map<String, String> mine = find(each.get(i), name);
+                String who = observed ? boots.get(i).observer() : "none";
+                words.add((i + 1) + " " + who + " " + (mine == null ? "-" : timing ? mine.getOrDefault("events", "-") + "/" + mine.getOrDefault("trials", "-")
+                        : mine.get("result")));
+            }
+            String agreement = timing ? null : bootsDisagree(byObserver, boots, each, name);
+            if (agreement != null) {
+                words.add("the boots disagree (" + agreement + ")");
+                Set<String> results = new TreeSet<>();
+                for (List<Map<String, String>> parts : each) {
+                    Map<String, String> mine = find(parts, name);
+                    if (mine != null) results.add(mine.get("result"));
+                }
+                if (results.size() > 1) row.put("result", "in part");
+                row.put("measured", row.get("measured") + "; the boots disagree (" + agreement + "): the row becomes a timing row (ADR 0048, decision 2)");
+            }
+            if (timing) {
+                int[][] counts = counts(byObserver.get(primary), each, boots, name);
+                if (counts != null && !row.getOrDefault("rate", "-").equals("-")) {
+                    row.put("ci95_boots", GapsWilson.formatCluster(counts[0], counts[1]));
+                    words.add(String.format(Locale.ROOT, "design effect %.2f over %d boots", GapsWilson.designEffect(counts[0], counts[1]), counts[0].length));
+                }
+            }
+            row.put("boots", String.join("; ", words));
+            String why = notServed(behaviour, name);
+            if (!observed) row.put("observers", "none (no VPN in this behaviour)");
+            else if (reference == null) row.put("observers", "advanced only (" + (why == null ? "the reference observer did not run" : why) + ")");
+            else {
+                Map<String, String> theirs = find(reference, name);
+                if (theirs == null) row.put("observers", "advanced only (" + (why == null ? "the reference observer gave no such part" : why) + ")");
+                else {
+                    int[][] ours = timing ? counts(byObserver.get(primary), each, boots, name) : null;
+                    int[][] others = timing ? counts(byObserver.get("reference"), each, boots, name) : null;
+                    row.put("observers", observers(behaviour, name, part, ours, theirs, others));
+                }
+            }
+            row.put("measured", row.get("measured") + "; " + boots.size() + " boots, the row from those of "
+                    + (primary.equals("advanced") ? "Advanced" : primary.equals("none") ? "all" : "the reference observer"));
+            out.add(row);
+        }
+        return new GapsRows.Loaded(top, out);
+    }
+
+    private static Map<String, String> find(List<Map<String, String>> parts, String name) {
+        for (Map<String, String> p : parts) if (p.getOrDefault("part", "-").equals(name)) return p;
+        return null;
+    }
+
+    /** The events and trials of the boots given, from each boot's own part; null when any lacks a count of events. */
+    static int[][] counts(List<GapsRows.GapsRun> group, List<List<Map<String, String>>> each, List<GapsRows.GapsRun> boots, String name) {
+        int[] events = new int[group.size()];
+        int[] trials = new int[group.size()];
+        for (int g = 0; g < group.size(); g++) {
+            Map<String, String> mine = find(each.get(boots.indexOf(group.get(g))), name);
+            if (mine == null || !mine.getOrDefault("events", "-").matches("[0-9]+") || !mine.getOrDefault("trials", "-").matches("[0-9]+")) return null;
+            events[g] = Integer.parseInt(mine.get("events"));
+            trials[g] = Integer.parseInt(mine.get("trials"));
+            if (trials[g] == 0) return null;
+        }
+        return group.size() >= 2 ? new int[][] {events, trials} : null;
+    }
+
+    /** For a one-trial part: the facts, and the result, in which one observer's boots differ; null when they agree. */
+    static String bootsDisagree(Map<String, List<GapsRows.GapsRun>> byObserver, List<GapsRows.GapsRun> boots, List<List<Map<String, String>>> each, String name) {
+        Set<String> differ = new TreeSet<>();
+        for (List<GapsRows.GapsRun> group : byObserver.values()) {
+            Map<String, String> first = find(each.get(boots.indexOf(group.get(0))), name);
+            for (GapsRows.GapsRun boot : group.subList(1, group.size())) {
+                Map<String, String> next = find(each.get(boots.indexOf(boot)), name);
+                if (first == null || next == null) {
+                    if (first != next) differ.add("the part");
+                    continue;
+                }
+                differ.addAll(differences(first, next));
+            }
+        }
+        return differ.isEmpty() ? null : String.join(", ", differ);
+    }
+
+    /** The result, if it differs, and each fact ("fact:...") that differs. */
+    static List<String> differences(Map<String, String> a, Map<String, String> b) {
+        List<String> out = new ArrayList<>();
+        if (!String.valueOf(a.get("result")).equals(String.valueOf(b.get("result")))) out.add("result");
+        Set<String> facts = new TreeSet<>();
+        for (String k : a.keySet()) if (k.startsWith("fact:")) facts.add(k);
+        for (String k : b.keySet()) if (k.startsWith("fact:")) facts.add(k);
+        for (String k : facts) if (!String.valueOf(a.get(k)).equals(String.valueOf(b.get(k)))) out.add(k.substring(5));
+        return out;
+    }
+
+    /**
+     * The two observers compared (M1's pre-registration, "The two observers"), as the column "observers" words it:
+     * "agree (...)" or "disagree (...)". A one-trial part: the same result and facts. A timing part: the same result,
+     * and, where both give a rate, the MOVER interval of the difference from each one's interval over boots (Wilson's
+     * for one boot) containing 0. short-lived's rates are not compared: each is a race between the app's close and that
+     * observer's own question; its control, the kept-open sockets, must have no flow without owner in both.
+     */
+    static String observers(String behaviour, String part, Map<String, String> ours, int[][] ourCounts, Map<String, String> theirs, int[][] theirCounts) {
+        boolean timing = timingPart(behaviour, part);
+        if (!timing) {
+            List<String> differ = differences(ours, theirs);
+            return differ.isEmpty() ? "agree" : "disagree (" + String.join(", ", differ) + ")";
+        }
+        String a = ours.get("result");
+        String b = theirs.get("result");
+        String counts = "Advanced " + ours.getOrDefault("events", "-") + "/" + ours.getOrDefault("trials", "-")
+                + ", the reference " + theirs.getOrDefault("events", "-") + "/" + theirs.getOrDefault("trials", "-");
+        if (!a.equals(b)) return "disagree (result: " + a + " and " + b + "; " + counts + ")";
+        if (behaviour.equals("short-lived")) {
+            String c1 = ours.getOrDefault("fact:control", "-");
+            String c2 = theirs.getOrDefault("fact:control", "-");
+            boolean control = c1.startsWith("0/") && c2.startsWith("0/");
+            return (control ? "agree" : "disagree") + " (" + a + "; " + counts + "; the closed sockets' rates are not compared, each a race with its observer's "
+                    + "own question; kept open, without owner: " + c1 + " and " + c2 + ")";
+        }
+        boolean rates = !ours.getOrDefault("rate", "-").equals("-") && !theirs.getOrDefault("rate", "-").equals("-");
+        if (!rates) {
+            String which = !ours.getOrDefault("rate", "-").equals("-") ? "Advanced only" : !theirs.getOrDefault("rate", "-").equals("-") ? "the reference only" : "neither";
+            return "agree (" + a + "; " + counts + "; a rate from " + which + ")";
+        }
+        double[] d = GapsWilson.mover(rate(ours), interval(ours, ourCounts), rate(theirs), interval(theirs, theirCounts));
+        boolean contains = d[0] <= 0 && d[1] >= 0;
+        return (contains ? "agree" : "disagree") + String.format(Locale.ROOT, " (%s; %s; difference %.3f to %.3f)", a, counts, d[0], d[1]);
+    }
+
+    private static double rate(Map<String, String> part) {
+        return Integer.parseInt(part.get("events")) / (double) Integer.parseInt(part.get("trials"));
+    }
+
+    private static double[] interval(Map<String, String> part, int[][] counts) {
+        if (counts != null) return GapsWilson.cluster(counts[0], counts[1]);
+        return GapsWilson.interval(Integer.parseInt(part.get("events")), Integer.parseInt(part.get("trials")));
+    }
+
+    static String sha256(String text) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

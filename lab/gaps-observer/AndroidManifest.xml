@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The lab's reference observer (ADR 0048; M1's pre-registration, "The reference observer"): a minimal VPN of
+    the project's own, apart from Datapavan Advanced and sharing no code with its engine, that records for each new
+    flow its five-tuple and the owner getConnectionOwnerUid names at its first packet, with the time. Its tunnel
+    takes only the lab's apps (every app for the resolver's lookups, as Advanced's does, since Android names an owner
+    only inside the VPN's range). It forwards nothing: it routes only the lab's own addresses (or, for loopback,
+    everything), drops what it reads, and answers the DNS lookups sent to its own address with fixed answers under
+    names reserved for testing. It holds no INTERNET permission, so it cannot open a socket. lab/run.sh starts it
+    on an emulator it made. Never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.gapsobserver">
+
+    <application android:label="Gaps observer (lab)" android:hasCode="true">
+        <activity android:name="org.visadahyu.lab.gapsobserver.GapsObserver" android:exported="true" />
+        <service
+            android:name="org.visadahyu.lab.gapsobserver.ObserverService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

@@ -4,7 +4,8 @@
 #
 #   lab/promote.sh build/gaps-out/<run>
 #
-# - the run is not a smoke run, and its raw output is whole (run.txt, image.txt, capture.txt, uids.txt);
+# - the run is not a smoke run, and its raw output is whole (run.txt, image.txt, capture.txt, uids.txt; in a run of
+#   several boots, in each boot's directory, beside the run's own run.txt and rows.csv);
 # - its rows, made again from the raw output by GapsRows, give no pre-registered trigger, and a timing run says
 #   "quiet yes" and "alone yes" (GapsRows refuses it otherwise);
 # - the privacy check (scripts/check-lab-privacy.py) passes on the run alone;
@@ -40,9 +41,20 @@ refuse() {
 }
 
 case $RUN/ in "$ROOT"/build/*) ;; *) echo "$RUN is not under $ROOT/build" >&2; exit 2 ;; esac
-for file in run.txt image.txt capture.txt uids.txt rows.csv; do
-    [ -s "$RUN/$file" ] || refuse "no $file in the run"
-done
+if [ -n "$(fact boots)" ]; then
+    for file in run.txt rows.csv; do
+        [ -s "$RUN/$file" ] || refuse "no $file in the run"
+    done
+    for i in $(seq 1 "$(fact boots)"); do
+        for file in run.txt image.txt capture.txt uids.txt; do
+            [ -s "$RUN/boot-$i/$file" ] || refuse "no boot-$i/$file in the run"
+        done
+    done
+else
+    for file in run.txt image.txt capture.txt uids.txt rows.csv; do
+        [ -s "$RUN/$file" ] || refuse "no $file in the run"
+    done
+fi
 case $(fact purpose) in
     m1 | third) ;;
     smoke) refuse "a smoke run tests the tools and is never promoted" ;;

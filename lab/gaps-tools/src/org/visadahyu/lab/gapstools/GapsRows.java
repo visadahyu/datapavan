@@ -28,6 +28,9 @@ import java.util.regex.Pattern;
  *                                     rows' "repeated" (M1's pre-registration)
  *   GapsRows migrate RESULTS          writes RESULTS again in today's columns
  *
+ * RUN_DIR is a run of one boot (the runs of 2026-11-14), or, since M1, a run of several boots, each in boot-<i>/, whose
+ * rows GapsBoots makes from them all (the boots, the interval over boots and the two observers).
+ *
  * The result of each row compares what was measured with what the behaviour's public source states
  * (ADR 0048): "held", "not held", "in part", "not run", or "measured" where no source makes a claim to hold
  * (the resolver without Private DNS: ADR 0048 measures its UIDs, not assumes them). A row whose result differs from its source,
@@ -133,6 +136,11 @@ public final class GapsRows {
             return fact("purpose").equals("smoke");
         }
 
+        /** The VPN that observed the run: "advanced", "reference" (the lab's reference observer), or "none". */
+        String observer() {
+            return facts.getOrDefault("observer", OBSERVED_BY_ADVANCED.contains(fact("behaviour")) ? "advanced" : "none");
+        }
+
         int api() {
             return (int) Double.parseDouble(fact("api"));
         }
@@ -214,11 +222,22 @@ public final class GapsRows {
 
     /** The run's parts, each a map of its columns and of its facts ("fact:..."), after M1's checks. */
     static List<Map<String, String>> parts(GapsRun run) throws IOException {
-        // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet. A smoke run tests
-        // the tools; its rows are given, and never promoted.
-        if (run.m1() && timing(run) && !run.smoke()) {
-            if (!run.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
-            if (!run.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
+        return parts(List.of(run));
+    }
+
+    /**
+     * The parts of one observer's boots taken together: a timing part pools its counts over the boots, and a
+     * one-trial part is the first boot's (the boots are compared in GapsBoots). Each boot passes M1's checks.
+     */
+    static List<Map<String, String>> parts(List<GapsRun> boots) throws IOException {
+        GapsRun run = boots.get(0);
+        for (GapsRun boot : boots) {
+            // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet. A smoke run tests
+            // the tools; its rows are given, and never promoted.
+            if (boot.m1() && timing(boot) && !boot.smoke()) {
+                if (!boot.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
+                if (!boot.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
+            }
         }
         List<Map<String, String>> parts = new ArrayList<>();
         switch (run.fact("behaviour")) {
@@ -227,8 +246,8 @@ public final class GapsRows {
             case "proc-net": parts.add(procNet(run)); break;
             case "loopback": parts.add(loopback(run)); break;
             case "indicators": parts.add(indicators(run)); break;
-            case "carried-by-system": parts.addAll(carriedBySystem(run)); break;
-            case "short-lived": parts.add(shortLived(run, "udp")); parts.add(shortLived(run, "tcp")); break;
+            case "carried-by-system": parts.addAll(carriedBySystem(boots)); break;
+            case "short-lived": parts.add(shortLived(boots, "udp")); parts.add(shortLived(boots, "tcp")); break;
             case "webview": parts.add(webview(run)); break;
             default: throw new IllegalArgumentException("no behaviour in " + run.dir.resolve("run.txt"));
         }
@@ -239,15 +258,34 @@ public final class GapsRows {
                 run.triggers.add(run.fact("behaviour") + " " + part.getOrDefault("part", "-") + ": not held");
             }
         }
-        if (!run.triggers.isEmpty()) throw new TriggerException(String.join("; ", run.triggers));
+        Set<String> triggers = new LinkedHashSet<>();
+        for (GapsRun boot : boots) triggers.addAll(boot.triggers);
+        if (!triggers.isEmpty()) throw new TriggerException(String.join("; ", triggers));
         return parts;
     }
 
-    static List<List<String>> rows(Path dir) throws IOException {
+    /** A run's parts with the run whose facts its rows take: one boot (the runs before the boots), or several. */
+    static final class Loaded {
+        final GapsRun run;
+        final List<Map<String, String>> parts;
+
+        Loaded(GapsRun run, List<Map<String, String>> parts) {
+            this.run = run;
+            this.parts = parts;
+        }
+    }
+
+    static Loaded load(Path dir) throws IOException {
         GapsRun run = new GapsRun(dir);
+        if (run.facts.containsKey("boots")) return GapsBoots.combine(run);
+        return new Loaded(run, parts(run));
+    }
+
+    static List<List<String>> rows(Path dir) throws IOException {
+        Loaded loaded = load(dir);
         List<List<String>> out = new ArrayList<>();
-        for (Map<String, String> part : parts(run)) out.add(row(run, part));
-        if (run.smoke()) System.err.println("a smoke run: its rows test the tools, and are never promoted");
+        for (Map<String, String> part : loaded.parts) out.add(row(loaded.run, part));
+        if (loaded.run.smoke()) System.err.println("a smoke run: its rows test the tools, and are never promoted");
         return out;
     }
 
@@ -675,6 +713,12 @@ public final class GapsRows {
     }
 
     static List<Map<String, String>> carriedBySystem(GapsRun run) throws IOException {
+        return carriedBySystem(List.of(run));
+    }
+
+    /** The parts of carried-by-system: the one-trial ones from the first boot, the timing ones pooled over the boots. */
+    static List<Map<String, String>> carriedBySystem(List<GapsRun> boots) throws IOException {
+        GapsRun run = boots.get(0);
         List<Map<String, String>> out = new ArrayList<>();
         int probe = run.uid(PROBE);
         int downloads = run.uid("com.android.providers.downloads");
@@ -718,70 +762,136 @@ public final class GapsRows {
         if (parts.contains(",push,")) out.add(push);
 
         for (String mode : List.of("off", "opportunistic", "hostname")) {
-            List<Map<String, String>> lookups = run.probeLines("carried-by-system resolve-" + mode);
-            int trials = (int) lookups.stream().filter(k -> k.containsKey("trial")).count();
-            if (trials == 0 || !parts.contains(",resolver,")) continue;
-            int seen = (int) lookups.stream().filter(k -> k.containsKey("trial") && run.queries.contains(k.get("name"))).count();
-            // The window's DNS flows (port 53 or 853, the lab's or another's, as redacted), by who carried them.
-            Map<String, Integer> system = new TreeMap<>();
-            int own = 0;
-            int others = 0;
-            int unknown = 0;
-            int systemTls = 0;
-            for (String[] f : run.flows("resolve-" + mode)) {
-                if (f.length < 4 || !(f[2].endsWith(":53") || f[2].endsWith(":853"))) continue;
-                String port = f[2].replaceAll(".*:", "");
-                if (f[3].equals(Integer.toString(probe))) own++;
-                else if (f[3].equals("-")) unknown++;
-                else if (f[3].matches("[0-9]+") && Integer.parseInt(f[3]) < 10_000) {
-                    system.merge("UID " + f[3] + " to port " + port, 1, Integer::sum);
-                    if (port.equals("853")) systemTls++;
-                } else others++;
-            }
+            if (!parts.contains(",resolver,")) continue;
+            Lookups l = new Lookups();
+            for (GapsRun boot : boots) l.add(lookups(boot, mode));
+            if (l.trials == 0) continue;
+            boolean reference = run.observer().equals("reference");
             // Each of the probe's lookups left under the probe's UID or under a UID of the system. With none
             // under the probe's, none did; with some under it and none under the system's or without owner,
             // every lookup that left (its name is in the capture) did. Otherwise the split is not known. Since W8
             // the capture no longer holds the names, which Advanced answers by encrypted ways: for a run of M1's
-            // tools, a count is known only with none under the probe's UID (M1's pre-registration).
+            // tools, a count is known only with none under the probe's UID (M1's pre-registration). The reference
+            // observer records each lookup's name itself: there each lookup is placed by its own name's flows.
             boolean witnessed = !run.m1();
-            int systemFlows = system.values().stream().mapToInt(Integer::intValue).sum();
-            Integer events = own == 0 ? Integer.valueOf(0)
-                    : witnessed && systemFlows == 0 && unknown == 0 && !mode.equals("hostname") ? Integer.valueOf(seen) : null;
+            int systemFlows = l.system.values().stream().mapToInt(Integer::intValue).sum();
+            Integer events = reference ? (l.unnamed == 0 && l.namedUnknown == 0 ? Integer.valueOf(l.namedOwn) : null)
+                    : l.own == 0 ? Integer.valueOf(0)
+                    : witnessed && systemFlows == 0 && l.unknown == 0 && !mode.equals("hostname") ? Integer.valueOf(l.seen) : null;
             // Strict Private DNS: the source says the system secures every app's queries, so none should leave
             // under the app's UID; without it, the row records the UIDs, as ADR 0048 asks, and claims nothing.
-            String result = !mode.equals("hostname") ? "measured" : own == 0 && systemTls > 0 ? "held" : "not held";
+            String result = !mode.equals("hostname") ? "measured" : l.own == 0 && l.systemTls > 0 ? "held" : "not held";
             List<String> described = new ArrayList<>();
-            for (Map.Entry<String, Integer> e : system.entrySet()) described.add(e.getValue() + " " + e.getKey());
-            String networkSays = run.observed.stream().filter(l -> l.startsWith("private-dns " + mode + " "))
-                    .map(l -> l.replaceAll(".*(watch|advanced)=", "")).findFirst().orElse("-");
-            Map<String, String> resolver = row(result, trials + " lookups of names under .example, Private DNS " + mode + " (Datapavan read: " + networkSays
-                    + "); their names in the capture: " + seen + (mode.equals("hostname") ? " (encrypted)" : "")
-                    + "; the window's DNS flows: " + own + " under the probe's UID, " + (described.isEmpty() ? "none under a UID of the system" : String.join(", ", described))
-                    + ", " + unknown + " without owner, and " + others + " of other apps, not counted"
+            for (Map.Entry<String, Integer> e : l.system.entrySet()) described.add(e.getValue() + " " + e.getKey());
+            String networkSays = run.observed.stream().filter(line -> line.startsWith("private-dns " + mode + " "))
+                    .map(line -> line.replaceAll(".*(watch|advanced)=", "")).findFirst().orElse("-");
+            String names = reference
+                    ? "; the reference observer's record of each lookup's name: " + l.namedOwn + " under the probe's UID, " + l.namedSystem
+                            + " under a UID of the system only, " + l.namedUnknown + " without owner, " + l.unnamed + " not seen"
+                    : "; their names in the capture: " + l.seen + (mode.equals("hostname") ? " (encrypted)" : "");
+            Map<String, String> resolver = row(result, l.trials + " lookups of names under .example, Private DNS " + mode
+                    + (reference ? "" : " (Datapavan read: " + networkSays + ")") + names
+                    + "; the window's DNS flows: " + l.own + " under the probe's UID, " + (described.isEmpty() ? "none under a UID of the system" : String.join(", ", described))
+                    + ", " + l.unknown + " without owner, and " + l.others + " of other apps, not counted"
                     + "; trials are the probe's lookups, and events those that left under its UID"
-                    + (events != null ? "" : witnessed ? ", which these flows cannot tell apart, so no rate"
+                    + (events != null ? "" : reference ? ", which the observer's record cannot place for every lookup, so no rate"
+                            : witnessed ? ", which these flows cannot tell apart, so no rate"
                             : ", which these flows cannot tie to each lookup since W8 (the capture no longer holds their names), so no rate"),
                     "Android Developers blog, DNS over TLS support in Android P, 2018 (in part: the system \"automatically secures the DNS "
                             + "queries from all apps\"; it names no UID); otherwise measured, not assumed (ADR 0048)", READ,
                     "A lookup shows under the app when Android names it; under \"Android's resolver\" otherwise: not built (ADR 0048, decision 3)");
             resolver.put("part", "resolver-" + mode);
-            resolver.put("trials", Integer.toString(trials));
+            resolver.put("trials", Integer.toString(l.trials));
             // A rate needs at least 100 trials (ADR 0048, decision 2) and a known count of events.
-            if (events != null && trials >= 100) timing(resolver, events, trials);
+            if (events != null && l.trials >= 100) timing(resolver, events, l.trials);
             else if (events != null) resolver.put("events", Integer.toString(events));
             out.add(resolver);
         }
         if (parts.contains(",cache,")) {
             for (String kind : List.of("answer", "nxdomain")) {
-                if (Files.exists(run.dir.resolve("cache-" + kind + ".txt"))) out.add(GapsCache.row(run, kind));
+                if (Files.exists(run.dir.resolve("cache-" + kind + ".txt"))) out.add(GapsCache.row(boots, kind));
             }
         }
         return out;
     }
 
+    /** The counts of one Private DNS mode's lookups in one boot, which add over boots. */
+    static final class Lookups {
+        int trials;
+        int seen;
+        int own;
+        int unknown;
+        int others;
+        int systemTls;
+        int namedOwn;
+        int namedSystem;
+        int namedUnknown;
+        int unnamed;
+        final Map<String, Integer> system = new TreeMap<>();
+
+        void add(Lookups o) {
+            trials += o.trials;
+            seen += o.seen;
+            own += o.own;
+            unknown += o.unknown;
+            others += o.others;
+            systemTls += o.systemTls;
+            namedOwn += o.namedOwn;
+            namedSystem += o.namedSystem;
+            namedUnknown += o.namedUnknown;
+            unnamed += o.unnamed;
+            o.system.forEach((k, v) -> system.merge(k, v, Integer::sum));
+        }
+    }
+
+    /** One boot's lookups of one mode: the window's DNS flows by who carried them, and each lookup's name's flows. */
+    static Lookups lookups(GapsRun run, String mode) throws IOException {
+        Lookups l = new Lookups();
+        List<Map<String, String>> said = run.probeLines("carried-by-system resolve-" + mode);
+        l.trials = (int) said.stream().filter(k -> k.containsKey("trial")).count();
+        if (l.trials == 0) return l;
+        String probe = Integer.toString(run.uid(PROBE));
+        l.seen = (int) said.stream().filter(k -> k.containsKey("trial") && run.queries.contains(k.get("name"))).count();
+        // The window's DNS flows (port 53 or 853, the lab's or another's, as redacted), by who carried them.
+        Map<String, Set<String>> byName = new HashMap<>();
+        for (String[] f : run.flows("resolve-" + mode)) {
+            if (f.length < 4 || !(f[2].endsWith(":53") || f[2].endsWith(":853"))) continue;
+            String port = f[2].replaceAll(".*:", "");
+            if (f[3].equals(probe)) l.own++;
+            else if (f[3].equals("-")) l.unknown++;
+            else if (f[3].matches("[0-9]+") && Integer.parseInt(f[3]) < 10_000) {
+                l.system.merge("UID " + f[3] + " to port " + port, 1, Integer::sum);
+                if (port.equals("853")) l.systemTls++;
+            } else l.others++;
+            if (f.length > 9 && !f[9].equals("-")) byName.computeIfAbsent(f[9], k -> new TreeSet<>()).add(f[3]);
+        }
+        for (Map<String, String> k : said) {
+            if (!k.containsKey("trial")) continue;
+            Set<String> owners = byName.getOrDefault(k.get("name"), Set.of());
+            if (owners.isEmpty()) l.unnamed++;
+            else if (owners.contains("-")) l.namedUnknown++;
+            else if (owners.contains(probe)) l.namedOwn++;
+            else if (owners.stream().allMatch(u -> u.matches("[0-9]+") && Integer.parseInt(u) < 10_000)) l.namedSystem++;
+            else l.namedUnknown++;
+        }
+        return l;
+    }
+
     static Map<String, String> shortLived(GapsRun run, String protocol) throws IOException {
-        int[] closed = owned(run, protocol + "-closed");
-        int[] open = owned(run, protocol + "-open");
+        return shortLived(List.of(run), protocol);
+    }
+
+    static Map<String, String> shortLived(List<GapsRun> boots, String protocol) throws IOException {
+        int[] closed = new int[3];
+        int[] open = new int[3];
+        for (GapsRun run : boots) {
+            int[] c = owned(run, protocol + "-closed");
+            int[] o = owned(run, protocol + "-open");
+            for (int i = 0; i < 3; i++) {
+                closed[i] += c[i];
+                open[i] += o[i];
+            }
+        }
         String result = closed[0] > 0 && open[0] == 0 && open[2] > 0 ? "held" : "in part";
         String measured = protocol.toUpperCase() + " sockets closed at once: " + closed[0] + " of " + closed[2] + " flows with no owner, "
                 + closed[1] + " trials without a flow; kept open (control): " + open[0] + " of " + open[2] + " with no owner, "
@@ -791,6 +901,8 @@ public final class GapsRows {
                 "The flow is kept with no app, and counted among the flows Android cannot name; shown as \"app not known\": not built (ADR 0044)");
         row.put("part", protocol);
         timing(row, closed[0], closed[2] + closed[1]);
+        // The control, for the comparison of the two observers: kept-open sockets' flows with no owner.
+        row.put(FACT + "control", open[0] + "/" + open[2]);
         return row;
     }
 
@@ -900,7 +1012,7 @@ public final class GapsRows {
         List<String> lines = lines(csv);
         if (lines.isEmpty()) return rows;
         List<String> header = GapsCsv.parse(lines.get(0));
-        if (!header.equals(GapsCsv.COLUMNS) && !header.equals(GapsCsv.COLUMNS_BEFORE_M1)) {
+        if (!GapsCsv.known(header)) {
             throw new IOException(csv + ": the header is not " + GapsCsv.COLUMNS);
         }
         for (String line : lines.subList(1, lines.size())) {
@@ -942,9 +1054,9 @@ public final class GapsRows {
         Path base = csv.toAbsolutePath().getParent();
         List<List<String>> all = new ArrayList<>(read(csv));
         List<String> report = new ArrayList<>();
-        List<Map<String, String>> nextParts = parts(next);
-        for (Map<String, String> nextPart : nextParts) {
-            List<String> nextRow = row(next, nextPart);
+        Loaded loaded = load(dir);
+        for (Map<String, String> nextPart : loaded.parts) {
+            List<String> nextRow = row(loaded.run, nextPart);
             List<String> row = all.stream().filter(r -> key(r).equals(key(nextRow))).findFirst()
                     .orElseThrow(() -> new IllegalStateException("no row of " + key(nextRow) + " to repeat: add the first M1 run with GapsRows add"));
             if (column(row, "run").equals(column(nextRow, "run"))) throw new IllegalStateException("a run cannot repeat itself: " + column(row, "run"));
@@ -979,7 +1091,7 @@ public final class GapsRows {
 
     /** The part of a run that a row names. */
     private static Map<String, String> partOf(GapsRun run, String part) throws IOException {
-        for (Map<String, String> p : parts(run)) if (p.getOrDefault("part", "-").equals(part)) return p;
+        for (Map<String, String> p : load(run.dir).parts) if (p.getOrDefault("part", "-").equals(part)) return p;
         throw new IllegalStateException(run.dir + " has no part " + part);
     }
 

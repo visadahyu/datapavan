@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the lab's gaps tools (ADR 0048) with javac alone, into build/gaps-tools/classes, and runs their unit
 # tests on the JVM: turning a run's raw output into rows (M1's pre-registered rules and triggers included), Wilson's
-# and Newcombe's intervals, a repeat's agreement, the README's tables and a snapshot's sums.
+# and Newcombe's intervals, the interval over boots, the boots' and the two observers' agreement, a repeat's
+# agreement, the README's tables, a snapshot's sums, and the reference observer's reading of packets and DNS answers.
 #
 #   lab/gaps-tools/build.sh
 #
@@ -19,5 +20,7 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/build/gaps-tools"
 
 rm -rf "$OUT" && mkdir -p "$OUT/classes"
-javac --release 17 -XDsuppressNotes -d "$OUT/classes" $(find "$HERE/src" "$HERE/test" -name '*.java')
+# With the reference observer's packet code, which has nothing of Android's, so that its tests run here too.
+javac --release 17 -XDsuppressNotes -d "$OUT/classes" $(find "$HERE/src" "$HERE/test" -name '*.java') \
+    "$ROOT/lab/gaps-observer/src/org/visadahyu/lab/gapsobserver/ObserverPackets.java"
 java -cp "$OUT/classes" org.visadahyu.lab.gapstools.GapsToolsTest

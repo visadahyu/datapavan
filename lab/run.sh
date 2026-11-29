@@ -2,25 +2,33 @@
 # Runs one behaviour of the lab's probe of Android's platform gaps (ADR 0048) on a fresh emulator, and
 # writes its raw output and the row it gives. One command per row:
 #
-#   lab/run.sh <behaviour> <api> [--trials N] [--parts LIST] [--cores LIST] [--out DIR] [--purpose WHY]
+#   lab/run.sh <behaviour> <api> [--trials N] [--boots N] [--observer WHO] [--parts LIST] [--cores LIST] [--out DIR] [--purpose WHY]
 #
 #   behaviour  vpn-seen, appops-closed, proc-net, loopback, indicators, carried-by-system, short-lived
 #              or webview (ADR 0048, decision 2)
 #   api        29, 30, 31, 34, 35, 36 or 37: the system image of that version named below. An image that is
 #              not installed is named and the run stops: this script downloads nothing.
-#   --trials   trials of a timing behaviour (short-lived, the resolver's and the cache's parts of
-#              carried-by-system); at least 100, the default; the cache tries each cell 8 more, in whole blocks of 6
+#   --trials   trials of a timing behaviour in each boot (short-lived, the resolver's and the cache's parts of
+#              carried-by-system); 20 by default, and at least 100 over each observer's boots; the cache tries each
+#              cell 8 % more, in whole blocks of 6
+#   --boots    boots of the run, each a fresh emulator (M1's pre-registration, "Boots"): by default 5 of each
+#              observer for a timing behaviour and 2 of each for a one-trial one; at least 2 of each observer
+#   --observer advanced, reference or both: the VPN that observes each boot. "both" (the default where the reference
+#              observer serves the behaviour: short-lived, loopback, the resolver's and the cache's parts) alternates
+#              them by boot, Advanced first; Android allows one VPN at a time
 #   --parts    carried-by-system only: some of its parts, comma-separated: download, tab, push, resolver, cache
 #              (default all but cache; push is not run, and its row says why)
 #   --cores    the host's threads the emulator is pinned to with taskset (default 16-23)
-#   --out      where the raw output goes, under build/ (default build/gaps-out/<date>-<behaviour>-api<api>)
+#   --out      where the raw output goes, under build/ (default build/gaps-out/<date>-<behaviour>-api<api>), one
+#              directory boot-<i> for each boot
 #   --purpose  m1 (the default), third (a timing row's third run) or smoke (a test of the tools: never promoted,
-#              the quiet gate only recorded, fewer trials allowed)
+#              the quiet gate only recorded, fewer trials and boots allowed)
 #
-# It creates an AVD of its own (under build/gaps-avd, apart from any other), boots it with -no-snapshot
-# -wipe-data -tcpdump, installs the probe, the fixture and the network part's Advanced debug build where the behaviour
-# needs them, runs the steps, records the image's identity, what else ran on the machine, and the capture's
-# SHA-256, then stops the emulator and deletes the AVD, also when a step fails. Every adb command names the
+# For each boot it creates an AVD of its own (under build/gaps-avd, apart from any other), boots it with -no-snapshot
+# -wipe-data -tcpdump, installs the probe, the fixture and the boot's observer (Advanced's debug build, or the lab's
+# reference observer, lab/gaps-observer) where the behaviour needs them, runs the steps, records the image's
+# identity, what else ran on the machine, and the capture's SHA-256, then stops the emulator and deletes the AVD,
+# also when a step fails. Each boot is this script again, as a child that the run starts (GAPS_BOOT set). Every adb command names the
 # emulator's serial: a phone plugged into the machine is never touched.
 #
 # The machine's rule (ADR 0048, decision 7): no set number of emulators at once (lifted by the maintainer on
@@ -28,7 +36,7 @@
 # behaviour runs alone. The script refuses to start otherwise. A timing behaviour also waits for a quiet computer
 # and checks it around every timing phase (the quiet gate of docs/platform-gaps/M1-PREREGISTRATION.md).
 #
-# The row is printed and written to <out>/rows.csv. The run stays under build/ until lab/promote.sh copies it
+# The rows, made from all the boots (GapsRows), are printed and written to <out>/rows.csv. The run stays under build/ until lab/promote.sh copies it
 # into docs/platform-gaps/runs/ after its checks, and its rows reach docs/platform-gaps/results.csv only once
 # someone has checked them under ADR 0048, decision 4: a result that differs from its public source, or a
 # behaviour no public source states, is a possible new finding, and stays out of the repository. When the rows'
@@ -51,7 +59,7 @@ FIXTURE=org.visadahyu.lab.gapsfixture
 RAM_MB=4096
 
 usage() {
-    sed -n '5,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+    sed -n '5,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
     exit 2
 }
 
@@ -59,7 +67,9 @@ usage() {
 BEHAVIOUR=$1
 API=$2
 shift 2
-TRIALS=100
+TRIALS=""
+BOOTS=""
+OBSERVER_PLAN=""
 PARTS=download,tab,push,resolver
 CORES=16-23
 OUT=""
@@ -67,6 +77,8 @@ PURPOSE=m1
 while [ $# -gt 0 ]; do
     case $1 in
         --trials) TRIALS=$2; shift 2 ;;
+        --boots) BOOTS=$2; shift 2 ;;
+        --observer) OBSERVER_PLAN=$2; shift 2 ;;
         --parts) PARTS=$2; shift 2 ;;
         --cores) CORES=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
@@ -79,21 +91,59 @@ case $BEHAVIOUR in
     *) usage ;;
 esac
 case $PURPOSE in m1 | third | smoke) ;; *) usage ;; esac
-case $TRIALS in '' | *[!0-9]*) usage ;; esac
 case $BEHAVIOUR:$PARTS in
-    short-lived:* | carried-by-system:*resolver* | carried-by-system:*cache*)
-        TIMING=yes
-        # A smoke run tests the tools with few trials; its rows are never promoted.
-        if [ "$PURPOSE" = smoke ]; then
-            [ "$TRIALS" -ge 6 ] || { echo "a smoke run needs at least 6 trials" >&2; exit 2; }
-        else
-            [ "$TRIALS" -ge 100 ] || { echo "a timing behaviour needs at least 100 trials (ADR 0048, decision 2)" >&2; exit 2; }
-        fi ;;
+    short-lived:* | carried-by-system:*resolver* | carried-by-system:*cache*) TIMING=yes ;;
     *) TIMING=no ;;
 esac
-# The cache's cells: the trials asked plus 8, in whole blocks of 6 (one network each for the kind "answer"), so
-# that a rate can rest on the trials asked when a few are excluded (M1's pre-registration).
-CACHE_TRIALS=$(((TRIALS + 8 + 5) / 6 * 6))
+TRIALS=${TRIALS:-$([ "$TIMING" = yes ] && echo 20 || echo 1)}
+case $TRIALS in '' | *[!0-9]*) usage ;; esac
+# The behaviours the reference observer serves without changing what they measure (M1's pre-registration, "The
+# reference observer"): those whose measure is the owner at a flow's first packet, a lookup that the observer can
+# answer itself, or traffic that never reaches any tunnel. The others need a connection carried to its end.
+REFERENCE_SERVES=no
+case $BEHAVIOUR in
+    short-lived | loopback) REFERENCE_SERVES=yes ;;
+    carried-by-system) [ -n "$(tr ',' '\n' <<<"$PARTS" | grep -vxE 'resolver|cache')" ] || REFERENCE_SERVES=yes ;;
+esac
+case $BEHAVIOUR in vpn-seen | loopback | carried-by-system | short-lived | webview) OBSERVED=yes ;; *) OBSERVED=no ;; esac
+# A behaviour that runs no VPN has no observer: its boots are "none".
+[ "$OBSERVED" = yes ] || OBSERVER_PLAN=${OBSERVER_PLAN:-none}
+OBSERVER_PLAN=${OBSERVER_PLAN:-$([ "$REFERENCE_SERVES" = yes ] && echo both || echo advanced)}
+case $OBSERVED:$OBSERVER_PLAN in
+    no:none | yes:advanced) ;;
+    no:*) echo "$BEHAVIOUR runs no VPN, so it has no observer" >&2; exit 2 ;;
+    yes:reference | yes:both)
+        [ "$REFERENCE_SERVES" = yes ] || { echo "the reference observer does not serve $BEHAVIOUR$([ "$BEHAVIOUR" != carried-by-system ] || echo " --parts $PARTS"): it forwards nothing (M1's pre-registration)" >&2; exit 2; } ;;
+    *) usage ;;
+esac
+# The boots: by default 5 of each observer for a timing behaviour and 2 for a one-trial one, alternating by boot,
+# Advanced first.
+per=$([ "$TIMING" = yes ] && echo 5 || echo 2)
+BOOTS=${BOOTS:-$([ "$OBSERVER_PLAN" = both ] && echo $((2 * per)) || echo "$per")}
+case $BOOTS in '' | *[!0-9]* | 0) usage ;; esac
+OBSERVERS=""
+for i in $(seq 1 "$BOOTS"); do
+    case $OBSERVER_PLAN in
+        both) who=$([ $((i % 2)) -eq 1 ] && echo advanced || echo reference) ;;
+        *) who=$OBSERVER_PLAN ;;
+    esac
+    OBSERVERS="${OBSERVERS:+$OBSERVERS,}$who"
+done
+# The fewest boots of any observer in the plan.
+fewest=$(tr ',' '\n' <<<"$OBSERVERS" | sort | uniq -c | awk 'NR == 1 || $1 < m {m = $1} END {print m}')
+if [ -z "${GAPS_BOOT:-}" ]; then
+    # A smoke run tests the tools with few trials and boots; its rows are never promoted.
+    if [ "$PURPOSE" = smoke ]; then
+        [ "$TIMING" = no ] || [ "$TRIALS" -ge 6 ] || { echo "a smoke run needs at least 6 trials in each boot" >&2; exit 2; }
+    else
+        [ "$fewest" -ge 2 ] || { echo "a row needs at least 2 boots of each observer (M1's pre-registration)" >&2; exit 2; }
+        [ "$TIMING" = no ] || [ $((TRIALS * fewest)) -ge 100 ] ||
+            { echo "a timing behaviour needs at least 100 trials over each observer's boots (ADR 0048, decision 2)" >&2; exit 2; }
+    fi
+fi
+# The cache's cells in each boot: the trials asked plus 8 %, in whole blocks of 6 (one network each for the kind
+# "answer"), so that a rate can rest on the trials asked when a few are excluded (M1's pre-registration).
+CACHE_TRIALS=$((((TRIALS * 108 + 99) / 100 + 5) / 6 * 6))
 [ "$PURPOSE" != smoke ] || CACHE_TRIALS=$(((TRIALS + 5) / 6 * 6))
 # The stock emulator images: Google APIs, x86_64. Android 17's image is the one with Google Play and 16 KB
 # pages, the only one of that version on this machine.
@@ -116,7 +166,35 @@ case $(realpath -m "$OUT")/ in
     "$ROOT"/build/*) ;;
     *) echo "--out must be under $ROOT/build: a run reaches docs/platform-gaps/runs only through lab/promote.sh" >&2; exit 2 ;;
 esac
-ATTEMPT=$(basename "$OUT")
+# A boot of a run of several is this script again, a child: GAPS_BOOT ("<i>/<n>"), GAPS_OBSERVER, GAPS_ATTEMPT (the
+# run's name), GAPS_APKS (the lab's apps, built once for all the boots), GAPS_KEEP and GAPS_STATUS (where it says how it
+# ended, for the run's ledger line) come from the run.
+CHILD=${GAPS_BOOT:+yes}
+ATTEMPT=${GAPS_ATTEMPT:-$(basename "$OUT")}
+OBSERVER=${GAPS_OBSERVER:-advanced}
+case $OBSERVER in advanced | reference | none) ;; *) usage ;; esac
+# The boot's observer: Advanced's VPN, or the lab's reference observer, whose tunnel routes only the lab's own
+# addresses, or every address for loopback (M1's pre-registration, "The reference observer").
+OBSERVER_PKG=org.visadahyu.lab.gapsobserver
+ROUTES=$([ "$BEHAVIOUR" = loopback ] && echo all || echo lab)
+# Every app for the resolver's and the cache's lookups, which may leave under a UID of the system: Android names an
+# owner only inside the VPN's own range, and Advanced's tunnel takes every app; the lab's apps otherwise.
+APPS=$([ "$BEHAVIOUR" = carried-by-system ] && echo every || echo lab)
+if [ "$OBSERVER" = reference ]; then
+    NET_PKG=$OBSERVER_PKG
+    NET_APK=${GAPS_APKS:-}/gaps-observer.apk
+    NET_SCREEN=org.visadahyu.lab.gapsobserver.GapsObserver
+    NETWORK_SERVICE=$OBSERVER_PKG/org.visadahyu.lab.gapsobserver.ObserverService
+else
+    NET_PKG=$ADVANCED
+    NET_APK=$NETWORK_APK
+    NET_SCREEN=$NETWORK_SCREEN
+fi
+if [ -n "$CHILD" ]; then
+    USES_ADVANCED=$([ "$OBSERVER" = advanced ] && [ "$OBSERVED" = yes ] && echo yes || echo no)
+else
+    USES_ADVANCED=$([ "$OBSERVED" = yes ] && grep -q advanced <<<"$OBSERVERS" && echo yes || echo no)
+fi
 
 # The ledger (docs/platform-gaps/ledger.csv): one line for every event of every attempt, refusals included; the
 # line of a run held under ADR 0048, decision 4 goes to build/gaps-hold/ledger.csv instead (M1's pre-registration).
@@ -147,6 +225,12 @@ CLEANUP=""
 on_exit() {
     local status=$?
     [ -z "$CLEANUP" ] || cleanup
+    if [ -n "$CHILD" ]; then
+        # A boot: the run writes the ledger's line, from what the boot says here.
+        printf '%s\n%s\n' "${LEDGER_EVENT:-$([ "$status" -eq 0 ] && echo done || echo failed)}" \
+            "${LEDGER_DETAIL:-exit $status at $STAGE}" >"$GAPS_STATUS"
+        return
+    fi
     case $status:$LEDGER_EVENT in
         *:refused | *:quiet-no) ledger "$LEDGER_EVENT" "$LEDGER_DETAIL" ;;
         0:*) ledger done "${LEDGER_DETAIL:-rows in build}" ;;
@@ -158,8 +242,8 @@ trap on_exit EXIT
 
 IMAGE_DIR="$SDK/${IMAGE//;//}"
 [ -f "$IMAGE_DIR/source.properties" ] || refuse "$IMAGE is not installed. It needs the maintainer's word: sdkmanager \"$IMAGE\""
-case $BEHAVIOUR in
-    vpn-seen | loopback | carried-by-system | short-lived | webview)
+case $USES_ADVANCED in
+    yes)
         [ -f "$NETWORK_APK" ] || refuse "no debug build of Advanced at $NETWORK_APK; build it with lab/build-advanced.sh"
         # The build of Advanced that observes this run, and what it was built from (lab/build-advanced.sh's record).
         NETWORK_SHA=$(sha256sum "$NETWORK_APK" | cut -d' ' -f1)
@@ -175,7 +259,90 @@ case $BEHAVIOUR in
 esac
 # The capture and the emulator's own log stay on this machine, under build/: the capture holds the emulator's
 # own traffic to Google's services too, and the log this machine's paths. The capture's SHA-256 is recorded.
-KEEP="$ROOT/build/gaps-runs/$ATTEMPT"
+KEEP=${GAPS_KEEP:-$ROOT/build/gaps-runs/$ATTEMPT}
+
+# The run: its boots, one after the other, each a child of this script on a fresh emulator, then the rows of them all
+# (GapsRows). The lab's apps are built once, so that every boot installs the same APKs.
+if [ -z "$CHILD" ]; then
+    [ ! -e "$OUT" ] || refuse "$OUT exists already: a run writes into a directory of its own"
+    mkdir -p "$OUT" "$KEEP/apks"
+    OUT=$(cd "$OUT" && pwd)
+    STAGE=build
+    (
+        flock 9
+        cp "$("$ROOT/lab/gaps-probe/build.sh" | tail -1)" "$KEEP/apks/gaps-probe.apk"
+        cp "$("$ROOT/lab/gaps-probe/build.sh" --peer | tail -1)" "$KEEP/apks/gaps-probe-peer.apk"
+        cp "$("$ROOT/lab/gaps-fixture/build.sh" | tail -1)" "$KEEP/apks/gaps-fixture.apk"
+        cp "$("$ROOT/lab/gaps-observer/build.sh" | tail -1)" "$KEEP/apks/gaps-observer.apk"
+    ) 9>"$ROOT/build/gaps-build.lock"
+    {
+        echo "behaviour $BEHAVIOUR"
+        echo "android $ANDROID"
+        echo "api $API"
+        echo "date $DATE"
+        commit=$(git -C "$ROOT" rev-parse --short=12 HEAD)
+        [ -z "$(git -C "$ROOT" status --porcelain -- lab)" ] || commit="$commit-dirty"
+        echo "probe_commit $commit"
+        echo "purpose $PURPOSE"
+        echo "trials $([ "$TIMING" = yes ] && echo "$TRIALS" || echo 1)"
+        echo "boots $BOOTS"
+        echo "observers $OBSERVERS"
+        [ "$BEHAVIOUR" != carried-by-system ] || echo "parts $PARTS"
+        case ,$PARTS, in *,cache,*) [ "$BEHAVIOUR" != carried-by-system ] || echo "cache_trials $CACHE_TRIALS" ;; esac
+        if [ "$NETWORK_SHA" != - ]; then
+            echo "network_apk_sha256 $NETWORK_SHA"
+            echo "network_built_from $NETWORK_FROM"
+        fi
+        ! grep -q reference <<<"$OBSERVERS" || echo "observer_apk_sha256 $(sha256sum "$KEEP/apks/gaps-observer.apk" | cut -d' ' -f1)"
+        echo "run runs/$(basename "$OUT")"
+    } >"$OUT/run.txt"
+    i=0
+    for who in ${OBSERVERS//,/ }; do
+        i=$((i + 1))
+        STAGE="boot $i of $BOOTS ($who)"
+        echo "== boot $i of $BOOTS, observed by $([ "$who" = advanced ] && echo Advanced || echo "the reference observer")"
+        status=0
+        args=("$BEHAVIOUR" "$API" --trials "$TRIALS" --parts "$PARTS" --cores "$CORES" --purpose "$PURPOSE" --out "$OUT/boot-$i")
+        GAPS_BOOT="$i/$BOOTS" GAPS_OBSERVER=$who GAPS_ATTEMPT=$ATTEMPT GAPS_APKS="$KEEP/apks" GAPS_KEEP="$KEEP/boot-$i" \
+            GAPS_STATUS="$OUT/boot-$i.status" "${BASH_SOURCE[0]}" "${args[@]}" || status=$?
+        if [ "$status" -eq 3 ]; then
+            # A pre-registered trigger in a boot: the stop rule holds the whole run (ADR 0048, decision 4, route 2).
+            mkdir -p "$ROOT/build/gaps-hold"
+            mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
+            echo "== stopped: a pre-registered trigger held in boot $i; the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
+            exit 3
+        fi
+        if [ "$status" -ne 0 ]; then
+            event=$(sed -n 1p "$OUT/boot-$i.status" 2>/dev/null || true)
+            detail=$(sed -n 2p "$OUT/boot-$i.status" 2>/dev/null || true)
+            case $event in
+                refused | quiet-no) LEDGER_EVENT=$event; LEDGER_DETAIL="boot $i of $BOOTS ($who): $detail" ;;
+                *) STAGE="boot $i of $BOOTS ($who): ${detail:-exit $status}" ;;
+            esac
+            exit "$status"
+        fi
+        rm -f "$OUT/boot-$i.status"
+    done
+    STAGE=rows
+    rows_status=0
+    (
+        flock 9
+        "$ROOT/lab/gaps-tools/build.sh" >/dev/null
+        java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv"
+    ) 9>"$ROOT/build/gaps-build.lock" || rows_status=$?
+    if [ "$rows_status" -eq 3 ]; then
+        rm -f "$OUT/rows.csv"
+        mkdir -p "$ROOT/build/gaps-hold"
+        mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
+        echo "== stopped: a pre-registered trigger held; the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
+        exit 3
+    fi
+    [ "$rows_status" -eq 0 ] || exit "$rows_status"
+    cat "$OUT/rows.csv"
+    echo "== done: $OUT, $BOOTS boots (the captures and the emulators' logs: $KEEP); every emulator is stopped and its AVD deleted"
+    echo "   promote it after reading its rows: lab/promote.sh $OUT"
+    exit 0
+fi
 
 # The machine's rule, before anything starts.
 threads_in() {
@@ -385,15 +552,22 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     echo "probe_commit $commit"
     echo "purpose $PURPOSE"
     echo "trials $([ "$TIMING" = yes ] && echo "$TRIALS" || echo 1)"
+    echo "boot $GAPS_BOOT"
+    [ "$OBSERVED" = no ] || echo "observer $OBSERVER"
     [ "$BEHAVIOUR" != carried-by-system ] || echo "parts $PARTS"
     case ,$PARTS, in *,cache,*) [ "$BEHAVIOUR" != carried-by-system ] || echo "cache_trials $CACHE_TRIALS" ;; esac
     if [ "$NETWORK_SHA" != - ]; then
         echo "network_apk_sha256 $NETWORK_SHA"
         echo "network_built_from $NETWORK_FROM"
     fi
+    if [ "$OBSERVER" = reference ] && [ "$OBSERVED" = yes ]; then
+        echo "observer_apk_sha256 $(sha256sum "$GAPS_APKS/gaps-observer.apk" | cut -d' ' -f1)"
+        echo "observer_routes $ROUTES"
+        echo "observer_apps $APPS"
+    fi
     echo "serial $SERIAL"
     echo "cores $CORES"
-    echo "run runs/$(basename "$OUT")"
+    echo "run runs/$ATTEMPT/$(basename "$OUT")"
     beside before
     if [ "$TIMING" = yes ]; then
         echo "quiet_threshold load1<=2.0 other<=100%"
@@ -401,18 +575,10 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     fi
 } >"$OUT/run.txt"
 
-# The lab's apps, built now with a throwaway key each, and copied for this run: another run may build them
-# again meanwhile, one build at a time.
-mkdir -p "$KEEP/apks"
-(
-    flock 9
-    cp "$("$ROOT/lab/gaps-probe/build.sh" | tail -1)" "$KEEP/apks/gaps-probe.apk"
-    cp "$("$ROOT/lab/gaps-probe/build.sh" --peer | tail -1)" "$KEEP/apks/gaps-probe-peer.apk"
-    cp "$("$ROOT/lab/gaps-fixture/build.sh" | tail -1)" "$KEEP/apks/gaps-fixture.apk"
-) 9>"$ROOT/build/gaps-build.lock"
-PROBE_APK=$KEEP/apks/gaps-probe.apk
-PEER_APK=$KEEP/apks/gaps-probe-peer.apk
-FIXTURE_APK=$KEEP/apks/gaps-fixture.apk
+# The lab's apps, built by the run once with a throwaway key each, for all its boots.
+PROBE_APK=$GAPS_APKS/gaps-probe.apk
+PEER_APK=$GAPS_APKS/gaps-probe-peer.apk
+FIXTURE_APK=$GAPS_APKS/gaps-fixture.apk
 
 echo no | "$AVDMANAGER" create avd -n "$AVD" -k "$IMAGE" -d pixel_7 >/dev/null
 sed -i -e "s/^hw.ramSize=.*/hw.ramSize=$RAM_MB/" -e 's/^hw.cpu.ncore=.*/hw.cpu.ncore=4/' "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
@@ -556,7 +722,7 @@ lan_permission() {
 # that stops reading early fails the pipe.
 vpn_up() {
     local uid vpn
-    uid=$(a shell cmd package list packages -U "$ADVANCED" | tr -d '\r' | sed -n "s/^package:$ADVANCED uid:\([0-9]*\)$/\1/p")
+    uid=$(a shell cmd package list packages -U "$NET_PKG" | tr -d '\r' | sed -n "s/^package:${NET_PKG//./\\.} uid:\([0-9]*\)$/\1/p")
     vpn=$(grep -E 'ni\{(VPN |\[type: VPN)' <<<"$(a shell dumpsys connectivity | tr -d '\r')" || true)
     [ -n "$uid" ] && grep -q CONNECTED <<<"$vpn" || return 1
     if grep -q "OwnerUid:" <<<"$vpn"; then
@@ -570,18 +736,23 @@ network_start() {
     # install the setting can be lost (AppOps does not know the UID yet), so it is set until it reads back.
     local mode
     for _ in $(seq 1 15); do
-        a shell appops set "$ADVANCED" ACTIVATE_VPN allow
-        mode=$(a shell appops get "$ADVANCED" ACTIVATE_VPN | tr -d '\r')
+        a shell appops set "$NET_PKG" ACTIVATE_VPN allow
+        mode=$(a shell appops get "$NET_PKG" ACTIVATE_VPN | tr -d '\r')
         grep -q 'allow' <<<"$mode" && break
         sleep 2
     done
-    lan_permission "$ADVANCED"
+    # The reference observer holds no permission to grant: it opens no socket.
+    [ "$OBSERVER" = reference ] || lan_permission "$ADVANCED"
     # Right after boot the first start can be lost: it is sent again, up to three times.
     local try
     for try in 1 2 3; do
-        a shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true >/dev/null
+        if [ "$OBSERVER" = reference ]; then
+            a shell am start -W -n "$NET_PKG/$NET_SCREEN" --es routes "$ROUTES" --es apps "$APPS" >/dev/null
+        else
+            a shell am start -W -n "$NET_PKG/$NET_SCREEN" --ez start true >/dev/null
+        fi
         for _ in $(seq 1 20); do vpn_up && return 0; sleep 1; done
-        a shell am force-stop "$ADVANCED"
+        a shell am force-stop "$NET_PKG"
     done
     a exec-out screencap -p >"$KEEP/network-not-up.png" 2>/dev/null || true
     a logcat -d >"$KEEP/network-not-up.log" 2>/dev/null || true
@@ -777,7 +948,7 @@ loopback() {
     install "$PROBE_APK"
     install "$PEER_APK"
     install "$FIXTURE_APK"
-    install "$NETWORK_APK"
+    install "$NET_APK"
     network_start
     flows before
     probe "$PROBE" loopback listen
@@ -1014,7 +1185,7 @@ sys.stdout.buffer.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBB
 
 carried_by_system() {
     install "$PROBE_APK"
-    install "$NETWORK_APK"
+    install "$NET_APK"
     lan_permission "$PROBE"
     network_start
     case ,$PARTS, in *,download,*) ;; *) carried_tab_and_resolver; return ;; esac
@@ -1044,9 +1215,12 @@ carried_tab_and_resolver() {
 
 carried_resolver() {
     case ,$PARTS, in *,resolver,*) ;; *) carried_cache; return ;; esac
-    # The resolver, by Private DNS mode: off, automatic (Android's default) and strict with a provider.
-    local mode
-    for mode in off opportunistic hostname; do
+    # The resolver, by Private DNS mode: off, automatic (Android's default) and strict with a provider. The reference
+    # observer serves off and automatic only: strict mode's lookups wait for an encrypted connection that it never
+    # carries to its end, so it would count Android's checks of the provider, not the lookups (M1's pre-registration).
+    local mode modes=(off opportunistic hostname)
+    [ "$OBSERVER" = advanced ] || modes=(off opportunistic)
+    for mode in "${modes[@]}"; do
         if [ "$mode" = hostname ]; then a shell settings put global private_dns_specifier dns.google; fi
         a shell settings put global private_dns_mode "$mode"
         sleep 10
@@ -1085,7 +1259,7 @@ carried_cache() {
                 # A new network: the tunnel started again, and both apps stopped, so that no app's own cache answers.
                 a shell am force-stop "$PROBE"
                 a shell am force-stop "$PEER"
-                a shell am force-stop "$ADVANCED"
+                a shell am force-stop "$NET_PKG"
                 # The old tunnel's network gone first, so that the new one is not taken for it.
                 for _ in $(seq 1 20); do vpn_up || break; sleep 0.5; done
                 network_start
@@ -1121,12 +1295,14 @@ cache_lookup() {
     sleep 1
 }
 
-# Advanced's state, each line after the label $1: three of its counters (owner_unknown, udp_ambiguous, udp_late, at
-# their places in the counters line), its answers by way, its resolver's way (its kind only), and its DNS flows,
-# redacted as every flow is.
+# The observer's state, each line after the label $1: a line "read"; for Advanced, three of its counters
+# (owner_unknown, udp_ambiguous, udp_late, at their places in the counters line), its answers by way and its
+# resolver's way (its kind only); and the observer's DNS flows, redacted as every flow is.
 cache_state() {
     local dump
     dump=$(a shell dumpsys activity service "$NETWORK_SERVICE" </dev/null | tr -d '\r')
+    # A line for every read, so that a read with no DNS flow yet (the reference observer has no counters) is a state.
+    echo "$1 read"
     awk -v label="$1" '
         /^ *counters / { print label, "counters owner_unknown=" $6, "udp_ambiguous=" $31, "udp_late=" $32 }
         /^ *dns-answers / { sub(/^ */, ""); print label, $0 }
@@ -1136,7 +1312,7 @@ cache_state() {
 
 short_lived() {
     install "$PROBE_APK"
-    install "$NETWORK_APK"
+    install "$NET_APK"
     lan_permission "$PROBE"
     network_start
     local step
@@ -1192,16 +1368,11 @@ rows_status=0
     "$ROOT/lab/gaps-tools/build.sh" >/dev/null
     java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsRows row "$OUT" >"$OUT/rows.csv"
 ) 9>"$ROOT/build/gaps-build.lock" || rows_status=$?
-# A pre-registered trigger (exit 3): the stop rule of ADR 0048, decision 4, route 2. No row; the run and its ledger
-# line go to build/gaps-hold/, which git ignores.
+# A pre-registered trigger (exit 3): the stop rule of ADR 0048, decision 4, route 2. No row; the run moves the whole
+# run and its ledger line to build/gaps-hold/, which git ignores.
 if [ "$rows_status" -eq 3 ]; then
     rm -f "$OUT/rows.csv"
-    mkdir -p "$ROOT/build/gaps-hold"
-    mv "$OUT" "$ROOT/build/gaps-hold/$ATTEMPT"
-    echo "== stopped: a pre-registered trigger held; the run is in build/gaps-hold/$ATTEMPT, with no row (ADR 0048, decision 4)" >&2
     exit 3
 fi
 [ "$rows_status" -eq 0 ] || exit "$rows_status"
-cat "$OUT/rows.csv"
-echo "== done: $OUT (the capture and the emulator's log: $KEEP); the emulator $SERIAL is stopped and its AVD deleted"
-echo "   promote it after reading its rows: lab/promote.sh $OUT"
+echo "== boot $GAPS_BOOT done: $OUT (the capture and the emulator's log: $KEEP); the emulator $SERIAL is stopped and its AVD deleted"

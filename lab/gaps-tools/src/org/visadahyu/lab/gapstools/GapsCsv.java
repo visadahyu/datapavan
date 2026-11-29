@@ -9,6 +9,16 @@ final class GapsCsv {
     static final List<String> COLUMNS = List.of(
             "behaviour", "part", "android", "api", "image", "image_revision", "archive_sha1", "image_files_sha256",
             "fingerprint", "security_patch", "play_update", "resolver", "emulator", "result", "measured", "trials",
+            "events", "rate", "ci95", "ci95_boots", "source", "source_read", "advanced", "probe_commit", "date", "run",
+            "capture_sha256", "boots", "observers", "repeated", "replicated");
+
+    /**
+     * The columns of M1's first build (2026-11-29), before the boots and the reference observer: no "ci95_boots",
+     * "boots" or "observers". A results.csv with this header is still read, and written again with today's columns.
+     */
+    static final List<String> COLUMNS_M1_FIRST = List.of(
+            "behaviour", "part", "android", "api", "image", "image_revision", "archive_sha1", "image_files_sha256",
+            "fingerprint", "security_patch", "play_update", "resolver", "emulator", "result", "measured", "trials",
             "events", "rate", "ci95", "source", "source_read", "advanced", "probe_commit", "date", "run",
             "capture_sha256", "repeated", "replicated");
 
@@ -24,14 +34,23 @@ final class GapsCsv {
 
     private GapsCsv() {}
 
-    /** A row read under the header given, in today's columns: "watch" becomes "advanced", "repeated" is "not yet". */
+    /** Whether a header is one these tools read: today's, M1's first build's, or the one before M1. */
+    static boolean known(List<String> header) {
+        return header.equals(COLUMNS) || header.equals(COLUMNS_M1_FIRST) || header.equals(COLUMNS_BEFORE_M1);
+    }
+
+    /**
+     * A row read under the header given, in today's columns: "watch" becomes "advanced", "repeated" is "not yet",
+     * and a row of one boot, before the boots, has "-" in "ci95_boots", "boots" and "observers".
+     */
     static List<String> migrate(List<String> header, List<String> row) {
         if (header.equals(COLUMNS)) return row;
-        if (!header.equals(COLUMNS_BEFORE_M1)) throw new IllegalArgumentException("a header of neither today's columns nor those before M1: " + header);
+        if (!known(header)) throw new IllegalArgumentException("a header of neither today's columns nor those before them: " + header);
         List<String> out = new ArrayList<>();
         for (String column : COLUMNS) {
-            if (column.equals("repeated")) out.add("not yet");
-            else out.add(row.get(header.indexOf(column.equals("advanced") ? "watch" : column)));
+            String from = column.equals("advanced") && !header.contains("advanced") ? "watch" : column;
+            if (header.contains(from)) out.add(row.get(header.indexOf(from)));
+            else out.add(column.equals("repeated") ? "not yet" : "-");
         }
         return out;
     }

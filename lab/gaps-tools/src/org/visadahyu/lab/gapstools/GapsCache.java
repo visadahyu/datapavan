@@ -69,6 +69,57 @@ final class GapsCache {
     }
 
     static Map<String, String> row(GapsRows.GapsRun run, String kind) throws IOException {
+        return row(List.of(run), kind);
+    }
+
+    /** The row of one observer's boots: each boot's trials judged in its own boot, the cells pooled over the boots. */
+    static Map<String, String> row(List<GapsRows.GapsRun> boots, String kind) throws IOException {
+        Cell normal = new Cell();
+        Cell zero = new Cell();
+        int networks = 0;
+        for (GapsRows.GapsRun run : boots) networks += boot(run, kind, normal, zero);
+        GapsRows.GapsRun run = boots.get(0);
+        int api = run.api();
+        boolean reference = run.observer().equals("reference");
+        String observer = reference ? "the reference observer" : "Advanced";
+        boolean counts = api < 30;
+        boolean enough = normal.valid >= 100 && zero.valid >= 100 && zero.reached == zero.valid;
+        String result = counts ? "measured" : enough ? "measured" : "in part";
+        String what = kind.equals("answer") ? "names that resolve (example.com, .net, .org and their www. names)" : "names that do not exist, under .cache.gaps.example";
+        String measured = "the probe, then its peer, two UIDs, looked the same name up: " + what
+                + "; answers as " + observer + " gives them: " + normal.valid + " valid of " + normal.attempted + " trials, " + normal.events
+                + " answered by Android's shared cache (the peer's lookup reached no VPN)"
+                + "; answers with a time to live of 0 (the control): " + zero.valid + " valid of " + zero.attempted + ", " + zero.reached + " reached " + observer
+                + "; excluded: " + excluded(normal, zero)
+                + "; networks: " + networks + (kind.equals("answer") ? ", one per block of 6" : "")
+                + "; Private DNS: " + run.observed.stream().filter(l -> l.startsWith("cache private_dns_mode ")).map(l -> l.substring(23)).findFirst().orElse("-")
+                + "; the event counted: a valid trial whose peer lookup left no flow"
+                + (kind.equals("answer") ? "; the trials come in clusters of 6 on one network" : "")
+                + (boots.size() > 1 ? "; over " + boots.size() + " boots, whose interval over boots allows for them as clusters"
+                        : "; all trials on one boot, which Wilson's interval does not model")
+                + (counts ? "; on Android 10 lookups leave as UID 1051, which other apps' lookups share, so counts only"
+                        : enough ? "" : "; fewer than 100 valid trials in a cell, or a control not met, so counts only");
+        Map<String, String> row = new HashMap<>();
+        row.put("part", "resolver-cache-" + kind);
+        row.put("result", result);
+        row.put("measured", measured);
+        row.put("source", "AOSP's DnsResolver (res_cache.cpp: one cache per network, an answer kept for its time to live), to be read and dated with these rows");
+        row.put("source_read", "-");
+        row.put("advanced", "While a chain or a WireGuard tunnel takes any app, the answers of Advanced's DNS address reach apps with a time to live of 0, "
+                + "so Android's shared cache keeps none of them (W6); otherwise the shared cache answers as Android sets it; the words on Advanced's view: not built");
+        row.put("trials", Integer.toString(normal.valid));
+        row.put("events", Integer.toString(normal.events));
+        if (!counts && enough) {
+            row.put("rate", GapsWilson.rate(normal.events, normal.valid));
+            row.put("ci95", GapsWilson.format(normal.events, normal.valid));
+        }
+        // The control's counts, which the comparison of the two observers reads.
+        row.put("fact:control", zero.reached + "/" + zero.valid);
+        return row;
+    }
+
+    /** One boot's trials of the kind, judged by the rules above, into the cells; its count of new networks. */
+    private static int boot(GapsRows.GapsRun run, String kind, Cell normal, Cell zero) throws IOException {
         List<String> lines = GapsRows.lines(run.dir.resolve("cache-" + kind + ".txt"));
         Map<Integer, Block> blocks = new LinkedHashMap<>();
         List<State> states = new ArrayList<>();
@@ -104,10 +155,10 @@ final class GapsCache {
             if (k.containsKey("trial") && k.containsKey("who")) said.put(k.get("trial") + " " + k.get("who"), k);
         }
         int api = run.api();
+        // The reference observer has no engine: no counters and no answers by way, and every answer is its own.
+        boolean engine = !run.observer().equals("reference");
         String probeUid = Integer.toString(run.uid(PROBE));
         String peerUid = Integer.toString(run.uid(PEER));
-        Cell normal = new Cell();
-        Cell zero = new Cell();
         int networks = 0;
         for (Block b : blocks.values()) if (b.newNetwork) networks++;
         for (int i = 0; i < states.size(); i++) {
@@ -130,9 +181,9 @@ final class GapsCache {
             if (probeSaid == null || peerSaid == null || !probeSaid.containsKey("ms") || !peerSaid.containsKey("ms")) why = "no answer logged";
             else if (!expected.equals(probeSaid.get("answer")) || !expected.equals(peerSaid.get("answer"))) why = "an answer not of its kind";
             else if (first.containsValue("-") || second.containsValue("-")) why = "a flow without owner";
-            else if (changed(before, peerState, "owner_unknown") || changed(before, peerState, "udp_ambiguous") || changed(before, peerState, "udp_late")) {
+            else if (engine && (changed(before, peerState, "owner_unknown") || changed(before, peerState, "udp_ambiguous") || changed(before, peerState, "udp_late"))) {
                 why = "the engine's owner counters moved";
-            } else if (answered(before, peerState, "network") || answered(before, peerState, "failed")) why = "an answer of the network's resolver, or none";
+            } else if (engine && (answered(before, peerState, "network") || answered(before, peerState, "failed"))) why = "an answer of the network's resolver, or none";
             else if (kind.equals("answer") && !block.newNetwork) why = "its block's network was not new";
             else if (!block.uncachedAsAsked) why = "the time to live was not as asked";
             boolean clean = why == null;
@@ -169,37 +220,7 @@ final class GapsCache {
                 }
             }
         }
-        boolean counts = api < 30;
-        boolean enough = normal.valid >= 100 && zero.valid >= 100 && zero.reached == zero.valid;
-        String result = counts ? "measured" : enough ? "measured" : "in part";
-        String what = kind.equals("answer") ? "names that resolve (example.com, .net, .org and their www. names)" : "names that do not exist, under .cache.gaps.example";
-        String measured = "the probe, then its peer, two UIDs, looked the same name up: " + what
-                + "; answers as Advanced gives them: " + normal.valid + " valid of " + normal.attempted + " trials, " + normal.events
-                + " answered by Android's shared cache (the peer's lookup reached no VPN)"
-                + "; answers with a time to live of 0 (the control): " + zero.valid + " valid of " + zero.attempted + ", " + zero.reached + " reached Advanced"
-                + "; excluded: " + excluded(normal, zero)
-                + "; networks: " + networks + (kind.equals("answer") ? ", one per block of 6" : "")
-                + "; Private DNS: " + run.observed.stream().filter(l -> l.startsWith("cache private_dns_mode ")).map(l -> l.substring(23)).findFirst().orElse("-")
-                + "; the event counted: a valid trial whose peer lookup left no flow"
-                + (kind.equals("answer") ? "; the trials come in clusters of 6 on one network, and all on one boot, which Wilson's interval does not model"
-                        : "; all trials on one boot, which Wilson's interval does not model")
-                + (counts ? "; on Android 10 lookups leave as UID 1051, which other apps' lookups share, so counts only"
-                        : enough ? "" : "; fewer than 100 valid trials in a cell, or a control not met, so counts only");
-        Map<String, String> row = new HashMap<>();
-        row.put("part", "resolver-cache-" + kind);
-        row.put("result", result);
-        row.put("measured", measured);
-        row.put("source", "AOSP's DnsResolver (res_cache.cpp: one cache per network, an answer kept for its time to live), to be read and dated with these rows");
-        row.put("source_read", "-");
-        row.put("advanced", "While a chain or a WireGuard tunnel takes any app, the answers of Advanced's DNS address reach apps with a time to live of 0, "
-                + "so Android's shared cache keeps none of them (W6); otherwise the shared cache answers as Android sets it; the words on Advanced's view: not built");
-        row.put("trials", Integer.toString(normal.valid));
-        row.put("events", Integer.toString(normal.events));
-        if (!counts && enough) {
-            row.put("rate", GapsWilson.rate(normal.events, normal.valid));
-            row.put("ci95", GapsWilson.format(normal.events, normal.valid));
-        }
-        return row;
+        return networks;
     }
 
     private static String excluded(Cell normal, Cell zero) {

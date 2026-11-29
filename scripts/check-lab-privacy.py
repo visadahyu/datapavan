@@ -8,7 +8,8 @@
 An emulator reaches the Internet through its computer's network, and the image's own components talk to
 servers near it: their addresses and names would name the network's provider and region. So in the runs'
 files and the results' measured values:
-- every flow (runs/*/flows-*.txt, and the shared cache's states in runs/*/cache-*.txt) goes to the lab's own addresses or is the placeholder "other:<port>", with
+- every flow (runs/*/flows-*.txt, and the shared cache's states in runs/*/cache-*.txt, and the same in each
+  boot's directory of a run of several boots) goes to the lab's own addresses or is the placeholder "other:<port>", with
   names only under .example or another name reserved for testing (lab/redact-flows.awk): its DNS name, the
   tenth field since W5's first part, and its name, the rest of the line, each one name with no space (a flow
   written before has its name tenth and nothing after);
@@ -23,7 +24,10 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OURS = re.compile(r"^(10\.0\.2\.\d+|10\.1\.10\.\d+|10\.215\.173\.\d+|127\.\d+\.\d+\.\d+|\[::1\]|\[fd00:1:fd00:1:fd00:1:fd00:[0-9a-f]+\])$")
+# The lab's own addresses, as lab/redact-flows.awk keeps them (the reference observer's, 10.222.0.0/24 and
+# fd00:2:fd00:2:fd00:2:fd00::/112, since M1).
+OURS = re.compile(r"^(10\.0\.2\.\d+|10\.1\.10\.\d+|10\.215\.173\.\d+|10\.222\.0\.\d+|127\.\d+\.\d+\.\d+|\[::1\]"
+                  r"|\[fd00:1:fd00:1:fd00:1:fd00:[0-9a-f]+\]|\[fd00:2:fd00:2:fd00:2:fd00:[0-9a-f]+\])$")
 RESERVED = re.compile(r"^(-|[^ ]*(^|\.)(example|test|invalid|localhost)|[^ ]*(^|\.)example\.(com|net|org))$")
 # A dotted quad after "/" is a version (a User-Agent's "Chrome/145.0.0.0"), not an address.
 IPV4 = re.compile(r"(?<![\w./])(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\w.])")
@@ -61,11 +65,12 @@ def addresses(text):
 
 def flow_lines(base):
     """Every flow a run published, with where it is: the lines of runs/*/flows-*.txt, and the flows of the shared
-    cache's states in runs/*/cache-*.txt ("<label> <n> flow <the flow>", M1)."""
-    for path in sorted(base.glob("runs/*/flows-*.txt")):
+    cache's states in runs/*/cache-*.txt ("<label> <n> flow <the flow>", M1); in a run of several boots, those of
+    each boot (runs/*/boot-*/)."""
+    for path in sorted(base.glob("runs/**/flows-*.txt")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             yield path, number, line
-    for path in sorted(base.glob("runs/*/cache-*.txt")):
+    for path in sorted(base.glob("runs/**/cache-*.txt")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             words = line.split(" ", 3)
             if len(words) == 4 and words[2] == "flow":
@@ -139,6 +144,24 @@ def self_test():
         (runs / "cache-answer.txt").write_text("probe 3 flow " + kept + "\nprobe 3 counters owner_unknown=0\n", encoding="utf-8")
         if main_quiet(pathlib.Path(base)) != 0:
             failures.append("the shared cache's redacted states failed the check")
+        # The reference observer's flows (M1), in a boot's directory of a run of several boots: its own addresses are
+        # the lab's, and a query name of the network is redacted like any other.
+        observed = "udp 10.222.0.1:40004 10.222.0.53:53 2000 seen first=1764400000000 ask_us=210 packets=1 - t1-ab.gaps.example -"
+        named = "udp 10.222.0.1:40005 10.222.0.53:53 2000 seen first=1764400000001 ask_us=190 packets=1 - realsite.com -"
+        observer = subprocess.run(
+            ["awk", "-f", str(ROOT / "lab" / "redact-flows.awk")],
+            input=observed + "\n" + named + "\n", capture_output=True, text=True, check=True,
+        ).stdout.splitlines()
+        if observer != [observed, named.replace("realsite.com", "-")]:
+            failures.append(f"the redaction of the reference observer's flows gave {observer}")
+        boot = runs / "boot-2"
+        boot.mkdir()
+        (boot / "flows-udp-closed.txt").write_text("\n".join(observer) + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) != 0:
+            failures.append("the reference observer's redacted flows in a boot failed the check")
+        (boot / "flows-udp-closed.txt").write_text(named + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) == 0:
+            failures.append("a boot's flow with a name of the network passed the check")
     for failure in failures:
         print(failure, file=sys.stderr)
     print("lab privacy: the redaction and the check read the DNS name apart" if not failures else "self-test failed")

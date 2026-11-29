@@ -213,7 +213,14 @@ public final class GapsToolsTest {
         String table = GapsTable.results(rows);
         String[] lines = table.split("\n");
         equal(3, lines.length);
-        equal("| `proc-net` | - | 15 | held | a \\| b | - | Android 10 privacy changes (2026-11-14) | Not seen | [2026-11-14](runs/r1) | not yet |", lines[2]);
+        equal("| `proc-net` | - | 15 | held | a \\| b | - | Android 10 privacy changes (2026-11-14) | Not seen | [2026-11-14](runs/r1) | - | not yet |", lines[2]);
+        // A timing row of several boots shows the interval over boots beside Wilson's.
+        List<String> timing = sample("short-lived", "udp", "35", "m");
+        for (String[] v : new String[][] {{"trials", "100"}, {"events", "20"}, {"rate", "0.200"}, {"ci95", "0.133-0.289"}, {"ci95_boots", "0.112-0.331"}, {"observers", "agree"}}) {
+            timing.set(GapsCsv.COLUMNS.indexOf(v[0]), v[1]);
+        }
+        check(GapsTable.results(List.of(timing)).contains("| 100: 20, 0.200 (0.133-0.289; 0.112-0.331) |"), GapsTable.results(List.of(timing)));
+        check(GapsTable.results(List.of(timing)).contains("| agree | not yet |"), GapsTable.results(List.of(timing)));
         String images = GapsTable.images(List.of(sample("proc-net", "-", "35", "x"), sample("loopback", "-", "35", "y"),
                 sample("proc-net", "-", "30", "z")));
         String[] imageLines = images.split("\n");
@@ -816,5 +823,416 @@ public final class GapsToolsTest {
         row.set(GapsCsv.COLUMNS.indexOf("repeated"), "runs/r2: disagrees (tcp)");
         Files.writeString(docs.resolve("results.csv"), String.join(",", GapsCsv.COLUMNS) + "\n" + GapsCsv.format(row) + "\n");
         refused(() -> GapsSums.write(docs, "platform-gaps-2026-12-02"), "held out of a snapshot");
+    }
+
+    // The interval over boots (M1's pre-registration), against values computed apart from the code, with Student's t
+    // of k - 1 degrees of freedom and the design effect floored at 1.
+    static void testClusterIntervalKnownValues() {
+        near(2.776445, GapsWilson.t975(4));
+        near(12.706205, GapsWilson.t975(1));
+        near(2.0211, GapsWilson.t975(40));
+        // Boots that vary no more than binomial trials: the design effect is 1, and only t widens the interval.
+        int[] twenty = {20, 20, 20, 20, 20};
+        near(1.0, GapsWilson.designEffect(new int[] {2, 4, 6, 3, 5}, twenty));
+        double[] even = GapsWilson.cluster(new int[] {2, 4, 6, 3, 5}, twenty);
+        near(0.112328, even[0]);
+        near(0.330613, even[1]);
+        double[] wilson = GapsWilson.interval(20, 100);
+        check(even[0] < wilson[0] && even[1] > wilson[1], "never narrower than Wilson's");
+        // Boots that differ: two boots hold every event.
+        near(9.375, GapsWilson.designEffect(new int[] {0, 0, 10, 0, 10}, twenty));
+        double[] apart = GapsWilson.cluster(new int[] {0, 0, 10, 0, 10}, twenty);
+        near(0.037824, apart[0]);
+        near(0.613883, apart[1]);
+        // No event at all: the design effect is 1.
+        double[] none = GapsWilson.cluster(new int[] {0, 0, 0, 0, 0}, twenty);
+        near(0.0, none[0]);
+        near(0.071569, none[1]);
+        // Boots of unequal size, and two boots.
+        double[] unequal = GapsWilson.cluster(new int[] {3, 9}, new int[] {10, 30});
+        near(0.01984, unequal[0]);
+        near(0.900735, unequal[1]);
+        near(1.758242, GapsWilson.designEffect(new int[] {5, 9}, new int[] {20, 20}));
+        near(9.866667, GapsWilson.designEffect(new int[] {1, 12, 2}, new int[] {20, 20, 20}));
+        equal("0.112-0.331", GapsWilson.formatCluster(new int[] {2, 4, 6, 3, 5}, twenty));
+        for (int[][] bad : new int[][][] {{{1}, {20}}, {{1, 2}, {20}}, {{21, 0}, {20, 20}}, {{0, 0}, {0, 20}}}) {
+            try {
+                GapsWilson.cluster(bad[0], bad[1]);
+                throw new AssertionError("accepted " + java.util.Arrays.deepToString(bad));
+            } catch (IllegalArgumentException expected) {
+                // as it should
+            }
+        }
+        // MOVER from Wilson's intervals is Newcombe's hybrid score interval.
+        double[] newcombe = GapsWilson.newcombe(30, 100, 20, 100);
+        double[] mover = GapsWilson.mover(0.3, GapsWilson.interval(30, 100), 0.2, GapsWilson.interval(20, 100));
+        near(newcombe[0], mover[0]);
+        near(newcombe[1], mover[1]);
+    }
+
+    /** A boot's directory of a run of several, as a child of lab/run.sh writes it. */
+    private static void boot(Path top, int i, int of, String behaviour, String observer, String trials, String extra, Map<String, String> files) throws Exception {
+        Path dir = Files.createDirectories(top.resolve("boot-" + i));
+        Files.writeString(dir.resolve("run.txt"), "behaviour " + behaviour + "\nandroid 15\napi 35\ndate 2026-11-29T10:00:00Z\nprobe_commit 0123456789ab\n"
+                + "purpose m1\ntrials " + trials + "\nboot " + i + "/" + of + "\nobserver " + observer + "\n"
+                + (observer.equals("advanced") ? "network_apk_sha256 " + "aa".repeat(32) + "\n" : "observer_apk_sha256 " + "bb".repeat(32) + "\n")
+                + "run runs/test/boot-" + i + "\nquiet yes\nalone yes\ncapture_sha256 " + Integer.toHexString(i).repeat(64).substring(0, 64) + "\n" + extra);
+        Files.writeString(dir.resolve("image.txt"), "image system-images;android-35;google_apis;x86_64\nimage_revision 9\n"
+                + "archive_sha1 0103e6dab21290c4b9d16550a3ce99476f884eef\nimage_files_sha256 " + "cd".repeat(32) + "\n"
+                + "fingerprint google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys\nsecurity_patch 2024-09-05\n"
+                + "play_update 2024-07\nresolver com.google.android.resolv@350820300\nemulator 37.2.13.0\n");
+        Files.writeString(dir.resolve("uids.txt"), UIDS);
+        for (Map.Entry<String, String> file : files.entrySet()) Files.writeString(dir.resolve(file.getKey()), file.getValue());
+    }
+
+    /** A run of several boots: its run.txt, and each boot's files, observed as the list says. */
+    private static Path boots(String behaviour, String trials, String extra, List<String> observers, List<Map<String, String>> files) throws Exception {
+        Path top = Files.createTempDirectory("gaps-boots");
+        Files.writeString(top.resolve("run.txt"), "behaviour " + behaviour + "\nandroid 15\napi 35\ndate 2026-11-29T10:00:00Z\nprobe_commit 0123456789ab\n"
+                + "purpose m1\ntrials " + trials + "\nboots " + observers.size() + "\nobservers " + String.join(",", observers) + "\n"
+                + "network_apk_sha256 " + "aa".repeat(32) + "\nrun runs/test\n" + extra);
+        for (int i = 0; i < observers.size(); i++) boot(top, i + 1, observers.size(), behaviour, observers.get(i), trials, extra, files.get(i));
+        return top;
+    }
+
+    /** One boot of short-lived: 20 trials of each step, the first closed and open ones given without owner. */
+    private static Map<String, String> shortLivedBoot(String tun, int closedWithoutOwner, int openWithoutOwner) {
+        StringBuilder log = new StringBuilder();
+        Map<String, StringBuilder> flows = new java.util.TreeMap<>();
+        for (String step : List.of("udp-closed", "udp-open", "tcp-closed", "tcp-open")) {
+            StringBuilder f = new StringBuilder();
+            boolean udp = step.startsWith("udp");
+            int without = step.endsWith("closed") ? closedWithoutOwner : openWithoutOwner;
+            int base = 40000 + 1000 * List.of("udp-closed", "udp-open", "tcp-closed", "tcp-open").indexOf(step);
+            for (int i = 0; i < 20; i++) {
+                log.append("short-lived ").append(step).append(" trial=").append(i).append(" local=").append(base + i).append('\n');
+                f.append(udp ? "udp " : "tcp ").append(tun).append(':').append(base + i).append(udp ? " 10.0.2.2:8796 " : " 10.0.2.2:8792 ")
+                        .append(i < without ? "-" : "10210").append(" seen - - - - - -\n");
+            }
+            flows.put("flows-" + step + ".txt", f);
+        }
+        Map<String, String> out = new java.util.HashMap<>();
+        out.put("probe.log", log.toString());
+        flows.forEach((k, v) -> out.put(k, v.toString()));
+        return out;
+    }
+
+    // Boot bookkeeping (M1's pre-registration, "Boots"): a timing row pools Advanced's boots, records every boot's
+    // counts and observer, gives the interval over boots, and compares the reference observer's boots.
+    static void testBootsOfATimingRow() throws Exception {
+        List<String> plan = List.of("advanced", "reference", "advanced", "reference");
+        Path top = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.222.0.1", 2, 0),
+                shortLivedBoot("10.1.10.1", 9, 0), shortLivedBoot("10.222.0.1", 3, 0)));
+        List<List<String>> rows = GapsRows.rows(top);
+        equal(2, rows.size());
+        Map<String, String> udp = column(rows.get(0));
+        equal("udp", udp.get("part"));
+        equal("held", udp.get("result"));
+        equal("40", udp.get("trials"));
+        equal("14", udp.get("events"));
+        equal("0.350", udp.get("rate"));
+        equal(GapsWilson.format(14, 40), udp.get("ci95"));
+        equal(GapsWilson.formatCluster(new int[] {5, 9}, new int[] {20, 20}), udp.get("ci95_boots"));
+        equal("1 advanced 5/20; 2 reference 2/20; 3 advanced 9/20; 4 reference 3/20; design effect 1.76 over 2 boots", udp.get("boots"));
+        check(udp.get("observers").startsWith("agree (held; Advanced 14/40, the reference 5/40; the closed sockets' rates are not compared"), udp.get("observers"));
+        check(udp.get("observers").endsWith("kept open, without owner: 0/40 and 0/40)"), udp.get("observers"));
+        check(udp.get("measured").endsWith("; 4 boots, the row from those of Advanced"), udp.get("measured"));
+        equal("runs/test", udp.get("run"));
+        equal("9", udp.get("image_revision"));
+        StringBuilder captures = new StringBuilder();
+        for (int i = 1; i <= 4; i++) captures.append(Integer.toHexString(i).repeat(64)).append("  boot-").append(i).append('\n');
+        equal(GapsBoots.sha256(captures.toString()), udp.get("capture_sha256"));
+        // The reference observer's control fails: its kept-open sockets lost an owner, so the observers disagree.
+        Path control = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.222.0.1", 2, 1),
+                shortLivedBoot("10.1.10.1", 9, 0), shortLivedBoot("10.222.0.1", 3, 0)));
+        check(column(GapsRows.rows(control).get(0)).get("observers").startsWith("disagree (result: held and in part; Advanced 14/40, the reference 5/40"),
+                column(GapsRows.rows(control).get(0)).get("observers"));
+    }
+
+    static void testBootsAreOneRunOfOneImage() throws Exception {
+        List<String> plan = List.of("advanced", "advanced");
+        Path top = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path second = top.resolve("boot-2").resolve("image.txt");
+        Files.writeString(second, Files.readString(second).replace("image_revision 9", "image_revision 10"));
+        refused(() -> GapsRows.rows(top), "one run, one image");
+        Path other = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path run = other.resolve("boot-2").resolve("run.txt");
+        Files.writeString(run, Files.readString(run).replace("observer advanced", "observer reference"));
+        refused(() -> GapsRows.rows(other), "observed by reference, not advanced");
+        Path build = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path built = build.resolve("boot-2").resolve("run.txt");
+        Files.writeString(built, Files.readString(built).replace("aa".repeat(32), "cc".repeat(32)));
+        refused(() -> GapsRows.rows(build), "another build of Advanced");
+        Path missing = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Files.writeString(missing.resolve("run.txt"), Files.readString(missing.resolve("run.txt")).replace("boots 2\nobservers advanced,advanced", "boots 3\nobservers advanced,advanced,advanced"));
+        refused(() -> GapsRows.rows(missing), "boot-3 is missing");
+        // A boot that was not quiet makes the whole run refused.
+        Path loud = boots("short-lived", "20", "", plan, List.of(shortLivedBoot("10.1.10.1", 5, 0), shortLivedBoot("10.1.10.1", 6, 0)));
+        Path noisy = loud.resolve("boot-2").resolve("run.txt");
+        Files.writeString(noisy, Files.readString(noisy).replace("quiet yes", "quiet no"));
+        refused(() -> GapsRows.rows(loud), "without \"quiet yes\"");
+    }
+
+    private static final String LOOPBACK_LOG = "loopback listen ready\nloopback listen v4 accepted=yes ask=match\nloopback connect v4 answer=match\n"
+            + "loopback listen v6 accepted=yes ask=match\nloopback connect v6 answer=match\n";
+
+    private static Map<String, String> loopbackBoot(String fixtureAnswer) {
+        return Map.of("probe.log", LOOPBACK_LOG + "fixture socket v4 answer=" + fixtureAnswer + "\n", "flows-before.txt", "",
+                "flows-after.txt", "", "capture.txt", "packets 10\npattern gaps-loopback 0\n");
+    }
+
+    // A one-trial row of several boots: each boot's result, the boots of one observer compared by their facts, and
+    // the two observers compared the same way.
+    static void testBootsOfAOneTrialRow() throws Exception {
+        List<String> plan = List.of("advanced", "reference", "advanced", "reference");
+        Map<String, String> row = column(GapsRows.rows(boots("loopback", "1", "", plan,
+                List.of(loopbackBoot("refused"), loopbackBoot("refused"), loopbackBoot("refused"), loopbackBoot("refused")))).get(0));
+        equal("held", row.get("result"));
+        equal("1 advanced held; 2 reference held; 3 advanced held; 4 reference held", row.get("boots"));
+        equal("agree", row.get("observers"));
+        equal("-", row.get("ci95_boots"));
+        // Advanced's two boots differ in a fact: the boots disagree, and the row is held out of a snapshot.
+        Path differ = boots("loopback", "1", "", plan, List.of(loopbackBoot("refused"), loopbackBoot("refused"), loopbackBoot("opened"), loopbackBoot("refused")));
+        Map<String, String> split = column(GapsRows.rows(differ).get(0));
+        equal("1 advanced held; 2 reference held; 3 advanced held; 4 reference held; the boots disagree (fixture)", split.get("boots"));
+        check(split.get("measured").contains("the boots disagree (fixture): the row becomes a timing row"), split.get("measured"));
+        Path csv = Files.createTempFile("results", ".csv");
+        Files.writeString(csv, String.join(",", GapsCsv.COLUMNS) + "\n");
+        GapsRows.add(GapsRows.rows(differ), csv);
+        check(GapsSums.heldOut(csv).get(0).contains("a one-trial row whose boots disagree"), GapsSums.heldOut(csv).toString());
+        // The reference observer's boots differ from Advanced's: the observers disagree, and the row says on what.
+        Path observers = boots("loopback", "1", "", plan, List.of(loopbackBoot("refused"), loopbackBoot("opened"), loopbackBoot("refused"), loopbackBoot("opened")));
+        equal("disagree (fixture)", column(GapsRows.rows(observers).get(0)).get("observers"));
+        // A behaviour that no VPN observes: its boots, with no observer.
+        Path proc = boots("proc-net", "1", "", List.of("none", "none"), List.of(Map.of("probe.log", procNetLog("EACCES")), Map.of("probe.log", procNetLog("EACCES"))));
+        Map<String, String> procRow = column(GapsRows.rows(proc).get(0));
+        equal("1 none held; 2 none held", procRow.get("boots"));
+        equal("none (no VPN in this behaviour)", procRow.get("observers"));
+    }
+
+    // The two observers compared on a rate (M1's pre-registration, "The two observers"): the MOVER interval of the
+    // difference, from each observer's interval over boots, contains 0, or they disagree.
+    static void testObserversComparedOnRates() {
+        Map<String, String> ours = Map.of("result", "measured", "events", "95", "trials", "100", "rate", "0.950");
+        Map<String, String> near = Map.of("result", "measured", "events", "92", "trials", "100", "rate", "0.920");
+        Map<String, String> far = Map.of("result", "measured", "events", "40", "trials", "100", "rate", "0.400");
+        int[][] oursBoots = {{19, 19, 19, 19, 19}, {20, 20, 20, 20, 20}};
+        int[][] nearBoots = {{18, 19, 18, 19, 18}, {20, 20, 20, 20, 20}};
+        int[][] farBoots = {{8, 8, 8, 8, 8}, {20, 20, 20, 20, 20}};
+        String agree = GapsBoots.observers("carried-by-system", "resolver-cache-answer", ours, oursBoots, near, nearBoots);
+        double[] d = GapsWilson.mover(0.95, GapsWilson.cluster(oursBoots[0], oursBoots[1]), 0.92, GapsWilson.cluster(nearBoots[0], nearBoots[1]));
+        equal(String.format(java.util.Locale.ROOT, "agree (measured; Advanced 95/100, the reference 92/100; difference %.3f to %.3f)", d[0], d[1]), agree);
+        check(GapsBoots.observers("carried-by-system", "resolver-cache-answer", ours, oursBoots, far, farBoots).startsWith("disagree (measured; "), "far apart");
+        Map<String, String> inPart = Map.of("result", "in part", "events", "95", "trials", "100", "rate", "-");
+        check(GapsBoots.observers("carried-by-system", "resolver-cache-answer", ours, oursBoots, inPart, null).startsWith("disagree (result: measured and in part"), "result");
+        Map<String, String> counts = Map.of("result", "measured", "events", "-", "trials", "100", "rate", "-");
+        equal("agree (measured; Advanced -/100, the reference 92/100; a rate from the reference only)",
+                GapsBoots.observers("carried-by-system", "resolver-off", counts, null, near, nearBoots));
+        // Why the reference observer serves no row of some behaviours.
+        check(GapsBoots.notServed("webview", "-").contains("second origin"), "webview");
+        check(GapsBoots.notServed("carried-by-system", "resolver-hostname").contains("strict Private DNS"), "hostname");
+        check(GapsBoots.notServed("carried-by-system", "download").contains("carried to its end"), "download");
+        check(GapsBoots.notServed("carried-by-system", "resolver-cache-nxdomain") == null, "the cache is served");
+    }
+
+    // The resolver's part as the reference observer records it: each lookup placed by its own name's flows.
+    static void testResolverRowOfTheReferenceObserver() throws Exception {
+        List<Map<String, String>> files = new ArrayList<>();
+        for (int b = 0; b < 2; b++) {
+            StringBuilder log = new StringBuilder();
+            StringBuilder flows = new StringBuilder();
+            for (int i = 0; i < 50; i++) {
+                String name = "t" + i + "-b" + b + ".gaps.example";
+                log.append("carried-by-system resolve-off trial=").append(i).append(" name=").append(name).append(" answer=none\n");
+                // 10 of each boot's lookups leave under the system's resolver, the rest under the probe.
+                flows.append("udp 10.222.0.1:").append(30000 + i).append(" 10.222.0.53:53 ").append(i < 10 ? "1051" : "10210")
+                        .append(" seen first=1 ask_us=100 packets=1 - ").append(name).append(" -\n");
+            }
+            files.add(Map.of("probe.log", log.toString(), "flows-resolve-off.txt", flows.toString(), "observed.txt", "private-dns off advanced=\n"));
+        }
+        Path top = boots("carried-by-system", "50", "parts resolver\n", List.of("reference", "reference"), files);
+        Map<String, String> row = column(GapsRows.rows(top).get(0));
+        equal("resolver-off", row.get("part"));
+        equal("100", row.get("trials"));
+        equal("80", row.get("events"));
+        equal("0.800", row.get("rate"));
+        equal(GapsWilson.formatCluster(new int[] {40, 40}, new int[] {50, 50}), row.get("ci95_boots"));
+        check(row.get("measured").contains("the reference observer's record of each lookup's name: 80 under the probe's UID, 20 under a UID of the system only, 0 without owner, 0 not seen"),
+                row.get("measured"));
+        // A lookup whose name no flow holds: the split is not known, and the row gives no rate.
+        Path unseen = boots("carried-by-system", "50", "parts resolver\n", List.of("reference", "reference"),
+                List.of(files.get(0), Map.of("probe.log", files.get(1).get("probe.log"), "flows-resolve-off.txt", "", "observed.txt", "")));
+        equal("-", column(GapsRows.rows(unseen).get(0)).get("rate"));
+    }
+
+    // The shared cache as the reference observer records it: no engine counters, and its own answers.
+    static void testCacheRowOfTheReferenceObserver() throws Exception {
+        Path dir = cacheRun("35", "answer", 36, CACHED);
+        Path cache = dir.resolve("cache-answer.txt");
+        StringBuilder kept = new StringBuilder();
+        // lab/run.sh writes a line "<label> read" for every read, so that a read without a DNS flow is still a state.
+        for (String line : Files.readAllLines(cache)) {
+            if (line.contains(" counters ")) kept.append(line, 0, line.indexOf(" counters ")).append(" read\n");
+            else if (!line.contains(" dns-answers ") && !line.contains(" dns-way ")) kept.append(line).append('\n');
+        }
+        Files.writeString(cache, kept.toString());
+        Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")) + "observer reference\n");
+        Map<String, String> row = column(GapsRows.rows(dir).get(0));
+        equal("resolver-cache-answer", row.get("part"));
+        equal("measured", row.get("result"));
+        equal("108", row.get("trials"));
+        equal("108", row.get("events"));
+        check(row.get("measured").contains("answers as the reference observer gives them: 108 valid of 108 trials"), row.get("measured"));
+        check(row.get("measured").contains("108 reached the reference observer"), row.get("measured"));
+    }
+
+    // The reference observer's reading of packets and its DNS answers (lab/gaps-observer's ObserverPackets, plain Java).
+    static void testReferenceObserverPackets() {
+        byte[] query = dnsQuery("example.com", 1);
+        byte[] packet = udp(new byte[] {10, (byte) 222, 0, 1}, 40000, new byte[] {10, (byte) 222, 0, 53}, 53, query);
+        org.visadahyu.lab.gapsobserver.ObserverPackets.Tuple t = org.visadahyu.lab.gapsobserver.ObserverPackets.read(packet, packet.length);
+        equal("udp 10.222.0.1:40000 10.222.0.53:53", t.key());
+        equal("example.com", org.visadahyu.lab.gapsobserver.ObserverPackets.queryName(packet, t.payload, packet.length - t.payload));
+        byte[] answer = org.visadahyu.lab.gapsobserver.ObserverPackets.answer(t, packet, packet.length, false);
+        equal(0, ipChecksum(answer));
+        equal(0, udpChecksum(answer));
+        int dns = 28;
+        equal(0x1234, u16(answer, dns));
+        equal(0, answer[dns + 3] & 0x0f);
+        equal(1, u16(answer, dns + 6));
+        int a = dns + 12 + query.length - 12;
+        equal(300L, (long) u16(answer, a + 6) << 16 | u16(answer, a + 8));
+        equal("192.0.2.1", (answer[a + 12] & 0xff) + "." + (answer[a + 13] & 0xff) + "." + (answer[a + 14] & 0xff) + "." + (answer[a + 15] & 0xff));
+        // A name that does not exist under .example: NXDOMAIN with one SOA, of time to live 0 when the run asks it.
+        byte[] nx = dnsQuery("c1-ab12.cache.gaps.example", 1);
+        byte[] nxPacket = udp(new byte[] {10, (byte) 222, 0, 1}, 40001, new byte[] {10, (byte) 222, 0, 53}, 53, nx);
+        byte[] nxAnswer = org.visadahyu.lab.gapsobserver.ObserverPackets.answer(org.visadahyu.lab.gapsobserver.ObserverPackets.read(nxPacket, nxPacket.length), nxPacket, nxPacket.length, true);
+        equal(3, nxAnswer[dns + 3] & 0x0f);
+        equal(0, u16(nxAnswer, dns + 6));
+        equal(1, u16(nxAnswer, dns + 8));
+        int soa = dns + nx.length + "example".length() + 2;
+        equal(6, u16(nxAnswer, soa));
+        equal(0, u16(nxAnswer, soa + 4) | u16(nxAnswer, soa + 6));
+        equal(0, udpChecksum(nxAnswer));
+        // Any other name is refused; a packet to another port gets no answer.
+        byte[] other = udp(new byte[] {10, (byte) 222, 0, 1}, 40002, new byte[] {10, (byte) 222, 0, 53}, 53, dnsQuery("realsite.com", 1));
+        equal(5, org.visadahyu.lab.gapsobserver.ObserverPackets.answer(org.visadahyu.lab.gapsobserver.ObserverPackets.read(other, other.length), other, other.length, false)[dns + 3] & 0x0f);
+        byte[] lab = udp(new byte[] {10, (byte) 222, 0, 1}, 40003, new byte[] {10, 0, 2, 2}, 8796, "gaps-short-lived".getBytes(StandardCharsets.US_ASCII));
+        check(org.visadahyu.lab.gapsobserver.ObserverPackets.answer(org.visadahyu.lab.gapsobserver.ObserverPackets.read(lab, lab.length), lab, lab.length, false) == null, "no tuple or answer");
+        // A TCP packet of IPv6, and the addresses as the flows list them.
+        byte[] six = new byte[60];
+        six[0] = 0x60;
+        six[6] = 6;
+        six[8] = (byte) 0xfd;
+        six[10] = 0;
+        six[11] = 2;
+        six[23] = 1;
+        six[39] = 1;
+        six[40] = (byte) 0x9c;
+        six[41] = 0x40;
+        six[43] = 80;
+        six[52] = 0x50;
+        equal("tcp [fd00:2::1]:40000 [::1]:80", org.visadahyu.lab.gapsobserver.ObserverPackets.read(six, six.length).key());
+        equal("[fd00:2:fd00:2:fd00:2:fd00:1]:53", org.visadahyu.lab.gapsobserver.ObserverPackets.address(new byte[] {(byte) 0xfd, 0, 0, 2, (byte) 0xfd, 0, 0, 2, (byte) 0xfd, 0, 0, 2, (byte) 0xfd, 0, 0, 1}, 53));
+        // Not TCP or UDP, a later fragment, or cut short: no tuple.
+        byte[] icmp = packet.clone();
+        icmp[9] = 1;
+        check(org.visadahyu.lab.gapsobserver.ObserverPackets.read(icmp, icmp.length) == null, "no tuple or answer");
+        byte[] fragment = packet.clone();
+        fragment[7] = 8;
+        check(org.visadahyu.lab.gapsobserver.ObserverPackets.read(fragment, fragment.length) == null, "no tuple or answer");
+        check(org.visadahyu.lab.gapsobserver.ObserverPackets.read(packet, 12) == null, "no tuple or answer");
+    }
+
+    private static byte[] dnsQuery(String name, int type) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        out.writeBytes(new byte[] {0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0});
+        for (String label : name.split("\\.")) {
+            out.write(label.length());
+            out.writeBytes(label.getBytes(StandardCharsets.US_ASCII));
+        }
+        out.writeBytes(new byte[] {0, 0, (byte) type, 0, 1});
+        return out.toByteArray();
+    }
+
+    private static byte[] udp(byte[] from, int fromPort, byte[] to, int toPort, byte[] data) {
+        byte[] p = new byte[28 + data.length];
+        p[0] = 0x45;
+        p[2] = (byte) (p.length >> 8);
+        p[3] = (byte) p.length;
+        p[8] = 64;
+        p[9] = 17;
+        System.arraycopy(from, 0, p, 12, 4);
+        System.arraycopy(to, 0, p, 16, 4);
+        p[20] = (byte) (fromPort >> 8);
+        p[21] = (byte) fromPort;
+        p[22] = (byte) (toPort >> 8);
+        p[23] = (byte) toPort;
+        p[24] = (byte) ((8 + data.length) >> 8);
+        p[25] = (byte) (8 + data.length);
+        System.arraycopy(data, 0, p, 28, data.length);
+        return p;
+    }
+
+    private static int u16(byte[] p, int i) {
+        return (p[i] & 0xff) << 8 | (p[i + 1] & 0xff);
+    }
+
+    /** The Internet checksum over the IPv4 header with its checksum in it: 0 when it is right. */
+    private static int ipChecksum(byte[] p) {
+        long s = 0;
+        for (int i = 0; i < 20; i += 2) s += u16(p, i);
+        while ((s >> 16) != 0) s = (s & 0xffff) + (s >> 16);
+        return (int) (~s & 0xffff);
+    }
+
+    private static int udpChecksum(byte[] p) {
+        int length = u16(p, 24);
+        long s = u16(p, 12) + u16(p, 14) + u16(p, 16) + u16(p, 18) + 17 + length;
+        for (int i = 0; i + 1 < length; i += 2) s += u16(p, 20 + i);
+        if (length % 2 == 1) s += (p[20 + length - 1] & 0xff) << 8;
+        while ((s >> 16) != 0) s = (s & 0xffff) + (s >> 16);
+        return (int) (~s & 0xffff);
+    }
+
+    static void testResultsOfM1sFirstBuildAreStillRead() throws Exception {
+        Path csv = Files.createTempFile("results", ".csv");
+        List<String> old = new ArrayList<>(Collections.nCopies(GapsCsv.COLUMNS_M1_FIRST.size(), "-"));
+        old.set(0, "proc-net");
+        old.set(GapsCsv.COLUMNS_M1_FIRST.indexOf("advanced"), "not built");
+        old.set(GapsCsv.COLUMNS_M1_FIRST.indexOf("repeated"), "runs/b: agrees");
+        old.set(GapsCsv.COLUMNS_M1_FIRST.indexOf("replicated"), "not yet");
+        Files.writeString(csv, String.join(",", GapsCsv.COLUMNS_M1_FIRST) + "\n" + GapsCsv.format(old) + "\n");
+        List<String> row = GapsRows.read(csv).get(0);
+        equal(GapsCsv.COLUMNS.size(), row.size());
+        equal("not built", row.get(GapsCsv.COLUMNS.indexOf("advanced")));
+        equal("runs/b: agrees", row.get(GapsCsv.COLUMNS.indexOf("repeated")));
+        for (String column : List.of("ci95_boots", "boots", "observers")) equal("-", row.get(GapsCsv.COLUMNS.indexOf(column)));
+    }
+
+    /** A run, its boots' directories with it, published as docs/runs/NAME. */
+    private static Path publishAll(Path docs, String name, Path made) throws Exception {
+        Path dir = docs.resolve("runs").resolve(name);
+        try (java.util.stream.Stream<Path> files = Files.walk(made)) {
+            for (Path f : (Iterable<Path>) files::iterator) {
+                Path to = dir.resolve(made.relativize(f).toString());
+                if (Files.isDirectory(f)) Files.createDirectories(to);
+                else Files.copy(f, to);
+            }
+        }
+        Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")).replace("run runs/test", "run runs/" + name));
+        return dir;
+    }
+
+    // A later run of a row of several boots fills "repeated" as a run of one boot does.
+    static void testRepeatOfARunOfBoots() throws Exception {
+        Path docs = docs();
+        Path csv = docs.resolve("results.csv");
+        List<String> plan = List.of("none", "none");
+        List<Map<String, String>> same = List.of(Map.of("probe.log", procNetLog("EACCES")), Map.of("probe.log", procNetLog("EACCES")));
+        GapsRows.add(publishAll(docs, "a", boots("proc-net", "1", "", plan, same)), csv);
+        GapsRows.repeat(publishAll(docs, "b", boots("proc-net", "1", "", plan, same)), csv);
+        equal("runs/b: agrees", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("repeated")));
+        equal("1 none held; 2 none held", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("boots")));
     }
 }

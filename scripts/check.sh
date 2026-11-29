@@ -113,16 +113,18 @@ netlab_gate() {
     cargo test -p datapavan-net --test netlab --locked -- --ignored
 }
 
-# The lab's probe of Android's platform gaps (ADR 0048, decision 7): both apps built with the SDK's build tools
-# alone, the fixture without the INTERNET permission (decision 5), the JVM tests of the tools that turn a run
-# into rows, and the README's tables, which only the tools write, against results.csv.
+# The lab's probe of Android's platform gaps (ADR 0048, decision 7): its apps built with the SDK's build tools
+# alone, the fixture and the reference observer without the INTERNET permission (decision 5; M1), the JVM tests of
+# the tools that turn a run into rows, and the README's tables, which only the tools write, against results.csv.
 lab_gates() {
-    echo "== Lab: the gaps probe, its peer and the fixture build with the SDK's tools alone"
+    echo "== Lab: the gaps probe, its peer, the fixture and the reference observer build with the SDK's tools alone"
     "$ROOT/lab/gaps-probe/build.sh" >/dev/null
     "$ROOT/lab/gaps-probe/build.sh" --peer >/dev/null
     "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
-    echo "== Lab: the fixture holds no INTERNET permission (ADR 0048, decision 5)"
-    fixture_no_internet
+    "$ROOT/lab/gaps-observer/build.sh" >/dev/null
+    echo "== Lab: the fixture and the reference observer hold no INTERNET permission (ADR 0048, decision 5; M1)"
+    no_internet "$ROOT/lab/gaps-fixture/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-fixture.apk" "the lab's fixture"
+    no_internet "$ROOT/lab/gaps-observer/AndroidManifest.xml" "$ROOT/build/gaps-observer/gaps-observer.apk" "the lab's reference observer"
     echo "== Lab: the gaps tools' unit tests, and the README's tables against results.csv"
     "$ROOT/lab/gaps-tools/build.sh"
     java -cp "$ROOT/build/gaps-tools/classes" org.visadahyu.lab.gapstools.GapsTable check \
@@ -158,16 +160,16 @@ platform_gaps_snapshots() {
     done
 }
 
-# The fixture's manifest, and the APK its build made, name no INTERNET permission. Its build script refuses the
-# same; this check holds even if the script is changed. Read whole: under pipefail, a grep -q that stops
-# reading early fails the pipe.
-fixture_no_internet() {
+# A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
+# anything, and the reference observer forwards nothing and opens no socket. Their build scripts refuse the same;
+# this check holds even if a script is changed. Read whole: under pipefail, a grep -q that stops reading early
+# fails the pipe.
+no_internet() {
     local manifest permissions
-    manifest=$(cat "$ROOT/lab/gaps-fixture/AndroidManifest.xml")
-    permissions=$("${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools/37.0.0/aapt2" dump permissions \
-        "$ROOT/build/gaps-fixture/gaps-fixture.apk")
+    manifest=$(cat "$1")
+    permissions=$("${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools/37.0.0/aapt2" dump permissions "$2")
     if grep -q 'android.permission.INTERNET' <<<"$manifest$permissions"; then
-        echo "the lab's fixture names the INTERNET permission (ADR 0048, decision 5)" >&2
+        echo "$3 names the INTERNET permission (ADR 0048, decision 5; M1's pre-registration)" >&2
         return 1
     fi
 }

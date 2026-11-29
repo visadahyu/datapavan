@@ -102,6 +102,9 @@ public final class GapsSums {
             boolean oneTrial = !(row.get(0).equals("short-lived") || row.get(0).equals("carried-by-system") && row.get(1).startsWith("resolver-"));
             if (oneTrial && repeated.contains(": disagrees")) out.add(GapsRows.key(row) + ": a one-trial row whose runs disagree, until it is a timing row");
             if (!oneTrial && runs.length == 1 && repeated.contains(": not consistent")) out.add(GapsRows.key(row) + ": a timing row whose two runs are not consistent, until its third run");
+            if (oneTrial && row.get(GapsCsv.COLUMNS.indexOf("boots")).contains("the boots disagree")) {
+                out.add(GapsRows.key(row) + ": a one-trial row whose boots disagree, until it is a timing row");
+            }
         }
         return out;
     }
