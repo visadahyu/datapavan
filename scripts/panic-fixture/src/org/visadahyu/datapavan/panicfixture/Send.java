@@ -12,7 +12,7 @@ import android.util.Log;
  * default, {@code startActivityForResult}, which lets the responder read the sender) or plain ({@code startActivity},
  * which does not). With {@code how} relay, the action goes through the stranger's {@link Relay} ({@code relay}, a
  * package), started for a result, which passes it on with {@code FLAG_ACTIVITY_FORWARD_RESULT}. Each answer is logged
- * under the tag DatapavanPanicFixture as {@code answer ACTION CODE}.
+ * under the tag DatapavanPanicFixture as {@code answer ACTION CODE PACKAGE}, the package telling .a's from .b's.
  */
 public final class Send extends Activity {
     static final String TAG = "DatapavanPanicFixture";
@@ -49,7 +49,7 @@ public final class Send extends Activity {
 
     @Override
     protected void onActivityResult(int request, int code, Intent data) {
-        Log.i(TAG, "answer " + action + " " + (code == RESULT_OK ? "ok" : "canceled"));
+        Log.i(TAG, "answer " + action + " " + (code == RESULT_OK ? "ok" : "canceled") + " " + getPackageName());
         finish();
     }
 }

@@ -370,6 +370,8 @@ PY
 echo "== The network part's engine, end to end, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
 adb install -r "$APK" >/dev/null
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off), before any screen opens.
+profile_off "$PKG"
 hello=$(mktemp)
 python3 -I - "$hello" <<'PY'
 import struct, sys
@@ -479,8 +481,6 @@ adb push "$hello-dns.bin" "$DNS_ON_DEVICE" >/dev/null 2>&1
 adb push "$hello-doh.bin" "$DOH_ON_DEVICE" >/dev/null 2>&1
 rm -f "$hello" "$hello-1.bin" "$hello-2.bin" "$hello-dns.bin" "$hello-doh.bin"
 if is_emulator; then allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"; fi
-# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
-profile_off "$PKG"
 # Android 17: the server is on the local network, which the network part reaches for every app (ADR 0034).
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"

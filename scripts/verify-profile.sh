@@ -64,10 +64,14 @@ dump() { adb shell dumpsys activity service "$PKG/$SERVICE" "$@" | tr -d '\r'; }
 state() { dump profile-state; }
 state_of() { sed -n "s/^ *$1 //p" <<<"$(state)"; }
 fixture_log() { adb logcat -d -s DatapavanPanicFixture | tr -d '\r' | sed -n 's/.*DatapavanPanicFixture: //p'; }
+# Whether the tunnel is up: Android names its owner from Android 11 on; Android 10 does not, and the service's own dump
+# says whether it runs.
 vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
+    [ -n "$uid" ] || return 1
+    grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')" && return 0
+    [ "$SDK" -lt 30 ] && grep -q "^ *running true$" <<<"$(dump 2>/dev/null)"
 }
 
 # The app's files, as `ls -R` names them from its data folder, the folders the sweep goes through only; lib, code_cache
@@ -129,13 +133,16 @@ phone_unlock() {
 }
 # Whether Android lists a task of the package $1 in Recents that is not excluded.
 in_recents() {
-    local dump
-    dump=$(adb shell dumpsys activity recents </dev/null | tr -d '\r')
-    awk -v pkg="$1" '/\* Recent #|^  \* Recent/ { inside = 0 } index($0, "A=") && index($0, pkg) { inside = 1 }
-        inside && /isExcluded=false|mExcludeFromRecents=false|excludeFromRecents=false/ { found = 1 } END { exit found ? 0 : 1 }' <<<"$dump" &&
-        return 0
-    # Older dumps print each task's intent: a task of the package without the exclusion flag shown counts.
-    grep -A12 "Recent #" <<<"$dump" | grep -q "cmp=$1/" && ! grep -A12 "cmp=$1/" <<<"$dump" | grep -q "flg=0x[0-9a-f]*8[0-9a-f]\{5\}"
+    local line flags
+    # Each task's base intent, "intent={flg=0x... cmp=PACKAGE/...}" on Android 10 to 17: a task of the package counts
+    # unless its flags hold FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS (0x00800000), which setExcludeFromRecents sets.
+    while IFS= read -r line; do
+        case $line in *"intent={"*"cmp=$1/"*) ;; *) continue ;; esac
+        flags=$(sed -n 's/.*intent={flg=\(0x[0-9a-f]*\).*/\1/p' <<<"$line")
+        [ -z "$flags" ] && return 0
+        [ $((flags & 0x00800000)) -eq 0 ] && return 0
+    done < <(adb shell dumpsys activity recents </dev/null | tr -d '\r')
+    return 1
 }
 # Whether the input method's dump holds the code's field (a number password, inputType 0x12) with
 # IME_FLAG_NO_PERSONALIZED_LEARNING (0x1000000) among its options.
@@ -151,14 +158,17 @@ fixture() {
     adb logcat -c
     adb shell am start -n "$app/$FIXTURE.Send" --es action "$action" --es target "$4" --es how "$how" --es relay "$B" >/dev/null
 }
+# The answer the fixture $2 got to its action $1, as it logged it: ok or canceled.
 answer_of() {
     local line=""
     for _ in $(seq 1 20); do
-        line=$(fixture_log | grep -E "^answer $1 " | tail -1 || true)
+        # Only an answer after this action was sent: a slow emulator can log an earlier one's late.
+        line=$(fixture_log | awk -v want="^answer $1 [a-z]+ $2\$" '/^sent / { line = ""; after = 1; next } after && $0 ~ want { line = $0 } END { print line }')
         [ -n "$line" ] && break
         sleep 0.5
     done
-    printf '%s\n' "${line#"answer $1 "}"
+    line=${line#"answer $1 "}
+    printf '%s\n' "${line% *}"
 }
 
 "$ROOT/scripts/panic-fixture/build.sh" >/dev/null
@@ -243,7 +253,7 @@ within 10 locked_screen || fail "the network screen opened without the code"
 # The keyboard is asked not to learn from the code's field.
 tap_id lock-code || fail "no code field"
 sleep 1
-no_learning "$(adb shell dumpsys input_method | tr -d '\r')" ||
+no_learning "$(adb shell dumpsys input_method | tr -d '\r\000')" ||
     fail "the field under the profile does not ask the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING)"
 adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
 ok "the keyboard is asked not to learn from the field"
@@ -276,10 +286,13 @@ fixture "$A" connect result "$PKG"
 within 10 locked_screen || fail "the connection's screen is not behind the lock"
 unlock
 within 10 tap_id panic-connect-yes || fail "no connection's screen for $A"
-[ "$(answer_of connect)" = ok ] || fail "the connection did not answer yes: $(answer_of connect)"
+[ "$(answer_of connect "$A")" = ok ] || fail "the connection did not answer yes: $(answer_of connect "$A")"
 [ "$(state_of profile-panic)" = "$A" ] || fail "the pin is not $A: $(state_of profile-panic)"
+# Datapavan's own CONNECT to the trigger app, as the library's setTriggerPackageName sends it, reached .a.
+within 10 sh -c "adb logcat -d -s DatapavanPanicFixture | tr -d '\r' | grep -q 'connected $PKG'" || fail "Datapavan did not send $A its own CONNECT"
+sleep 2
 fixture "$B" connect result "$PKG"
-[ "$(answer_of connect)" = canceled ] || fail "a second app's CONNECT was not refused while $A is connected"
+[ "$(answer_of connect "$B")" = canceled ] || fail "a second app's CONNECT was not refused while $A is connected"
 [ "$(state_of profile-panic)" = "$A" ] || fail "a second app's CONNECT replaced the pin"
 ok "$A connected by its CONNECT and the user's tap behind the lock; $B's CONNECT refused"
 only_locks() {
@@ -308,8 +321,9 @@ only_locks "the impostor's trigger (the pinned package, another key)" fixture "$
 adb uninstall "$A" >/dev/null
 adb install "$ROOT/build/panic-fixture/panic-fixture-a.apk" >/dev/null
 fixture "$A" trigger result "$PKG"
-[ "$(answer_of trigger)" = ok ] || fail "the connected app's trigger got no answer: $(answer_of trigger)"
-adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q "TRIGGER caller=$A pinned=true forwarded=false answer=WIPE" || fail "the connected app's trigger was not answered by the wipe"
+[ "$(answer_of trigger "$A")" = ok ] || fail "the connected app's trigger got no answer: $(answer_of trigger "$A")"
+within 20 sh -c "adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q 'TRIGGER caller=$A pinned=true forwarded=false answer=WIPE'" ||
+    fail "the connected app's trigger was not answered by the wipe"
 sleep 2
 within 30 sh -c "! adb shell run-as $PKG ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "the wipe's markers stayed"
 sleep 3
@@ -368,7 +382,9 @@ adb install -r "$BASIC_APK" >/dev/null
 adb shell pm clear "$BASIC" >/dev/null
 seed_audit "$BASIC"
 adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" --es screen_for_tests settings >/dev/null
-within 60 tap_text "Keep nothing on this phone" || fail "Basic's settings show no switch"
+# The section's title says the same words as the switch: the switch is tapped by its tag, once it is on the screen.
+within 60 scroll_to "With this on, Datapavan keeps no record of what you or other apps did." || fail "Basic's settings show no switch"
+within 10 tap_id profile-switch || fail "Basic's switch is not on the screen"
 within 10 tap_text "Turn on and delete" || fail "Basic's switch asked for no confirmation"
 sleep 3
 for gone in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv; do has_file "$BASIC" "$gone" && fail "Basic's switch left $gone"; done
@@ -377,11 +393,12 @@ sleep 2
 in_recents "$BASIC" && fail "under the profile, Basic's card stays in Recents once left"
 fixture "$A" connect result "$BASIC"
 within 10 tap_id panic-connect-yes || fail "no connection's screen in Basic"
-[ "$(answer_of connect)" = ok ] || fail "Basic's connection did not answer yes"
+[ "$(answer_of connect "$A")" = ok ] || fail "Basic's connection did not answer yes"
 seed_audit "$BASIC"
 fixture "$A" trigger result "$BASIC"
-[ "$(answer_of trigger)" = ok ] || fail "Basic's connected trigger got no answer: $(answer_of trigger)"
-adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q "TRIGGER caller=$A pinned=true forwarded=false answer=WIPE" || fail "Basic's connected trigger was not answered by the wipe"
+[ "$(answer_of trigger "$A")" = ok ] || fail "Basic's connected trigger got no answer: $(answer_of trigger "$A")"
+within 20 sh -c "adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q 'TRIGGER caller=$A pinned=true forwarded=false answer=WIPE'" ||
+    fail "Basic's connected trigger was not answered by the wipe"
 sleep 2
 within 30 sh -c "! adb shell run-as $BASIC ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "Basic's wipe's markers stayed"
 sleep 3

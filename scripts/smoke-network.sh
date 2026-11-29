@@ -88,6 +88,8 @@ tunnel_uids() {
 echo "== The network part's smoke test on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
 adb install -r "$APK" >/dev/null
+# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off), before any screen opens.
+profile_off "$PKG"
 # Exactly the network part's package: the listing also matches names that start with it, such as the spike's.
 uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
 [ -n "$uid" ] || fail "the network part is not installed"
@@ -137,8 +139,6 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then ope
 wait_for "$(string values status_off)" 15 || fail "the network part does not say it is off"
 [ -z "$(vpn_line)" ] || fail "Android lists the network part's VPN before it was turned on"
 if is_emulator; then allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"; fi
-# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
-profile_off "$PKG"
 tap_now "$(string values turn_on)" || fail "no button to turn the network part on"
 if ! wait_for "$(string values status_on)" 5; then
     echo "Waiting three minutes for the VPN request to be allowed on the phone's screen"
