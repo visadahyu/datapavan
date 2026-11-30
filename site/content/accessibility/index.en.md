@@ -82,6 +82,15 @@ alike, walked for its first 80 steps. The screens:
   their five pages, the strict review, the journal, an app's page, the guided check and the plan;
 - the network screen, and "Now", running and paused.
 
+W9 part 2's walk (2026-11-30; `WALK_ONLY=setup scripts/talkback-walk.sh`), with TalkBack at its default settings on the
+Android 15 emulator, Datapavan Advanced in English and Persian on a phone set to English: onboarding's five steps (as
+"Set up again" opens them), the setup checklist, and the two Quick Settings tiles in SystemUI's panel, 14 screens with
+no problem. It found two things, fixed before the record: the tile said "Off, Off" (SystemUI says a toggleable tile's
+own state before its state description, which repeated the subtitle; the description now holds only what the subtitle
+adds), and the translated words these screens borrow were said without their language (they now go through the
+network part's own text). Onboarding's own strings are in English until part 3's translations, so in Persian they are
+read in English and laid out right to left, their full stops at the line's left end until then.
+
 Not walked yet:
 
 - an app's history, which needs the VPN on with traffic;
