@@ -154,6 +154,15 @@ observer_down() {
     within 20 observer_gone || fail "the lab's VPN did not go"
 }
 tile_said() { grep -q "$1" <<<"$(tile_log)"; }
+# A click on "Datapavan" that its service saw: after a boot SystemUI binds the tile only as the panel shows it, and a
+# click sent before that is dropped (seen on the Android 17 emulator), so it is sent again only while none was seen.
+click_network_seen() {
+    for _ in 1 2 3; do
+        click "$TILE"
+        tile_said '^tile network click' && return 0
+    done
+    return 1
+}
 reads_lockdown() { grep -q '^ *always-on true lockdown true' <<<"$(dump)"; }
 # The network part's state preferences (TunnelState), which the service's dump cannot show once it stopped.
 state_file() { adb shell run-as "$PKG" cat shared_prefs/network_state.xml </dev/null 2>/dev/null | tr -d '\r'; }
@@ -632,7 +641,7 @@ sleep 3
 reboot_and_unlock
 within 60 running || fail "Android did not start the always-on tunnel at the unlock"
 grep -q '^ *always-on true lockdown true' <<<"$(dump)" || fail "the tunnel did not read always-on and lockdown: $(dump | grep always-on)"
-click "$TILE"
+click_network_seen || fail "the tile's service saw no click after the reboot: $(tile_log | tail -2)"
 grep -q '^tile network click LOCKDOWN' <<<"$(tile_log)" || fail "the tile's Off under lockdown was a plain stop: $(tile_log | tail -2)"
 within 20 has_id lockdown-stop-confirm || fail "the tile's Off under lockdown did not open the stop's confirmation"
 running || fail "the tile's Off under lockdown stopped the tunnel"
