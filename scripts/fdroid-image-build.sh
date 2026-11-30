@@ -32,7 +32,7 @@
 # which waits for the maintainer's word every time it is first done on a computer; the script asks nothing and
 # fetches only in a run of the build itself. The image holds F-Droid's build server, not fdroidserver itself (found
 # on 2026-11-30: no `fdroid` in it): fdroidserver is F-Droid's own tool, fetched at FDROIDSERVER_COMMIT, a pinned
-# release, as docs/CHANNELS.md's "How to repeat it" clones it; its first fetch on a computer waits for the
+# commit, as docs/CHANNELS.md's "How to repeat it" clones it; its first fetch on a computer waits for the
 # maintainer's word as the NDK's does.
 #
 # Each edition builds in a container of its own, as F-Droid builds each app in a fresh build server: in a build with
@@ -52,18 +52,21 @@
 # directory builds Advanced (ADR 0045: F-Droid gets a recipe per edition). The files come out as
 # datapavan-<edition>-<version>-unsigned.apk, with SHA256SUMS in sha256sum's format for scripts/compare-hashes.py.
 #
-# NOT YET RUN. On 2026-11-30 the image (pulled again that day, created 2026-10-21) and the pinned NDK's zip were on the
-# development computer, but fdroidserver was not, and its fetch waits for the maintainer's word. The Advanced
-# recipe's details (gradleprops, the project cache directory, output) are written from fdroidserver's documentation,
-# not from a run: the first run is where they are checked.
+# RUN on 2026-11-30 at 130bd39 (image created 2026-10-21, the pinned NDK's zip with --ndk-zip, fdroidserver at the pin):
+# Basic 89630df8c89b2acdf5dd7b0ef3f318b9ab5229f0eeffa0c2f18743a37c2448b5 and Advanced
+# 3878f09cda55405e9d2f05517ae4c07759432950ead7563ea870bac5abad22ad, the same as scripts/reproducible.sh's two builds
+# and scripts/release-build.sh's in a clean clone with the submodule (scripts/compare-hashes.py: MATCH). The Advanced
+# recipe's gradleprops, project cache directory and output worked as written; the scanner passed the table
+# (scanignore) and removed the fuzzing seeds and the test DEX file (scandelete).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE=registry.gitlab.com/fdroid/fdroidserver:buildserver
 NDK_URL=https://dl.google.com/android/repository/android-ndk-r30-linux.zip
-# fdroidserver 2.4.6, its latest release on 2026-11-30 (the tag's commit).
+# fdroidserver's master on 2026-11-30, as F-Droid's build servers run it: the last release (2.4.6) has no
+# `fdroid fetch_srclibs`, which the build server's procedure (docs/CHANNELS.md, "How to repeat it") runs first.
 FDROIDSERVER_URL=https://gitlab.com/fdroid/fdroidserver.git
-FDROIDSERVER_COMMIT=1e060942a911076d284061fa9974762b2aec5fd2
+FDROIDSERVER_COMMIT=fa7b54e637963337877cd31645d364a467f490f7
 NDK_SHA256=753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2
 
 if [ "${1:-}" = --ndk-hashes ]; then

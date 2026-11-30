@@ -77,6 +77,11 @@ requests from GitLab to Codeberg.
   development computer, SHA-256 `88470c1e47359056a180143a76df6bfd7b751cd5561f321ba2a942a125f0a163`.
   The NDK, the same revision, was mounted from the development computer, and everything else was
   fetched fresh. `fdroid lint` raised nothing that applies outside the test setup.
+- **Checked on 2026-11-30:** `130bd39`, both editions, with `scripts/fdroid-image-build.sh` in the same
+  image (created 2026-10-21), fdroidserver at a pinned commit and the pinned NDK r30 zip, each edition in a
+  container of its own, nothing of the development computer's toolchains mounted. Basic `89630df8…` and
+  Advanced `3878f09c…`, with its organisation table, were identical to `scripts/reproducible.sh`'s builds and to
+  `scripts/release-build.sh`'s in a clean clone with the submodule (`scripts/compare-hashes.py`).
 - **How to repeat it:** clone `fdroidserver`, put the recipe (with `Repo:` pointing at a checkout and
   a real `commit:`) and fdroiddata's `srclibs/rustup.yml` in a directory with `config.yml`, and run in
   the image: `fdroid fetch_srclibs <appid>:<code>`, then `fdroid build --on-server --no-tarball
