@@ -40,7 +40,7 @@
 // The share's bytes are the library's: the bundle's length plus one byte, its last byte the share's x coordinate.
 
 import { createHash } from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -223,7 +223,8 @@ async function main(argv) {
     }
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Run as a command, not imported by the test: the entry's real path is this file's (a stick's folder may be a link).
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
     main(process.argv.slice(2)).catch((error) => {
         console.error(`KEY SHARES FAILED: ${error.message}`);
         process.exit(1);

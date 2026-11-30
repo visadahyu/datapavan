@@ -25,8 +25,11 @@
 #   5. the self-check on N+1: with A and B in the data, genuine; with A alone, genuine, "only an older key"; with A
 #      marked, N not confirmed and C's copy modified;
 #   6. the default targeting: what Android reports as the signer, recorded.
+# If Android refuses step 2 because the app redefines its own permission, which decision 3's flags take from A (seen on
+# every emulator on 2026-11-30: INSTALL_FAILED_DUPLICATE_PERMISSION), the run says FINDING, takes a lineage that keeps
+# A's permission capability for the steps after it, and ends GATE NOT MET (exit 3) rather than PASS.
 # With --signed-check AVD, the signed release of N of each edition also goes through scripts/verify-signed-release.sh
-# on that emulator (CI's image, dp-api35-ci, whose file picker the data pack's import needs).
+# on that emulator (CI's image, dp-api35-ci, whose file picker the data pack's import needs); --avds "" runs only that.
 #
 #   scripts/release-rehearsal.sh --rotate [--avds AVD,AVD...] [--editions basic,advanced] [--work DIRECTORY]
 #                                         [--prepare-only] [--signed-check AVD]
@@ -46,7 +49,7 @@ SIGNED_CHECK=""
 while [ $# -gt 0 ]; do
     case $1 in
         --rotate) ;;
-        --avds) AVDS=${2:?}; shift ;;
+        --avds) AVDS=${2?}; shift ;;
         --editions) EDITIONS=${2:?}; shift ;;
         --work) WORK=${2:?}; shift ;;
         --prepare-only) PREPARE_ONLY=1 ;;
@@ -360,7 +363,7 @@ boot() {
     done
     export ANDROID_SERIAL=emulator-$port
     "$EMULATOR" -avd "$avd" -read-only -port "$port" -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim \
-        -camera-back none -no-snapshot -no-metrics >"$WORK/emulator-$avd.log" 2>&1 &
+        -camera-back none -no-snapshot -no-metrics -skin 1080x2400 >"$WORK/emulator-$avd.log" 2>&1 &
     STARTED_PID=$!
     timeout 300 adb wait-for-device || fail "$avd did not come up"
     for _ in $(seq 1 150); do
@@ -368,6 +371,10 @@ boot() {
         sleep 2
     done
     [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || fail "$avd did not boot"
+    # As scripts/emulator-shards.sh leaves its emulators, and CI's: a phone's size, so that the checks' screens fit
+    # (dp-api35-ci's own display is 320 x 640).
+    adb shell wm size 1080x2400
+    adb shell wm density 420
     adb shell settings put global window_animation_scale 0 >/dev/null
     adb shell settings put global transition_animation_scale 0 >/dev/null
     adb shell settings put global animator_duration_scale 0 >/dev/null
@@ -544,7 +551,8 @@ fi
 [ -z "$PREPARE_ONLY" ] || { say "== prepared in $WORK"; exit 0; }
 for avd in ${AVDS//,/ }; do run_avd "$avd"; done
 [ -z "$SIGNED_CHECK" ] || signed_check "$SIGNED_CHECK"
-if [ -n "$GATE_NOT_MET" ]; then
+# A finding of this run, or of an earlier run in the same work folder.
+if [ -n "$GATE_NOT_MET" ] || [ -f "$WORK/gate-not-met" ]; then
     say "GATE NOT MET: the rotation rehearsal, $(date -u +%Y-%m-%d), emulators: ${AVDS//,/, }: ADR 0049's flags were refused (the FINDING lines); the other steps ran with A's permission capability kept; nothing from this run may be published"
     exit 3
 fi
