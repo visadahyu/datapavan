@@ -10,7 +10,10 @@
 
     For translators: the switch is named for what it does, never for who the user is (ADR 0047, decision 2). No string
     names a country or a region, a search, a border, the police or a reason for choosing it: the profile's words say
-    what the app keeps, never why. Ripple is an app's name and stays in Latin letters.
+    what the app keeps, never why. Ripple is an app's name and stays in Latin letters. The one exception is the question
+    itself (profile_question_*, W9, part 2, which Basic's part 3 shows too), in ADR 0047 decision 1's words: it names
+    situations a person may be in, never a country, a region or a reason, and the answers' strings (profile_answer_*)
+    are the decision's three. The limits (profile_limit_*) are decision 8's, told before the answer.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- The switch's label, in each edition's Settings. -->
@@ -40,6 +43,26 @@
     <!-- The screen after the answer "I'm not sure" (part 2's onboarding, part 3's question in Basic). -->
     <string name="profile_unsure_title">Keep nothing on this phone is on</string>
     <string name="profile_unsure_body">When you are not sure, Datapavan keeps nothing, the safer choice. You can turn it off below.</string>
+
+    <!-- ADR 0047 decision 1's question (W9, part 2: Advanced's onboarding; part 3: Basic's first run), with decision 8's
+         limits before the answers. "Keep nothing on this phone" is the switch's label (profile_switch), word for word. -->
+    <string name="profile_question_title">Could someone else look through this phone?</string>
+    <string name="profile_question_examples">For example at a border or a checkpoint, or someone in your family, your partner or your employer.</string>
+    <string name="profile_question_what">Your answer sets one switch, Keep nothing on this phone. Yes and I\'m not sure turn it on. No leaves it off.</string>
+    <string name="profile_question_answers">Your answer</string>
+    <string name="profile_answer_yes">Yes, it could happen</string>
+    <string name="profile_answer_no">No</string>
+    <string name="profile_answer_unsure">I\'m not sure</string>
+    <string name="profile_question_later">You can change this at any time in Settings.</string>
+    <string name="profile_question_continue">Continue</string>
+    <string name="profile_limit_title">What it cannot hide</string>
+    <string name="profile_limit_found">An installed app cannot hide. Settings lists Datapavan, and Android keeps its own records of screen time, battery and data use.</string>
+    <string name="profile_limit_aim">The aim is that nothing useful is found, not that nothing is found.</string>
+    <!-- Datapavan Advanced only: the key icon is Android's own icon for a VPN that is on. Now is the name of a screen. -->
+    <string name="profile_limit_tool">While Datapavan Advanced runs, Android shows its key icon and names it on its VPN page. Where your tool connects shows in Now until the screen turns off, behind Datapavan Advanced\'s own code.</string>
+    <string name="profile_limit_uninstall">To leave no trace of Datapavan at all, remove it first and install it again later from a source you trust. A file of the app left in your downloads would be found too.</string>
+    <string name="profile_limit_private_space_basic">Android\'s private space, where your phone has one, hides the apps in it while it is locked. It suits Datapavan Basic.</string>
+    <string name="profile_limit_private_space_advanced">Android\'s private space does not suit Datapavan Advanced: its apps stop while it is locked, and a VPN covers only the apps of its own space.</string>
 
     <!-- "Delete everything now": in each edition's menu with the switch on, and on Datapavan Advanced's lock screen. -->
     <string name="wipe_now">Delete everything now</string>

@@ -81,6 +81,13 @@ object Stores {
     val PANIC = Store("panic", Place.NO_BACKUP, Owner.BOTH, Fate.LOCK_AND_PIN)
     val PANIC_LOCK = Store("panic.lock", Place.NO_BACKUP, Owner.BOTH, Fate.LOCK_AND_PIN)
 
+    // Advanced's onboarding (W9, part 2): the steps passed and the summary's answer, written by the network part and read
+    // by the audit's launcher. Nothing about what apps did; kept by the profile, deleted by the full wipe, which ADR 0047
+    // decision 7 lets keep only the switch, the appearance, the language, the data packs, the code and the pin
+    // (setup/Setup.kt). After a wipe onboarding runs again, behind the code the wipe keeps.
+    val SETUP = Store("setup", Place.NO_BACKUP, Owner.BOTH, Fate.WIPED, advancedOnly = true)
+    val SETUP_LOCK = Store("setup.lock", Place.NO_BACKUP, Owner.BOTH, Fate.WIPED, advancedOnly = true)
+
     // The wipe's markers (Wipe.kt).
     val WIPE_AUDIT = Store("wipe-app", Place.NO_BACKUP, Owner.AUDIT, Fate.MARKER)
     val WIPE_NETWORK = Store("wipe-network", Place.NO_BACKUP, Owner.NETWORK, Fate.MARKER, advancedOnly = true)
@@ -101,6 +108,12 @@ object Stores {
     val NETWORK_PROXY = Store("network_proxy", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val DNS = Store("network-dns", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val NOW_SCREEN = Store("now_screen", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
+
+    /**
+     * What the running tunnel last read of Android's always-on VPN and lockdown, and the boot it ran in (W9, part 2), for
+     * the tile's "Off until you turn it on" and the checklist once the tunnel is off: no app, no destination.
+     */
+    val NETWORK_STATE = Store("network_state", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val QR_CAPTURE = Store("qr-capture", Place.CACHE, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val LOCK = Store("lock", Place.NO_BACKUP, Owner.NETWORK, Fate.LOCK_AND_PIN, advancedOnly = true)
     val LOCK_KEY = Store("network-lock", Place.KEY, Owner.NETWORK, Fate.LOCK_AND_PIN, advancedOnly = true)
@@ -123,10 +136,10 @@ object Stores {
     val TUNNELS_PROBE_KEY = Store("network-tunnels-probe", Place.KEY, Owner.NETWORK, Fate.LAB, advancedOnly = true)
 
     val all: List<Store> = listOf(
-        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK,
+        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, SETUP, SETUP_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
         LOG_DB, LOG_PREFS, LOG_KEY, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
-        BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, QR_CAPTURE, LOCK, LOCK_KEY,
+        BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, NETWORK_STATE, QR_CAPTURE, LOCK, LOCK_KEY,
         ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB, LOG_MODEL_KEY,
         TUNNELS_PROBE_KEY,
     )
