@@ -1229,8 +1229,11 @@ says when its code-dependent grades wait. A PanicKit `CONNECT` asks for Advanced
 make before onboarding has run to its end, as Android's always-on VPN after a wipe, holds every app but Advanced's own,
 none sent directly, until onboarding's start step is passed, which the network screen and onboarding say in their first
 line behind the code (N5, the maintainer's decision of 2026-11-30; ADR 0047, decision 7). Checked by Rust and JVM
-tests, and N5 on the emulator by `scripts/verify-held-start.sh` in the `profile` shard. The Keystore wrap of the network part's small settings is decided and not built yet; the strings are in English
-until part 4's translations.
+tests, and on the emulators in the `profile`, `proxies`, `blocking`, `network` and `onboarding` shards: N5 by
+`scripts/verify-held-start.sh`; decision 8's words as Android shows them, Basic in an Android 15 private space seeing
+only the space's apps (`scripts/verify-private-space.sh`) and Android's VPN settings naming Advanced while it is off;
+and a value copied from a field cleared by a wipe (part 1's review C3). The Keystore wrap of the network part's small
+settings is decided and not built yet; the strings are in English until part 4's translations.
 
 | # | Milestone | Done when |
 |---|---|---|
