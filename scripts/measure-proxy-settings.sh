@@ -431,7 +431,7 @@ now_lines() {
     sleep 3
     if dump_screen && adb shell cat "$DUMP" >"$dump_file" 2>/dev/null; then
         texts=$(python3 -I "$ROOT/scripts/now-screen.py" "$dump_file" - | sed -n 's/^texts //p')
-        swipe_up
+        drag_up
         if dump_screen && adb shell cat "$DUMP" >"$dump_file.more" 2>/dev/null; then
             texts="$texts | $(python3 -I "$ROOT/scripts/now-screen.py" "$dump_file.more" - | sed -n 's/^texts //p')"
         fi

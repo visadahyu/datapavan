@@ -340,6 +340,39 @@ swipe_up() {
     sleep 1
 }
 
+# Scrolls the list down by about half a screen with no fling, for a reader that joins a dump with the one before it
+# (now-screen.py's joined), which needs the two to share lines. swipe_up's 300 ms swipe flings: on CI run 46431536100
+# one moved "Now" by more than a screen, to its end, and the tool's place, between the two dumps verify-chain.sh
+# joined, was in neither (docs/ci-flakes.md). Here the finger goes down, moves up half the screen in four steps and
+# is lifted only after it has stood still, so the list moves by the finger's way alone and stops. Android 10's input
+# has no motionevent: there a swipe of three seconds, whose fling is short beside the half screen the dumps share.
+drag_up() {
+    local size width height x from to step
+    size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
+    width=${size% *}
+    height=${size#* }
+    x=$((width / 2))
+    from=$((height * 3 / 4))
+    to=$((height / 4))
+    step=$(((from - to) / 4))
+    # Read whole, then searched: under pipefail, a grep -q that stops reading early would fail the pipe.
+    if [ -z "${DRAG_MOTION:-}" ]; then
+        local usage
+        usage=$(adb shell input </dev/null 2>&1 || true)
+        DRAG_MOTION=no
+        if grep -q 'motionevent' <<<"$usage"; then DRAG_MOTION=yes; fi
+    fi
+    if [ "$DRAG_MOTION" = yes ]; then
+        adb shell "input motionevent DOWN $x $from; input motionevent MOVE $x $((from - step));" \
+            "input motionevent MOVE $x $((from - 2 * step)); input motionevent MOVE $x $((from - 3 * step));" \
+            "input motionevent MOVE $x $to; sleep 0.3; input motionevent MOVE $x $to; sleep 0.3;" \
+            "input motionevent UP $x $to" </dev/null >/dev/null 2>&1
+    else
+        adb shell input swipe "$x" "$from" "$x" "$to" 3000 </dev/null
+    fi
+    sleep 1
+}
+
 # Lists only compose what is on screen, so scroll down until the text shows, up to 30 half screens. A count, not
 # "until the screen stops changing": a text taller than the screen (a licence) dumps the same visible bounds after
 # a swipe, so an unchanged dump does not mean the list's end (CI run 44910873200). Thirty since W8 part 3b, whose
@@ -693,12 +726,14 @@ network_now() {
         grep -qx row <<<"$read" && grep -q '^bytes ' <<<"$read" && ! grep -qx open <<<"$read" && break
         # The row may run below the screen's edge: its bytes, or a line under them (seconds not told yet, "through your
         # tool", a tool's own lines), out of this dump, as on CI for unit D (run 45824380227). The screen scrolled half
-        # a page is read with the top, and the list goes back to its top.
-        swipe_up
+        # a page is read with the top, and the list goes back to its top. Dragged, not flung, so that the two dumps
+        # share lines; a reading whose dumps share none (now-screen.py's `gap`) is not taken.
+        drag_up
         dump_screen || { scroll_to_top; continue; }
         adb shell cat "$DUMP" >"$3.more" 2>/dev/null || { scroll_to_top; continue; }
         read=$(python3 -I "$(dirname "${BASH_SOURCE[0]}")/now-screen.py" "$3" "$3.more" "$2") || { scroll_to_top; continue; }
         scroll_to_top
+        grep -q '^gap ' <<<"$read" && continue
         grep -qx row <<<"$read" && grep -q '^bytes ' <<<"$read" && break
     done
     printf '%s\n' "$read"

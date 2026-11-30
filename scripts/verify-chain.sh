@@ -534,11 +534,17 @@ now_row() {
             continue
         fi
         grep -qx open <<<"$read" || break
-        swipe_up
+        # Dragged, not flung, so that each dump shares lines with the one before (CI run 46431536100); one that shares
+        # none ends the reading, and the caller's check fails with now-screen.py's `gap` in what it prints.
+        drag_up
         dump_screen || continue
         adb shell cat "$DUMP" >"$at.$i" 2>/dev/null || continue
         dumps+=("$at.$i")
         read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || continue
+        if grep -q '^gap ' <<<"$read"; then
+            echo "  note: $app's row in \"Now\": a dump shares no line with the one before it" >&2
+            break
+        fi
     done
     printf '%s\n' "$read"
 }

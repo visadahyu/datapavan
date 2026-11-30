@@ -15,8 +15,9 @@ TEXT` for each reason bytes have no state; `through-tool`, `tool` (the chain's t
 `tool-left-out` (some of a tool's connections no longer shown) and `tool-live-only` (a tool's place shown there only,
 for its window; the proxy record's unit D) where the row says so; `place NAME` for
 each destination shown; `more-places TEXT` where the row shows only its first places and offers the rest behind a
-button, TEXT the button's words; `state STATE` for each entry of a history; `off APPS BYTES` for the line on the
-window while the screen was off; and `texts` with every text of the screen, joined by ` | `. Sizes are read
+button, TEXT the button's words; `gap N...` first when a dump repeats no line of the ones before it (N its number,
+from 1; the list may have moved past lines that no dump showed); `state STATE` for each entry of a history; `off APPS
+BYTES` for the line on the window while the screen was off; and `texts` with every text of the screen, joined by ` | `. Sizes are read
 as Android writes them in English (SI units: 1 kB = 1,000 bytes); the isolates around them are dropped.
 """
 import os
@@ -135,6 +136,11 @@ def self_test():
     once = read([dump(upper), dump(lower)], "org.example.w")
     assert [line for line in once if line.startswith("bytes ")] == ["bytes in-use 22 142"], once
     assert "through-tool" in once and "open" not in once, once
+    assert not any(line.startswith("gap ") for line in once), once
+    # Two dumps that share no line, as after a swipe that flung the list past the lines between them: the gap is said,
+    # with the number of the dump after it (CI run 46431536100).
+    flung = read([dump(upper[:4]), dump(chained[5:] + ["What this view cannot see"])], "org.example.w")
+    assert "gap 1" in flung, flung
     # A row that runs to the end of the texts read is open, as it may go on below the screen; one the next row or the
     # section after the rows ends is not.
     assert "open" in read([dump(chained)], "org.example.w"), read([dump(chained)], "org.example.w")
@@ -143,21 +149,30 @@ def self_test():
     return 0
 
 
-def joined(dumps):
+def joined(dumps, gaps=None):
     """The texts of dumps of one list scrolled down between them, in order: of each dump after the first, what it
     repeats of the one before (the longest run that ends the one and begins the other) is read once, so that no line of
-    a row that both show counts twice (unit D's activity check: a row's bytes read twice summed as two numbers)."""
+    a row that both show counts twice (unit D's activity check: a row's bytes read twice summed as two numbers).
+
+    A dump that repeats nothing of the texts before it may follow lines that neither showed: the list moved by more
+    than a screen between them (CI run 46431536100: a flung swipe moved "Now" to its end, and the tool's place was in
+    neither dump). Its number, from 1, goes into `gaps`, so that a reader does not take a row as whole."""
     every = []
-    for found in dumps:
+    for number, found in enumerate(dumps):
         overlap = next((k for k in range(min(len(every), len(found)), 0, -1) if every[-k:] == found[:k]), 0)
+        if gaps is not None and number and every and found and not overlap:
+            gaps.append(number)
         every += found[overlap:]
     return every
 
 
 def main(paths, package):
-    every = joined([texts(path) for path in paths])
+    gaps = []
+    every = joined([texts(path) for path in paths], gaps)
     text = "\n".join(every)
     out = []
+    if gaps:
+        out.append("gap " + " ".join(str(number) for number in gaps))
     off = re.search(r"While the screen was off \(([^)]*)\), (\d+) apps? you were not using sent " + SIZE, text)
     if off:
         out.append(f"off {off.group(2)} {size(off.group(3), off.group(4))}")
