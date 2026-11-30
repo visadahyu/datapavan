@@ -2519,7 +2519,7 @@ impl Shared {
 #[cfg(test)]
 mod tests {
     use super::super::activity::tests::{T, UID, taken, telling_at};
-    use super::super::{DnsUse, Ech, Outcome, TCP, TunnelSetting, Via};
+    use super::super::{DnsUse, Ech, Outcome, PROXIES_DECLARED, TCP, TunnelSetting, Via};
     use super::*;
     use crate::log::Record;
     use crate::proxies::tests::SECRET;
@@ -3606,6 +3606,45 @@ mod tests {
         let (again, bytes) = open(&shared, UID, at([149, 154, 167, 52], 443));
         relay(&shared, again, &bytes, &[&header]);
         assert!(live(&shared, later.id).proxy.is_some(), "its window passed");
+    }
+
+    /// W9, part 3 (the coordinator's decision on the brief's question 1): the profile's clear at screen-off forgets
+    /// the counters of the proxies, but not the substitution's memory, so that a messenger that went directly a moment
+    /// before has its next ordinary flow still not named a proxy's, rather than a false "through a proxy" for up to ten
+    /// minutes after each screen-on; past the window, one is named again, and counted from nought.
+    #[test]
+    fn the_profiles_clear_keeps_the_substitutions_memory_and_forgets_the_counts() {
+        let (shared, clock) = engine_at(true);
+        telegram(&shared);
+        let header = obfuscated();
+        let (proxy, bytes) = open(&shared, UID, at([93, 184, 216, 34], 443));
+        relay(&shared, proxy, &bytes, &[&header]);
+        let (direct, bytes) = open(&shared, UID, at([149, 154, 167, 51], 443));
+        relay(&shared, direct, &bytes, &[&header]);
+        shared.finish(direct.id);
+        assert!(
+            shared.counters.snapshot()[PROXIES_DECLARED..]
+                .iter()
+                .any(|&n| n > 0)
+        );
+        shared.clear_activity();
+        assert!(
+            shared.counters.snapshot()[PROXIES_DECLARED..]
+                .iter()
+                .all(|&n| n == 0),
+            "the kinds' counters forgotten"
+        );
+        let (soon, bytes) = open(&shared, UID, at([93, 184, 216, 37], 443));
+        relay(&shared, soon, &bytes, &[&header]);
+        assert!(
+            live(&shared, soon.id).proxy.is_none(),
+            "its direct connection is still known after the clear"
+        );
+        clock.pass(u64::try_from(SUBSTITUTION.as_millis()).unwrap_or(0) + 1_000);
+        let (later, bytes) = open(&shared, UID, at([93, 184, 216, 36], 443));
+        relay(&shared, later, &bytes, &[&header]);
+        assert!(live(&shared, later.id).proxy.is_some());
+        assert_eq!(shared.counters.snapshot()[63], 1, "counted from nought");
     }
 
     #[test]

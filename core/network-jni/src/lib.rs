@@ -9,6 +9,7 @@ use std::fs::File;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use datapavan_engine::datapack;
@@ -399,6 +400,11 @@ fn start_next(
     let Ok(started) = start((handover, set.clone())) else {
         return false;
     };
+    // A clear of the live view asked while no engine ran, as between `hand_over` and here in `nativeStart`, is the new
+    // engine's, which inherited the live view and the counters it was meant for (W9, part 3, the audit's major 3).
+    if CLEAR_PENDING.swap(false, Ordering::Relaxed) {
+        started.clear_activity();
+    }
     *exchanges() = Some(started.exchanges());
     if let Some((validated, domains)) = dns_network().as_ref() {
         started.dns_network(*validated, domains);
@@ -406,6 +412,20 @@ fn start_next(
     *engine() = Some(started);
     drop(set);
     true
+}
+
+/// Whether a clear of the live view waits for the next engine ([`clear_running`]); read and written under [`SET`].
+static CLEAR_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// Clears the live view of the engine that runs (`Engine::clear_activity`, for ADR 0047's profile); with none in
+/// [`ENGINE`], as in the moment of a swap, of the next one to start, which [`start_next`] clears before its first
+/// packet. [`SET`] is held as `nativeProxies` holds it, so that a swap's start waits for this or this for it.
+fn clear_running() {
+    let _set = setting();
+    match engine().as_ref() {
+        Some(running) => running.clear_activity(),
+        None => CLEAR_PENDING.store(true, Ordering::Relaxed),
+    }
 }
 
 /// Hands the engine that runs `fd`, the tunnel set up again with the same addresses on the same VPN
@@ -426,7 +446,11 @@ fn stop_running() {
         running.stop();
     }
     *exchanges() = None;
-    *setting() = None;
+    let mut set = setting();
+    *set = None;
+    // The next run starts with nothing to clear.
+    CLEAR_PENDING.store(false, Ordering::Relaxed);
+    drop(set);
 }
 
 /// Answers the engine's questions through `NetworkVpnService`.
@@ -1656,8 +1680,9 @@ fn int_array<'local>(
     Ok(array)
 }
 
-/// `Engine.nativeClearActivity()`: forgets everything the live view holds, in the running engine
-/// (`datapavan_net::Engine::clear_activity`, for ADR 0047's profile); nothing when none runs.
+/// `Engine.nativeClearActivity()`: forgets everything the live view holds, with the counters of the kinds of app
+/// behaviour, in the running engine (`datapavan_net::Engine::clear_activity`, for ADR 0047's profile); in the moment
+/// of a swap, in the next engine as it starts; else nothing, since none runs ([`clear_running`]).
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeClearActivity()`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeClearActivity<'caller>(
@@ -1665,9 +1690,7 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeClearAc
     _class: JClass<'caller>,
 ) {
     entry(unowned_env, &mut |_env| -> Result<_, Error> {
-        if let Some(running) = engine().as_ref() {
-            running.clear_activity();
-        }
+        clear_running();
         Ok(())
     });
 }
@@ -2254,6 +2277,53 @@ mod tests {
             "the chain set before the first start"
         );
         stop_running();
+    }
+
+    /// W9, part 3 (the audit's major 3): a clear of the live view asked in the moment of a swap, the engine before
+    /// taken out and handed over and the next one not yet in place, waits for the next engine, which `start_next`
+    /// clears before it takes its place (the engine's own test holds that a clear forgets what a hand-over carried);
+    /// one asked while an engine runs clears it at once and leaves nothing waiting; and the tunnel's stop forgets a
+    /// clear that waited, so that no later run's live view is cleared by it.
+    #[test]
+    fn a_clear_during_a_swap_is_the_next_engines() {
+        let _process = process();
+        stop_running();
+        let mut seen = Vec::new();
+        assert!(start_next(None, |given| started(&mut seen, given)));
+        clear_running();
+        assert!(
+            !CLEAR_PENDING.load(Ordering::Relaxed),
+            "the running engine cleared at once"
+        );
+
+        let handover = engine().take().map(Engine::hand_over);
+        clear_running();
+        assert!(
+            CLEAR_PENDING.load(Ordering::Relaxed),
+            "no engine runs: the next one's"
+        );
+        let mut cleared_before_its_place = None;
+        assert!(start_next(handover, |given| {
+            let next = started(&mut seen, given);
+            cleared_before_its_place = Some(CLEAR_PENDING.load(Ordering::Relaxed));
+            next
+        }));
+        assert_eq!(
+            cleared_before_its_place,
+            Some(true),
+            "pending while the next one starts"
+        );
+        assert!(
+            !CLEAR_PENDING.load(Ordering::Relaxed),
+            "taken by the next engine"
+        );
+        assert!(engine().is_some());
+
+        // A clear asked while the tunnel is off, then a stop: nothing waits for the next run.
+        stop_running();
+        clear_running();
+        stop_running();
+        assert!(!CLEAR_PENDING.load(Ordering::Relaxed));
     }
 
     /// The proxy record's unit S2: the network's own proxy set while no engine runs is the next engine's, kept beside a

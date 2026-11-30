@@ -645,6 +645,24 @@ pub struct Config {
 /// How many counters [`Counters::snapshot`] gives.
 pub const COUNTERS: usize = 86;
 
+/// The first of the counters that tell a kind of app behaviour, in [`Counters::snapshot`]'s order: the proxy requests
+/// the apps' bytes declared (W8, part 2a, ADR 0052), and every counter after it, tracker blocking's
+/// ([`BLOCKED_LOOKUPS`]), the apps' own SOCKS5 relays' (the proxy record's unit U, [`PROXY_ASSOCIATIONS`]) and the
+/// network's own proxy's (unit S2, [`BENEATH_TRIES`]). [`Engine::clear_activity`] sets these back to nought under ADR
+/// 0047's profile (W9, part 3): each says that an app used a proxy, met a tracker or went through the network's own
+/// proxy. The counters before it stay: flows, bytes, packets, errors and the tunnels' health, which name no app, host
+/// or kind of app, though some say that a tunnel or ECH was used at all.
+pub const PROXIES_DECLARED: usize = 61;
+
+/// Tracker blocking's first counter (W8, part 3a, ADR 0053): the lookups it answered empty.
+pub const BLOCKED_LOOKUPS: usize = 67;
+
+/// Unit U's first counter: the `UDP ASSOCIATE`s of apps' own SOCKS5 proxies whose relays are tied.
+pub const PROXY_ASSOCIATIONS: usize = 71;
+
+/// The network's own proxy's first counter (unit S2): the `CONNECT`s the engine sent it.
+pub const BENEATH_TRIES: usize = 73;
+
 /// The counters, in the order of [`Counters::snapshot`].
 #[derive(Debug, Default)]
 pub struct Counters {
@@ -852,6 +870,14 @@ impl Counters {
             counter.store(value, Ordering::Relaxed);
         }
         counters
+    }
+
+    /// Sets back to nought every counter from [`PROXIES_DECLARED`] on, the kinds of app behaviour, for ADR 0047's
+    /// profile at each clear of the live view (W9, part 3); the others go on.
+    fn forget_kinds(&self) {
+        for counter in &self.each()[PROXIES_DECLARED..] {
+            counter.store(0, Ordering::Relaxed);
+        }
     }
 
     /// Each counter, in the order of [`Counters::snapshot`].
@@ -1174,6 +1200,15 @@ async fn on_pool<R: Send + 'static>(job: impl FnOnce() -> R + Send + 'static) ->
 }
 
 impl Shared {
+    /// [`Engine::clear_activity`]'s work: the live view, blocking's tallies, and the counters of the kinds of app
+    /// behaviour.
+    fn clear_activity(&self) {
+        let now = self.clock.wall_ms();
+        lock(&self.activity).counts.clear(now);
+        self.clear_blocked();
+        self.counters.forget_kinds();
+    }
+
     fn keep(&self, flow: Flow) {
         let counter = match flow.outcome {
             // A flow blocking refused is counted where it is refused (`Shared::count_block`).
@@ -1708,10 +1743,14 @@ impl Engine {
     /// retention says. A snapshot looks organisations up outside the engine's locks and keeps them after: a
     /// caller must not clear while one is taken, or the addresses it looked up stay (network-jni's `ENGINE`
     /// lock holds both calls apart; review c1 of W5's third part, engine, nit 5).
+    ///
+    /// With it go blocking's tallies and (W9, part 3) the counters of the kinds of app behaviour, from
+    /// [`PROXIES_DECLARED`] on, so that the next hand-over carries their noughts. The substitution's memory
+    /// (`proxied`'s `State`: a messenger's direct connections, the third parties, the names looked up) stays:
+    /// forgetting it would name a messenger's next ordinary flow a proxy's for up to ten minutes, a false fact on
+    /// screen, and none of it is shown (the coordinator's decision on W9 part 3's question 1).
     pub fn clear_activity(&self) {
-        let now = self.shared.clock.wall_ms();
-        lock(&self.shared.activity).counts.clear(now);
-        self.shared.clear_blocked();
+        self.shared.clear_activity();
     }
 
     /// Takes a reading of the apps' states from the network part's Kotlin side, a message of [`crate::states`]:
@@ -4211,6 +4250,77 @@ mod tests {
         m.extend_from_slice(&[0, 0, 1, 0, 1, 0xc0, 12, 0, 1, 0, 1, 0, 0, 1, 0x2c, 0, 4]);
         m.extend_from_slice(&address);
         m
+    }
+
+    /// W9, part 3: the constants name the counters at their places in [`Counters::each`], the order
+    /// `nativeCounters` gives them in, so that the clear's first and the release dumps' columns agree.
+    #[test]
+    fn the_kinds_counters_are_named_by_their_places() {
+        let counters = Counters::default();
+        for (n, counter) in (1..).zip([
+            &counters.tunnel_rejected,
+            &counters.proxies_declared,
+            &counters.blocked_lookups,
+            &counters.proxy_associations,
+            &counters.beneath.tries,
+            &counters.beneath.remembered,
+        ]) {
+            counter.store(n, Ordering::Relaxed);
+        }
+        let seen = counters.snapshot();
+        assert_eq!(
+            [
+                seen[PROXIES_DECLARED - 1],
+                seen[PROXIES_DECLARED],
+                seen[BLOCKED_LOOKUPS],
+                seen[PROXY_ASSOCIATIONS],
+                seen[BENEATH_TRIES],
+                seen[COUNTERS - 1],
+            ],
+            [1, 2, 3, 4, 5, 6]
+        );
+    }
+
+    /// W9, part 3 (ADR 0047's profile, the brief's decision 2): the clear sets the counters of the kinds of app
+    /// behaviour back to nought, from the proxies' to the network's own proxy's, and leaves flows, bytes, packets,
+    /// errors and the tunnels' health as they were; an engine started on the hand-over goes on from those noughts.
+    #[test]
+    fn a_clear_forgets_the_kinds_counters_and_the_next_engine_goes_on_from_its_noughts()
+    -> io::Result<()> {
+        let config = || Config {
+            limits: Limits::default(),
+            mtu: 1500,
+            keep_flows: 0,
+            addresses: Addresses::COMMON,
+        };
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let engine = Engine::start(OwnedFd::from(end), config(), Arc::new(NoPlatform), None)?;
+        for (n, counter) in (1..).zip(engine.shared.counters.each()) {
+            counter.store(n, Ordering::Relaxed);
+        }
+        engine.clear_activity();
+        let mut expected = [0; COUNTERS];
+        for (n, value) in (1..).zip(&mut expected[..PROXIES_DECLARED]) {
+            *value = n;
+        }
+        assert_eq!(engine.counters(), expected);
+        let handover = engine.hand_over();
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let next = Engine::start_with(
+            OwnedFd::from(end),
+            config(),
+            Arc::new(NoPlatform),
+            None,
+            (Some(handover), None),
+        )?;
+        assert_eq!(
+            next.counters(),
+            expected,
+            "the noughts crossed the hand-over"
+        );
+        Ok(())
     }
 
     #[test]
