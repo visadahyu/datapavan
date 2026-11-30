@@ -34,6 +34,7 @@ object BatteryGuides {
         "battery_step_off" to 1,
         "battery_step_on" to 1,
         "battery_step_add" to 1,
+        "battery_step_add_either" to 2,
         "battery_step_remove" to 2,
         "battery_step_app" to 0,
         "battery_step_on_app" to 0,

@@ -1424,7 +1424,6 @@ class NetworkVpnService : VpnService() {
         // (W9, part 2): for the checklist, the tile's Off under lockdown and "Off until you turn it on".
         TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
         summary.start()
-        org.visadahyu.datapavan.network.tiles.Tiles.refresh(this)
         tracker = org.visadahyu.datapavan.network.activity.StateTracker(this) { Engine.nativeStates(it) }.also { it.start() }
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
         publishProxyContext()
@@ -1705,7 +1704,6 @@ class NetworkVpnService : VpnService() {
         state.value = false
         dnsState.value = null
         summary.stop()
-        org.visadahyu.datapavan.network.tiles.Tiles.refresh(this)
     }
 
     /** Another VPN took Android's one VPN slot, or the user turned the network part off in Settings. */

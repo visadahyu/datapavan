@@ -46,7 +46,13 @@ class PauseTile : TileService() {
         show()
     }
 
+    /** Onboarding opens at once, SystemUI asking for the unlock first; the pause and its end only after the unlock. */
     override fun onClick() {
+        Tiles.lab(this, "tile pause click locked $isLocked secure $isSecure")
+        if (!Steps.answered(Profile.value(this))) {
+            Tiles.open(this, Intent(this, SetupActivity::class.java))
+            return
+        }
         unlockAndRun { tap() }
     }
 

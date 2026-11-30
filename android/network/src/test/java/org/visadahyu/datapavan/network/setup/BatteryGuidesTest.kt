@@ -23,10 +23,12 @@ class BatteryGuidesTest {
     fun the_guide_is_chosen_by_maker_and_version() {
         val oneUi3 = BatteryGuides.of(steps, "samsung", 30)
         assertEquals((1..4).toList(), oneUi3.map { it.order })
-        assertEquals(listOf("Never sleeping apps"), oneUi3.single { it.string == "battery_step_add" }.labels.single())
+        // The A40 (One UI 3.1) showed "Never auto sleeping apps"; Samsung's 2024 pages write "Never sleeping apps".
+        assertEquals(listOf(listOf("Never auto sleeping apps"), listOf("Never sleeping apps")), oneUi3.single { it.string == "battery_step_add_either" }.labels)
+        assertTrue(oneUi3.all { it.checkedOn == "SM-A405FN A405FNXXU4CWC3" })
         assertEquals(listOf("Battery and device care", "Battery", "Background usage limits"), oneUi3.first().labels.single())
         val oneUi7 = BatteryGuides.of(steps, "SAMSUNG", 35)
-        assertEquals(listOf("Never auto sleeping apps"), oneUi7.single { it.string == "battery_step_add" }.labels.single())
+        assertEquals(listOf("Never auto sleeping apps"), oneUi7.single { it.string == "battery_step_add_either" }.labels.first())
         assertTrue(oneUi7.all { it.confirmOnA56 })
         assertEquals("App power management", BatteryGuides.of(steps, "samsung", 29).first().labels.single().last())
         assertEquals(BatteryGuides.Licence.CC_BY, BatteryGuides.of(steps, "samsung", 29).first().licence)

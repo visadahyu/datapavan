@@ -113,9 +113,9 @@ internal fun ProfileStep(beforeStore: (ProfileAnswer, () -> Unit) -> Unit, onDon
 
 /** The summary's part of step 2, and its switch on the checklist. */
 @Composable
-internal fun SummaryQuestion(profile: Boolean, wanted: Boolean, onWanted: (Boolean) -> Unit) {
+internal fun SummaryQuestion(profile: Boolean, wanted: Boolean, onWanted: (Boolean) -> Unit, title: Boolean = true) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.setup_summary_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        if (title) Text(stringResource(R.string.setup_summary_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Note(stringResource(R.string.setup_summary_what))
         Note(stringResource(R.string.setup_summary_who))
         val on = wanted && !profile
@@ -257,7 +257,7 @@ internal fun StartScreen(view: StartView, guides: List<GuideLink>, actions: Star
         AndroidLabelsNote("always_on_vpn")
         Note(stringResource(R.string.setup_start_refused_later))
     }
-    Button(enabled = !view.starting, onClick = { actions.onStart(false) }, modifier = Modifier.testTag("setup-start")) {
+    Button(enabled = !view.starting, onClick = { actions.onStart(false) }, modifier = Modifier.testTag("setup-start-button")) {
         Text(
             stringResource(
                 when {
@@ -277,6 +277,8 @@ internal fun StartScreen(view: StartView, guides: List<GuideLink>, actions: Star
 internal fun OtherVpnDialog(onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
+        // The dialog is a window of its own: its tags as resource ids too, for the emulator check.
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
         title = { Text(stringResource(R.string.other_vpn_title)) },
         text = { Text(stringResource(R.string.other_vpn_words)) },
         confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("other-vpn-confirm")) { Text(stringResource(R.string.other_vpn_confirm)) } },
@@ -289,6 +291,7 @@ internal fun OtherVpnDialog(onYes: () -> Unit, onNo: () -> Unit) {
 internal fun LockdownStopDialog(onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
         title = { Text(stringResource(R.string.lockdown_stop_title)) },
         text = { Text(stringResource(R.string.lockdown_stop_body)) },
         confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("lockdown-stop-confirm")) { Text(stringResource(R.string.lockdown_stop_confirm)) } },
@@ -389,7 +392,7 @@ private fun Item(item: Checklist.Item, facts: Checklist.Facts, battery: List<Bat
             }
             Checklist.Kind.SUMMARY -> {
                 ItemTitle(R.string.setup_item_summary, item.state, "summary")
-                SummaryQuestion(profile = facts.profile, wanted = facts.summary == SummaryChoice.ON, onWanted = actions.onSummary)
+                SummaryQuestion(profile = facts.profile, wanted = facts.summary == SummaryChoice.ON, onWanted = actions.onSummary, title = false)
                 if (facts.summary == SummaryChoice.ON && !facts.notificationsAllowed) Note(stringResource(R.string.setup_summary_needs_notifications))
             }
             Checklist.Kind.LOCAL_NETWORK -> {
@@ -530,6 +533,7 @@ private fun stepWords(step: BatteryGuides.Step): String {
         "battery_step_off" -> stringResource(R.string.battery_step_off, labels[0])
         "battery_step_on" -> stringResource(R.string.battery_step_on, labels[0])
         "battery_step_add" -> stringResource(R.string.battery_step_add, labels[0])
+        "battery_step_add_either" -> stringResource(R.string.battery_step_add_either, labels[0], labels[1])
         "battery_step_remove" -> stringResource(R.string.battery_step_remove, labels[0], labels[1])
         "battery_step_app" -> stringResource(R.string.battery_step_app)
         "battery_step_on_app" -> stringResource(R.string.battery_step_on_app)

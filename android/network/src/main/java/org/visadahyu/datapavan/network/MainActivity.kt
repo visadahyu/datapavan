@@ -1093,7 +1093,8 @@ class MainActivity : ComponentActivity() {
      * Asks for Android's VPN consent the first time, then starts the tunnel. With another VPN up it first says what
      * starting does, and starts only once the user confirms ([anyway]): `VpnService.prepare` hands an app that holds
      * consent the slot with no dialog, stopping a tool's VPN mode, whose apps would then go out directly (W9, part 2;
-     * the audit's critical 1). The debug builds' start from adb is the checks' own and confirms itself.
+     * the audit's critical 1), so it is called only after that check. The debug builds' start from adb is the checks'
+     * own and confirms itself.
      */
     private fun requestStart(anyway: Boolean = false) {
         refused.value = false

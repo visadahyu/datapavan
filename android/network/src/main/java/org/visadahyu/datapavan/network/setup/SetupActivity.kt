@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -222,24 +223,28 @@ class SetupActivity : ComponentActivity() {
         asked = true
         startCounting()
         SummaryNotice.current?.again()
-        Tiles.refresh(this)
         readProgress()
     }
 
     @androidx.compose.runtime.Composable
     private fun ProfileScreen(beforeStore: (ProfileAnswer, () -> Unit) -> Unit, onDone: (ProfileAnswer, Boolean) -> Unit) {
         val storing = pendingStore
-        if (storing != null) {
-            org.visadahyu.datapavan.network.lock.SetCodeScreen(
-                onSet = {
-                    pendingStore = null
-                    storing()
-                },
-                onCancel = { pendingStore = null },
-            )
-            return
+        // The question stays composed under the code's screen, so that the answer it holds is stored once the code is
+        // set; hidden from a screen reader meanwhile, and the code's screen takes every touch.
+        androidx.compose.foundation.layout.Box {
+            androidx.compose.foundation.layout.Box(
+                if (storing != null) androidx.compose.ui.Modifier.clearAndSetSemantics { } else androidx.compose.ui.Modifier,
+            ) { ProfileStep(beforeStore, onDone) }
+            if (storing != null) {
+                org.visadahyu.datapavan.network.lock.SetCodeScreen(
+                    onSet = {
+                        pendingStore = null
+                        storing()
+                    },
+                    onCancel = { pendingStore = null },
+                )
+            }
         }
-        ProfileStep(beforeStore, onDone)
     }
 
     private fun searchTool() {
@@ -268,8 +273,10 @@ class SetupActivity : ComponentActivity() {
 
     private val startActions = StartActions(
         onStart = { anyway ->
-            if (start.otherVpn && !anyway) {
-                start = start.copy(confirming = true)
+            // Read again at the tap: a VPN that came up since the step showed is named before its slot is taken.
+            val other = TunnelState.otherVpnUp(this)
+            if (other && !anyway) {
+                start = start.copy(otherVpn = true, confirming = true)
             } else {
                 start = start.copy(confirming = false, refused = false, starting = true)
                 askNotificationsThenConsent()

@@ -1,7 +1,6 @@
 package org.visadahyu.datapavan.network.tiles
 
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -22,28 +21,19 @@ import org.visadahyu.datapavan.network.summary.Summary
 import org.visadahyu.datapavan.safety.Profile
 
 /**
- * What both tiles share (W9, part 2): the facts read from the phone, the drawing of a [TileModel.View] onto Android's
- * tile, and the way they ask to be drawn again. Both run in the network process, where the tunnel's state is.
+ * What both tiles share (W9, part 2): the facts read from the phone, and the drawing of a [TileModel.View] onto
+ * Android's tile. Both run in the network process, where the tunnel's state is.
+ *
+ * They are not active tiles: SystemUI binds them each time the panel shows them, and they draw from the facts then
+ * (`onStartListening`) and once more without a count as it closes (`onStopListening`), which the screen's turning off
+ * closes too. An active tile is drawn only when its app asks (`requestListeningState`), and Advanced has no boot
+ * receiver to ask after a restart (ADR 0034), so SystemUI would show the state saved before it, "On" for a tunnel that
+ * is off; and Android 12 and later save only an active tile's last state to their disk (AOSP's
+ * `CustomTileStatePersister`, read for W9), so a tile that is not active leaves no count there.
  */
 internal object Tiles {
     const val NETWORK = "network"
     const val PAUSE = "pause"
-
-    /**
-     * Has SystemUI ask both tiles to draw themselves again (`requestListeningState`, which needs the tiles to be active
-     * ones): at the tunnel's start and stop, at screen-off and screen-on, so that a count never stays in SystemUI's
-     * cached or saved state (Android 12 and later keep a custom tile's last state on their disk) after the screen went
-     * off, and when the switch or blocking changes.
-     */
-    fun refresh(context: Context) {
-        for (tile in listOf(NetworkTile::class.java, PauseTile::class.java)) {
-            try {
-                TileService.requestListeningState(context, ComponentName(context, tile))
-            } catch (e: RuntimeException) {
-                // A tile not added, or SystemUI not ready: it reads the facts when it is next shown.
-            }
-        }
-    }
 
     /**
      * The facts the tiles' rules read. [listening] is false in `onStopListening`, where the counts go; the engine's
@@ -92,6 +82,11 @@ internal object Tiles {
         }
     }
 
+    /** Debug builds: a tile's tap, for the emulator check. */
+    fun lab(service: TileService, line: String) {
+        if (service.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) Log.i(LAB_TAG, line)
+    }
+
     fun subtitle(context: Context, subtitle: TileModel.Subtitle): String = when (subtitle) {
         TileModel.Subtitle.On -> context.getString(R.string.tile_on)
         TileModel.Subtitle.Off -> context.getString(R.string.tile_off)
@@ -105,9 +100,11 @@ internal object Tiles {
             } else {
                 context.resources.getQuantityString(R.plurals.tile_counts, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
             }
-            is Summary.Line.WhileOff -> context.resources.getQuantityString(
-                R.plurals.tile_counts_while_off, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes),
-            )
+            is Summary.Line.WhileOff -> if (line.apps == 0) {
+                context.getString(R.string.tile_counts_while_off_none)
+            } else {
+                context.resources.getQuantityString(R.plurals.tile_counts_while_off, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+            }
         }
     }
 

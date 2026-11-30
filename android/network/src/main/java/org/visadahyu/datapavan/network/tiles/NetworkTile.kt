@@ -3,6 +3,9 @@ package org.visadahyu.datapavan.network.tiles
 import android.content.Intent
 import android.net.VpnService
 import android.service.quicksettings.TileService
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import org.visadahyu.datapavan.network.MainActivity
 import org.visadahyu.datapavan.network.NetworkProcess
 import org.visadahyu.datapavan.network.NetworkVpnService
@@ -24,6 +27,10 @@ import org.visadahyu.datapavan.safety.Profile
  */
 class NetworkTile : TileService() {
     private var listening = false
+    private val scope = kotlinx.coroutines.MainScope()
+
+    /** While the panel shows the tile, the tunnel's start or stop draws it again. */
+    private var watching: kotlinx.coroutines.Job? = null
 
     override fun onTileAdded() {
         TunnelState.tile(this, Tiles.NETWORK, added = true)
@@ -36,16 +43,36 @@ class NetworkTile : TileService() {
     override fun onStartListening() {
         listening = true
         show()
+        watching?.cancel()
+        watching = scope.launch { NetworkVpnService.running.drop(1).collect { show() } }
     }
 
-    /** The counts go as the panel closes, so that SystemUI's saved state never holds one (the audit's major 5). */
+    /** The counts go as the panel closes, so that SystemUI's cached state never holds one (the audit's major 5). */
     override fun onStopListening() {
+        watching?.cancel()
+        watching = null
         listening = false
         show()
     }
 
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    /**
+     * A tap: what opens a screen is handed to SystemUI at once, which asks for the phone's unlock before it shows it
+     * (`startActivityAndCollapse`, which needs the tap's own window token, gone once the panel closes for the unlock);
+     * what starts or stops the tunnel runs only after the unlock (`unlockAndRun`), decided again then.
+     */
     override fun onClick() {
-        unlockAndRun { tap() }
+        val action = action()
+        Tiles.lab(this, "tile network click $action locked $isLocked secure $isSecure")
+        when (action) {
+            // Decided again after the unlock: a change meanwhile (another VPN came up) does nothing, and a new tap says why.
+            TileModel.NetworkTap.START, TileModel.NetworkTap.STOP -> unlockAndRun { action().takeIf { it == action }?.let(::run) }
+            else -> run(action)
+        }
     }
 
     private fun show() {
@@ -53,16 +80,26 @@ class NetworkTile : TileService() {
         Tiles.draw(this, Tiles.NETWORK, R.string.tile_network_label, TileModel.network(Tiles.facts(this, listening)))
     }
 
-    private fun tap() {
+    /**
+     * What a tap does now. `VpnService.prepare` is never called while another VPN is up: for an app that holds consent it
+     * makes that app the prepared VPN at once, which tears the other VPN down (AOSP's `Vpn.prepare`, `prepareInternal`;
+     * seen on the Android 15 emulator against the lab's observer, W9 part 2), so asking is itself taking the slot.
+     */
+    private fun action(): TileModel.NetworkTap {
         NetworkProcess.ensure(this)
         val running = NetworkVpnService.running.value
-        val action = TileModel.networkTap(
+        val answered = Steps.answered(Profile.value(this))
+        val otherVpn = !running && TunnelState.otherVpnUp(this)
+        return TileModel.networkTap(
             running = running,
-            answered = Steps.answered(Profile.value(this)),
-            consent = VpnService.prepare(this) == null,
-            otherVpn = TunnelState.otherVpnUp(this),
+            answered = answered,
+            consent = running || otherVpn || !answered || VpnService.prepare(this) == null,
+            otherVpn = otherVpn,
             lockdown = running && TunnelState.lockdown.value == true,
         )
+    }
+
+    private fun run(action: TileModel.NetworkTap) {
         when (action) {
             TileModel.NetworkTap.ONBOARDING -> Tiles.open(this, Intent(this, SetupActivity::class.java))
             TileModel.NetworkTap.CONSENT, TileModel.NetworkTap.OTHER_VPN ->

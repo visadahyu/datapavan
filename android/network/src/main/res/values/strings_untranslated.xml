@@ -322,8 +322,8 @@
     <string name="setup_retention_title">How long should the log keep where apps connected?</string>
     <string name="setup_retention_body">The log lets you look back at which app connected where, day by day. The longer it keeps, the more it shows, to you and to anyone who gets into Datapavan.</string>
     <string name="setup_retention_none">Only Now shows what apps do, while Datapavan\'s VPN runs. Nothing is written down.</string>
-    <string name="setup_retention_day">Enough to look back at today and yesterday.</string>
-    <string name="setup_retention_week">Enough to see what apps do over a week.</string>
+    <string name="setup_retention_day">Enough to look back over today.</string>
+    <string name="setup_retention_week">Enough to see what apps do over the last week.</string>
     <string name="setup_retention_month">The most history, and the most to find on the phone.</string>
     <string name="setup_retention_again">Nothing is kept until you choose.</string>
     <!-- Step 4 (ADR 0041, decision 8). chain_none, chain_not_answering and chain_found say what was found. -->
@@ -410,7 +410,7 @@
     <string name="setup_battery_bucket">Android has put Datapavan in its most restricted group, which stops the log\'s daily clean-up.</string>
     <string name="setup_app_page">Open Datapavan Advanced\'s app page</string>
     <!-- %1$s is Android's label of "Pause app activity if unused". -->
-    <string name="setup_battery_unused_on_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android takes back its permissions and may stop it, even while its VPN is set up. Turn it off for Datapavan.</string>
+    <string name="setup_battery_unused_on_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android takes back its permissions and, while its VPN is not running, stops it. Turn it off for Datapavan.</string>
     <string name="setup_battery_unused_off_quoted">\"%1$s\" is off for Datapavan.</string>
     <!-- The maker's own battery manager. %1$s is the maker's name, such as Samsung. -->
     <string name="setup_maker_title">%1$s\'s own battery settings</string>
@@ -429,6 +429,7 @@
     <string name="battery_step_off">Turn off %1$s.</string>
     <string name="battery_step_on">Turn on %1$s.</string>
     <string name="battery_step_add">Open %1$s and add Datapavan Advanced.</string>
+    <string name="battery_step_add_either">Open %1$s, on some phones %2$s, and add Datapavan Advanced.</string>
     <string name="battery_step_remove">If Datapavan Advanced is in %1$s or %2$s, take it out there first.</string>
     <string name="battery_step_app">Tap Datapavan Advanced.</string>
     <string name="battery_step_on_app">Turn it on for Datapavan Advanced.</string>
@@ -474,6 +475,7 @@
         <item quantity="one">On, %1$d app sent %2$s in the background</item>
         <item quantity="other">On, %1$d apps sent %2$s in the background</item>
     </plurals>
+    <string name="tile_counts_while_off_none">On, no app sent with the screen off</string>
     <plurals name="tile_counts_while_off">
         <item quantity="one">On, %1$d app sent %2$s with the screen off</item>
         <item quantity="other">On, %1$d apps sent %2$s with the screen off</item>

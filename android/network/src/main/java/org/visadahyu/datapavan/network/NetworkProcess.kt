@@ -99,9 +99,7 @@ object NetworkProcess {
             val before = screenFlow.value
             val ons = before.ons + if (on) 1 else 0
             screenFlow.value = Screen(on, ons, ons)
-            // The tiles drop their counts at screen-off, so that SystemUI keeps none (W9, part 2), and the summary is read
-            // again at screen-on.
-            org.visadahyu.datapavan.network.tiles.Tiles.refresh(context)
+            // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
         }
     }
@@ -137,9 +135,8 @@ object NetworkProcess {
             android.util.Log.w(TAG, "The configurations could not follow the switch now", e)
         }
         AppLock.refresh(context)
-        // The summary and the tiles follow the switch at once (W9, part 2).
+        // The summary follows the switch at once (W9, part 2).
         org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
-        org.visadahyu.datapavan.network.tiles.Tiles.refresh(context)
     }
 
     /**

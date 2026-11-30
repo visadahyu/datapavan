@@ -140,10 +140,10 @@
             The two Quick Settings tiles (ADR 0046 (c); ADR 0053, decision 6 (c); ADR 0034's exported components; W9,
             part 2): "Datapavan" turns the network part on and off, "Pause blocking" pauses tracker blocking for ten
             minutes. Exported, as tiles are, and guarded by BIND_QUICK_SETTINGS_TILE, so that only SystemUI binds them;
-            they accept nothing from any intent. Active tiles, so that SystemUI asks them to draw only when the network
-            part asks it to (at the tunnel's start and stop, at screen-off and screen-on) and while the panel is open;
-            toggleable, so that a screen reader says them as switches. app/build.gradle.kts lists them among Advanced's
-            exported components.
+            they accept nothing from any intent. Not active tiles: SystemUI binds them each time the panel shows them,
+            so that they draw from the phone's state then and drop their counts as it closes, and keeps no state of
+            theirs on its disk (tiles/Tiles.kt). Toggleable, so that a screen reader says them as switches.
+            app/build.gradle.kts lists them among Advanced's exported components.
         -->
         <service
             android:name=".tiles.NetworkTile"
@@ -155,9 +155,6 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
-            <meta-data
-                android:name="android.service.quicksettings.ACTIVE_TILE"
-                android:value="true" />
             <meta-data
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />
@@ -172,9 +169,6 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
-            <meta-data
-                android:name="android.service.quicksettings.ACTIVE_TILE"
-                android:value="true" />
             <meta-data
                 android:name="android.service.quicksettings.TOGGLEABLE_TILE"
                 android:value="true" />

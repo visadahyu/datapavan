@@ -24,12 +24,18 @@ sources:
     https://www.vivoglobal.ph/questionlist/app-manager/ (Funtouch OS 3.0 and later)
 conflicts:
   samsung: "Never sleeping apps" (One UI 3 to 6 pages, 2024) against "Never auto sleeping apps" (the One UI 7 pages,
-    2025); no Samsung page says which One UI version renamed it, so the rows split at Android 15, marked confirm:A56.
+    2025); no Samsung page says which version renamed it, and the A40 shows the newer name on One UI 3.1 (checked,
+    below), so each step names both. The rows split at Android 15 for the way in, marked confirm:A56 from there.
     The way in is "Battery and device care > Battery" on the US and Canadian pages, "Device care > Battery" on the UK
     page and "Battery" on the One UI 7 page. Samsung's UAE page (2026-06-22) names "App power management" for the
     S24 and S25, against every other page; it is not used.
   xiaomi: dontkillmyapp.com writes "No restriction", Xiaomi's own page "No restrictions"; Xiaomi's is used.
   realme: one page (2088481, 2025-02-27, no version) asks for "Allow auto-launch", which page 2068406 says realme UI
     5.0 to 7.0 do not have; the latter is used.
-checked: none yet on a phone. The Galaxy A40 (One UI 3) checks Samsung's rows for Android 11 when it is connected; the
-  rows for Android 15 and later wait for the maintainer's look on the Galaxy A56.
+checked: Samsung's rows for Android 11 to 14 on the Galaxy A40 (SM-A405FN, One UI 3.1, Android 11, build
+  A405FNXXU4CWC3, Device care 13.8.82.1, English), 2026-11-30, read from its screens with nothing changed: Settings'
+  "Battery and device care", then "Battery", "Background usage limits", and on it "Put unused apps to sleep", "Never
+  auto sleeping apps", "Sleeping apps" and "Deep sleeping apps". Its never-sleeping list is "Never auto sleeping apps",
+  the name of Samsung's One UI 7 pages, not "Never sleeping apps" as Samsung's 2024 pages write it: the name follows the
+  Device care app's version, so the step names both. The rows for Android 15 and later wait for the maintainer's look
+  on the Galaxy A56; the other makers' rows for a phone of theirs.
