@@ -82,7 +82,8 @@ object NetworkProcess {
     /**
      * At each screen-off and screen-on (ADR 0047, decision 6): the lock closes at screen-off, and under the profile the
      * engine forgets the live view's memory (`Engine.nativeClearActivity`), so that a phone handed over after it was
-     * locked shows nothing earlier, and "Now" drops its copy.
+     * locked shows nothing earlier, and "Now" drops its copy; at screen-off the apps chosen to be logged one by one go
+     * too, as the profile's screen says (`LoggedApps.clearSession`, review K3).
      */
     private class ScreenWatch : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -91,6 +92,8 @@ object NetworkProcess {
             if (!on) {
                 AppLock.lock(context)
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasks(context)
+                // On the worker, behind any change of the switch: under the profile it keeps the choices in memory alone.
+                if (profile) later { LoggedApps.of(context).clearSession() }
             }
             if (profile) Engine.nativeClearActivity()
             val before = screenFlow.value
