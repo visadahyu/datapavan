@@ -643,7 +643,8 @@ open_basic
 answer yes
 within 10 screen_has "Turn on and delete" || fail "Yes on a phone that keeps a journal did not say what goes"
 screen_has "Datapavan deletes now what it would not keep with this on" || fail "the confirmation does not name what goes"
-tap_id profile-on-confirm || fail "the confirmation has no button"
+# By its words, as at the switch in steps 2 and 7: a dialog is a window of its own, whose nodes carry no test tags.
+tap_text "Turn on and delete" || fail "the confirmation has no button"
 within 10 switch_is "$BASIC" on || fail "Yes did not store on: $(switch_of "$BASIC")"
 sleep 3
 for gone in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv; do has_file "$BASIC" "$gone" && fail "Yes on a 0.1.x phone left $gone"; done
@@ -651,7 +652,7 @@ ok "on a phone that kept a journal, a review and a scan, Yes first names what go
 # Under the profile an app's page opened in the audit goes at the screen-off with its task, and the next open runs the
 # audit again on its summary (part 1's loose end 2).
 open_basic --es screen_for_tests "app:$A"
-within 90 screen_has "$A" || fail "the audit did not open the page of $A"
+within 90 screen_has_holding "$A" || fail "the audit did not open the page of $A"
 screen_off_on
 sleep 2
 task_of "$BASIC" && fail "under the profile Basic's task outlived the screen-off"
@@ -661,7 +662,7 @@ ok "under the profile an app's page in Basic goes with its task at the screen-of
 # Its process ended with its task kept, as Android ends a process in the background: the state Android restores is the
 # last process's, and is dropped (the audit's major 4).
 open_basic --es screen_for_tests "app:$A"
-within 90 screen_has "$A" || fail "the audit did not open the page of $A"
+within 90 screen_has_holding "$A" || fail "the audit did not open the page of $A"
 adb shell input keyevent KEYCODE_HOME
 sleep 2
 adb shell am kill "$BASIC"
@@ -674,7 +675,7 @@ ok "under the profile, state Android restores after Basic's process ended is dro
 # Advanced's audit, under the profile with a code: the same at the screen-off.
 switch_file "$PKG" on
 adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$A" >/dev/null
-within 90 screen_has "$A" || fail "Advanced's audit did not open the page of $A"
+within 90 screen_has_holding "$A" || fail "Advanced's audit did not open the page of $A"
 screen_off_on
 sleep 2
 task_of "$PKG" && fail "under the profile Advanced's task outlived the screen-off"
