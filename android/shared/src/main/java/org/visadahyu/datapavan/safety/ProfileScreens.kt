@@ -60,6 +60,8 @@ fun ProfileSection(on: Boolean, advanced: Boolean, onTurnOn: () -> Unit, onTurnO
         Text(stringResource(R.string.profile_what), style = MaterialTheme.typography.bodyMedium)
         if (!on) Text(stringResource(R.string.profile_off_note), style = MaterialTheme.typography.bodyMedium)
         ProfileCosts(advanced)
+        // Decision 8's honest limits beside the switch too, not only before the question's answers (W9, part 3).
+        ProfileLimits(advanced)
     }
     if (confirming) {
         AlertDialog(
@@ -91,7 +93,11 @@ fun ProfileCosts(advanced: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.profile_costs_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.profile_costs), style = MaterialTheme.typography.bodyMedium)
-        if (advanced) Text(stringResource(R.string.profile_costs_advanced), style = MaterialTheme.typography.bodyMedium)
+        if (advanced) {
+            Text(stringResource(R.string.profile_costs_advanced), style = MaterialTheme.typography.bodyMedium)
+            // Where the tool connects shows in Now under the profile too (decision 8's fourth limit; W9, part 3).
+            Text(stringResource(R.string.profile_tool_servers), style = MaterialTheme.typography.bodyMedium)
+        }
         Text(stringResource(R.string.profile_limits), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.profile_keyboard), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.profile_other_edition), style = MaterialTheme.typography.bodyMedium)

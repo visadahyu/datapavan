@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -40,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -118,6 +121,8 @@ import org.visadahyu.datapavan.datapack.DataPackRules
 import org.visadahyu.datapavan.core.NativePacks
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.text.inAppLanguage
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.ProfileQuestion
 import java.text.DateFormat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -250,6 +255,15 @@ private suspend fun AuditResult.withAllLabels(context: Context): AuditResult {
  * Root of the v0.1 UI (ADR 0027): four destinations in a navigation bar, each app's page, the plan,
  * the reviews and checks, and the settings with their pages. [theme] and [onTheme] are the settings'
  * appearance, which the activity applies.
+ *
+ * Basic's own question first (ADR 0047, decision 1; W9, part 3): in both Basic flavours, while the switch was never
+ * answered, the question is composed in place of everything else and no audit starts, so that no scan file is written
+ * for a user about to answer Yes. Read off the main thread; Back leaves the app with it unanswered, and it comes again at
+ * the next open. Nothing reads the location, the SIM or the language for it. Advanced asks it in its onboarding.
+ *
+ * Under the profile the audit's saved screen state lives under this memory's session ([SessionMemory.session]), so that
+ * state Android restores after the main process ended, or after a clear the screen-off receiver missed, is dropped and
+ * the audit runs again (the audit's major 4): no page of an app looked at before comes back.
  */
 @Composable
 internal fun DatapavanApp(
@@ -261,6 +275,65 @@ internal fun DatapavanApp(
     launch: LaunchTarget? = null,
     onLaunched: () -> Unit = {},
     testScreen: String? = null,
+) {
+    val context = LocalContext.current.applicationContext
+    val first by produceState<FirstRun?>(initialValue = null) {
+        value = withContext(Dispatchers.IO) {
+            val asks = org.visadahyu.datapavan.audit.AuditProcess.asks(context)
+            FirstRun(asks, keeps = asks && org.visadahyu.datapavan.audit.AuditProcess.keepsAnything(context))
+        }
+    }
+    var answered by rememberSaveable { mutableStateOf(false) }
+    val run = first
+    if (run == null) {
+        Scaffold(modifier = Modifier.fillMaxSize()) { insets -> Loading(insets) }
+        return
+    }
+    if (run.asks && !answered) {
+        BasicQuestion(keeps = run.keeps) { answered = true }
+        return
+    }
+    remember { Profile.on(context) }
+    val profile by Profile.state.collectAsState()
+    val generation by org.visadahyu.datapavan.audit.SessionMemory.generation.collectAsState()
+    key(if (profile) org.visadahyu.datapavan.audit.SessionMemory.session(generation) else NO_SESSION) {
+        AuditApp(engineVersion, usageUntil, usageDays, theme, onTheme, launch, onLaunched, testScreen)
+    }
+}
+
+/** What the first open of the app asks (W9, part 3): whether Basic's question comes first, and whether a store would go. */
+private data class FirstRun(val asks: Boolean, val keeps: Boolean)
+
+/** The key of the audit's saved state without the profile: one for every process, as before W9. */
+private const val NO_SESSION = "kept"
+
+/**
+ * Basic's question, alone on the screen (W9, part 3): part 2's [ProfileQuestion] with Basic's limits; after "I'm not
+ * sure", part 1's screen of what it costs; then [onDone]. Where 0.1.x kept a journal, a review or a scan ([keeps]), an
+ * answer that turns the switch on first says what it deletes.
+ */
+@Composable
+private fun BasicQuestion(keeps: Boolean, onDone: () -> Unit) {
+    Scaffold(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { insets ->
+        Column(
+            modifier = Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(24.dp).testTag("profile-question"),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            ProfileQuestion(advanced = false, onDone = { onDone() }, keeps = keeps)
+        }
+    }
+}
+
+@Composable
+private fun AuditApp(
+    engineVersion: String,
+    usageUntil: Long?,
+    usageDays: Int?,
+    theme: ThemeMode,
+    onTheme: (ThemeMode) -> Unit,
+    launch: LaunchTarget?,
+    onLaunched: () -> Unit,
+    testScreen: String?,
 ) {
     val context = LocalContext.current.applicationContext
     // The scan reports progress from background threads; a StateFlow carries it safely to the UI.

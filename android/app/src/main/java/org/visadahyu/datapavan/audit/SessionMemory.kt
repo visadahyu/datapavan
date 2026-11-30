@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.Wipe
@@ -34,6 +35,16 @@ object SessionMemory {
 
     /** Moves each time the memory is cleared, for the screens that hold a copy. */
     val generation: StateFlow<Int> = cleared.asStateFlow()
+
+    /** A number of this process alone, never written, so that a session's id differs in the next process. */
+    private val process = java.util.UUID.randomUUID().toString()
+
+    /**
+     * The id of this memory's session, [generation] in this process (W9, part 3, the audit's major 4): under the profile
+     * the audit's saved screen state is kept under it, so that state Android restores after the process ended, or a
+     * clear the screen-off receiver missed, finds no state of its own and starts on the summary.
+     */
+    fun session(generation: Int): String = "$process-$generation"
 
     /**
      * Forgets everything here (best effort: the JVM may keep copies until they are reused), moving [ScanEpoch] so that
@@ -119,7 +130,11 @@ object AuditProcess {
                 app,
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
-                        if (Profile.on(context)) SessionMemory.clear()
+                        if (!Profile.on(context)) return
+                        SessionMemory.clear()
+                        // The result on screen, the opened app's page and the saved state go with the memory, in both
+                        // editions, with or without Advanced's code (W9, part 3, part 1's loose end 2).
+                        ScreenProtection.finishTasks(context)
                     }
                 },
                 IntentFilter(Intent.ACTION_SCREEN_OFF),
@@ -157,6 +172,26 @@ object AuditProcess {
             SessionMemory.clear()
         }
     }
+
+    /**
+     * Whether Basic asks ADR 0047's question before anything else (W9, part 3): in both Basic flavours, while the switch
+     * was never answered. Advanced asks it in its onboarding. Off the main thread.
+     */
+    fun asks(context: Context): Boolean = asks(Profile.advanced(context), Profile.value(context))
+
+    /** [asks] as a pure function the JVM tests hold. */
+    fun asks(advanced: Boolean, value: org.visadahyu.datapavan.safety.ProfileValue): Boolean =
+        !advanced && value == org.visadahyu.datapavan.safety.ProfileValue.UNASKED
+
+    /**
+     * Whether this phone keeps what the profile deletes, as 0.1.x kept it before the question was asked (W9, part 3): a
+     * journal, a sensor review or the scan's file, so that an answer turning the switch on first says what goes. Off the
+     * main thread.
+     */
+    fun keepsAnything(context: Context): Boolean =
+        java.io.File(context.filesDir, Stores.JOURNAL.name).let { it.isFile || java.io.File(it.path + ".bak").isFile } ||
+            java.io.File(context.dataDir, "shared_prefs/${Stores.SENSOR_REVIEW.name}.xml").isFile ||
+            java.io.File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name).isFile
 
     /**
      * The audit's part of a wipe (layer 1), where its marker is there: each store through the store, its memory with

@@ -77,6 +77,9 @@ object Profile {
     /** Whether this is Datapavan Advanced, by its package: the only edition with the network part. */
     fun advanced(context: Context): Boolean = context.packageName.endsWith(".advanced")
 
+    /** Whether this is Datapavan Basic for Google Play, by its package (`org.visadahyu.datapavan.lite`). */
+    fun play(context: Context): Boolean = context.packageName.endsWith(".lite")
+
     /** The switch's file in this app's files, under its lock. */
     fun file(context: Context): LockedFile = LockedFile(
         File(context.noBackupFilesDir, Stores.PROFILE.name),

@@ -104,4 +104,17 @@ class ProfileTest {
         pool.shutdown()
         assertEquals("200", counter.read()?.toString(Charsets.US_ASCII))
     }
+
+    /**
+     * W9, part 3: an answer that turns the switch on asks first, naming what goes, where the switch was off, or where it
+     * was never asked and the phone keeps a journal, a review or a scan (0.1.x); never on a phone that keeps nothing,
+     * nor once it is on.
+     */
+    @Test
+    fun turning_it_on_asks_first_only_where_something_would_go() {
+        assertTrue(confirmsDeletion(ProfileValue.OFF, keeps = false))
+        assertTrue(confirmsDeletion(ProfileValue.UNASKED, keeps = true))
+        assertFalse(confirmsDeletion(ProfileValue.UNASKED, keeps = false))
+        assertFalse(confirmsDeletion(ProfileValue.ON, keeps = true))
+    }
 }

@@ -57,6 +57,7 @@ fun ProfileQuestion(
     gate: @Composable (proceed: () -> Unit, cancel: () -> Unit) -> Unit = { _, _ -> },
     onStored: (ProfileAnswer) -> Unit = {},
     below: @Composable (ProfileAnswer?) -> Unit = {},
+    keeps: Boolean = false,
 ) {
     val context = LocalContext.current
     var chosen by rememberSaveable { mutableStateOf<ProfileAnswer?>(null) }
@@ -132,8 +133,9 @@ fun ProfileQuestion(
             enabled = chosen != null,
             onClick = {
                 val answer = chosen ?: return@Button
-                // Turning it on again on a phone that kept things deletes them: confirmed first, as the switch does.
-                if (answer != ProfileAnswer.NO && Profile.value(context) == ProfileValue.OFF) confirming = true else store(answer)
+                // Turning it on again on a phone that kept things deletes them: confirmed first, as the switch does; and
+                // on a phone where 0.1.x kept a journal, a review or a scan before the question was ever asked ([keeps]).
+                if (answer != ProfileAnswer.NO && confirmsDeletion(Profile.value(context), keeps)) confirming = true else store(answer)
             },
             modifier = Modifier.testTag("profile-question-continue"),
         ) { Text(stringResource(R.string.profile_question_continue)) }
@@ -179,6 +181,14 @@ internal fun storeAnswer(
     if (answer == ProfileAnswer.UNSURE) showUnsure() else onDone(answer)
 }
 
+/**
+ * Whether an answer that turns the switch on asks first, naming what goes (decision 4): the switch was off, or it was
+ * never asked and the phone keeps what the profile deletes ([keeps], W9 part 3: 0.1.x's journal, sensor review or
+ * scan file, read off the main thread by the caller).
+ */
+fun confirmsDeletion(value: ProfileValue, keeps: Boolean): Boolean =
+    value == ProfileValue.OFF || (value == ProfileValue.UNASKED && keeps)
+
 /** ADR 0047 decision 8's honest limits, told before the answer, as the question's screen must. */
 @Composable
 fun ProfileLimits(advanced: Boolean) {
@@ -189,9 +199,15 @@ fun ProfileLimits(advanced: Boolean) {
             modifier = Modifier.semantics { heading() },
         )
         Text(stringResource(R.string.profile_limit_found), style = MaterialTheme.typography.bodyMedium)
+        if (advanced) Text(stringResource(R.string.profile_limit_found_advanced), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.profile_limit_aim), style = MaterialTheme.typography.bodyMedium)
-        if (advanced) Text(stringResource(R.string.profile_limit_tool), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.profile_limit_uninstall), style = MaterialTheme.typography.bodyMedium)
+        // What removing each edition loses, and where Google Play's stays (W9, part 3, the audit's major 7).
+        Text(
+            stringResource(if (advanced) R.string.profile_limit_uninstall_advanced else R.string.profile_limit_uninstall_basic),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (Profile.play(LocalContext.current)) Text(stringResource(R.string.profile_limit_uninstall_play), style = MaterialTheme.typography.bodyMedium)
         Text(
             stringResource(if (advanced) R.string.profile_limit_private_space_advanced else R.string.profile_limit_private_space_basic),
             style = MaterialTheme.typography.bodyMedium,

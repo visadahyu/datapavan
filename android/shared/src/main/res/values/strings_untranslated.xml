@@ -26,6 +26,9 @@
     <string name="profile_costs_title">What it costs</string>
     <string name="profile_costs">There is no history. You can undo a change of the plan only until the screen turns off. Each check of your apps reads every app again.</string>
     <string name="profile_costs_advanced">Datapavan Advanced asks for its own code each time you come back to it. The connection log keeps nothing.</string>
+    <!-- Datapavan Advanced only (W9, part 3; ADR 0047 decision 8's fourth limit): where a circumvention tool connects for
+         itself is shown in Now under the profile too, for its ten minutes, until the screen turns off. -->
+    <string name="profile_tool_servers">While your circumvention tool runs, Now shows where it connects until the screen turns off, for ten minutes after each connection ends: its servers, bridges and relays, and the sites it reaches directly for the apps you send through it. This is behind Datapavan Advanced\'s own code. Someone who gets the code sees them, and could have a bridge or a server blocked for everyone who uses it.</string>
     <string name="profile_limits">Anyone who has your unlocked phone can still see that Datapavan is installed and that this switch is on.</string>
     <string name="profile_keyboard">Keyboards are asked not to learn from what you type in Datapavan. Some keyboards ignore this.</string>
     <string name="profile_other_edition">Datapavan Basic and Datapavan Advanced each have a switch of their own.</string>
@@ -58,10 +61,18 @@
     <string name="profile_limit_title">What it cannot hide</string>
     <string name="profile_limit_found">An installed app cannot hide. Settings lists Datapavan, and Android keeps its own records of screen time, battery and data use.</string>
     <string name="profile_limit_aim">The aim is that nothing useful is found, not that nothing is found.</string>
-    <!-- Datapavan Advanced only: the key icon is Android's own icon for a VPN that is on. Now is the name of a screen. -->
-    <string name="profile_limit_tool">While Datapavan Advanced runs, Android shows its key icon and names it on its VPN page. Where your tool connects shows in Now until the screen turns off, behind Datapavan Advanced\'s own code.</string>
+    <!-- Datapavan Advanced only: the key icon is Android's own icon for a VPN that is on (W9, part 3, the audit's minor
+         3: Android's VPN settings list an app once it was let set up a VPN, running or not, checked on the emulator). -->
+    <string name="profile_limit_found_advanced">While Datapavan Advanced runs, Android shows its key icon. Once you have let it set up its VPN, Android\'s VPN settings name it, even while it is off.</string>
     <string name="profile_limit_uninstall">To leave no trace of Datapavan at all, remove it first and install it again later from a source you trust. A file of the app left in your downloads would be found too.</string>
-    <string name="profile_limit_private_space_basic">Android\'s private space, where your phone has one, hides the apps in it while it is locked. It suits Datapavan Basic.</string>
+    <!-- W9, part 3 (the audit's major 7): what removing each edition loses, after profile_limit_uninstall; and where the
+         Google Play edition stays. -->
+    <string name="profile_limit_uninstall_basic">Removing Datapavan Basic deletes its settings too. With this switch off, it also deletes the plan\'s history and the sensor review.</string>
+    <string name="profile_limit_uninstall_advanced">Removing Datapavan Advanced also deletes its own code and your WireGuard configurations. It forgets which apps go through your tool and which trackers you allowed. You would set them all again.</string>
+    <string name="profile_limit_uninstall_play">Google Play keeps Datapavan Basic in your Google account\'s list of apps even after you remove it.</string>
+    <!-- W9, part 3 (the audit's major 6): Basic installed in private space checks only the space's own apps and their
+         use, checked on an Android 15 emulator. -->
+    <string name="profile_limit_private_space_basic">Android\'s private space, where your phone has one, hides the apps in it while it is locked. Datapavan Basic can go there, but it then checks only the apps inside the space, not the others on your phone.</string>
     <string name="profile_limit_private_space_advanced">Android\'s private space does not suit Datapavan Advanced: its apps stop while it is locked, and a VPN covers only the apps of its own space.</string>
 
     <!-- "Delete everything now": in each edition's menu with the switch on, and on Datapavan Advanced's lock screen. -->
