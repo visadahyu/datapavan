@@ -67,8 +67,10 @@ def compare(builders):
         if which == "play":
             if len(present) > 1:
                 problems.append(f"{label}: the builders' hashes differ")
-            elif sum(1 for v in values.values() if v) < 2:
+            elif sum(1 for v in values.values() if v) == 1:
                 lines.append("  not compared: one builder only (F-Droid builds no bundle)")
+            elif not present:
+                lines.append("  built by none of these builders")
         else:
             missing = [n for n in names if not values[n]]
             if missing:

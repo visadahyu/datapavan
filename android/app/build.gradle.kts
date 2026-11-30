@@ -395,7 +395,7 @@ abstract class JvmComponentsCheck : DefaultTask() {
     @get:Input
     abstract val edition: Property<String>
 
-    /** The variant's runtime classpath, resolved: each module as `group:artifact`. */
+    /** The variant's runtime classpath, resolved: each module as `group:artifact:version`. */
     @get:Input
     abstract val modules: ListProperty<String>
 
@@ -437,12 +437,14 @@ abstract class JvmComponentsCheck : DefaultTask() {
                 else -> group == pattern
             }
         }
+        // The report keeps each module's resolved version too: scripts/sbom.py reads it as the edition's classpath.
         val lines = mutableListOf<String>()
-        for (module in modules.get()) {
+        val named = modules.get().map { it.substringBeforeLast(':') }
+        for ((coordinates, module) in modules.get().zip(named)) {
             val row = rows.firstOrNull { it.covers(module) }
-            if (row == null) problems += "the module $module has no row" else lines += "OK $module: ${row.name}, ${row.licence}"
+            if (row == null) problems += "the module $module has no row" else lines += "OK $coordinates: ${row.name}, ${row.licence}"
         }
-        for (row in rows.filter { row -> modules.get().none { row.covers(it) } }) {
+        for (row in rows.filter { row -> named.none { row.covers(it) } }) {
             problems += "line ${row.line} (${row.pattern}) covers no module of the ${edition.get()} edition"
         }
         if (problems.isNotEmpty()) {
@@ -456,7 +458,7 @@ abstract class JvmComponentsCheck : DefaultTask() {
 }
 
 /**
- * The modules of a resolved classpath, as `group:artifact`: every component reached through real dependencies (not
+ * The modules of a resolved classpath, as `group:artifact:version`: every component reached through real dependencies (not
  * constraints alone) that Maven Central or Google's repository serves, but platforms (BOMs), which put nothing in
  * the APK.
  */
@@ -476,7 +478,7 @@ object ClasspathModules {
                         as org.gradle.api.attributes.Attribute<Any>?
                     category != null && variant.attributes.getAttribute(category).toString() in setOf("platform", "enforced-platform")
                 }
-                if (!platform) found += "${id.group}:${id.module}"
+                if (!platform) found += "${id.group}:${id.module}:${id.version}"
             }
             component.dependencies
                 .filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()

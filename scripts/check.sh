@@ -105,6 +105,22 @@ data_gates() {
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,
     # rather than going unchecked before a push (check.sh prepush).
     python3 -I "$ROOT/scripts/lab-pins.py" --self-test || failed=1
+    # The release's gates that need no build (ADR 0039, gate 5; ADR 0043): the SBOM's check on made-up inputs, where a
+    # library added to one edition fails until it is listed (the real classpath's check runs in the android gates), the
+    # hash comparison's own test with a planted difference, and the shell scripts' syntax; and every action of every
+    # workflow pinned by a full commit SHA.
+    python3 -I "$ROOT/scripts/sbom.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/compare-hashes.py" --self-test || failed=1
+    # The A56 battery windows' script reads dumps in the forms of Android 11 and 17 (docs/battery-windows.md): its parsing, on made-up dumps.
+    "$ROOT/scripts/battery-window.sh" --self-test || failed=1
+    local script
+    for script in release-build.sh fdroid-image-build.sh fdroid-image-inner.sh battery-window.sh reproducible.sh; do
+        bash -n "$ROOT/scripts/$script" || failed=1
+    done
+    if grep -hn 'uses:' "$ROOT"/.github/workflows/*.yml | grep -vE 'uses: [^ ]+@[0-9a-f]{40}( |$)'; then
+        echo "an action in .github/workflows is not pinned by a full commit SHA (above)" >&2
+        failed=1
+    fi
     # The website in docs/site is what site/ builds, and it keeps the site's rules.
     "$ROOT/scripts/build-site.sh" --check || failed=1
     [ "$failed" -eq 0 ]
@@ -387,6 +403,10 @@ android_gates() {
     licence_texts "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" NOTICE LICENSE \
         licences/native-core.txt licences/native-network.txt licences/MPL-2.0.txt licences/gotatun-BSD-3-Clause.txt \
         licences/jvm-components.tsv
+    # The release's software bill of materials, one per edition, against the classpaths the builds just wrote (ADR 0039,
+    # gate 5): a library added to one edition fails until it is listed; the files themselves are made at the release.
+    echo "== Android: each edition's software bill of materials (CycloneDX 1.6) against its classpath (scripts/sbom.py)"
+    python3 -I "$ROOT/scripts/sbom.py" --check
     lab_class_check "$ROOT/android" \
         "$out/build/outputs/apk/release/app-release-unsigned.apk" "$out/build/outputs/bundle/release/app-release.aab" \
         "$out/build/outputs/mapping/release/mapping.txt" \
