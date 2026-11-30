@@ -677,7 +677,14 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
   (`a_clear_during_a_swap_is_the_next_engines`), and JVM tests (`ProfileReachTest`: the order of the screen-off's
   clear, "Now"'s wait, the switch's effective value, its row's restart, each `_profile` form, the list, the scan's
   copy, the grades' line; `FirstRunTest`: Basic asks only while unasked, a session is this process's alone;
-  `ProfileTest`: the confirmation only where something would go; `LoggedAppsTest`).
+  `ProfileTest`: the confirmation only where something would go; `LoggedAppsTest`). On the emulators, in the profile
+  shard, decision 8's words as Android shows them: in an Android 15 private space made by `pm create-user`, Basic opens
+  the page of an app installed in the space and not of one installed only in the main profile, and the main profile's
+  Basic none of the space's (`scripts/verify-private-space.sh`, which says NOT RUN before Android 15); Android's VPN
+  settings name Datapavan Advanced while it is stopped, once it holds the VPN consent (`verify-profile.sh`, step 8);
+  and a value copied from a field of the network screen, by a long press and the keyboard's Copy key, is on the
+  clipboard marked sensitive under the profile and gone after the connected app's wipe, as the test tool reads it in
+  focus (`verify-profile.sh`, step 4; part 1's review C3).
 
 ## Settled by the maintainer on 2026-11-14
 
