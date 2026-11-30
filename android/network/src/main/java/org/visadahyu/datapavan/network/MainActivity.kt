@@ -72,6 +72,9 @@ class MainActivity : ComponentActivity() {
      */
     private val otherVpnAsk = mutableStateOf(false)
 
+    /** No other VPN is seen, but Android took the slot from the last run (review T2): the dialog says it may be one. */
+    private val otherVpnMaybe = mutableStateOf(false)
+
     /** Under Android's lockdown, a stop asked: the screen says that the phone then has no traffic, and stops on a tap. */
     private val lockdownAsk = mutableStateOf(false)
 
@@ -340,7 +343,11 @@ class MainActivity : ComponentActivity() {
                     },
                 )
                 if (otherVpnAsk.value) {
-                    org.visadahyu.datapavan.network.setup.OtherVpnDialog(onYes = { requestStart(anyway = true) }, onNo = { otherVpnAsk.value = false })
+                    org.visadahyu.datapavan.network.setup.OtherVpnDialog(
+                        onYes = { requestStart(anyway = true) },
+                        onNo = { otherVpnAsk.value = false },
+                        maybe = otherVpnMaybe.value,
+                    )
                 }
                 if (lockdownAsk.value) {
                     org.visadahyu.datapavan.network.setup.LockdownStopDialog(onYes = ::stopTunnel, onNo = { lockdownAsk.value = false })
@@ -1093,14 +1100,19 @@ class MainActivity : ComponentActivity() {
      * Asks for Android's VPN consent the first time, then starts the tunnel. With another VPN up it first says what
      * starting does, and starts only once the user confirms ([anyway]): `VpnService.prepare` hands an app that holds
      * consent the slot with no dialog, stopping a tool's VPN mode, whose apps would then go out directly (W9, part 2;
-     * the audit's critical 1), so it is called only after that check. The debug builds' start from adb is the checks'
-     * own and confirms itself.
+     * the audit's critical 1), so it is called only after that check. The same where Android took the slot from the
+     * network part's last run and the user has not started or stopped it since (review T2): a tool still connecting has
+     * no VPN network to be seen yet. The debug builds' start from adb is the checks' own and confirms itself.
      */
     private fun requestStart(anyway: Boolean = false) {
         refused.value = false
-        if (!anyway && TunnelState.otherVpnUp(this)) {
-            otherVpnAsk.value = true
-            return
+        if (!anyway) {
+            val up = TunnelState.otherVpnUp(this)
+            if (up || (!NetworkVpnService.running.value && TunnelState.slotTaken(this))) {
+                otherVpnMaybe.value = !up
+                otherVpnAsk.value = true
+                return
+            }
         }
         otherVpnAsk.value = false
         val ask = VpnService.prepare(this) ?: return startTunnel()

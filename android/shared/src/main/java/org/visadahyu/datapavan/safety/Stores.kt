@@ -111,7 +111,8 @@ object Stores {
 
     /**
      * What the running tunnel last read of Android's always-on VPN and lockdown, and the boot it ran in (W9, part 2), for
-     * the tile's "Off until you turn it on" and the checklist once the tunnel is off: no app, no destination.
+     * the tile's "Off until you turn it on" and the checklist once the tunnel is off; whether Android last took the slot
+     * from it (`onRevoke`), so that the tile asks before it takes the slot back (review T2): no app, no destination.
      */
     val NETWORK_STATE = Store("network_state", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val QR_CAPTURE = Store("qr-capture", Place.CACHE, Owner.NETWORK, Fate.WIPED, advancedOnly = true)

@@ -290,16 +290,29 @@ internal fun StartScreen(view: StartView, guides: List<GuideLink>, actions: Star
     if (view.confirming) OtherVpnDialog(onYes = { actions.onStart(true) }, onNo = actions.onCancelConfirm)
 }
 
-/** The second, explicit tap before another VPN's slot is taken: what goes off, and that its apps would go out directly. */
+/**
+ * The second, explicit tap before another VPN's slot is taken: what goes off, and that its apps would go out directly.
+ * [maybe]: no other VPN is seen, but Android took the slot from the network part's last run, by another app or in its
+ * settings (review T2), so one may still be connecting.
+ */
 @Composable
-internal fun OtherVpnDialog(onYes: () -> Unit, onNo: () -> Unit) {
+internal fun OtherVpnDialog(onYes: () -> Unit, onNo: () -> Unit, maybe: Boolean = false) {
     AlertDialog(
         onDismissRequest = onNo,
         // The dialog is a window of its own: its tags as resource ids too, for the emulator check.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        title = { Text(stringResource(R.string.other_vpn_title)) },
-        text = { Text(stringResource(R.string.other_vpn_words)) },
-        confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("other-vpn-confirm")) { Text(stringResource(R.string.other_vpn_confirm)) } },
+        title = { Text(stringResource(if (maybe) R.string.other_vpn_maybe_title else R.string.other_vpn_title)) },
+        text = {
+            Text(
+                stringResource(if (maybe) R.string.other_vpn_maybe_words else R.string.other_vpn_words),
+                modifier = Modifier.testTag(if (maybe) "other-vpn-maybe" else "other-vpn-up"),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onYes, modifier = Modifier.testTag("other-vpn-confirm")) {
+                Text(stringResource(if (maybe) R.string.other_vpn_maybe_confirm else R.string.other_vpn_confirm))
+            }
+        },
         dismissButton = { TextButton(onClick = onNo) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) } },
     )
 }

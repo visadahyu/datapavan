@@ -214,7 +214,13 @@ learn whether consent was held, took the lab's own VPN's slot with no dialog, an
 So the start, the network screen's switch and the tile first read whether a VPN that is not Advanced's is up (the
 active network's transports, and every network Advanced sees); while one is, they say "Another VPN is on. Starting
 Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.", link the
-installed tools' guides, and call `prepare` only after a second, explicit tap.
+installed tools' guides, and call `prepare` only after a second, explicit tap. A tool that is prepared but has not
+set up its VPN yet (one still connecting, a VPN built into Android) has no VPN network to be seen; so the tile decides
+its tap without `prepare` and calls it only after the phone's unlock, for a start decided again then, and once Android
+has taken the slot from Advanced's run (`onRevoke`: another app's VPN, or the user in Android's settings, which the app
+cannot tell apart) it opens the network screen rather than start, until the user's own start or stop. The screen then
+says that the VPN was last turned off by another VPN app or in Android's settings, and that if another VPN is on or
+still connecting, starting turns it off (W9 part 2's review T2).
 
 **The setup checklist** follows the start, and is reachable from Settings and the network screen, which counts its
 items that need a look: notifications, the summary's own switch, Android 17's local-network grant (sharing "Now"'s flag

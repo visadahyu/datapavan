@@ -30,7 +30,10 @@ internal object TunnelState {
     /** The phone's boot count (`Settings.Global.BOOT_COUNT`, a public setting), or -1 where it gives none. */
     fun boot(context: Context): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
-    /** The running tunnel's reading, kept with the boot it runs in. */
+    /**
+     * The running tunnel's reading, kept with the boot it runs in. The tunnel holds Android's VPN slot now, so whatever
+     * took it from an earlier run has lost it ([slotTaken] cleared).
+     */
     fun ran(context: Context, alwaysOn: Boolean, lockdown: Boolean) {
         alwaysOnFlow.value = alwaysOn
         lockdownFlow.value = lockdown
@@ -38,17 +41,42 @@ internal object TunnelState {
             putBoolean(ALWAYS_ON, alwaysOn)
             putBoolean(LOCKDOWN, lockdown)
             putInt(BOOT, boot(context))
+            remove(SLOT_TAKEN)
         }
     }
 
     /**
-     * The tunnel stopped by the user or another VPN taking the slot, not by a restart: the next boot shows plain "Off".
-     * The readings stay, for the checklist's "when it last ran".
+     * The tunnel stopped by the user ([byUser]: the screen's stop or the tile's) or by Android ([revoked]), not by a
+     * restart: the next boot shows plain "Off". The readings stay, for the checklist's "when it last ran". The user's own
+     * stop frees the slot: nothing took it from the network part.
      */
-    fun stopped(context: Context) {
+    fun stopped(context: Context, byUser: Boolean = false) {
         val prefs = prefs(context)
-        if (prefs.contains(BOOT)) prefs.edit { remove(BOOT) }
+        if (prefs.contains(BOOT) || (byUser && prefs.contains(SLOT_TAKEN))) {
+            prefs.edit {
+                remove(BOOT)
+                if (byUser) remove(SLOT_TAKEN)
+            }
+        }
     }
+
+    /**
+     * Android took the VPN slot from the running tunnel (`VpnService.onRevoke`): another app prepared its own VPN, or the
+     * user ended the network part's in Android's settings, which the app cannot tell apart. A tool that was prepared but
+     * has not yet set up its VPN (one that is still connecting, a VPN built into Android) has no VPN network that
+     * [otherVpnUp] could see, and a `VpnService.prepare` by an app that holds consent would take its slot at once; so
+     * until the user's own start or stop, the tile does not start the network part but opens its screen, which says so
+     * and starts only on a second tap (W9 part 2's review T2).
+     */
+    fun revoked(context: Context) {
+        prefs(context).edit {
+            remove(BOOT)
+            putBoolean(SLOT_TAKEN, true)
+        }
+    }
+
+    /** Whether Android took the slot from the network part's last run, and the user has not started or stopped it since. */
+    fun slotTaken(context: Context): Boolean = prefs(context).getBoolean(SLOT_TAKEN, false)
 
     /** What was last read of always-on and lockdown, by the running tunnel or, before, the one that ran last. */
     fun known(context: Context): Pair<Boolean?, Boolean?> {
@@ -102,5 +130,6 @@ internal object TunnelState {
     private const val ALWAYS_ON = "always_on"
     private const val LOCKDOWN = "lockdown"
     private const val BOOT = "boot"
+    private const val SLOT_TAKEN = "slot_taken"
     private const val TILE = "tile_"
 }

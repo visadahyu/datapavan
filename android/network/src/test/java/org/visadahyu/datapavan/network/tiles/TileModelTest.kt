@@ -63,20 +63,45 @@ class TileModelTest {
     /** Taps: onboarding first; never a start while another VPN is up; lockdown's Off opens the screen; a pause resumes. */
     @Test
     fun taps() {
-        fun tap(running: Boolean = false, answered: Boolean = true, consent: Boolean = true, otherVpn: Boolean = false, lockdown: Boolean = false) =
-            TileModel.networkTap(running, answered, consent, otherVpn, lockdown)
+        fun tap(running: Boolean = false, answered: Boolean = true, otherVpn: Boolean = false, slotTaken: Boolean = false, lockdown: Boolean = false) =
+            TileModel.networkTap(running, answered, otherVpn, slotTaken, lockdown)
         assertEquals(TileModel.NetworkTap.ONBOARDING, tap(answered = false))
         assertEquals(TileModel.NetworkTap.ONBOARDING, tap(answered = false, running = true))
         assertEquals(TileModel.NetworkTap.START, tap())
-        assertEquals(TileModel.NetworkTap.CONSENT, tap(consent = false))
-        // Another VPN up wins over a consent held: Android would hand the slot over with no dialog.
         assertEquals(TileModel.NetworkTap.OTHER_VPN, tap(otherVpn = true))
-        assertEquals(TileModel.NetworkTap.OTHER_VPN, tap(otherVpn = true, consent = false))
         assertEquals(TileModel.NetworkTap.STOP, tap(running = true))
         assertEquals(TileModel.NetworkTap.LOCKDOWN, tap(running = true, lockdown = true))
         assertEquals(TileModel.PauseTap.ONBOARDING, TileModel.pauseTap(answered = false, blockingOn = true, paused = false))
         assertEquals(TileModel.PauseTap.NOTHING, TileModel.pauseTap(answered = true, blockingOn = false, paused = false))
         assertEquals(TileModel.PauseTap.PAUSE, TileModel.pauseTap(answered = true, blockingOn = true, paused = false))
         assertEquals(TileModel.PauseTap.RESUME, TileModel.pauseTap(answered = true, blockingOn = true, paused = true))
+    }
+
+    /**
+     * Review T2 and T5: the tap's order. What a tap does is decided without `VpnService.prepare`, which for an app that
+     * holds consent takes the slot at once; another VPN up, or the slot taken from the last run (a tool still
+     * connecting, with no VPN network yet), opens the screen and never prepares; `prepare` is called only once the
+     * phone is unlocked and the tap, decided again then, is a start; its answer makes it a start or the consent screen.
+     */
+    @Test
+    fun prepare_only_after_the_unlock_and_never_beside_another_vpn() {
+        val taps = TileModel.NetworkTap.entries
+        for (tap in taps) assertFalse("$tap before the unlock", TileModel.mayPrepare(unlocked = false, tap = tap))
+        for (tap in taps - TileModel.NetworkTap.START) assertFalse("$tap after the unlock", TileModel.mayPrepare(unlocked = true, tap = tap))
+        assertTrue(TileModel.mayPrepare(unlocked = true, tap = TileModel.NetworkTap.START))
+        val bools = listOf(false, true)
+        for (running in bools) for (answered in bools) for (otherVpn in bools) for (slotTaken in bools) for (lockdown in bools) {
+            val tap = TileModel.networkTap(running, answered, otherVpn, slotTaken, lockdown)
+            val prepares = TileModel.mayPrepare(unlocked = true, tap = tap)
+            if (otherVpn || slotTaken || running || !answered) {
+                assertFalse("running $running, answered $answered, other VPN $otherVpn, slot taken $slotTaken: $tap", prepares)
+            } else {
+                assertTrue(prepares)
+            }
+        }
+        // The slot taken, no other VPN seen: the screen, as for another VPN up.
+        assertEquals(TileModel.NetworkTap.OTHER_VPN, TileModel.networkTap(running = false, answered = true, otherVpn = false, slotTaken = true, lockdown = false))
+        assertEquals(TileModel.NetworkTap.START, TileModel.started(consent = true))
+        assertEquals(TileModel.NetworkTap.CONSENT, TileModel.started(consent = false))
     }
 }

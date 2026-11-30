@@ -138,7 +138,8 @@ is kept or sent: each audit reads it again.
 - **Datapavan Advanced's onboarding and set-up checklist:** which of onboarding's steps you went through, and whether
   you chose the summary notification; and, as Datapavan's VPN last read them while it ran, whether Android's always-on
   VPN and its blocking of connections without a VPN were on, the phone's count of restarts at that run (to say that
-  the VPN stays off after a restart), and whether the two Quick Settings tiles are added. Nothing about any app. The
+  the VPN stays off after a restart), whether Android last ended it for another VPN app or from its settings (so that
+  the tile asks before it starts it again), and whether the two Quick Settings tiles are added. Nothing about any app. The
   summary notification, if you chose it, is worked out on the phone from what "Now" holds in memory, says only how many
   apps sent how much, and is kept nowhere.
 - **The WireGuard configurations you add,** at most eight: each one's text, which holds its private key and its

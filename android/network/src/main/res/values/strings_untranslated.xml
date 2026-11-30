@@ -342,6 +342,10 @@
     <string name="other_vpn_words">Another VPN is on. Starting Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.</string>
     <string name="other_vpn_start_anyway">Start anyway</string>
     <string name="other_vpn_confirm">Turn it off and start</string>
+    <!-- Android took the VPN slot from Datapavan's last run (review T2): another VPN app, or the user in Android's settings, which Datapavan cannot tell apart. -->
+    <string name="other_vpn_maybe_title">Start Datapavan\'s VPN?</string>
+    <string name="other_vpn_maybe_words">Datapavan\'s VPN was last turned off by another VPN app or in Android\'s settings. If another VPN is on or still connecting, starting Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.</string>
+    <string name="other_vpn_maybe_confirm">Start</string>
     <!-- Under Android's lockdown ("Block connections without VPN"), the stop from the network screen and the tile. -->
     <string name="lockdown_stop_title">Stop and block every app?</string>
     <string name="lockdown_stop_body">Android is set to block connections without a VPN. If you stop Datapavan\'s VPN, no app can reach the internet until you start it again. Android does not start it again by itself.</string>

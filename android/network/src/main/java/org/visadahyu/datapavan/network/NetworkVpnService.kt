@@ -358,7 +358,7 @@ class NetworkVpnService : VpnService() {
         when (intent?.action) {
             // The user's own stop: the next boot shows plain "Off", not "Off until you turn it on" (W9, part 2).
             ACTION_STOP -> {
-                TunnelState.stopped(this)
+                TunnelState.stopped(this, byUser = true)
                 stop()
             }
             // The tunnels' routes before the chain, from the store as it stands: an app the screen moved from the tool
@@ -1706,9 +1706,12 @@ class NetworkVpnService : VpnService() {
         summary.stop()
     }
 
-    /** Another VPN took Android's one VPN slot, or the user turned the network part off in Settings. */
+    /**
+     * Another VPN took Android's one VPN slot, or the user turned the network part off in Settings: until the user's own
+     * start or stop, the tile opens the screen rather than taking the slot back (W9 part 2's review T2).
+     */
     override fun onRevoke() {
-        TunnelState.stopped(this)
+        TunnelState.revoked(this)
         stop()
     }
 
@@ -1897,7 +1900,10 @@ class NetworkVpnService : VpnService() {
         writer.println("private-dns $dns")
         // Always-on and lockdown as the running tunnel read them (W9, part 2), and the tiles as Android told them.
         val (alwaysOn, lockdown) = TunnelState.known(this)
-        writer.println("always-on ${alwaysOn ?: "-"} lockdown ${lockdown ?: "-"} off-since-restart ${TunnelState.offSinceRestart(this, state.value)}")
+        writer.println(
+            "always-on ${alwaysOn ?: "-"} lockdown ${lockdown ?: "-"} off-since-restart ${TunnelState.offSinceRestart(this, state.value)} " +
+                "slot-taken ${TunnelState.slotTaken(this)}",
+        )
         writer.println(
             "tiles network ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.NETWORK)} " +
                 "pause ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.PAUSE)}",

@@ -22,8 +22,9 @@ import org.visadahyu.datapavan.safety.Profile
  * part on and off, and its subtitle states its state. It accepts nothing from any intent: Android binds it (guarded by
  * `BIND_QUICK_SETTINGS_TILE`) and calls it. Every tap goes through the phone's unlock first (`unlockAndRun`), so that a
  * phone left on a table can be neither stopped nor made to take another VPN's slot from its shade. Turning it on never
- * takes the slot behind a tool's back: with another VPN up, the tap opens the network screen, which says what starting
- * would do and starts only on the user's own tap (the audit's critical 1). Under Android's lockdown its Off does not stop
+ * takes the slot behind a tool's back: with another VPN up, or the slot taken from the network part's last run (a tool
+ * still connecting has no VPN network yet), the tap opens the network screen, which says what starting would do and
+ * starts only on the user's own tap (the audit's critical 1; review T2). Under Android's lockdown its Off does not stop
  * the tunnel, which would leave the phone with no traffic until the tunnel starts again (AOSP's `Vpn` does not start an
  * always-on VPN its own app stopped): it opens the network screen, which says so and stops there.
  */
@@ -69,16 +70,26 @@ class NetworkTile : TileService() {
 
     /**
      * A tap: what opens a screen is handed to SystemUI at once, which asks for the phone's unlock before it shows it
-     * (`startActivityAndCollapse`, which needs the tap's own window token, gone once the panel closes for the unlock);
-     * what starts or stops the tunnel runs only after the unlock (`unlockAndRun`), decided again then.
+     * (`startActivityAndCollapse`); what starts or stops the tunnel runs only after the unlock (`unlockAndRun`), decided
+     * again then, and only there is `VpnService.prepare` called, for a start ([TileModel.mayPrepare]; review T2): before
+     * the unlock nothing is asked of Android that could take another VPN's slot.
      */
     override fun onClick() {
-        val action = action()
-        Tiles.lab(this, "tile network click $action locked $isLocked secure $isSecure")
-        when (action) {
-            // Decided again after the unlock: a change meanwhile (another VPN came up) does nothing, and a new tap says why.
-            TileModel.NetworkTap.START, TileModel.NetworkTap.STOP -> unlockAndRun { action().takeIf { it == action }?.let(::run) }
-            else -> run(action)
+        val tap = tap()
+        Tiles.lab(this, "tile network click $tap locked $isLocked secure $isSecure")
+        when (tap) {
+            TileModel.NetworkTap.START, TileModel.NetworkTap.STOP -> unlockAndRun {
+                // Decided again after the unlock: a change meanwhile (another VPN came up) does nothing, and a new tap
+                // says why.
+                val again = tap()
+                if (again != tap) return@unlockAndRun
+                if (again == TileModel.NetworkTap.STOP) return@unlockAndRun run(again)
+                if (!TileModel.mayPrepare(unlocked = !isLocked, again)) return@unlockAndRun
+                val started = TileModel.started(consent = VpnService.prepare(this) == null)
+                Tiles.lab(this, "tile network unlocked $started")
+                run(started)
+            }
+            else -> run(tap)
         }
     }
 
@@ -88,20 +99,19 @@ class NetworkTile : TileService() {
     }
 
     /**
-     * What a tap does now. `VpnService.prepare` is never called while another VPN is up: for an app that holds consent it
-     * makes that app the prepared VPN at once, which tears the other VPN down (AOSP's `Vpn.prepare`, `prepareInternal`;
-     * seen on the Android 15 emulator against the lab's observer, W9 part 2), so asking is itself taking the slot.
+     * What a tap does now, from what can be read without touching Android's VPN slot: `VpnService.prepare` is not
+     * called here, since for an app that holds consent it makes that app the prepared VPN at once and tears any other
+     * VPN down, one that is still connecting and has no VPN network yet included (AOSP's `Vpn.prepare`,
+     * `prepareInternal`; seen on the Android 15 emulator against the lab's observer, W9 part 2).
      */
-    private fun action(): TileModel.NetworkTap {
+    private fun tap(): TileModel.NetworkTap {
         NetworkProcess.ensure(this)
         val running = NetworkVpnService.running.value
-        val answered = Steps.answered(Profile.value(this))
-        val otherVpn = !running && TunnelState.otherVpnUp(this)
         return TileModel.networkTap(
             running = running,
-            answered = answered,
-            consent = running || otherVpn || !answered || VpnService.prepare(this) == null,
-            otherVpn = otherVpn,
+            answered = Steps.answered(Profile.value(this)),
+            otherVpn = !running && TunnelState.otherVpnUp(this),
+            slotTaken = !running && TunnelState.slotTaken(this),
             lockdown = running && TunnelState.lockdown.value == true,
         )
     }

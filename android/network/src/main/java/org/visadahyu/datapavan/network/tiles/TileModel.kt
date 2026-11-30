@@ -82,18 +82,25 @@ object TileModel {
     /** The minutes left, rounded up, so that a pause of ten minutes reads 10 at once and 1 in its last minute. */
     fun minutesLeft(until: Long, now: Long): Int = (((until - now).coerceAtLeast(0) + 59_999) / 60_000).toInt()
 
-    /** What a tap on "Datapavan" does, once the phone is unlocked (`unlockAndRun`). */
+    /**
+     * What a tap on "Datapavan" does. It is decided before the phone's unlock from what can be read without changing
+     * Android's VPN slot, and again after it ([networkTap] each time); only then, and only for [NetworkTap.START], is
+     * `VpnService.prepare` called ([mayPrepare]), whose answer makes it a start or the consent screen ([started]).
+     */
     enum class NetworkTap {
         /** Before the question is answered: onboarding. */
         ONBOARDING,
 
-        /** Start the tunnel: consent held, no other VPN up. */
+        /** Start the tunnel: no other VPN up and the slot not taken; after the unlock, consent held. */
         START,
 
-        /** Android's consent is missing: Advanced's consent screen (the network screen, which asks). */
+        /** After the unlock, Android's consent is missing: Advanced's consent screen (the network screen, which asks). */
         CONSENT,
 
-        /** Another VPN is up: the network screen says what starting would do, and starts only on the user's own tap. */
+        /**
+         * Another VPN is up, or Android took the slot from the network part's last run ([slotTaken]): the network screen
+         * says what starting would do, and starts only on the user's own tap.
+         */
         OTHER_VPN,
 
         /** Stop the tunnel. */
@@ -103,14 +110,28 @@ object TileModel {
         LOCKDOWN,
     }
 
-    fun networkTap(running: Boolean, answered: Boolean, consent: Boolean, otherVpn: Boolean, lockdown: Boolean): NetworkTap = when {
+    /**
+     * The tap, from what can be read without touching the slot (W9 part 2's review T2): [slotTaken] stands for a tool
+     * that was prepared but has no VPN network yet, which [otherVpn] cannot see.
+     */
+    fun networkTap(running: Boolean, answered: Boolean, otherVpn: Boolean, slotTaken: Boolean, lockdown: Boolean): NetworkTap = when {
         !answered -> NetworkTap.ONBOARDING
         running && lockdown -> NetworkTap.LOCKDOWN
         running -> NetworkTap.STOP
-        otherVpn -> NetworkTap.OTHER_VPN
-        !consent -> NetworkTap.CONSENT
+        otherVpn || slotTaken -> NetworkTap.OTHER_VPN
         else -> NetworkTap.START
     }
+
+    /**
+     * Whether the tile may call `VpnService.prepare` now (review T2 and T5): only once the phone is unlocked, and only for
+     * a start decided again then. For an app that holds consent, `prepare` makes it the prepared VPN at once, which
+     * tears down any other app's VPN, prepared or set up; so it is never called before the unlock, nor to find out
+     * what a tap would do.
+     */
+    fun mayPrepare(unlocked: Boolean, tap: NetworkTap): Boolean = unlocked && tap == NetworkTap.START
+
+    /** A start after the unlock, by `VpnService.prepare`'s answer: the start where consent is held, else its screen. */
+    fun started(consent: Boolean): NetworkTap = if (consent) NetworkTap.START else NetworkTap.CONSENT
 
     /** What a tap on "Pause blocking" does, once the phone is unlocked. */
     enum class PauseTap { ONBOARDING, NOTHING, PAUSE, RESUME }
