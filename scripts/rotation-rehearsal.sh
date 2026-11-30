@@ -84,7 +84,9 @@ package_of() { case $1 in basic) echo org.visadahyu.datapavan ;; advanced) echo 
 # ---------------------------------------------------------------------------------------------------------------------
 # On the host: keys, builds, signatures, notes, shares.
 
-PASS=rehearsal-only-$(openssl rand -hex 8)
+# The throwaway keys' one password, kept in the work folder so that a later run there can use its keys.
+[ -f "$WORK/pass" ] || echo "rehearsal-only-$(openssl rand -hex 8)" >"$WORK/pass"
+PASS=$(cat "$WORK/pass")
 
 make_key() { # $1: keystore file, $2: its name
     keytool -genkeypair -keystore "$1" -storetype PKCS12 -alias key -keyalg RSA -keysize 4096 -validity 18250 \
@@ -117,11 +119,33 @@ PY
 }
 
 prepare() {
+    if [ -f "$WORK/built" ]; then
+        # shellcheck disable=SC1091
+        . "$WORK/versions"
+        say "== reusing the clone, keys and builds in $WORK"
+    else
+        build_all
+        touch "$WORK/built"
+    fi
+    for edition in basic advanced; do sign_edition "$edition"; done
+    notes_check n-d1 n-A "" keys-n
+    notes_check n1-d1 n1-B rotated keys-n1
+    shares_check
+    touch "$WORK/prepared"
+}
+
+build_all() {
     local commit src="$WORK/src"
     commit=$(git -C "$ROOT" rev-parse HEAD)
     say "== Rotation rehearsal of $commit, $(date -u +%Y-%m-%d)"
-    git clone -q --no-local "$ROOT" "$src"
-    git -C "$src" checkout -q "$commit"
+    if [ -d "$src/.git" ]; then
+        # A clone left by a run that stopped: the commit again, its build folders kept for speed.
+        git -C "$src" fetch -q origin
+        git -C "$src" checkout -q -f "$commit"
+    else
+        git clone -q --no-local "$ROOT" "$src"
+        git -C "$src" checkout -q "$commit"
+    fi
     [ ! -f "$ROOT/android/local.properties" ] || cp "$ROOT/android/local.properties" "$src/android/"
     mkdir -p "$WORK/keys" "$WORK/unsigned" "$WORK/signed"
 
@@ -171,12 +195,6 @@ prepare() {
             cp "$src/android/app/build/datapack/data/bundled.payload" "$WORK/payload-$1"
         fi
     done
-
-    for edition in basic advanced; do sign_edition "$edition"; done
-    notes_check n-d1 n-A "" keys-n
-    notes_check n1-d1 n1-B rotated keys-n1
-    shares_check
-    touch "$WORK/prepared"
 }
 
 # Sets the clone's versions to N plus $2 and its data/app-signers to the state $3.
@@ -291,6 +309,7 @@ notes_check() {
 # Step 7: a throwaway keystore's bundle split and recovered from each pair of shares, and its key signs.
 shares_check() {
     local dir="$WORK/shares" bundle
+    rm -rf "$dir"
     mkdir -p "$dir/bundle" "$dir/one" "$dir/two" "$dir/three"
     make_key "$dir/bundle/datapavan-rehearsal.p12" "shares"
     echo "$PASS" >"$dir/bundle/passphrase.txt"
@@ -311,7 +330,7 @@ shares_check() {
             --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
             --out "$out.apk" "$WORK/unsigned/basic-n-d1.apk"
         local printed
-        printed=$(apksigner verify --print-certs "$out.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+        printed=$(apksigner verify --print-certs "$out.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)
         [ "$printed" = "$(digest_of "$dir/bundle/datapavan-rehearsal.pem")" ] || fail "the key recovered from shares $pair signs with another certificate"
     done
     say "ok: step 7: a throwaway keystore split 2-of-3 with key-shares.mjs; each pair recovers it, and it signs with its certificate"
