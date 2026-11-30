@@ -69,6 +69,8 @@ cleanup() {
     fi
     adb shell device_config delete permissions auto_revoke_unused_threshold_millis2 >/dev/null 2>&1 || true
     adb shell device_config delete permissions auto_revoke_check_frequency_millis >/dev/null 2>&1 || true
+    adb shell device_config set_sync_disabled_for_tests none >/dev/null 2>&1 ||
+        adb shell device_config set_sync_disabled_for_tests false >/dev/null 2>&1 || true
     adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default >/dev/null 2>&1 || true
     adb shell cmd statusbar remove-tile "$TILE" >/dev/null 2>&1 || true
     adb shell cmd statusbar remove-tile "$PAUSE" >/dev/null 2>&1 || true
@@ -504,6 +506,17 @@ if [ "$SDK" -ge 31 ]; then
         done
         adb shell cmd app_hibernation get-state "$PKG" </dev/null | tr -d '\r'
     }
+    # Google Play services' DeviceConfig sync can rewrite every namespace at once in the middle of this step, the
+    # permissions one included, which puts the threshold back and hibernates nothing: seen twice on dp-api35-ci on
+    # 2026-11-30, RescueParty's "updated namespace" for every namespace within a second, between the puts and the job's
+    # runs, then "Done hibernating apps []". The sync stays off until the next reboot (step 10's reboots, or cleanup).
+    if [ "$SDK" -ge 33 ]; then
+        adb shell device_config set_sync_disabled_for_tests until_reboot </dev/null ||
+            echo "  note: DeviceConfig's sync could not be turned off" >&2
+    else
+        adb shell device_config set_sync_disabled_for_tests true </dev/null >/dev/null 2>&1 ||
+            echo "  note: DeviceConfig's sync could not be turned off" >&2
+    fi
     adb shell device_config put permissions auto_revoke_unused_threshold_millis2 1000 </dev/null
     adb shell device_config put permissions auto_revoke_check_frequency_millis 1000 </dev/null
     adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
