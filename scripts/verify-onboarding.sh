@@ -365,7 +365,7 @@ choose_answer unsure || fail "no answer I'm not sure the second time"
 scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue the second time"
 within 30 unsure_shown || fail "the screen after I'm not sure did not show the second time"
 ok "Home on the screen after I'm not sure closed the lock"
-scroll_to_id profile-unsure-continue && tap_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
+tap_last_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
 within 30 has_id setup-tool || fail "the profile on did not go on to the tool's step"
 # Review O2: a rotation of a guarded step hands its count over to the screen made again, so that Home after it still
 # closes the lock under the profile.

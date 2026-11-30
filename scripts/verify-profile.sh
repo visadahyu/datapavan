@@ -637,8 +637,7 @@ task_of() { grep -qE "Recent #[0-9]+: Task(Record)?\{.* A=([0-9]+:)?$1[ }]" <<<"
 answer() {
     within 30 has_id profile-question || fail "the question is not on the screen"
     choose_answer "$1" || fail "the question's answer $1 could not be chosen"
-    scroll_to_id profile-question-continue || fail "the question shows no way on"
-    tap_id profile-question-continue || fail "the question has no Continue"
+    tap_last_id profile-question-continue || fail "the question has no Continue"
 }
 # A fresh Basic asks first, in place of everything, and starts no audit: no scan's file before the answer.
 adb shell pm clear "$BASIC" >/dev/null
@@ -658,8 +657,7 @@ answer unsure
 within 10 switch_is "$BASIC" on || fail "I'm not sure did not store on: $(switch_of "$BASIC")"
 within 10 screen_has "When you are not sure, Datapavan keeps nothing, the safer choice. You can turn it off below." ||
     fail "after I'm not sure, Basic does not say what it costs"
-scroll_to_id profile-unsure-continue || fail "the screen after I'm not sure has no way on"
-tap_id profile-unsure-continue || fail "the screen after I'm not sure has no Continue"
+tap_last_id profile-unsure-continue || fail "the screen after I'm not sure has no Continue"
 within 60 has_id nav-summary || fail "after I'm not sure, Basic does not show its summary"
 ok "I'm not sure stores on, says what it costs, then shows the summary"
 # A phone of 0.1.x: a journal, a review and a scan, the switch never answered. Yes first says what goes.

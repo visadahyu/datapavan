@@ -688,6 +688,15 @@ scroll_to_id() {
     return 1
 }
 
+# Taps the element tagged $1 that ends a scrolling column (a Continue at a screen's foot): scrolled to, then the column
+# taken to its end, so that the element is whole on the screen and not cut by its edge, where a tap at its centre can land
+# on the navigation bar (the profile check on Android 17, W9 part 3).
+tap_last_id() {
+    scroll_to_id "$1" || return 1
+    swipe_up
+    tap_id "$1"
+}
+
 # Chooses the answer $1 (yes, no or unsure) of ADR 0047's question: scrolled to by its tag, tapped, and read back as
 # chosen, up to three times, since a tap made while a fling still moves the list can miss its row (the onboarding check
 # on Android 15, 2026-11-30, once W9 part 3 made the question longer).
