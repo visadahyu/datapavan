@@ -55,6 +55,18 @@ requests from GitLab to Codeberg.
     its build matches the one on GitHub Releases, so both channels carry the same key (ADR 0024).
     `Binaries` names `datapavan-basic-%v.apk`; the 0.1.2 build's `binary` line names the file published
     before the editions. Advanced gets a recipe of its own (ADR 0045).
+- **Advanced's recipe:** [fdroid/org.visadahyu.datapavan.advanced.yml](fdroid/org.visadahyu.datapavan.advanced.yml)
+  (ADR 0049), from the same tag, in the same form. Used for now only to build Advanced in F-Droid's image beside CI's
+  and the local builds (ADR 0043); filed from 2027-01-28, with Basic's.
+  - **`build` and `output`, not `gradle`:** Advanced keeps a Gradle task history of its own, which only
+    `--project-cache-dir` sets, and `android/app/build.gradle.kts` refuses an Advanced build without it. A build with
+    `output` and no `gradle` runs its own command, so the recipe gives the command and names the APK, which Advanced
+    writes under `build-advanced/`. The image build checks this form before the recipe is filed.
+  - **`AllowedAPKSigningKeys`:** Advanced's own certificate (ADR 0049, decision 1), added in the commit that
+    publishes it; `scripts/check-keys.py` refuses a key here before `keys/datapavan-advanced-release.pem` exists.
+  - **Its store texts:** none in `fastlane/` for 0.2.0. Its changelog is `docs/changelogs/advanced/<versionCode>.txt`,
+    in the release notes and the GitHub release only, until reading how fdroidserver takes a second app's texts from
+    one repository decides their place.
 - **Checked on 2026-11-05:** `main` (`121ca38`) was built with this recipe and `fdroid build
   --on-server` in F-Droid's build server image (`registry.gitlab.com/fdroid/fdroidserver:buildserver`,
   Debian 13). Its unsigned APK was identical to `scripts/reproducible.sh`'s two builds on the
