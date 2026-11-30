@@ -64,6 +64,7 @@ cleanup() {
     if [ -n "${TOOL_UID:-}" ]; then
         dump log-destinations off >/dev/null 2>&1 || true
         dump tool-log "$TOOL" off >/dev/null 2>&1 || true
+        dump unchain >/dev/null 2>&1 || true
     fi
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     adb shell am force-stop "$TOOL" >/dev/null 2>&1 || true
@@ -858,6 +859,23 @@ for _ in $(seq 1 10); do [ -n "$(new_workload_flows "$seen")" ] && break; sleep 
 [ -n "$(new_workload_flows "$seen")" ] || fail "the network part did not see the app's traffic after it was taken back"
 echo "ok: taken back, the app passes through the network part again"
 
+# The chain on again for the profile's step, which reads a chained app's flows: turned off above with the tool stopped,
+# it sends the workload app directly, as it should. The tool is started again as the user set it up, with the user name
+# and password the chain screen offered, the screen finds it, and its switch turns the chain on; the workload app is
+# still the one chosen, and its request goes through the tool again.
+listening=$(tool_log | grep -c "^listening")
+adb shell am force-stop "$TOOL"
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" \
+    --es user "$user" --es password "$password" --es map "network.test=$HOST" >/dev/null
+for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening" ] && break; sleep 1; done
+[ "$(tool_log | grep -c "^listening")" -gt "$listening" ] || fail "the test tool did not listen again for the profile's step"
+reopen_screen
+screen_says "$SWITCH" || fail "the chain screen did not offer the test tool again for the profile's step"
+scroll_to_top
+choose "$SWITCH" || fail "the chain's switch did not turn on again for the profile's step"
+ask_through_tool "$HOST:$PORT"
+echo "ok: the chain is on again, the workload app's request going through the tool"
+
 # ADR 0047's profile (W9, part 3; ADR 0046 decision 3, ADR 0052 R3), turned on while the tunnel runs with "Log where apps
 # connect ..." stored on (the audit's critical 1): the switch is handed as off at once, so that no chained destination is
 # in the live view, its dump lines or the network part's own lines in Android's log; the test tool's own connection is in
@@ -883,5 +901,7 @@ no_tool_place() { [ -z "$(places_at "$(tool_places)" "$HOST")" ]; }
 within 10 no_tool_place || fail "after the screen-off and on under the profile, the tool's places stayed in \"Now\": $(tool_places | tr '\n' ';')"
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 dump log-destinations off >/dev/null
+# The chain off again, as the steps before the profile's left it for the next check.
+grep -q "chain off" <<<"$(dump unchain)" || fail "the chain did not turn off after the profile's step"
 echo "ok: under the profile the switch stored on is handed as off at once, no chained destination shows, and the tool's own connection is in \"Now\" until the screen turns off"
 echo "== chain check passed"
