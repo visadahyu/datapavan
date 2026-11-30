@@ -40,7 +40,15 @@ object ScanShare {
         }
         val intent = Intent().setClassName(context, SERVICE)
         // No BIND_AUTO_CREATE: connected only while the audit's process holds the service.
-        if (!context.bindService(intent, connection, 0)) return null
+        if (!context.bindService(intent, connection, 0)) {
+            // Android holds the connection even where it refuses the binding: released all the same (review C10).
+            try {
+                context.unbindService(connection)
+            } catch (e: IllegalArgumentException) {
+                // Not registered after all.
+            }
+            return null
+        }
         return try {
             if (!ready.await(waitMs, TimeUnit.MILLISECONDS)) return null
             val data = Parcel.obtain()

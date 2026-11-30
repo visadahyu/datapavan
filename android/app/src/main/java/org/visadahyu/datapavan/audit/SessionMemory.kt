@@ -83,15 +83,38 @@ internal object ScanEpoch {
  * responder, the profile's receiver and the scan's service.
  */
 object AuditProcess {
+    /** Set once the start's work is done, so that no caller passes while a pending wipe or the switch is applied. */
     @Volatile
     private var started = false
 
+    /** Whether the receiver and the scan's binding were made, once, whatever the start's work did. */
+    private var registered = false
+
+    /** Set on the thread doing the start's work, which may reach an entry point again (review C5). */
+    private val starting = ThreadLocal<Boolean>()
+
+    /**
+     * Brings the process into line once, before any entry point reads a store: a second caller waits for the first
+     * caller's [apply] to end, rather than passing as soon as it began (W9, part 1, review C5); the thread doing it is
+     * let through, so that its own calls do not start it again.
+     */
     fun ensure(context: Context) {
-        if (started) return
+        if (started || starting.get() == true) return
         synchronized(this) {
             if (started) return
-            started = true
-            val app = context.applicationContext
+            starting.set(true)
+            try {
+                start(context.applicationContext)
+                started = true
+            } finally {
+                starting.remove()
+            }
+        }
+    }
+
+    private fun start(app: Context) {
+        if (!registered) {
+            registered = true
             ContextCompat.registerReceiver(
                 app,
                 object : BroadcastReceiver() {
@@ -114,8 +137,8 @@ object AuditProcess {
                     Context.BIND_AUTO_CREATE,
                 )
             }
-            apply(app)
         }
+        apply(app)
     }
 
     /**
