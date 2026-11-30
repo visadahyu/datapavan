@@ -173,6 +173,7 @@ private fun LockSettings(profile: Boolean, hasCode: Boolean, lock: LockCore, onS
             OutlinedButton(onClick = onSet, modifier = Modifier.testTag("lock-set")) { Text(stringResource(R.string.lock_set_save)) }
             return@Column
         }
+        var failed by remember { mutableStateOf(false) }
         Text(stringResource(R.string.lock_settings_set), style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(onClick = onSet, modifier = Modifier.testTag("lock-change")) { Text(stringResource(R.string.lock_change)) }
         OutlinedButton(
@@ -192,7 +193,8 @@ private fun LockSettings(profile: Boolean, hasCode: Boolean, lock: LockCore, onS
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectable(selected = chosen == minutes, enabled = !profile, role = Role.RadioButton) {
-                            lock.setTimeout(minutes)
+                            // A file that cannot be written now is said, never the end of `:network` (review N10).
+                            failed = !lock.setTimeout(minutes)
                             onChanged()
                         }
                         .padding(vertical = 4.dp)
@@ -207,6 +209,7 @@ private fun LockSettings(profile: Boolean, hasCode: Boolean, lock: LockCore, onS
                 }
             }
         }
+        if (failed) Text(stringResource(R.string.lock_not_saved), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         if (profile) Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_sets_this), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.lock_screen_off), style = MaterialTheme.typography.bodyMedium)
     }

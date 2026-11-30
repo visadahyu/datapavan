@@ -111,6 +111,9 @@ object LockGate {
                 }
             },
         )
+        // The timeout first, before the screen decides whether it may read its stores, which it does before it starts
+        // (review N11).
+        lock.expire(atOnce = Profile.on(activity))
         if (AppLock.isOpen(activity) && (!now || cleared(activity))) {
             opened()
             return
@@ -247,7 +250,7 @@ private fun LockScreen() {
                 val tried = withContext(Dispatchers.Default) { AppLock.of(context).unlock(chars) }
                 trying = false
                 said = when (tried) {
-                    LockCore.Tried.Opened -> null
+                    LockCore.Tried.Opened, LockCore.Tried.Relocked -> null
                     is LockCore.Tried.Wrong -> Said(wrong = true, waitSeconds = (tried.waitMs / 1000).toInt())
                     is LockCore.Tried.Waiting -> Said(wrong = false, waitSeconds = ((tried.leftMs + 999) / 1000).toInt())
                     LockCore.Tried.KeyLost -> null.also { AppLock.lost(context) }
@@ -368,9 +371,9 @@ internal fun SetCode(onSet: () -> Unit) {
             second = ""
             setting = true
             scope.launch {
-                withContext(Dispatchers.Default) { AppLock.set(context, a) }
+                val set = withContext(Dispatchers.Default) { AppLock.trySet(context, a) }
                 setting = false
-                onSet()
+                if (set) onSet() else said = R.string.lock_not_saved
             }
         },
         modifier = Modifier.testTag("lock-set-save"),

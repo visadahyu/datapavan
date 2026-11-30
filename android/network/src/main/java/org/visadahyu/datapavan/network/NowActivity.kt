@@ -25,6 +25,7 @@ import java.time.LocalDate
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.audit.Owners
@@ -291,6 +292,8 @@ class NowActivity : ComponentActivity() {
         lifecycleScope.launch {
             withContext(worker) { loadTables(this@NowActivity) }
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                // Nothing read while the lock screen is shown in this screen's place (review N11).
+                org.visadahyu.datapavan.network.lock.AppLock.gate.first { it == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN }
                 // Back from Android's page for Datapavan, where the local-network grant may have been given (S2).
                 if (nowPrefs.getBoolean(ASKED_LOCAL, false)) settleProxyAgain()
                 // A history shown when the view left the screen is read again as it comes back.
@@ -298,7 +301,8 @@ class NowActivity : ComponentActivity() {
                 while (true) {
                     // While paused, the view reads once more only when it has nothing to show: after a rotation, or on
                     // coming back to the screen, which drops what it held (onStop). Otherwise it would show no app at all.
-                    if (history.value == null && (!paused.value || snapshot.value == null)) refresh()
+                    val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN
+                    if (open && history.value == null && (!paused.value || snapshot.value == null)) refresh()
                     delay(REFRESH_MS)
                 }
             }

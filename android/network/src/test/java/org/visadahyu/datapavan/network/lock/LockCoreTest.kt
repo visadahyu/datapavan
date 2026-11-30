@@ -19,9 +19,18 @@ class LockCoreTest {
         var bytes: ByteArray? = null
         var writes = 0
 
-        override fun read() = bytes
+        /** A file there that cannot be read, as an IO error leaves it. */
+        var unreadable = false
+
+        /** Writes that fail, as a full disk makes them. */
+        var full = false
+
+        override fun exists() = bytes != null || unreadable
+
+        override fun read() = if (unreadable) null else bytes
 
         override fun write(bytes: ByteArray) {
+            if (full) throw java.io.IOException("full")
             this.bytes = bytes.copyOf()
             writes++
         }
@@ -292,6 +301,72 @@ class LockCoreTest {
         assertFalse(back(null))
         assertFalse(back())
         assertFalse("a class the package does not have", back(own to "org.example.Gone"))
+    }
+
+    /**
+     * A lock during a check (W9, part 1, review N7): the screen turns off while the derivation runs, and the right code
+     * then finds the lock closed again and leaves it so, as does a code set meanwhile.
+     */
+    @Test
+    fun a_lock_during_a_check_wins() {
+        lateinit var lock: LockCore
+        var lockDuring = false
+        val slow = object : LockCore.Hmac by keystore {
+            override fun mac(data: ByteArray): ByteArray {
+                if (lockDuring) lock.lock()
+                return keystore.mac(data)
+            }
+        }
+        lock = LockCore(disk, slow, { now }) { size -> ByteArray(size) { 9 } }
+        lock.set("246813".toCharArray(), count)
+        lock.lock()
+        lockDuring = true
+        assertEquals(LockCore.Tried.Relocked, lock.unlock("246813".toCharArray()))
+        assertFalse(lock.open)
+        assertEquals("the right code still clears the count", 0, LockCore.Record.decode(disk.bytes)!!.failures)
+        lock.set("135790".toCharArray(), count)
+        assertFalse("a code set while the screen turned off opens nothing", lock.open)
+        lockDuring = false
+        assertEquals(LockCore.Tried.Opened, lock.unlock("135790".toCharArray()))
+        assertTrue(lock.open)
+    }
+
+    /**
+     * A lock's file that is there but cannot be read or decoded (review N8): an IO error, or a later build's least count.
+     * It never reads as no code, which would open the screens or let anyone set a code under the profile: the code
+     * cannot be checked, and only the forgotten-code route is left.
+     */
+    @Test
+    fun an_unreadable_record_is_no_missing_code() {
+        val lock = lock()
+        lock.set("246813".toCharArray(), count)
+        lock.lock()
+        disk.unreadable = true
+        assertTrue(lock.hasCode)
+        assertTrue(lock.keyLost)
+        assertEquals(LockCore.Tried.KeyLost, lock.unlock("246813".toCharArray()))
+        assertFalse(lock.open)
+        assertEquals(AppLock.Gate.KEY_LOST, AppLock.gateFor(org.visadahyu.datapavan.safety.ProfileValue.ON, lock.hasCode, lock.keyLost, lock.open))
+        disk.unreadable = false
+        disk.bytes = "salt 09\niterations 99\ncheck 00\n".toByteArray()
+        assertTrue(lock.hasCode)
+        assertTrue(lock.keyLost)
+        assertEquals(LockCore.Tried.KeyLost, lock.unlock("246813".toCharArray()))
+    }
+
+    /** A count that cannot be written is no try, and a timeout that cannot be written says so (review N10). */
+    @Test
+    fun a_write_that_fails_is_said_and_counts_nothing() {
+        val lock = lock()
+        lock.set("246813".toCharArray(), count)
+        lock.lock()
+        disk.full = true
+        assertEquals(LockCore.Tried.Unavailable, lock.unlock("246813".toCharArray()))
+        assertFalse(lock.open)
+        assertFalse(lock.setTimeout(5))
+        disk.full = false
+        assertTrue(lock.setTimeout(5))
+        assertEquals(LockCore.Tried.Opened, lock.unlock("246813".toCharArray()))
     }
 
     /** The count, calibrated on the phone, is never below the least. */

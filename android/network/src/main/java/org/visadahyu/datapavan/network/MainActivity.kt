@@ -27,6 +27,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import java.io.File
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.lock.LockGate
@@ -228,6 +229,7 @@ class MainActivity : ComponentActivity() {
 
     /** The screen's set-up, once Advanced's own lock is open: its reads, its loop and its content. */
     private fun opened(savedInstanceState: Bundle?) {
+        readAtEachStart()
         val log = ConnectionLog.of(this)
         retention.intValue = log.retentionDays
         leftOut.value = LeftOut.of(this).apps
@@ -253,8 +255,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
-                    // Nothing read while the lock is closed (W9, part 1).
-                    if (!org.visadahyu.datapavan.network.lock.AppLock.isOpen(this@MainActivity)) {
+                    // Nothing read while the lock is closed (W9, part 1), by the gate's state alone: no Keystore call and
+                    // no file read a second on the main thread (review N11).
+                    if (org.visadahyu.datapavan.network.lock.AppLock.gate.value != org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN) {
                         delay(STATES_EVERY_MS)
                         continue
                     }
@@ -336,14 +339,22 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The screen opens: the log deletes what retention no longer keeps, whether or not traffic flows. */
-    override fun onStart() {
-        super.onStart()
-        ConnectionLog.of(this).expire()
-        // The screen lock is set in Settings, so it can only have changed while this screen was away.
-        screenLock.value = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
-        // The tool may have been started, stopped or installed while this screen was away.
-        searchTool()
-        countChosen()
+    /**
+     * At each start, once Advanced's own lock is open (review N11: never while the lock screen is shown in its place):
+     * what may have changed while this screen was away.
+     */
+    private fun readAtEachStart() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                org.visadahyu.datapavan.network.lock.AppLock.gate.first { it == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN }
+                ConnectionLog.of(this@MainActivity).expire()
+                // The screen lock is set in Settings, so it can only have changed while this screen was away.
+                screenLock.value = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+                // The tool may have been started, stopped or installed while this screen was away.
+                searchTool()
+                countChosen()
+            }
+        }
     }
 
     /**

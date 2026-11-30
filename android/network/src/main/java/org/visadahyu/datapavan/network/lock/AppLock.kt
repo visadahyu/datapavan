@@ -52,7 +52,10 @@ object AppLock {
          */
         SET_CODE,
 
-        /** A code is set and its key is gone: only the forgotten-code route is offered, never a quiet new key. */
+        /**
+         * A code is set and can no longer be checked, its key gone or its file unreadable: only the forgotten-code route is
+         * offered, never a quiet new key.
+         */
         KEY_LOST,
     }
 
@@ -87,6 +90,32 @@ object AppLock {
         of(context).set(code, calibrate())
         lostSeen = false
         refresh(context)
+    }
+
+    /**
+     * [set], saying whether the code was set: a Keystore that refuses a key, a file that cannot be written, or a key not
+     * usable now is said on the screen, never the end of `:network`, which carries the tunnel (review N10).
+     */
+    fun trySet(context: Context, code: CharArray): Boolean = try {
+        set(context, code)
+        true
+    } catch (e: GeneralSecurityException) {
+        failed(context, code, e)
+    } catch (e: java.io.IOException) {
+        failed(context, code, e)
+    } catch (e: LockCore.KeyLost) {
+        failed(context, code, e)
+    } catch (e: LockCore.UnavailableNow) {
+        failed(context, code, e)
+    } catch (e: ProviderException) {
+        failed(context, code, e)
+    }
+
+    private fun failed(context: Context, code: CharArray, e: Exception): Boolean {
+        code.fill('\u0000')
+        Log.w(TAG, "The code could not be set", e)
+        refresh(context)
+        return false
     }
 
     /** Works the gate out again from the lock and the switch. */
@@ -130,6 +159,9 @@ object AppLock {
 
     /** The lock's file, written whole by a new file renamed onto it. */
     private class FileStore(private val file: File) : LockCore.Store {
+        // As AtomicFile reads it: the file, or the backup a write cut short left in its place.
+        override fun exists(): Boolean = file.isFile || File(file.parentFile, file.name + ".bak").isFile
+
         override fun read(): ByteArray? = Profile.atomicIo.read(file)
 
         override fun write(bytes: ByteArray) = Profile.atomicIo.write(file, bytes)
@@ -148,10 +180,14 @@ object AppLock {
 
         private fun store() = KeyStore.getInstance(PROVIDER).apply { load(null) }
 
+        // Lost only when the Keystore says the alias is not there: an error that passes is not a lost key, and the try
+        // then reads the Keystore as busy (review N9).
         override fun exists(): Boolean = try {
             store().containsAlias(alias)
         } catch (e: GeneralSecurityException) {
-            false
+            true
+        } catch (e: java.io.IOException) {
+            true
         }
 
         override fun create() {
@@ -175,27 +211,35 @@ object AppLock {
             throw GeneralSecurityException("No key for the lock")
         }
 
+        // Lost only when the alias is not there or the key was invalidated for good, which some versions report
+        // inside an UnrecoverableKeyException; any other error is a Keystore not usable now (review N9).
         override fun mac(data: ByteArray): ByteArray {
             val key = try {
                 store().getKey(alias, null) as? SecretKey
             } catch (e: GeneralSecurityException) {
+                throw if (invalidated(e)) LockCore.KeyLost() else LockCore.UnavailableNow()
+            } catch (e: java.io.IOException) {
                 throw LockCore.UnavailableNow()
+            } catch (e: ProviderException) {
+                throw if (invalidated(e)) LockCore.KeyLost() else LockCore.UnavailableNow()
             } ?: throw LockCore.KeyLost()
             return try {
                 Mac.getInstance("HmacSHA256").apply { init(key) }.doFinal(data)
-            } catch (e: KeyPermanentlyInvalidatedException) {
-                throw LockCore.KeyLost()
             } catch (e: GeneralSecurityException) {
-                throw LockCore.UnavailableNow()
+                throw if (invalidated(e)) LockCore.KeyLost() else LockCore.UnavailableNow()
             } catch (e: ProviderException) {
-                throw LockCore.UnavailableNow()
+                throw if (invalidated(e)) LockCore.KeyLost() else LockCore.UnavailableNow()
             }
         }
+
+        private fun invalidated(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any { it is KeyPermanentlyInvalidatedException }
 
         override fun delete() {
             try {
                 store().deleteEntry(alias)
             } catch (e: GeneralSecurityException) {
+                Log.w(TAG, "The lock's key could not be deleted", e)
+            } catch (e: java.io.IOException) {
                 Log.w(TAG, "The lock's key could not be deleted", e)
             }
         }

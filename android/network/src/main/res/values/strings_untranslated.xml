@@ -267,13 +267,14 @@
         <item quantity="other">Try again in %1$d seconds.</item>
     </plurals>
     <string name="lock_busy">The code could not be checked just now. Try again.</string>
+    <string name="lock_not_saved">Datapavan Advanced could not save that just now. Try again.</string>
     <string name="lock_forgot">Forgot the code</string>
     <string name="lock_forgot_title">Delete what the code protects?</string>
-    <string name="lock_forgot_body">There is no way to get the code back. Datapavan Advanced can delete its connection log, your chain, your WireGuard configurations and the apps you left out, and then open without a code.</string>
+    <string name="lock_forgot_body">There is no way to get the code back. Datapavan Advanced can delete everything its network part keeps, and then open without a code: the connection log, your chain, your WireGuard configurations, blocking, the apps you left out and every other setting of the network part.</string>
     <string name="lock_forgot_body_profile">With Keep nothing on this phone on, Datapavan deletes everything it keeps, and you then set a new code.</string>
     <string name="lock_forgot_confirm">Delete and open</string>
     <string name="lock_lost_title">The code can no longer be checked</string>
-    <string name="lock_lost_body">The phone\'s screen lock changed or was removed, which deletes the key that checks Datapavan Advanced\'s code. The only way in is to delete what the code protects.</string>
+    <string name="lock_lost_body">The key or the file that checks Datapavan Advanced\'s code is gone or cannot be read. This happens when the phone\'s screen lock changed or was removed. The only way in is to delete what the code protects.</string>
     <string name="lock_set_title">Set a code for Datapavan Advanced</string>
     <string name="lock_set_body">Use at least 6 digits or letters. It is not your phone\'s unlock code, so someone who makes you unlock the phone does not get in here. It cannot be recovered.</string>
     <string name="lock_set_again">The code again</string>

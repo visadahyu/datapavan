@@ -33,6 +33,10 @@ class LockCore(
 ) {
     /** The lock's file. */
     interface Store {
+        /** Whether the file is there, read or not (review N8: a file that cannot be read is no missing code). */
+        fun exists(): Boolean
+
+        /** Its bytes; null when it is missing or cannot be read. */
         fun read(): ByteArray?
 
         fun write(bytes: ByteArray)
@@ -104,8 +108,11 @@ class LockCore(
         /** Not tried: a wait of [leftMs] is still running. */
         data class Waiting(val leftMs: Long) : Tried
 
-        /** The key is gone: only the forgotten-code route is left. */
+        /** The key is gone, or the lock's file cannot be read: only the forgotten-code route is left. */
         data object KeyLost : Tried
+
+        /** The code was right, but the lock closed again while it was checked (the screen turned off): still locked. */
+        data object Relocked : Tried
 
         /** The Keystore could not be reached now (a busy or a locked phone): tried again later, nothing counted. */
         data object Unavailable : Tried
@@ -115,6 +122,20 @@ class LockCore(
     @Volatile
     var open: Boolean = false
         private set
+
+    /**
+     * Moves at each [lock], which does not wait for a check in flight: a check that saw another number before it opens
+     * the lock again closes it at once, so that a screen-off during the derivation wins (W9, part 1, review N7).
+     */
+    private val locks = java.util.concurrent.atomic.AtomicLong()
+
+    /** Opens the lock unless a [lock] came since [seen]; whether it is open. */
+    private fun openUnlessLocked(seen: Long): Boolean {
+        open = true
+        // Read after the write: a lock whose count came before this read is seen here, and one after writes false last.
+        if (locks.get() != seen) open = false
+        return open
+    }
 
     /** When the next try may run, by [clock]; set in full at the start of each process ([waitAfter]). */
     private var waitUntil: Long = record()?.let { clock() + waitAfter(it.failures) } ?: 0L
@@ -127,11 +148,14 @@ class LockCore(
 
     fun record(): Record? = Record.decode(store.read())
 
-    /** Whether a code is set. */
-    val hasCode: Boolean get() = record() != null
+    /** Whether a code is set: the lock's file is there, whether or not it can be read (review N8). */
+    val hasCode: Boolean get() = store.exists()
 
-    /** Whether a code is set and its key is gone. */
-    val keyLost: Boolean get() = hasCode && !hmac.exists()
+    /**
+     * Whether a code is set and can no longer be checked: its key is gone, or its file cannot be read or decoded (an
+     * IO error, a later build's least count), which never reads as no code, where anyone could set one (review N8).
+     */
+    val keyLost: Boolean get() = hasCode && (record() == null || !hmac.exists())
 
     /** The timeout after the last guarded screen leaves: 0 (at once), 1, 5 or 15 minutes. */
     val timeoutMinutes: Int get() = record()?.timeoutMinutes ?: DEFAULT_TIMEOUT
@@ -143,6 +167,7 @@ class LockCore(
      */
     @Synchronized
     fun set(code: CharArray, iterations: Int) {
+        val seen = locks.get()
         try {
             require(acceptable(code)) { "A code of at least $MIN_LENGTH characters" }
             if (!hmac.exists()) hmac.create()
@@ -151,7 +176,7 @@ class LockCore(
             val check = derive(code, salt, count)
             store.write(Record(salt, count, check, timeoutMinutes = record()?.timeoutMinutes ?: DEFAULT_TIMEOUT).encode())
             waitUntil = 0
-            open = true
+            openUnlessLocked(seen)
         } finally {
             code.fill('\u0000')
         }
@@ -160,27 +185,28 @@ class LockCore(
     /** Tries [code], which is zeroed after. */
     @Synchronized
     fun unlock(code: CharArray): Tried {
+        val seen = locks.get()
         try {
-            val record = record() ?: return Tried.Opened.also { open = true }
+            val record = record() ?: return if (store.exists()) Tried.KeyLost else Tried.Opened.also { openUnlessLocked(seen) }
             val now = clock()
             if (now < waitUntil) return Tried.Waiting(waitUntil - now)
             if (!hmac.exists()) return Tried.KeyLost
-            // Counted before it is checked, so that a try cut short by killing the process still counts.
+            // Counted before it is checked, so that a try cut short by killing the process still counts; a count that
+            // cannot be written is no try (review N10).
             val failures = record.failures + 1
-            store.write(record.copy(failures = failures).encode())
+            if (!written(record.copy(failures = failures))) return Tried.Unavailable
             val derived = try {
                 derive(code, record.salt, record.iterations)
             } catch (e: KeyLost) {
                 return Tried.KeyLost
             } catch (e: UnavailableNow) {
-                store.write(record.encode())
+                written(record)
                 return Tried.Unavailable
             }
             return if (MessageDigest.isEqual(derived, record.check)) {
-                store.write(record.copy(failures = 0).encode())
+                written(record.copy(failures = 0))
                 waitUntil = 0
-                open = true
-                Tried.Opened
+                if (openUnlessLocked(seen)) Tried.Opened else Tried.Relocked
             } else {
                 val wait = waitAfter(failures)
                 waitUntil = now + wait
@@ -194,21 +220,39 @@ class LockCore(
     /** How long the next try waits, if a wait is running. */
     fun waitLeft(): Long = (waitUntil - clock()).coerceAtLeast(0)
 
-    /** Locks now: the screen turned off, "Lock now", a PanicKit trigger, a timeout. */
+    /** Locks now: the screen turned off, "Lock now", a PanicKit trigger, a timeout. It never waits for a check. */
     fun lock() {
+        locks.incrementAndGet()
         open = false
+    }
+
+    /** Writes [record]; false where the file could not be written (review N10: never the end of `:network`). */
+    private fun written(record: Record): Boolean = try {
+        store.write(record.encode())
+        true
+    } catch (e: java.io.IOException) {
+        false
     }
 
     /** A guarded screen started: the timeout is worked out from when the last one left ([leftAt]). */
     @Synchronized
     fun started(atOnce: Boolean) {
+        expire(atOnce)
+        leftAt = null
+        shown++
+    }
+
+    /**
+     * Closes the lock where the timeout since the last guarded screen left has passed, counting no screen: before a
+     * screen decides whether it may read its stores, which it does before it starts (review N11).
+     */
+    @Synchronized
+    fun expire(atOnce: Boolean) {
         val left = leftAt
         if (shown == 0 && left != null) {
             val timeout = if (atOnce) 0L else timeoutMinutes * 60_000L
             if (clock() - left >= timeout) open = false
         }
-        leftAt = null
-        shown++
     }
 
     /**
@@ -233,12 +277,12 @@ class LockCore(
         return false
     }
 
-    /** Sets the timeout, one of [TIMEOUTS]. */
+    /** Sets the timeout, one of [TIMEOUTS]; whether it was written. */
     @Synchronized
-    fun setTimeout(minutes: Int) {
+    fun setTimeout(minutes: Int): Boolean {
         require(minutes in TIMEOUTS)
-        val record = record() ?: return
-        store.write(record.copy(timeoutMinutes = minutes).encode())
+        val record = record() ?: return false
+        return written(record.copy(timeoutMinutes = minutes))
     }
 
     /** Removes the code and its key: only while ADR 0047's profile is off, which the caller checks. */
