@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
-# Runs a really signed release on an emulator (docs/RELEASE.md, "Every release", step 7): the smoke
-# test and the shortcut check, then the app must know itself genuine, show the data pack the notes name,
-# refuse a damaged copy of that pack and refuse the pack again as not newer. Run
-# scripts/verify-signed.py on the same directory first, which checks the files from the published keys.
+# Runs a really signed release of one edition on an emulator (docs/RELEASE.md, "Every release", step 7): the
+# edition must know itself genuine, show the data pack the notes name, refuse a damaged copy of that pack and refuse
+# the pack again as not newer. Run scripts/verify-signed.py on the same directory first, which checks the files from
+# the published keys.
 #
-# Only for emulators: it uninstalls Datapavan before and after. Use CI's image (dp-api35-ci): on the
-# Android 11 emulator the file picker would not pick a file that adb put in Downloads.
+#   basic      the smoke test and the shortcut check first, and no INTERNET permission at the end;
+#   advanced   (ADR 0049) the same checks of the copy and the pack, then the network part's release check
+#              (scripts/verify-network-release.sh --signed) on the same signed APK: the tunnel turned on from its
+#              screen, its traffic, its log and its memory.
 #
-# The APK is the one the notes name, and its name carries the edition (ADR 0045; the maintainer,
-# 2026-11-14): datapavan-basic-<version>.apk, or for 0.1.2 and earlier datapavan-<version>.apk. The steps
-# below are Basic's: Advanced's signed release check is still to build, and scripts/verify-network-release.sh
-# runs its release build meanwhile.
+# Only for emulators: it uninstalls the edition before and after. Use CI's image (dp-api35-ci): on the Android 11
+# emulator the file picker would not pick a file that adb put in Downloads.
 #
-#   scripts/verify-signed-release.sh DIRECTORY [EDITION]    EDITION: basic, the default
+# The APK is the one the notes name for the edition. From 0.2.0 one notes file holds a block for each edition
+# (ADR 0049, decision 6): a line "Datapavan Basic" or "Datapavan Advanced", then its "APK:" line. Notes of 0.1.2 and
+# earlier have no blocks and name datapavan-<version>.apk.
+#
+#   scripts/verify-signed-release.sh DIRECTORY [EDITION]    EDITION: basic, the default, or advanced
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT=${1:?usage: scripts/verify-signed-release.sh DIRECTORY [basic]}
+OUT=${1:?usage: scripts/verify-signed-release.sh DIRECTORY [basic|advanced]}
 EDITION=${2:-basic}
-PKG=org.visadahyu.datapavan
 DOWNLOADS=/sdcard/Download
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
@@ -31,33 +34,49 @@ fail() {
     exit 1
 }
 expect() { scroll_to "$1" || { scroll_to_top; scroll_to "$1"; } || fail "expected \"$1\""; echo "ok: $1"; }
-field() { sed -n "s/^$1: //p" "$OUT/notes.txt"; }
+# A line of the notes outside the editions' blocks, such as "Data pack".
+field() { sed -n "s/^$1: //p" "$OUT/notes.txt" | head -1; }
+# A line of one edition's block ($1, as "Datapavan Advanced"); in notes of 0.1.2 and earlier, which have no blocks,
+# the line itself.
+block_field() {
+    awk -v edition="$1" -v name="$2: " '
+        $0 == edition { inside = 1; next }
+        $0 == "" { inside = 0 }
+        inside && index($0, name) == 1 { print substr($0, length(name) + 1); found = 1; exit }
+        END { if (!found) exit 1 }' "$OUT/notes.txt" && return 0
+    head -1 "$OUT/notes.txt" | grep -q "^Datapavan [0-9]" && field "$2"
+}
 
 case $EDITION in
-    basic) ;;
-    advanced) fail "Advanced's signed release check is still to build (ADR 0045); scripts/verify-network-release.sh runs its release build" ;;
+    basic) PKG=org.visadahyu.datapavan; NAME="Datapavan Basic" ;;
+    advanced) PKG=org.visadahyu.datapavan.advanced; NAME="Datapavan Advanced" ;;
     *) fail "the edition is basic or advanced, not \"$EDITION\"" ;;
 esac
-case $(field APK) in
-    datapavan-basic-*.apk | datapavan-0.1.[0-2].apk) ;;
-    *) fail "the notes name $(field APK), which is not an APK of Datapavan Basic" ;;
+apk_name=$(block_field "$NAME" APK || true)
+case $EDITION:$apk_name in
+    basic:datapavan-basic-*.apk | basic:datapavan-0.1.[0-2].apk | advanced:datapavan-advanced-*.apk) ;;
+    *) fail "the notes name no APK of $NAME (\"$apk_name\")" ;;
 esac
 is_emulator || fail "not an emulator: this script uninstalls Datapavan"
-apk="$OUT/$(field APK)"
+apk="$OUT/$apk_name"
 pack_name=$(field "Data pack")
 pack="$OUT/$pack_name"
 sequence=$(printf '%s\n' "$pack_name" | sed -n 's/^datapavan-data-\([0-9]*\)\.pack$/\1/p')
 [ -f "$apk" ] && [ -f "$pack" ] && [ -n "$sequence" ] || fail "the notes in $OUT name no APK or data pack that is there"
 
 adb uninstall "$PKG" >/dev/null 2>&1 || true
-# A release published before ADR 0047's question (0.1.2 and earlier, by its file name) opens on its summary; any later
-# one asks first, which the smoke test answers by taps (W9 parts 3 and 3b's review, K1).
-case $(field APK) in
-    datapavan-0.1.[0-2].apk) SMOKE_NO_QUESTION=1 "$ROOT/scripts/smoke.sh" "$apk" ;;
-    *) "$ROOT/scripts/smoke.sh" "$apk" ;;
-esac
-"$ROOT/scripts/verify-shortcuts.sh" | tail -1
-start_audit || fail "no overview"
+if [ "$EDITION" = basic ]; then
+    # A release published before ADR 0047's question (0.1.2 and earlier, by its file name) opens on its summary; any
+    # later one asks first, which the smoke test answers by taps (W9 parts 3 and 3b's review, K1).
+    case $apk_name in
+        datapavan-0.1.[0-2].apk) SMOKE_NO_QUESTION=1 "$ROOT/scripts/smoke.sh" "$apk" ;;
+        *) "$ROOT/scripts/smoke.sh" "$apk" ;;
+    esac
+    "$ROOT/scripts/verify-shortcuts.sh" | tail -1
+else
+    adb install "$apk" >/dev/null || fail "Android does not install $apk_name"
+fi
+start_audit "$PKG" || fail "no overview"
 tap_id settings || fail "no settings button"
 sleep 1
 tap_text "Is this copy genuine?" || fail "no own-copy entry"
@@ -105,8 +124,14 @@ expect "The signature does not match"
 import_pack "$pack_name"
 expect "This pack is not newer than the one in use."
 adb shell rm -f "$DOWNLOADS/$pack_name" "$DOWNLOADS/datapavan-damaged.pack"
-if adb shell dumpsys package "$PKG" | grep -q "android.permission.INTERNET"; then
-    fail "the release holds the INTERNET permission"
+if [ "$EDITION" = basic ]; then
+    if adb shell dumpsys package "$PKG" | grep -q "android.permission.INTERNET"; then
+        fail "the release holds the INTERNET permission"
+    fi
+    adb uninstall "$PKG" >/dev/null
+else
+    # The network part as users get it, on the same signed APK; it uninstalls Advanced before and after.
+    adb uninstall "$PKG" >/dev/null
+    "$ROOT/scripts/verify-network-release.sh" --signed "$apk"
 fi
-adb uninstall "$PKG" >/dev/null
-echo "== the signed release passed on the emulator"
+echo "== the signed release of $NAME passed on the emulator"

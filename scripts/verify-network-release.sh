@@ -7,13 +7,21 @@
 # library makes into the network part's code, which R8 renamed until 2026-11-10), and that
 # the network part's memory stays within its budget, with its screen open and with the service alone.
 #
-# The release APK is signed here with a key made for this run and thrown away, never the project's.
+# The release APK is signed here with a key made for this run and thrown away, never the project's. With --signed,
+# the APK given is installed as it is: a release's signed APK, from scripts/verify-signed-release.sh advanced
+# (ADR 0049), or a rehearsal's.
 # Emulator only: it uninstalls the network part, with its log, before and after.
 #
 #   scripts/verify-network-release.sh [path/to/Datapavan-Advanced-release-unsigned.apk]
+#   scripts/verify-network-release.sh --signed path/to/datapavan-advanced-<version>.apk
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SIGNED=""
+if [ "${1:-}" = --signed ]; then
+    SIGNED=${2:?usage: scripts/verify-network-release.sh --signed path/to/datapavan-advanced-<version>.apk}
+    shift 2
+fi
 UNSIGNED="${1:-$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk}"
 PKG=org.visadahyu.datapavan.advanced
 HOST=10.0.2.2
@@ -111,12 +119,17 @@ pss() {
 }
 
 echo "== Datapavan Advanced's release build, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
-[ -f "$UNSIGNED" ] || fail "no release APK at $UNSIGNED (./gradlew -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleRelease)"
-tools=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
-keytool -genkeypair -keystore "$WORK/throwaway.jks" -storepass throwaway -keypass throwaway -alias throwaway \
-    -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Advanced release check" >/dev/null 2>&1
-"$tools/zipalign" -f -p 16 "$UNSIGNED" "$WORK/aligned.apk"
-"$tools/apksigner" sign --ks "$WORK/throwaway.jks" --ks-pass pass:throwaway --out "$WORK/network-release.apk" "$WORK/aligned.apk" 2>/dev/null
+if [ -n "$SIGNED" ]; then
+    [ -f "$SIGNED" ] || fail "no signed APK at $SIGNED"
+    cp "$SIGNED" "$WORK/network-release.apk"
+else
+    [ -f "$UNSIGNED" ] || fail "no release APK at $UNSIGNED (./gradlew -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleRelease)"
+    tools=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+    keytool -genkeypair -keystore "$WORK/throwaway.jks" -storepass throwaway -keypass throwaway -alias throwaway \
+        -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Advanced release check" >/dev/null 2>&1
+    "$tools/zipalign" -f -p 16 "$UNSIGNED" "$WORK/aligned.apk"
+    "$tools/apksigner" sign --ks "$WORK/throwaway.jks" --ks-pass pass:throwaway --out "$WORK/network-release.apk" "$WORK/aligned.apk" 2>/dev/null
+fi
 
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$WORK/network-release.apk" >/dev/null
