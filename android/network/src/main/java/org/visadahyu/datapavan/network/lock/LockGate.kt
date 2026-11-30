@@ -69,15 +69,24 @@ import org.visadahyu.datapavan.safety.WipeButton
  * set-up ([opened]: its reads and its `setContent`) only once the lock is open, so that a screen started locked reads
  * no store at all until then; [Guarded] covers a screen that locks again while it lives. Each guarded screen counts
  * for the timeout ([LockCore.started], [LockCore.stopped]), worked out when it starts from `elapsedRealtime`; under
- * ADR 0047's profile the lock closes as soon as the last one leaves, and every task is finished, so that no screen's
- * saved state outlives the lock.
+ * ADR 0047's profile the lock closes as soon as the last one leaves, and the network part's screens end, so that no
+ * screen's saved state outlives the lock: every task of the app when the user left it, only this process's screens
+ * when the user went back into the audit (W9, part 1, review N3).
  */
 object LockGate {
+    /** The guarded screens alive in this process, main thread only. */
+    private val screens = java.util.Collections.newSetFromMap(java.util.WeakHashMap<ComponentActivity, Boolean>())
+
     /** Guards [activity]; [now] is "Now", which also waits for this screen-on's clear (ADR 0047, decision 6). */
     fun guard(activity: ComponentActivity, now: Boolean = false, opened: () -> Unit) {
         val lock = AppLock.of(activity)
+        screens += activity
         activity.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    screens -= activity
+                }
+
                 override fun onStart(owner: LifecycleOwner) {
                     lock.started(atOnce = Profile.on(activity))
                     AppLock.refresh(activity)
@@ -95,7 +104,9 @@ object LockGate {
                     val profile = Profile.on(activity)
                     if (lock.stopped(atOnce = profile)) {
                         AppLock.refresh(activity)
-                        ScreenProtection.finishTasks(activity)
+                        // Back into the audit, which the network screens open over in its own task: only they end, not
+                        // the task the user is returning to (review N3).
+                        if (inApp(activity)) finishScreens() else ScreenProtection.finishTasks(activity)
                     }
                 }
             },
@@ -141,6 +152,46 @@ object LockGate {
     }
 
     private fun cleared(activity: ComponentActivity): Boolean = NetworkProcess.screen.value.let { it.cleared == it.ons }
+
+    /** Ends every guarded screen of this process, the audit's left as they are. */
+    private fun finishScreens() {
+        for (screen in screens.toList()) screen.finish()
+    }
+
+    /**
+     * Whether a screen of the app outside this process (the audit's) is on top of one of the app's tasks now: the user
+     * went back into the app from the network part, rather than leaving it. Android gives each task's top activity
+     * that is not finishing.
+     */
+    private fun inApp(activity: ComponentActivity): Boolean {
+        val tasks = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
+        val tops = tasks.map { task ->
+            try {
+                task.taskInfo?.topActivity
+            } catch (e: IllegalArgumentException) {
+                // The task ended meanwhile.
+                null
+            }
+        }
+        return backInApp(
+            tops.map { top -> top?.let { it.packageName to it.className } },
+            activity.packageName,
+            android.app.Application.getProcessName(),
+        ) { className ->
+            try {
+                activity.packageManager.getActivityInfo(android.content.ComponentName(activity.packageName, className), 0).processName
+            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+    }
+
+    /**
+     * [inApp] as a pure function: whether one of [tops] (each task's top activity, by package and class) is an activity
+     * of [ownPackage] that runs in a process other than [thisProcess], by [processOf].
+     */
+    internal fun backInApp(tops: List<Pair<String, String>?>, ownPackage: String, thisProcess: String, processOf: (String) -> String?): Boolean =
+        tops.any { top -> top != null && top.first == ownPackage && processOf(top.second).let { it != null && it != thisProcess } }
 }
 
 /** The screen's own content while the lock is open; the lock's screens in its place otherwise. */

@@ -275,6 +275,25 @@ class LockCoreTest {
         assertEquals(AppLock.Gate.KEY_LOST, AppLock.gateFor(off, hasCode = true, keyLost = true, open = true))
     }
 
+    /**
+     * Leaving under the profile (W9, part 1, review N3): back into the audit, whose screen is now a task's top, only the
+     * network part's screens end; Home, another app, or the network screen still on top (a picker of another app over
+     * it), and every task ends.
+     */
+    @Test
+    fun only_the_network_screens_end_when_the_user_goes_back_to_the_audit() {
+        val own = "org.visadahyu.datapavan.advanced"
+        val network = "$own:network"
+        val processes = mapOf("org.visadahyu.datapavan.MainActivity" to own, "org.visadahyu.datapavan.network.MainActivity" to network)
+        fun back(vararg tops: Pair<String, String>?) = LockGate.backInApp(tops.toList(), own, network) { processes[it] }
+        assertTrue(back(own to "org.visadahyu.datapavan.MainActivity"))
+        assertFalse(back(own to "org.visadahyu.datapavan.network.MainActivity"))
+        assertFalse(back("com.android.documentsui" to "com.android.documentsui.picker.PickActivity"))
+        assertFalse(back(null))
+        assertFalse(back())
+        assertFalse("a class the package does not have", back(own to "org.example.Gone"))
+    }
+
     /** The count, calibrated on the phone, is never below the least. */
     @Test
     fun the_count_is_calibrated_and_bounded() {
