@@ -2053,6 +2053,7 @@ fn flow_line(f: &Flow) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use datapavan_net::engine::{COUNTERS, PROXIES_DECLARED};
     use std::collections::HashSet;
     use std::io::Read;
     use std::os::unix::net::{UnixDatagram, UnixStream};
@@ -2296,7 +2297,12 @@ mod tests {
             "the running engine cleared at once"
         );
 
-        let handover = engine().take().map(Engine::hand_over);
+        // The engine before carries counts of every kind, so that the clear's own work shows on the next engine, not
+        // only the flag's (W9 parts 3 and 3b's review, the engine's minor 2).
+        let handover = engine()
+            .take()
+            .map(Engine::hand_over)
+            .map(|handover| handover.with_counters([7; COUNTERS]));
         clear_running();
         assert!(
             CLEAR_PENDING.load(Ordering::Relaxed),
@@ -2317,7 +2323,19 @@ mod tests {
             !CLEAR_PENDING.load(Ordering::Relaxed),
             "taken by the next engine"
         );
-        assert!(engine().is_some());
+        let counters = engine().as_ref().map(Engine::counters);
+        assert!(
+            counters.is_some_and(|counters| counters[PROXIES_DECLARED..]
+                .iter()
+                .all(|&count| count == 0)),
+            "the kinds' counters carried over the clear: {counters:?}"
+        );
+        assert!(
+            counters.is_some_and(|counters| counters[..PROXIES_DECLARED]
+                .iter()
+                .all(|&count| count >= 7)),
+            "the clear took counters that go on"
+        );
 
         // A clear asked while the tunnel is off, then a stop: nothing waits for the next run.
         stop_running();

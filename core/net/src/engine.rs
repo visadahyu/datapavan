@@ -1037,6 +1037,18 @@ pub struct Handover {
     taken_back: proxied::TakenBack,
 }
 
+impl Handover {
+    /// The same hand-over carrying `values` as its counters. Only for tests, the network library's among them, which
+    /// check that a clear asked in the moment of a swap reaches the counters the next engine goes on from (W9 parts 3
+    /// and 3b's review, the engine's minor 2), as [`crate::quic::server_initial`] is.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn with_counters(mut self, values: [u64; COUNTERS]) -> Self {
+        self.counters = values;
+        self
+    }
+}
+
 /// What the engine's thread and its controller share.
 struct Shared {
     platform: Arc<dyn Platform>,
