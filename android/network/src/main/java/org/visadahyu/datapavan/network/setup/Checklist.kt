@@ -81,6 +81,12 @@ object Checklist {
         val battery: Battery,
         /** Both tiles are in Quick Settings, as their services were told. */
         val tilesAdded: Boolean,
+        /**
+         * How many apps the user left out of the VPN (ADR 0041, decision 2): under "Block connections without VPN" they
+         * cannot reach the internet at all, since Android exempts from the block only the VPN's own app and an allowlist
+         * its settings do not offer (AOSP's `Vpn.setVpnForcedLocked`, read for W9 part 2's review K2).
+         */
+        val leftOut: Int = 0,
     )
 
     data class Item(val kind: Kind, val state: State)
@@ -127,14 +133,17 @@ object Checklist {
     /**
      * Always-on with "Block connections without VPN" is recommended where Advanced is the phone's one VPN: no VPN tool,
      * or a tool in proxy mode (VPN.md, "Connectivity"). While another VPN is up it is not, since always-on for Advanced
-     * would keep that tool from starting its own VPN mode. Known only from the running tunnel (Android answers
-     * `isAlwaysOn` to the VPN's own app while it runs); a restart that left it off is attention whatever was read.
+     * would keep that tool from starting its own VPN mode. With apps left out of the VPN, the block cuts them off the
+     * internet, so always-on without it is as sound a choice, and needs no look either; the item says what the block does
+     * to them (review K2). Known only from the running tunnel (Android answers `isAlwaysOn` to the VPN's own app while it
+     * runs); a restart that left it off is attention whatever was read.
      */
     fun alwaysOn(facts: Facts): State = when {
         facts.offSinceRestart -> State.ATTENTION
         facts.otherVpn && !facts.running -> State.INFO
         facts.alwaysOn == null -> State.INFO
         facts.alwaysOn && facts.lockdown == true -> State.OK
+        facts.alwaysOn && facts.leftOut > 0 -> State.OK
         else -> State.ATTENTION
     }
 

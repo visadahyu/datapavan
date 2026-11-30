@@ -494,6 +494,15 @@ private fun AlwaysOn(state: Checklist.State, facts: Checklist.Facts, actions: Ch
     Text(stringResource(now, quotedLabel("always_on_vpn")), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("setup-always-on-state"))
     if (!facts.running && facts.alwaysOn != null && !facts.offSinceRestart) Note(stringResource(R.string.setup_always_on_last_run))
     Note(stringResource(R.string.setup_always_on_how_quoted, quotedLabel("vpn"), quotedLabel("always_on_vpn"), quotedLabel("lockdown_vpn")))
+    // The apps left out lose the internet under the block (review K2).
+    if (facts.leftOut > 0) {
+        Text(
+            pluralStringResource(R.plurals.setup_always_on_left_out, facts.leftOut, facts.leftOut, quotedLabel("lockdown_vpn")),
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (facts.lockdown == true) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.testTag("setup-always-on-left-out"),
+        )
+    }
     Note(stringResource(R.string.setup_always_on_break))
     Note(stringResource(R.string.setup_always_on_tool))
     OutlinedButton(onClick = actions.onVpnSettings, modifier = Modifier.testTag("setup-vpn-settings")) {

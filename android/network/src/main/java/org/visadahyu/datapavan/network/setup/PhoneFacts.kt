@@ -47,6 +47,7 @@ internal object PhoneFacts {
             offSinceRestart = TunnelState.offSinceRestart(context, running),
             battery = battery(context),
             tilesAdded = TunnelState.tileAdded(context, Tiles.NETWORK) && TunnelState.tileAdded(context, Tiles.PAUSE),
+            leftOut = org.visadahyu.datapavan.network.LeftOut.of(context).apps.size,
         )
     }
 

@@ -403,7 +403,12 @@
     <string name="setup_always_on_other_vpn">Another VPN is on now. \"%1$s\" for Datapavan is for when Datapavan is the phone\'s one VPN.</string>
     <string name="setup_always_on_last_run">As Datapavan\'s VPN read it when it last ran.</string>
     <!-- %1$s is Android's label of its VPN page, %2$s of Always-on VPN, %3$s of the switch below it that blocks connections without a VPN. -->
-    <string name="setup_always_on_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, turn on \"%2$s\", and turn on \"%3$s\" below it. No app then goes out while Datapavan\'s VPN is not running.</string>
+    <string name="setup_always_on_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, turn on \"%2$s\", and turn on \"%3$s\" below it. No app then goes out while Datapavan\'s VPN is not running. An app you left out of it cannot reach the internet at all.</string>
+    <!-- Apps left out of the VPN under Android's block (review K2). %1$d is how many, %2$s Android's "Block connections without VPN". -->
+    <plurals name="setup_always_on_left_out">
+        <item quantity="one">You left %1$d app out of Datapavan\'s VPN. While \"%2$s\" is on, it cannot reach the internet. Without it, that app works, but apps can go out unseen while Datapavan\'s VPN is not running.</item>
+        <item quantity="other">You left %1$d apps out of Datapavan\'s VPN. While \"%2$s\" is on, they cannot reach the internet. Without it, those apps work, but apps can go out unseen while Datapavan\'s VPN is not running.</item>
+    </plurals>
     <string name="setup_always_on_break">This blocks on purpose in one case: if Datapavan\'s VPN stops by an error, the phone has no internet until it starts again, rather than letting apps out unseen.</string>
     <string name="setup_always_on_tool">With it set for Datapavan, a VPN tool cannot start its own VPN mode. Use the tool\'s proxy mode instead.</string>
     <string name="setup_item_battery">Battery</string>

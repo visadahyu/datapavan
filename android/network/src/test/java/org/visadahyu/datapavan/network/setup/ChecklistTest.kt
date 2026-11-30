@@ -27,9 +27,10 @@ class ChecklistTest {
         battery: Checklist.Battery = this.battery,
         localNetwork: Boolean? = null,
         notifications: Boolean = true,
+        leftOut: Int = 0,
     ) = Checklist.Facts(
         sdk, running, profile, retentionAsked, SummaryChoice.ON, notifications, localNetwork, dns, alwaysOn, lockdown, otherVpn, tool, restarted,
-        battery, tilesAdded = false,
+        battery, tilesAdded = false, leftOut = leftOut,
     )
 
     private fun state(facts: Checklist.Facts, kind: Checklist.Kind) = Checklist.items(facts).single { it.kind == kind }.state
@@ -103,6 +104,24 @@ class ChecklistTest {
         assertEquals(Checklist.State.ATTENTION, state(facts(running = false, restarted = true), Checklist.Kind.ALWAYS_ON))
         assertEquals(R.string.setup_always_on_restarted, Checklist.alwaysOnWords(facts(running = false, restarted = true)))
         assertEquals(R.string.setup_always_on_no_block, Checklist.alwaysOnWords(facts(lockdown = false)))
+    }
+
+    /**
+     * Review K2: apps left out of the VPN lose the internet under "Block connections without VPN", so with any left out,
+     * always-on without the block needs no look either, and the item says what the block does to them; without any, the
+     * block stays the one state that needs no look.
+     */
+    @Test
+    fun the_block_cuts_the_apps_left_out_off() {
+        assertEquals(Checklist.State.OK, state(facts(lockdown = false, leftOut = 2), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.OK, state(facts(lockdown = true, leftOut = 2), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.ATTENTION, state(facts(lockdown = false, leftOut = 0), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.ATTENTION, state(facts(alwaysOn = false, lockdown = false, leftOut = 2), Checklist.Kind.ALWAYS_ON))
+        val strings = File("src/main/res/values/strings_untranslated.xml").readText()
+        val leftOut = Regex("""<plurals name="setup_always_on_left_out">(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL).find(strings)!!.groupValues[1]
+        assertTrue(leftOut.contains("cannot reach the internet"))
+        val how = Regex("""<string name="setup_always_on_how_quoted">(.*?)</string>""").find(strings)!!.groupValues[1]
+        assertTrue(how.contains("left out of it cannot reach the internet"))
     }
 
     /** The battery item: a restriction, the restricted bucket or "Pause app activity if unused" left on need a look. */
