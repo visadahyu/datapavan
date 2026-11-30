@@ -283,14 +283,21 @@ object NetworkProcess {
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
             // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own
-            // wipe below then finds its section empty, and nothing is sealed again under a key made anew.
-            SealedSettings.of(context).wipe()
-            // The frozen copy keeps the running tunnel's chain; the disk's goes.
-            ChainSettings.wipeDisk(context)
+            // wipe below then finds its section empty, and nothing is sealed again under a key made anew. Every change
+            // is refused until key A is gone, so that no write between seals under the key the wipe deletes (W9 parts 3
+            // and 3b's review, S's minor 4).
+            val sealed = SealedSettings.of(context)
+            sealed.wipe()
             try {
-                TunnelStore.of(context).wipe()
-            } catch (e: java.security.GeneralSecurityException) {
-                android.util.Log.w(TAG, "A key of the configurations could not be deleted; the sweep deletes every key", e)
+                // The frozen copy keeps the running tunnel's chain; the disk's goes.
+                ChainSettings.wipeDisk(context)
+                try {
+                    TunnelStore.of(context).wipe()
+                } catch (e: java.security.GeneralSecurityException) {
+                    android.util.Log.w(TAG, "A key of the configurations could not be deleted; the sweep deletes every key", e)
+                }
+            } finally {
+                sealed.wipeEnded()
             }
             LoggedApps.of(context).wipe()
             // The frozen copies keep the running tunnel's proxy choices and blocking; the disk's go.

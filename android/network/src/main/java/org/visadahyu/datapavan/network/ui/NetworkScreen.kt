@@ -189,8 +189,13 @@ internal fun NetworkScreen(
             if (running && privateDns != null && privateDns != PrivateDns.Plain && privateDns !is PrivateDns.Strict) {
                 PrivateDnsNote(privateDns)
             }
-            DnsSection(dns, privateDns, dnsActions)
-            BlockingSection(blocking, blockingActions)
+            // While the sealed settings cannot be opened, their sections would show the empty view's defaults, not the
+            // user's settings, and every change of them is refused (W9 parts 3 and 3b's review, S1): they are not shown
+            // until the settings open, as the line above says.
+            if (!settingsClosed) {
+                DnsSection(dns, privateDns, dnsActions)
+                BlockingSection(blocking, blockingActions)
+            }
             if (refused && !running) {
                 Text(
                     stringResource(R.string.consent_refused_quoted, quotedLabel("always_on_vpn")),
@@ -199,27 +204,29 @@ internal fun NetworkScreen(
                 )
                 AndroidLabelsNote("always_on_vpn")
             }
-            // An app's tunnel wins over the chain's choice: the chain's list shows it so (W7, part 2); an app waiting
-            // for a removed configuration is said to wait, never to go through one (fix round, screens review m1).
-            val (through, waiting) = org.visadahyu.datapavan.network.tunnel.Routes.split(tunnels.routes, tunnels.configurations.map { it.slot }, leftOut)
-            val tunnelled = through.mapValues { (_, slot) -> tunnels.names[slot] ?: stringResource(R.string.tunnel_closed_name) }
-            ChainSection(chain, privateDns, chainActions, tunnelled, waiting.keys, logSwitch = at(LogSwitch.Place.CHAIN), chosen = logSwitch.chosen)
-            // One setting, shown alike in every place: the chain's, which every place's change goes through.
-            TunnelsSection(
-                tunnels.copy(logDestinations = chain.logDestinations), tunnelActions, leftOut, logSwitch = at(LogSwitch.Place.TUNNELS),
-                chosen = logSwitch.chosen,
-            )
-            RoutesSection(
-                view = tunnels,
-                chain = ways,
-                toolName = toolName,
-                leftOut = leftOut,
-                choices = choices,
-                actions = tunnelActions,
-            )
-            LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut)
+            if (!settingsClosed) {
+                // An app's tunnel wins over the chain's choice: the chain's list shows it so (W7, part 2); an app waiting
+                // for a removed configuration is said to wait, never to go through one (fix round, screens review m1).
+                val (through, waiting) = org.visadahyu.datapavan.network.tunnel.Routes.split(tunnels.routes, tunnels.configurations.map { it.slot }, leftOut)
+                val tunnelled = through.mapValues { (_, slot) -> tunnels.names[slot] ?: stringResource(R.string.tunnel_closed_name) }
+                ChainSection(chain, privateDns, chainActions, tunnelled, waiting.keys, logSwitch = at(LogSwitch.Place.CHAIN), chosen = logSwitch.chosen)
+                // One setting, shown alike in every place: the chain's, which every place's change goes through.
+                TunnelsSection(
+                    tunnels.copy(logDestinations = chain.logDestinations), tunnelActions, leftOut, logSwitch = at(LogSwitch.Place.TUNNELS),
+                    chosen = logSwitch.chosen,
+                )
+                RoutesSection(
+                    view = tunnels,
+                    chain = ways,
+                    toolName = toolName,
+                    leftOut = leftOut,
+                    choices = choices,
+                    actions = tunnelActions,
+                )
+                LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut)
+            }
             LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
-                if (LogSwitch.Place.ALONE in places) {
+                if (LogSwitch.Place.ALONE in places && !settingsClosed) {
                     LogSwitchAlone(
                         chain.logDestinations, chainActions.onLogDestinations, Modifier.bringingIntoView(at(LogSwitch.Place.ALONE)),
                         chosen = logSwitch.chosen,

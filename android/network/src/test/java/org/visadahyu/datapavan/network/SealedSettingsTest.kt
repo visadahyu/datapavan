@@ -2,6 +2,9 @@ package org.visadahyu.datapavan.network
 
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -33,37 +36,63 @@ class SealedSettingsTest {
         dir.deleteRecursively()
     }
 
-    /** The configurations' tests' wrap, which can also fail to open now, as a busy Keystore does, and counts its opens. */
+    /**
+     * The configurations' tests' wrap, which can also fail to open now, as a busy Keystore does, counts its opens, and
+     * can hold a seal under way until the test lets it go ([hold]), as a slow StrongBox does.
+     */
     private class Gate(val inner: TunnelStoreTest.FakeWrap = TunnelStoreTest.FakeWrap()) : Wrap by inner {
         var unavailable = false
         var opens = 0
+
+        @Volatile
+        var hold: CountDownLatch? = null
+        val sealing = CountDownLatch(1)
 
         override fun unwrap(slot: Int, part: Wrap.Part, wrapped: ByteArray): Opened {
             opens++
             return if (unavailable) Opened.Unavailable else inner.unwrap(slot, part, wrapped)
         }
+
+        override fun wrap(slot: Int, part: Wrap.Part, plain: ByteArray): ByteArray {
+            hold?.let { held ->
+                sealing.countDown()
+                held.await(10, TimeUnit.SECONDS)
+            }
+            return synchronized(inner) { inner.wrap(slot, part, plain) }
+        }
     }
 
-    /** An earlier build's plain files, by a section's name. */
+    /** An earlier build's plain files, by a section's name; a name in [stuck] cannot be deleted. */
     private class Plain(val files: MutableMap<String, Map<String, *>> = mutableMapOf()) : SealedSettings.Legacy {
         val deleted = mutableListOf<String>()
+        val stuck = mutableSetOf<String>()
 
         override fun read(name: String): Map<String, *>? = files[name]
 
-        override fun delete(name: String) {
+        override fun delete(name: String): Boolean {
+            if (name in stuck) return false
             if (files.remove(name) != null) deleted += name
+            return true
         }
     }
 
     private var now = 0L
     private val wrap = Gate()
     private var changes = 0
+    private var reopenings = 0
 
     /** A store of a new process over the same folder; [later] runs a write at once unless the test keeps it. */
     private fun store(
         plain: Plain = Plain(),
         later: (Long, () -> Unit) -> Unit = { _, task -> task() },
-    ) = SealedSettings(file, marker, wrap, plain, later = later, clock = { now }).also { it.changed = { changes++ } }
+        lostMarker: File = marker,
+        onMain: () -> Boolean = { false },
+    ) = SealedSettings(file, lostMarker, wrap, plain, later = later, clock = { now }, onMain = onMain).also {
+        it.changed = { reopened ->
+            changes++
+            if (reopened) reopenings++
+        }
+    }
 
     private fun SealedSettings.chain() = section(Stores.CHAIN)
 
@@ -255,9 +284,15 @@ class SealedSettingsTest {
         assertTrue(store().lost)
     }
 
+    /**
+     * A store that cannot be opened now holds, reads as empty and refuses every change, so that a change made over the
+     * empty view never replaces what the file holds once it opens (W9 parts 3 and 3b's review, S1): the file holds the
+     * chain's apps {chat, mail}, the user adds chat again while it is closed, and the open finds {chat, mail}, never
+     * {chat}. The chain's password reads as none meanwhile, never made anew.
+     */
     @Test
-    fun a_store_that_cannot_be_opened_now_holds_keeps_changes_and_opens_later() {
-        store().chain().edit().putBoolean("on", true).putStringSet("apps", mutableSetOf("org.example.chat")).commit()
+    fun a_store_that_cannot_be_opened_now_holds_refuses_changes_and_opens_later() {
+        store().chain().edit().putBoolean("on", true).putStringSet("apps", mutableSetOf("org.example.chat", "org.example.mail")).commit()
         val sealedAt = file.readBytes()
         wrap.unavailable = true
         val settings = store()
@@ -265,10 +300,14 @@ class SealedSettingsTest {
         assertTrue(settings.holds)
         assertFalse(settings.lost)
         assertFalse(marker.exists())
-        // It reads as empty, and a change made meanwhile is kept, never written over the file it cannot open.
         assertFalse(settings.chain().getBoolean("on", false))
-        assertFalse(settings.section(Stores.BLOCKING).edit().putBoolean("on", true).commit())
-        assertTrue(settings.section(Stores.BLOCKING).getBoolean("on", false))
+        // The chain's screen over the empty view: chat added to no apps, the whole set put; and blocking turned on.
+        assertFalse(settings.chain().edit().putStringSet("apps", mutableSetOf("org.example.chat")).commit())
+        settings.chain().edit().putStringSet("apps", mutableSetOf("org.example.chat")).apply()
+        settings.section(Stores.BLOCKING).edit().putBoolean("on", true).apply()
+        assertTrue("a refused change was seen", settings.chain().all.isEmpty())
+        assertFalse(settings.section(Stores.BLOCKING).getBoolean("on", false))
+        assertNull("a password was made over the empty view", ChainSettings.over(settings.chain(), opened = { settings.state == SealedSettings.State.OPEN }) { false }.password())
         assertArrayEquals(sealedAt, file.readBytes())
         // No read tries again before the pause, however many.
         val tries = wrap.opens
@@ -276,13 +315,133 @@ class SealedSettingsTest {
         assertEquals(tries, wrap.opens)
         wrap.unavailable = false
         now += SealedSettings.RETRY_MS
-        assertTrue("the file's values once it opened", settings.chain().getBoolean("on", false))
-        assertTrue("the change made meanwhile", settings.section(Stores.BLOCKING).getBoolean("on", false))
+        assertEquals("the file's values once it opened", setOf("org.example.chat", "org.example.mail"), settings.chain().getStringSet("apps", null))
+        assertFalse("a change refused came back", settings.section(Stores.BLOCKING).getBoolean("on", false))
         assertFalse(settings.holds)
         assertEquals("the opening told no one", 2, changes)
+        assertEquals("the opening was not told as one after a closed store", 1, reopenings)
+        assertArrayEquals("the open sealed again", sealedAt, file.readBytes())
+        assertEquals(setOf("org.example.chat", "org.example.mail"), store().chain().getStringSet("apps", null))
+    }
+
+    /** On the main thread a read never opens the store (S's minor 2): it asks the writer's thread, once, and goes on. */
+    @Test
+    fun a_read_on_the_main_thread_never_opens_the_store() {
+        store().chain().edit().putBoolean("on", true).commit()
+        val kept = mutableListOf<() -> Unit>()
+        var main = false
+        val settings = store(later = { _, task -> kept += task }, onMain = { main })
+        wrap.unavailable = true
+        assertEquals(SealedSettings.State.CLOSED, settings.open())
+        wrap.unavailable = false
+        now += SealedSettings.RETRY_MS
+        main = true
+        val tries = wrap.opens
+        repeat(10) { assertFalse(settings.chain().getBoolean("on", false)) }
+        assertTrue(settings.holds)
+        assertEquals("a read on the main thread used the Keystore", tries, wrap.opens)
+        assertEquals("the writer's thread was asked more than once", 1, kept.size)
+        // The main thread's change is refused without waiting for the open.
+        assertFalse(settings.chain().edit().putBoolean("udp_chosen", true).commit())
+        kept.removeAt(0)()
+        assertEquals(SealedSettings.State.OPEN, settings.state)
+        assertTrue(settings.chain().getBoolean("on", false))
+    }
+
+    /**
+     * A change never waits for a seal under way (S's minor 2): the seal and the disk's flush run outside the store's lock,
+     * which a change on the main thread takes, and the change made meanwhile is sealed by the write after.
+     */
+    @Test
+    fun a_change_never_waits_for_a_seal_under_way() {
+        val kept = mutableListOf<() -> Unit>()
+        val settings = store(later = { _, task -> synchronized(kept) { kept += task } })
+        settings.open()
+        val held = CountDownLatch(1)
+        wrap.hold = held
+        val writer = thread { settings.chain().edit().putBoolean("on", true).commit() }
+        try {
+            assertTrue("the seal did not begin", wrap.sealing.await(5, TimeUnit.SECONDS))
+            val changed = CountDownLatch(1)
+            thread {
+                settings.section(Stores.BLOCKING).edit().putBoolean("on", true).apply()
+                changed.countDown()
+            }
+            assertTrue("a change waited for the seal under way", changed.await(2, TimeUnit.SECONDS))
+            assertTrue(settings.section(Stores.BLOCKING).getBoolean("on", false))
+        } finally {
+            held.countDown()
+            wrap.hold = null
+            writer.join(10_000)
+        }
+        synchronized(kept) { kept.toList() }.forEach { it() }
         val next = store()
-        assertEquals(setOf("org.example.chat"), next.chain().getStringSet("apps", null))
-        assertTrue(next.section(Stores.BLOCKING).getBoolean("on", false))
+        assertTrue(next.chain().getBoolean("on", false))
+        assertTrue("the change made during the seal was not sealed after", next.section(Stores.BLOCKING).getBoolean("on", false))
+    }
+
+    /**
+     * A loss whose marker cannot be written deletes nothing (S's minor 3): the store stays closed, every app held, and
+     * tries again; the next start would otherwise find no file and no marker, and run unheld and untold.
+     */
+    @Test
+    fun a_loss_whose_marker_cannot_be_written_keeps_the_file_and_holds() {
+        store().chain().edit().putBoolean("on", true).commit()
+        wrap.inner.key = 0x21
+        // The marker's folder is a file: the marker cannot be made.
+        val blocked = File(dir, "blocked").apply { writeText("") }
+        val settings = store(lostMarker = File(blocked, Stores.SETTINGS_LOST.name))
+        assertTrue(settings.holds)
+        assertEquals(SealedSettings.State.CLOSED, settings.state)
+        assertTrue("the file went with no marker of its loss", file.exists())
+        assertFalse(settings.lost)
+        // Once the marker can be made, the loss goes its usual way.
+        blocked.delete()
+        now += SealedSettings.RETRY_MS
+        assertTrue(settings.lost)
+        assertFalse(file.exists())
+        assertTrue(File(blocked, Stores.SETTINGS_LOST.name).isFile)
+    }
+
+    /**
+     * From a wipe until key A has gone, every change is refused (S's minor 4): a change sealed meanwhile would be sealed
+     * under the key the wipe deletes, and read as lost after it, or outlive it under a key made anew.
+     */
+    @Test
+    fun a_change_between_the_wipe_and_the_end_of_key_a_is_refused() {
+        val settings = store()
+        settings.chain().edit().putBoolean("on", true).commit()
+        settings.wipe()
+        assertFalse(settings.chain().edit().putBoolean("on", true).commit())
+        settings.section(Stores.DNS).edit().putBoolean("strict", true).apply()
+        assertTrue(settings.chain().all.isEmpty())
+        assertTrue(settings.section(Stores.DNS).all.isEmpty())
+        assertFalse("a change sealed during the wipe", file.exists())
+        settings.wipeEnded()
+        assertTrue(settings.chain().edit().putBoolean("on", true).commit())
+        assertTrue(store().chain().getBoolean("on", false))
+    }
+
+    /**
+     * A plain file that could not be deleted after its seal is noticed and tried again (S's minor 5), rather than read
+     * again at each start, its plain copy left on the disk.
+     */
+    @Test
+    fun a_plain_file_that_is_not_deleted_is_tried_again() {
+        val plain = Plain(mutableMapOf(Stores.LEFT_OUT.name to mapOf("apps" to setOf("org.example.bank"))))
+        plain.stuck += Stores.LEFT_OUT.name
+        val kept = mutableListOf<() -> Unit>()
+        val settings = store(plain, later = { _, task -> kept += task })
+        settings.open()
+        kept.removeAt(0)()
+        assertTrue(file.exists())
+        assertTrue(Stores.LEFT_OUT.name in plain.files)
+        assertEquals("the failed delete was not tried again", 1, kept.size)
+        plain.stuck.clear()
+        kept.removeAt(0)()
+        assertFalse("the plain file stayed", Stores.LEFT_OUT.name in plain.files)
+        assertTrue(kept.isEmpty())
+        assertEquals(setOf("org.example.bank"), store().section(Stores.LEFT_OUT).getStringSet("apps", null))
     }
 
     @Test

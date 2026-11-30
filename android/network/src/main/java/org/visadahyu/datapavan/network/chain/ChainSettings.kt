@@ -33,6 +33,8 @@ class ChainSettings private constructor(
     private val memoryOnly: () -> Boolean,
     /** Whether this is the wipe's frozen copy, whose password was opened before its key went. */
     private val frozen: Boolean = false,
+    /** Whether the sealed settings are open: while they are not, the password reads as none, never made anew (S1). */
+    private val opened: () -> Boolean = { true },
 ) {
     var on: Boolean
         get() = prefs.getBoolean(ON, false)
@@ -118,9 +120,10 @@ class ChainSettings private constructor(
     /**
      * The password the network part offers for the tool's proxy, made on first use: 20 characters of letters and
      * digits, about 116 bits, with no character a keyboard or a tool's settings could mangle. Null when
-     * the Keystore cannot keep it.
+     * the Keystore cannot keep it, and while the sealed settings cannot be opened, whose empty view would otherwise make
+     * a new one in place of the one the user set in the tool (W9 parts 3 and 3b's review, S1).
      */
-    fun password(): String? = if (frozen) Frozen.password else try {
+    fun password(): String? = if (frozen) Frozen.password else if (!opened()) null else try {
         prefs.getString(PASSWORD, null)?.let(::decrypt) ?: generate().also { made -> prefs.edit { putString(PASSWORD, encrypt(made)) } }
     } catch (e: GeneralSecurityException) {
         null
@@ -226,13 +229,17 @@ class ChainSettings private constructor(
          */
         fun of(context: Context): ChainSettings {
             val app = context.applicationContext
-            return over(SealedSettings.of(app).section(Stores.CHAIN)) { Profile.on(app) }
+            val sealed = SealedSettings.of(app)
+            return over(sealed.section(Stores.CHAIN), opened = { sealed.state == SealedSettings.State.OPEN }) { Profile.on(app) }
         }
 
-        /** The same over [disk], with the tool in memory while [memoryOnly], for the JVM tests too. */
-        internal fun over(disk: SharedPreferences, memoryOnly: () -> Boolean): ChainSettings {
+        /**
+         * The same over [disk], with the tool in memory while [memoryOnly] and the password read only while [opened], for
+         * the JVM tests too.
+         */
+        internal fun over(disk: SharedPreferences, opened: () -> Boolean = { true }, memoryOnly: () -> Boolean): ChainSettings {
             Frozen.chain?.let { return ChainSettings(it, { true }, frozen = true) }
-            return ChainSettings(disk, memoryOnly)
+            return ChainSettings(disk, memoryOnly, opened = opened)
         }
     }
 }

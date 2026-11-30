@@ -655,29 +655,38 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
   so the stores and `Frozen`'s copies read it as they read their preferences; the file is opened once per process, at
   `NetworkProcess.apply` on the worker, and read from memory after, so that the engine's hand-overs never wait for the
   Keystore; `apply` seals the whole file again on a thread of its own, `commit` before it returns, each beside the old
-  file and renamed into place; a store with every section empty keeps no file. What the profile keeps in memory alone
+  file and renamed into place, the seal and the flush outside the store's lock, so that a change on the main thread
+  never waits for the Keystore (W9 parts 3 and 3b's review, S's minor 2); a store with every section empty keeps no
+  file. What the profile keeps in memory alone
   (the chain's tool, the apps and tools chosen one by one) never reaches a section.
   - **Migration.** A plain preference file of a section that an earlier build wrote is read into its section at the
-    open, the file is sealed, and only then is the plain file deleted; a seal that fails keeps it for the next write.
+    open, the file is sealed, and only then is the plain file deleted; a seal that fails keeps it for the next write,
+    and a delete that fails is tried again (S's minor 5).
     A plain file found beside a sealed one (a crash between the two, or an emulator check's file) replaces its section.
     Flash may keep the old plain file's blocks until they are reused, as for every store here.
-  - **Cannot be opened now** (the Keystore busy or restarting): the store reads as empty, keeps a change made meanwhile
-    to lay over the file's values once it opens, and never writes over the file. The service holds every app as N5's
-    hold does (the held chain over every app but Advanced's own, no route, no app left out), so that no chained app is
-    read as unchained, and asks the store to open again after 2, 5, 15, 30 and 60 seconds, then each minute; the
-    network screen says so (`settings_closed`). It ends when the store opens.
+  - **Cannot be opened now** (the Keystore busy or restarting): the store reads as empty, refuses every change
+    meanwhile, since a change made over the empty view would replace the file's values once it opens (S1), and never
+    writes over the file; the chain's password reads as none rather than being made anew. The service holds every app
+    as N5's hold does (the held chain over every app but Advanced's own, no route, no app left out), so that no chained
+    app is read as unchained, and asks the store to open again after 2, 5, 15, 30 and 60 seconds, then each minute, off
+    the main thread alone; the network screen says so and shows none of the six stores' sections meanwhile
+    (`settings_closed`). It ends when the store opens: the profile's moves, skipped meanwhile, are made again (S's
+    minor 1), and the names' setting and the network's proxy choice are handed before any route (S2).
   - **Lost for good** (key A gone, as after a reset of the phone's Keystore, or the file damaged): `TunnelStore`'s
     path. The settings go (the file is deleted, every section starts empty), the process lives, and the user is told:
     a marker (`network-settings.lost`, its presence alone) stays until the user has read so, one notification
     meanwhile (`lost_title`, which names nothing, with `settings_lost_notice`), and the network screen's first card
     (`settings_lost_*`). Since nothing tells which apps went through the tool or the network's proxy, every app is held
-    as above until the card's "Let the apps go their way"; each app then goes directly until the user sets the chain
-    and the rest again.
+    as above until the card's "Let the apps go their way"; each app then goes its usual way, directly unless a WireGuard
+    configuration carries it, until the user sets the chain and the rest again. Where the marker cannot be written, the
+    file stays and the store stays closed, every app held, until it can (S's minor 3).
   - **Wipes.** A wipe deletes the file first, with its sections, any plain file left and the marker, before key A goes
-    with the configurations, and the sweep deletes whatever is left; a wipe's frozen copy keeps the running tunnel's.
+    with the configurations, every change refused until key A is gone (S's minor 4), and the sweep deletes whatever is
+    left; a wipe's frozen copy keeps the running tunnel's.
   - **Checked** by JVM tests (`SealedSettingsTest`: sealing and opening, reads from memory, the migration and a seal
-    that fails during it, a key lost or a file damaged, a store that cannot be opened now, the wipe and `Frozen`'s
-    copy, the label) and on the emulator (`scripts/verify-sealed-settings.sh`, in the profile shard: the six plain
+    that fails during it, a key lost or a file damaged, a store that cannot be opened now and the changes it refuses,
+    a read on the main thread, a change during a seal, a loss whose marker cannot be written, a plain file not deleted,
+    the wipe and the changes refused until key A is gone, `Frozen`'s copy, the label) and on the emulator (`scripts/verify-sealed-settings.sh`, in the profile shard: the six plain
     files migrated and deleted, no file of the app's showing a value planted in them, the settings kept across the
     network process's end, and with key A deleted the settings gone, one notification naming nothing, adb's shell held
     with no flow direct, and the card's button letting it reach the server again).

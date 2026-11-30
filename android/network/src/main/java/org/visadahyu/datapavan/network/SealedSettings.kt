@@ -42,15 +42,22 @@ import org.visadahyu.datapavan.safety.Stores
  *   section at the open, the file is sealed, and only then is the plain file deleted; a seal that fails leaves it for
  *   the next write. A plain file found beside a sealed one (a crash between the two, or an emulator check's file)
  *   replaces its section the same way.
- * - **Cannot be opened now** (the Keystore busy or restarting, the file unreadable): the store is [State.CLOSED], reads
- *   as empty, keeps a change in memory to lay over what the file holds once it opens, and [holds] is true, so that the
- *   service holds every app rather than read a chained app's setting as off. It tries again at a read after
- *   [RETRY_MS], and when the service asks.
+ * - **Cannot be opened now** (the Keystore busy or restarting, the file unreadable, or the loss's marker not written):
+ *   the store is [State.CLOSED], reads as empty, refuses every change (`commit` false, `apply` dropped), so that no
+ *   change made over the empty view replaces the file's values once it opens (W9 parts 3 and 3b's review, S1), and
+ *   [holds] is true, so that the service holds every app rather than read a chained app's setting as off. It tries again
+ *   at a read after [RETRY_MS], off the main thread alone ([onMain]: a read there asks the writer's thread to try), and
+ *   when the service asks.
  * - **Lost for good** (key A gone, as after a reset of the phone's Keystore, or the file damaged): `TunnelStore`'s path.
  *   The settings go (the file is deleted and the sections start empty), the process lives, and the user is told: the
  *   marker [Stores.SETTINGS_LOST] stays until the user has read so on the network screen ([seen]), one notification
  *   shows meanwhile, and the service holds every app, since nothing tells which went through the tool or the network's
- *   proxy.
+ *   proxy. Where the marker cannot be written, the file stays and the store stays closed, held, until it can.
+ *
+ * A write takes what to seal under the store's lock and seals and flushes it outside, under a lock of the file's own
+ * ([io]), so that a change on the main thread never waits for the Keystore or the disk; a change made meanwhile is
+ * sealed by the write after. From a wipe ([wipe]) until [wipeEnded], once key A has gone with the configurations, every
+ * change is refused, so that nothing is sealed under the key the wipe deletes.
  */
 internal class SealedSettings(
     private val file: File,
@@ -61,13 +68,16 @@ internal class SealedSettings(
     /** Runs a write after a delay, off the caller's thread on the phone; the JVM tests run it at once. */
     private val later: (delayMs: Long, task: () -> Unit) -> Unit = { _, task -> task() },
     private val clock: () -> Long = { System.nanoTime() / 1_000_000 },
+    /** Whether the caller is the main thread, where nothing waits for the Keystore: the JVM tests have none. */
+    private val onMain: () -> Boolean = { false },
 ) {
     /** The plain preference files an earlier build wrote, by a section's name. */
     interface Legacy {
         /** What the file holds, or null where there is none. */
         fun read(name: String): Map<String, *>?
 
-        fun delete(name: String)
+        /** Deletes the file; whether it is gone (W9 parts 3 and 3b's review, S's minor 5). */
+        fun delete(name: String): Boolean
     }
 
     enum class State {
@@ -103,8 +113,8 @@ internal class SealedSettings(
     @Volatile
     private var retryAt = 0L
 
-    /** The changes made while closed, laid over the file's values once it opens. */
-    private val whileClosed = mutableListOf<Change>()
+    /** Whether a try to open, asked from the main thread, waits for the writer's thread. */
+    private val opening = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** The plain files read into their sections and not deleted yet, since no seal of them has succeeded. */
     private val plainLeft = mutableSetOf<String>()
@@ -112,11 +122,24 @@ internal class SealedSettings(
     private var dirty = false
     private var queued = false
     private var failures = 0
+
+    /** Counts the changes, so that a write knows whether one came while it sealed. */
+    private var generation = 0L
+
+    /** From a wipe until key A has gone: every change refused (S's minor 4). */
+    private var refusing = false
     private val lock = Any()
 
-    /** Called after the store opens, closes, is lost or the loss is read, outside its lock: the notification and the service. */
+    /** Held across a seal and its write to the disk, never under [lock]: one write at a time, and the wipe after it. */
+    private val io = Any()
+
+    /**
+     * Called after the store opens, closes, is lost or the loss is read, outside its lock: the notification and the
+     * service; [reopened] where it opened after it could not be opened, when the profile's moves, skipped meanwhile, are
+     * made again (S's minor 1).
+     */
     @Volatile
-    var changed: () -> Unit = {}
+    var changed: (reopened: Boolean) -> Unit = {}
 
     /**
      * Whether the service holds every app for these settings: they cannot be opened now, or they were lost and the user
@@ -133,17 +156,30 @@ internal class SealedSettings(
     /** The section of [store], one of [SECTIONS]. */
     fun section(store: Stores.Store): SharedPreferences = requireNotNull(sections[store.name]) { "No section ${store.name}" }
 
-    /** Opens the store on the first read, and again while it is closed once [RETRY_MS] passed; an open store takes no lock. */
+    /**
+     * Opens the store on the first read, and again while it is closed once [RETRY_MS] passed; an open store takes no lock.
+     * On the main thread the writer's thread tries instead, once at a time, and the read goes on with what is there.
+     */
     private fun readable() {
         when (state) {
             State.OPEN -> return
             State.CLOSED -> if (clock() < retryAt) return
             State.UNREAD -> Unit
         }
-        open()
+        if (!onMain()) {
+            open()
+        } else if (opening.compareAndSet(false, true)) {
+            later(0) {
+                try {
+                    open()
+                } finally {
+                    opening.set(false)
+                }
+            }
+        }
     }
 
-    /** Opens the store, once per process and again while it is closed, and says how it stands. */
+    /** Opens the store, once per process and again while it is closed, and says how it stands. Never on the main thread. */
     fun open(): State {
         val before: Pair<State, Boolean>
         val after: Pair<State, Boolean>
@@ -153,7 +189,9 @@ internal class SealedSettings(
             after = state to lostNow
         }
         // An ordinary first open tells no one.
-        if (before != after && !(before.first == State.UNREAD && after == (State.OPEN to false))) changed()
+        if (before != after && !(before.first == State.UNREAD && after == (State.OPEN to false))) {
+            changed(before.first == State.CLOSED && after.first == State.OPEN)
+        }
         return after.first
     }
 
@@ -186,7 +224,7 @@ internal class SealedSettings(
         openedLocked()
     }
 
-    /** Open: the plain files read into their sections, then the changes made while closed laid over, then sealed if any. */
+    /** Open: the plain files read into their sections, then sealed on the writer's thread if any. */
     private fun openedLocked() {
         state = State.OPEN
         failures = 0
@@ -197,12 +235,10 @@ internal class SealedSettings(
             plainLeft += store.name
             changes = true
         }
-        for (change in whileClosed) values = change.over(values)
-        changes = changes || whileClosed.isNotEmpty()
-        whileClosed.clear()
         if (changes) {
+            generation++
             dirty = true
-            writeLocked()
+            queueLocked(0)
         }
     }
 
@@ -212,15 +248,20 @@ internal class SealedSettings(
         retryAt = clock() + RETRY_MS
     }
 
-    /** Lost for good: the marker first, so that a crash before the file goes finds the loss again; then the file goes. */
+    /**
+     * Lost for good: the marker first, so that a crash before the file goes finds the loss again; then the file goes.
+     * Where the marker cannot be written, nothing goes: the store stays closed, every app held, and tries again (S's
+     * minor 3), rather than delete the file and let the next start run unheld and untold.
+     */
     private fun loseLocked() {
-        Log.w(TAG, "The network part's settings can no longer be opened: they go, and the user is told")
         try {
             lostMarker.parentFile?.mkdirs()
             lostMarker.createNewFile()
         } catch (e: IOException) {
             Log.w(TAG, "The loss of the network part's settings could not be marked", e)
         }
+        if (!lostMarker.isFile) return closeLocked(null)
+        Log.w(TAG, "The network part's settings can no longer be opened: they go, and the user is told")
         lostNow = true
         file.delete()
         values = emptyMap()
@@ -234,21 +275,30 @@ internal class SealedSettings(
 
     /**
      * Seals every section that holds something into the file, in place of the old one whole, or deletes the file where
-     * none does; then the plain files read in go. A failure leaves the old file and the plain ones, and is tried again
-     * a few times, then at the next change.
+     * none does; then the plain files read in go. What is sealed is taken under [lock], and sealed and written outside it
+     * under [io]. A failure leaves the old file and the plain ones, and is tried again a few times, then at the next
+     * change; a plain file that is not gone is tried again the same way.
      */
-    private fun writeLocked(): Boolean {
-        if (state != State.OPEN) return false
-        val kept = values.filterValues { it.isNotEmpty() }
+    private fun write(): Boolean = synchronized(io) {
+        val kept: Map<String, Map<String, Any>>
+        val at: Long
+        val plain: Set<String>
+        synchronized(lock) {
+            if (state != State.OPEN || refusing) return false
+            if (!dirty) return true
+            kept = values.filterValues { it.isNotEmpty() }
+            at = generation
+            plain = plainLeft.toSet()
+        }
         try {
             if (kept.isEmpty()) {
                 if (file.exists() && !file.delete()) throw IOException("The settings' file could not be deleted")
             } else {
-                val plain = encode(kept)
+                val bytes = encode(kept)
                 val sealed = try {
-                    byteArrayOf(TunnelStore.Key.A.mark) + wrap.wrap(SLOT, Wrap.Part.SETTINGS, plain)
+                    byteArrayOf(TunnelStore.Key.A.mark) + wrap.wrap(SLOT, Wrap.Part.SETTINGS, bytes)
                 } finally {
-                    plain.fill(0)
+                    bytes.fill(0)
                 }
                 val fresh = File(file.parentFile, "${file.name}.new")
                 file.parentFile?.mkdirs()
@@ -261,25 +311,36 @@ internal class SealedSettings(
                 }
             }
         } catch (e: IOException) {
-            return failedLocked(e)
+            return failed(e)
         } catch (e: GeneralSecurityException) {
-            return failedLocked(e)
+            return failed(e)
         } catch (e: ProviderException) {
-            return failedLocked(e)
+            return failed(e)
         } catch (e: IllegalStateException) {
             // The Keystore gave an IV of another length (KeystoreWrap's check).
-            return failedLocked(e)
+            return failed(e)
         }
-        dirty = false
-        failures = 0
-        for (name in plainLeft) legacy.delete(name)
-        plainLeft.clear()
-        return true
+        val gone = plain.filter(legacy::delete).toSet()
+        synchronized(lock) {
+            if (generation == at) dirty = false
+            plainLeft -= gone
+            if (gone.size < plain.size) {
+                // A plain copy stays on the disk: sealed again and deleted again after a pause that grows (S's minor 5).
+                Log.w(TAG, "A plain file of the network part's settings could not be deleted")
+                dirty = true
+                TunnelStore.retryAfterMs(failures++)?.let(::queueLocked)
+            } else {
+                failures = 0
+                // A change made while this one was sealed.
+                if (dirty) queueLocked(0)
+            }
+        }
+        true
     }
 
-    private fun failedLocked(e: Exception): Boolean {
+    private fun failed(e: Exception): Boolean {
         Log.w(TAG, "The network part's settings could not be sealed now", e)
-        TunnelStore.retryAfterMs(failures++)?.let(::queueLocked)
+        synchronized(lock) { TunnelStore.retryAfterMs(failures++)?.let(::queueLocked) }
         return false
     }
 
@@ -287,10 +348,8 @@ internal class SealedSettings(
         if (queued) return
         queued = true
         later(delayMs) {
-            synchronized(lock) {
-                queued = false
-                if (dirty) writeLocked()
-            }
+            synchronized(lock) { queued = false }
+            write()
         }
     }
 
@@ -303,42 +362,62 @@ internal class SealedSettings(
         }
     }
 
-    /** Makes [change], sealed before it returns where [now] (`commit`), else on the writer's thread (`apply`). */
+    /**
+     * Makes [change], sealed before it returns where [now] (`commit`), else on the writer's thread (`apply`); refused while
+     * the store is not open, or a wipe runs (S1; S's minor 4): false, and nothing changed.
+     */
     private fun change(change: Change, now: Boolean): Boolean {
         readable()
+        // Read before the lock too, which a try to open holds across the Keystore: a refusal never waits for it.
+        if (state != State.OPEN) return refused(change)
         synchronized(lock) {
+            if (state != State.OPEN || refusing) return refused(change)
             values = change.over(values)
-            if (state != State.OPEN) {
-                whileClosed += change
-                return false
-            }
+            generation++
             dirty = true
-            if (now) return writeLocked()
-            queueLocked(0)
-            return true
+            if (!now) {
+                queueLocked(0)
+                return true
+            }
         }
+        return write()
+    }
+
+    /** Logs a change refused, without its values; false, for [change] to return. */
+    private fun refused(change: Change): Boolean {
+        Log.w(TAG, "A change of the network part's settings (${change.section}) was refused: they are not open, or a wipe runs")
+        return false
     }
 
     /**
      * ADR 0047's wipe (decision 7): every section, the file, any plain file left and the loss's marker, so that the store
-     * reads as empty, and open, after it. [Frozen]'s copy, taken before, keeps the running tunnel's.
+     * reads as empty, and open, after it. A write under way ends first. Every change is refused from here until
+     * [wipeEnded], once key A has gone too (S's minor 4). [Frozen]'s copy, taken before, keeps the running tunnel's.
      */
     fun wipe() {
         val was: Pair<State, Boolean>
-        synchronized(lock) {
-            was = state to lostNow
-            values = emptyMap()
-            whileClosed.clear()
-            dirty = false
-            file.delete()
-            File(file.parentFile, "${file.name}.new").delete()
-            for (store in SECTIONS) legacy.delete(store.name)
-            plainLeft.clear()
-            lostMarker.delete()
-            lostNow = false
-            state = State.OPEN
+        synchronized(io) {
+            synchronized(lock) {
+                was = state to lostNow
+                refusing = true
+                values = emptyMap()
+                dirty = false
+                generation++
+                file.delete()
+                File(file.parentFile, "${file.name}.new").delete()
+                for (store in SECTIONS) legacy.delete(store.name)
+                plainLeft.clear()
+                lostMarker.delete()
+                lostNow = false
+                state = State.OPEN
+            }
         }
-        if (was != (State.OPEN to false)) changed()
+        if (was != (State.OPEN to false)) changed(false)
+    }
+
+    /** The wipe's key A is gone (`TunnelStore.wipe`): changes are taken again, sealed under the key made next. */
+    fun wipeEnded() {
+        synchronized(lock) { refusing = false }
     }
 
     /** The user read on the network screen that the settings were lost: the marker goes, and the hold with it. */
@@ -348,7 +427,7 @@ internal class SealedSettings(
             lostMarker.delete()
             lostNow = false
         }
-        changed()
+        changed(false)
     }
 
     /**
@@ -450,9 +529,8 @@ internal class SealedSettings(
             return context.getSharedPreferences(name, Context.MODE_PRIVATE).all
         }
 
-        override fun delete(name: String) {
-            if (File(folder, "$name.xml").exists() || File(folder, "$name.xml.bak").exists()) context.deleteSharedPreferences(name)
-        }
+        override fun delete(name: String): Boolean =
+            if (File(folder, "$name.xml").exists() || File(folder, "$name.xml.bak").exists()) context.deleteSharedPreferences(name) else true
     }
 
     /** A stream whose buffer is zeroed after use. */
@@ -586,6 +664,7 @@ internal class SealedSettings(
                     File(app.noBackupFilesDir, Stores.SETTINGS_LOST.name),
                     KeystoreWrap(Stores.TUNNELS_KEY_A.name),
                     PlainFiles(app),
+                    onMain = { android.os.Looper.myLooper() == android.os.Looper.getMainLooper() },
                     later = { delayMs, task ->
                         writer.schedule(
                             Runnable {
@@ -600,7 +679,7 @@ internal class SealedSettings(
                         )
                     },
                 ).also { store ->
-                    store.changed = {
+                    store.changed = { _ ->
                         Notices.show(app, Notices.Kind.SETTINGS_LOST, store.lost)
                         NetworkVpnService.handSettings()
                     }

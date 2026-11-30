@@ -578,6 +578,9 @@
     <string name="settings_lost_seen">Let the apps go their way</string>
     <string name="settings_lost_notice">Datapavan can no longer open its VPN settings. Open Datapavan to choose what your apps do.</string>
     <!-- While the sealed settings cannot be opened now (the Keystore busy or restarting), every app is held until they
-         open, which the network part tries again on its own; a line of the network screen, under the card above. -->
-    <string name="settings_closed">Datapavan cannot open its VPN settings right now, so it holds every app and nothing goes out. It tries again on its own.</string>
+         open, which the network part tries again on its own; a line of the network screen, under the card above. The
+         sections of the six sealed stores (names, tracker blocking, the chain, the configurations and their routes, the
+         apps left out, the log switch) are not shown meanwhile, and a change of them is refused (W9 parts 3 and 3b's
+         review, S1). -->
+    <string name="settings_closed">Datapavan cannot open its VPN settings right now, so it holds every app and nothing goes out. It tries again on its own. Until then its settings are not shown here and cannot be changed.</string>
 </resources>
