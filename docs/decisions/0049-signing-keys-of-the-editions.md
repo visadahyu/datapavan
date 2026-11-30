@@ -376,6 +376,51 @@ is still built and signed from it.
 - **The three places and who holds each share,** which stay private. The second key holder, at 1.0 (ADR 0039).
 - **The key that signs Sigsum entries,** which ADR 0043's build decides.
 
+## Record
+
+**2026-11-30, the library of decision 4, fetched and read** (0.2.0's build of this ADR; the download with the
+maintainer's word of the same day):
+- **What was fetched.** `shamir-secret-sharing` 0.0.4 from the npm registry, the version this ADR names. The
+  tarball's integrity, as the registry records it and as computed from the file:
+  `sha512-ui8u/cIg2j16b9on/LH3V/glL6wHdwiTo/Iajzqx0STniBvuOzl6VYUxhrow3waF0dggovJfYiBZSWfTAN4XLQ==` (SHA-256
+  `55afc13e8c2da556d4779073c3339dda77f98cbf12cccd94ce574f574eb4d152`). Its `gitHead` is commit `ab8673658aee`, tagged
+  `v0.0.4`. Its `src/`, `LICENSE` and `package.json` are the repository's at that commit, byte for byte. It declares
+  no dependency and no install script.
+- **What runs.** Node loads the CommonJS build, `index.js`, which takes its randomness from `csprng.node.js`
+  (`crypto.randomBytes`). Read against `src/index.ts`, it is the same code: the same tables, which are the powers of
+  `0xe5` modulo x⁸ + x⁴ + x³ + x + 1 and their logarithms (checked), the same checks and the same arithmetic. These
+  files, with `package.json` and `LICENSE`, are kept unchanged in `scripts/vendor/shamir-secret-sharing-0.0.4/`.
+  `scripts/key-shares.mjs` pins each one's SHA-256 and refuses a changed one.
+- **The diff from the audited code.** The finding of Cure53's audit (February 2023) named in the context was answered
+  by commit `d02a027` (2023-02-27, "Ensure coefficient at t-1 is non-zero", merged from a branch named
+  `PVY-01-002`), released in 0.0.1. The audited code is taken here as the release before that fix, `0.0.1-beta.6`
+  (commit `3383ad9`, 2023-01-27); the report's own statement of the commit it read was not checked. From `3383ad9` to
+  0.0.4, `src/` changed in five ways:
+  - the random source moved into modules of its own: Node's `crypto.randomBytes`, or the browser's
+    `crypto.getRandomValues`, as before;
+  - every GF(2⁸) operation checks that its inputs are bytes;
+  - evaluating the secret polynomial at x = 0 throws, where it returned the secret;
+  - comments explain that the shuffle of the x coordinates is biased, which Shamir's scheme does not need to be
+    otherwise;
+  - **PVY-01-002's change is reverted** (commit `3333451`, 2025-01-10, "Revert '8d6d39d: Merge pull request #2 from
+    privy-io/PVY-01-002'", released in 0.0.4). The top coefficient is again drawn, like every other, from all 256
+    values, zero included, as in the audited code.
+- **What the revert means.** The commit gives no reason. Read here: Shamir's scheme keeps a share independent of the
+  secret only if the coefficients are uniformly random. A top coefficient forced to be non-zero tells the holder of
+  one share of a 2-of-3 split that each byte of the secret differs from that share's byte, a small leak in every
+  byte. So the revert restores the scheme, and the context above, "found one high-severity flaw …, which release
+  0.0.1 fixed", does not describe 0.0.4: its coefficients are drawn as in the code Cure53 read. Zellic's audit,
+  linked from the README, was not read for this record. The bias of the shuffle changes which x coordinates the
+  shares get, not what one share reveals.
+- **What the library leaves to its user.** It does not check what it reconstructs, so `key-shares.mjs` compares the
+  bundle's SHA-256 after combining, as decision 4 says. Its README also advises that a secret that is not uniformly
+  random be encrypted first and its key split. With uniform coefficients, one share says nothing of any secret,
+  uniform or not, so the bundle is split as decision 4 says, with no encryption of its own.
+- **The share files** carry the header decision 4 lists, plus the share's own SHA-256 and length for the yearly
+  check, and the share's bytes in base64, so that a share can also be printed. `scripts/key-shares-test.mjs`, part
+  of `scripts/check.sh`, holds fixed vectors made with this version, which every pair must recover through the
+  library and through the test's own interpolation, and round trips through files.
+
 ## Sources
 
 All read on 2026-11-14.
@@ -388,7 +433,8 @@ All read on 2026-11-14.
 - APK Signature Scheme v3.1: https://source.android.com/docs/security/features/apksigning/v3-1
 - Android 13 features, "APK Signature Scheme v3.1": https://developer.android.com/about/versions/13/features
 - Privy, `shamir-secret-sharing`: https://github.com/privy-io/shamir-secret-sharing, its releases, and the npm
-  registry's record (https://registry.npmjs.org/shamir-secret-sharing)
+  registry's record (https://registry.npmjs.org/shamir-secret-sharing); for the record, read on 2026-11-30: the
+  registry's record of 0.0.4, its tarball, and the repository's history from `3383ad9` to `v0.0.4`
 - Cure53, "Audit-Report Privy.io Shamir Secret Sharing 02.2023":
   https://cure53.de/audit-report_privy-sss-library.pdf
 - `ssss`: https://sources.debian.org/data/main/s/ssss/0.5-5/doc.html
