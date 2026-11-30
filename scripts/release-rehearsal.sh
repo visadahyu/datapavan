@@ -15,9 +15,15 @@
 # scripts/verify-network-release.sh runs Advanced's release build on an emulator.
 #
 #   scripts/release-rehearsal.sh [--install] [EDITION]    EDITION: basic (the default) or advanced
+#
+# With --rotate, the rehearsal of a key's rotation instead (ADR 0049, decision 3), both editions on four emulators:
+# scripts/rotation-rehearsal.sh, which says what it does and takes the rest of the arguments.
+#
+#   scripts/release-rehearsal.sh --rotate [--avds AVD,AVD...] [--editions basic,advanced] [--work DIRECTORY] ...
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+[ "${1:-}" != --rotate ] || exec "$ROOT/scripts/rotation-rehearsal.sh" "$@"
 INSTALL=""
 EDITION=basic
 for arg in "$@"; do
