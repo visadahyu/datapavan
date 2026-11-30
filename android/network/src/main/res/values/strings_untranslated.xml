@@ -565,4 +565,19 @@
          title is setup_start_title, its button setup_start_button. It names no wipe, since a new user may read it too;
          the ongoing notification says nothing of it. -->
     <string name="held_start">Your apps cannot connect for now. Datapavan Advanced\'s VPN started on its own before setup was finished, so it holds every app until you choose them again. To let them connect, finish setup and tap Start on its last step.</string>
+
+    <!-- W9, part 3b (ADR 0047's threat 3; the audit's major 9): the network part's small settings, sealed under key A
+         (SealedSettings), can no longer be opened, as after a reset of the phone's Keystore. They went, and every app is
+         held, none sent directly, until the user taps settings_lost_seen on the network screen's first card, behind
+         Advanced's own code. Their notification's title is lost_title; settings_lost_notice is its text, which names no
+         app and no setting, as the lock screen's version shows its title alone. As tunnels_lost_* say of the
+         configurations. -->
+    <string name="settings_lost_title">Your VPN settings can no longer be opened</string>
+    <string name="settings_lost_body">Datapavan can no longer open the settings it kept for its VPN, as after the phone\'s key store was reset. So they are gone. It does not know which apps went through your circumvention tool or a network\'s proxy. So it holds every app, and nothing goes out, until you tap the button below.</string>
+    <string name="settings_lost_note">The settings that went are the apps you send through your tool, the apps left out of the VPN, tracker blocking, your proxy choices, how apps look up names, and the apps whose proxies are logged. Once you tap, each app goes directly until you set them again.</string>
+    <string name="settings_lost_seen">Let the apps go their way</string>
+    <string name="settings_lost_notice">Datapavan can no longer open its VPN settings. Open Datapavan to choose what your apps do.</string>
+    <!-- While the sealed settings cannot be opened now (the Keystore busy or restarting), every app is held until they
+         open, which the network part tries again on its own; a line of the network screen, under the card above. -->
+    <string name="settings_closed">Datapavan cannot open its VPN settings right now, so it holds every app and nothing goes out. It tries again on its own.</string>
 </resources>

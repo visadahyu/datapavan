@@ -127,6 +127,12 @@ class MainActivity : ComponentActivity() {
     /** The apps the user left out of the tunnel (ADR 0041). */
     private val leftOut = mutableStateOf(emptySet<String>())
 
+    /** Whether the sealed settings were lost and the user has not read so yet (W9, part 3b; [SealedSettings.lost]). */
+    private val settingsLost = mutableStateOf(false)
+
+    /** Whether the sealed settings cannot be opened now (W9, part 3b; [SealedSettings.State.CLOSED]). */
+    private val settingsClosed = mutableStateOf(false)
+
     /** Tracker blocking's settings and its global pause (W8, part 3a; ADR 0053), read again each second while shown. */
     private val blocking = mutableStateOf(org.visadahyu.datapavan.network.ui.BlockingSettingsView())
 
@@ -288,6 +294,10 @@ class MainActivity : ComponentActivity() {
                     readDns()
                     // The pause ends by itself: the screen says so within a second.
                     readBlocking()
+                    // Flags in memory, the store opened at the process's start.
+                    val sealed = SealedSettings.of(this@MainActivity)
+                    settingsLost.value = sealed.lost
+                    settingsClosed.value = sealed.state == SealedSettings.State.CLOSED
                     delay(STATES_EVERY_MS)
                 }
             }
@@ -349,6 +359,9 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     held = held,
+                    settingsLost = settingsLost.value,
+                    onSettingsSeen = ::settingsSeen,
+                    settingsClosed = settingsClosed.value,
                 )
                 if (otherVpnAsk.value) {
                     org.visadahyu.datapavan.network.setup.OtherVpnDialog(
@@ -666,6 +679,25 @@ class MainActivity : ComponentActivity() {
                     replacing = null
                     openFile.launch(arrayOf("*/*"))
                 }
+            }
+        }
+    }
+
+    /**
+     * The user read that the sealed settings were lost (W9, part 3b): the marker goes, the running service hands every
+     * app's route from the stores, now empty, and the screen reads them again.
+     */
+    private fun settingsSeen() {
+        worker.execute {
+            SealedSettings.of(this).seen()
+            runOnUiThread {
+                settingsLost.value = false
+                leftOut.value = LeftOut.of(this).apps
+                chain.value = chain.value.copy(logDestinations = ChainSettings.of(this).logDestinationsInEffect)
+                searchTool()
+                countChosen()
+                readBlocking()
+                readDns()
             }
         }
     }

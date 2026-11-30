@@ -40,8 +40,11 @@ interface Wrap {
     /** Where the key lives, for the screen. */
     fun home(): KeyHome
 
-    /** What of a configuration a wrap holds, or the store's state (slot 0). */
-    enum class Part(val label: String) { NAME("name"), TEXT("text"), STATE("state") }
+    /**
+     * What of a configuration a wrap holds, or the store's state (slot 0), or the network part's small settings, which
+     * [org.visadahyu.datapavan.network.SealedSettings] seals under key A too (W9, part 3b).
+     */
+    enum class Part(val label: String) { NAME("name"), TEXT("text"), STATE("state"), SETTINGS("settings") }
 }
 
 /** What an unwrap gave. */
@@ -88,7 +91,9 @@ class KeystoreWrap(private val alias: String, private val unlockedOnly: Boolean 
 
     override fun wrap(slot: Int, part: Wrap.Part, plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key() ?: generate())
+        // Under one lock for every instance: the configurations' store and the sealed settings each hold one for key A,
+        // and two that made it at once would leave the first one's wraps under a key replaced.
+        cipher.init(Cipher.ENCRYPT_MODE, synchronized(GENERATING) { key() ?: generate() })
         cipher.updateAAD(associated(slot, part))
         val iv = cipher.iv
         check(iv.size == IV_BYTES) { "The Keystore gave an IV of ${iv.size} bytes" }
@@ -188,6 +193,9 @@ class KeystoreWrap(private val alias: String, private val unlockedOnly: Boolean 
         /** Key B: needs an unlocked phone. */
         val UNLOCKED_ALIAS = org.visadahyu.datapavan.safety.Stores.TUNNELS_KEY_B.name
         private const val TAG = "NetworkTunnels"
+
+        /** Held while a key is looked up and, where there is none, made. */
+        private val GENERATING = Any()
         private const val PROVIDER = "AndroidKeyStore"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val KEY_BITS = 256
@@ -218,9 +226,11 @@ class KeystoreWrap(private val alias: String, private val unlockedOnly: Boolean 
 
 /**
  * The associated data of a wrap: a label of its own, the record's version, the slot's number and the part, so that a
- * wrap opens only where it was made.
+ * wrap opens only where it was made. The sealed settings' label is theirs alone, so that neither store's file opens as
+ * the other's.
  */
 fun associated(slot: Int, part: Wrap.Part): ByteArray {
-    val label = "datapavan-network tunnel ${part.label}".toByteArray(Charsets.US_ASCII)
+    val text = if (part == Wrap.Part.SETTINGS) "datapavan-network settings" else "datapavan-network tunnel ${part.label}"
+    val label = text.toByteArray(Charsets.US_ASCII)
     return ByteBuffer.allocate(label.size + 1 + 4).put(label).put(TunnelStore.VERSION).putInt(slot).array()
 }

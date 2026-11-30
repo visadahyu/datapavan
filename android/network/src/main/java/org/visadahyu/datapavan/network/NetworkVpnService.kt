@@ -61,6 +61,23 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var holding = false
 
+    /**
+     * Whether this run holds every app for the network part's sealed settings (W9, part 3b; [SealedSettings.holds]):
+     * they cannot be opened now, so that a chained app's setting would read as off, or they were lost for good and the
+     * user has not read so on the network screen, so that nothing tells which apps went through the tool or a network's
+     * proxy. It holds as N5's [holding] does, and ends when the store opens or the user has read of the loss
+     * ([followSettings]). Main thread, read by the engine's thread in [routeOfApp].
+     */
+    @Volatile
+    private var settingsHeld = false
+
+    /** Whether every app is held, for N5 or for the sealed settings. */
+    private val held: Boolean get() = holding || settingsHeld
+
+    /** The token of the sealed settings' tries to open again while they hold the apps, and how many ran. Main thread. */
+    private val settingsRetry = Any()
+    private var settingsTries = 0
+
     /** ADR 0046 (a)'s summary notification, while the tunnel runs (W9, part 2). */
     private val summary by lazy { org.visadahyu.datapavan.network.summary.SummaryNotice(this) }
 
@@ -1102,11 +1119,12 @@ class NetworkVpnService : VpnService() {
         } catch (e: PackageManager.NameNotFoundException) {
             null
         }
-        if (holding) {
+        if (held) {
             // N5 (ADR 0047, decision 7): until onboarding's start step is passed, every installed app but Advanced's own
             // is held on the chain's held way, the one the profile's start uses while its tool is not found: no tool's
             // UID and a port nothing answers on, so that each flow is refused and none goes directly, whatever the
-            // stores hold. Read before them: a wipe during the hold leaves a frozen copy of empty stores.
+            // stores hold. Read before them: a wipe during the hold leaves a frozen copy of empty stores. Likewise while
+            // the sealed settings cannot be opened, or were lost and the user has not read so (W9, part 3b).
             val held = HeldStart.heldUids(installedUids().asIterable(), android.os.Process.myUid())
             Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinationsInEffect)
             return
@@ -1176,7 +1194,7 @@ class NetworkVpnService : VpnService() {
         // N5 (ADR 0047, decision 7): while every app is held, no configuration is opened and no route handed, so that a
         // tunnelled app falls to the held chain too ([applyChain]); every installed app is named, and one installed
         // meanwhile is asked of the network part, which answers the held chain's way ([routeOfApp]).
-        if (holding) {
+        if (held) {
             Engine.nativeTunnelRoutes(IntArray(0), IntArray(0), logDestinations = false)
             Engine.nativeKnownApps(installedUids())
             routesSet = emptyList()
@@ -1281,7 +1299,7 @@ class NetworkVpnService : VpnService() {
     @Suppress("unused")
     fun routeOfApp(uid: Int): String {
         // N5 (ADR 0047, decision 7): while every app is held, an app installed meanwhile is held on the chain's way too.
-        if (holding) return "tool"
+        if (held) return "tool"
         val packages = packageManager.getPackagesForUid(uid)?.sorted() ?: return ""
         // After a wipe while the tunnel runs, the routes as they were (Frozen; W9, part 1).
         val state = if (Frozen.on) Frozen.routes ?: return "" else try {
@@ -1347,6 +1365,47 @@ class NetworkVpnService : VpnService() {
         heldState.value = false
         applyRoutes()
         if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+    }
+
+    /**
+     * The sealed settings opened at last, or their loss was read on the network screen (W9, part 3b; [handSettings]): the
+     * hold for them ends, and, unless N5's goes on, every app's route is handed from the stores as at a normal start,
+     * and the tunnel set up again where the user left apps out, as [releaseHold] does. Nothing while the tunnel is off, or
+     * where the hold did not change. Main thread only.
+     */
+    private fun followSettings() {
+        if (!active || Frozen.on) return
+        val now = SealedSettings.of(this).holds
+        if (now == settingsHeld) return
+        settingsHeld = now
+        if (now) {
+            retrySettingsLater()
+        } else {
+            main.removeCallbacksAndMessages(settingsRetry)
+            settingsTries = 0
+        }
+        if (holding) return
+        applyRoutes()
+        if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+    }
+
+    /**
+     * While the sealed settings cannot be opened now, the store is asked to open them after a pause that grows
+     * ([org.visadahyu.datapavan.network.tunnel.TunnelStore.retryAfterMs]), then once a minute: the apps stay held
+     * meanwhile, never sent directly. Nothing where they were lost: only the user's reading ends that hold. Main thread.
+     */
+    private fun retrySettingsLater() {
+        main.removeCallbacksAndMessages(settingsRetry)
+        if (SealedSettings.of(this).state != SealedSettings.State.CLOSED) return
+        val wait = org.visadahyu.datapavan.network.tunnel.TunnelStore.retryAfterMs(settingsTries++) ?: SETTINGS_RETRY_MS
+        main.postDelayed({
+            if (!active) return@postDelayed
+            val store = SealedSettings.of(this)
+            // Off the main thread: the open uses the Keystore. The store tells the service once it opened.
+            org.visadahyu.datapavan.network.NetworkProcess.later {
+                if (store.open() == SealedSettings.State.CLOSED) mainThread.post { if (active && settingsHeld) retrySettingsLater() }
+            }
+        }, settingsRetry, wait)
     }
 
     /**
@@ -1463,6 +1522,12 @@ class NetworkVpnService : VpnService() {
         // onboarding is done, as Android's always-on VPN after a wipe, holds every app, decided before anything is handed
         // to the engine or the tunnel is established, so that no formerly chained app's first packet goes out directly.
         holding = HeldStart.holds(HeldStart.byUser(intent?.action), org.visadahyu.datapavan.setup.Setup.done(this), Frozen.on)
+        // The sealed settings likewise (W9, part 3b), opened at the process's start: while they cannot be opened, or were
+        // lost and the user has not read so, every app is held, never read as unchained. A wipe's frozen copy runs on
+        // what the stores held before it, and holds nothing for them.
+        settingsHeld = !Frozen.on && SealedSettings.of(this).holds
+        settingsTries = 0
+        if (settingsHeld) retrySettingsLater()
         // The chain before the engine, so that a chained app's first packet goes through the tool (W6,
         // ADR 0044, unit 12b), and before the tunnel too: from establish() on the apps' packets wait in
         // it until the engine reads them, and setting the chain reads the network part's settings and the tool table
@@ -1650,7 +1715,7 @@ class NetworkVpnService : VpnService() {
             // VPN as their network (ADR 0041). Android allows either a list of apps inside or one of apps
             // outside, so the test's list above replaces this one. While every app is held (N5, ADR 0047 decision 7), none
             // is left out, so that none goes directly; the hold's release sets the tunnel up again with them.
-            disallowed = TunnelSetup.added(if (holding) emptySet() else LeftOut.of(this).apps) { app ->
+            disallowed = TunnelSetup.added(if (held) emptySet() else LeftOut.of(this).apps) { app ->
                 try {
                     builder.addDisallowedApplication(app)
                     true
@@ -1724,6 +1789,8 @@ class NetworkVpnService : VpnService() {
         // A wipe's frozen chain and routes last only as long as the tunnel (W9, part 1), and N5's hold as long as its run.
         Frozen.thaw()
         holding = false
+        settingsHeld = false
+        main.removeCallbacksAndMessages(settingsRetry)
         heldState.value = false
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()
         // The next run reads the tools again before it hands any app or tool the user chose (the proxy record's units C
@@ -1959,7 +2026,7 @@ class NetworkVpnService : VpnService() {
      */
     override fun dump(fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
         // Debug builds: ADR 0047's profile lab (W9, part 1; src/debug/.../ProfileLab.kt), before anything else is read.
-        if (debuggable && args.orEmpty().any { it == "profile-seed" || it == "profile-state" }) {
+        if (debuggable && args.orEmpty().any { it in PROFILE_LAB }) {
             ProfileLab.dump(this, args.orEmpty().toList(), writer)
             return
         }
@@ -2003,6 +2070,8 @@ class NetworkVpnService : VpnService() {
         // Debug builds: whether this run holds every app until onboarding's start step (N5; scripts/verify-held-start.sh).
         // Release builds print nothing of it: under ADR 0047's profile it would tell that a wipe came before.
         if (debuggable) writer.println("routes-held $holding")
+        // Likewise the sealed settings' hold (W9, part 3b; scripts/verify-sealed-settings.sh).
+        if (debuggable) writer.println("settings-held $settingsHeld")
         writer.println(
             "tiles network ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.NETWORK)} " +
                 "pause ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.PAUSE)}",
@@ -3261,6 +3330,20 @@ class NetworkVpnService : VpnService() {
         fun handSetupDone() {
             mainThread.post { instance?.takeIf { it.active }?.releaseHold() }
         }
+
+        /**
+         * Has the running service follow the sealed settings (W9, part 3b): they opened after they could not, they were
+         * lost, or the user read of their loss on the network screen ([SealedSettings.changed]). On the main thread.
+         */
+        fun handSettings() {
+            mainThread.post { instance?.takeIf { it.active }?.followSettings() }
+        }
+
+        /** How long the sealed settings wait between tries once the growing pauses are spent. */
+        private const val SETTINGS_RETRY_MS = 60_000L
+
+        /** The debug builds' dump commands that ProfileLab answers (src/debug), the sealed settings' among them. */
+        private val PROFILE_LAB = setOf("profile-seed", "profile-state", "settings-state", "settings-seen")
 
         private val dnsState = MutableStateFlow<PrivateDns?>(null)
 

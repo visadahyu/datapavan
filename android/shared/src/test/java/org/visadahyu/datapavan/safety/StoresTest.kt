@@ -46,6 +46,8 @@ class StoresTest {
         "Wrap.kt" to setOf("TUNNELS_KEY_A", "TUNNELS_KEY_B"),
         "LogKeys.kt" to setOf("LOG_KEY"),
         "ChainSettings.kt" to setOf("CHAIN_KEY"),
+        // The plain preference files of an earlier build, read once into the sealed settings by a section's name.
+        "SealedSettings.kt" to setOf("CHAIN", "LEFT_OUT", "BLOCKING", "NETWORK_PROXY", "DNS", "LOGGED_PROXIES"),
         "AppLock.kt" to setOf("LOCK_KEY"),
         "NetworkVpnService.kt" to setOf("DATAPACK", "DNS_LAB", "NETWORK_LAB", "LAB_INPUT"),
         "ConnectionLog.kt" to setOf("LOG_DB", "LOG_PREFS"),
@@ -136,8 +138,12 @@ class StoresTest {
         val lockAndPin = Stores.all.filter { it.fate == Stores.Fate.LOCK_AND_PIN }.map { it.name }.toSet()
         assertEquals(setOf("lock", "network-lock", "panic", "panic.lock"), lockAndPin)
         // What the profile does not keep (decision 3): the journal, the review, the scan, the log and its key, and the
-        // chain's tool and the apps' proxies' lines, which are parts of their stores.
+        // chain's tool and the apps' proxies' lines, which are parts of their stores, and of the sealed file that holds
+        // both (W9, part 3b).
         val profile = Stores.all.filter { it.fate == Stores.Fate.PROFILE || it.fate == Stores.Fate.PROFILE_PART }.map { it.name }.toSet()
-        assertEquals(setOf("journal.txt", "sensor_review", "tracker-scan.tsv", "log.db", "network-log", "chain", "logged_proxies"), profile)
+        assertEquals(
+            setOf("journal.txt", "sensor_review", "tracker-scan.tsv", "log.db", "network-log", "chain", "logged_proxies", "network-settings"),
+            profile,
+        )
     }
 }

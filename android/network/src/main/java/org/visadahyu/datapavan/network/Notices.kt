@@ -12,7 +12,8 @@ import android.os.Build
 
 /**
  * The network part's two notifications about its WireGuard configurations (W7, part 2, fix round; the maintainer's
- * decisions of 2026-11-20, ADR 0035). Each names no provider and no configuration, on the lock screen or off it, whose
+ * decisions of 2026-11-20, ADR 0035), the fallback of names and the loss of its sealed settings (W9, part 3b). Each
+ * names no provider, configuration, app or setting, on the lock screen or off it, whose
  * version is its title alone; each opens the network screen. From Android 13 they show only once the user allows
  * the network part's notifications, which W9's onboarding asks.
  */
@@ -37,6 +38,13 @@ internal object Notices {
          * answers.
          */
         DNS_FALLBACK(7_203, R.string.dns_fallback_title, R.string.dns_fallback_text),
+
+        /**
+         * The network part's small settings, sealed under key A, can no longer be opened (W9, part 3b; [SealedSettings]):
+         * they went, and every app is held until the user has read so on the network screen, when it goes. Its title is
+         * [LOST]'s, which names nothing either.
+         */
+        SETTINGS_LOST(7_204, R.string.lost_title, R.string.settings_lost_notice),
     }
 
     private const val CHANNEL = "network-unlock"

@@ -96,6 +96,11 @@ internal fun NetworkScreen(
     onSetup: () -> Unit = {},
     /** Whether the running tunnel holds every app until onboarding's start step (N5, ADR 0047 decision 7). */
     held: Boolean = false,
+    /** Whether the sealed settings were lost and the user has not read so (W9, part 3b), and the way to say it was read. */
+    settingsLost: Boolean = false,
+    onSettingsSeen: () -> Unit = {},
+    /** Whether the sealed settings cannot be opened now, which holds every app until they open (W9, part 3b). */
+    settingsClosed: Boolean = false,
 ) {
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
@@ -135,6 +140,16 @@ internal fun NetworkScreen(
         ) {
             // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): the first line, behind the code.
             if (held) org.visadahyu.datapavan.network.setup.HeldLine()
+            // W9, part 3b: the settings sealed under key A could not be opened again, and every app waits until this is read.
+            if (settingsLost) SettingsLostCard(onSettingsSeen)
+            if (settingsClosed) {
+                Text(
+                    stringResource(R.string.settings_closed),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("settings-closed"),
+                )
+            }
             Text(
                 stringResource(R.string.network_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -384,6 +399,26 @@ private fun LeftOutSection(leftOut: Set<String>, choices: List<AppChoice>, onLoa
                     Checkbox(checked = app.packageName in leftOut, onCheckedChange = null)
                     Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The network part's small settings, sealed under key A, can no longer be opened (W9, part 3b; `SealedSettings`): they
+ * went, and every app is held until the user has read so here; the one button says it was read, and the apps then go
+ * their way, as with nothing set. The first card of the screen, behind Advanced's own lock; it names no app and no
+ * setting's value.
+ */
+@Composable
+private fun SettingsLostCard(onSeen: () -> Unit) {
+    androidx.compose.material3.Card(Modifier.fillMaxWidth().testTag("settings-lost")) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.settings_lost_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.settings_lost_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.settings_lost_note), style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onSeen, modifier = Modifier.testTag("settings-lost-seen")) {
+                Text(stringResource(R.string.settings_lost_seen))
             }
         }
     }

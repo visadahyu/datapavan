@@ -97,6 +97,21 @@ object Stores {
     val LOG_DB = Store("log.db", Place.DATABASE, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
     val LOG_PREFS = Store("log", Place.PREFS, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val LOG_KEY = Store("network-log", Place.KEY, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
+
+    /**
+     * The network part's six small settings in one file sealed under key A (W9, part 3b; ADR 0047's threat 3):
+     * `network.SealedSettings`, one section per store below whose name it bears ([CHAIN], [LEFT_OUT], [BLOCKING],
+     * [NETWORK_PROXY], [DNS], [LOGGED_PROXIES]), each with that store's fate; those six entries are also the plain
+     * preference files an earlier build wrote, each read once into its section and deleted. Absent while every section
+     * is empty.
+     */
+    val SEALED_SETTINGS = Store("network-settings", Place.NO_BACKUP, Owner.NETWORK, Fate.PROFILE_PART, advancedOnly = true)
+
+    /**
+     * Present, and nothing else, once the sealed settings could not be opened again (key A gone, or the file damaged):
+     * they went, and every app is held until the user has read so on the network screen.
+     */
+    val SETTINGS_LOST = Store("network-settings.lost", Place.NO_BACKUP, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val CHAIN = Store("chain", Place.PREFS, Owner.NETWORK, Fate.PROFILE_PART, advancedOnly = true)
     val CHAIN_KEY = Store("network-chain", Place.KEY, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
     val TUNNELS = Store("tunnels", Place.NO_BACKUP, Owner.NETWORK, Fate.WIPED, advancedOnly = true)
@@ -139,7 +154,7 @@ object Stores {
     val all: List<Store> = listOf(
         JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, SETUP, SETUP_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
-        LOG_DB, LOG_PREFS, LOG_KEY, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
+        LOG_DB, LOG_PREFS, LOG_KEY, SEALED_SETTINGS, SETTINGS_LOST, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
         BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, NETWORK_STATE, QR_CAPTURE, LOCK, LOCK_KEY,
         ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB, LOG_MODEL_KEY,
         TUNNELS_PROBE_KEY,
