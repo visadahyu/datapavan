@@ -95,10 +95,11 @@ class StepsTest {
     }
 
     /**
-     * W9 part 1's review K1 with onboarding: while the switch is unasked every network screen asks for a code first, and
-     * onboarding stays outside the lock only for its first two steps, the only ones it can show then, whatever its file
-     * holds; the checklist asks for the code first as the network screen does, and once the question is answered
-     * everything is guarded.
+     * W9 part 1's review K1 with onboarding: while the switch is unasked and no code is set, every network screen asks for
+     * a code first, and onboarding stays outside the lock only for its first two steps, the only ones it can show then,
+     * whatever its file holds; the checklist asks for the code first as the network screen does, and once the question is
+     * answered everything is guarded. A code set while unasked guards the question too, which the lock then asks for
+     * (W9 part 2's review O3: without it, anyone could answer "No" and turn the profile off).
      */
     @Test
     fun only_the_question_is_outside_the_lock_while_unasked() {
@@ -112,11 +113,16 @@ class StepsTest {
             val step = Steps.next(SetupProgress(seen, summary), unasked, retention)
             assertTrue("unasked, $seen and $summary show $step", step == SetupStep.WHAT || step == SetupStep.PROFILE)
         }
-        assertFalse(Steps.guarded(answered = Steps.answered(unasked), checklist = false))
-        assertTrue(Steps.guarded(answered = Steps.answered(unasked), checklist = true))
-        for (value in listOf(ProfileValue.ON, ProfileValue.OFF)) {
-            assertTrue(Steps.guarded(answered = Steps.answered(value), checklist = false))
-            assertTrue(Steps.guarded(answered = Steps.answered(value), checklist = true))
+        assertFalse(Steps.guarded(answered = Steps.answered(unasked), checklist = false, hasCode = false))
+        assertTrue(Steps.guarded(answered = Steps.answered(unasked), checklist = true, hasCode = false))
+        // A code while unasked: the question behind it, and the lock asks for it.
+        assertTrue(Steps.guarded(answered = Steps.answered(unasked), checklist = false, hasCode = true))
+        assertEquals(
+            org.visadahyu.datapavan.network.lock.AppLock.Gate.LOCKED,
+            org.visadahyu.datapavan.network.lock.AppLock.gateFor(unasked, hasCode = true, keyLost = false, open = false),
+        )
+        for (value in listOf(ProfileValue.ON, ProfileValue.OFF)) for (checklist in listOf(false, true)) for (hasCode in listOf(false, true)) {
+            assertTrue(Steps.guarded(answered = Steps.answered(value), checklist = checklist, hasCode = hasCode))
         }
     }
 

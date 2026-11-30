@@ -60,13 +60,15 @@ object Steps {
     fun answered(profile: ProfileValue): Boolean = profile != ProfileValue.UNASKED
 
     /**
-     * Whether Advanced's own lock guards onboarding's screen: from the question's answer on, and the setup checklist
-     * always. While the switch is unasked, Advanced reads it as on and every other network screen asks for a code first
-     * (W9 part 1's review K1, `AppLock.gateFor`); onboarding then shows only its first two steps ([next] gives no other),
-     * outside the lock, since the question comes before any code. The checklist, which the audit's settings open too, is
-     * a network screen as the others are, and asks for the code first while the switch is unasked.
+     * Whether Advanced's own lock guards onboarding's screen: from the question's answer on, the setup checklist always,
+     * and wherever a code is set. While the switch is unasked and no code is set, Advanced reads it as on and every other
+     * network screen asks for a code first (W9 part 1's review K1, `AppLock.gateFor`); onboarding then shows only its
+     * first two steps ([next] gives no other), outside the lock, since the question comes before any code. The
+     * checklist, which the audit's settings open too, is a network screen as the others are, and asks for the code first
+     * while the switch is unasked. A code set while the switch is unasked (from the audit's settings, or kept by a wipe)
+     * guards the question too: without it, anyone could answer "No" and turn the profile off (W9 part 2's review O3).
      */
-    fun guarded(answered: Boolean, checklist: Boolean): Boolean = answered || checklist
+    fun guarded(answered: Boolean, checklist: Boolean, hasCode: Boolean): Boolean = answered || checklist || hasCode
 
     /** What follows Android's notifications dialog, or a tap on the start step's button. */
     enum class Next {

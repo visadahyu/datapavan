@@ -101,12 +101,19 @@ internal fun WhatScreen(onNext: () -> Unit) = Page("setup-what") {
  * what the summary's switch showed.
  */
 @Composable
-internal fun ProfileStep(beforeStore: (ProfileAnswer, () -> Unit) -> Unit, onDone: (ProfileAnswer, Boolean) -> Unit) = Page("setup-profile") {
+internal fun ProfileStep(
+    gated: (ProfileAnswer) -> Boolean,
+    gate: @Composable (proceed: () -> Unit, cancel: () -> Unit) -> Unit,
+    onStored: (ProfileAnswer) -> Unit,
+    onDone: (ProfileAnswer, Boolean) -> Unit,
+) = Page("setup-profile") {
     var wanted by rememberSaveable { mutableStateOf(true) }
     ProfileQuestion(
         advanced = true,
         onDone = { answer -> onDone(answer, wanted) },
-        beforeStore = beforeStore,
+        gated = gated,
+        gate = gate,
+        onStored = onStored,
         below = { answer -> SummaryQuestion(profile = answer != null && answer != ProfileAnswer.NO, wanted = wanted, onWanted = { wanted = it }) },
     )
 }

@@ -201,11 +201,14 @@ questions and starts the network part, nothing more: (1) what Advanced does and 
 decision 1); (2) ADR 0047's question, the one screen both editions compose (`safety/ProfileQuestion.kt`), with ADR
 0046 (a)'s summary below it, "Yes" and "I'm not sure" asking for Advanced's own code first; (3) how long the log keeps
 flows, none chosen in advance and the step left out under the profile; (4) the tool found and every installed tool's
-guide; (5) the start, with Android's notifications asked in its context. While ADR 0047's switch is unasked the first two
-steps, the only ones shown then, are not behind Advanced's lock, since nothing is kept then and the question must come
-before any code; from the answer on every step is, and the setup checklist always is, so that before the answer it asks
-for the code first as every other network screen does (W9 part 1's review K1). A wipe deletes onboarding's file
-(ADR 0047, decision 7), so onboarding runs again after it, behind the code the wipe keeps. No screen names a country, and nothing reads the phone's location, SIM or language to guess an answer.
+guide; (5) the start, with Android's notifications asked in its context. While ADR 0047's switch is unasked and no code
+is set, the first two steps, the only ones shown then, are not behind Advanced's lock, since nothing is kept then and the
+question must come before any code; from the answer on every step is, from the moment the answer is stored ("I'm not
+sure"'s screen of costs included), a code set while the switch is unasked guards the question too, and the setup
+checklist always is guarded, so that before the answer it asks for the code first as every other network screen does
+(W9 part 1's review K1; part 2's review O3 and O4). Behind the lock onboarding reads nothing of its stores until the lock
+is open, and a rotation hands its count over as every guarded screen's (part 2's review O2). A wipe deletes
+onboarding's file (ADR 0047, decision 7), so onboarding runs again after it, behind the code the wipe keeps. No screen names a country, and nothing reads the phone's location, SIM or language to guess an answer.
 
 **The VPN slot is never taken behind the user's back.** `VpnService.prepare` does not only ask: for an app that holds
 consent it makes that app the prepared VPN at once, which tears down the VPN that runs (AOSP's `Vpn.prepare` calls

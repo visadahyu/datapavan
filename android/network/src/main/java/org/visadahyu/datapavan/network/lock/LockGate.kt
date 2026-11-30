@@ -77,18 +77,43 @@ object LockGate {
     /** The guarded screens alive in this process, main thread only. */
     private val screens = java.util.Collections.newSetFromMap(java.util.WeakHashMap<ComponentActivity, Boolean>())
 
+    /**
+     * One guarded screen's count for the lock's timeout ([LockCore.started], [LockCore.stopped]): started once, and at
+     * its stop either handed over, where the screen is made again at once (a rotation, a fold, a new font size or split
+     * screen: the new one's start follows, W9 part 1's review N2), or counted as a leave. Every guarded screen counts
+     * through it, onboarding's too, which counts only from the question's answer on (W9 part 2's review O2).
+     */
+    class Count(private val lock: LockCore) {
+        var counting = false
+            private set
+
+        fun start(atOnce: Boolean) {
+            if (counting) return
+            counting = true
+            lock.started(atOnce)
+        }
+
+        /** The screen stopped; whether the lock closed by it (only a leave, never a hand-over, closes it). */
+        fun stop(changingConfigurations: Boolean, atOnce: Boolean): Boolean {
+            if (!counting) return false
+            counting = false
+            if (changingConfigurations) {
+                lock.handedOver()
+                return false
+            }
+            return lock.stopped(atOnce)
+        }
+    }
+
     /** Guards [activity]; [now] is "Now", which also waits for this screen-on's clear (ADR 0047, decision 6). */
     fun guard(activity: ComponentActivity, now: Boolean = false, opened: () -> Unit) {
         val lock = AppLock.of(activity)
-        screens += activity
+        val count = Count(lock)
+        track(activity)
         activity.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onDestroy(owner: LifecycleOwner) {
-                    screens -= activity
-                }
-
                 override fun onStart(owner: LifecycleOwner) {
-                    lock.started(atOnce = Profile.on(activity))
+                    count.start(atOnce = Profile.on(activity))
                     AppLock.refresh(activity)
                 }
 
@@ -96,18 +121,7 @@ object LockGate {
                 override fun onResume(owner: LifecycleOwner) = AppLock.refresh(activity)
 
                 override fun onStop(owner: LifecycleOwner) {
-                    // Made again at once: the new screen's start follows, and no leave is counted (review N2).
-                    if (activity.isChangingConfigurations) {
-                        lock.handedOver()
-                        return
-                    }
-                    val profile = Profile.on(activity)
-                    if (lock.stopped(atOnce = profile)) {
-                        AppLock.refresh(activity)
-                        // Back into the audit, which the network screens open over in its own task: only they end, not
-                        // the task the user is returning to (review N3).
-                        if (inApp(activity)) finishScreens() else ScreenProtection.finishTasks(activity)
-                    }
+                    if (count.stop(activity.isChangingConfigurations, atOnce = Profile.on(activity))) closed(activity)
                 }
             },
         )
@@ -155,6 +169,28 @@ object LockGate {
     }
 
     private fun cleared(activity: ComponentActivity): Boolean = NetworkProcess.screen.value.let { it.cleared == it.ons }
+
+    /** Counts [activity] among this process's guarded screens, which end together as the profile closes the lock. */
+    fun track(activity: ComponentActivity) {
+        screens += activity
+        activity.lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    screens -= activity
+                }
+            },
+        )
+    }
+
+    /**
+     * The lock closed as [activity] left, under ADR 0047's profile: back into the audit, which the network screens open
+     * over in its own task, only they end, not the task the user is returning to (W9 part 1's review N3); else every
+     * task of the app.
+     */
+    fun closed(activity: ComponentActivity) {
+        AppLock.refresh(activity)
+        if (inApp(activity)) finishScreens() else ScreenProtection.finishTasks(activity)
+    }
 
     /** Ends every guarded screen of this process, the audit's left as they are. */
     private fun finishScreens() {
@@ -379,6 +415,18 @@ internal fun SetCode(onSet: () -> Unit) {
         modifier = Modifier.testTag("lock-set-save"),
     ) { Text(stringResource(R.string.lock_set_save)) }
     said?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+}
+
+/**
+ * A code for the profile in a screen's own place, inside its scroll: onboarding's question, where "Yes" and "I'm not
+ * sure" ask for it before the switch turns on (ADR 0047, decision 6), with a way back to the question.
+ */
+@Composable
+internal fun SetCodeGate(onSet: () -> Unit, onCancel: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        SetCode(onSet)
+        OutlinedButton(onClick = onCancel) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) }
+    }
 }
 
 /** A code-change or a code for the profile, as a full screen with a way back. */

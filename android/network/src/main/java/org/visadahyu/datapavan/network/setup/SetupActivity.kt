@@ -21,10 +21,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,8 +67,11 @@ import org.visadahyu.datapavan.setup.SummaryChoice
  * While ADR 0047's switch is still unasked, onboarding's first two steps are not behind Advanced's own lock: nothing is
  * kept then (unasked reads as the profile in Advanced), and the question must come before any code. Once the question is
  * answered, and as the checklist always ([Steps.guarded]), it is guarded as every other screen of the network part is:
- * the gate composed in place of its content, and its time on screen counted for the lock's timeout ([counting]). "Yes"
- * and "I'm not sure" ask for the code first, where none is set, before the switch turns on (ADR 0047, decision 6).
+ * the gate composed in place of its content, its stores read only once the lock is open (W9 part 1's review N11), and
+ * its time on screen counted for the lock's timeout ([count]), a rotation handed over as on every guarded screen
+ * (review O2). A code set while the switch is unasked guards the question too (review O3), and an answer stored guards
+ * the screen at once, "I'm not sure"'s screen of costs included (review O4). "Yes" and "I'm not sure" ask for the code
+ * first, where none is set, before the switch turns on (ADR 0047, decision 6).
  */
 class SetupActivity : ComponentActivity() {
     private var progress by mutableStateOf(SetupProgress.NEW)
@@ -79,8 +83,20 @@ class SetupActivity : ComponentActivity() {
     /** Whether the question was answered when the screen last looked: the lock guards the screen from then on. */
     private var asked by mutableStateOf(false)
 
-    /** Whether the lock guards the screen now: from the question's answer on, and the checklist always (review K1). */
-    private val guarded: Boolean get() = Steps.guarded(asked, checklist)
+    /** Whether Advanced's own code is set: with one, the lock guards the question too (review O3). */
+    private var hasCode by mutableStateOf(false)
+
+    /**
+     * Whether the lock guards the screen now: from the question's answer on, the checklist always (W9 part 1's review
+     * K1), and wherever a code is set (review O3).
+     */
+    private val guarded: Boolean get() = Steps.guarded(asked, checklist, hasCode)
+
+    /** "Set up again" asked: its steps are started again once the lock is passed, never before (review, its minor). */
+    private var again = false
+
+    /** Whether the stores were read since the screen was made: nothing of them is drawn before. */
+    private var progressRead by mutableStateOf(false)
 
     private var retentionAsked by mutableStateOf(false)
     private var retentionDays by mutableIntStateOf(0)
@@ -90,8 +106,8 @@ class SetupActivity : ComponentActivity() {
     private var battery by mutableStateOf<List<BatteryGuides.Step>>(emptyList())
     private var start by mutableStateOf(StartView())
 
-    /** Whether this screen counts for the lock's timeout now: from its start once the question is answered. */
-    private var counting = false
+    /** The screen's count for the lock's timeout: from its start once it is guarded, a rotation handed over (review O2). */
+    private val count by lazy { org.visadahyu.datapavan.network.lock.LockGate.Count(AppLock.of(this)) }
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) startTunnel() else start = start.copy(refused = true, starting = false, anyway = false)
@@ -132,26 +148,33 @@ class SetupActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
         val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ScreenProtection.attach(this, screenshotsForTests = testBuild && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
-        if (savedInstanceState == null && intent.getBooleanExtra(Setup.EXTRA_AGAIN, false)) Setup.update(this, Steps::again)
+        again = savedInstanceState?.getBoolean(SAVED_AGAIN) ?: intent.getBooleanExtra(Setup.EXTRA_AGAIN, false)
         start = StartView.restore(savedInstanceState)
         checklist = intent.getBooleanExtra(Setup.EXTRA_CHECKLIST, false)
-        asked = Profile.value(this) != ProfileValue.UNASKED
+        // The timeout first, before the screen decides whether it may read its stores (W9 part 1's review N11).
+        AppLock.of(this).expire(atOnce = Profile.on(this))
+        AppLock.refresh(this)
+        readGuard()
+        org.visadahyu.datapavan.network.lock.LockGate.track(this)
         lifecycle.addObserver(
             object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) = startCounting()
 
                 override fun onStop(owner: LifecycleOwner) {
-                    if (isChangingConfigurations || !counting) return
-                    counting = false
-                    val lock = AppLock.of(this@SetupActivity)
-                    if (lock.stopped(atOnce = Profile.on(this@SetupActivity))) {
-                        AppLock.refresh(this@SetupActivity)
-                        ScreenProtection.finishTasks(this@SetupActivity)
+                    // A rotation hands over; a leave under the profile closes the lock, and back into the audit only the
+                    // network part's screens end (W9 part 1's review N3).
+                    if (count.stop(isChangingConfigurations, atOnce = Profile.on(this@SetupActivity))) {
+                        org.visadahyu.datapavan.network.lock.LockGate.closed(this@SetupActivity)
                     }
                 }
             },
         )
-        readProgress()
+        // Behind the lock, the stores are read each time the screen starts with the lock open, and as it opens.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AppLock.gate.collect { gate -> if (guarded && gate == AppLock.Gate.OPEN) readAll() }
+            }
+        }
         setContent {
             NetworkTheme {
                 ProtectedContent {
@@ -161,28 +184,45 @@ class SetupActivity : ComponentActivity() {
         }
     }
 
-    /** The lock counts this screen once it is guarded, as it counts every guarded screen. */
+    /** The lock counts this screen once it is guarded, as it counts every guarded screen; only while it is started. */
     private fun startCounting() {
-        if (counting || !guarded) return
-        counting = true
-        AppLock.of(this).started(atOnce = Profile.on(this))
+        if (!guarded || count.counting || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        count.start(atOnce = Profile.on(this))
         AppLock.refresh(this)
+    }
+
+    /** What decides the guard, which the lock reads too: whether the question is answered, and whether a code is set. */
+    private fun readGuard() {
+        asked = Profile.value(this) != ProfileValue.UNASKED
+        hasCode = AppLock.of(this).hasCode
+    }
+
+    /** Whether the screen may read its stores now: outside the lock, or with it open (W9 part 1's review N11). */
+    private fun mayRead(): Boolean = !guarded || AppLock.isOpen(this)
+
+    private fun readAll() {
+        readProgress()
+        if (checklist || showing == null) readFacts()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         start.save(outState)
+        outState.putBoolean(SAVED_AGAIN, again)
     }
 
     override fun onResume() {
         super.onResume()
         AppLock.refresh(this)
-        readProgress()
-        if (checklist || showing == null) readFacts()
+        readGuard()
+        startCounting()
+        // Behind the lock, the gate's watch reads them as the screen starts.
+        if (!guarded) readAll()
     }
 
     @androidx.compose.runtime.Composable
     private fun Screen() {
+        if (!progressRead) return
         val step = showing
         if (checklist || step == null) {
             ChecklistScreen(facts, battery, retentionDays, checklistActions)
@@ -190,8 +230,10 @@ class SetupActivity : ComponentActivity() {
         }
         when (step) {
             SetupStep.WHAT -> WhatScreen(onNext = { pass(SetupStep.WHAT) })
-            SetupStep.PROFILE -> ProfileScreen(
-                beforeStore = ::beforeStore,
+            SetupStep.PROFILE -> ProfileStep(
+                gated = { answer -> answer != ProfileAnswer.NO && !AppLock.of(this).hasCode },
+                gate = { proceed, cancel -> org.visadahyu.datapavan.network.lock.SetCodeGate(onSet = proceed, onCancel = cancel) },
+                onStored = { answerStored() },
                 onDone = ::profileAnswered,
             )
             SetupStep.RETENTION -> RetentionScreen(onChosen = { days ->
@@ -203,18 +245,28 @@ class SetupActivity : ComponentActivity() {
         }
     }
 
-    /** Reads where onboarding stands, and which screen shows. */
+    /**
+     * Reads where onboarding stands, and which screen shows; behind a closed lock, nothing (W9 part 1's review N11).
+     * "Set up again" starts the steps again here, once the lock is passed. The tool is searched for its step, the start
+     * and the checklist, whose Private DNS item reads whether a tool answers in proxy mode (the review's minor).
+     */
     private fun readProgress() {
+        readGuard()
+        if (!mayRead()) return
+        if (again) {
+            again = false
+            Setup.update(this, Steps::again)
+        }
         progress = Setup.read(this)
         val log = ConnectionLog.of(this)
         retentionAsked = log.retentionAsked
         retentionDays = log.retentionDays
-        asked = Profile.value(this) != ProfileValue.UNASKED
-        if (guarded) startCounting()
+        startCounting()
         showing = Steps.next(progress, Profile.value(this), retentionAsked)
-        if (showing == SetupStep.TOOL || showing == SetupStep.START) {
+        progressRead = true
+        if (checklist || showing == null || showing == SetupStep.TOOL || showing == SetupStep.START) {
             if (search == null) searchTool()
-            if (showing == SetupStep.START) start = start.copy(otherVpn = TunnelState.otherVpnUp(this))
+            if (!checklist && showing == SetupStep.START) start = start.copy(otherVpn = TunnelState.otherVpnUp(this))
         }
     }
 
@@ -224,11 +276,13 @@ class SetupActivity : ComponentActivity() {
         if (showing == null) readFacts()
     }
 
-    /** "Yes" and "I'm not sure" with no code yet: the code first, in the same flow, then the switch (decision 6). */
-    private var pendingStore by mutableStateOf<(() -> Unit)?>(null)
-
-    private fun beforeStore(answer: ProfileAnswer, store: () -> Unit) {
-        if (answer != ProfileAnswer.NO && !AppLock.of(this).hasCode) pendingStore = store else store()
+    /**
+     * An answer stored: the screen is guarded from now on, "I'm not sure"'s screen of costs and its switch included, and
+     * counted for the lock, so that leaving it closes the lock under the profile (review O4).
+     */
+    private fun answerStored() {
+        readGuard()
+        startCounting()
     }
 
     /**
@@ -238,31 +292,9 @@ class SetupActivity : ComponentActivity() {
     private fun profileAnswered(@Suppress("UNUSED_PARAMETER") answer: ProfileAnswer, wanted: Boolean) {
         val on = Profile.on(this)
         Setup.update(this) { Steps.passed(it, SetupStep.PROFILE).copy(summary = Steps.summary(on, wanted)) }
-        asked = true
-        startCounting()
+        answerStored()
         SummaryNotice.current?.again()
         readProgress()
-    }
-
-    @androidx.compose.runtime.Composable
-    private fun ProfileScreen(beforeStore: (ProfileAnswer, () -> Unit) -> Unit, onDone: (ProfileAnswer, Boolean) -> Unit) {
-        val storing = pendingStore
-        // The question stays composed under the code's screen, so that the answer it holds is stored once the code is
-        // set; hidden from a screen reader meanwhile, and the code's screen takes every touch.
-        androidx.compose.foundation.layout.Box {
-            androidx.compose.foundation.layout.Box(
-                if (storing != null) androidx.compose.ui.Modifier.clearAndSetSemantics { } else androidx.compose.ui.Modifier,
-            ) { ProfileStep(beforeStore, onDone) }
-            if (storing != null) {
-                org.visadahyu.datapavan.network.lock.SetCodeScreen(
-                    onSet = {
-                        pendingStore = null
-                        storing()
-                    },
-                    onCancel = { pendingStore = null },
-                )
-            }
-        }
     }
 
     private fun searchTool() {
@@ -344,8 +376,9 @@ class SetupActivity : ComponentActivity() {
         pass(SetupStep.START)
     }
 
-    /** The checklist's facts, read off the main thread, with the maker's battery guide. */
+    /** The checklist's facts, read off the main thread, with the maker's battery guide; behind a closed lock, nothing. */
     private fun readFacts() {
+        if (!mayRead()) return
         lifecycleScope.launch {
             val read = withContext(Dispatchers.IO) { PhoneFacts.read(this@SetupActivity, search) }
             val steps = withContext(Dispatchers.IO) { batteryGuide() }
@@ -428,5 +461,7 @@ class SetupActivity : ComponentActivity() {
     companion object {
         /** Debug builds: keep the screen unprotected, for screenshots taken by a script. */
         const val EXTRA_SCREENSHOTS = "screenshots_for_tests"
+
+        private const val SAVED_AGAIN = "setup_again"
     }
 }

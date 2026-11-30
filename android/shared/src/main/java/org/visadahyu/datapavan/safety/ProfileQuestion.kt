@@ -14,6 +14,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,23 +41,28 @@ internal val ANSWERS = listOf(
  * ADR 0047's question, decision 1 (W9, part 2; part 3 composes it in Basic): about the user's own situation, never a
  * place, with what the profile changes and costs (decision 8) before the answers. The answer is chosen, then stored by
  * "Continue" through [Profile.answer]; "Yes" and "I'm not sure" on a phone where the switch is off now (a second run)
- * first confirm what turning it on deletes (decision 4). [beforeStore] runs with the answer and what stores it, so that
- * Advanced asks for its own code before the switch turns on (decision 6); [below] draws what the edition asks on the
- * same screen (Advanced's summary, ADR 0046 (a)) for the answer chosen so far. After "I'm not sure" the one screen of
- * part 1 says what that costs and offers the switch to turn it off ([ProfileUnsure]); [onDone] runs when the user goes
- * on from it, or at once for the other answers.
+ * first confirm what turning it on deletes (decision 4). Where [gated] says so for an answer, [gate] is drawn in the
+ * question's place first, so that Advanced asks for its own code before the switch turns on (decision 6), and the answer
+ * is stored when the gate goes on; the answer waiting there is kept across a rotation (W9 part 2's review, the minor of
+ * `pendingStore`). [onStored] runs as soon as an answer is stored, so that the edition's lock guards the screen from
+ * then on (review O4). [below] draws what the edition asks on the same screen (Advanced's summary, ADR 0046 (a)) for the
+ * answer chosen so far. After "I'm not sure" the one screen of part 1 says what that costs and offers the switch to turn
+ * it off ([ProfileUnsure]); [onDone] runs when the user goes on from it, or at once for the other answers.
  */
 @Composable
 fun ProfileQuestion(
     advanced: Boolean,
     onDone: (ProfileAnswer) -> Unit,
-    beforeStore: (ProfileAnswer, store: () -> Unit) -> Unit = { _, store -> store() },
+    gated: (ProfileAnswer) -> Boolean = { false },
+    gate: @Composable (proceed: () -> Unit, cancel: () -> Unit) -> Unit = { _, _ -> },
+    onStored: (ProfileAnswer) -> Unit = {},
     below: @Composable (ProfileAnswer?) -> Unit = {},
 ) {
     val context = LocalContext.current
     var chosen by rememberSaveable { mutableStateOf<ProfileAnswer?>(null) }
     var unsure by rememberSaveable { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
+    var waiting by rememberSaveable { mutableStateOf<ProfileAnswer?>(null) }
     if (unsure) {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ProfileUnsure(advanced = advanced, onTurnOff = { Profile.set(context, false) })
@@ -66,11 +72,28 @@ fun ProfileQuestion(
         }
         return
     }
-    val store = { answer: ProfileAnswer ->
-        beforeStore(answer) {
-            Profile.answer(context, answer)
-            if (answer == ProfileAnswer.UNSURE) unsure = true else onDone(answer)
+    val write = { answer: ProfileAnswer ->
+        storeAnswer(answer, write = { Profile.answer(context, it) }, onStored = onStored, showUnsure = { unsure = true }, onDone = onDone)
+    }
+    val store = { answer: ProfileAnswer -> if (gated(answer)) waiting = answer else write(answer) }
+    // The gate in the question's place while an answer waits for it; the answer chosen is kept meanwhile.
+    waiting?.let { answer ->
+        // An answer kept waiting across a rotation whose gate was passed meanwhile (a code set as the screen was made
+        // again): stored now, as the user asked.
+        LaunchedEffect(answer) {
+            if (!gated(answer)) {
+                waiting = null
+                write(answer)
+            }
         }
+        gate(
+            {
+                waiting = null
+                write(answer)
+            },
+            { waiting = null },
+        )
+        return
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
@@ -137,6 +160,23 @@ fun ProfileQuestion(
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.profile_cancel)) } },
         )
     }
+}
+
+/**
+ * What storing [answer] does, in its order (W9 part 2's review O4): written ([write]), then [onStored] at once, so that
+ * the edition's lock guards the screen from that moment, "I'm not sure"'s screen of costs and its switch included;
+ * then that screen ([showUnsure]), or [onDone].
+ */
+internal fun storeAnswer(
+    answer: ProfileAnswer,
+    write: (ProfileAnswer) -> Unit,
+    onStored: (ProfileAnswer) -> Unit,
+    showUnsure: () -> Unit,
+    onDone: (ProfileAnswer) -> Unit,
+) {
+    write(answer)
+    onStored(answer)
+    if (answer == ProfileAnswer.UNSURE) showUnsure() else onDone(answer)
 }
 
 /** ADR 0047 decision 8's honest limits, told before the answer, as the question's screen must. */
