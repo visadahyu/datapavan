@@ -337,9 +337,14 @@ open_network
 within 10 locked_screen || fail "after the screen turned off and on, the network screen opened without the code"
 unlock
 ok "the screen off and on locks Advanced; Home under the profile locks it at once and takes its card from Recents"
-# Back from the network screen, opened over the audit in its task, to the audit (review N3): the lock closes, and only
-# the network part's screens end; the audit the user went back to stays open.
-start_audit "$PKG" || fail "the audit did not open"
+# Back to the audit (review N3): from Home, which under the profile ends every task, the audit, then the network screen
+# opened over it in its task, then Back. The lock closes, and only the network part's screens end: the audit the user
+# went back to stays open. No force-stop, so that the tunnel keeps running for the dump and step 4; and adb's own starts
+# with a new task each, as Android reuses a task whose first screen the start names.
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null
+within 30 has_id nav-summary || fail "the audit did not open"
 adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
 unlock
 adb shell input keyevent KEYCODE_BACK
