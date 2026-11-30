@@ -79,6 +79,11 @@ files_of() {
     adb shell run-as "$PKG" sh -c "'cd /data/data/$PKG && find no_backup shared_prefs -type f 2>/dev/null'" </dev/null | tr -d '\r' | sort
 }
 has_file() { grep -qx "$1" <<<"$(files_of)"; }
+# Whether the plain file of the section $1 on the device is the local one, whole.
+same_file() {
+    [ "$(adb shell run-as "$PKG" md5sum "shared_prefs/$1.xml" </dev/null 2>/dev/null | tr -d '\r' | cut -d' ' -f1)" = \
+        "$(md5sum <"$WORK/$1.xml" | cut -d' ' -f1)" ]
+}
 vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
@@ -140,7 +145,8 @@ xml "<string name=\"choice\">$RESOLVER</string>" "<boolean name=\"strict\" value
 xml "<set name=\"lines\">" "<string>future&#9;$CHAT&#9;1000</string>" "</set>" >"$WORK/logged_proxies.xml"
 for section in $SECTIONS; do
     adb exec-in "run-as $PKG sh -c 'mkdir -p /data/data/$PKG/shared_prefs && cat > /data/data/$PKG/shared_prefs/$section.xml'" <"$WORK/$section.xml"
-    has_file "shared_prefs/$section.xml" || fail "the plain file $section.xml could not be put in place"
+    # adb's exec-in can return before the device's side has written the file whole.
+    within 10 same_file "$section" || fail "the plain file $section.xml could not be put in place"
 done
 start_tunnel
 within 20 vpn_up || fail "the tunnel did not come up"
