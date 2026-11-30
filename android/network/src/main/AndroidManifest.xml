@@ -190,6 +190,8 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <!-- AOSP's SystemUI resolves it without the default category; a maker's that asks for it finds it too. -->
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

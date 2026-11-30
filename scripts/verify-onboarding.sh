@@ -328,8 +328,10 @@ click "$PAUSE"
 [ "$(dump | sed -n 's/^ *blocking on paused-ms \([0-9]*\) .*/\1/p')" = 0 ] || fail "a second tap did not resume blocking"
 dump blocking-set off >/dev/null
 adb shell cmd statusbar collapse >/dev/null
-# A long press: SystemUI starts the activity of the tile's package that answers QS_TILE_PREFERENCES, as adb does here.
-adb shell am start -a android.service.quicksettings.action.QS_TILE_PREFERENCES -p "$PKG" >/dev/null </dev/null
+# A long press: SystemUI resolves the activity of the tile's package that answers QS_TILE_PREFERENCES (with no default
+# category, which am start would add) and starts it by its name with that action, as adb does here.
+adb shell am start -a android.service.quicksettings.action.QS_TILE_PREFERENCES \
+    -n "$PKG/org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" >/dev/null </dev/null
 within 15 top_is "$PKG/org.visadahyu.datapavan.network.NowActivity" || fail "a long press's activity did not open Now: $(focused)"
 adb shell input keyevent KEYCODE_BACK
 within 90 summary_posted || fail "no summary was posted after No with the summary on"
