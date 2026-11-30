@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import org.visadahyu.datapavan.network.Frozen
 import org.visadahyu.datapavan.network.NetworkVpnService
+import org.visadahyu.datapavan.network.SealedSettings
 import org.visadahyu.datapavan.network.dns.NetworkProxy
 
 /**
@@ -84,8 +85,8 @@ class ThroughProxy private constructor(private val prefs: SharedPreferences, pri
             if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
         }
 
-        private fun disk(context: Context): SharedPreferences =
-            context.applicationContext.getSharedPreferences(Stores.NETWORK_PROXY.name, Context.MODE_PRIVATE)
+        /** The choices' section of the network part's settings sealed under key A (W9, part 3b). */
+        private fun disk(context: Context): SharedPreferences = SealedSettings.of(context).section(Stores.NETWORK_PROXY)
 
         /** The choices over [disk]: after a wipe while the tunnel runs, as they were ([Frozen]) until it stops. */
         internal fun over(disk: SharedPreferences, changed: () -> Unit = {}) = ThroughProxy(Frozen.throughProxy ?: disk, changed)

@@ -40,10 +40,44 @@ internal object ProfileLab {
             writer.println("profile-seeded $seed")
         }
         if ("profile-state" in args) state(context, writer)
+        if ("settings-state" in args) settings(context, writer)
+        if ("settings-seen" in args) {
+            SealedSettings.of(context).seen()
+            writer.println("settings-seen")
+        }
+    }
+
+    /**
+     * `settings-state` (W9, part 3b; scripts/verify-sealed-settings.sh and the checks that read the network part's small
+     * settings): how the sealed store stands in this process (`settings-store open|closed|unread lost true|false`), what
+     * the stores read now from memory (`settings-memory SECTION KEY VALUE`), and
+     * what its file holds as opened again from the disk now, not from memory: `settings-file absent`, `settings-file
+     * unopened WHY`, or one line per entry, `settings-disk SECTION KEY VALUE`, a set's strings sorted and joined by
+     * commas. Debug builds only: the lines name the settings.
+     */
+    private fun settings(context: Context, writer: PrintWriter) {
+        val store = SealedSettings.of(context)
+        writer.println("settings-store ${store.state.name.lowercase()} lost ${store.lost}")
+        fun shown(value: Any?) = if (value is Set<*>) value.map { it.toString() }.sorted().joinToString(",") else value.toString()
+        // What the stores read now, from memory.
+        for (section in SealedSettings.SECTIONS) {
+            for ((key, value) in store.section(section).all.toSortedMap()) writer.println("settings-memory ${section.name} $key ${shown(value)}")
+        }
+        val disk = store.onDisk()
+        when {
+            disk == null -> writer.println("settings-file absent")
+            "-" in disk -> writer.println("settings-file unopened ${disk.getValue("-")["why"]}")
+            else -> {
+                writer.println("settings-file sealed")
+                for ((section, entries) in disk.toSortedMap()) {
+                    for ((key, value) in entries.toSortedMap()) writer.println("settings-disk $section $key ${shown(value)}")
+                }
+            }
+        }
     }
 
     private fun seed(context: Context, app: String) {
-        context.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE).edit(commit = true) {
+        SealedSettings.of(context).section(Stores.CHAIN).edit(commit = true) {
             putBoolean("on", true)
             putBoolean("all_apps", false)
             putStringSet("apps", setOf(app))
@@ -82,7 +116,8 @@ internal object ProfileLab {
         writer.println("profile-frozen ${Frozen.on}")
         writer.println("profile-log stored ${log.storedRetentionDays} holds ${log.retentionDays}")
         // Turned off while it was found under the profile, the tool stays in memory until it is found again (review N4).
-        val onDisk = context.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE).contains("tool")
+        // As the sealed file holds it, opened again from the disk (W9, part 3b).
+        val onDisk = SealedSettings.of(context).onDisk()?.get(Stores.CHAIN.name)?.containsKey("tool") == true
         val where = when {
             Frozen.on -> "frozen"
             chain.lastTool == null -> "none"

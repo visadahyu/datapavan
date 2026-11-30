@@ -14,6 +14,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.visadahyu.datapavan.network.Frozen
+import org.visadahyu.datapavan.network.SealedSettings
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.Stores
 
@@ -23,7 +24,8 @@ import org.visadahyu.datapavan.safety.Stores
  * when the tool is stopped as the tunnel starts, the chained apps still wait instead of going directly.
  *
  * The password the network part offers for the tool's proxy is made here, once, and kept encrypted under a key in
- * the Android Keystore; it is shown to the user to set in the tool, and never logged.
+ * the Android Keystore; it is shown to the user to set in the tool, and never logged. The rest is kept in the chain's
+ * section of the network part's settings sealed under key A ([SealedSettings], W9, part 3b), never in a plain file.
  */
 class ChainSettings private constructor(
     private val prefs: SharedPreferences,
@@ -203,7 +205,7 @@ class ChainSettings private constructor(
          * copy [Frozen] took for the running tunnel stays until it stops.
          */
         fun wipeDisk(context: Context) {
-            val prefs = context.applicationContext.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE)
+            val prefs = SealedSettings.of(context).section(Stores.CHAIN)
             if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
             try {
                 KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(KEY_ALIAS)
@@ -219,12 +221,12 @@ class ChainSettings private constructor(
         fun userFor(tool: String): String = if (tool == HIDDIFY) "hiddify" else USER
 
         /**
-         * The chain's settings: after a wipe while the tunnel runs, the copy [Frozen] took, until it stops; else the
-         * preferences, with the tool in memory under ADR 0047's profile.
+         * The chain's settings: after a wipe while the tunnel runs, the copy [Frozen] took, until it stops; else their
+         * section of the sealed settings (W9, part 3b), with the tool in memory under ADR 0047's profile.
          */
         fun of(context: Context): ChainSettings {
             val app = context.applicationContext
-            return over(app.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE)) { Profile.on(app) }
+            return over(SealedSettings.of(app).section(Stores.CHAIN)) { Profile.on(app) }
         }
 
         /** The same over [disk], with the tool in memory while [memoryOnly], for the JVM tests too. */

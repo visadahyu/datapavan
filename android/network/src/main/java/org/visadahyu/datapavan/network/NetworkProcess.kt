@@ -186,6 +186,10 @@ object NetworkProcess {
      * it changes.
      */
     fun apply(context: Context) {
+        // The sealed settings are opened here, on the worker, before any entry point reads them (W9, part 3b): one unwrap
+        // under key A, a plain file of an earlier build migrated, a loss found and told. From then on they are read from
+        // memory alone.
+        SealedSettings.of(context).open()
         wipeIfPending(context)
         val on = Profile.on(context)
         logFollows(ConnectionLog.of(context), on)
@@ -255,6 +259,9 @@ object NetworkProcess {
             if (NetworkVpnService.running.value) Frozen.freeze(context)
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
+            // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own
+            // wipe below then finds its section empty, and nothing is sealed again under a key made anew.
+            SealedSettings.of(context).wipe()
             // The frozen copy keeps the running tunnel's chain; the disk's goes.
             ChainSettings.wipeDisk(context)
             try {

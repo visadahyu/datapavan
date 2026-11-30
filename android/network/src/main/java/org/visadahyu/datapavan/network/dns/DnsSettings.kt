@@ -188,8 +188,9 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
         @Volatile
         private var instance: DnsSettings? = null
 
+        /** The setting, in its section of the network part's settings sealed under key A (W9, part 3b). */
         fun of(context: Context): DnsSettings = instance ?: synchronized(this) {
-            instance ?: DnsSettings(context.applicationContext.getSharedPreferences(Stores.DNS.name, Context.MODE_PRIVATE)).also { instance = it }
+            instance ?: DnsSettings(org.visadahyu.datapavan.network.SealedSettings.of(context).section(Stores.DNS)).also { instance = it }
         }
 
         /** The four tables: the DNS lab's in a debug build that has them, else the data pack's. */

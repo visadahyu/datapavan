@@ -21,17 +21,19 @@ class LeftOut private constructor(private val prefs: SharedPreferences, private 
         private const val APPS = "apps"
 
         /**
-         * ADR 0047's wipe (decision 7): every app left out, on the disk, through the preferences; a copy [Frozen] took for
-         * the running tunnel stays until it stops.
+         * ADR 0047's wipe (decision 7): every app left out, on the disk, through their section of the sealed settings; a
+         * copy [Frozen] took for the running tunnel stays until it stops.
          */
         fun wipeDisk(context: Context) {
-            val prefs = context.applicationContext.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE)
+            val prefs = SealedSettings.of(context).section(Stores.LEFT_OUT)
             if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
         }
 
-        /** The apps left out: after a wipe while the tunnel runs, as they were ([Frozen]) until it stops. */
-        fun of(context: Context) =
-            over(context.applicationContext.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE), context.packageName)
+        /**
+         * The apps left out, in their section of the settings sealed under key A ([SealedSettings], W9, part 3b): after a
+         * wipe while the tunnel runs, as they were ([Frozen]) until it stops.
+         */
+        fun of(context: Context) = over(SealedSettings.of(context).section(Stores.LEFT_OUT), context.packageName)
 
         /** The same over [disk], for the JVM tests too. */
         internal fun over(disk: SharedPreferences, self: String = "") = LeftOut(Frozen.leftOut ?: disk, self)

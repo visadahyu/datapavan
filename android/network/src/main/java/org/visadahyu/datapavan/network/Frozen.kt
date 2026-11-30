@@ -83,23 +83,19 @@ internal object Frozen {
             if (e !is java.io.IOException && e !is java.security.GeneralSecurityException) throw e
             null
         }
-        val disk = mapOf(
-            Stores.LEFT_OUT to context.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE),
-            Stores.NETWORK_PROXY to context.getSharedPreferences(Stores.NETWORK_PROXY.name, Context.MODE_PRIVATE),
-            Stores.BLOCKING to context.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE),
-            Stores.CHAIN to context.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE),
-        )
+        // Their sections of the sealed settings (W9, part 3b), as they are in memory: what the file holds once opened.
+        val sealed = SealedSettings.of(context)
         scans = if (org.visadahyu.datapavan.safety.Profile.on(context)) {
             org.visadahyu.datapavan.network.blocking.ScanMemory.copy()
         } else {
             org.visadahyu.datapavan.network.blocking.BlockingFacts.fileScans(context)
         }
-        hold(disk::getValue)
+        hold(sealed::section)
     }
 
     /**
-     * The preferences' part of [freeze], from [disk] (each store's file by its registry entry): the apps left out, the
-     * proxy choices, blocking, and the chain last, which [on] reads.
+     * The preferences' part of [freeze], from [disk] (each store's section of the sealed settings by its registry entry):
+     * the apps left out, the proxy choices, blocking, and the chain last, which [on] reads.
      */
     internal fun hold(disk: (Stores.Store) -> SharedPreferences) {
         leftOut = MemoryPreferences(disk(Stores.LEFT_OUT).all)

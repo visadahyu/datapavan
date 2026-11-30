@@ -5,9 +5,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import org.visadahyu.datapavan.network.Frozen
+import org.visadahyu.datapavan.network.SealedSettings
 
 /**
- * The user's tracker blocking (W8, part 3a; ADR 0053), in the preferences `blocking` of the network process: whether it
+ * The user's tracker blocking (W8, part 3a; ADR 0053), in the section `blocking` of the network process's settings sealed
+ * under key A (`SealedSettings`, W9, part 3b): whether it
  * is on (off until the user turns it on), whether it includes browsers, whether it blocks the user's tool's own tracker
  * lookups by DNS, the global pause, and the undo: apps allowed for an hour ([allowApp]) and rows allowed in one app
  * until blocked again ([allowEntries]). Apps and rows are kept by package and host, never by UID, which an app gets
@@ -134,8 +136,8 @@ class BlockingSettings internal constructor(private val store: Store, private va
         /** ADR 0047's wipe (decision 7): everything here on the disk; a copy [Frozen] took for the running tunnel stays. */
         fun wipeDisk(context: Context) = BlockingSettings(Preferences(disk(context))).wipe()
 
-        private fun disk(context: Context): SharedPreferences =
-            context.applicationContext.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE)
+        /** Blocking's section of the network part's settings sealed under key A (W9, part 3b). */
+        private fun disk(context: Context): SharedPreferences = SealedSettings.of(context).section(Stores.BLOCKING)
     }
 
     private class Preferences(private val prefs: SharedPreferences) : Store {

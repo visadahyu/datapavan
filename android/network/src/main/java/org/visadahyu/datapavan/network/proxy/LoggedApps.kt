@@ -11,9 +11,10 @@ import org.visadahyu.datapavan.network.NetworkVpnService
 /**
  * The user's choice for one app, "Log where APP connects through a proxy" (the proxy record's unit C, R3; ADR 0052,
  * decision 8), and for one circumvention tool, "Log where TOOL connects for itself" (unit D, R10, D7), in the
- * preferences `logged_proxies` of the network process: one line per package, its kind, its package name and its first
- * install time, never a UID, and nothing of any flow. The kind is `app` for an app's choice and `tool` for a tool's
- * ([Kind]); a line of a kind this build does not know stays as it is, and is never read as either (audit-C 23).
+ * section `logged_proxies` of the network process's settings sealed under key A (`SealedSettings`, W9, part 3b): one
+ * line per package, its kind, its package name and its first install time, never a UID, and nothing of any flow. The
+ * kind is `app` for an app's choice and `tool` for a tool's ([Kind]); a line of a kind this build does not know stays
+ * as it is, and is never read as either (audit-C 23).
  *
  * Why the first install time: Android gives a removed app's UID to another after a reboot, and a package name can be
  * installed again by anyone. An entry whose package is gone, or whose first install time changed, is dropped at the
@@ -244,7 +245,9 @@ class LoggedApps internal constructor(
         fun of(context: Context): LoggedApps {
             check(android.app.Application.getProcessName().endsWith(":network")) { "The choice for one app is the network process's alone" }
             val app = context.applicationContext
-            return LoggedApps(Preferences(app.getSharedPreferences(Stores.LOGGED_PROXIES.name, Context.MODE_PRIVATE)) { Profile.on(app) }) {
+            // Its section of the network part's settings sealed under key A (W9, part 3b).
+            val section = org.visadahyu.datapavan.network.SealedSettings.of(app).section(Stores.LOGGED_PROXIES)
+            return LoggedApps(Preferences(section) { Profile.on(app) }) {
                 NetworkVpnService.handChoice()
             }
         }
