@@ -519,14 +519,38 @@ profile_off() {
 }
 
 # The same in a release build, which has no run-as, by taps: the audit's settings, the row of the switch, and the switch
-# on the network part's screen, which no code guards yet. The app's process is stopped after.
+# on the network part's screen. Never answered, the switch reads as on in Advanced, so that screen asks for a code
+# first (W9, part 1, review K1): a code is set, the switch turned off, and the code removed again, which only the
+# switch off allows. Fails unless the switch then reads off (review K12). The app's process is stopped after.
 profile_off_by_taps() {
+    local code=246813
     start_audit "$1" || return 1
     tap_id settings || return 1
     within 30 tap_text "Keep nothing on this phone" || return 1
+    if within 15 has_id lock-set-code; then
+        tap_id lock-set-code || return 1
+        adb shell input text "$code" </dev/null
+        tap_id lock-set-again || return 1
+        adb shell input text "$code" </dev/null
+        adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 </dev/null || true
+        tap_id lock-set-save || return 1
+    fi
     within 15 tap_id profile-switch || return 1
-    sleep 2
+    within 10 switch_reads_off || return 1
+    if has_id lock-remove; then
+        tap_id lock-remove || return 1
+        within 10 has_id lock-set || return 1
+    fi
     adb shell am force-stop "$1" </dev/null
+}
+
+# Whether the screen's switch tagged profile-switch reads off (its row is the control, checkable and not checked).
+switch_reads_off() {
+    local node
+    dump_screen || return 1
+    # Read whole into a variable: under pipefail, a grep -q that stops reading early would fail the pipe.
+    node=$(adb shell cat "$DUMP" 2>/dev/null </dev/null | grep -o 'resource-id="profile-switch"[^>]*' || true)
+    [ -n "$node" ] && [[ $node == *'checked="false"'* ]]
 }
 
 # Wakes the screen, starts Datapavan in English and waits for the summary's navigation bar: Basic, or the

@@ -145,10 +145,11 @@ local_day() {
 echo "== The network part's connection log, end to end, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
 adb install -r "$APK" >/dev/null
-# As a new install: the log's default is then what a new user gets (ADR 0040).
+# As a new install, then ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off):
+# the log's default is then what such a user gets (ADR 0040). A new install whose switch was never answered reads it as
+# on and keeps nothing, which verify-profile.sh's first step checks.
 adb shell pm clear "$PKG" >/dev/null
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
-# ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"

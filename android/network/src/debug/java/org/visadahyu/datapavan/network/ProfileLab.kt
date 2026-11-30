@@ -82,10 +82,12 @@ internal object ProfileLab {
         writer.println("profile-lock code ${lock.hasCode} open ${lock.open} gate ${AppLock.gate.value.name.lowercase()} wait ${lock.waitLeft()}")
         writer.println("profile-frozen ${Frozen.on}")
         writer.println("profile-log stored ${log.storedRetentionDays} holds ${log.retentionDays}")
+        // Turned off while it was found under the profile, the tool stays in memory until it is found again (review N4).
+        val onDisk = context.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE).contains("tool")
         val where = when {
             Frozen.on -> "frozen"
             chain.lastTool == null -> "none"
-            Profile.on(context) -> "memory"
+            Profile.on(context) || !onDisk -> "memory"
             else -> "disk"
         }
         writer.println("profile-tool $where chain ${chain.on}")
