@@ -75,7 +75,8 @@ not checked.
    the tool stopped and chained apps are waiting (W6), the tunnel stopped, the WireGuard upstream is down; and the
    summary of what apps sent while the user was not using them, where the user chose it at onboarding
    ([ADR 0046](0046-live-activity.md), decision 2 (a)). It is asked in context, when the user first turns the tunnel or
-   chaining on, not at first start. Without it on 13 and later, Advanced posts nothing: the same states show on the
+   chaining on, not at first start: from W9, part 2, at onboarding's start, which says what the notices will say, of
+   everyone, the summary's answer changing only what the summary says. Without it on 13 and later, Advanced posts nothing: the same states show on the
    network screen and in the tile's subtitle, and Android's own VPN key icon still shows that a VPN is on. On 10 to 12,
    notifications are on unless the user turns them off.
 
@@ -194,10 +195,15 @@ part, and so no connection log, which fits ADR 0031: it stays without the VPN.
 - The VpnService: `android:permission="android.permission.BIND_VPN_SERVICE"` (signature, so only the
   system binds it) and `exported="false"`, as in WireGuard, Mullvad, Proton VPN and PCAPdroid. The
   system still starts and binds it, always-on included [code, device].
-- The tile: `android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"` (signature|recents),
-  `exported="true"`, marked toggleable [doc]. `StatusBarManager.requestAddTileService` (Android 13) needs
-  no permission; on 10 to 12 the user adds the tile by hand. From 14, the tile starts activities with
-  the `PendingIntent` form of `startActivityAndCollapse` [doc].
+- The tiles, two since W9's part 2 ("Datapavan" and "Pause blocking", [ADR 0046](0046-live-activity.md) (c)):
+  `android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"` (signature|recents), `exported="true"`, marked
+  toggleable and not active, so that SystemUI binds them each time the panel shows them [code: AOSP's
+  `CustomTileStatePersister` keeps only an active tile's state on disk, and an active tile is drawn only when its app
+  asks]. `StatusBarManager.requestAddTileService` (Android 13) needs no permission, and the setup checklist offers it;
+  on 10 to 12 the user adds the tiles by hand. From 14, the tiles start activities with the `PendingIntent` form of
+  `startActivityAndCollapse` [doc; the `Intent` form throws for an app that targets 34]. A long press opens "Now" through
+  an activity exported for `ACTION_QS_TILE_PREFERENCES`, which SystemUI resolves in the tile's package; it reads nothing
+  of its intent.
 - AndroidX's `ProfileInstallReceiver`, guarded by `DUMP`, as in Basic.
 
 ### The network part does not request
@@ -221,9 +227,10 @@ part, and so no connection log, which fits ADR 0031: it stays without the VPN.
   user unlocks the phone and again after Advanced is updated [code]. Onboarding recommends always-on with
   "Block connections without VPN" ([VPN.md](../VPN.md)). Without always-on, the tunnel stays off after a
   restart until the user turns it on, and the tile and the network screen say so.
-- **`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.** It only allows a one-tap system dialog [doc]. Onboarding
-  opens the system's list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) or Advanced's app page, and the
-  health check reads `isIgnoringBatteryOptimizations`; neither needs a permission. The network part's network access in
+- **`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.** It only allows a one-tap system dialog [doc]. The setup checklist (W9,
+  part 2: ADR 0034's health check) opens the system's list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) or Advanced's
+  app page, and reads `isIgnoringBatteryOptimizations`, `isBackgroundRestricted` and the standby bucket; none needs a
+  permission. The network part's network access in
   Doze does not depend on the exemption (above). None of WireGuard, NetGuard, PCAPdroid, RethinkDNS,
   Mullvad and Proton VPN declares it; sing-box for Android does [source]. Samsung's sleeping-apps
   lists are separate and belong to the vendor guides (W9).
@@ -320,11 +327,13 @@ Exported components: the launcher activity, which is the audit's (Advanced has o
 responder, `org.visadahyu.datapavan.panic.PanicActivity`, in both editions, with no permission since any app may send a
 trigger: it has no screen, reads nothing of the intent but its action, its sender and whether it was passed on, and
 only the trigger app the user connected, pinned by package and signing certificate, can make it delete anything
-([ADR 0047](0047-profile-for-phones-that-may-be-searched.md), decision 7; W9, part 1); the tile service, guarded by
-`BIND_QUICK_SETTINGS_TILE`; from 0.2.1, the home-screen widget's receiver, which accepts nothing from the
+([ADR 0047](0047-profile-for-phones-that-may-be-searched.md), decision 7; W9, part 1); the two tile services, guarded by
+`BIND_QUICK_SETTINGS_TILE`, and the long press's activity for `ACTION_QS_TILE_PREFERENCES`, which reads nothing of its
+intent and opens "Now" behind the phone's unlock and Advanced's lock (W9, part 2); from 0.2.1, the home-screen widget's receiver, which accepts nothing from the
 intent and only redraws the network part's own numbers ([ADR 0046](0046-live-activity.md), decision 2 (b)); and
 `androidx.profileinstaller.ProfileInstallReceiver`, guarded by `DUMP`. The build's list is `allowedExported` for both
-editions, with `allowedExportedAdvanced` beside it for Advanced's own (the tiles, W9's part 2). The VpnService is not exported and is guarded by
+editions, with `allowedExportedAdvanced` beside it for Advanced's own: the two tiles and the long press's activity (W9,
+part 2). The VpnService is not exported and is guarded by
 `BIND_VPN_SERVICE`.
 
 Added by libraries: the `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` pair comes from androidx.core (the
@@ -356,9 +365,12 @@ amendment.
   decision 4); until it is built, the network part forwards local-network flows for every app.
 - **Onboarding (W9)** asks for the local-network permission on Android 17 and says that each app still
   needs its own; asks for notifications in context; recommends always-on with "Block connections
-  without VPN"; opens the battery settings and the vendor guides.
+  without VPN"; opens the battery settings and the vendor guides. As built in W9's part 2, onboarding asks the questions
+  and starts the network part, and the setup checklist after it holds the local network, Private DNS, always-on, the
+  battery settings with the makers' guides (`data/battery`) and the tiles ([VPN.md](../VPN.md), "Onboarding, the
+  checklist and the tiles").
 - **The threat model** (DESIGN §8) gets a line for Advanced's exported components: the launcher, the PanicKit
-  responder, the tile, the widget's receiver, and `ProfileInstallReceiver`.
+  responder, the two tiles and the long press's activity, the widget's receiver, and `ProfileInstallReceiver`.
 - **Basic on Google Play** has no connection log, as ADR 0031 intends.
 - **Without always-on,** the tunnel is off after a restart and perhaps after an update (open question 5).
 - **A tool in a work profile or Private Space** cannot be chained: each profile has its own VPN, and
@@ -385,13 +397,18 @@ amendment.
    its packets to a LAN address enter the tunnel. How the network part reads another app's grant by UID, the
    implicit grant of apps targeting 36 or lower included. mDNS, SSDP and broadcast with the tunnel's routes.
 4. **The tile** turns the tunnel on without a foreground service on 10 to 17, and opens the network screen when
-   consent is missing.
+   consent is missing. Answered for 11, 15 and 17 by `scripts/verify-onboarding.sh` (W9, part 2): the tap's
+   `startService` starts it, the panel being shown; 10 is not in the network shard.
 5. **After an update without always-on:** does the tunnel come back, and could a `MY_PACKAGE_REPLACED`
    receiver (no permission needed) restart it without a foreground service.
 6. **Unused-app hibernation** (Android 11 and later): does a running VPN count as use, or are
    `POST_NOTIFICATIONS` and `ACCESS_LOCAL_NETWORK` revoked after months without opening Advanced
    [unverified]. If so, onboarding opens the "pause app activity if unused" switch, which needs no
-   permission.
+   permission. **Settled in W9, part 2** [code, device]: PermissionController's `HibernationPolicy` exempts no VPN app,
+   always-on or not; a running app is skipped at each run. On the Android 15 emulator, with the job run by hand and a
+   threshold of a second, a running tunnel was skipped, Advanced stopped was hibernated, and the user's switch off kept
+   it. From 13 `POST_NOTIFICATIONS` is never revoked; on 17 `ACCESS_LOCAL_NETWORK` would be. The setup checklist reads
+   the switch and opens it ([VPN.md](../VPN.md)).
 7. **Android 10 and 11:** `requestNetwork` reports the network under the tunnel, not the network part's own VPN, and
    brings up no second network, on the A40 and an Android 10 emulator.
 8. **The battery exemption** on Samsung: does it change anything for the network part; if it does, request

@@ -84,6 +84,9 @@ project's own channels.
      as its fallback ([ADR 0036](0036-ip-to-organisation-dataset.md): IPtoASN gives AS handles, not
      organisations);
    - JA3 and JA4, computed by our own code;
+   - the phone makers' battery steps of Advanced's setup checklist (`data/battery`, W9 part 2), under CC BY 4.0 with
+     dontkillmyapp.com's credit in NOTICE: the steps it gives where no maker's own page does, adapted (only the
+     settings' names taken, each step reworded), the rest facts read on the makers' own help pages;
    - the ICANN section of the public suffix list
      (`data/public-suffix`), under MPL-2.0, as the list publishes it with its labels written as A-labels: a
      network's search domain that is a public suffix is never the network's own (ADR 0042).

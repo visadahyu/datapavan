@@ -49,6 +49,14 @@ Datapavan Advanced's network part, tracker blocking (W8, part 3a, docs/decisions
   (https://trackers.tweasel.org, whose data is under CC0 1.0) and on the vendors' own firewall pages. No text or code
   of theirs is copied, and no blocklist's row (DuckDuckGo's, Disconnect's and EasyPrivacy's lists are not used).
 
+Datapavan Advanced's setup checklist, the phone makers' battery settings (W9, part 2):
+
+- data/battery is under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). Its rows marked
+  CC-BY-4.0 are adapted from dontkillmyapp.com, by Urbandroid Team (https://dontkillmyapp.com, whose content is under
+  CC BY 4.0: https://github.com/urbandroid-team/dont-kill-my-app/blob/master/LICENCE); only the settings' names are
+  taken, each step reworded, as data/battery/LICENSE says. The other rows are facts read on the makers' own help pages,
+  each named in its row. The licence's text is https://creativecommons.org/licenses/by/4.0/legalcode.
+
 Datapavan Advanced's network part, the QR code of a WireGuard configuration (W7, part 2):
 
 - ZXing core 3.5.4 (com.google.zxing:core), the ZXing authors: Apache-2.0, whose text is LICENSE.

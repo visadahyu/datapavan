@@ -197,7 +197,12 @@ one εxodus signature names several of its trackers.
 
 (c) **A global pause**: ten minutes, naming no app, on the network screen *(coordinator)*. Breakage shows inside the
 broken app, and no notification may name it (ADR 0046). **The tile** that would carry it is W9's and does not exist
-yet: the pause joins it there. Ten minutes, not an hour: it lifts every app's blocks at once.
+yet: the pause joins it there. Ten minutes, not an hour: it lifts every app's blocks at once. **Two tiles, as built in
+W9's part 2 (2026-11-30):** one tile has one tap, which "Datapavan" spends on the network part's on and off, and the
+pause's point is one tap; so "Pause blocking" is a Quick Settings tile of its own, unavailable while blocking is off,
+naming no app, its minutes counted down in its subtitle, a second tap resuming. It runs only after the phone's unlock
+and goes through the network screen's own handover to the running engine ([VPN.md](../VPN.md), "Onboarding, the
+checklist and the tiles").
 
 (d) **Late sends**: where an allow is offered, the screen says that apps may send what they held back once allowed.
 
@@ -209,8 +214,8 @@ seconds), and the screen says so.
 Lookups answered empty are counted apart from connections refused. A tracker is named as ADR 0046 names it, with its
 company only where the owners' table gives one: a form with no company for the many that have none, and the row's
 host where no εxodus tracker joins it. The word "grade" never appears on a screen. A `keep` row the app reached is told
-as a fact ("Not blocked: this host also serves the app itself."). Nothing new reaches a summary or the widget; the tile
-will carry only the pause.
+as a fact ("Not blocked: this host also serves the app itself."). Nothing new reaches a summary or the widget; the
+"Pause blocking" tile carries only the pause.
 
 ### 8. What is kept
 

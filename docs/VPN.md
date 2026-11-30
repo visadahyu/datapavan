@@ -45,8 +45,8 @@ The local VPN, planned for v0.2, is the network part of Datapavan Advanced ([ADR
 |---|---|
 | DNS | Our resolver answers inside the tunnel. For apps that go directly the default is Oblivious DoH (RFC 9230): each query is sealed in the engine to a target's key and sent through a relay of another operator, jurisdiction and network, so that neither sees both who asks and what ([ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md), built in W8's part 1). The user can choose a DoH or DoT resolver instead: a preset with its card, or their own. When the first way does not answer, the next in the order of privacy does: ODoH through the user's tool while it is on, DoH to the targets' own operators, the presets that filter nothing; the network's resolver last, only outside the **strict** setting, and the network screen says so while it lasts (a notification too, if the user turns it on). In strict a name no encrypted way answers gets "server failure" at once (recommended in restricted regions, where that fallback would hand every query to the censor). Local names (`home.arpa`, the private reverse zones, single labels) go to the network's resolver in either setting; a name under the network's own search domain goes there only when the encrypted way says the internet does not know it, and a search domain that is a public suffix is ignored. With the user's own resolver chosen, ODoH comes next when it fails, unless the user chose "only this resolver". DoH, ODoH's HTTP and DoT run on Android's own TLS from the network part's Kotlin side, from sockets it protects and binds to the network beneath; servers are reached at the data pack's addresses, never looked up; directly first, and only when they cannot be reached directly, by address, through the network's own proxy, or where the network has none, through a proxy set for the whole phone, and that one only once direct connections to two servers failed at the connection itself with none made since, so that its operator learns of the resolver only where the network lets nothing through directly; never through a PAC file or a proxy on the phone itself ([ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md), "Android's proxy"), and the same settle hands the network's own proxy to the engine for direct apps' TCP ([ADR 0052](decisions/0052-apps-built-in-proxies.md), decision 11); queries carry no client subnet and are padded to 128-byte blocks. Port 853 at Datapavan's DNS address is refused, so Android's opportunistic DNS over TLS asks Datapavan on port 53; DNS over TCP to Datapavan goes the same ways. Tracker blocking (W8, part 3a, [ADR 0053](decisions/0053-tracker-blocking.md), off until the user turns it on) decides first, before the cache, for every record type: a name a row of Datapavan's graded table blocks for the app gets "no data" with an SOA kept for no time, and asks no one; every answer for a name a row may block reaches every app with a time to live of 0, since Android keeps one cache per network for all apps; each name of a CNAME chain is matched. Apps chained through a circumvention tool never use the network's resolver: their A and AAAA lookups get stand-ins whose names go to the tool, and their other questions go the encrypted ways through the tool. |
 | QUIC | Optional "block QUIC" setting (UDP 443). Apps then fall back to TCP + TLS, where the SNI is visible. Off by default in v0.2, so we observe without interfering. |
-| Connectivity and fail mode | Datapavan never breaks connectivity through its own policy decisions. The one deliberate exception is an engine crash under Android's *Always-on VPN* with *Block connections without VPN*: traffic then stops until Android restarts the service, instead of silently bypassing the firewall (fail-closed, see [ADR 0006](decisions/0006-rust-engine-unsafe-forbidden.md)). Onboarding recommends this mode. |
-| Private DNS | If Android Private DNS is in strict mode, Android sends every app's lookups encrypted to that provider, past Datapavan's resolver: Datapavan's choice of resolver then does not apply, and the network screen says so. On "automatic", Android's DNS over TLS to Datapavan's address is refused and its lookups come to Datapavan on port 53, which then sends them its encrypted ways; Datapavan's fallback to the network's resolver goes through Android's own resolver on the network beneath, encrypted where that network's resolver speaks DNS over TLS. Onboarding explains the trade-off (W9). |
+| Connectivity and fail mode | Datapavan never breaks connectivity through its own policy decisions. The one deliberate exception is an engine crash under Android's *Always-on VPN* with *Block connections without VPN*: traffic then stops until Android restarts the service, instead of silently bypassing the firewall (fail-closed, see [ADR 0006](decisions/0006-rust-engine-unsafe-forbidden.md)). The setup checklist recommends this mode where Advanced is the phone's one VPN, and names this break (W9, part 2: "Onboarding, the checklist and the tiles" below). |
+| Private DNS | If Android Private DNS is in strict mode, Android sends every app's lookups encrypted to that provider, past Datapavan's resolver: Datapavan's choice of resolver then does not apply, and the network screen says so. On "automatic", Android's DNS over TLS to Datapavan's address is refused and its lookups come to Datapavan on port 53, which then sends them its encrypted ways; Datapavan's fallback to the network's resolver goes through Android's own resolver on the network beneath, encrypted where that network's resolver speaks DNS over TLS. The setup checklist says what each mode means for what Advanced names, and never asks for strict to be turned off (W9, part 2). |
 | Network changes | Wi-Fi ↔ mobile switches re-bind upstream sockets without dropping the tunnel. |
 | IPv6 | First-class. Never leak IPv6 around the tunnel. |
 | Encrypted content | Never decrypted: Datapavan installs no certificate authority and does not intercept TLS. Apps that bypass our resolver (their own encrypted DNS, hard-coded IPs) are flagged, and the TLS ClientHello fingerprint identifies the client library behind a connection. |
@@ -190,12 +190,102 @@ Chaining also contains an untrusted tool (see [RESTRICTED-REGIONS.md](RESTRICTED
   (W9) links them. They never link to a download and never recommend a tool. The order follows the maintainer's tool
   usage matrix, then the table; tools other than the four tried on 2026-11-11 wait for a device check.
 
+## Onboarding, the checklist and the tiles (W9, part 2)
+
+Built on `w9-onboarding`, 2026-11-30, from W9's second brief and its audit (2 critical, 7 major, 6 minor) with the
+S-tier verdict's two checks (a TalkBack walk, and the screens in a right-to-left language).
+
+**Onboarding** (`network/setup/`) opens at Advanced's first start, before the network screen, and again from Settings
+("Set up again"); a step left unfinished resumes where it was, and every answer can be changed later. It asks the
+questions and starts the network part, nothing more: (1) what Advanced does and what other apps can see (ADR 0041,
+decision 1); (2) ADR 0047's question, the one screen both editions compose (`safety/ProfileQuestion.kt`), with ADR
+0046 (a)'s summary below it, "Yes" and "I'm not sure" asking for Advanced's own code first; (3) how long the log keeps
+flows, none chosen in advance and the step left out under the profile; (4) the tool found and every installed tool's
+guide; (5) the start, with Android's notifications asked in its context. While ADR 0047's switch is unasked the screens
+are not behind Advanced's lock, since nothing is kept then and the question must come before any code; from the answer
+on they are. No screen names a country, and nothing reads the phone's location, SIM or language to guess an answer.
+
+**The VPN slot is never taken behind the user's back.** `VpnService.prepare` does not only ask: for an app that holds
+consent it makes that app the prepared VPN at once, which tears down the VPN that runs (AOSP's `Vpn.prepare` calls
+`prepareInternal` for a pre-consented package). On the Android 15 emulator, the tile's first build, which called it to
+learn whether consent was held, took the lab's own VPN's slot with no dialog, and its apps would have gone out directly.
+So the start, the network screen's switch and the tile first read whether a VPN that is not Advanced's is up (the
+active network's transports, and every network Advanced sees); while one is, they say "Another VPN is on. Starting
+Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.", link the
+installed tools' guides, and call `prepare` only after a second, explicit tap.
+
+**The setup checklist** follows the start, and is reachable from Settings and the network screen, which counts its
+items that need a look: notifications, the summary's own switch, Android 17's local-network grant (sharing "Now"'s flag
+that Android was asked once), Private DNS by mode (strict named as sending every lookup to the provider past Advanced,
+never asked to be turned off, a look needed only where a tool's chain needs off or automatic; before the tunnel only
+strict can be known, and under it automatic's encryption is refused, ADR 0042 decision 9), always-on with "Block
+connections without VPN", the battery manager, the tiles, and the retention again when the profile is turned off.
+
+**Always-on after Advanced's own stop.** AOSP's `Vpn` (read at android-11.0.0_r48 and android-17.0.0_r1) starts an
+always-on VPN only when the setting is made, when its package is replaced, and at a user's first unlock after a boot
+(`VpnManagerService.startAlwaysOnVpn`); when the app closes its tunnel, `interfaceRemoved` disconnects it and nothing
+starts it again, and under lockdown no app has traffic until it starts. On the Android 15 emulator, with always-on and
+lockdown set through secure settings and a reboot, Advanced read both (`isAlwaysOn`, `isLockdownEnabled`, which Android
+answers only to the VPN's own app while its tunnel is established), and stopped by Advanced the tunnel stayed down for
+the 95 seconds watched; an install of a new build started it again, as `onPackageReplaced` says. So under lockdown the
+tile's and the screen's Off first say that no app will reach the internet until it starts again, and stop only on a tap.
+A restart without always-on leaves the tunnel off, and the tile says "Off until you turn it on", from the boot count the
+running tunnel keeps (`network_state`).
+
+**"Pause app activity if unused" exempts no VPN app.** PermissionController's `HibernationPolicy` (read at
+android-13, 15 and 17 tags, and Android 11's `AutoRevokePermissions`) exempts input methods, notification listeners,
+accessibility services, wallpapers, voice services, print services, dreams, autofill and device admins, among others,
+but nothing for a VPN, always-on or not; a running app is skipped at a run, and "unused" is the last time Advanced was
+visible or a component of it was used. On the Android 15 emulator, with the threshold set to a second and the job run by
+hand: a running tunnel was skipped; Advanced stopped was hibernated (Android 12 and later stop a hibernated app); the
+user's switch off for Advanced kept it from hibernation. Android 11 only revokes runtime permissions, of which Advanced
+holds none there; from 13, `POST_NOTIFICATIONS` is never revoked; on 17, `ACCESS_LOCAL_NETWORK` would be. So the
+checklist reads the switch (`isAutoRevokeWhitelisted`) and opens it for Advanced (`ACTION_AUTO_REVOKE_PERMISSIONS`),
+with Android's own label; ADR 0034's open question 6 is settled.
+
+**Battery.** The checklist says, without a permission, whether Advanced is in Android's "not optimised" list (said, not
+asked for: the network part keeps network access without it, ADR 0034), whether its background use is restricted, and
+whether it is in the restricted standby bucket, which stops the log's expiry job; it opens Android's list, never the
+one-app dialog. Then the maker's own battery manager, by `Build.MANUFACTURER` and the Android version, from
+`data/battery/steps.tsv`: Samsung's (One UI 2's "App power management"; from One UI 3 "Background usage limits" with
+"Put unused apps to sleep", "Sleeping apps", "Deep sleeping apps" and "Never auto sleeping apps", as the Galaxy A40's
+screens showed them on One UI 3.1, the step naming Samsung's older "Never sleeping apps" too, since the name follows
+the version of Samsung's Device care app; the rows for Android 15 and later marked for the maintainer's look on the
+A56), Xiaomi's, Huawei's, OnePlus's, realme's and
+vivo's, every step with its source, the maker's own help page first and dontkillmyapp.com (CC BY 4.0, credited in
+NOTICE) only where none gives it. Oppo has none: no page of its own could be read, and dontkillmyapp.com's steps for it
+are for Android 9. `scripts/battery-guides.py` holds every row to its source and licence.
+
+**The summary notification** (ADR 0046 (a)) is posted by the running tunnel, on a channel of its own, low, silent, no
+badge, hidden on the lock screen and kept off a paired watch: "In the last 10 minutes, N apps you were not using sent
+X", or for five minutes after the screen comes on, while it was off; counts and sizes only, the tool not counted, its
+floor 0 until the lab run sets it with "Now"'s, and the A40's paired battery measurement is that lab run's. It is posted
+only after the question was answered "No" with it left on, never under the profile; a tap opens "Now" behind the lock;
+dismissed, it comes back at the next start.
+
+**Two Quick Settings tiles,** "Datapavan" and "Pause blocking" (ADR 0046 (c); ADR 0053 decision 6 (c): one tile has one
+tap, and the pause's point is one tap), in the network process, exported with `BIND_QUICK_SETTINGS_TILE`, accepting
+nothing from any intent. They are not active tiles: SystemUI binds them each time the panel shows them, they draw from
+the phone's state then and once more without a count as it closes. An active tile is drawn only when its app asks, and
+Advanced has no boot receiver, so after a restart SystemUI showed the state it had saved before ("On" for a tunnel that
+was off), and Android 12 and later keep only an active tile's last state on their disk (`CustomTileStatePersister`).
+Counts show only while the phone is unlocked and the screen on, never under the profile nor before the question. A tap
+that opens a screen goes to SystemUI at once, which asks for the phone's unlock before it shows it (onboarding before
+the question, the consent, another VPN's words, lockdown's confirmation); a start, a stop or a pause runs only after
+the unlock (`unlockAndRun`), decided again then. The pause goes through the network screen's own handover to the
+engine, a second tap resumes, and the tile counts its minutes down. A long press opens "Now" through an exported
+activity for `ACTION_QS_TILE_PREFERENCES` that reads nothing of its intent, after the phone's unlock and behind
+Advanced's lock.
+
+Checked by the JVM tests (`setup/`, `tiles/`, `summary/`), `scripts/battery-guides.py` in `check.sh data`, and
+`scripts/verify-onboarding.sh` in the network shard on the Android 11, 15 and 17 emulators.
+
 ## Engineering constraints
 
 - **Battery:** one engine thread, event-driven, no busy loops, batched reads. Target: ≤ 3 % extra battery per day, measured on the Galaxy A40.
 - **Memory safety:** with the Rust stack of ADR 0012, every parser (IP, TCP, UDP, DNS, TLS, QUIC) lives in the packet engine's crate, `datapavan-net`, where `unsafe` is forbidden, and is fuzzed with `cargo fuzz`.
 - **Size:** the network part's native library (`libdatapavan_network.so`), stripped as Advanced's release APK ships it, stays within 2 MB per ABI, held by a gate in `scripts/check.sh android` (the maintainer, 2026-11-19, after W7's spike: [ADR 0035](decisions/0035-wireguard-upstream.md), question 3). Before WireGuard the library was 1.38 MB on arm64 (1.22 on armv7, 1.59 on x86_64); WireGuard's core adds about 0.13 to 0.21 MB.
-- **Samsung and other OEM battery managers:** a health check in the app, plus per-vendor onboarding guides.
+- **Samsung and other OEM battery managers:** the setup checklist's battery item, with the makers' own steps from `data/battery` (W9, part 2, below).
 - **Interoperation:** Advanced's WireGuard is checked through its own engine against both reference implementations,
   the Linux kernel's WireGuard and wireguard-go, never against its own core alone: `scripts/check.sh wglab` and the
   emulator's `wireguard` shard, on CI where the WireGuard code or its checks change and every week, the weekly run

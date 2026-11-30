@@ -502,6 +502,18 @@ with the maintainer's word on what a wipe keeps.
   over the sources), ADR 0037's model-based test with the switch and the full wipe among its steps, and the emulator's
   `profile` shard (`scripts/verify-profile.sh`, with the project's PanicKit fixture `scripts/panic-fixture`).
 
+## How the question is asked (W9, part 2)
+
+Built on `w9-onboarding`, 2026-11-30. Decision 1's question is one screen of `:shared`, `safety/ProfileQuestion.kt`,
+which Advanced's onboarding composes at its second step and Basic's first run will in part 3: the question in decision
+1's words, decision 8's costs and limits before the answers, the answer stored through `Profile.answer` once chosen,
+"Yes" or "I'm not sure" on a phone whose switch is off now first confirming what turning it on deletes (decision 4), and
+part 1's screen after "I'm not sure". In Advanced, "Yes" and "I'm not sure" ask for Advanced's own code first where none
+is set (decision 6), and ADR 0046's summary is asked below the question on the same screen, off with the profile. While
+the switch is unasked, onboarding's screens are not behind Advanced's lock: nothing is kept then, and the question
+comes before any code. With the profile on, the retention's step is not shown; turned off later, the retention is asked
+again (on the profile's screen and the setup checklist) and the summary stays off until its switch is turned on.
+
 ## Settled by the maintainer on 2026-11-14
 
 The draft's three open questions were answered:

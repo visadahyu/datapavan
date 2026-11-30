@@ -152,7 +152,10 @@ ADR 0034's fallback (a `systemExempted` foreground service) is ever taken, the s
 The user can dismiss it (Android 14 lets users dismiss even ongoing notifications, except while the phone is locked
 [doc]); it comes back only when the network part starts again. Onboarding (W9) asks about it together with the
 question of the inspection profile (decision 3), with what it shows and who can see it. It is on for users who do not
-choose that profile and off for those who do. It is not shown before onboarding has asked.
+choose that profile and off for those who do. It is not shown before onboarding has asked. **Built in W9's part 2
+(2026-11-30)** as written here: posted by the running tunnel, read each minute while the screen is on and at each
+screen-on, its floor 0 until the lab run sets it with "Now"'s, and its battery cost measured in that lab run's paired A40
+windows; a user who turns the profile off later finds the summary off, and its switch on the setup checklist.
 
 **(b) An optional home-screen widget, in 0.2.1,** after the lab run, with the same counts and sizes, and the network
 part's state. No colour, no badge, no
@@ -163,7 +166,11 @@ grow by it. Whether a non-exported receiver works with every launcher is a devic
 
 **(c) The Quick Settings tile (W9)** turns the network part on and off, and its subtitle states its state. It shows the
 counts only while the phone is unlocked (the tile reads `isLocked()` when the panel opens), since Quick Settings can
-be pulled down on a locked phone.
+be pulled down on a locked phone. **Two tiles, as built in W9's part 2 (2026-11-30):** "Datapavan" and "Pause blocking"
+(ADR 0053, decision 6 (c)), since one tile has one tap and the pause's point is one tap. Neither is an active tile, so
+that SystemUI draws them from the phone's state each time the panel shows them and keeps none of their state on its
+disk; the counts show only unlocked, with the screen on, never under ADR 0047's profile nor before onboarding's question,
+and go as the panel closes ([VPN.md](../VPN.md), "Onboarding, the checklist and the tiles").
 
 **(d) "Now", inside the app**, reached from the summary, the tile, the Data use tab and each app's page:
 - one row per app that used the network in the window (10 minutes, 1 hour, or since the screen came on), with its

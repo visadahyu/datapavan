@@ -146,7 +146,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-11-29: the four items before W1 are drafted (ADRs
+Where it stands on 2026-11-30: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -165,7 +165,8 @@ editions ([ADR 0054](docs/decisions/0054-android-labels-read-from-the-phone.md),
 `android-labels` on 2026-11-22; W9's part 1, the profile's core of
 [ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md) with its wipes, the PanicKit responder and
 Advanced's own lock, is built on `w9-profile` (2026-11-29; ADR 0047's decision 7 amended that day at the maintainer's
-word), and the rest of W9 is not
+word); W9's part 2, Advanced's onboarding, its setup checklist, the summary notification and two Quick Settings tiles, is
+built on `w9-onboarding` (2026-11-30); and the rest of W9 is not
 ([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has what is left).
 How W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in
 [ADR 0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched,
