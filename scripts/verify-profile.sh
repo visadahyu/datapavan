@@ -17,8 +17,9 @@
 #   4. PanicKit: .a connected by its CONNECT and the user's tap behind the lock; .b, the impostor (.a signed with another
 #      key), .a's plain startActivity and .a's trigger relayed by .b with FLAG_ACTIVITY_FORWARD_RESULT each only lock, as
 #      the responder's own answer in the debug log says, and change no file; .a's trigger wipes everything but the kept
-#      list, the switch still on, the code and the pin kept, and onboarding, whose file it took, runs again behind the
-#      code (W9, part 2);
+#      list, the switch still on, the code and the pin kept, the clipboard cleared of a value copied from a field of the
+#      network screen before, which the test tool read there marked sensitive (W9 part 1's review C3), and onboarding,
+#      whose file it took, runs again behind the code (W9, part 2);
 #   5. the network process killed between the markers: the wipe is finished at its next start;
 #   6. the phone's screen lock removed: the code is not let through without its key, and no key is made quietly;
 #   7. Basic: the switch, Recents, and .a's connected wipe, with no lock.
@@ -145,6 +146,42 @@ open_network() {
     adb shell input keyevent KEYCODE_WAKEUP
     adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
     sleep 2
+}
+# The clipboard as the test tool reads it with its window in focus, as Android lets only the app in focus read it
+# (scripts/test-tool): "none", or "sensitive=BOOL text=TEXT"; empty where the tool logged nothing within 10 s.
+clip_now() {
+    local word="read$RANDOM" line=""
+    timeout -k 5 60 adb shell am start -W -n "$TOOL/.ToolActivity" --es read_clip "$word" </dev/null >/dev/null
+    for _ in $(seq 1 10); do
+        line=$(adb logcat -d -s DatapavanTestToolClip </dev/null | tr -d '\r' | sed -n "s/.*DatapavanTestToolClip: clip $word //p" | tail -1)
+        [ -n "$line" ] && break
+        sleep 1
+    done
+    echo "$line"
+}
+# Copies the word $1 from the open network screen as a user copies a value from a field: typed into the custom
+# resolver's address, selected by a long press on it, and copied by the keyboard's Copy key, through Compose's clipboard,
+# which ProtectedContent hands to SensitiveCopy (W9 part 1's review C3). The address is never tested, so nothing is saved.
+copy_from_field() {
+    local word=$1 bounds
+    scroll_to "Your own resolver" || fail "the network screen shows no custom resolver"
+    tap_text "Your own resolver" || fail "the custom resolver could not be chosen"
+    within 10 scroll_to_id dns-custom-at || fail "no custom resolver's address field"
+    tap_id dns-custom-at || fail "the custom resolver's address field could not be tapped"
+    sleep 1
+    adb shell input text "$word"
+    sleep 1
+    dump_screen || fail "the screen could not be read"
+    adb shell cat "$DUMP" | grep -q "text=\"$word\"" || fail "the custom resolver's address does not hold $word"
+    bounds=$(adb shell cat "$DUMP" | grep -o 'resource-id="dns-custom-at"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' |
+        grep -o '[0-9]\+' | tr '\n' ' ')
+    [ -n "$bounds" ] || fail "the custom resolver's address field has no bounds"
+    set -- $bounds
+    # A long press on the word, near the field's start, where it is written.
+    adb shell input swipe $(($1 + 100)) $((($2 + $4) / 2)) $(($1 + 100)) $((($2 + $4) / 2)) 1000
+    sleep 1
+    adb shell input keyevent KEYCODE_COPY
+    sleep 1
 }
 # Unlocks the phone's own keyguard (the PIN set for the lock's key).
 phone_unlock() {
@@ -435,6 +472,15 @@ only_locks "the impostor's trigger (the pinned package, another key)" "TRIGGER c
     fixture "$A" trigger result "$PKG"
 adb uninstall "$A" >/dev/null
 adb install "$ROOT/build/panic-fixture/panic-fixture-a.apk" >/dev/null
+# A value copied from a field of Datapavan before the wipe (W9 part 1's review C3): on the clipboard, marked sensitive
+# under the profile, until the wipe below clears it.
+open_network
+locked_screen && unlock
+copy_from_field clipcheck
+copied=$(clip_now)
+[ "$copied" = "sensitive=true text=clipcheck" ] ||
+    fail "a value copied from the network screen under the profile is not on the clipboard marked sensitive: ${copied:-nothing read}"
+ok "a value copied from a field of the network screen is on the clipboard, marked sensitive under the profile"
 fixture "$A" trigger result "$PKG"
 [ "$(answer_of trigger "$A")" = ok ] || fail "the connected app's trigger got no answer: $(answer_of trigger "$A")"
 within 20 sh -c "adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q 'TRIGGER caller=$A pinned=true forwarded=false answer=WIPE'" ||
@@ -459,6 +505,9 @@ keys=$(state_of profile-keys)
 [ "$(state_of profile-frozen)" = true ] || fail "the running tunnel's chain was not frozen at the wipe"
 vpn_up || fail "the tunnel stopped at the wipe"
 ok "$A's trigger wiped everything but the kept list; the switch, the code and the pin stayed; the tunnel's chain is frozen"
+cleared=$(clip_now)
+[ "$cleared" = none ] || fail "the wipe left the value copied before it on the clipboard: ${cleared:-nothing read}"
+ok "the wipe cleared the clipboard of the value copied from Datapavan before it"
 # The wipe took onboarding's file (ADR 0047 decision 7; W9, part 2): the network screen opens onboarding again, from its
 # first step, behind the code the wipe kept.
 locked=$(state_of profile-lock | cut -d' ' -f4)
