@@ -17,9 +17,9 @@ import org.visadahyu.datapavan.safety.Stores
  *   ([freeze]) until the tunnel stops ([thaw]), so that no app sent through the user's tool, a WireGuard configuration
  *   or the user's own network proxy goes out directly once their stores are gone (VPN.md: "Advanced must not become the
  *   leak"), not even for an app installed after the wipe, and blocking does not stop at the next settle (W9, part 1,
- *   review N1). The next start finds the stores empty, and onboarding's file gone with them: a start the user did not
- *   make, as Android's always-on VPN after a boot, then holds every app but Advanced's own until onboarding's start
- *   step is passed ([HeldStart]; N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7), and the user's own
+ *   review N1). The next start finds the stores empty, and onboarding's start step taken back by the wipe's share
+ *   (`Setup.wiped`): a start the user did not make, as Android's always-on VPN after a boot, then holds every app but
+ *   Advanced's own until onboarding's start step is passed ([HeldStart]; N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7), and the user's own
  *   start runs with nothing chained, as without Datapavan, until the user chooses again.
  */
 internal object Frozen {

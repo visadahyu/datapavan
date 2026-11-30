@@ -255,9 +255,12 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   stops, so the chosen apps never go out directly (VPN.md: "Advanced must not become the leak").
   **The next start, the maintainer's decision of 2026-11-30** (W9 part 1's review, N5; «بله، بساز», "yes, build it"):
   a start the user did not make, Android's always-on VPN at a boot or once the network process ended, while onboarding
-  has not run to its end, holds every app but Advanced's own until onboarding's start step is passed. The wipe takes
-  onboarding's file with the stores, and a fresh install has no always-on VPN unless the user set one, so no marker of
-  a wipe is written anywhere: the absent or unfinished file is the only sign, and a new user's phone has it too. Held
+  has not run to its end, holds every app but Advanced's own until onboarding's start step is passed. Every wipe's
+  share in the network part takes that step back before any store goes (W9 parts 3 and 3b's review, E2): the forgotten
+  code without the profile included, whose wipe neither sweeps nor deletes onboarding's file, and a whole wipe cut short
+  before its sweep, which deletes the file after. A fresh install has no always-on VPN unless the user set one, so no
+  marker of a wipe is written anywhere: the absent or unfinished file is the only sign, and a new user's phone has it
+  too. "Set up again" replays the steps apart from those passed, so that onboarding stays done and holds nothing. Held
   is the chain's held way, the one the profile's start uses while its tool is not found (no tool's UID, a port nothing
   answers on), over every installed app; no WireGuard configuration's route is handed meanwhile, so that a tunnelled
   app falls to it too, an app installed meanwhile is answered the same way, and no app is left out of the tunnel, so
@@ -545,7 +548,8 @@ the switch is unasked, onboarding's first two steps, the only ones it shows then
 is kept then, and the question comes before any code. Its setup checklist is, as every other network screen is, so that
 before the answer it asks for the code first (part 1's review K1). Onboarding's file, `noBackupFilesDir/setup`, is kept
 by the profile and deleted by the full wipe, which decision 7 lets keep no more than the switch, the appearance, the
-language, the data packs, the code and the pin: after a wipe onboarding runs again, behind the code the wipe keeps. With
+language, the data packs, the code and the pin: after a wipe onboarding runs again, behind the code the wipe keeps.
+After a forgotten code without the profile, which keeps the file, onboarding opens again at its start step. With
 the profile on, the retention's step is not shown; turned off later, the retention is asked again (on the profile's
 screen and the setup checklist) and the summary stays off until its switch is turned on.
 

@@ -16,27 +16,34 @@ object Steps {
     fun order(profileOn: Boolean): List<SetupStep> = SetupStep.entries.filter { !(profileOn && it == SetupStep.RETENTION) }
 
     /**
-     * The step to show: the first in order that was not passed, or whose answer is missing (the profile's switch still
-     * unasked, a retention never chosen); null once all are, when the checklist shows. Unasked, the profile reads as on in
-     * Advanced, so the retention waits behind the question, which comes before it.
+     * The step to show: the first in order that was not passed (in a replay, not passed in it), or whose answer is missing
+     * (the profile's switch still unasked, a retention never chosen); null once all are, when the checklist shows.
+     * Unasked, the profile reads as on in Advanced, so the retention waits behind the question, which comes before it.
      */
     fun next(progress: SetupProgress, profile: ProfileValue, retentionAsked: Boolean): SetupStep? {
         val on = Profile.effective(profile, advanced = true)
+        val seen = progress.again ?: progress.seen
         return order(on).firstOrNull { step ->
             val answered = when (step) {
                 SetupStep.PROFILE -> profile != ProfileValue.UNASKED && progress.summary != SummaryChoice.UNASKED
                 SetupStep.RETENTION -> retentionAsked
                 else -> true
             }
-            step !in progress.seen || !answered
+            step !in seen || !answered
         }
     }
 
-    /** The progress once [step] is passed. */
-    fun passed(progress: SetupProgress, step: SetupStep): SetupProgress = progress.copy(seen = progress.seen + step)
+    /** The progress once [step] is passed; in a replay, passed in it too, and the replay over at its start step. */
+    fun passed(progress: SetupProgress, step: SetupStep): SetupProgress = progress.copy(
+        seen = progress.seen + step,
+        again = progress.again?.plus(step)?.takeIf { step != SetupStep.START },
+    )
 
-    /** "Set up again": every step from the first, the answers kept where they live. */
-    fun again(progress: SetupProgress): SetupProgress = progress.copy(seen = emptySet())
+    /**
+     * "Set up again": every step from the first, the answers kept where they live, and the steps passed kept apart, so
+     * that onboarding stays done and an unattended start holds nothing meanwhile (N5; the review's engine minor 1).
+     */
+    fun again(progress: SetupProgress): SetupProgress = progress.copy(again = emptySet())
 
     /**
      * The summary's answer stored with the profile's (ADR 0046 (a); ADR 0047's table): with the profile on it is off,

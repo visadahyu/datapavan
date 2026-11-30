@@ -3,12 +3,14 @@ package org.visadahyu.datapavan.network
 /**
  * What a start of the tunnel without the user does before onboarding has run to its end (N5, the maintainer's decision
  * of 2026-11-30, «بله، بساز», ADR 0047 decision 7), as pure functions the JVM tests hold: it holds every app, Advanced's
- * own aside, until onboarding's start step is passed. A wipe deletes onboarding's file (`setup`, `Setup` in the shared
- * module) with the chain, the configurations and the apps left out, and a fresh install has no always-on VPN unless the
- * user set one, so such a start is, in practice, Android's always-on VPN starting Advanced again after a wipe, at a
- * boot or once the network process ended; holding then keeps every formerly chained app from going out directly from the
- * user's own address, at the cost of no connectivity until the user chooses again, and it needs no marker of the wipe:
- * the absent file is the only sign, and it is one a new user has too. While [Frozen] holds a wipe's copy (the process
+ * own aside, until onboarding's start step is passed. Every wipe's share in the network part takes that step back
+ * (`Setup.wiped`, in the shared module), the forgotten code's without the profile included, before the chain, the
+ * configurations and the apps left out go, and a whole wipe's sweep then deletes onboarding's file; a fresh install has
+ * no always-on VPN unless the user set one, so such a start is, in practice, Android's always-on VPN starting Advanced
+ * again after a wipe, at a boot or once the network process ended; holding then keeps every formerly chained app from
+ * going out directly from the user's own address, at the cost of no connectivity until the user chooses again, and it
+ * needs no marker of the wipe: the start step unpassed, or the file absent, is the only sign, and a new user has it too.
+ * "Set up again" keeps the step passed (`SetupProgress.again`). While [Frozen] holds a wipe's copy (the process
  * that ran the wipe still runs its tunnel), nothing changes: the frozen routes keep working, and the next start decides.
  */
 internal object HeldStart {

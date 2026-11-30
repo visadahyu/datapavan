@@ -65,6 +65,29 @@ class StepsTest {
         assertEquals(SummaryChoice.ON, Steps.again(all).summary)
     }
 
+    /**
+     * "Set up again" replays every step and keeps onboarding done throughout (W9 parts 3 and 3b's review, the engine's
+     * minor 1): a replay left before its start step holds no unattended start (N5), and its start step ends it.
+     */
+    @Test
+    fun set_up_again_replays_every_step_and_onboarding_stays_done() {
+        val all = SetupProgress(SetupStep.entries.toSet(), SummaryChoice.OFF)
+        var progress = Steps.again(all)
+        assertTrue("set up again undid onboarding", progress.done)
+        val shown = mutableListOf<SetupStep>()
+        while (true) {
+            val step = Steps.next(progress, ProfileValue.OFF, retentionAsked = true) ?: break
+            shown += step
+            progress = Steps.passed(progress, step)
+            assertTrue("the replay undid onboarding at $step", progress.done)
+            // Left after the first step: still done, and the replay goes on where it was.
+            if (step == SetupStep.WHAT) assertEquals(SetupStep.PROFILE, Steps.next(progress, ProfileValue.OFF, retentionAsked = true))
+        }
+        assertEquals(SetupStep.entries.toList(), shown)
+        assertNull("the start step did not end the replay", progress.again)
+        assertEquals(all, progress)
+    }
+
     /** The summary: on unless turned off without the profile, off with it, whatever its switch showed. */
     @Test
     fun the_summary_follows_the_profile() {

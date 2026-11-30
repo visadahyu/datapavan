@@ -5,6 +5,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.network.setup.Steps
+import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.Wipe
 import org.visadahyu.datapavan.setup.SetupProgress
 
 /**
@@ -57,9 +60,30 @@ class HeldStartTest {
         assertTrue(HeldStart.releases(holding = true, setupDone = passed.done))
         // Nothing to release where nothing is held.
         assertFalse(HeldStart.releases(holding = false, setupDone = passed.done))
-        // Onboarding set up again ("Set up again", every step unseen) while a normal tunnel runs holds nothing: the
-        // hold is decided at a start alone.
+        // Nothing to release while a normal tunnel runs: the hold is decided at a start alone.
         assertFalse(HeldStart.releases(holding = false, setupDone = false))
+        // "Set up again" keeps onboarding done (the review's engine minor 1): an unattended start meanwhile holds nothing.
+        assertFalse(HeldStart.holds(byUser = false, setupDone = Steps.again(passed).done, frozen = false))
+    }
+
+    /**
+     * Every kind of wipe has a share in the network part, and that share takes onboarding's start step back (W9 parts 3
+     * and 3b's review, E2): the forgotten code without the profile, which neither sweeps nor deletes onboarding's file,
+     * and a whole wipe cut short before its sweep, hold the next unattended start as a new install's does.
+     */
+    @Test
+    fun every_wipe_holds_the_next_unattended_start() {
+        val done = SetupProgress.decode("seen=what,profile,retention,tool,start\nsummary=off\n".toByteArray())
+        for (kind in Wipe.Kind.entries) {
+            assertTrue("$kind has no share in the network part", Stores.WIPE_NETWORK in Wipe.markers(kind, advanced = true))
+            // What the share leaves, whether or not a sweep deletes the file after it.
+            val after = done.wiped()
+            assertTrue("$kind lets an unattended start go unheld", HeldStart.holds(HeldStart.byUser("android.net.VpnService"), after.done, frozen = false))
+            // The process that ran the wipe still runs its tunnel's frozen copy: nothing changes until the next start.
+            assertFalse(HeldStart.holds(HeldStart.byUser("android.net.VpnService"), after.done, frozen = true))
+        }
+        // The forgotten code without the profile is the kind whose file no sweep deletes.
+        assertFalse(Wipe.Kind.FORGOT_NETWORK.whole)
     }
 
     /** The held chain names every installed app but Advanced's own, each UID once, whatever the order it came in. */

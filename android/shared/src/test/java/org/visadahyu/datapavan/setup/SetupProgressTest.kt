@@ -32,6 +32,39 @@ class SetupProgressTest {
         assertEquals(SummaryChoice.UNASKED, SetupProgress.decode("seen=what\nsummary=maybe\n".toByteArray()).summary)
     }
 
+    /** A replay of "Set up again" round-trips apart from the steps passed, and a file without one has none. */
+    @Test
+    fun a_replay_is_kept_apart_from_the_steps_passed() {
+        val replaying = SetupProgress(SetupStep.entries.toSet(), SummaryChoice.OFF, again = setOf(SetupStep.WHAT))
+        assertEquals(replaying, SetupProgress.decode(SetupProgress.encode(replaying)))
+        assertEquals(
+            "seen=what,profile,retention,tool,start\nsummary=off\nagain=what\n",
+            SetupProgress.encode(replaying).toString(Charsets.US_ASCII),
+        )
+        // A replay just begun has passed nothing in it, which is not the same as no replay.
+        assertEquals(emptySet<SetupStep>(), SetupProgress.decode("seen=start\nsummary=off\nagain=\n".toByteArray()).again)
+        assertEquals(null, SetupProgress.decode("seen=start\nsummary=off\n".toByteArray()).again)
+        assertTrue("a replay is not an onboarding undone", replaying.done)
+    }
+
+    /**
+     * Every wipe's share in the network part takes the start step back (N5; W9 parts 3 and 3b's review, E2), in the file
+     * where it is there, and makes none where it is not: the steps before it and the summary's answer stay, a replay
+     * ends, and no marker of the wipe is written.
+     */
+    @Test
+    fun a_wipe_takes_the_start_step_back_and_makes_no_file() {
+        val done = SetupProgress(SetupStep.entries.toSet(), SummaryChoice.ON, again = setOf(SetupStep.WHAT))
+        assertEquals(SetupProgress(SetupStep.entries.toSet() - SetupStep.START, SummaryChoice.ON), done.wiped())
+        assertFalse(done.wiped().done)
+        val file = LockedFile(File(dir, Stores.SETUP.name), File(dir, Stores.SETUP_LOCK.name))
+        Setup.wiped(file)
+        assertFalse("a wipe made onboarding's file", File(dir, Stores.SETUP.name).exists())
+        file.write(SetupProgress.encode(done))
+        Setup.wiped(file)
+        assertEquals("seen=what,profile,retention,tool\nsummary=on\n", File(dir, Stores.SETUP.name).readText())
+    }
+
     /** Onboarding is done once its last step, the start, is passed, and only then. */
     @Test
     fun done_is_the_start_passed() {

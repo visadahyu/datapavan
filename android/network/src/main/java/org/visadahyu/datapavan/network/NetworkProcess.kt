@@ -268,13 +268,18 @@ object NetworkProcess {
 
     /**
      * The network part's share of a wipe (layer 1), where its marker is there: the running tunnel's chain and routes
-     * frozen first, then each store through the store, so that no copy in memory writes it back; then the sweep, once
-     * the audit's share is done too.
+     * frozen first, then onboarding's start step taken back, then each store through the store, so that no copy in memory
+     * writes it back; then the sweep, once the audit's share is done too.
      */
     fun wipeIfPending(context: Context) {
         val kind = Wipe.claim(context, Stores.WIPE_NETWORK)
         if (kind != null) {
             if (NetworkVpnService.running.value) Frozen.freeze(context)
+            // Every kind, before any store goes (N5; W9 parts 3 and 3b's review, E2): the next start the user did not make
+            // holds every app until onboarding's start step is passed again, also after a forgotten code without the
+            // profile, which keeps onboarding's file, and after a whole wipe cut short before its sweep. A share cut short
+            // runs again at the next start, before that start decides, since its marker stays until the end.
+            org.visadahyu.datapavan.setup.Setup.wiped(context)
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
             // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own
