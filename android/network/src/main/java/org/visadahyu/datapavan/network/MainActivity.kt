@@ -297,6 +297,7 @@ class MainActivity : ComponentActivity() {
             val privateDns by NetworkVpnService.privateDns.collectAsState()
             val logLock by log.lock.collectAsState()
             val profile by org.visadahyu.datapavan.safety.Profile.state.collectAsState()
+            val held by NetworkVpnService.held.collectAsState()
             NetworkTheme {
                 ProtectedContent {
                 Guarded {
@@ -347,6 +348,7 @@ class MainActivity : ComponentActivity() {
                                 .putExtra(org.visadahyu.datapavan.setup.Setup.EXTRA_CHECKLIST, true),
                         )
                     },
+                    held = held,
                 )
                 if (otherVpnAsk.value) {
                     org.visadahyu.datapavan.network.setup.OtherVpnDialog(

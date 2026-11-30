@@ -79,7 +79,7 @@
     <string name="wipe_now">Delete everything now</string>
     <string name="wipe_title">Delete everything?</string>
     <string name="wipe_body">Datapavan deletes everything it keeps on this phone but this switch, the appearance, the language, the data packs and the panic app you connected. This cannot be undone.</string>
-    <string name="wipe_body_advanced">Datapavan Advanced\'s own code stays too. Apps sent through your tool or a WireGuard configuration keep going that way until the network part stops; then you choose them again.</string>
+    <string name="wipe_body_advanced">Datapavan Advanced\'s own code stays too. Apps sent through your tool or a WireGuard configuration keep going that way until the network part stops. If Android then starts the network part again on its own, every app is held until you choose them again in setup.</string>
     <string name="wipe_confirm">Delete everything</string>
 
     <!-- PanicKit (ADR 0040, decision 3; ADR 0047, decision 7). A panic app is an app such as Ripple that sends one

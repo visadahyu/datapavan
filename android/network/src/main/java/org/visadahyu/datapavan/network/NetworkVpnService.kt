@@ -41,10 +41,25 @@ import org.visadahyu.datapavan.network.log.LogRecord
  *
  * Android starts this service in two ways: from the network screen with [ACTION_START] or [ACTION_STOP],
  * and with [VpnService.SERVICE_INTERFACE] when the user made the network part the always-on VPN. Both start the
- * tunnel. Android binds to the service while the tunnel is up, which keeps it running (ADR 0034).
+ * tunnel. Android binds to the service while the tunnel is up, which keeps it running (ADR 0034). The second, before
+ * onboarding has run to its end, as after a wipe, holds every app until onboarding's start step is passed ([holding];
+ * N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7).
  */
 class NetworkVpnService : VpnService() {
     private var active = false
+
+    /**
+     * Whether this run holds every app (N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7; [HeldStart]):
+     * decided at the start, true for a start the user did not make (Android's always-on VPN, at a boot or once the
+     * network process ended) while onboarding is not done and no wipe's frozen copy runs, and false again only when
+     * onboarding's start step is passed ([releaseHold]) or the tunnel stops. While it holds, the chain is the held one
+     * (no UID, 127.0.0.1:1) over every installed app but Advanced's own, no configuration's route is handed, so that a
+     * tunnelled app falls to it too, an app installed meanwhile is answered the held chain's way ([routeOfApp]), and no
+     * app is left out of the tunnel, so that every app but Advanced's own is held, none sent directly. Written on the
+     * main thread, read by the engine's thread in [routeOfApp].
+     */
+    @Volatile
+    private var holding = false
 
     /** ADR 0046 (a)'s summary notification, while the tunnel runs (W9, part 2). */
     private val summary by lazy { org.visadahyu.datapavan.network.summary.SummaryNotice(this) }
@@ -1087,6 +1102,15 @@ class NetworkVpnService : VpnService() {
         } catch (e: PackageManager.NameNotFoundException) {
             null
         }
+        if (holding) {
+            // N5 (ADR 0047, decision 7): until onboarding's start step is passed, every installed app but Advanced's own
+            // is held on the chain's held way, the one the profile's start uses while its tool is not found: no tool's
+            // UID and a port nothing answers on, so that each flow is refused and none goes directly, whatever the
+            // stores hold. Read before them: a wipe during the hold leaves a frozen copy of empty stores.
+            val held = HeldStart.heldUids(installedUids().asIterable(), android.os.Process.myUid())
+            Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinationsInEffect)
+            return
+        }
         if (settings.on && remembered == null) {
             // Under ADR 0047's profile the tool is not kept, and is found again at each start (W9, part 1, the audit's
             // critical 1): until it is, the chosen apps are held, handed with a tool that has no UID and a port nothing
@@ -1149,6 +1173,16 @@ class NetworkVpnService : VpnService() {
      * keeps them for the engines to come while none runs; the default tunnel goes first.
      */
     private fun applyTunnels() {
+        // N5 (ADR 0047, decision 7): while every app is held, no configuration is opened and no route handed, so that a
+        // tunnelled app falls to the held chain too ([applyChain]); every installed app is named, and one installed
+        // meanwhile is asked of the network part, which answers the held chain's way ([routeOfApp]).
+        if (holding) {
+            Engine.nativeTunnelRoutes(IntArray(0), IntArray(0), logDestinations = false)
+            Engine.nativeKnownApps(installedUids())
+            routesSet = emptyList()
+            routesKnown = true
+            return
+        }
         // After a wipe while the tunnel runs, the engine keeps the configurations and routes it has until it stops
         // (Frozen; W9, part 1): the store is gone, and reading it would send their apps directly.
         if (Frozen.on) return
@@ -1246,6 +1280,8 @@ class NetworkVpnService : VpnService() {
      */
     @Suppress("unused")
     fun routeOfApp(uid: Int): String {
+        // N5 (ADR 0047, decision 7): while every app is held, an app installed meanwhile is held on the chain's way too.
+        if (holding) return "tool"
         val packages = packageManager.getPackagesForUid(uid)?.sorted() ?: return ""
         // After a wipe while the tunnel runs, the routes as they were (Frozen; W9, part 1).
         val state = if (Frozen.on) Frozen.routes ?: return "" else try {
@@ -1296,6 +1332,21 @@ class NetworkVpnService : VpnService() {
             handed.map { it.second }.toIntArray(),
             logDestinations = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).logDestinationsInEffect,
         )
+    }
+
+    /**
+     * Onboarding's start step was passed, by "Start" or "Not now" ([handSetupDone]): a hold ends (N5, the maintainer's
+     * decision of 2026-11-30, ADR 0047 decision 7), and every app's route is handed from the stores as at a normal start,
+     * the tunnels' before the chain's; then, where the user left apps out, the tunnel is set up again without them, as
+     * a change of the apps left out does, the routes first. Nothing where no hold runs, also while a wipe's frozen copy
+     * runs a tunnel started normally. Main thread only.
+     */
+    private fun releaseHold() {
+        if (!active || !HeldStart.releases(holding, org.visadahyu.datapavan.setup.Setup.done(this))) return
+        holding = false
+        heldState.value = false
+        applyRoutes()
+        if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
     }
 
     /**
@@ -1408,6 +1459,10 @@ class NetworkVpnService : VpnService() {
     private fun start(intent: Intent?) {
         if (active) return
         onlyApps = intent?.getStringExtra(EXTRA_ONLY_APPS)?.takeIf { debuggable }?.split(',')?.filter { it.isNotBlank() }
+        // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): a start the user did not make before
+        // onboarding is done, as Android's always-on VPN after a wipe, holds every app, decided before anything is handed
+        // to the engine or the tunnel is established, so that no formerly chained app's first packet goes out directly.
+        holding = HeldStart.holds(HeldStart.byUser(intent?.action), org.visadahyu.datapavan.setup.Setup.done(this), Frozen.on)
         // The chain before the engine, so that a chained app's first packet goes through the tool (W6,
         // ADR 0044, unit 12b), and before the tunnel too: from establish() on the apps' packets wait in
         // it until the engine reads them, and setting the chain reads the network part's settings and the tool table
@@ -1437,6 +1492,7 @@ class NetworkVpnService : VpnService() {
         countersSince = setUpAt
         active = true
         state.value = true
+        heldState.value = holding
         // Android's always-on VPN and lockdown, which it answers to the VPN's own app while its tunnel is established
         // (W9, part 2): for the checklist, the tile's Off under lockdown and "Off until you turn it on".
         TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
@@ -1592,8 +1648,9 @@ class NetworkVpnService : VpnService() {
         } else {
             // The apps the user left out go to the internet directly, and Android does not give them the
             // VPN as their network (ADR 0041). Android allows either a list of apps inside or one of apps
-            // outside, so the test's list above replaces this one.
-            disallowed = TunnelSetup.added(LeftOut.of(this).apps) { app ->
+            // outside, so the test's list above replaces this one. While every app is held (N5, ADR 0047 decision 7), none
+            // is left out, so that none goes directly; the hold's release sets the tunnel up again with them.
+            disallowed = TunnelSetup.added(if (holding) emptySet() else LeftOut.of(this).apps) { app ->
                 try {
                     builder.addDisallowedApplication(app)
                     true
@@ -1664,8 +1721,10 @@ class NetworkVpnService : VpnService() {
     }
 
     private fun close() {
-        // A wipe's frozen chain and routes last only as long as the tunnel (W9, part 1).
+        // A wipe's frozen chain and routes last only as long as the tunnel (W9, part 1), and N5's hold as long as its run.
         Frozen.thaw()
+        holding = false
+        heldState.value = false
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()
         // The next run reads the tools again before it hands any app or tool the user chose (the proxy record's units C
         // and D).
@@ -1926,6 +1985,9 @@ class NetworkVpnService : VpnService() {
             "always-on ${alwaysOn ?: "-"} lockdown ${lockdown ?: "-"} off-since-restart ${TunnelState.offSinceRestart(this, state.value)} " +
                 "slot-taken ${TunnelState.slotTaken(this)}",
         )
+        // Debug builds: whether this run holds every app until onboarding's start step (N5; scripts/verify-held-start.sh).
+        // Release builds print nothing of it: under ADR 0047's profile it would tell that a wipe came before.
+        if (debuggable) writer.println("routes-held $holding")
         writer.println(
             "tiles network ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.NETWORK)} " +
                 "pause ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.PAUSE)}",
@@ -3166,6 +3228,23 @@ class NetworkVpnService : VpnService() {
                 // Android's VPN service could not answer now: the last reading stands.
                 null
             }
+        }
+
+        private val heldState = MutableStateFlow(false)
+
+        /**
+         * Whether the running tunnel holds every app until onboarding's start step is passed (N5, ADR 0047 decision 7),
+         * for the first line of the network screen and of onboarding, behind the code; never in a notification.
+         */
+        val held: StateFlow<Boolean> = heldState.asStateFlow()
+
+        /**
+         * Onboarding's start step was passed: the running service ends a hold, on the main thread ([releaseHold]),
+         * never by `startService`, which Android may refuse from the background (as [handChoice]). From the network
+         * process.
+         */
+        fun handSetupDone() {
+            mainThread.post { instance?.takeIf { it.active }?.releaseHold() }
         }
 
         private val dnsState = MutableStateFlow<PrivateDns?>(null)

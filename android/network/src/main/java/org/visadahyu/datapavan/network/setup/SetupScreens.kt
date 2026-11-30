@@ -55,6 +55,14 @@ import org.visadahyu.datapavan.safety.ProfileQuestion
 import org.visadahyu.datapavan.setup.SummaryChoice
 import org.visadahyu.datapavan.ui.isolate
 
+/**
+ * Whether the screens of onboarding and the checklist say in their first line that every app is held until onboarding's
+ * start step is passed (N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7): [SetupActivity] provides it
+ * only while the running tunnel holds and the screen is behind Advanced's own code, so that whoever holds a locked phone
+ * learns nothing of a wipe from it.
+ */
+internal val LocalHeld = androidx.compose.runtime.compositionLocalOf { false }
+
 /** One screen of onboarding or the checklist: scrolled, its test tags as resource ids for the emulator checks. */
 @Composable
 internal fun Page(tag: String, content: @Composable ColumnScope.() -> Unit) {
@@ -62,10 +70,21 @@ internal fun Page(tag: String, content: @Composable ColumnScope.() -> Unit) {
         Column(
             modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp).testTag(tag),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
+        ) {
+            if (LocalHeld.current) HeldLine()
+            content()
+        }
     }
 }
+
+/** N5's first line, on onboarding's screens and the network screen: every app is held, and the way to let them go. */
+@Composable
+internal fun HeldLine() = Text(
+    stringResource(R.string.held_start),
+    style = MaterialTheme.typography.bodyLarge,
+    color = MaterialTheme.colorScheme.error,
+    modifier = Modifier.testTag("held-start"),
+)
 
 @Composable
 private fun Title(id: Int) {

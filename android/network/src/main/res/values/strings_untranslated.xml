@@ -557,4 +557,12 @@
     <!-- W9, part 3 (ADR 0053 decision 8 (c); part 1's settled question 5): under the profile, while the network part
          has read no check of the apps' code from the audit, in the blocking section and an app's blocking lines. -->
     <string name="blocking_grades_wait">Some trackers are blocked only in apps whose code Datapavan has checked. With Keep nothing on this phone on, that check is not saved, so these wait until you check your apps again in Datapavan.</string>
+
+    <!-- N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): the first line of the network screen and of
+         every page of onboarding and the checklist, behind Advanced's own code, while a start the user did not make
+         (Android's always-on VPN, at a boot or after the network part ended) before onboarding ran to its end, as after
+         a wipe, holds every app but Advanced's own, none sent directly, until onboarding's last step is passed; its
+         title is setup_start_title, its button setup_start_button. It names no wipe, since a new user may read it too;
+         the ongoing notification says nothing of it. -->
+    <string name="held_start">Your apps cannot connect for now. Datapavan Advanced\'s VPN started on its own before setup was finished, so it holds every app until you choose them again. To let them connect, finish setup and tap Start on its last step.</string>
 </resources>

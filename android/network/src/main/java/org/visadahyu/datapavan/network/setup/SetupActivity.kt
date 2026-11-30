@@ -17,6 +17,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -224,6 +225,13 @@ class SetupActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun Screen() {
         if (!progressRead) return
+        // N5 (ADR 0047, decision 7): every page's first line says that every app is held, only behind the code.
+        val held by NetworkVpnService.held.collectAsState()
+        androidx.compose.runtime.CompositionLocalProvider(LocalHeld provides (held && guarded)) { StepScreen() }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun StepScreen() {
         val step = showing
         if (checklist || step == null) {
             ChecklistScreen(facts, battery, retentionDays, checklistActions)
@@ -273,6 +281,9 @@ class SetupActivity : ComponentActivity() {
 
     private fun pass(step: SetupStep) {
         Setup.update(this) { Steps.passed(it, step) }
+        // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): the start step passed, by "Start" or "Not
+        // now", ends a hold of every app that a start without the user began, once the file says so.
+        if (step == SetupStep.START) NetworkVpnService.handSetupDone()
         readProgress()
         if (showing == null) readFacts()
     }

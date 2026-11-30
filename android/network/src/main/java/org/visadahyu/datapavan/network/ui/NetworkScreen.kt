@@ -94,6 +94,8 @@ internal fun NetworkScreen(
     /** The setup checklist's items that need attention (W9, part 2), and its way in. */
     setupAttention: Int = 0,
     onSetup: () -> Unit = {},
+    /** Whether the running tunnel holds every app until onboarding's start step (N5, ADR 0047 decision 7). */
+    held: Boolean = false,
 ) {
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
@@ -131,6 +133,8 @@ internal fun NetworkScreen(
                 .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): the first line, behind the code.
+            if (held) org.visadahyu.datapavan.network.setup.HeldLine()
             Text(
                 stringResource(R.string.network_title),
                 style = MaterialTheme.typography.headlineMedium,
