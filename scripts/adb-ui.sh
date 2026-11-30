@@ -591,12 +591,12 @@ setup_done() {
 }
 
 # ADR 0047's switch set to $2 (on or off) by its file in Datapavan Advanced ($1, a debug build) while its network process
-# runs, and that process told as the switch's own write tells it (W9, part 3): the running tunnel follows it, its stores
-# brought into line, without a restart. Run as the app, whose receiver is not exported.
+# runs, and that process brought into line as the switch's own write has its receiver do it (W9, part 3): the running
+# tunnel follows it without a restart. The receiver is not exported and Android refuses a shell's broadcast to it, even
+# through run-as, so the debug builds' dump applies it (`profile-apply`); false where it did not within its 4 s.
 profile_while_running() {
     adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf $2 > /data/data/$1/no_backup/profile'" </dev/null
-    adb shell run-as "$1" am broadcast -n "$1/org.visadahyu.datapavan.network.ProfileReceiver" \
-        -a org.visadahyu.datapavan.profile.APPLY </dev/null >/dev/null
+    grep -q "profile-applied true" <<<"$(adb shell dumpsys activity service "$1/org.visadahyu.datapavan.network.NetworkVpnService" profile-apply </dev/null | tr -d '\r')"
 }
 
 # The phone's screen turned off and on again, the keyguard dismissed where it has no PIN: under ADR 0047's profile the

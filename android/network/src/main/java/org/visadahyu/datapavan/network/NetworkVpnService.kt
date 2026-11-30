@@ -1963,6 +1963,21 @@ class NetworkVpnService : VpnService() {
             ProfileLab.dump(this, args.orEmpty().toList(), writer)
             return
         }
+        // Debug builds: ADR 0047's switch, written to its file by the checks, applied in this process while the tunnel
+        // runs, as the switch's own write has the receiver apply it (W9, part 3; adb-ui.sh's profile_while_running): the
+        // receiver is not exported, and a shell may not send it. Waits at most 4 s, within dumpsys's 5.
+        if (debuggable && "profile-apply" in args.orEmpty()) {
+            val applied = java.util.concurrent.CountDownLatch(1)
+            NetworkProcess.later {
+                try {
+                    NetworkProcess.apply(this)
+                } finally {
+                    applied.countDown()
+                }
+            }
+            writer.println("profile-applied ${applied.await(4, java.util.concurrent.TimeUnit.SECONDS)}")
+            return
+        }
         // Debug builds: the file as it is, before the status line below runs expiry.
         if (debuggable && args.orEmpty().contains("log-raw")) {
             val (records, keys) = ConnectionLog.of(this).stored()

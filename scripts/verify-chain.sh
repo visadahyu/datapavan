@@ -865,7 +865,7 @@ echo "ok: taken back, the app passes through the network part again"
 grep -q "log-destinations on" <<<"$(dump log-destinations on)" || fail "the switch \"Log where apps connect ...\" could not be turned on"
 switch_in_effect() { grep -qE "^ *log-switch $1 stored $2$" <<<"$(dump)"; }
 within 10 switch_in_effect on on || fail "the switch is not on before the profile: $(dump | grep -E '^ *log-switch' || echo none)"
-profile_while_running "$PKG" on
+profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 within 15 switch_in_effect off off || fail "turned on while the tunnel runs, the profile did not hand the switch as off: $(dump | grep -E '^ *log-switch' || echo none)"
 adb logcat -c
 open_own || fail "under the profile the test tool did not open its own connection"
@@ -881,7 +881,7 @@ close_own || fail "the test tool did not close its own connection"
 screen_off_on
 no_tool_place() { [ -z "$(places_at "$(tool_places)" "$HOST")" ]; }
 within 10 no_tool_place || fail "after the screen-off and on under the profile, the tool's places stayed in \"Now\": $(tool_places | tr '\n' ';')"
-profile_while_running "$PKG" off
+profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 dump log-destinations off >/dev/null
 echo "ok: under the profile the switch stored on is handed as off at once, no chained destination shows, and the tool's own connection is in \"Now\" until the screen turns off"
 echo "== chain check passed"

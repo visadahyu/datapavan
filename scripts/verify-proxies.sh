@@ -946,7 +946,7 @@ counter() { dump | sed -n 's/^ *counters //p' | head -1 | awk -v at="$1" '{ prin
 switch_in_effect() { grep -qE "^ *log-switch $1 stored $2$" <<<"$(dump)"; }
 grep -q "log-destinations on" <<<"$(dump log-destinations on)" || fail "the switch \"Log where apps connect ...\" could not be turned on"
 within 10 switch_in_effect on on || fail "the switch is not on before the profile: $(dump | grep -E '^ *log-switch' || echo none)"
-profile_while_running "$PKG" on
+profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 within 15 switch_in_effect off off ||
     fail "turned on while the tunnel runs, the profile did not hand the switch as off and store it off: $(dump | grep -E '^ *log-switch' || echo none)"
 screen_off_on
@@ -1007,7 +1007,7 @@ else
     within 10 names_none || fail "after the screen-off under the profile, the fixture is still handed as chosen: $(logged_uids)"
     echo "NOT RUN: the chosen app's flow in full and held across the screen-off need adb root, which this build refuses; the choice still goes at the screen-off"
 fi
-profile_while_running "$PKG" off
+profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 within 15 switch_in_effect off off || fail "the profile turned off restored the switch: $(dump | grep -E '^ *log-switch' || echo none)"
 
 # No password anywhere the network part writes or Android logs.

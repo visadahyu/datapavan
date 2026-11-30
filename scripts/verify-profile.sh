@@ -111,7 +111,7 @@ seed_audit() {
     # quoting had taken them out, and only the file's existence was checked).
     printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" '<map>' "    <string name=\"$A\">MICROPHONE</string>" '</map>' \
         >"$REVIEW_XML"
-    put_whole "$pkg" shared_prefs/sensor_review.xml "$REVIEW_XML"
+    adb shell "run-as $pkg sh -c 'mkdir -p shared_prefs && cat > shared_prefs/sensor_review.xml'" <"$REVIEW_XML"
     grep -qF "<string name=\"$A\">MICROPHONE</string>" <<<"$(adb shell run-as "$pkg" cat shared_prefs/sensor_review.xml </dev/null | tr -d '\r')" ||
         fail "the seeded sensor review is not the XML Android's preferences write"
     put_file "$pkg" no_backup/tracker-scan.tsv "data\tlab\n$A\t1\t0\t1\t\n"
@@ -627,5 +627,13 @@ screen_off_on
 sleep 2
 task_of "$PKG" && fail "under the profile Advanced's task outlived the screen-off"
 ok "under the profile an app's page in Advanced's audit goes with its task at the screen-off"
+# Android's VPN settings name Advanced once it was let set up its VPN, even while it is off: the words of
+# profile_limit_found_advanced (W9, part 3, the audit's minor 3).
+adb shell am force-stop "$PKG"
+grep -q "ACTIVATE_VPN: allow" <<<"$(adb shell appops get "$PKG" ACTIVATE_VPN </dev/null | tr -d '\r')" || fail "Android holds no VPN consent for Advanced"
+adb shell am start -a android.settings.VPN_SETTINGS >/dev/null
+within 20 screen_has "Datapavan Advanced" || fail "Android's VPN settings do not name Datapavan Advanced while it is off"
+adb shell input keyevent KEYCODE_HOME
+ok "Android's VPN settings name Datapavan Advanced while it is off, once it was let set up its VPN"
 
 echo "== the profile check passed"

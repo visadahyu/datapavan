@@ -273,7 +273,7 @@ ok "no notification names an app or a name of the run"
 # (67 to 70) to nought; blocking's settings stay on disk; and with the audit's process gone and none of its checks read,
 # the code-dependent grades wait (blocking_grades_wait), until the audit has run and told the network part.
 blocking_counts() { dump | sed -n 's/^ *counters //p' | head -1 | awk '{ print $68 + $69 + $70 + $71 }'; }
-profile_while_running "$PKG" on
+profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 sleep 3
 [ "$(lookup "$A" "$TRACKER")" = none ] || fail "under the profile A's lookup of the blocked name got an address"
 grep -qE "^ *blocked $A_UID $TRACKER [1-9]" <<<"$(dump)" || fail "under the profile the network part tallied no blocked lookup of A"
@@ -300,5 +300,5 @@ if [ "${codes:-0}" -gt 0 ]; then
 else
     echo "NOT RUN: the grades' wait, since the table holds no code-dependent row"
 fi
-profile_while_running "$PKG" off
+profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 echo "== the blocking check passed"
