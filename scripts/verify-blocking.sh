@@ -273,6 +273,12 @@ ok "no notification names an app or a name of the run"
 # (67 to 70) to nought; blocking's settings stay on disk; and with the audit's process gone and none of its checks read,
 # the code-dependent grades wait (blocking_grades_wait), until the audit has run and told the network part.
 blocking_counts() { dump | sed -n 's/^ *counters //p' | head -1 | awk '{ print $68 + $69 + $70 + $71 }'; }
+# The audit's process ended first, and its scan's file gone, as the switch's own write has the audit delete it: the
+# helper applies the network part's side alone, and an audit still running without the profile would serve its file's
+# scan (the second Android 15 run of 2026-11-30).
+main_pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+[ -z "$main_pid" ] || adb shell run-as "$PKG" kill -9 "$main_pid" </dev/null
+adb shell run-as "$PKG" rm -f no_backup/tracker-scan.tsv </dev/null
 profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 sleep 3
 [ "$(lookup "$A" "$TRACKER")" = none ] || fail "under the profile A's lookup of the blocked name got an address"

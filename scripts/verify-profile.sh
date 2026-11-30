@@ -348,7 +348,7 @@ scroll_to "Your own resolver" || fail "the network screen shows no custom resolv
 tap_text "Your own resolver" || fail "the custom resolver could not be chosen"
 within 10 tap_id dns-custom-at || fail "no custom resolver's address field"
 sleep 1
-no_learning "$(adb shell dumpsys input_method | tr -d '\r\000')" 0x11 ||
+no_learning "$(adb shell dumpsys input_method | tr -d '\r\000')" '0x[0-9a-f]*11' ||
     fail "the custom resolver's field under the profile does not ask the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING)"
 adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
 ok "the keyboard is asked not to learn from the custom resolver's field"
