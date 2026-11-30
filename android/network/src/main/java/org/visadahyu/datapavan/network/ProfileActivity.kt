@@ -157,6 +157,7 @@ private fun ProfileScreen(activity: ComponentActivity) {
                             reads++
                         },
                     ),
+                    codeSet = hasCode,
                 )
             }
         }

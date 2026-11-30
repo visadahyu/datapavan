@@ -27,7 +27,7 @@ class PanicActivity : Activity() {
         val caller = callingActivity?.packageName
         val forwarded = intent.flags and Intent.FLAG_ACTIVITY_FORWARD_RESULT != 0
         val pin = PanicPin.read(this)
-        val pinned = caller != null && pin != null && caller == pin.packageName && PanicKit.signedBy(packageManager, caller, pin.sha256)
+        val pinned = PanicDecision.pinned(caller, pin) { name, sha256 -> PanicKit.signedBy(packageManager, name, sha256) }
         val advanced = Profile.advanced(this)
         val response = PanicDecision.decide(intent.action, caller, pinned, forwarded, pin, Profile.on(this), advanced)
         // Debug builds only, for scripts/verify-profile.sh: what the responder read and answered, the forwarded flag

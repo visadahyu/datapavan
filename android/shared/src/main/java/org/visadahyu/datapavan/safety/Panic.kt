@@ -137,8 +137,16 @@ object PanicDecision {
     }
 
     /**
+     * Whether [caller] is the app [pin] connected: its package, and signed now by the pinned certificate or one it
+     * rotated from, by [signedBy] (`PanicKit.signedBy` on the phone); the certificate is asked only of the pinned
+     * package (W9, part 1, review C9).
+     */
+    fun pinned(caller: String?, pin: PanicPin?, signedBy: (packageName: String, sha256: String) -> Boolean): Boolean =
+        caller != null && pin != null && caller == pin.packageName && signedBy(caller, pin.sha256)
+
+    /**
      * [caller] is the package `getCallingActivity()` names, or null; [callerPinned] whether it is the pinned package and
-     * signed by the pinned certificate (or one it rotated from); [forwarded] whether the intent carries
+     * signed by the pinned certificate (or one it rotated from, [pinned]); [forwarded] whether the intent carries
      * `FLAG_ACTIVITY_FORWARD_RESULT`.
      */
     fun decide(

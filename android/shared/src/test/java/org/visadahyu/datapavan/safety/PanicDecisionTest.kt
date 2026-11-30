@@ -23,7 +23,25 @@ class PanicDecisionTest {
         pin: PanicPin? = this.pin,
         profile: Boolean = false,
         advanced: Boolean = true,
-    ) = PanicDecision.decide(action, caller, caller != null && signedByPin && caller == pin?.packageName, forwarded, pin, profile, advanced)
+    ) = PanicDecision.decide(action, caller, PanicDecision.pinned(caller, pin) { _, _ -> signedByPin }, forwarded, pin, profile, advanced)
+
+    /**
+     * The signer check (W9, part 1, review C9): the connected app is its package signed by the pinned certificate; the
+     * certificate is asked of that package and that fingerprint alone, and of no other caller.
+     */
+    @Test
+    fun the_connected_app_is_its_package_and_its_certificate() {
+        val asked = mutableListOf<Pair<String, String>>()
+        fun signed(by: Boolean) = { name: String, sha256: String -> asked += name to sha256; by }
+        assertEquals(true, PanicDecision.pinned(ripple, pin, signed(true)))
+        assertEquals(listOf(ripple to pin.sha256), asked)
+        assertEquals(false, PanicDecision.pinned(ripple, pin, signed(false)))
+        asked.clear()
+        assertEquals(false, PanicDecision.pinned("org.example.stranger", pin, signed(true)))
+        assertEquals(false, PanicDecision.pinned(null, pin, signed(true)))
+        assertEquals(false, PanicDecision.pinned(ripple, null, signed(true)))
+        assertEquals("no other caller's certificate is asked", emptyList<Pair<String, String>>(), asked)
+    }
 
     /** No caller (a plain startActivity), a stranger, the pinned package under another certificate: Advanced only locks. */
     @Test

@@ -1,33 +1,40 @@
 package org.visadahyu.datapavan.safety
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import org.visadahyu.datapavan.shared.R
 
 /**
@@ -151,11 +158,15 @@ class PanicActions(
 /**
  * The PanicKit responder's settings (ADR 0040, decision 3; W9, part 1, decision 5): the connected app, or the trigger
  * apps installed to connect one from here (the library's `setTriggerPackageName` flow), the answer to its signal while
- * the profile is off, greyed at "Delete everything" while it is on, and what any other app's signal does.
+ * the profile is off, greyed at "Delete everything" while it is on, and what any other app's signal does. A trigger app
+ * is connected only through the same confirmation the trigger app's own request gets, with its package and its
+ * certificate's first bytes, never by one tap on its label (W9, part 1, review C8). [codeSet] says, in Advanced, whether
+ * a code is set.
  */
 @Composable
-fun PanicSection(view: PanicView, actions: PanicActions) {
+fun PanicSection(view: PanicView, actions: PanicActions, codeSet: Boolean = true) {
     var disconnecting by rememberSaveable { mutableStateOf(false) }
+    var connecting by rememberSaveable { mutableStateOf<String?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.panic_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.panic_what), style = MaterialTheme.typography.bodyMedium)
@@ -167,7 +178,7 @@ fun PanicSection(view: PanicView, actions: PanicActions) {
             } else {
                 Text(stringResource(R.string.panic_connect), style = MaterialTheme.typography.titleSmall)
                 for ((packageName, name) in view.triggerApps) {
-                    OutlinedButton(onClick = { actions.onConnect(packageName) }, modifier = Modifier.testTag("panic-connect-$packageName")) { Text(name) }
+                    OutlinedButton(onClick = { connecting = packageName }, modifier = Modifier.testTag("panic-connect-$packageName")) { Text(name) }
                 }
             }
         } else {
@@ -200,6 +211,29 @@ fun PanicSection(view: PanicView, actions: PanicActions) {
             stringResource(if (view.advanced) R.string.panic_others_advanced else R.string.panic_others_basic),
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+    connecting?.let { packageName ->
+        val manager = LocalContext.current.packageManager
+        val sha = remember(packageName) { PanicKit.signer(manager, packageName) }
+        Dialog(onDismissRequest = { connecting = null }) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(24.dp)) {
+                    PanicConnectContent(
+                        name = view.triggerApps.firstOrNull { it.first == packageName }?.second ?: packageName,
+                        packageName = packageName,
+                        fingerprint = sha?.let(PanicConnect::fingerprintStart) ?: "?",
+                        profileOn = view.profileOn,
+                        advanced = view.advanced,
+                        codeSet = codeSet,
+                        onYes = {
+                            connecting = null
+                            if (sha != null) actions.onConnect(packageName)
+                        },
+                        onNo = { connecting = null },
+                    )
+                }
+            }
+        }
     }
     if (disconnecting && view.pin != null) {
         PanicDisconnectDialog(view.pinnedName ?: view.pin.packageName, view.advanced, onYes = {
