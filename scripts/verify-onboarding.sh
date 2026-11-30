@@ -349,20 +349,23 @@ within 15 has_id lock-set-code || fail "I'm not sure with no code did not ask fo
 type_into lock-set-code "$CODE"
 type_into lock-set-again "$CODE"
 tap_id lock-set-save || fail "no button to set the code"
-within 30 has_id profile-unsure-continue || fail "the screen after I'm not sure did not show"
+# The screen after "I'm not sure" is read by its first line: its Continue sits below its costs and decision 8's limits,
+# which W9 part 3 put there, off the screen until it is scrolled to.
+unsure_shown() { screen_has "When you are not sure, Datapavan keeps nothing"; }
+within 30 unsure_shown || fail "the screen after I'm not sure did not show"
 [ "$(adb shell run-as "$PKG" cat no_backup/profile </dev/null | tr -d '\r')" = on ] || fail "I'm not sure did not turn the switch on"
 # Review O4: the screen of costs, whose switch turns the profile off, is behind the lock from the answer's storing on:
 # Home there closes the lock under the profile, and onboarding asks for the code on its return.
 home_and_back
 within 15 has_id lock-code || fail "Home on the screen after I'm not sure left Advanced's lock open"
-has_id profile-unsure-continue && fail "the screen after I'm not sure showed around the lock"
+unsure_shown && fail "the screen after I'm not sure showed around the lock"
 unlock_app
 within 20 has_id setup-profile || fail "the question did not show again once the lock was open"
 scroll_to_id profile-answer-unsure && tap_id profile-answer-unsure || fail "no answer I'm not sure the second time"
 scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue the second time"
-within 30 has_id profile-unsure-continue || fail "the screen after I'm not sure did not show the second time"
+within 30 unsure_shown || fail "the screen after I'm not sure did not show the second time"
 ok "Home on the screen after I'm not sure closed the lock"
-tap_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
+scroll_to_id profile-unsure-continue && tap_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
 within 30 has_id setup-tool || fail "the profile on did not go on to the tool's step"
 # Review O2: a rotation of a guarded step hands its count over to the screen made again, so that Home after it still
 # closes the lock under the profile.
