@@ -405,6 +405,9 @@ tap_text() {
         [ -n "$bounds" ] || { echo "tap_text: \"$text\" went from the screen when it was moved up from the bottom edge" >&2; return 1; }
         set -- $bounds
     fi
+    # And an element that the list's top edge cuts is tapped where the list shows it (shown_part).
+    bounds=$(shown_part "$@") || { echo "tap_text: \"$text\" lies outside its list" >&2; return 1; }
+    set -- $bounds
     adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 
@@ -455,11 +458,37 @@ tap_id() {
     tap_dumped_id "$1"
 }
 
-# Taps the centre of the first element whose resource-id is $1 in the last dump.
+# The part of the element at $1 $2 $3 $4 (left top right bottom, from the last dump) that its list shows, in the same
+# form. Compose gives an item that its list's edge cuts the bounds it has on the screen, not within the list: a row half
+# under the status bar reports a top of 0 while the list begins below the bar, so the centre of its bounds can lie above
+# the list, where a tap reaches nothing (CI run 46410284508: Basic's switch, tapped at its centre, asked for nothing;
+# reproduced on dp-api35-ci, docs/ci-flakes.md). The innermost scrollable node of the last dump that holds the
+# element's centre across and overlaps it clips it; with none, the bounds stay. Fails when no part of it is in the list.
+shown_part() {
+    local lists
+    lists=$(adb shell cat "$DUMP" 2>/dev/null | grep -o '<node [^>]*scrollable="true"[^>]*>' | grep -o 'bounds="[^"]*"' |
+        grep -o '[0-9]\+' | paste -d' ' - - - - || true)
+    awk -v l="$1" -v t="$2" -v r="$3" -v b="$4" '
+        NF == 4 {
+            cx = (l + r) / 2
+            if (cx >= $1 && cx <= $3 && t < $4 && b > $2) {
+                area = ($3 - $1) * ($4 - $2)
+                if (!found || area < best) { best = area; top = $2; bottom = $4; found = 1 }
+            }
+        }
+        END {
+            if (found) { if (top > t) t = top; if (bottom < b) b = bottom }
+            if (b <= t) exit 1
+            print l, t, r, b
+        }' <<<"$lists"
+}
+
+# Taps the centre of the shown part (shown_part) of the first element whose resource-id is $1 in the last dump.
 tap_dumped_id() {
     local bounds
     bounds=$(adb shell cat "$DUMP" | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
     [ -n "$bounds" ] || return 1
+    bounds=$(shown_part $bounds) || return 1
     set -- $bounds
     adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }

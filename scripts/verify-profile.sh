@@ -486,8 +486,16 @@ adb install -r "$BASIC_APK" >/dev/null
 adb shell pm clear "$BASIC" >/dev/null
 seed_audit "$BASIC"
 adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" --es screen_for_tests settings >/dev/null
-# The section's title says the same words as the switch: the switch is tapped by its tag, once it is on the screen.
+# The section's title says the same words as the switch: the switch is tapped by its tag, once it is on the screen. The
+# line found is the one below the switch, and a swipe's fling can leave that line at the list's top with the switch
+# above it, off the screen or cut by the list's edge (CI run 46410284508): an absent switch is brought back by a slow
+# drag down, and a cut one is tapped where the list shows it (shown_part, scripts/adb-ui.sh).
 within 60 scroll_to "With this on, Datapavan keeps no record of what other apps did and no history of what you did." || fail "Basic's settings show no switch"
+if ! has_id profile-switch; then
+    size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
+    adb shell input swipe $((${size% *} / 2)) $((${size#* } / 3)) $((${size% *} / 2)) $((${size#* } / 2)) 1000 </dev/null
+    sleep 1
+fi
 within 10 tap_id profile-switch || fail "Basic's switch is not on the screen"
 within 10 tap_text "Turn on and delete" || fail "Basic's switch asked for no confirmation"
 sleep 3
