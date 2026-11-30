@@ -135,6 +135,12 @@ is kept or sent: each audit reads it again.
   that an app installed again, or another app that Android comes to count with it, is not logged on your earlier
   choice. A tool's choice is kept while Datapavan does not count it as a tool, and acts again once it does. With "Keep nothing on this phone",
   they are kept in memory only, and go with a wipe.
+- **Datapavan Advanced's onboarding and set-up checklist:** which of onboarding's steps you went through, and whether
+  you chose the summary notification; and, as Datapavan's VPN last read them while it ran, whether Android's always-on
+  VPN and its blocking of connections without a VPN were on, the phone's count of restarts at that run (to say that
+  the VPN stays off after a restart), and whether the two Quick Settings tiles are added. Nothing about any app. The
+  summary notification, if you chose it, is worked out on the phone from what "Now" holds in memory, says only how many
+  apps sent how much, and is kept nowhere.
 - **The WireGuard configurations you add,** at most eight: each one's text, which holds its private key and its
   server, and the name you gave it, encrypted under a key that Android's keystore keeps (in the phone's separate
   security chip where it has one), in storage that is never backed up or moved to another phone. Beside them, also
