@@ -140,6 +140,9 @@ class MainActivity : ComponentActivity() {
             toolDns = settings.toolDns,
             toolChained = chain.on && chain.lastTool != null,
             pausedUntil = settings.pausedUntil(System.currentTimeMillis()),
+            // As the engine was last handed them; with the tunnel off, while this process holds no copy of the scan.
+            gradesWait = org.visadahyu.datapavan.network.blocking.BlockingState.facts.value?.gradesWait
+                ?: (org.visadahyu.datapavan.safety.Profile.on(this) && !org.visadahyu.datapavan.network.blocking.ScanMemory.has()),
         )
     }
 
@@ -166,6 +169,9 @@ class MainActivity : ComponentActivity() {
      * seen since the engine started, read with the configurations' states, and whether a row linked to it.
      */
     private val logSwitch = mutableStateOf(LogSwitch.View())
+
+    /** [NetworkProcess.Screen.cleared] when the switch's sticky value was last read: it restarts when that moves. */
+    private var seenCleared = NetworkProcess.screen.value.cleared
 
     /** Debug builds: the only apps the end-to-end test sends through the tunnel, comma-separated. */
     private var onlyApps: String? = null
@@ -252,7 +258,7 @@ class MainActivity : ComponentActivity() {
         leftOut.value = LeftOut.of(this).apps
         readBlocking()
         // The switch as stored, before the tool's search shows the rest of the chain: every place draws this one.
-        chain.value = chain.value.copy(logDestinations = ChainSettings.of(this).logDestinations)
+        chain.value = chain.value.copy(logDestinations = ChainSettings.of(this).logDestinationsInEffect)
         // A row of "Now" or the history linked to the switch: drawn, and brought into view once; drawn still after a
         // rotation.
         val asked = savedInstanceState?.getBoolean(SAVED_LOG_SWITCH) ?: intent.getBooleanExtra(EXTRA_LOG_SWITCH, false)
@@ -519,7 +525,7 @@ class MainActivity : ComponentActivity() {
             on = settings.on,
             allApps = settings.allApps,
             apps = settings.apps,
-            logDestinations = settings.logDestinations,
+            logDestinations = settings.logDestinationsInEffect,
             udp = settings.udp,
         )
         if (!settings.allApps && chain.value.choices.isEmpty()) loadChoices()
@@ -701,7 +707,7 @@ class MainActivity : ComponentActivity() {
                     full = state.full,
                     routes = state.routes,
                     names = shown,
-                    logDestinations = ChainSettings.of(this).logDestinations,
+                    logDestinations = ChainSettings.of(this).logDestinationsInEffect,
                 )
                 readStates()
             }
@@ -789,7 +795,10 @@ class MainActivity : ComponentActivity() {
         }
         if (configurations != view.configurations) tunnels.value = view.copy(configurations = configurations)
         // An app's own proxy seen since the engine started draws the switch that its rows name (LogSwitch).
-        val seen = LogSwitch.seen(logSwitch.value.proxiesSeen, running) { Engine.nativeCounters() }
+        // Restarted from the counters at each screen-on clear of the profile, which sets them back (W9, part 3).
+        val cleared = NetworkProcess.screen.value.cleared
+        val seen = LogSwitch.seen(logSwitch.value.proxiesSeen, running, sameSession = cleared == seenCleared) { Engine.nativeCounters() }
+        seenCleared = cleared
         if (seen != logSwitch.value.proxiesSeen) logSwitch.value = logSwitch.value.copy(proxiesSeen = seen)
     }
 

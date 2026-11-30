@@ -250,9 +250,9 @@ private fun Answering(
     // The one switch (LogSwitch), here while the tool answers, and who can see the tools' connections in "Now" (unit D,
     // D10).
     Column(Modifier.bringingIntoView(logSwitch), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LabelledSwitch(stringResource(R.string.log_switch), view.logDestinations, actions.onLogDestinations)
+        LogSwitchRow(view.logDestinations, actions.onLogDestinations)
         LogSwitchNote(chosen)
-        Text(stringResource(R.string.chain_tool_servers_shown), style = MaterialTheme.typography.bodyMedium)
+        Text(profileString(R.string.chain_tool_servers_shown), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -279,7 +279,7 @@ private fun ProxyDoor(search: ToolSearch.Answering, tool: String, counted: Boole
         return
     }
     Text(stringResource(R.string.chain_proxy_open, tool), style = body, color = MaterialTheme.colorScheme.error)
-    if (counted) Text(stringResource(R.string.chain_proxy_open_unlogged, tool), style = body)
+    if (counted) Text(profileString(R.string.chain_proxy_open_unlogged, tool), style = body)
     if (search.found.tool.auth == "none") Text(stringResource(R.string.chain_proxy_no_password, tool), style = body)
 }
 

@@ -493,4 +493,68 @@
         <item quantity="one">%1$d app sent %2$s with the screen off</item>
         <item quantity="other">%1$d apps sent %2$s with the screen off</item>
     </plurals>
+
+    <!-- W9, part 3 (ADR 0047's profile reaches the one-app and one-tool choice; ADR 0052 decision 8, R3, R9, R10). Under
+         "Keep nothing on this phone" the log keeps nothing and the switch of every app is off, so each string of the
+         choice's screens that says "log" or "logged" has a _profile form that the screens pick by the switch
+         (ui/ProfileWords.kt): the choice is named for what it does there, it lasts until the screen turns off, and
+         nothing of it is recorded. -->
+    <string name="proxy_app_log_profile">Show in full where %1$s connects through a proxy</string>
+    <string name="proxy_app_log_link_profile">Show in full where this app connects through a proxy</string>
+    <string name="proxy_app_log_title_profile">Show in full where %1$s connects through a proxy?</string>
+    <string name="proxy_app_log_body_profile">Until the screen turns off, Now shows %1$s\'s proxy address and where it asks the proxy to go. Nothing is recorded. If the app carries other apps\' connections, Now shows theirs as its own. If you set this app\'s proxy yourself, leave this off. Anyone who gets Datapavan Advanced\'s code before then can see them.</string>
+    <string name="proxy_app_log_never_profile">It does not cover the proxy in Android\'s settings, a proxy on your local network, or Android\'s PAC proxy. But a proxy that a PAC file names, or one set in Android\'s settings by its name rather than its address, may be shown as this app\'s own. It does not cover a circumvention tool that can run beside Datapavan\'s VPN: such a tool has a choice of its own. Nor does it cover the apps you send through your tool or a WireGuard configuration. With Keep nothing on this phone on, where those apps connect is never shown.</string>
+    <string name="proxy_app_log_ends_profile">Your choice ends by itself when the screen turns off, if this app is installed again, or if Android starts to count another app with it.</string>
+    <string name="proxy_app_log_yes_profile">Show it</string>
+    <string name="proxy_app_stop_link_profile">Stop showing in full where this app connects through a proxy</string>
+    <string name="proxy_app_stopped_profile">No longer shown in full from now on. Nothing of it was recorded.</string>
+    <string name="proxy_app_ended_installed_profile">Where this app connects through a proxy is no longer shown in full: it was installed again, which ended your choice.</string>
+    <string name="proxy_app_ended_shared_profile">Where this app connects through a proxy is no longer shown in full: Android now counts another app with it, which ended your choice.</string>
+    <string name="proxy_app_ended_tool_profile">Where this app connects through a proxy is no longer shown in full: Datapavan now counts it as a circumvention tool, which ended your choice.</string>
+    <string name="now_proxy_app_logged_profile">Shown in full until the screen turns off, because you chose to see where this app connects through a proxy. Nothing is recorded.</string>
+    <string name="now_proxy_live_only_profile">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends, until the screen turns off. Nothing is recorded. You can choose below to see in full where this app connects through a proxy until then.</string>
+    <string name="now_proxy_live_only_shared_profile">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends, until the screen turns off. Nothing is recorded. It can carry other apps\' connections too, so it is not shown for longer.</string>
+    <string name="now_proxy_live_only_switch_profile">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends, until the screen turns off. Nothing is recorded.</string>
+    <string name="now_proxy_asked_off_profile">Where the app asked the proxy to go is not shown, and nothing of it is recorded.</string>
+    <string name="now_proxy_past_profile">Through the %1$s. Its address is no longer shown. Datapavan shows a proxy\'s address only while the connection is open and for ten minutes after it ends, unless you choose to see in full where this app connects through a proxy until the screen turns off.</string>
+    <string name="now_proxy_past_chosen_profile">Through the %1$s. Its address is no longer shown: it was left out before this app\'s proxy was shown in full.</string>
+    <string name="now_proxy_asked_earlier_profile">Where the app asked the proxy to go is not shown for this connection. If it asked for a place, it did so before its proxy was shown in full.</string>
+    <string name="now_proxy_request_hidden_profile">It sent this server a request written for an HTTP proxy. What it asked for is not shown: with Keep nothing on this phone on, Now never shows it.</string>
+    <string name="now_through_tool_off_profile">Sent through your circumvention tool. Where it connected is not shown: with Keep nothing on this phone on, Now never shows it.</string>
+    <string name="now_through_tunnel_off_profile">Sent through %1$s. Where it connected is not shown: with Keep nothing on this phone on, Now never shows it.</string>
+    <string name="now_tool_live_only_profile">%1$s connected here, for itself or for an app that uses it. Now shows this while the connection is open and for ten minutes after it ends, until the screen turns off. Anyone who opens Now in that time can see it. Nothing is recorded.</string>
+    <string name="now_tool_left_out_profile">Now no longer shows some of its connections. Now shows where this tool connects only while the connection is open and for ten minutes after it ends, unless you chose to see where it connects for itself until the screen turns off.</string>
+    <string name="now_tool_proxy_past_profile">Through the %1$s. Its address is no longer shown: Now shows where this tool connects only while the connection is open and for ten minutes after it ends, unless you chose to see where it connects for itself until the screen turns off.</string>
+    <string name="chain_proxy_open_unlogged_profile">Datapavan cannot see which app uses this proxy. Where %1$s then connects for that app counts as the tool\'s own. It is shown in full only if you chose to see where %1$s connects for itself. Nothing is recorded.</string>
+    <string name="chain_tool_servers_shown_profile">Anyone who opens Now can see where the circumvention tools that run beside Datapavan\'s VPN connect, such as their servers or bridges. That includes where your tool connects directly for the apps you send through it. Each place is shown while its connection is open and for ten minutes after it ends, until the screen turns off, unless you chose to see where that tool connects for itself.</string>
+    <string name="tool_log_profile">Show where %1$s connects for itself</string>
+    <string name="tool_log_link_profile">Show where this tool connects for itself</string>
+    <string name="tool_log_title_profile">Show where %1$s connects for itself?</string>
+    <string name="tool_log_body_profile">Until the screen turns off, Now shows every place %1$s connects to for itself, such as its servers, bridges or relays, not only for ten minutes. Nothing is recorded. What it connects to for the apps you send through it is not shown by this choice. Anyone who gets Datapavan Advanced\'s code before then can see them, and could have a bridge or a server blocked for everyone who uses it.</string>
+    <string name="tool_log_unsure_profile">Datapavan cannot always tell the connections %1$s makes for other apps from its own. Those it cannot tell are shown as its own.</string>
+    <string name="tool_log_ends_profile">Your choice ends by itself when the screen turns off, if this tool is installed again, or if Android starts to count another app with it. While Datapavan does not count it as a circumvention tool, your choice waits, and the tool\'s connections are shown as any app\'s.</string>
+    <string name="tool_stop_link_profile">Stop showing where this tool connects for itself</string>
+    <string name="tool_stopped_profile">Where this tool connects for itself is no longer shown from now on. Nothing of it was recorded.</string>
+    <!-- Under the switch, in place of log_switch_note_proxies and log_switch_note_tools, after profile_sets_this: the
+         switch is off and greyed under the profile, whatever is stored (the audit's critical 1). -->
+    <string name="log_switch_note_profile">Now never shows where the apps you send through your tool or a WireGuard configuration connect. It shows a proxy\'s address, and where a circumvention tool connects, while the connection is open and for ten minutes after, until the screen turns off. Nothing is recorded. You can choose to see more of one app or one tool on its row or its page in Now, until the screen turns off.</string>
+    <plurals name="log_switch_note_chosen_profile">
+        <item quantity="one">You chose %d app or tool to see one by one until the screen turns off.</item>
+        <item quantity="other">You chose %d apps or tools to see one by one until the screen turns off.</item>
+    </plurals>
+
+    <!-- W9, part 3: the list of the apps and tools chosen one by one (the maintainer, 2026-11-25; unit C's open item),
+         opened from the switch's note, behind Datapavan Advanced's own code. Under the profile it holds only this
+         screen-on's, and says it empties when the screen turns off. -->
+    <string name="chosen_list_link">See them</string>
+    <string name="chosen_list_title">Apps and tools you chose one by one</string>
+    <string name="chosen_list_app">Where it connects through a proxy</string>
+    <string name="chosen_list_tool">Where it connects for itself</string>
+    <string name="chosen_list_stop">Stop</string>
+    <string name="chosen_list_none">You have not chosen any app or tool.</string>
+    <string name="chosen_list_profile">Only until the screen turns off.</string>
+
+    <!-- W9, part 3 (ADR 0053 decision 8 (c); part 1's settled question 5): under the profile, while the network part
+         has read no check of the apps' code from the audit, in the blocking section and an app's blocking lines. -->
+    <string name="blocking_grades_wait">Some trackers are blocked only in apps whose code Datapavan has checked. With Keep nothing on this phone on, that check is not saved, so these wait until you check your apps again in Datapavan.</string>
 </resources>

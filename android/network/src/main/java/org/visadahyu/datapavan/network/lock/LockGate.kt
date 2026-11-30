@@ -138,7 +138,7 @@ object LockGate {
                 ProtectedContent {
                     val gate by AppLock.gate.collectAsState()
                     val screen by NetworkProcess.screen.collectAsState()
-                    val open = gate == AppLock.Gate.OPEN && (!now || screen.cleared == screen.ons)
+                    val open = gate == AppLock.Gate.OPEN && (!now || screenCleared(activity, screen))
                     LaunchedEffect(open) {
                         if (open && !done) {
                             done = true
@@ -168,7 +168,16 @@ object LockGate {
         }
     }
 
-    private fun cleared(activity: ComponentActivity): Boolean = NetworkProcess.screen.value.let { it.cleared == it.ons }
+    private fun cleared(activity: ComponentActivity): Boolean = screenCleared(activity, NetworkProcess.screen.value)
+
+    /**
+     * Whether "Now" may show the engine's live view (W9, part 3, review N6): the phone interactive, the screen-on
+     * broadcast arrived, and this screen-on's clear run ([NetworkProcess.Screen.clearedNow]). A "Now" opened in the
+     * moment before Android's `ACTION_SCREEN_ON` reaches the process would otherwise show what came while the screen
+     * was off.
+     */
+    internal fun screenCleared(context: android.content.Context, screen: NetworkProcess.Screen): Boolean =
+        screen.clearedNow && context.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
 
     /** Counts [activity] among this process's guarded screens, which end together as the profile closes the lock. */
     fun track(activity: ComponentActivity) {
@@ -236,12 +245,17 @@ object LockGate {
 /**
  * The screen's own content while the lock is open, or while the screen is not [guarded]; the lock's screens in its place
  * otherwise. The content stays at one place of the composition whether or not it is guarded, so that a screen that
- * becomes guarded while the lock is open (onboarding, as its question's answer is stored) keeps its state.
+ * becomes guarded while the lock is open (onboarding, as its question's answer is stored) keeps its state. For "Now"
+ * ([now]), at every composition, also only while this screen-on's clear has run ([LockGate.screenCleared]; review N6),
+ * not only at its first open.
  */
 @Composable
-fun Guarded(guarded: Boolean = true, content: @Composable () -> Unit) {
+fun Guarded(guarded: Boolean = true, now: Boolean = false, content: @Composable () -> Unit) {
     val gate by AppLock.gate.collectAsState()
-    if (!guarded || gate == AppLock.Gate.OPEN) content() else GateScreens(gate)
+    val screen by NetworkProcess.screen.collectAsState()
+    val context = LocalContext.current
+    val open = !guarded || (gate == AppLock.Gate.OPEN && (!now || LockGate.screenCleared(context, screen)))
+    if (open) content() else GateScreens(gate)
 }
 
 @Composable

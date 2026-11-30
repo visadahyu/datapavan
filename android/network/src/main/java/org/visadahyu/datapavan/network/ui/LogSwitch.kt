@@ -12,6 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import org.visadahyu.datapavan.safety.Profile
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -70,9 +75,12 @@ internal object LogSwitch {
     /**
      * Whether a proxy was seen, read again from the engine's [counters] while the network part is [running]: once seen,
      * it stays so until the network part stops, so that the moment between two engines of a hand-over, which reads no
-     * counter, does not take the switch away.
+     * counter, does not take the switch away; and, under ADR 0047's profile, until the next screen-on's clear, which
+     * sets the counters back (W9, part 3): while [sameSession] is false the value restarts from the counters, so that
+     * the switch's own row does not show that a proxy was used before this session.
      */
-    fun seen(before: Boolean, running: Boolean, counters: () -> LongArray): Boolean = running && (before || proxiesSeen(counters()))
+    fun seen(before: Boolean, running: Boolean, sameSession: Boolean = true, counters: () -> LongArray): Boolean =
+        running && ((before && sameSession) || proxiesSeen(counters()))
 
     /**
      * Whether an app's row in "Now" leaves out where it went for the switch, and so links to it: through the tool, a
@@ -122,10 +130,44 @@ internal fun LogSwitchLink(onClick: () -> Unit) {
  */
 @Composable
 internal fun LogSwitchNote(chosen: Int) {
-    Text(stringResource(R.string.log_switch_note_proxies), style = MaterialTheme.typography.bodyMedium)
-    Text(stringResource(R.string.log_switch_note_tools), style = MaterialTheme.typography.bodyMedium)
+    val profile by Profile.state.collectAsState()
+    val context = LocalContext.current
+    if (profile) {
+        // Under ADR 0047's profile the switch is off whatever is stored (W9, part 3): the note says what it is instead.
+        Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_sets_this), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.log_switch_note_profile), style = MaterialTheme.typography.bodyMedium)
+    } else {
+        Text(stringResource(R.string.log_switch_note_proxies), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.log_switch_note_tools), style = MaterialTheme.typography.bodyMedium)
+    }
     if (chosen > 0) {
-        Text(pluralStringResource(R.plurals.log_switch_note_chosen, chosen, chosen), style = MaterialTheme.typography.bodyMedium)
+        val plural = if (profile) R.plurals.log_switch_note_chosen_profile else R.plurals.log_switch_note_chosen
+        Text(pluralStringResource(plural, chosen, chosen), style = MaterialTheme.typography.bodyMedium)
+        // The list of them, behind Advanced's lock (the maintainer, 2026-11-25; W9, part 3).
+        TextButton(
+            onClick = { context.startActivity(android.content.Intent(context, org.visadahyu.datapavan.network.ChosenActivity::class.java)) },
+            modifier = Modifier.testTag("chosen-list-link"),
+        ) { Text(stringResource(R.string.chosen_list_link)) }
+    }
+}
+
+/**
+ * The switch's row, the whole row its control: under ADR 0047's profile drawn off and greyed, since the profile hands
+ * it to the engine as off whatever is stored (W9, part 3, the audit's critical 1; [on] is the effective value).
+ */
+@Composable
+internal fun LogSwitchRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val profile by Profile.state.collectAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = on && !profile, enabled = !profile, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 4.dp)
+            .testTag("log-switch"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.log_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = on && !profile, onCheckedChange = null, enabled = !profile)
     }
 }
 
@@ -133,16 +175,7 @@ internal fun LogSwitchNote(chosen: Int) {
 @Composable
 internal fun LogSwitchAlone(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, chosen: Int = 0) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.log_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = on, onCheckedChange = null)
-        }
+        LogSwitchRow(on, onChange)
         LogSwitchNote(chosen)
     }
 }

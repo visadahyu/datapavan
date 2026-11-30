@@ -425,4 +425,40 @@ class LoggedAppsTest {
         assertFalse(LoggedApps.debugAllowed("org.visadahyu.datapavanx"))
         assertFalse(LoggedApps.debugAllowed(""))
     }
+
+    /**
+     * W9, part 3, decision 1: the screen-off's clear empties the session without asking for a hand-over of its own,
+     * which the clear makes itself before the engine forgets the live view; the next hand-over hands no app and no
+     * tool. The memory-only flag follows the switch at each read (part 1: the switch is the only source).
+     */
+    @Test
+    fun theScreenOffsClearHandsNothingChosenAndAsksNoHandOverOfItsOwn() {
+        disk.memoryOnly = true
+        store.choose(LoggedApps.entriesOfUid(phone, 10_123))
+        store.choose(LoggedApps.entriesOfUid(phone, 10_124), Kind.TOOL)
+        assertEquals(listOf(10_123), handed(tools = setOf(10_124)).uids)
+        val asks = asked
+        store.clearSession(handOver = false)
+        assertEquals(asks, asked)
+        val after = handed(tools = setOf(10_124))
+        assertEquals(emptyList<Int>(), after.uids)
+        assertEquals(emptyList<Int>(), after.tools)
+        assertEquals(emptySet<String>(), disk.lines)
+        disk.memoryOnly = false
+        assertFalse(store.memoryOnly)
+    }
+
+    /** The chosen list's "Stop" ends one package's choice of its own kind alone, and asks for a hand-over (R6 at once). */
+    @Test
+    fun theListsStopEndsTheChoiceOfItsKindAlone() {
+        store.choose(LoggedApps.entriesOfUid(phone, 10_123))
+        store.choose(LoggedApps.entriesOfUid(phone, 10_123), Kind.TOOL)
+        val asks = asked
+        store.stop(listOf("com.example.messenger"), Kind.TOOL)
+        assertEquals(asks + 1, asked)
+        assertEquals(emptySet<Entry>(), store.entries(Kind.TOOL))
+        assertEquals(setOf("com.example.messenger"), store.entries(Kind.APP).map { it.packageName }.toSet())
+        store.stop(listOf("com.example.messenger"))
+        assertEquals(emptySet<Entry>(), store.entries(Kind.APP))
+    }
 }

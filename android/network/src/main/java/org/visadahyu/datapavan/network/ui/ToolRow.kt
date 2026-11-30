@@ -100,7 +100,7 @@ internal class ToolChoiceActions(val onLog: (Int, List<String>) -> Unit = { _, _
 @Composable
 internal fun ToolChoiceLink(choice: Choice, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.testTag(if (choice == Choice.LOG) "tool-log-link" else "tool-stop-link")) {
-        Text(stringResource(if (choice == Choice.LOG) R.string.tool_log_link else R.string.tool_stop_link))
+        Text(profileString(if (choice == Choice.LOG) R.string.tool_log_link else R.string.tool_stop_link))
     }
 }
 
@@ -132,11 +132,11 @@ internal fun ToolLogSwitch(name: String, chosen: Boolean, switchOn: Boolean, sto
                 .testTag("tool-log"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.tool_log, name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(profileString(R.string.tool_log, name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(checked = chosen, onCheckedChange = null)
         }
         if (switchOn) Text(stringResource(R.string.tool_log_switch_on), style = MaterialTheme.typography.bodyMedium)
-        if (stopped && !chosen) Text(stringResource(R.string.tool_stopped), style = MaterialTheme.typography.bodyMedium)
+        if (stopped && !chosen) Text(profileString(R.string.tool_stopped), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -151,23 +151,23 @@ internal fun ToolLogSwitch(name: String, chosen: Boolean, switchOn: Boolean, sto
 internal fun ToolChoiceDialog(name: String, packages: List<String>, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(stringResource(R.string.tool_log_title, name)) },
+        title = { Text(profileString(R.string.tool_log_title, name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.tool_log_body, name), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.tool_log_unsure, name), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.tool_log_body, name), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.tool_log_unsure, name), style = MaterialTheme.typography.bodyMedium)
                 if (packages.size > 1) {
                     Text(
                         stringResource(R.string.proxy_app_log_together, packages.joinToString(", ") { isolateLtr(it) }),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Text(stringResource(R.string.tool_log_ends), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.tool_log_ends), style = MaterialTheme.typography.bodyMedium)
             }
         },
         confirmButton = {
             TextButton(onClick = onYes, modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("tool-log-yes")) {
-                Text(stringResource(R.string.proxy_app_log_yes))
+                Text(profileString(R.string.proxy_app_log_yes))
             }
         },
         dismissButton = {

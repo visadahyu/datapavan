@@ -479,7 +479,7 @@ private fun AppRow(
             val choiceApp = app.uid?.let(org.visadahyu.datapavan.network.proxy.ProxyChoice::appOf)
             AppChoiceLines(appChoiceLines(app.uid, view.names[choiceApp]?.packages ?: named?.packages.orEmpty(), view.choices))
             // A circumvention tool's own row (unit D, R10): the chain's or another, and its connections no longer shown.
-            for (line in toolCardLines(app, view.choices)) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
+            for (line in toolCardLines(app, view.choices)) Text(profileString(line), style = MaterialTheme.typography.bodyMedium)
             toolCardChoice(app, view.choices)?.let { choice -> ToolChoiceLink(choice) { onToolChoice(app.uid, choice) } }
             for ((column, text) in listOf(
                 AppState.BACKGROUND to R.string.now_bytes_background,
@@ -509,9 +509,9 @@ private fun AppRow(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            if (app.throughTool) Text(stringResource(R.string.now_through_tool_off), style = MaterialTheme.typography.bodyMedium)
+            if (app.throughTool) Text(profileString(R.string.now_through_tool_off), style = MaterialTheme.typography.bodyMedium)
             if (app.throughTunnel != 0L) {
-                Text(stringResource(R.string.now_through_tunnel_off, tunnelName(view, app.throughTunnel)), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.now_through_tunnel_off, tunnelName(view, app.throughTunnel)), style = MaterialTheme.typography.bodyMedium)
             }
             // A tool's connections no longer shown link to the switch only while it would change something (review D-rest m5).
             val switchOn = view.choices.switchOn
@@ -1010,7 +1010,7 @@ internal fun pacHandlerLine(handler: Int?, uid: Int?): ProxyLine? =
 internal fun lineText(line: ProxyLine): String {
     val args = listOfNotNull(line.kind?.let { stringResource(proxyKind(it)) }) + line.args +
         listOfNotNull(line.place?.let { stringResource(it) })
-    return stringResource(line.text, *args.toTypedArray())
+    return profileString(line.text, *args.toTypedArray())
 }
 
 /** The lines of a destination's proxy (ADR 0052), as [proxyRow] chose them. */

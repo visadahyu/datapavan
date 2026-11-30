@@ -3,7 +3,6 @@ package org.visadahyu.datapavan.network.proxy
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.Profile
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import androidx.core.content.edit
@@ -34,13 +33,13 @@ import org.visadahyu.datapavan.network.NetworkVpnService
  * screen-off, empties them; turning the profile off writes nothing and restores nothing (ADR 0047, decision 4; audit-C
  * major 2). [wipe] empties both, for W9's wipe. Each of these, and each choice, asks the running service to hand the
  * choice to the engine again ([changed]), so that no caller can forget it (audit-C 4). The profile's and the wipe's
- * writes reach the disk before they return (review C-rest 12). The store sits behind Advanced's lock once W9 brings it,
- * as `BlockingSettings` does; until then it is as readable as the chain's list of apps.
+ * writes reach the disk before they return (review C-rest 12). Its screens, the chosen list among them, sit behind
+ * Advanced's own lock (W9, part 1), as `BlockingSettings`'s do.
  *
  * The network process's alone (review C-rest 5): the session's lines and the service it asks live there, and Android's
  * preferences are not shared safely between processes, so a caller in another process would wipe a copy that the
- * network process then writes back. W9 calls [setProfile], [clearSession] and [wipe] in it, through an intent to the
- * service or a receiver declared in `:network`; [of] refuses any other process.
+ * network process then writes back. W9 calls [setProfile], [clearSession] and [wipe] in it, from `NetworkProcess` on
+ * the receiver and the screen watch declared in `:network`; [of] refuses any other process.
  */
 class LoggedApps internal constructor(
     private val store: Store,
@@ -203,14 +202,18 @@ class LoggedApps internal constructor(
         changed()
     }
 
-    /** At W9's screen-off under the profile: the session's choices, and why any ended, go. Outside it, nothing. */
-    fun clearSession() {
+    /**
+     * At W9's screen-off under the profile: the session's choices, and why any ended, go. Outside it, nothing. With
+     * [handOver] false the caller hands the choice to the engine itself, as the screen-off's clear does, before the
+     * engine forgets the live view (W9, part 3, decision 1).
+     */
+    fun clearSession(handOver: Boolean = true) {
         synchronized(session) {
             if (!store.memoryOnly()) return
             session.lines = emptySet()
             session.ended.clear()
         }
-        changed()
+        if (handOver) changed()
     }
 
     /** ADR 0047's wipe (W9): every choice, on disk and in memory, and why any ended; the profile's flag stays. */
@@ -234,24 +237,15 @@ class LoggedApps internal constructor(
         private const val MEMORY_ONLY = "memory_only"
 
         /**
-         * The store of this process, whose changes the running service hands to the engine at once
-         * ([NetworkVpnService.ACTION_APPLY_PROXIES]); in the network process alone (review C-rest 5).
+         * The store of this process, whose changes the running service hands to the engine at once, by a call on the
+         * main thread ([NetworkVpnService.handChoice]; W9, part 3, decision 1: never by `startService`, which Android
+         * may refuse from the background); in the network process alone (review C-rest 5).
          */
         fun of(context: Context): LoggedApps {
             check(android.app.Application.getProcessName().endsWith(":network")) { "The choice for one app is the network process's alone" }
             val app = context.applicationContext
-            return LoggedApps(Preferences(app.getSharedPreferences(Stores.LOGGED_PROXIES.name, Context.MODE_PRIVATE)) { Profile.on(app) }) { apply(app) }
-        }
-
-        /** Has the running service hand the choice to the engine again; nothing while the tunnel is off. */
-        private fun apply(context: Context) {
-            if (!NetworkVpnService.running.value) return
-            try {
-                context.startService(Intent(context, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_PROXIES))
-            } catch (e: IllegalStateException) {
-                // Android refused a start from the background: the next hand-over carries it.
-            } catch (e: SecurityException) {
-                // Likewise.
+            return LoggedApps(Preferences(app.getSharedPreferences(Stores.LOGGED_PROXIES.name, Context.MODE_PRIVATE)) { Profile.on(app) }) {
+                NetworkVpnService.handChoice()
             }
         }
 

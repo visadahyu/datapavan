@@ -33,38 +33,70 @@ import org.visadahyu.datapavan.safety.Wipe
  * and 6). Every entry point of `:network` calls [ensure]: its screens, its service and its receiver.
  */
 object NetworkProcess {
+    /** Set once the start's [apply] has run, a pending wipe with it, so that no caller passes before (review C5's pattern). */
     @Volatile
     private var started = false
 
+    /** Whether the start's work was asked of the worker, once. */
+    private var scheduled = false
+
+    /** Counted down when the start's work has run. */
+    private val ready = CountDownLatch(1)
+
+    @Volatile
+    private var workerThread: Thread? = null
+
     /** One thread for the stores' work, off the main thread and in order. */
-    private val worker = Executors.newSingleThreadExecutor { Thread(it, "network-profile") }
+    private val worker = Executors.newSingleThreadExecutor { task -> Thread(task, "network-profile").also { workerThread = it } }
 
     /**
      * The screen as this process was last told, and how many times it came on and how many of those the profile's clear
-     * has run for ([Screen.cleared]): "Now" opens only once the clear of this screen-on has run (decision 6 of ADR 0047).
+     * has run for ([Screen.cleared]): "Now" opens only while the screen is on and the clear of this screen-on has run
+     * (decision 6 of ADR 0047; W9 part 3, review N6), which is raised once the choice of apps and tools was handed again
+     * and the engine cleared, both on the main thread, behind the worker's work.
      */
-    data class Screen(val on: Boolean, val ons: Int, val cleared: Int)
+    data class Screen(val on: Boolean, val ons: Int, val cleared: Int) {
+        /** Whether "Now" may show the engine's live view: the screen on, and this screen-on's clear done. */
+        val clearedNow: Boolean get() = on && cleared == ons
+    }
 
     private val screenFlow = MutableStateFlow(Screen(on = true, ons = 0, cleared = 0))
     val screen: StateFlow<Screen> = screenFlow.asStateFlow()
 
+    /**
+     * Brings the process into line once, before any entry point reads a store: the switch applied and a pending wipe
+     * done on the worker, which every caller waits for (W9, part 3, the fixer's note on review C5's pattern: `started`
+     * was set before the worker's apply and wipe had run). The worker's own calls pass at once.
+     */
     fun ensure(context: Context) {
-        if (started) return
+        if (started || Thread.currentThread() === workerThread) return
         synchronized(this) {
-            if (started) return
-            started = true
-            val app = context.applicationContext
-            val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive != false
-            screenFlow.value = Screen(interactive, 0, 0)
-            AppLock.of(app)
-            val filter = IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_SCREEN_ON)
+            if (!scheduled) {
+                scheduled = true
+                val app = context.applicationContext
+                val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive != false
+                screenFlow.value = Screen(interactive, 0, 0)
+                AppLock.of(app)
+                val filter = IntentFilter().apply {
+                    addAction(Intent.ACTION_SCREEN_OFF)
+                    addAction(Intent.ACTION_SCREEN_ON)
+                }
+                // System broadcasts only, which reach a receiver other apps cannot.
+                ContextCompat.registerReceiver(app, ScreenWatch(), filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                worker.execute {
+                    try {
+                        apply(app)
+                    } catch (e: RuntimeException) {
+                        android.util.Log.w(TAG, "A store did not follow the switch or the wipe at the start", e)
+                    } finally {
+                        started = true
+                        ready.countDown()
+                    }
+                }
             }
-            // System broadcasts only, which reach a receiver other apps cannot.
-            ContextCompat.registerReceiver(app, ScreenWatch(), filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            later { apply(app) }
         }
+        // Bounded: a wipe's log waits at most LOG_WAIT_S; past this, the caller goes on, as before.
+        if (!ready.await(ENSURE_WAIT_S, TimeUnit.SECONDS)) android.util.Log.w(TAG, "The start's work is still running")
     }
 
     /**
@@ -81,9 +113,10 @@ object NetworkProcess {
 
     /**
      * At each screen-off and screen-on (ADR 0047, decision 6): the lock closes at screen-off, and under the profile the
-     * engine forgets the live view's memory (`Engine.nativeClearActivity`), so that a phone handed over after it was
-     * locked shows nothing earlier, and "Now" drops its copy; at screen-off the apps chosen to be logged one by one go
-     * too, as the profile's screen says (`LoggedApps.clearSession`, review K3).
+     * engine forgets the live view's memory and the counters of the kinds of app behaviour (`Engine.nativeClearActivity`),
+     * so that a phone handed over after it was locked shows nothing earlier, and "Now" drops its copy; at screen-off the
+     * apps and tools chosen one by one go first, as the profile's screen says (`LoggedApps.clearSession`, review K3), and
+     * the running engine is handed the choice without them ([clearScreen]).
      */
     private class ScreenWatch : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -92,16 +125,57 @@ object NetworkProcess {
             if (!on) {
                 AppLock.lock(context)
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasks(context)
-                // On the worker, behind any change of the switch: under the profile it keeps the choices in memory alone.
-                if (profile) later { LoggedApps.of(context).clearSession() }
             }
-            if (profile) Engine.nativeClearActivity()
-            val before = screenFlow.value
-            val ons = before.ons + if (on) 1 else 0
-            screenFlow.value = Screen(on, ons, ons)
+            val ons = screenFlow.value.ons + if (on) 1 else 0
+            // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
+            screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
+            if (profile) clearScreen(context, on, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
         }
+    }
+
+    /**
+     * The profile's clear of one screen-off or screen-on (W9, part 3, decision 1): on the worker, behind any change of
+     * the switch, the session's choices of apps and tools go at screen-off; then on the main thread, in that order, the
+     * running service hands the engine the choice without them ([NetworkVpnService.handChoice]), the engine forgets the
+     * live view, and only then [Screen.cleared] reaches [ons], so that "Now" opens only once the engine holds no earlier
+     * choice and no earlier view. A screen-on's clear queues behind a screen-off's.
+     */
+    private fun clearScreen(context: Context, on: Boolean, ons: Int) {
+        later {
+            clearSequence(
+                on,
+                clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
+                handOver = { after -> NetworkVpnService.handChoice(after) },
+                clear = { Engine.nativeClearActivity() },
+                raise = { raiseCleared(ons) },
+            )
+        }
+    }
+
+    /**
+     * [clearScreen]'s order, as a function the JVM tests hold: at screen-off ([on] false) the session's choices go first;
+     * then the hand-over, which runs what follows once it ran: the engine's clear, then the raise of [Screen.cleared].
+     */
+    internal fun clearSequence(
+        on: Boolean,
+        clearSession: () -> Unit,
+        handOver: (after: () -> Unit) -> Unit,
+        clear: () -> Unit,
+        raise: () -> Unit,
+    ) {
+        if (!on) clearSession()
+        handOver {
+            clear()
+            raise()
+        }
+    }
+
+    /** Raises [Screen.cleared] to [ons], never back. */
+    private fun raiseCleared(ons: Int) {
+        val now = screenFlow.value
+        if (now.cleared < ons) screenFlow.value = now.copy(cleared = ons)
     }
 
     /**
@@ -114,14 +188,18 @@ object NetworkProcess {
     fun apply(context: Context) {
         wipeIfPending(context)
         val on = Profile.on(context)
-        val log = ConnectionLog.of(context)
+        logFollows(ConnectionLog.of(context), on)
         if (on) {
-            if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
-            // Turning the profile off later asks the retention again (W9, part 2; ADR 0047, decision 4).
-            log.forgetAsked()
+            val chain = ChainSettings.of(context)
             // The tool moves into memory (Frozen.tool) before it leaves the disk.
-            ChainSettings.of(context).forgetTool()
+            chain.forgetTool()
+            // The log switch goes off as retention does (W9, part 3; decision 4: turning the profile off restores
+            // nothing); its effective value is off under the profile whatever is stored.
+            if (chain.logDestinations) chain.logDestinations = false
         }
+        // The running engine is handed the switch's effective value at once, the chain otherwise as it was (the audit's
+        // critical 1): not only at the next hand-over of the chain or the routes.
+        NetworkVpnService.handLogSwitch()
         // Turned off, the tool found in this process stays in memory until it is found again and written: nothing is
         // written back, and the chosen apps are not held meanwhile (review N4).
         LoggedApps.of(context).setProfile(on)
@@ -142,6 +220,31 @@ object NetworkProcess {
     }
 
     /**
+     * The log's share of [apply]: with the profile on, retention 0 stored and what is left gone, and the retention to
+     * be asked again once it is turned off (W9, part 2; ADR 0047, decision 4); with it off, nothing. ADR 0037's model
+     * runs this same sequence on its own log (W9, part 3, review K10).
+     */
+    internal fun logFollows(log: ConnectionLog, on: Boolean) {
+        if (!on) return
+        if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
+        log.forgetAsked()
+    }
+
+    /**
+     * The log's share of a wipe: its records and keys, waited for at most [LOG_WAIT_S], [done] told whether all went,
+     * then its settings, the retention back to none. ADR 0037's model runs this same sequence (review K10).
+     */
+    internal fun wipeLog(log: ConnectionLog, done: (Boolean) -> Unit = {}) {
+        val gone = CountDownLatch(1)
+        log.wipe {
+            done(it)
+            gone.countDown()
+        }
+        gone.await(LOG_WAIT_S, TimeUnit.SECONDS)
+        log.forgetSettings()
+    }
+
+    /**
      * The network part's share of a wipe (layer 1), where its marker is there: the running tunnel's chain and routes
      * frozen first, then each store through the store, so that no copy in memory writes it back; then the sweep, once
      * the audit's share is done too.
@@ -151,11 +254,7 @@ object NetworkProcess {
         if (kind != null) {
             if (NetworkVpnService.running.value) Frozen.freeze(context)
             ScreenProtection.finishTasks(context)
-            val log = ConnectionLog.of(context)
-            val gone = CountDownLatch(1)
-            log.wipe { gone.countDown() }
-            gone.await(LOG_WAIT_S, TimeUnit.SECONDS)
-            log.forgetSettings()
+            wipeLog(ConnectionLog.of(context))
             // The frozen copy keeps the running tunnel's chain; the disk's goes.
             ChainSettings.wipeDisk(context)
             try {
@@ -166,6 +265,8 @@ object NetworkProcess {
             LoggedApps.of(context).wipe()
             // The frozen copies keep the running tunnel's proxy choices and blocking; the disk's go.
             BlockingSettings.wipeDisk(context)
+            // The scan's copy in memory too (W9, part 3); the frozen one keeps the running tunnel's grades.
+            org.visadahyu.datapavan.network.blocking.ScanMemory.wipe()
             LeftOut.wipeDisk(context)
             ThroughProxy.wipeDisk(context)
             DnsSettings.of(context).wipe()
@@ -188,6 +289,9 @@ object NetworkProcess {
     }
 
     private const val LOG_WAIT_S = 10L
+
+    /** How long an entry point waits for the start's work: a wipe's log wait, and a little more. */
+    private const val ENSURE_WAIT_S = 12L
     private const val TAG = "NetworkProfile"
 }
 
@@ -209,6 +313,12 @@ class ProfileReceiver : BroadcastReceiver() {
                 when (action) {
                     Profile.ACTION_APPLY -> NetworkProcess.apply(app)
                     Wipe.ACTION -> NetworkProcess.wipeIfPending(app)
+                    // The audit's scan is in its memory (W9, part 3): read into this process's copy, and blocking's
+                    // grades handed again from it.
+                    Profile.ACTION_SCAN -> {
+                        org.visadahyu.datapavan.network.blocking.BlockingFacts.readScan(app)
+                        NetworkVpnService.handBlocking()
+                    }
                 }
             } finally {
                 pending.finish()

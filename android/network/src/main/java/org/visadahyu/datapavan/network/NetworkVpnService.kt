@@ -1092,7 +1092,7 @@ class NetworkVpnService : VpnService() {
             // critical 1): until it is, the chosen apps are held, handed with a tool that has no UID and a port nothing
             // of the tool's answers on, so that none goes directly.
             val held = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
-            Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinations)
+            Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinationsInEffect)
             return
         }
         if (!settings.on || remembered == null) {
@@ -1116,7 +1116,7 @@ class NetworkVpnService : VpnService() {
             uidOf(remembered.packageName) ?: NO_UID,
             apps,
             udp = settings.carriesUdp(remembered),
-            logDestinations = settings.logDestinations,
+            logDestinations = settings.logDestinationsInEffect,
         )
     }
 
@@ -1214,7 +1214,7 @@ class NetworkVpnService : VpnService() {
         Engine.nativeTunnelRoutes(
             handed.map { it.first }.toIntArray(),
             handed.map { it.second }.toIntArray(),
-            logDestinations = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).logDestinations,
+            logDestinations = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).logDestinationsInEffect,
         )
         routesSet = handed
         routesKnown = true
@@ -1279,6 +1279,23 @@ class NetworkVpnService : VpnService() {
         Engine.nativeKnownApps(uids.toIntArray())
         routesSet = uids.map { it to HOLD_TUNNEL }
         Log.w(TAG, "Every app is held until the configurations' state opens")
+    }
+
+    /**
+     * The log switch's effective value handed again, as ADR 0047's profile turned on or off (W9, part 3, the audit's
+     * critical 1): the chain from its settings, as each change of an app's package hands it, and the tunnels' routes as
+     * last handed from the store, with only the switch's value new; never the chain turned off, which would send the
+     * chained apps out directly, and the routes that hold every app left as they are. Main thread only.
+     */
+    private fun rehandLogSwitch() {
+        applyChain()
+        if (!routesKnown) return
+        val handed = routesSet
+        Engine.nativeTunnelRoutes(
+            handed.map { it.first }.toIntArray(),
+            handed.map { it.second }.toIntArray(),
+            logDestinations = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).logDestinationsInEffect,
+        )
     }
 
     /**
@@ -1722,10 +1739,12 @@ class NetworkVpnService : VpnService() {
         // ADR 0047's profile, a wipe left unfinished and the lock's screen watch (W9, part 1).
         NetworkProcess.ensure(this)
         exchangerNow = exchanger
+        instance = this
     }
 
     override fun onDestroy() {
         if (exchangerNow === exchanger) exchangerNow = null
+        if (instance === this) instance = null
         // A first start still waiting for its measure does not start a tunnel on a destroyed service.
         starts++
         close()
@@ -2773,8 +2792,8 @@ class NetworkVpnService : VpnService() {
      * `tunnel-waiting N routes K` line for each removed slot apps still wait for, a `tunnel-engine-route UID N` line
      * for each route last handed to the engine, a `tunnel-key-of N a|b` line for each configuration's key, `tunnel-profile
      * on|off notice shown|none`, and `tunnel-key HOME`; `tunnel-profile on|off` turns ADR 0047's profile on or off and
-     * wraps every configuration again under its key, and keeps the user's choice for one app's proxy in memory only or
-     * on disk again (`proxy.LoggedApps.setProfile`), printing `tunnel-profile on|off moved K unmoved L`; no name, key,
+     * wraps every configuration again under its key (the choice for one app's proxy follows the switch's file alone,
+     * W9 part 3), printing `tunnel-profile on|off moved K unmoved L`; no name, key,
      * address or
      * endpoint. `tunnel-key-time` opens each configuration as a start does and prints `tunnel-opened N MS` (zeroed at
      * once). `tunnel-key-probe make|open|clear` measures a key that needs an unlocked phone, as ADR 0035 asks of
@@ -2846,9 +2865,8 @@ class NetworkVpnService : VpnService() {
         val profile = args.indexOf("tunnel-profile").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
         if (profile == "on" || profile == "off") {
             val moved = store.setProfile(profile == "on")
-            // The user's choice for one app, memory only under the profile (the proxy record's unit C): W9's switch calls
-            // both. It hands the choice to the engine again itself.
-            org.visadahyu.datapavan.network.proxy.LoggedApps.of(this).setProfile(profile == "on")
+            // The choice for one app follows the switch's file alone, as NetworkProcess.apply brings it into line (W9,
+            // part 1: the switch is the only source of the flag): the checks write the file and restart the process.
             writer.println("tunnel-profile $profile moved ${moved.moved.size} unmoved ${moved.unmoved.size}")
             main.post { if (active) applyTunnels() }
         }
@@ -3155,5 +3173,44 @@ class NetworkVpnService : VpnService() {
         @Volatile
         internal var exchangerNow: org.visadahyu.datapavan.network.dns.Exchanger? = null
             private set
+
+        /**
+         * The service of this process, set in `onCreate` and cleared in `onDestroy`, main thread only: the network
+         * process hands it a change of the one-app and one-tool choice, or of the log switch's effective value, by a
+         * call on the main thread ([handChoice], [handLogSwitch]), never by `startService`, which Android may refuse
+         * from the background (W9, part 3, decision 1).
+         */
+        private var instance: NetworkVpnService? = null
+
+        private val mainThread by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+        /**
+         * Has the running service hand the choice of apps and tools to the engine again, on the main thread, then runs
+         * [after] there, whether or not it ran; nothing is handed while the tunnel is off. From any thread of the
+         * network process.
+         */
+        fun handChoice(after: () -> Unit = {}) {
+            mainThread.post {
+                instance?.takeIf { it.active }?.let { service ->
+                    service.applyProxies()
+                    service.recomputeResolverProxy()
+                }
+                after()
+            }
+        }
+
+        /**
+         * Has the running service hand the log switch's effective value to the engine again (W9, part 3, the audit's
+         * critical 1), on the main thread: the chain and the tunnels' routes as they were handed, with only that value
+         * changed, never a chain turned off. Nothing while the tunnel is off.
+         */
+        fun handLogSwitch() {
+            mainThread.post { instance?.takeIf { it.active }?.rehandLogSwitch() }
+        }
+
+        /** Has the running service read blocking's facts again and hand them, as a change of what is covered does. */
+        fun handBlocking() {
+            mainThread.post { instance?.takeIf { it.active }?.let { it.blocking.apply(full = true) } }
+        }
     }
 }

@@ -1,0 +1,149 @@
+package org.visadahyu.datapavan.network
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.network.blocking.ScanMemory
+import org.visadahyu.datapavan.network.blocking.ScanResults
+import org.visadahyu.datapavan.network.chain.ChainSettings
+import org.visadahyu.datapavan.network.proxy.LoggedApps
+import org.visadahyu.datapavan.network.ui.BlockingPart
+import org.visadahyu.datapavan.network.ui.BlockingSettingsView
+import org.visadahyu.datapavan.network.ui.LogSwitch
+import org.visadahyu.datapavan.network.ui.ProfileWords
+import org.visadahyu.datapavan.network.ui.blockingParts
+
+/**
+ * W9, part 3: ADR 0047's profile reaches the one-app and one-tool choice, the log switch, tracker blocking's grades and
+ * "Now"'s screen-on gate.
+ */
+class ProfileReachTest {
+    /** The screen-off's clear (decision 1): the session's choices first, then the hand-over, then the engine's clear, then the raise. */
+    @Test
+    fun theScreenOffClearsTheChoiceThenHandsItThenClearsTheEngineThenRaises() {
+        val steps = mutableListOf<String>()
+        var pending: (() -> Unit)? = null
+        fun run(on: Boolean) = NetworkProcess.clearSequence(
+            on,
+            clearSession = { steps += "session" },
+            handOver = { after ->
+                steps += "hand"
+                pending = after
+            },
+            clear = { steps += "clear" },
+            raise = { steps += "raise" },
+        )
+        run(on = false)
+        // Nothing is cleared or raised until the hand-over has run on the main thread.
+        assertEquals(listOf("session", "hand"), steps)
+        pending?.invoke()
+        assertEquals(listOf("session", "hand", "clear", "raise"), steps)
+        steps.clear()
+        run(on = true)
+        pending?.invoke()
+        assertEquals(listOf("hand", "clear", "raise"), steps)
+    }
+
+    /** "Now" shows the engine's view only with the screen on and this screen-on's clear done (review N6). */
+    @Test
+    fun nowWaitsForTheClearOfThisScreenOn() {
+        assertTrue(NetworkProcess.Screen(on = true, ons = 2, cleared = 2).clearedNow)
+        assertFalse(NetworkProcess.Screen(on = true, ons = 3, cleared = 2).clearedNow)
+        assertFalse(NetworkProcess.Screen(on = false, ons = 2, cleared = 2).clearedNow)
+    }
+
+    /** The switch's effective value: off under the profile or a wipe's frozen copy, the stored value untouched (critical 1). */
+    @Test
+    fun theLogSwitchIsOffUnderTheProfileWhateverIsStored() {
+        val disk = MemoryPreferences(mapOf("log_destinations" to true))
+        assertTrue(ChainSettings.over(disk) { false }.logDestinationsInEffect)
+        val profile = ChainSettings.over(disk) { true }
+        assertFalse(profile.logDestinationsInEffect)
+        assertTrue("the stored value stays", profile.logDestinations)
+        assertFalse(ChainSettings.over(MemoryPreferences(emptyMap<String, Any>())) { false }.logDestinationsInEffect)
+    }
+
+    /** The switch's own row restarts from the counters at each clear, which sets them back (decision 2). */
+    @Test
+    fun theSwitchsRowRestartsFromTheCountersAtEachClear() {
+        val none = LongArray(86)
+        val seen = LongArray(86).also { it[LogSwitch.INFERRED] = 1 }
+        assertTrue(LogSwitch.seen(before = true, running = true, sameSession = true) { none })
+        assertFalse(LogSwitch.seen(before = true, running = true, sameSession = false) { none })
+        assertTrue(LogSwitch.seen(before = false, running = true, sameSession = false) { seen })
+    }
+
+    /** Every string of the choice that says "log" has its `_profile` form, picked only while the switch holds. */
+    @Test
+    fun eachProfileFormIsPickedByTheSwitch() {
+        val names = R.string::class.java.fields.associate { it.getInt(null) to it.name }
+        val strings = File("src/main/res/values/strings_untranslated.xml").readText()
+        for ((plain, profile) in ProfileWords.FORMS) {
+            assertEquals(names[plain] + "_profile", names[profile])
+            assertTrue(names[profile], strings.contains("name=\"${names[profile]}\""))
+            assertEquals(profile, ProfileWords.pick(plain, profile = true))
+            assertEquals(plain, ProfileWords.pick(plain, profile = false))
+        }
+        // A string with no form is itself either way.
+        assertEquals(R.string.log_switch, ProfileWords.pick(R.string.log_switch, profile = true))
+        // Every `_profile` string of the choice is in the table, but the switch's note and the count's, which the note
+        // picks, and the lock's, onboarding's and the list's own, which are no choice's.
+        val declared = Regex("name=\"([a-z_]+)_profile\"").findAll(strings).map { it.groupValues[1] }.toSet()
+        val mapped = ProfileWords.FORMS.keys.mapNotNull(names::get).toSet()
+        assertEquals(
+            setOf("log_switch_note", "log_switch_note_chosen", "lock_forgot_body", "setup_summary", "chosen_list"),
+            declared - mapped,
+        )
+    }
+
+    /** The list's rows: the apps then the tools, each by label, and the package's name where no label is given. */
+    @Test
+    fun theChosenListShowsTheAppsThenTheToolsByLabel() {
+        val apps = setOf(LoggedApps.Entry("com.example.b", 1), LoggedApps.Entry("com.example.a", 2))
+        val tools = setOf(LoggedApps.Entry("org.example.tool", 3))
+        val labels = mapOf("com.example.a" to "Zebra", "com.example.b" to "Apple")
+        val rows = org.visadahyu.datapavan.network.ChosenList.rows(apps, tools) { labels[it] }
+        assertEquals(
+            listOf(
+                ChosenList.Row("com.example.b", "Apple", LoggedApps.Kind.APP),
+                ChosenList.Row("com.example.a", "Zebra", LoggedApps.Kind.APP),
+                ChosenList.Row("org.example.tool", "org.example.tool", LoggedApps.Kind.TOOL),
+            ),
+            rows,
+        )
+    }
+
+    /**
+     * The scan's copy in the network process (decision 3, minor 1): only packages installed now at the version scanned,
+     * an entry gone when its package is removed or updated, merged per package, never replaced by a partial or an empty
+     * read, and wiped.
+     */
+    @Test
+    fun theScanCopyKeepsInstalledAppsAndIsNeverEmptiedByAPartialRead() {
+        val a = ScanResults.Scan(lastUpdate = 1, unreadable = false, embedded = setOf(1))
+        val b = ScanResults.Scan(lastUpdate = 2, unreadable = false, embedded = setOf(2))
+        val installed = mapOf("a" to 1L, "b" to 2L)
+        val first = ScanMemory.merged(emptyMap(), mapOf("a" to a, "b" to b, "gone" to a), installed)
+        assertEquals(mapOf("a" to a, "b" to b), first)
+        assertEquals("an empty read keeps the copy", first, ScanMemory.merged(first, emptyMap(), installed))
+        val newer = a.copy(embedded = setOf(9))
+        assertEquals(mapOf("a" to newer, "b" to b), ScanMemory.merged(first, mapOf("a" to newer), installed))
+        assertEquals("removed", mapOf("b" to b), ScanMemory.merged(first, emptyMap(), mapOf("b" to 2L)))
+        assertEquals("updated since", mapOf("b" to b), ScanMemory.merged(first, emptyMap(), mapOf("a" to 5L, "b" to 2L)))
+        ScanMemory.merge(mapOf("a" to a), installed)
+        assertTrue(ScanMemory.has())
+        ScanMemory.wipe()
+        assertFalse(ScanMemory.has())
+        assertEquals(emptyMap<String, ScanResults.Scan>(), ScanMemory.current(installed))
+    }
+
+    /** While blocking is on and the grades wait under the profile, the section says so; never while it is off. */
+    @Test
+    fun theGradesLineShowsWhileTheyWait() {
+        assertTrue(BlockingPart.GRADES_WAIT in blockingParts(BlockingSettingsView(on = true, gradesWait = true)))
+        assertFalse(BlockingPart.GRADES_WAIT in blockingParts(BlockingSettingsView(on = true)))
+        assertFalse(BlockingPart.GRADES_WAIT in blockingParts(BlockingSettingsView(on = false, gradesWait = true)))
+    }
+}

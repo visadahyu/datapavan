@@ -136,7 +136,7 @@ internal fun AppProxySwitch(name: String, chosen: Boolean, switchOn: Boolean, li
                 .testTag("proxy-app-log"),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(stringResource(R.string.proxy_app_log, name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(profileString(R.string.proxy_app_log, name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             Switch(checked = chosen, onCheckedChange = null)
         }
         if (switchOn) Text(stringResource(R.string.proxy_app_log_switch_on), style = MaterialTheme.typography.bodyMedium)
@@ -147,14 +147,14 @@ internal fun AppProxySwitch(name: String, chosen: Boolean, switchOn: Boolean, li
 /** [appChoiceLines], one line each. */
 @Composable
 internal fun AppChoiceLines(lines: List<Int>) {
-    for (line in lines) Text(stringResource(line), style = MaterialTheme.typography.bodyMedium)
+    for (line in lines) Text(profileString(line), style = MaterialTheme.typography.bodyMedium)
 }
 
 /** A row's link to the choice ([Choice]), after the switch's link. */
 @Composable
 internal fun ChoiceLink(choice: Choice, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.testTag(if (choice == Choice.LOG) "proxy-app-log-link" else "proxy-app-stop-link")) {
-        Text(stringResource(if (choice == Choice.LOG) R.string.proxy_app_log_link else R.string.proxy_app_stop_link))
+        Text(profileString(if (choice == Choice.LOG) R.string.proxy_app_log_link else R.string.proxy_app_stop_link))
     }
 }
 
@@ -167,10 +167,10 @@ internal fun ChoiceLink(choice: Choice, onClick: () -> Unit) {
 internal fun AppProxyChoiceDialog(name: String, packages: List<String>, sdkRuntime: Boolean, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(stringResource(R.string.proxy_app_log_title, name)) },
+        title = { Text(profileString(R.string.proxy_app_log_title, name)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.proxy_app_log_body, name), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.proxy_app_log_body, name), style = MaterialTheme.typography.bodyMedium)
                 if (packages.size > 1) {
                     Text(
                         stringResource(R.string.proxy_app_log_together, packages.joinToString(", ") { isolateLtr(it) }),
@@ -178,12 +178,12 @@ internal fun AppProxyChoiceDialog(name: String, packages: List<String>, sdkRunti
                     )
                 }
                 if (sdkRuntime) Text(stringResource(R.string.proxy_app_log_sdk), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.proxy_app_log_never), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.proxy_app_log_ends), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.proxy_app_log_never), style = MaterialTheme.typography.bodyMedium)
+                Text(profileString(R.string.proxy_app_log_ends), style = MaterialTheme.typography.bodyMedium)
             }
         },
         confirmButton = {
-            TextButton(onClick = onYes, modifier = Modifier.testTag("proxy-app-log-yes")) { Text(stringResource(R.string.proxy_app_log_yes)) }
+            TextButton(onClick = onYes, modifier = Modifier.testTag("proxy-app-log-yes")) { Text(profileString(R.string.proxy_app_log_yes)) }
         },
         dismissButton = {
             TextButton(onClick = onNo, modifier = Modifier.testTag("proxy-app-log-no")) { Text(stringResource(R.string.proxy_app_log_no)) }

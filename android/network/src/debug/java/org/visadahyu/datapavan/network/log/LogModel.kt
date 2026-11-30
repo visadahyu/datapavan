@@ -382,11 +382,12 @@ private class Run(private val context: Context, private val seed: Long, private 
         return true
     }
 
-    private fun wipe(): Boolean {
+    /** The user's wipe of the log; [run] does it, given the log's answer, and is the full wipe's own for [fullWipe]. */
+    private fun wipe(run: ((Boolean) -> Unit) -> Unit = { answer -> log.wipe(answer) }): Boolean {
         note("wipe")
         val failuresBefore = failures
         var done: Boolean? = null
-        log.wipe { done = it }
+        run { done = it }
         log.settle(SETTLE)
         for (id in expected.keys) gone += id
         expected.clear()
@@ -400,27 +401,35 @@ private class Run(private val context: Context, private val seed: Long, private 
 
     /**
      * ADR 0047's switch (W9, part 1): on, as the network process brings the log into line, retention 0 stored and what
-     * is left gone; off, nothing restored, the stored 0 kept.
+     * is left gone; off, nothing restored, the stored 0 kept. The network process's own sequence runs on this model's
+     * log ([NetworkProcess.logFollows], W9 part 3, review K10), and the stored retention is checked against the model's.
      */
     private fun profile(): Boolean {
         profile = !profile
         note("profile ${if (profile) "on" else "off"}")
-        if (profile) {
-            if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
-            stored = 0
-            log.settle(SETTLE)
-        }
+        org.visadahyu.datapavan.network.NetworkProcess.logFollows(log, profile)
+        if (profile) stored = 0
+        log.settle(SETTLE)
+        checkStored()
         expireModel()
         return true
     }
 
-    /** ADR 0047's full wipe: the log's wipe and its settings with it, the retention back to none. */
+    /**
+     * ADR 0047's full wipe: the log's wipe and its settings with it, the retention back to none, by the network
+     * process's own sequence ([NetworkProcess.wipeLog], review K10).
+     */
     private fun fullWipe(): Boolean {
-        val maintained = wipe()
+        val maintained = wipe { answer -> org.visadahyu.datapavan.network.NetworkProcess.wipeLog(log, answer) }
         note("full-wipe")
-        log.forgetSettings()
         stored = 0
+        checkStored()
         return maintained
+    }
+
+    /** The retention the log stores is the model's (review K10). */
+    private fun checkStored() {
+        if (log.storedRetentionDays != stored) throw Violation("retention stored ${log.storedRetentionDays}, the model's $stored")
     }
 
     private fun job(): Boolean {

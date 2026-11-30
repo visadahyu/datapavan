@@ -132,7 +132,7 @@ internal fun units(
     .sortedWith(compareByDescending<BlockUnit> { it.lookups + it.connections }.thenBy { it.named.toString() })
 
 /** What an app's row says of blocking: until when it is allowed (null for not allowed), and its allows with their counts. */
-internal data class AppBlocking(val allowedUntil: Long?, val units: List<BlockUnit>)
+internal data class AppBlocking(val allowedUntil: Long?, val units: List<BlockUnit>, val gradesWait: Boolean = false)
 
 /**
  * The blocking of the app [uid] of the [packages], for its row in "Now" and the top of its history, or null where it
@@ -153,7 +153,11 @@ internal fun appBlocking(
     if (uid !in facts.covered && tallies.isEmpty()) return null
     val rows = tallies.mapNotNull { facts.table.row(it.host) }
     val allowed = view.entriesAllowed.filter { it.first in packages }.map { it.second }.toSet()
-    return AppBlocking(packages.mapNotNull { view.appsAllowed[it] }.maxOrNull(), units(rows, tallies, name, company, allowed, hideHost))
+    return AppBlocking(
+        packages.mapNotNull { view.appsAllowed[it] }.maxOrNull(), units(rows, tallies, name, company, allowed, hideHost),
+        // Under ADR 0047's profile, while the network part holds no check of the apps' code (W9, part 3).
+        gradesWait = facts.gradesWait && uid in facts.covered,
+    )
 }
 
 /**
@@ -318,6 +322,7 @@ internal fun AllowNotes() {
  */
 @Composable
 internal fun AppBlockingLines(context: Context, blocking: AppBlocking, packages: List<String>, actions: BlockingActions, counts: Boolean = true) {
+    if (blocking.gradesWait) Text(stringResource(R.string.blocking_grades_wait), style = MaterialTheme.typography.bodyMedium)
     if (counts) for (unit in blocking.units) UnitCounts(context, unit)
     val until = blocking.allowedUntil
     if (until != null) {

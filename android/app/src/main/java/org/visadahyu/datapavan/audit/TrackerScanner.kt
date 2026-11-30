@@ -142,7 +142,11 @@ class TrackerScanner(private val context: Context) {
             }
         }.awaitAll()
         // Only the apps installed now; uninstalled apps drop out of the cache.
-        saveCache(completed)
+        val saved = saveCache(completed)
+        // Under ADR 0047's profile in Advanced, the network part reads the scan from this process's memory alone: told
+        // it is there, it reads it into its own copy at once, so that blocking's code-dependent grades no longer wait
+        // (W9, part 3, decision 3). Nothing of the scan goes with the intent.
+        if (saved && saver.memoryOnly && Profile.advanced(context)) Profile.tell(context, Profile.NETWORK_RECEIVER, Profile.ACTION_SCAN)
         completed.mapValues { (_, entry) -> entry.second } +
             apps.filter { !completed.containsKey(it.packageName) }.associate { it.packageName to UNREADABLE }
     }

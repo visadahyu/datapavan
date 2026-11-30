@@ -235,7 +235,7 @@ class NowActivity : ComponentActivity() {
             val proxies by org.visadahyu.datapavan.network.proxy.ProxyContext.state.collectAsState()
             NetworkTheme {
                 org.visadahyu.datapavan.safety.ProtectedContent {
-                org.visadahyu.datapavan.network.lock.Guarded {
+                org.visadahyu.datapavan.network.lock.Guarded(now = true) {
                 NowScreen(
                     view = NowView(
                         snapshot = snapshot.value,
@@ -301,7 +301,9 @@ class NowActivity : ComponentActivity() {
                 while (true) {
                     // While paused, the view reads once more only when it has nothing to show: after a rotation, or on
                     // coming back to the screen, which drops what it held (onStop). Otherwise it would show no app at all.
-                    val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN
+                    // Nor before this screen-on's clear has run (review N6): the engine may still hold what came while it was off.
+                    val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN &&
+                        org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
                     if (open && history.value == null && (!paused.value || snapshot.value == null)) refresh()
                     delay(REFRESH_MS)
                 }
@@ -395,7 +397,7 @@ class NowActivity : ComponentActivity() {
         val store = LoggedApps.of(this)
         val packages = LoggedApps.packages(packageManager)
         return ProxyChoices(
-            switchOn = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).logDestinations,
+            switchOn = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).logDestinationsInEffect,
             chosen = store.chosen(packages, tools, pacHandler),
             ended = store.ended(),
             stopped = stopped,
@@ -482,7 +484,7 @@ class NowActivity : ComponentActivity() {
      */
     private fun hidesHosts(packages: List<String>, tool: Boolean): Boolean {
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        if (chain.logDestinations) return false
+        if (chain.logDestinationsInEffect) return false
         if (tool) return true
         val chained = chain.on && chain.lastTool != null && (chain.allApps || packages.any { it in chain.apps })
         val tunnelled = try {

@@ -34,6 +34,8 @@ internal data class BlockingSettingsView(
     val toolDns: Boolean = false,
     val toolChained: Boolean = false,
     val pausedUntil: Long? = null,
+    /** Under ADR 0047's profile, whether the code-dependent grades wait for a check of the apps (W9, part 3). */
+    val gradesWait: Boolean = false,
 )
 
 /** What the user can change of blocking on the network screen. */
@@ -46,11 +48,13 @@ internal class BlockingSettingsActions(
 )
 
 /** The lines of the section, in order, as a pure function the JVM tests hold: what each state of the settings shows. */
-internal enum class BlockingPart { SWITCH, NOTE, NOT_COVERED, BROWSERS, BROWSERS_NOTE, TOOL_DNS, TOOL_DNS_NOTE, PAUSED, RESUME, PAUSE, NOTES }
+internal enum class BlockingPart { SWITCH, NOTE, GRADES_WAIT, NOT_COVERED, BROWSERS, BROWSERS_NOTE, TOOL_DNS, TOOL_DNS_NOTE, PAUSED, RESUME, PAUSE, NOTES }
 
 internal fun blockingParts(view: BlockingSettingsView): List<BlockingPart> = buildList {
     add(BlockingPart.SWITCH)
     add(BlockingPart.NOTE)
+    // Under ADR 0047's profile, while the network part holds no check of the apps' code (W9, part 3).
+    if (view.on && view.gradesWait) add(BlockingPart.GRADES_WAIT)
     add(BlockingPart.NOT_COVERED)
     add(BlockingPart.BROWSERS)
     add(BlockingPart.BROWSERS_NOTE)
@@ -84,6 +88,7 @@ internal fun BlockingSection(view: BlockingSettingsView, actions: BlockingSettin
             when (part) {
                 BlockingPart.SWITCH -> SwitchRow(R.string.blocking_switch, view.on, actions.onOn)
                 BlockingPart.NOTE -> Note(R.string.blocking_note)
+                BlockingPart.GRADES_WAIT -> Note(R.string.blocking_grades_wait)
                 BlockingPart.NOT_COVERED -> Note(R.string.blocking_not_covered)
                 BlockingPart.BROWSERS -> SwitchRow(R.string.blocking_browsers, view.browsers, actions.onBrowsers)
                 BlockingPart.BROWSERS_NOTE -> Note(R.string.blocking_browsers_note)

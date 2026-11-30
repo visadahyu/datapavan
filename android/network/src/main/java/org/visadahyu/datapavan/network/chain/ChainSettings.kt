@@ -46,9 +46,18 @@ class ChainSettings private constructor(
         get() = prefs.getStringSet(APPS, emptySet()).orEmpty().toSet()
         set(value) = prefs.edit { putStringSet(APPS, value) }
 
+    /** The switch "Log where apps connect through your tool, WireGuard or a proxy" as stored; read [logDestinationsInEffect]. */
     var logDestinations: Boolean
         get() = prefs.getBoolean(LOG_DESTINATIONS, false)
         set(value) = prefs.edit { putBoolean(LOG_DESTINATIONS, value) }
+
+    /**
+     * The switch's effective value, which the engine is handed and every screen draws (W9, part 3, the audit's critical
+     * 1): off under ADR 0047's profile and in a wipe's frozen copy ([memoryOnly]), whatever is stored, since the
+     * profile's table never shows chained flows' destinations under the chained app's row; the stored value otherwise.
+     * The profile sets the stored value off as it turns on, as it does retention, and turning it off restores nothing.
+     */
+    val logDestinationsInEffect: Boolean get() = !memoryOnly() && logDestinations
 
     /**
      * Whether the chosen apps' UDP goes through the tool too (ADR 0041, decision 5). Off unless the user turns it on:

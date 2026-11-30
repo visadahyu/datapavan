@@ -234,7 +234,7 @@ internal fun TunnelsSection(
         // The one switch (LogSwitch), here while a configuration exists; its note says all it covers.
         if (view.configurations.isNotEmpty()) {
             Column(Modifier.bringingIntoView(logSwitch), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Switching(stringResource(R.string.log_switch), view.logDestinations, actions.onLogDestinations)
+                LogSwitchRow(view.logDestinations, actions.onLogDestinations)
                 LogSwitchNote(chosen)
             }
         }

@@ -25,7 +25,9 @@ import org.visadahyu.datapavan.network.chain.ChainSettings
  * told: the [table] as Kotlin read it ([BlockingTable.EMPTY] for none, or one refused), the engine's [counts] of it
  * (rows, `block`, `keep`, `code`; empty for none), the εxodus [trackers] that name its rows, the UIDs [covered], the
  * [browsers] found, the rows [decided] for each covered UID ([Grades.forApp]), and each installed package's UID
- * ([uids]), by which allowances kept by package are handed over. Nothing here is written anywhere.
+ * ([uids]), by which allowances kept by package are handed over; and whether, under ADR 0047's profile, the grades that
+ * depend on an app's code wait for a check of the apps because the network part holds none ([gradesWait], W9 part 3).
+ * Nothing here is written anywhere.
  */
 internal class BlockingFacts(
     val table: BlockingTable,
@@ -35,6 +37,7 @@ internal class BlockingFacts(
     val browsers: List<String>,
     val decided: Map<Int, Map<String, Grades.Decided>>,
     val uids: Map<String, Int>,
+    val gradesWait: Boolean = false,
 ) {
     /** Whether [row] is blocked in the app [uid] while blocking is on: covered, and graded or decided `block` for it. */
     fun blocks(uid: Int?, row: BlockingTable.Row): Boolean = uid != null && uid in covered && Grades.blocks(row, decided[uid])
@@ -82,7 +85,7 @@ internal class BlockingFacts(
                 browsers = browsers,
                 includeBrowsers = browsersIncluded,
             )
-            val scans = scans(context)
+            val scans = scans(context, installed.associate { it.packageName to it.lastUpdate })
             val exceptions = Exceptions.parse(store?.text(Exceptions.PATH).orEmpty())
             val byUid = installed.groupBy { it.uid }
             val decided = covered.associateWith { uid ->
@@ -92,21 +95,39 @@ internal class BlockingFacts(
                 val excepted = Grades.excepted(exceptions, named.map { it.packageName to signing(packageManager, it.packageName) })
                 Grades.forApp(table, trackers, known.takeIf { it.isNotEmpty() }?.flatten()?.toSet(), excepted)
             }.filterValues { it.isNotEmpty() }
-            return BlockingFacts(table, counts, trackers, covered, browsers.toList(), LabForce.decided(decided), uids)
+            val wait = scans.isEmpty() && table.rows.any { it.grade == BlockingTable.Grade.CODE } && Profile.on(context)
+            return BlockingFacts(table, counts, trackers, covered, browsers.toList(), LabForce.decided(decided), uids, wait)
         }
 
         /**
-         * The audit's scan of each app's code: its file, or under ADR 0047's profile, which keeps no such file, the
-         * audit's memory, served by its process while it runs (ScanShare; W9, part 1): without it, no scan, and every
+         * The audit's scan of each app's code, for the packages [installed] now at their versions: after a wipe while
+         * the tunnel runs, the copy `Frozen` took, so that the grades handed stay until it stops (review N1, W9 part 3);
+         * else its file, or under ADR 0047's profile, which keeps no such file, the audit's memory, served by its process
+         * while it runs (ScanShare; W9, part 1), merged into this process's own copy ([ScanMemory]; W9, part 3), so that
+         * the audit's clear at screen-off does not take the grades with it. With neither, no scan, and every
          * code-dependent row is kept, as the grades wait for this session's audit.
          */
-        private fun scans(context: Context): Map<String, ScanResults.Scan> {
-            if (Profile.on(context)) return ScanShare.read(context)?.let(ScanResults::parse).orEmpty()
-            return try {
-                ScanResults.parse(File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name).readText())
-            } catch (e: IOException) {
-                emptyMap()
-            }
+        private fun scans(context: Context, installed: Map<String, Long>): Map<String, ScanResults.Scan> {
+            org.visadahyu.datapavan.network.Frozen.scans?.let { return it }
+            if (Profile.on(context)) return ScanMemory.merge(ScanShare.read(context)?.let(ScanResults::parse).orEmpty(), installed)
+            return fileScans(context)
+        }
+
+        /**
+         * Under ADR 0047's profile, reads the audit's scan from its memory into this process's copy ([ScanMemory]), as
+         * the audit tells this process once a scan is done (`Profile.ACTION_SCAN`; W9, part 3). Never the main thread.
+         */
+        fun readScan(context: Context) {
+            if (!Profile.on(context)) return
+            val versions = installed(context.packageManager).associate { it.packageName to it.lastUpdate }
+            ScanMemory.merge(ScanShare.read(context)?.let(ScanResults::parse).orEmpty(), versions)
+        }
+
+        /** The scan's file, as the audit keeps it without the profile; none where it cannot be read. */
+        fun fileScans(context: Context): Map<String, ScanResults.Scan> = try {
+            ScanResults.parse(File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name).readText())
+        } catch (e: IOException) {
+            emptyMap()
         }
 
         /**

@@ -41,6 +41,12 @@ object Profile {
     /** The action that locks Advanced (its network part's receiver): any PanicKit trigger, and "Lock now". */
     const val ACTION_LOCK = "org.visadahyu.datapavan.profile.LOCK"
 
+    /**
+     * The action that tells Advanced's network part the audit's scan is in the main process's memory (W9, part 3): it
+     * reads it then into its own copy, for tracker blocking's grades. It carries nothing of the scan.
+     */
+    const val ACTION_SCAN = "org.visadahyu.datapavan.profile.SCAN"
+
     /** The audit's receiver, in the main process of both editions. */
     const val AUDIT_RECEIVER = "org.visadahyu.datapavan.ProfileReceiver"
 

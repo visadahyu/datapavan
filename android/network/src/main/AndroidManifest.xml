@@ -115,6 +115,16 @@
             android:theme="@style/Theme.Network" />
 
         <!--
+            The apps and tools chosen one by one (W9, part 3), behind the lock: opened from the log switch's note in the
+            network part's own screens. Not exported.
+        -->
+        <activity
+            android:name=".ChosenActivity"
+            android:exported="false"
+            android:process=":network"
+            android:theme="@style/Theme.Network" />
+
+        <!--
             A PanicKit connection or disconnection a trigger app asked for, behind Advanced's lock: reached only from the
             responder in the audit's process, which forwards the trigger app's request for a result here. Not exported.
         -->

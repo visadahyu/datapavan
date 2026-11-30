@@ -47,6 +47,14 @@ internal object Frozen {
     var blocking: SharedPreferences? = null
         private set
 
+    /**
+     * The audit's scan of each app's code as blocking read it at the wipe (W9, part 3, the audit's minor 1): the grades
+     * handed to the engine stay until the tunnel stops, as blocking's settings do.
+     */
+    @Volatile
+    var scans: Map<String, org.visadahyu.datapavan.network.blocking.ScanResults.Scan>? = null
+        private set
+
     /** Where the tool was last found, in the frozen copy: the tool the running tunnel goes through. */
     @Volatile
     var frozenTool: ChainSettings.Remembered? = null
@@ -79,6 +87,11 @@ internal object Frozen {
             Stores.BLOCKING to context.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE),
             Stores.CHAIN to context.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE),
         )
+        scans = if (org.visadahyu.datapavan.safety.Profile.on(context)) {
+            org.visadahyu.datapavan.network.blocking.ScanMemory.copy()
+        } else {
+            org.visadahyu.datapavan.network.blocking.BlockingFacts.fileScans(context)
+        }
         hold(disk::getValue)
     }
 
@@ -122,6 +135,7 @@ internal object Frozen {
         routes = null
         password = null
         frozenTool = null
+        scans = null
     }
 }
 
