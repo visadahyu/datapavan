@@ -36,8 +36,8 @@ when the screen turns off or the app stops; in Advanced the connection log keeps
 is looked up again at each start, and the apps whose proxies you chose to log are kept in memory only. Turning it on
 deletes what it would not have kept. It keeps a small file of its own that says whether it is on, which anyone who
 opens the settings can see too. With it on, "Delete everything now" deletes everything Datapavan keeps but that
-switch, your appearance and language settings and the data packs; in Advanced it also keeps Advanced's own code and
-the panic app you connected.
+switch, your appearance and language settings, the data packs and the panic app you connected, in both editions; in
+Advanced it also keeps Advanced's own code.
 
 **A panic app you connect,** such as Ripple: Datapavan keeps its package name, the fingerprint of its signing
 certificate and what its signal should do, to tell it from any other app. Datapavan's part that receives panic

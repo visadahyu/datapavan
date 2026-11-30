@@ -238,8 +238,16 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   PanicKit can start it from the same Ripple trigger beside Datapavan, and it offers a tile, a shortcut and a wipe
   after the phone stays locked too long.
 - **The tunnel after a wipe.** A wipe while Advanced's tunnel runs keeps the chain only in memory until the tunnel
-  stops, so the chosen apps never go out directly (VPN.md: "Advanced must not become the leak"). The next start asks for the
-  apps again.
+  stops, so the chosen apps never go out directly (VPN.md: "Advanced must not become the leak").
+  **Open: the maintainer's decision, 2026-11-30** (W9 part 1's review, N5): what the next start does once the tunnel
+  stopped, the process ended, the phone restarted or Android's always-on VPN started it again. As built, the stores are
+  empty then, so the formerly chained apps run with nothing chained, as they would without Datapavan, until the user
+  chooses again; nothing asks. The two choices, a leak against an outage after a wipe:
+  - **hold every app at an unattended start after a wipe until the user chooses:** no formerly chained app goes out
+    directly, and every app has no connectivity until the user opens Advanced; the start must know a wipe came
+    before it without keeping a record that says so;
+  - **start with nothing chained**, as built: every app works, and the formerly chained apps go out directly from the
+    user's own address, which the network beneath sees, until the user chooses them again.
 
 ### 8. Honest limits, told when the user chooses
 
@@ -453,8 +461,10 @@ with the maintainer's word on what a wipe keeps.
   maintainer's word of 2026-11-29); "Forgot the code" under the profile is the same wipe and takes the code too, and
   without the profile takes the network part's stores and the code, never the audit's journal. A wipe also finishes
   every task of the app, cancels its notifications and clears what it copied. A wipe while the tunnel runs freezes its
-  chain, the apps left out and the configurations' routes in memory (`Frozen.kt`) until it stops: no app sent through
-  the tool or a configuration goes out directly, not even one installed after the wipe.
+  chain, the apps left out, the configurations' routes, the choices to send apps through a network's own proxy and
+  blocking's settings in memory (`Frozen.kt`) until it stops: no app sent through the tool, a configuration or the
+  user's own network proxy goes out directly, not even one installed after the wipe, and blocking goes on. After it
+  stops, the next start finds the stores empty and runs with nothing chained (decision 7, open for the maintainer).
 - **The registry** (`safety/Stores.kt`) lists every file, folder, preference file, database and Keystore alias of both
   editions with its process and fate, and patterns for the names built at run time (the hardware check's aliases,
   `AtomicFile`'s `.new` and `.bak`, androidx.profileinstaller's records). A JVM test fails on any call in the sources
