@@ -16,10 +16,12 @@ import java.security.KeyStore
  *    [Stores.kept] does not keep, and every alias in the app's AndroidKeyStore but the lock's, so that a store or a key
  *    added later cannot outlive a wipe ([sweep]).
  *
- * Crash-safe by markers in `noBackupFilesDir` ([Stores.WIPE_SWEEP] first, then one per process): each process deletes
+ * Crash-safe by markers in `noBackupFilesDir` (one per process, then [Stores.WIPE_SWEEP] last): each process deletes
  * its own after its part, and runs its part at its start while the marker is there; the sweep runs once both are gone,
- * and deletes its marker last, so that a sweep cut short runs again. No count or date of wipes is kept. Each marker
- * holds the wipe's [Kind], since the forgotten-code wipe also deletes the lock.
+ * and deletes its marker last, so that a sweep cut short runs again. A part that finds its marker with no sweep's
+ * marker beside it knows the beginning was cut short, and writes every marker again before it runs ([claim]), so that
+ * no part is skipped and the sweep never runs without both (W9, part 1, review C6). No count or date of wipes is kept.
+ * Each marker holds the wipe's [Kind], since the forgotten-code wipe also deletes the lock.
  */
 object Wipe {
     /**
@@ -56,11 +58,14 @@ object Wipe {
         }
     }
 
-    /** The markers a wipe of [kind] begins with, in [advanced] or Basic: the sweep's first, then each process's. */
+    /**
+     * The markers a wipe of [kind] begins with, in [advanced] or Basic, in the order they are written: each process's,
+     * the network part's first (its part freezes the running tunnel's chain), then the sweep's last.
+     */
     fun markers(kind: Kind, advanced: Boolean): List<Stores.Store> = buildList {
-        if (kind.whole) add(Stores.WIPE_SWEEP)
-        if (kind.whole) add(Stores.WIPE_AUDIT)
         if (advanced) add(Stores.WIPE_NETWORK)
+        if (kind.whole) add(Stores.WIPE_AUDIT)
+        if (kind.whole) add(Stores.WIPE_SWEEP)
     }
 
     /** Begins a wipe of [kind]: writes its markers, then tells each process, which does its part ([Profile.tellAll]). */
@@ -72,9 +77,22 @@ object Wipe {
     /** The action each process's receiver runs its part on, and the network part its sweep. */
     const val ACTION = "org.visadahyu.datapavan.profile.WIPE"
 
-    /** Writes the markers of a wipe of [kind] in [dir], the sweep's first. */
+    /** Writes the markers of a wipe of [kind] in [dir], the sweep's last. */
     fun begin(dir: File, kind: Kind, advanced: Boolean, io: LockedFile.Io = Profile.atomicIo) {
         for (marker in markers(kind, advanced)) io.write(File(dir, marker.name), kind.word.toByteArray(Charsets.US_ASCII))
+    }
+
+    /**
+     * A process's part at its start: the wipe whose [marker] is there, or null. A whole wipe's marker with no sweep's
+     * marker beside it is a beginning cut short, whose markers are all written again first (review C6); once the sweep's
+     * is there no part writes any again, so no part's marker comes back after it is done.
+     */
+    fun claim(context: Context, marker: Stores.Store): Kind? = claim(context.noBackupFilesDir, marker, Profile.advanced(context))
+
+    fun claim(dir: File, marker: Stores.Store, advanced: Boolean, io: LockedFile.Io = Profile.atomicIo): Kind? {
+        val kind = pending(dir, marker, io) ?: return null
+        if (kind.whole && pending(dir, Stores.WIPE_SWEEP, io) == null) begin(dir, kind, advanced, io)
+        return kind
     }
 
     /** The wipe whose [marker] is there, or null. */

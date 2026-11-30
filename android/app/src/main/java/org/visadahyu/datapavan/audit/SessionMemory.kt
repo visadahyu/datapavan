@@ -140,7 +140,7 @@ object AuditProcess {
      * it; then, in Basic, the sweep; in Advanced the network part is told, which sweeps once its own part is done.
      */
     fun wipeIfPending(context: Context) {
-        if (Wipe.pending(context, Stores.WIPE_AUDIT) != null) {
+        if (Wipe.claim(context, Stores.WIPE_AUDIT) != null) {
             SessionMemory.clear()
             JournalStore.deleteFile(context)
             ReviewStore(context).forgetDisk()

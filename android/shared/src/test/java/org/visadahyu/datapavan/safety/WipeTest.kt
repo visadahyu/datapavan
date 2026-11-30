@@ -34,8 +34,9 @@ class WipeTest {
         assertFalse(Wipe.Kind.FORGOT_NETWORK.deletesPin)
         // Without the profile a forgotten code takes the network part's stores alone, never the audit's journal.
         assertEquals(listOf(Stores.WIPE_NETWORK), Wipe.markers(Wipe.Kind.FORGOT_NETWORK, advanced = true))
-        assertEquals(listOf(Stores.WIPE_SWEEP, Stores.WIPE_AUDIT, Stores.WIPE_NETWORK), Wipe.markers(Wipe.Kind.FULL, advanced = true))
-        assertEquals(listOf(Stores.WIPE_SWEEP, Stores.WIPE_AUDIT), Wipe.markers(Wipe.Kind.FULL, advanced = false))
+        // The parts' markers first, the network part's first of all, and the sweep's last (review C6).
+        assertEquals(listOf(Stores.WIPE_NETWORK, Stores.WIPE_AUDIT, Stores.WIPE_SWEEP), Wipe.markers(Wipe.Kind.FULL, advanced = true))
+        assertEquals(listOf(Stores.WIPE_AUDIT, Stores.WIPE_SWEEP), Wipe.markers(Wipe.Kind.FULL, advanced = false))
     }
 
     /** A phone's app folders, with a file for every store of the registry and a few no one named. */
@@ -91,33 +92,39 @@ class WipeTest {
     }
 
     /**
-     * A wipe cut at each step, by the process ending: the next start of each process runs its part while its marker is
-     * there, and the sweep runs only once both parts are done, and runs again if it was cut. At the end no marker is
-     * left, each part ran, and the sweep came after both.
+     * A wipe cut at each step, by the process ending, each marker's write a step of its own (review C6): the next start
+     * of each process, in either order, runs its part while its marker is there, and writes the markers again where the
+     * beginning was cut short; the sweep runs only once every part ran, and runs again if it was cut. At the end no
+     * marker is left, each part ran, the sweep came after every part, and never before one.
      */
     @Test
     fun a_wipe_cut_at_any_step_is_finished_at_the_next_start() {
         for (advanced in listOf(true, false)) {
             for (kind in Wipe.Kind.entries.filter { advanced || it.whole }) {
                 val plan = steps(kind, advanced)
-                for (cut in 0..plan.size) {
-                    val dir = File(root, "cut-$advanced-$kind-$cut").apply { mkdirs() }
-                    val ran = mutableListOf<String>()
-                    // The first run, cut after `cut` steps.
-                    for (step in plan.take(cut)) step(dir, ran)
-                    // The next start of each process, then the owner's sweep, as many times as starts may happen.
-                    repeat(2) { restart(dir, advanced, ran) }
-                    val left = Stores.all.filter { it.fate == Stores.Fate.MARKER }.filter { File(dir, it.name).exists() }
-                    assertEquals("cut at $cut of $kind ($advanced): markers left", emptyList<Stores.Store>(), left)
-                    if (cut == 0) continue
-                    val parts = Wipe.markers(kind, advanced).filter { it != Stores.WIPE_SWEEP }.map { it.name }
-                    for (part in parts) assertTrue("cut at $cut of $kind: $part ran", part in ran)
-                    if (kind.whole) {
-                        val sweep = ran.indexOf("sweep")
-                        assertTrue("cut at $cut of $kind: the sweep ran", sweep >= 0)
-                        for (part in parts) assertTrue("the sweep came after $part", ran.lastIndexOf(part) < ran.lastIndexOf("sweep"))
-                    } else {
-                        assertFalse("a forgotten code without the profile never sweeps", "sweep" in ran)
+                for (networkFirst in listOf(false, true).filter { advanced || !it }) {
+                    for (cut in 0..plan.size) {
+                        val dir = File(root, "cut-$advanced-$kind-$networkFirst-$cut").apply { mkdirs() }
+                        val ran = mutableListOf<String>()
+                        // The first run, cut after `cut` steps.
+                        for (step in plan.take(cut)) step(dir, ran)
+                        // The next start of each process, then the owner's sweep, as many times as starts may happen.
+                        repeat(3) { restart(dir, advanced, networkFirst, ran) }
+                        val left = Stores.all.filter { it.fate == Stores.Fate.MARKER }.filter { File(dir, it.name).exists() }
+                        val what = "cut at $cut of $kind ($advanced, network first $networkFirst)"
+                        assertEquals("$what: markers left", emptyList<Stores.Store>(), left)
+                        if (cut == 0) continue
+                        val parts = Wipe.markers(kind, advanced).filter { it != Stores.WIPE_SWEEP }.map { it.name }
+                        for (part in parts) assertTrue("$what: $part ran", part in ran)
+                        if (kind.whole) {
+                            assertTrue("$what: the sweep ran", "sweep" in ran)
+                            for (part in parts) {
+                                assertTrue("$what: the sweep came before $part", ran.indexOf(part) < ran.indexOf("sweep"))
+                                assertTrue("$what: the sweep came after $part", ran.lastIndexOf(part) < ran.lastIndexOf("sweep"))
+                            }
+                        } else {
+                            assertFalse("a forgotten code without the profile never sweeps", "sweep" in ran)
+                        }
                     }
                 }
             }
@@ -128,9 +135,11 @@ class WipeTest {
         operator fun invoke(dir: File, ran: MutableList<String>)
     }
 
-    /** A whole wipe's steps, in order: the markers, each process's part and its marker, the sweep and its marker. */
+    /** A whole wipe's steps, in order: each marker, each process's part and its marker, the sweep and its marker. */
     private fun steps(kind: Wipe.Kind, advanced: Boolean): List<Step> = buildList {
-        add(Step { dir, _ -> Wipe.begin(dir, kind, advanced, io) })
+        for (marker in Wipe.markers(kind, advanced)) {
+            add(Step { dir, _ -> io.write(File(dir, marker.name), kind.word.toByteArray(Charsets.US_ASCII)) })
+        }
         for (marker in Wipe.markers(kind, advanced).filter { it != Stores.WIPE_SWEEP }) {
             add(Step { _, ran -> ran += marker.name })
             add(Step { dir, _ -> Wipe.done(dir, marker, io) })
@@ -141,10 +150,14 @@ class WipeTest {
         }
     }
 
-    /** A start: each process does its part while its marker is there, then the sweep where it is due. */
-    private fun restart(dir: File, advanced: Boolean, ran: MutableList<String>) {
-        for (marker in listOfNotNull(Stores.WIPE_AUDIT, Stores.WIPE_NETWORK.takeIf { advanced })) {
-            if (Wipe.pending(dir, marker, io) != null) {
+    /**
+     * A start: each process, in the order given, claims its part while its marker is there, writing the markers again
+     * where the beginning was cut, as both processes do; then the sweep where it is due.
+     */
+    private fun restart(dir: File, advanced: Boolean, networkFirst: Boolean, ran: MutableList<String>) {
+        val processes = listOfNotNull(Stores.WIPE_AUDIT, Stores.WIPE_NETWORK.takeIf { advanced })
+        for (marker in if (networkFirst) processes.reversed() else processes) {
+            if (Wipe.claim(dir, marker, advanced, io) != null) {
                 ran += marker.name
                 Wipe.done(dir, marker, io)
             }

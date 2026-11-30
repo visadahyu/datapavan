@@ -139,7 +139,7 @@ object NetworkProcess {
      * the audit's share is done too.
      */
     fun wipeIfPending(context: Context) {
-        val kind = Wipe.pending(context, Stores.WIPE_NETWORK)
+        val kind = Wipe.claim(context, Stores.WIPE_NETWORK)
         if (kind != null) {
             if (NetworkVpnService.running.value) Frozen.freeze(context)
             ScreenProtection.finishTasks(context)
