@@ -141,6 +141,12 @@ def self_test():
     # with the number of the dump after it (CI run 46431536100).
     flung = read([dump(upper[:4]), dump(chained[5:] + ["What this view cannot see"])], "org.example.w")
     assert "gap 1" in flung, flung
+    # Two dumps whose shared lines' numbers moved on between them, as "Now" goes on counting: one reading, no gap, the
+    # row's bytes once, as the first dump read them.
+    counted = [line.replace("22 B", "31 B").replace("142 B", "160 B") for line in lower]
+    moving = read([dump(upper), dump(counted)], "org.example.w")
+    assert not any(line.startswith("gap ") for line in moving), moving
+    assert [line for line in moving if line.startswith("bytes ")] == ["bytes in-use 22 142"], moving
     # A row that runs to the end of the texts read is open, as it may go on below the screen; one the next row or the
     # section after the rows ends is not.
     assert "open" in read([dump(chained)], "org.example.w"), read([dump(chained)], "org.example.w")
@@ -156,10 +162,19 @@ def joined(dumps, gaps=None):
 
     A dump that repeats nothing of the texts before it may follow lines that neither showed: the list moved by more
     than a screen between them (CI run 46431536100: a flung swipe moved "Now" to its end, and the tool's place was in
-    neither dump). Its number, from 1, goes into `gaps`, so that a reader does not take a row as whole."""
+    neither dump). Its number, from 1, goes into `gaps`, so that a reader does not take a row as whole.
+
+    Lines are matched with their numbers set aside: "Now" goes on counting between two dumps, so a line both show can
+    read "Sent 48 B" in the one and "Sent 24 B" in the other (a local run of 2026-11-30, whose two dumps shared twelve
+    lines that way and were taken for a gap). The earlier dump's words are kept."""
+    def key(line):
+        return re.sub(r"[0-9][0-9.,]*", "#", line)
+
     every = []
     for number, found in enumerate(dumps):
-        overlap = next((k for k in range(min(len(every), len(found)), 0, -1) if every[-k:] == found[:k]), 0)
+        seen = [key(line) for line in every]
+        new = [key(line) for line in found]
+        overlap = next((k for k in range(min(len(seen), len(new)), 0, -1) if seen[-k:] == new[:k]), 0)
         if gaps is not None and number and every and found and not overlap:
             gaps.append(number)
         every += found[overlap:]
