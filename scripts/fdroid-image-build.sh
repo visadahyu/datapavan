@@ -4,47 +4,67 @@
 # gate 2): CI's, scripts/reproducible.sh's on the development computer, and this. It is the one builder that shares
 # nothing with the development computer, so it mounts none of this computer's toolchains: the container gets the
 # commit's source as a clone of the repository (read-only), its inner script (read-only), the recipes it builds from, and a folder
-# for its results. The Android NDK, the one native toolchain the recipe asks the build server for, the container
-# fetches itself and checks against NDK_SHA256 below before it unpacks a byte of it. Everything else, as in F-Droid's
-# build, the container fetches fresh: the Rust toolchain (rustup, from F-Droid's source library), cargo-ndk,
-# Gradle's distribution and every library, each checked as the build checks them (rust-toolchain.toml, the Gradle
-# wrapper's and verification-metadata.xml's hashes).
+# for its results. The Android NDK, the one native toolchain the recipe asks the build server for, is the release's zip
+# from Google, checked against NDK_SHA256 below before a byte of it is unpacked: the container fetches it itself, or
+# takes a copy already fetched and checked (--ndk-zip, mounted read-only), which is the zip and nothing unpacked from
+# this computer. Everything else, as in F-Droid's build, the container fetches fresh: the Rust toolchain (rustup, from
+# F-Droid's source library), cargo-ndk, the organisation table's data repository (the submodule data/asn-table, from
+# GitHub, at the commit's pin), Gradle's distribution and every library, each checked as the build checks them
+# (rust-toolchain.toml, the Gradle wrapper's and verification-metadata.xml's hashes, data/dbip-asn/SOURCE's).
 #
-#   scripts/fdroid-image-build.sh COMMIT [--out DIRECTORY] [--ndk-cache DIRECTORY]
+#   scripts/fdroid-image-build.sh COMMIT [--out DIRECTORY] [--ndk-zip FILE | --ndk-cache DIRECTORY] [--fdroidserver DIRECTORY]
 #   scripts/fdroid-image-build.sh --ndk-hashes FILE
 #
 #   --out DIRECTORY        where the APKs and SHA256SUMS go (a missing or empty directory; default build/fdroid-image/<commit>)
-#   --ndk-cache DIRECTORY  a new, empty directory that only this container mounts: the NDK's zip is kept there after its
-#                          check, and the next run uses it (checked again) instead of fetching 704 MB again
+#   --ndk-zip FILE         android-ndk-r30-linux.zip as fetched from NDK_URL: checked against NDK_SHA256 here and again in
+#                          the container before it is unpacked, mounted read-only; nothing is fetched for the NDK
+#   --ndk-cache DIRECTORY  a new, empty directory that only this container mounts: the NDK's zip is fetched into it once,
+#                          kept there after its check, and the next run uses it (checked again) instead of fetching 704 MB
+#   --fdroidserver DIRECTORY
+#                          a clone of fdroidserver at FDROIDSERVER_COMMIT (below), mounted read-only; without it each
+#                          container clones FDROIDSERVER_URL and checks out that commit
 #   --ndk-hashes FILE      prints the SHA-1 and SHA-256 of a downloaded NDK zip, for pinning (below); it runs no container
+#
+# Without --ndk-zip or --ndk-cache the container fetches the NDK from NDK_URL on every run and checks it the same way.
 #
 # DOWNLOADS. The image is never pulled by this script (a newer image is a download that waits for the maintainer);
 # it stops if the image is not on this computer. Fetching the NDK is a download of about 704 MB from dl.google.com,
 # which waits for the maintainer's word every time it is first done on a computer; the script asks nothing and
-# fetches only in a run of the build itself.
+# fetches only in a run of the build itself. The image holds F-Droid's build server, not fdroidserver itself (found
+# on 2026-11-30: no `fdroid` in it): fdroidserver is F-Droid's own tool, fetched at FDROIDSERVER_COMMIT, a pinned
+# release, as docs/CHANNELS.md's "How to repeat it" clones it; its first fetch on a computer waits for the
+# maintainer's word as the NDK's does.
 #
-# PINNING THE NDK. NDK_SHA256 holds the SHA-256 of android-ndk-r30-linux.zip. It is empty until someone has fetched the
-# zip once (curl -fLO "$NDK_URL" into an empty directory), compared its SHA-1 (--ndk-hashes) with the one in Google's
-# own index, https://dl.google.com/android/repository/repository2-3.xml (the <remotePackage path="ndk;30.0.16248370">
-# entry's linux archive, <checksum type="sha1">), and written the SHA-256 here in a commit. While it is empty the
-# script stops before it starts a container, and says so. A new NDK revision (ndkVersion in android/app/build.gradle.kts)
-# stops the script too, until NDK_URL and NDK_SHA256 are those of the new one.
+# Each edition builds in a container of its own, as F-Droid builds each app in a fresh build server: in a build with
+# sudo lines, `fdroid build --on-server` locks the build server down afterwards (it removes sudo), so a second build in
+# the same container could not run its own.
+#
+# PINNING THE NDK. NDK_SHA256 holds the SHA-256 of android-ndk-r30-linux.zip. It was pinned on 2026-11-30 from a zip
+# fetched from NDK_URL whose SHA-1 (--ndk-hashes) matched the one in Google's own index,
+# https://dl.google.com/android/repository/repository2-3.xml (the <remotePackage path="ndk;30.0.16248370"> entry's
+# linux archive, <checksum type="sha1">5107f898313790e449e87eee2183d9a20602dee9</checksum>). A new NDK revision
+# (ndkVersion in android/app/build.gradle.kts) stops the script until NDK_URL and NDK_SHA256 are those of the new one,
+# pinned the same way: fetch the zip into an empty directory (curl -fLO "$NDK_URL"), compare its SHA-1 with the index,
+# and write its SHA-256 here in a commit.
 #
 # What the image's build makes: docs/fdroid/org.visadahyu.datapavan.yml, with its commit and version set to this
 # commit's, builds Basic as F-Droid does; the same recipe with Advanced's package, its edition property and its output
 # directory builds Advanced (ADR 0045: F-Droid gets a recipe per edition). The files come out as
 # datapavan-<edition>-<version>-unsigned.apk, with SHA256SUMS in sha256sum's format for scripts/compare-hashes.py.
 #
-# NOT YET RUN. When this was written (2026-11-30) F-Droid's image (registry.gitlab.com/fdroid/fdroidserver:buildserver,
-# pulled on 2026-11-05) was no longer on the development computer, the NDK was not fetched and the Advanced recipe's
-# details (gradleprops, the project cache directory, output) were written from fdroidserver's documentation, not
-# from a run: the first run is where they are checked.
+# NOT YET RUN. On 2026-11-30 the image (pulled again that day, created 2026-10-21) and the pinned NDK's zip were on the
+# development computer, but fdroidserver was not, and its fetch waits for the maintainer's word. The Advanced
+# recipe's details (gradleprops, the project cache directory, output) are written from fdroidserver's documentation,
+# not from a run: the first run is where they are checked.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMAGE=registry.gitlab.com/fdroid/fdroidserver:buildserver
 NDK_URL=https://dl.google.com/android/repository/android-ndk-r30-linux.zip
-NDK_SHA256=""
+# fdroidserver 2.4.6, its latest release on 2026-11-30 (the tag's commit).
+FDROIDSERVER_URL=https://gitlab.com/fdroid/fdroidserver.git
+FDROIDSERVER_COMMIT=1e060942a911076d284061fa9974762b2aec5fd2
+NDK_SHA256=753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2
 
 if [ "${1:-}" = --ndk-hashes ]; then
     zip=${2:?usage: scripts/fdroid-image-build.sh --ndk-hashes FILE}
@@ -56,17 +76,33 @@ fi
 fail() { echo "FDROID IMAGE BUILD FAILED: $*" >&2; exit 1; }
 
 COMMIT_ARG=${1:-}
-[ -n "$COMMIT_ARG" ] || fail "usage: scripts/fdroid-image-build.sh COMMIT [--out DIRECTORY] [--ndk-cache DIRECTORY]"
+[ -n "$COMMIT_ARG" ] || fail "usage: scripts/fdroid-image-build.sh COMMIT [--out DIRECTORY] [--ndk-zip FILE | --ndk-cache DIRECTORY]"
 shift
 OUT=""
 CACHE=""
+NDK_ZIP=""
+FDROIDSERVER=""
 while [ $# -gt 0 ]; do
     case $1 in
+        --fdroidserver) FDROIDSERVER=${2:?--fdroidserver needs a directory}; shift 2 ;;
         --out) OUT=${2:?--out needs a directory}; shift 2 ;;
         --ndk-cache) CACHE=${2:?--ndk-cache needs a directory}; shift 2 ;;
+        --ndk-zip) NDK_ZIP=${2:?--ndk-zip needs a file}; shift 2 ;;
         *) fail "unknown argument $1" ;;
     esac
 done
+[ -z "$CACHE" ] || [ -z "$NDK_ZIP" ] || fail "--ndk-zip and --ndk-cache are two ways to the same zip: give one"
+if [ -n "$NDK_ZIP" ]; then
+    [ -f "$NDK_ZIP" ] || fail "$NDK_ZIP is not a file"
+    NDK_ZIP="$(cd "$(dirname "$NDK_ZIP")" && pwd)/$(basename "$NDK_ZIP")"
+    echo "$NDK_SHA256  $NDK_ZIP" | sha256sum -c --status - || fail "$NDK_ZIP is not the pinned NDK (NDK_SHA256)"
+fi
+if [ -n "$FDROIDSERVER" ]; then
+    FDROIDSERVER="$(cd "$FDROIDSERVER" && pwd)" || fail "$FDROIDSERVER is not a directory"
+    [ "$(git -C "$FDROIDSERVER" rev-parse HEAD 2>/dev/null)" = "$FDROIDSERVER_COMMIT" ] &&
+        [ -z "$(git -C "$FDROIDSERVER" status --porcelain --untracked-files=no)" ] ||
+        fail "$FDROIDSERVER is not a clean checkout of fdroidserver at $FDROIDSERVER_COMMIT"
+fi
 
 COMMIT="$(git -C "$ROOT" rev-parse --verify "$COMMIT_ARG^{commit}")"
 gradle_text=$(git -C "$ROOT" show "$COMMIT:android/app/build.gradle.kts")
@@ -178,12 +214,19 @@ mounts=(
     -v "$OUT:/out"
 )
 [ -z "$CACHE" ] || mounts+=(-v "$CACHE:/ndk-cache")
+[ -z "$NDK_ZIP" ] || mounts+=(-v "$NDK_ZIP:/in/ndk.zip:ro")
+[ -z "$FDROIDSERVER" ] || mounts+=(-v "$FDROIDSERVER:/in/fdroidserver:ro")
 
-echo "== Building $COMMIT in $IMAGE (nothing of this computer's toolchains mounted)"
-docker run --name "$NAME" --user root "${mounts[@]}" \
-    -e HOST_OWNER="$(id -u):$(id -g)" -e COMMIT="$COMMIT" -e NDK_URL="$NDK_URL" -e NDK_SHA256="$NDK_SHA256" -e NDK_VERSION="$NDK_VERSION" \
-    -e VERSION="$version" -e ADVANCED_VERSION="$advanced_version" -e CODE="$code" -e ADVANCED_CODE="$advanced_code" \
-    "$IMAGE" bash /in/inner.sh
+# One container per edition (the header says why), each removed when it ends.
+for edition in basic:org.visadahyu.datapavan:"$code":"$version" advanced:org.visadahyu.datapavan.advanced:"$advanced_code":"$advanced_version"; do
+    IFS=: read -r name app app_code app_version <<<"$edition"
+    echo "== Building $COMMIT's $name edition in $IMAGE (nothing of this computer's toolchains mounted)"
+    docker run --rm --name "$NAME" --user root "${mounts[@]}" \
+        -e HOST_OWNER="$(id -u):$(id -g)" -e COMMIT="$COMMIT" -e NDK_URL="$NDK_URL" -e NDK_SHA256="$NDK_SHA256" \
+        -e NDK_VERSION="$NDK_VERSION" -e FDROIDSERVER_URL="$FDROIDSERVER_URL" -e FDROIDSERVER_COMMIT="$FDROIDSERVER_COMMIT" \
+        -e APP="$app" -e APP_CODE="$app_code" -e APK_NAME="datapavan-$name-$app_version-unsigned.apk" \
+        "$IMAGE" bash /in/inner.sh
+    [ -s "$OUT/datapavan-$name-$app_version-unsigned.apk" ] || fail "the $name container left no APK"
+done
 
-[ -s "$OUT/SHA256SUMS" ] || fail "the container left no SHA256SUMS"
-cat "$OUT/SHA256SUMS"
+(cd "$OUT" && sha256sum -- datapavan-*-unsigned.apk >SHA256SUMS && cat SHA256SUMS)
