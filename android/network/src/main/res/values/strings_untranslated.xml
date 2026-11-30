@@ -469,15 +469,17 @@
         <item quantity="one">Paused, %1$d minute left</item>
         <item quantity="other">Paused, %1$d minutes left</item>
     </plurals>
-    <string name="tile_counts_none">On, no app sent in the background</string>
-    <!-- The summary's counts while the phone is unlocked: %1$d apps, %2$s a size. -->
+    <!-- The summary's counts on the tile while the phone is unlocked, after its state (tile_on_with): %1$d apps, %2$s a
+         size. -->
+    <string name="tile_on_with">On, %1$s</string>
+    <string name="tile_counts_none">no app sent in the background</string>
     <plurals name="tile_counts">
-        <item quantity="one">On, %1$d app sent %2$s in the background</item>
-        <item quantity="other">On, %1$d apps sent %2$s in the background</item>
+        <item quantity="one">%1$d app sent %2$s in the background</item>
+        <item quantity="other">%1$d apps sent %2$s in the background</item>
     </plurals>
-    <string name="tile_counts_while_off_none">On, no app sent with the screen off</string>
+    <string name="tile_counts_while_off_none">no app sent with the screen off</string>
     <plurals name="tile_counts_while_off">
-        <item quantity="one">On, %1$d app sent %2$s with the screen off</item>
-        <item quantity="other">On, %1$d apps sent %2$s with the screen off</item>
+        <item quantity="one">%1$d app sent %2$s with the screen off</item>
+        <item quantity="other">%1$d apps sent %2$s with the screen off</item>
     </plurals>
 </resources>

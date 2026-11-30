@@ -78,11 +78,18 @@ def check(path):
                 problems.append(f"said in the wrong voice ({asked}): {text[:50]!r}")
                 break
     if screen in SYSTEM_PANELS:
-        # Each tile is said with its subtitle (its state) after its name, as SystemUI joins them: "Datapavan, Off".
+        # Each tile is said with its state and subtitle beside its name, as SystemUI joins them ("Off. Datapavan.
+        # Switch"), and no part of what one tile says twice in a row ("Off, Off" said a subtitle that only repeated
+        # the switch's state, the walk of 2026-11-30).
         spoken = [s.split("\t", 1)[1] for s in said]
         for label in TILES:
-            if not any(re.search(re.escape(label) + r"\s*[,\u060c]\s*\S", s) for s in spoken):
+            with_label = [s for s in spoken if label in s]
+            if not any(re.sub(re.escape(label), "", s).strip(" .,\u060c") for s in with_label):
                 problems.append(f"the tile {label!r} was not said with its state")
+            for s in with_label:
+                parts = [p.strip() for p in re.split(r"[,.\u060c]", s) if p.strip()]
+                if any(a == b for a, b in zip(parts, parts[1:])):
+                    problems.append(f"the tile {label!r} says a word twice: {s[:60]!r}")
         return problems
     if not any(n[3] == "heading" for n in nodes):
         problems.append("no heading")
@@ -103,8 +110,9 @@ def check(path):
                 break
             if "\t" in s:
                 arrival.append(s)
-        # The screen's name: its pane's, or the words of the tab that is now selected (its own or its children's).
-        names = {n[7] for n in nodes if n[7]}
+        # The screen's name: its pane's, its window's title (a screen that is an activity of its own, as onboarding is),
+        # or the words of the tab that is now selected (its own or its children's).
+        names = {n[7] for n in nodes if n[7]} | {t.split(" ", 1)[1] for t in tree if t.startswith("window ")}
         for i, n in enumerate(nodes):
             if n[9] != "selected":
                 continue

@@ -67,6 +67,7 @@ internal object Tiles {
     fun draw(service: TileService, name: String, label: Int, view: TileModel.View) {
         val tile = service.qsTile ?: return
         val subtitle = subtitle(service, view.subtitle)
+        val said = said(service, view.subtitle)
         tile.label = service.getString(label)
         tile.state = when (view.state) {
             TileModel.ACTIVE -> Tile.STATE_ACTIVE
@@ -74,7 +75,7 @@ internal object Tiles {
             else -> Tile.STATE_UNAVAILABLE
         }
         tile.subtitle = subtitle
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = subtitle
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = said
         tile.contentDescription = service.getString(label)
         tile.updateTile()
         if (service.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
@@ -87,6 +88,30 @@ internal object Tiles {
         if (service.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) Log.i(LAB_TAG, line)
     }
 
+    /**
+     * What a screen reader hears after the switch's own On or Off, which SystemUI says first: only what the subtitle
+     * adds to it, so that it never says "Off, Off" (the TalkBack walk of 2026-11-30); null where it adds nothing.
+     */
+    fun said(context: Context, subtitle: TileModel.Subtitle): String? = when (subtitle) {
+        TileModel.Subtitle.On, TileModel.Subtitle.Off -> null
+        is TileModel.Subtitle.Counts -> counts(context, subtitle.line)
+        else -> subtitle(context, subtitle)
+    }
+
+    /** The summary's counts in a tile's few words. */
+    private fun counts(context: Context, line: Summary.Line): String = when (line) {
+        is Summary.Line.TenMinutes -> if (line.apps == 0) {
+            context.getString(R.string.tile_counts_none)
+        } else {
+            context.resources.getQuantityString(R.plurals.tile_counts, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+        }
+        is Summary.Line.WhileOff -> if (line.apps == 0) {
+            context.getString(R.string.tile_counts_while_off_none)
+        } else {
+            context.resources.getQuantityString(R.plurals.tile_counts_while_off, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+        }
+    }
+
     fun subtitle(context: Context, subtitle: TileModel.Subtitle): String = when (subtitle) {
         TileModel.Subtitle.On -> context.getString(R.string.tile_on)
         TileModel.Subtitle.Off -> context.getString(R.string.tile_off)
@@ -94,18 +119,7 @@ internal object Tiles {
         TileModel.Subtitle.Blocking -> context.getString(R.string.tile_blocking_on)
         TileModel.Subtitle.BlockingOff -> context.getString(R.string.tile_blocking_off)
         is TileModel.Subtitle.Paused -> context.resources.getQuantityString(R.plurals.tile_paused, subtitle.minutes, subtitle.minutes)
-        is TileModel.Subtitle.Counts -> when (val line = subtitle.line) {
-            is Summary.Line.TenMinutes -> if (line.apps == 0) {
-                context.getString(R.string.tile_counts_none)
-            } else {
-                context.resources.getQuantityString(R.plurals.tile_counts, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
-            }
-            is Summary.Line.WhileOff -> if (line.apps == 0) {
-                context.getString(R.string.tile_counts_while_off_none)
-            } else {
-                context.resources.getQuantityString(R.plurals.tile_counts_while_off, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
-            }
-        }
+        is TileModel.Subtitle.Counts -> context.getString(R.string.tile_on_with, counts(context, subtitle.line))
     }
 
     /**

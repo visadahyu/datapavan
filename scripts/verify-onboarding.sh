@@ -13,8 +13,8 @@
 #      second, run by hand, never by waiting): a running tunnel is skipped, a stopped Advanced is hibernated, the user's
 #      switch off keeps it, as the checklist says;
 #   7. the tiles, added and clicked through cmd statusbar: "Datapavan" starts and stops the tunnel, "Pause blocking"
-#      pauses blocking for ten minutes and a second tap resumes; the summary is posted hidden on the lock screen, local
-#      only, low, naming no app;
+#      pauses blocking for ten minutes and a second tap resumes; a long press's activity opens "Now"; the summary is
+#      posted hidden on the lock screen, local only, low, naming no app;
 #   8. with a PIN set (locksettings, removed after): the tile shows no count once the screen went off, and a tap on the
 #      locked phone stops nothing until the phone is unlocked;
 #   9. with the lab's VPN up, the tile starts nothing: the network screen says what starting would do, and the lab's VPN
@@ -98,6 +98,13 @@ top_is() { [ "$(focused)" = "$1" ]; }
 back_to_window() {
     adb shell input keyevent KEYCODE_BACK </dev/null
     within "${2:-15}" top_is "$1"
+}
+# Whether the VPN that runs is the package $1's: Android names a VPN's owner in its network's dump from Android 11 on
+# (Android 12 and later also in dumpsys vpn_management, which Android 11 has not).
+vpn_owner_is() {
+    local uid
+    uid=$(adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p")
+    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
 }
 summary_posted() { grep -q "id=7301" <<<"$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep "pkg=$PKG")"; }
 
@@ -321,6 +328,10 @@ click "$PAUSE"
 [ "$(dump | sed -n 's/^ *blocking on paused-ms \([0-9]*\) .*/\1/p')" = 0 ] || fail "a second tap did not resume blocking"
 dump blocking-set off >/dev/null
 adb shell cmd statusbar collapse >/dev/null
+# A long press: SystemUI starts the activity of the tile's package that answers QS_TILE_PREFERENCES, as adb does here.
+adb shell am start -a android.service.quicksettings.action.QS_TILE_PREFERENCES -p "$PKG" >/dev/null </dev/null
+within 15 top_is "$PKG/org.visadahyu.datapavan.network.NowActivity" || fail "a long press's activity did not open Now: $(focused)"
+adb shell input keyevent KEYCODE_BACK
 within 90 summary_posted || fail "no summary was posted after No with the summary on"
 notice=$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") { inside = index($0, pkg) > 0 && index($0, "id=7301") > 0 } inside')
 grep -q 'importance=2' <<<"$notice" || fail "the summary is not of low importance"
@@ -352,9 +363,12 @@ adb shell input keyevent KEYCODE_WAKEUP
 sleep 2
 panel
 dump_screen || fail "the locked screen could not be read"
-bounds=$(adb shell cat "$DUMP" | grep -o 'text="Datapavan, [^"]*"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+# The tile's node: its text "Datapavan, ..." where SystemUI shows the tile large, its description alone where it shows
+# it small (the lock screen's panel on Android 17). What it says is the tile's own line in the log.
+node=$(adb shell cat "$DUMP" </dev/null | tr '>' '\n' | grep -E 'text="Datapavan, |content-desc="Datapavan"' | head -1 || true)
+bounds=$(grep -o 'bounds="[^"]*"' <<<"$node" | grep -o '[0-9]\+' | tr '\n' ' ' || true)
 [ -n "$bounds" ] || fail "the locked phone's Quick Settings show no Datapavan tile"
-grep -q 'text="Datapavan, On"' <<<"$(adb shell cat "$DUMP")" || fail "the locked phone's tile says more than On"
+grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the locked phone's tile says more than On: $(last_tile network)"
 adb logcat -c
 set -- $bounds
 adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
@@ -374,11 +388,11 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell appops set "$OBSERVER" ACTIVATE_VPN allow </dev/null
 adb shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null </dev/null
 sleep 5
-grep -q "Active package name: $OBSERVER" <<<"$(adb shell dumpsys vpn_management </dev/null | tr -d '\r')" || fail "the lab's VPN did not come up"
+within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up"
 click "$TILE"
 grep -q '^tile network click OTHER_VPN' <<<"$(tile_log)" || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
 within 20 has_id other-vpn-confirm || fail "the network screen did not say what starting would do"
-grep -q "Active package name: $OBSERVER" <<<"$(adb shell dumpsys vpn_management </dev/null | tr -d '\r')" || fail "the tile's tap took the lab's VPN's slot"
+vpn_owner_is "$OBSERVER" || fail "the tile's tap took the lab's VPN's slot"
 stopped || fail "the tunnel started beside the lab's VPN"
 adb shell input keyevent KEYCODE_BACK
 adb shell am force-stop "$OBSERVER"
