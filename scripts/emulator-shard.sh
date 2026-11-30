@@ -73,8 +73,9 @@ checks_of() {
         blocking) echo verify-blocking.sh ;;
         # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
-        # a PIN, so it has an emulator of its own.
-        profile) echo verify-profile.sh ;;
+        # a PIN, so it has an emulator of its own. Then N5 (ADR 0047, decision 7): Android's always-on start after a
+        # wipe holds every app until onboarding's start step, which restarts the emulator twice.
+        profile) echo verify-profile.sh verify-held-start.sh ;;
         # Datapavan Advanced's onboarding, its setup checklist, the summary notification and the two Quick Settings tiles
         # (W9, part 2) against the lab's reference observer (lab/gaps-observer). A shard of its own: its eight minutes took
         # the network shard to 34 here, too near CI's 40; it also sets and removes a PIN and restarts the emulator.
