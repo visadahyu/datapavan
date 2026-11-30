@@ -725,12 +725,30 @@ fi
 
 # The tool stops while the chain is on: the screen says the apps wait, and its switch still turns the
 # chain off, after which the picked app goes directly.
+#
+# The screen comes back where it was scrolled (scroll_to), down at the UDP switch of the tool's section, and the section
+# is far shorter once the tool does not answer: the list keeps its offset, so the section's first lines can sit above the
+# screen's place while its switch and what follows are on it. A dump lists only what is on the screen: in CI run
+# 46373252641 the screen's own search had said "not answering", and the dump began at the chain's switch, with none of
+# the three lines above it (the section's title, this line, "Look again"), for the whole wait. So the check waits for
+# the screen's search after the stop to say so, by its debug line since the stop, and then looks for the line from where
+# the screen is, then from its top down.
+stopped_at=$(adb shell date +%s </dev/null | tr -d '\r')
+screen_not_answering() {
+    local log
+    log=$(adb logcat -d -T "$stopped_at.000" -s NetworkChain </dev/null | tr -d '\r' | sed -n 's/.*NetworkChain: screen: not answering: //p')
+    grep -qwF "$TOOL" <<<"$log"
+}
 adb shell am force-stop "$TOOL"
 adb shell input keyevent KEYCODE_HOME
 sleep 1
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
-for _ in $(seq 1 30); do screen_has "$WAITING" && break; sleep 1; done
-screen_has "$WAITING" || fail "with the tool stopped and the chain on, the screen did not say that the tool does not answer"
+timeout 30 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" </dev/null >/dev/null || true
+within 30 screen_not_answering ||
+    fail "with the tool stopped and the chain on, the screen's search did not say within 30 s that the tool does not answer: $(search_log | grep '^screen: ' | tail -3 | tr '\n' ' ')"
+if ! screen_has "$WAITING"; then
+    echo "  note: the screen came back with the line off its place; its first line: $(adb shell cat "$DUMP" </dev/null 2>/dev/null | grep -o 'text="[^"]\+"' | head -1)" >&2
+fi
+scroll_to "$WAITING" || fail "with the tool stopped and the chain on, the screen did not say that the tool does not answer"
 scroll_to_top
 tap_text "$SWITCH" || fail "with the tool stopped, the chain's switch was not on the screen to turn it off"
 sleep 2
