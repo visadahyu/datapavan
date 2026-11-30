@@ -168,8 +168,8 @@ Advanced's own lock, is built on `w9-profile` (2026-11-29; ADR 0047's decision 7
 word); W9's part 2, Advanced's onboarding, its setup checklist, the summary notification and two Quick Settings tiles, is
 built on `w9-onboarding` (2026-11-30); W9's part 3, the profile's reach into apps' own proxies, tracker blocking,
 the one-app and one-tool choice and the tools' own connections, with Basic's own question, is built on `w9-reach`
-(2026-11-30), but for the Keystore wrap of the network part's small settings, decided that day and still to build;
-and the rest of W9 is not
+(2026-11-30), and its part 3b seals the network part's small settings under key A (`network.SealedSettings`), built on
+`w9-wrap` the same day; and the rest of W9 is not
 ([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has what is left).
 How W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in
 [ADR 0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched,
