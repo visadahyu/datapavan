@@ -38,10 +38,28 @@ class BatteryGuidesTest {
         // A maker whose sourced steps start at a later version gets none before it.
         assertTrue(BatteryGuides.of(steps, "Xiaomi", 30).isEmpty())
         assertEquals("No restrictions", BatteryGuides.of(steps, "Xiaomi", 35).last().labels.single().single())
-        for (maker in listOf("samsung", "xiaomi", "huawei", "oneplus", "realme", "vivo")) {
-            assertTrue(maker, BatteryGuides.of(steps, maker, 33).isNotEmpty() || maker == "xiaomi" && BatteryGuides.of(steps, maker, 34).isNotEmpty())
+        for (maker in listOf("samsung", "xiaomi", "huawei", "realme", "vivo")) {
+            assertTrue(maker, BatteryGuides.of(steps, maker, 31).isNotEmpty())
             assertTrue(maker in BatteryGuides.NAMES)
+            assertTrue(maker in BatteryGuides.SITES)
         }
+    }
+
+    /**
+     * W9 part 2's review K3 and its minors: a range stops where its source stops. OnePlus has no guide, as Oppo has none
+     * (no OxygenOS version named, steps of the OnePlus 6 era); Huawei's stops at Android 12, EMUI's last base; vivo's at
+     * Android 13, the last Funtouch OS before its pages of 2022; Xiaomi's MIUI rows are MIUI 14's, Android 12 and 13.
+     */
+    @Test
+    fun a_range_stops_where_its_source_stops() {
+        for (sdk in 29..37) assertTrue("OnePlus $sdk", BatteryGuides.of(steps, "OnePlus", sdk).isEmpty())
+        assertTrue(BatteryGuides.of(steps, "HUAWEI", 32).isNotEmpty())
+        assertTrue(BatteryGuides.of(steps, "HUAWEI", 33).isEmpty())
+        assertTrue(BatteryGuides.of(steps, "vivo", 33).isNotEmpty())
+        assertTrue(BatteryGuides.of(steps, "vivo", 34).isEmpty())
+        assertTrue(BatteryGuides.of(steps, "Xiaomi", 30).isEmpty())
+        assertTrue(BatteryGuides.of(steps, "Xiaomi", 31).isNotEmpty())
+        for (step in steps) assertTrue("${step.maker} ${step.apis}", step.apis.last != Int.MAX_VALUE || step.maker == "samsung" || step.maker == "xiaomi" || step.maker == "realme")
     }
 
     /** A step without its source or licence, or with a licence its source does not carry, is no step. */
@@ -62,7 +80,13 @@ class BatteryGuidesTest {
             good.replace("\tBattery\t", "\t-\t"),
             good.substringBeforeLast('\t'),
         )
-        for (line in broken) assertTrue(line, BatteryGuides.parse(line).isEmpty())
+        // A maker's row on another host than the maker's own sites, and dontkillmyapp.com's page of another maker.
+        val elsewhere = listOf(
+            good.replace("https://www.samsung.com/x", "https://example.com/samsung"),
+            good.replace("https://www.samsung.com/x", "https://www.samsung.com.example.net/x"),
+            "samsung\t29-29\t1\tbattery_step_open\tBattery\thttps://dontkillmyapp.com/xiaomi\tCC-BY-4.0\tunchecked",
+        )
+        for (line in broken + elsewhere) assertTrue(line, BatteryGuides.parse(line).isEmpty())
         // A range with a step missing is no guide.
         val gap = good + "\n" + good.replace("\t1\tbattery_step_open", "\t3\tbattery_step_open")
         assertTrue(BatteryGuides.of(BatteryGuides.parse(gap), "samsung", 30).isEmpty())

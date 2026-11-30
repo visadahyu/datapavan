@@ -37,7 +37,11 @@ samsung	35-	1	battery_step_open	Battery > Background usage limits	https://www.sa
 samsung	35-	2	battery_step_remove	Sleeping apps|Deep sleeping apps	https://www.samsung.com/us/support/answer/ANS00088422/	maker	confirm:A56
 samsung	35-	3	battery_step_add_either	Never auto sleeping apps|Never sleeping apps	https://www.samsung.com/us/support/answer/ANS10002534/	maker	confirm:A56
 samsung	35-	4	battery_step_off	Put unused apps to sleep	https://www.samsung.com/us/support/answer/ANS10002534/	maker	confirm:A56
-# Xiaomi, MIUI 12.5 to 14 (Android 12 and 13).
+# Xiaomi, MIUI 14 (Android 12 and 13): the one MIUI version whose steps dontkillmyapp.com writes out ("On MIUI 14,
+# there is a new permission"); MIUI 10 to 12 it shows only in pictures, so Android 10 and 11 have no rows. Android 12
+# also runs MIUI 13, which has no such permission, and Android 13 HyperOS 1, which the rows cannot tell from MIUI 14 by
+# Android's version: there these steps lead to the switch, "Background autostart", that the HyperOS rows below name too
+# from Xiaomi's own page.
 xiaomi	31-33	1	battery_step_open	Apps	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
 xiaomi	31-33	2	battery_step_app	-	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
 xiaomi	31-33	3	battery_step_open	App permissions	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
@@ -48,19 +52,13 @@ xiaomi	34-	2	battery_step_on_app	-	https://www.mi.com/global/support/faq/details
 xiaomi	34-	3	battery_step_open	Battery	https://www.mi.com/global/support/faq/details/KA-538010/	maker	unchecked
 xiaomi	34-	4	battery_step_app	-	https://www.mi.com/global/support/faq/details/KA-538010/	maker	unchecked
 xiaomi	34-	5	battery_step_choose	No restrictions	https://www.mi.com/global/support/faq/details/KA-538010/	maker	unchecked
-# Huawei, EMUI 10 and later (Android 10 and later).
-huawei	29-	1	battery_step_open	Phone Manager > App launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
-huawei	29-	2	battery_step_choose_for_app	Manage manually	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
-huawei	29-	3	battery_step_on	Auto-launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
-huawei	29-	4	battery_step_on	Secondary launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
-huawei	29-	5	battery_step_on	Run in background	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
-# OnePlus, OxygenOS: no maker page gives the steps, and dontkillmyapp.com names no OxygenOS version.
-oneplus	29-	1	battery_step_open	Battery > Battery optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
-oneplus	29-	2	battery_step_app	-	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
-oneplus	29-	3	battery_step_choose	Don't optimize	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
-oneplus	29-	4	battery_step_open	Advanced optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
-oneplus	29-	5	battery_step_off	Deep optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
-oneplus	29-	6	battery_step_off	Sleep standby optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+# Huawei, EMUI 10 to 14 (Android 10 to 12): Huawei's page is for "EMUI 9.0 or later" and gives no date; EMUI runs on
+# no Android version past 12, so the rows stop there. The page does not name HarmonyOS.
+huawei	29-32	1	battery_step_open	Phone Manager > App launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-32	2	battery_step_choose_for_app	Manage manually	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-32	3	battery_step_on	Auto-launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-32	4	battery_step_on	Secondary launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-32	5	battery_step_on	Run in background	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
 # Realme, realme UI 1.0 to 3.0 (Android 10 to 12L).
 realme	29-32	1	battery_step_open	Battery > Battery usage	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
 realme	29-32	2	battery_step_app	-	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
@@ -74,8 +72,9 @@ realme	33-34	3	battery_step_on	Allow Background Activity	https://www.realme.com/
 realme	35-	1	battery_step_open	Battery > Power saving settings > App battery management	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
 realme	35-	2	battery_step_app	-	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
 realme	35-	3	battery_step_on	Allow Background Activity	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
-# Vivo, Funtouch OS 3.0 and later (every Android version Advanced runs on).
-vivo	29-	1	battery_step_open	Battery > High background power consumption	https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/	maker	unchecked
-vivo	29-	2	battery_step_on_app	-	https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/	maker	unchecked
-vivo	29-	3	battery_step_open	More settings > Permission management > Autostart	https://www.vivoglobal.ph/questionlist/app-manager/	maker	unchecked
-vivo	29-	4	battery_step_on_app	-	https://www.vivoglobal.ph/questionlist/app-manager/	maker	unchecked
+# Vivo, Funtouch OS 10 to 13 (Android 10 to 13): vivo's pages are for "Funtouch OS 3.0 and higher version" and date
+# from 2022, so they speak for no version that came after them; the rows stop at Funtouch OS 13, the last of 2022.
+vivo	29-33	1	battery_step_open	Battery > High background power consumption	https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/	maker	unchecked
+vivo	29-33	2	battery_step_on_app	-	https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/	maker	unchecked
+vivo	29-33	3	battery_step_open	More settings > Permission management > Autostart	https://www.vivoglobal.ph/questionlist/app-manager/	maker	unchecked
+vivo	29-33	4	battery_step_on_app	-	https://www.vivoglobal.ph/questionlist/app-manager/	maker	unchecked

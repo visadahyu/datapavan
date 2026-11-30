@@ -66,9 +66,10 @@ object BatteryGuides {
         if (filled.size != takes || filled.any { path -> path.any(String::isBlank) }) return null
         if (!SOURCE.matches(source)) return null
         val kind = Licence.entries.firstOrNull { it.word == licence } ?: return null
-        // A step adapted from dontkillmyapp.com names its page there; a maker's names the maker's own site.
-        if (kind == Licence.CC_BY && !source.startsWith("https://dontkillmyapp.com/")) return null
-        if (kind == Licence.MAKER && source.startsWith("https://dontkillmyapp.com/")) return null
+        // A step adapted from dontkillmyapp.com names its page there for the maker; a maker's names the maker's own site
+        // (the review's minor: never any other https host).
+        if (kind == Licence.CC_BY && source != "https://dontkillmyapp.com/$maker") return null
+        if (kind == Licence.MAKER && source.substringAfter("https://").substringBefore('/') !in SITES[maker].orEmpty()) return null
         val checkedOn = checked.removePrefix("device:").takeIf { checked.startsWith("device:") && it.isNotBlank() }
         val a56 = checked == "confirm:A56"
         if (checkedOn == null && !a56 && checked != "unchecked") return null
@@ -88,12 +89,23 @@ object BatteryGuides {
         return mine.takeIf { it.map(Step::order) == (1..it.size).toList() }.orEmpty()
     }
 
+    /**
+     * Each maker's own sites, where a step under the maker's licence must be read: its help pages, and no other host
+     * (scripts/battery-guides.py reads this list too).
+     */
+    val SITES = mapOf(
+        "samsung" to setOf("www.samsung.com"),
+        "xiaomi" to setOf("www.mi.com"),
+        "huawei" to setOf("consumer.huawei.com"),
+        "realme" to setOf("www.realme.com"),
+        "vivo" to setOf("www.vivo.com", "www.vivoglobal.ph"),
+    )
+
     /** The makers' names as the checklist writes them, by `Build.MANUFACTURER` in lower case. */
     val NAMES = mapOf(
         "samsung" to "Samsung",
         "xiaomi" to "Xiaomi",
         "huawei" to "Huawei",
-        "oneplus" to "OnePlus",
         "realme" to "realme",
         "vivo" to "vivo",
     )

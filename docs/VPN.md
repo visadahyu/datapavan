@@ -266,10 +266,11 @@ one-app dialog. Then the maker's own battery manager, by `Build.MANUFACTURER` an
 "Put unused apps to sleep", "Sleeping apps", "Deep sleeping apps" and "Never auto sleeping apps", as the Galaxy A40's
 screens showed them on One UI 3.1, the step naming Samsung's older "Never sleeping apps" too, since the name follows
 the version of Samsung's Device care app; the rows for Android 15 and later marked for the maintainer's look on the
-A56), Xiaomi's, Huawei's, OnePlus's, realme's and
-vivo's, every step with its source, the maker's own help page first and dontkillmyapp.com (CC BY 4.0, credited in
-NOTICE) only where none gives it. Oppo has none: no page of its own could be read, and dontkillmyapp.com's steps for it
-are for Android 9. `scripts/battery-guides.py` holds every row to its source and licence.
+A56), Xiaomi's (MIUI 14 on Android 12 and 13, HyperOS from 14), Huawei's (EMUI, Android 10 to 12), realme's and vivo's
+(Funtouch OS, Android 10 to 13), every step with its source, the maker's own help page first and dontkillmyapp.com (CC
+BY 4.0, credited in NOTICE) only where none gives it, each range stopping where its source stops. Oppo and OnePlus have
+none: no page of their own could be read or found, and dontkillmyapp.com's steps for them name no version Advanced runs
+on (Oppo's are for Android 9, OnePlus's of the OnePlus 6 era, with no OxygenOS version; W9 part 2's review K3). `scripts/battery-guides.py` holds every row to its source and licence.
 
 **The summary notification** (ADR 0046 (a)) is posted by the running tunnel, on a channel of its own, low, silent, no
 badge, hidden on the lock screen and kept off a paired watch: "In the last 10 minutes, N apps you were not using sent

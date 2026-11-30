@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: CC0-1.0
 retrieved: 2026-11-30
-makers: samsung, xiaomi, huawei, oneplus, realme, vivo (W9, part 2): the project's own phones (Samsung) and the field's
+licence-statement: the data is under CC BY 4.0 (data/battery/LICENSE; https://creativecommons.org/licenses/by/4.0/),
+  as its rows adapted from dontkillmyapp.com are (https://github.com/urbandroid-team/dont-kill-my-app/blob/master/LICENCE,
+  "Attribution 4.0 International"), credited in NOTICE; this file itself is CC0-1.0, as every SOURCE is.
+makers: samsung, xiaomi, huawei, realme, vivo (W9, part 2): the project's own phones (Samsung) and the field's
   most-cited aggressive battery managers. Oppo has no guide: no Oppo page could be read (support.oppo.com refused the
   fetch), and dontkillmyapp.com gives Oppo steps only for ColorOS 6 (Android 9, below Advanced's Android 10) and a phone
-  whose version it does not name. Google's Pixels and the emulators need none: Android's own lists are the checklist's.
+  whose version it does not name. OnePlus has none either, for the same reason (W9 part 2's review K3): no OnePlus page
+  was found, and dontkillmyapp.com names no OxygenOS or Android version, ties its "Advanced optimization" steps to "OnePlus
+  6 and later" only, and dates its story to the OnePlus 5 and 6 (Android 8 and 9); its "Battery optimization" step, "Don't
+  optimize", is also the list the checklist says needs no change. Google's Pixels and the emulators need none: Android's
+  own lists are the checklist's.
 method: each step read by hand from the maker's own help page, and from dontkillmyapp.com only where no maker page gives
   it; the labels quoted as the page writes them in English. Where the pages disagree, the maker's page wins, and the
   rest are written down below. The Android version of a maker's OS is inferred from the OS's known base where the page
@@ -16,12 +23,11 @@ sources:
   xiaomi: https://www.mi.com/global/support/faq/details/KA-507608/ (HyperOS 1, the Xiaomi 14T),
     https://www.mi.com/global/support/faq/details/KA-538010/ (HyperOS 2, the Xiaomi 15); MIUI 14 from
     https://dontkillmyapp.com/xiaomi
-  huawei: https://consumer.huawei.com/en/support/content/en-us15850065/ (EMUI 9.0 and later)
-  oneplus: https://dontkillmyapp.com/oneplus (no OnePlus page found)
+  huawei: https://consumer.huawei.com/en/support/content/en-us15850065/ ("EMUI 9.0 or later", no date)
   realme: https://www.realme.com/in/support/kw/doc/2068409, https://www.realme.com/in/support/kw/doc/2068406 (both
     updated 2025-12-29)
   vivo: https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/,
-    https://www.vivoglobal.ph/questionlist/app-manager/ (Funtouch OS 3.0 and later)
+    https://www.vivoglobal.ph/questionlist/app-manager/ ("Funtouch OS 3.0 and higher version", both copyright 2022)
 conflicts:
   samsung: "Never sleeping apps" (One UI 3 to 6 pages, 2024) against "Never auto sleeping apps" (the One UI 7 pages,
     2025); no Samsung page says which version renamed it, and the A40 shows the newer name on One UI 3.1 (checked,
@@ -30,8 +36,16 @@ conflicts:
     page and "Battery" on the One UI 7 page. Samsung's UAE page (2026-06-22) names "App power management" for the
     S24 and S25, against every other page; it is not used.
   xiaomi: dontkillmyapp.com writes "No restriction", Xiaomi's own page "No restrictions"; Xiaomi's is used.
+    dontkillmyapp.com writes out steps for MIUI 14 only (MIUI 10 to 12 in pictures), so the MIUI rows are Android 12
+    and 13, MIUI 14's; MIUI 13 on Android 12 and HyperOS 1 on Android 13 share those versions, which the data, keyed by
+    Android's version, cannot tell apart (W9 part 2's review).
   realme: one page (2088481, 2025-02-27, no version) asks for "Allow auto-launch", which page 2068406 says realme UI
     5.0 to 7.0 do not have; the latter is used.
+ranges (W9 part 2's review K3 and its minors, the pages read again on 2026-11-30): a range stops where its source
+  stops. Huawei's page names "EMUI 9.0 or later", and EMUI runs on no Android version past 12: 29-32. vivo's pages,
+  of 2022, name "Funtouch OS 3.0 and higher version" and cannot speak for later versions: 29-33, Funtouch OS 13 the last
+  of 2022. Xiaomi's pages (mi.com) refused the second read (HTTP 403); their rows stand as first read, unchecked on a
+  phone.
 checked: Samsung's rows for Android 11 to 14 on the Galaxy A40 (SM-A405FN, One UI 3.1, Android 11, build
   A405FNXXU4CWC3, Device care 13.8.82.1, English), 2026-11-30, read from its screens with nothing changed: Settings'
   "Battery and device care", then "Battery", "Background usage limits", and on it "Put unused apps to sleep", "Never
