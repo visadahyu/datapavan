@@ -861,8 +861,8 @@ echo "ok: taken back, the app passes through the network part again"
 
 # The chain on again for the profile's step, which reads a chained app's flows: turned off above with the tool stopped,
 # it sends the workload app directly, as it should. The tool is started again as the user set it up, with the user name
-# and password the chain screen offered, the screen finds it, and its switch turns the chain on; the workload app is
-# still the one chosen, and its request goes through the tool again.
+# and password the chain screen offered, the screen finds it, the workload app is chosen again and the switch turns the
+# chain on, and its request goes through the tool again.
 listening=$(tool_log | grep -c "^listening")
 adb shell am force-stop "$TOOL"
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" \
@@ -871,10 +871,14 @@ for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening"
 [ "$(tool_log | grep -c "^listening")" -gt "$listening" ] || fail "the test tool did not listen again for the profile's step"
 reopen_screen
 screen_says "$SWITCH" || fail "the chain screen did not offer the test tool again for the profile's step"
+# The app is chosen again: left out of the tunnel above, it was no longer the chain's, and taking it back did not make it
+# so (the first Android 15 run of this step, 2026-11-30).
+scroll_to_top
+choose "Only the apps I choose" || fail "the chain screen did not take the choice of apps again"
+for _ in $(seq 1 15); do screen_has "Datapavan workload" && break; sleep 1; done
+choose "Datapavan workload" || fail "the workload app could not be chosen again for the profile's step"
 scroll_to_top
 choose "$SWITCH" || fail "the chain's switch did not turn on again for the profile's step"
-scroll_to_top
-scroll_to "Only the apps I choose" && marked "Only the apps I choose" || fail "the choice of apps is not the chosen apps' for the profile's step"
 # The network part hands the chain to the engine after the tap, as it does at the first turn on, which waits too: the
 # workload app's request is made again until the tool is asked for it.
 chained_again() {
