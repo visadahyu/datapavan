@@ -122,7 +122,9 @@ appearance and language settings, the data packs, Datapavan Advanced's own code 
 that whoever holds the phone afterwards cannot set a new code and look at Now. It also deletes your WireGuard
 configurations and the keys that opened them. Apps you send through your tool or a WireGuard configuration keep going
 that way until Datapavan Advanced's VPN stops, so that none of them goes out directly in the meantime; then you
-choose them again.
+choose them again. If Android starts the VPN again by itself before you do, as an always-on VPN does after the phone
+restarts, it holds every app, so that none goes out directly, until you finish Datapavan Advanced's setup again: its
+first line says so once you type its code.
 
 Both editions also answer a **panic app**, such as [Ripple](https://guardianproject.info/code/panickit/), which can
 send a signal from a button or a shortcut. You connect it yourself, from the panic app, and confirm it in Datapavan;

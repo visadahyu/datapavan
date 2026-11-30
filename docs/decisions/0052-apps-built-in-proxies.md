@@ -267,7 +267,8 @@ chaining is, and must follow the same switch.
      The switch's row restarts from the counters at each clear. The counters before them (flows, bytes, packets,
      errors, the tunnels' health) stay: they name no app, host or kind, though some say that a tunnel or ECH was used
      at all. **The substitution's memory is kept**, against DESIGN.md's W9 row as first written (the coordinator's
-     decision of 2026-11-30, to be brought to the maintainer, reversible): forgetting a messenger's last direct
+     decision of 2026-11-30, confirmed by the maintainer the same day with the counters' reset, so no longer to be
+     reversed): forgetting a messenger's last direct
      connection, the third parties and the names looked up would name its next ordinary flow "through a proxy" for up
      to ten minutes after each screen-on, the false fact decision 5 exists to avoid, while keeping them shows nothing:
      no screen shows why a flow was not named a proxy, and the entries expire on their own. Still no engine path reads

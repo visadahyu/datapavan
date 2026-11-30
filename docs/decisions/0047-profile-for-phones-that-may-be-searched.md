@@ -6,6 +6,10 @@
 - Amended by the maintainer on 2026-11-29: decision 7, the button's and the panic's wipes keep Advanced's own code (its
   verifier and its count of wrong codes) and the PanicKit pin; the forgotten-code wipe still deletes the code
   («بله، نگه دار», "yes, keep them", to W9 part 1's brief).
+- Amended by the maintainer on 2026-11-30: decision 7, a start of the tunnel the user did not make before onboarding
+  has run to its end, as Android's always-on VPN after a wipe, holds every app until onboarding's start step is passed
+  (W9 part 1's review, N5), and the forgotten-code wipe keeps the PanicKit pin, as built («بله، بساز», "yes, build it",
+  as the coordinator relayed it).
 - Date: 2026-11-14
 
 ## Context
@@ -121,7 +125,7 @@ asks the question and keeps its own switch; each says that the other edition has
 | ADR 0046's summary notification | Asked at onboarding, with this profile's question | Off. If Advanced still posts an ongoing notification, its text is a neutral "On": no count, no app, no tool and no word for VPN; hidden on the lock screen (`VISIBILITY_SECRET`); silent |
 | ADR 0046's Quick Settings tile | Its state and summary | On and off only, no count. Opening the "Now" view from it asks for the phone's unlock first (`unlockAndRun`) |
 | ADR 0046's "Now" view | As ADR 0046 decides | Shows only this screen-on session, behind Advanced's lock, and only while the phone is interactive and this screen-on's clear has run, checked at every drawing and not only at its first open (W9, part 3, review N6 of part 1) |
-| Apps' own proxies (Advanced, ADR 0052) | Where the proxy is (its address, name and network, and a messenger's cover name) is shown in "Now" while the connection is open and for ten minutes after it ends. It is logged, with where the app asked it to go, only with "Log where apps connect through your tool, WireGuard or a proxy", or for an app the user chose to log one by one (the row below). The history keeps the kind and the facts that name nothing | Nothing is recorded. The proxy's address, name and network are shown within the screen-on session only, behind Advanced's lock, for R2's window: the switch is off (the row on chained flows). The screen-off clear takes it with the table of the connections' ends, and sets back to nought every counter that tells a kind of app behaviour, the proxies' among them (ADR 0052, decision 8, R9; W9, part 3). It keeps the substitution's memory, the coordinator's decision of 2026-11-30, to be brought to the maintainer: forgetting it would name a messenger's next ordinary flow "through a proxy" for up to ten minutes after each screen-on, a false fact on screen, while none of it is shown and its entries expire by themselves |
+| Apps' own proxies (Advanced, ADR 0052) | Where the proxy is (its address, name and network, and a messenger's cover name) is shown in "Now" while the connection is open and for ten minutes after it ends. It is logged, with where the app asked it to go, only with "Log where apps connect through your tool, WireGuard or a proxy", or for an app the user chose to log one by one (the row below). The history keeps the kind and the facts that name nothing | Nothing is recorded. The proxy's address, name and network are shown within the screen-on session only, behind Advanced's lock, for R2's window: the switch is off (the row on chained flows). The screen-off clear takes it with the table of the connections' ends, and sets back to nought every counter that tells a kind of app behaviour, the proxies' among them (ADR 0052, decision 8, R9; W9, part 3). It keeps the substitution's memory, the coordinator's decision of 2026-11-30, confirmed by the maintainer that day: forgetting it would name a messenger's next ordinary flow "through a proxy" for up to ten minutes after each screen-on, a false fact on screen, while none of it is shown and its entries expire by themselves |
 | The apps whose own proxies the user chose to log (Advanced, ADR 0052, decision 8, R3), and the tools whose own connections the user chose to log (R10) | Kept, by package and first install time, behind Advanced's lock (W9, part 1), listed one by one behind it with a "Stop" for each (W9, part 3), and wiped by a wipe (`LoggedApps.wipe`) | In memory only (`LoggedApps.setProfile`), cleared when the screen turns off (`LoggedApps.clearSession`, the running engine handed the choice without them before the live view is cleared) and by a wipe. Since nothing is recorded, a choice only changes what "Now" shows, a chosen app's destinations included, and a chosen tool's servers with no window, within the screen-on session, and is named for that: "Show in full where APP connects through a proxy", "Show where TOOL connects for itself" (W9, part 3). The list shows only this session's, and says it empties when the screen turns off. Turning the profile off writes nothing of them |
 | ADR 0046's opt-in flag notice | Kept, if the user opted in | Never kept |
 | ADR 0046's optional baseline for each app: one number per app, the most it sent in the background in a day | Kept, if the user turned it on | Never kept, so flags that need it are not raised |
@@ -214,7 +218,9 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   user connected (its pin): whoever holds the phone after a wipe must not be able to set a new code and watch "Now",
   which a wipe that took the code would let them do, and a second trigger of the connected app still wipes. They show
   no more than the switch and the installed apps do. "Forgot the code" on Advanced's lock screen deletes the code with
-  the rest (W9, part 1). Keys the user pinned or confirmed are wiped. In Advanced it covers the WireGuard configurations (W7): the folder
+  the rest (W9, part 1), and keeps the PanicKit pin, as the button's and the panic's wipes do: the maintainer's decision
+  of 2026-11-30 («بله، بساز»), beside the word of 2026-11-29 for those two, so that the connected app's next trigger
+  still wipes after a code was forgotten. Keys the user pinned or confirmed are wiped. In Advanced it covers the WireGuard configurations (W7): the folder
   `noBackupFilesDir/tunnels`, the configurations' wraps and the routes' alike, and both Keystore keys,
   `network-tunnels` and `network-tunnels-unlocked`, deleted with it so that no copy of a wrap made before can be
   opened (the security review of W7's part 2, m6); and the apps whose own proxies the user chose to log, on disk and
@@ -247,15 +253,23 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   after the phone stays locked too long.
 - **The tunnel after a wipe.** A wipe while Advanced's tunnel runs keeps the chain only in memory until the tunnel
   stops, so the chosen apps never go out directly (VPN.md: "Advanced must not become the leak").
-  **Open: the maintainer's decision, 2026-11-30** (W9 part 1's review, N5): what the next start does once the tunnel
-  stopped, the process ended, the phone restarted or Android's always-on VPN started it again. As built, the stores are
-  empty then, so the formerly chained apps run with nothing chained, as they would without Datapavan, until the user
-  chooses again; nothing asks. The two choices, a leak against an outage after a wipe:
-  - **hold every app at an unattended start after a wipe until the user chooses:** no formerly chained app goes out
-    directly, and every app has no connectivity until the user opens Advanced; the start must know a wipe came
-    before it without keeping a record that says so;
-  - **start with nothing chained**, as built: every app works, and the formerly chained apps go out directly from the
-    user's own address, which the network beneath sees, until the user chooses them again.
+  **The next start, the maintainer's decision of 2026-11-30** (W9 part 1's review, N5; «بله، بساز», "yes, build it"):
+  a start the user did not make, Android's always-on VPN at a boot or once the network process ended, while onboarding
+  has not run to its end, holds every app but Advanced's own until onboarding's start step is passed. The wipe takes
+  onboarding's file with the stores, and a fresh install has no always-on VPN unless the user set one, so no marker of
+  a wipe is written anywhere: the absent or unfinished file is the only sign, and a new user's phone has it too. Held
+  is the chain's held way, the one the profile's start uses while its tool is not found (no tool's UID, a port nothing
+  answers on), over every installed app; no WireGuard configuration's route is handed meanwhile, so that a tunnelled
+  app falls to it too, an app installed meanwhile is answered the same way, and no app is left out of the tunnel, so
+  that every flow is refused and none goes directly. The user's own start, from onboarding's start step, the network
+  screen's switch or the tile after the phone's unlock, goes the normal way, with nothing chained after a wipe until
+  the user chooses again. While the process that ran the wipe still runs its tunnel, its frozen copy keeps working and
+  nothing changes. Onboarding's start step, by "Start" or "Not now", releases the hold: the routes are handed from the
+  stores as at a normal start, and the apps left out are left out again. The network screen and onboarding say so in
+  their first line, behind the code, with the way to release it; the ongoing notification stays as it is, under the
+  profile the neutral "On". The other choice, a start with nothing chained, kept every app working and sent the
+  formerly chained apps out directly from the user's own address, which the network beneath sees, until the user chose
+  them again; holding costs every app its connectivity until the user opens Advanced instead.
 
 ### 8. Honest limits, told when the user chooses
 
@@ -597,8 +611,8 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
   hands the engine its settings and is applied to the next engine before it takes its place (`network-jni`'s
   `clear_running`, `CLEAR_PENDING`, `start_next`; the audit's major 3); the tunnel's stop forgets it.
 - **The substitution's memory is kept** (the coordinator's decision of 2026-11-30 on the brief's question 1, against
-  DESIGN.md's W9 row as first written, to be brought to the maintainer and reversed if the maintainer prefers the
-  reset). Forgetting a messenger's last direct connection and the names it looked up would name its next ordinary
+  DESIGN.md's W9 row as first written, confirmed by the maintainer on 2026-11-30 with the counters' reset, «بله، بساز»;
+  the question whether to reverse it for the reset is settled). Forgetting a messenger's last direct connection and the names it looked up would name its next ordinary
   flow "through a proxy" for up to ten minutes after each screen-on (ADR 0052, decision 5; ADR 0025, decision 4), a
   false fact on screen, while keeping them shows nothing earlier: no screen shows why a flow was not named a proxy, and
   the entries expire on their own.
@@ -636,9 +650,27 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
   migration, and on the emulator files that cannot be read without the key. It is built as part 3's last step, or as
   a part 3b of its own if it runs long. Until then the six files are at par with the field's VPN apps (Mullvad's and
   Proton's split-tunnel lists are plain files, part 3's audit) and below `TunnelStore`.
-- **Left open:** what the full wipe's words say of the tunnel after a wipe (`wipe_body_advanced`) waits for the
-  maintainer's decision on N5 (decision 7); the A40's measured audit time (decision 11) is the coordinator's, before
-  part 4.
+- **N5, the start without the user after a wipe** (the maintainer's decision of 2026-11-30, decision 7). The rule is
+  `HeldStart` (network process), pure functions: a start is the user's only by `NetworkVpnService.ACTION_START`
+  (onboarding's start step, the network screen's switch, the tile after the unlock); Android's always-on start comes
+  with `android.net.VpnService`. `NetworkVpnService.start` decides `holding` before anything is handed to the engine,
+  from that, `Setup.done` and `Frozen.on`. While it holds, `applyChain` hands the held chain (`HELD_PROXY`,
+  `HELD_PORT`, `NO_UID`) over every installed app's UID but `Process.myUid()` (`HeldStart.heldUids`), read before the
+  stores, so that a wipe during the hold changes nothing; `applyTunnels` opens no configuration, hands no route and
+  names every installed app, so that one installed meanwhile is asked, and `routeOfApp` answers it `tool`, the held
+  chain; `establish` leaves no app out. `SetupActivity.pass(START)` calls `NetworkVpnService.handSetupDone`, which on
+  the main thread (`releaseHold`) ends the hold once `Setup.done` reads true, hands every route again (`applyRoutes`)
+  and sets the tunnel up again where apps are left out. `NetworkVpnService.held` draws `held_start` as the first line
+  of every onboarding and checklist page (`Page`, through `LocalHeld`, only while `SetupActivity` is guarded, so never
+  before the code) and of the network screen; no notification changes. `wipe_body_advanced` now says that a start
+  Android makes on its own holds every app until the user chooses them again in setup. Debug builds' dump prints
+  `routes-held true|false`. Checked by JVM tests (`HeldStartTest`: who started it, onboarding done or not, frozen or
+  not; the release; the held UIDs) and on the emulator by `scripts/verify-held-start.sh` in the profile shard: a wipe
+  by "Delete everything now" while the tunnel runs, the network process ended, Android's always-on VPN set through
+  secure settings and the emulator restarted; the formerly chained workload app and adb's shell held, none direct,
+  a sentinel outside Android seeing nothing of them and Advanced's own control reaching it; onboarding's line behind
+  the code; "Start" releasing both.
+- **Left open:** the A40's measured audit time (decision 11) is the coordinator's, before part 4.
 - **Checked by** the engine's tests (`the_kinds_counters_are_named_by_their_places`,
   `a_clear_forgets_the_kinds_counters_and_the_next_engine_goes_on_from_its_noughts`,
   `the_profiles_clear_keeps_the_substitutions_memory_and_forgets_the_counts`) and network-jni's
