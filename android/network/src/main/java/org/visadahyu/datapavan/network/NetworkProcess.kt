@@ -135,7 +135,9 @@ object NetworkProcess {
             android.util.Log.w(TAG, "The configurations could not follow the switch now", e)
         }
         AppLock.refresh(context)
-        // The summary follows the switch at once (W9, part 2).
+        // The summary follows the switch at once (W9, part 2). One that a process's end left behind is taken back at the
+        // next start, where no tunnel runs, and wherever the profile is on (review T3): only a running tunnel posts it.
+        if (on || !NetworkVpnService.running.value) org.visadahyu.datapavan.network.summary.SummaryNotice.cancel(context)
         org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
     }
 
