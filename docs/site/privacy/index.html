@@ -273,8 +273,10 @@ switch, your appearance and language settings, the data packs and the panic app 
 Advanced it also keeps Advanced&rsquo;s own code.</p>
 <p><strong>A panic app you connect,</strong> such as Ripple: Datapavan keeps its package name, the fingerprint of its signing
 certificate and what its signal should do, to tell it from any other app. Datapavan&rsquo;s part that receives panic
-signals is the one part, beside the app&rsquo;s icon, that other apps can start; it reads nothing they send but the signal
-itself.</p>
+signals is one of the two parts, beside the app&rsquo;s icon, that other apps can start; it reads nothing they send but the
+signal itself. The other, in Datapavan Advanced only, is what a long press on its Quick Settings tiles opens: it reads
+nothing it is sent, and opens &ldquo;Now&rdquo; only after the phone is unlocked, behind Advanced&rsquo;s own code where one is set. The
+tiles themselves can be started only by Android&rsquo;s Quick Settings.</p>
 <p><strong>What the audit reads about the phone, and keeps nowhere.</strong> Each audit asks the phone&rsquo;s secure hardware for a
 signed statement of the bootloader&rsquo;s state and the security patch and, from Android 12 on phones that offer it, of
 the maker and model the phone was set up with at the factory. It compares these with what the system states and,
