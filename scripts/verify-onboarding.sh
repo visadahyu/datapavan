@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # W9 part 2's emulator check (docs/VPN.md, "Onboarding, the checklist and the tiles"): Advanced's onboarding, its setup
 # checklist, the summary notification and the two Quick Settings tiles, on the emulators of Android 11, 15 and 17, in
-# the network shard. Nothing names a real app or server: the other VPN is the lab's own reference observer
+# the onboarding shard. Nothing names a real app or server: the other VPN is the lab's own reference observer
 # (lab/gaps-observer), which forwards nothing.
 #   1. a first start opens onboarding's first step, a tile's tap before the question opens onboarding, nothing is posted;
 #      the checklist opened before the question asks for Advanced's code first (W9 part 1's review K1);

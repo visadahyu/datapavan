@@ -280,7 +280,7 @@ activity for `ACTION_QS_TILE_PREFERENCES` that reads nothing of its intent, afte
 Advanced's lock.
 
 Checked by the JVM tests (`setup/`, `tiles/`, `summary/`), `scripts/battery-guides.py` in `check.sh data`, and
-`scripts/verify-onboarding.sh` in the network shard on the Android 11, 15 and 17 emulators.
+`scripts/verify-onboarding.sh` in the onboarding shard on the Android 11, 15 and 17 emulators.
 
 ## Engineering constraints
 

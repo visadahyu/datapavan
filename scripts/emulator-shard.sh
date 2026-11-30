@@ -38,15 +38,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SHARDS="network audit screens dns proxies blocking profile wireguard"
+SHARDS="network audit screens dns proxies blocking profile onboarding wireguard"
 
 # The checks of shard $1, in order.
 checks_of() {
     case $1 in
         # The network part in Datapavan Advanced: its smoke test, its engine end to end, its chaining through a test
-        # tool, the live counters by the apps' states, its connection log, its release build as users get it, and its
-        # onboarding, setup checklist, summary notification and tiles (W9, part 2), last, since it restarts the emulator.
-        network) echo smoke-network.sh verify-network.sh verify-chain.sh verify-activity.sh verify-log.sh verify-network-release.sh verify-onboarding.sh ;;
+        # tool, the live counters by the apps' states, its connection log, and its release build as users get it.
+        network) echo smoke-network.sh verify-network.sh verify-chain.sh verify-activity.sh verify-log.sh verify-network-release.sh ;;
         # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan,
         # the launcher shortcuts, the data pack import, and Android's own labels with the screens that quote them
         # (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard where
@@ -76,6 +75,10 @@ checks_of() {
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
         # a PIN, so it has an emulator of its own.
         profile) echo verify-profile.sh ;;
+        # Datapavan Advanced's onboarding, its setup checklist, the summary notification and the two Quick Settings tiles
+        # (W9, part 2) against the lab's reference observer (lab/gaps-observer). A shard of its own: its eight minutes took
+        # the network shard to 34 here, too near CI's 40; it also sets and removes a PIN and restarts the emulator.
+        onboarding) echo verify-onboarding.sh ;;
         *) return 1 ;;
     esac
 }
