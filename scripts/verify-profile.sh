@@ -147,6 +147,26 @@ open_network() {
     adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
     sleep 2
 }
+# Scrolls the open network screen down until the text $1 (or, with -id, the element tagged $1) is on it, by swipes in the
+# screen's upper half: on Android 10, once the code has been typed in Advanced's lock, the screen's scrolling column ends
+# a keyboard's height above the navigation bar, and a swipe that starts below it moves nothing (adb-ui.sh's scroll_to
+# starts at three quarters; found on the Android 10 emulator in W9 part 3).
+scroll_high() {
+    local by=screen_has size width height
+    if [ "$1" = -id ]; then by=has_id; shift; fi
+    "$by" "$1" && return 0
+    # From the top, as scroll_to goes: its swipes down start at a quarter of the screen, inside the column.
+    scroll_to_top
+    size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
+    width=${size% *}
+    height=${size#* }
+    for _ in $(seq 1 30); do
+        adb shell input swipe $((width / 2)) $((height * 9 / 20)) $((width / 2)) $((height / 10)) 300 </dev/null
+        sleep 1
+        "$by" "$1" && return 0
+    done
+    return 1
+}
 # The clipboard as the test tool reads it with its window in focus, as Android lets only the app in focus read it
 # (scripts/test-tool): "none", or "sensitive=BOOL text=TEXT"; empty where the tool logged nothing within 10 s.
 clip_now() {
@@ -164,9 +184,9 @@ clip_now() {
 # which ProtectedContent hands to SensitiveCopy (W9 part 1's review C3). The address is never tested, so nothing is saved.
 copy_from_field() {
     local word=$1 bounds
-    scroll_to "Your own resolver" || fail "the network screen shows no custom resolver"
+    scroll_high "Your own resolver" || fail "the network screen shows no custom resolver"
     tap_text "Your own resolver" || fail "the custom resolver could not be chosen"
-    within 10 scroll_to_id dns-custom-at || fail "no custom resolver's address field"
+    within 10 scroll_high -id dns-custom-at || fail "no custom resolver's address field"
     tap_id dns-custom-at || fail "the custom resolver's address field could not be tapped"
     sleep 1
     adb shell input text "$word"
@@ -381,9 +401,10 @@ unlock
 ok "five wrong codes, then a wait of 30 s, then the right code opens"
 # The flag on a field of the network part's own settings too (W9, part 3; part 1's brief named the DNS field): the custom
 # resolver's address, a URI field (inputType 0x11), opened, typed in nothing and left as it was.
-scroll_to "Your own resolver" || fail "the network screen shows no custom resolver"
+scroll_high "Your own resolver" || fail "the network screen shows no custom resolver"
 tap_text "Your own resolver" || fail "the custom resolver could not be chosen"
-within 10 tap_id dns-custom-at || fail "no custom resolver's address field"
+within 10 scroll_high -id dns-custom-at || fail "no custom resolver's address field"
+tap_id dns-custom-at || fail "the custom resolver's address field could not be tapped"
 sleep 1
 no_learning "$(adb shell dumpsys input_method | tr -d '\r\000')" '0x[0-9a-f]*11' ||
     fail "the custom resolver's field under the profile does not ask the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING)"
@@ -607,8 +628,9 @@ open_basic() {
     [ $# -eq 0 ] || adb shell am force-stop "$BASIC"
     adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" "$@" >/dev/null
 }
-# Whether Android holds a task of the package $1 at all, in Recents or not: its affinity is the package.
-task_of() { grep -qE "Recent #[0-9]+: Task\{.* A=[0-9]+:$1[ }]" <<<"$(adb shell dumpsys activity recents </dev/null | tr -d '\r')"; }
+# Whether Android holds a task of the package $1 at all, in Recents or not: its affinity is the package, "A=UID:PACKAGE"
+# in a Task from Android 12 on, "A=PACKAGE" in a TaskRecord on Android 10 and 11.
+task_of() { grep -qE "Recent #[0-9]+: Task(Record)?\{.* A=([0-9]+:)?$1[ }]" <<<"$(adb shell dumpsys activity recents </dev/null | tr -d '\r')"; }
 # Chooses the answer $1 (yes, no, unsure) and goes on. Each row is found by its own tag: a text found by its start
 # ("Your answer") is also the start of the line above the costs, at the top of the screen, which left the rows below it
 # off the screen (the first Android 15 run of 2026-11-30).
