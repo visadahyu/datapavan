@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -20,6 +22,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -106,12 +109,26 @@ fun ProfileCosts(advanced: Boolean) {
 
 /**
  * The one screen after "I'm not sure" (W9, part 1, decision 1): the profile is on, what that costs, and the one switch
- * that turns it off. Part 2's onboarding and part 3's question in Basic show it.
+ * that turns it off. Part 2's onboarding and part 3's question in Basic show it. It takes the question's place in the
+ * caller's scrolling column, where "Continue" was tapped at the question's foot: its title is brought into view once as
+ * it opens, so that it is read from its start, not from part way down its costs and limits (W9, part 3).
  */
 @Composable
 fun ProfileUnsure(advanced: Boolean, onTurnOff: () -> Unit) {
+    val title = remember { BringIntoViewRequester() }
+    var brought by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!brought) {
+            title.bringIntoView()
+            brought = true
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.profile_unsure_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.profile_unsure_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.bringIntoViewRequester(title).semantics { heading() },
+        )
         Text(stringResource(R.string.profile_unsure_body), style = MaterialTheme.typography.bodyMedium)
         ProfileSection(on = true, advanced = advanced, onTurnOn = {}, onTurnOff = onTurnOff)
     }
