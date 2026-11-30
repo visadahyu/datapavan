@@ -664,7 +664,7 @@ onboard_by_taps() {
     within 30 has_id setup-what || { echo "onboard_by_taps: onboarding's first step did not show" >&2; return 1; }
     tap_id setup-next || return 1
     within 15 has_id setup-profile || { echo "onboard_by_taps: the question did not show" >&2; return 1; }
-    scroll_to_id profile-answer-no && tap_id profile-answer-no || return 1
+    choose_answer no || return 1
     if [ "${1:-keep}" = off ]; then scroll_to_id setup-summary-switch && tap_id setup-summary-switch || return 1; fi
     scroll_to_id profile-question-continue && tap_id profile-question-continue || return 1
     within 15 has_id setup-retention || { echo "onboard_by_taps: the retention did not show" >&2; return 1; }
@@ -684,6 +684,23 @@ scroll_to_id() {
     for _ in $(seq 1 30); do
         swipe_up
         has_id "$1" && return 0
+    done
+    return 1
+}
+
+# Chooses the answer $1 (yes, no or unsure) of ADR 0047's question: scrolled to by its tag, tapped, and read back as
+# chosen, up to three times, since a tap made while a fling still moves the list can miss its row (the onboarding check
+# on Android 15, 2026-11-30, once W9 part 3 made the question longer).
+choose_answer() {
+    local node
+    for _ in 1 2 3; do
+        scroll_to_id "profile-answer-$1" || return 1
+        sleep 1
+        tap_id "profile-answer-$1" || continue
+        sleep 1
+        dump_screen || continue
+        node=$(adb shell cat "$DUMP" 2>/dev/null </dev/null | grep -o "resource-id=\"profile-answer-$1\"[^>]*" || true)
+        [[ $node == *'checked="true"'* ]] && return 0
     done
     return 1
 }

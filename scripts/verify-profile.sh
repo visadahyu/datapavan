@@ -614,8 +614,7 @@ task_of() { grep -qE "Recent #[0-9]+: Task\{.* A=[0-9]+:$1[ }]" <<<"$(adb shell 
 # off the screen (the first Android 15 run of 2026-11-30).
 answer() {
     within 30 has_id profile-question || fail "the question is not on the screen"
-    scroll_to_id "profile-answer-$1" || fail "the question shows no answer $1"
-    tap_id "profile-answer-$1" || fail "no answer $1 on the screen"
+    choose_answer "$1" || fail "the question's answer $1 could not be chosen"
     scroll_to_id profile-question-continue || fail "the question shows no way on"
     tap_id profile-question-continue || fail "the question has no Continue"
 }
