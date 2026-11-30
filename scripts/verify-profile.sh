@@ -649,18 +649,37 @@ answer() {
     choose_answer "$1" || fail "the question's answer $1 could not be chosen"
     tap_last_id profile-question-continue || fail "the question has no Continue"
 }
-# A fresh Basic asks first, in place of everything, and starts no audit: no scan's file before the answer.
+# A fresh Basic asks first, in place of everything, and starts no audit: no APK is read while the question shows. The
+# scan reads each app's APK in the isolated parser process (ADR 0045, decision 9) and writes its file only every 20 apps,
+# so the check watches that process for 25 s, running or ended (W9 parts 3 and 3b's review, the claims review's minor
+# 5), and, as its control, sees it run once "No" is answered.
+parser_running() { [[ $(adb shell ps -A -o NAME </dev/null | tr -d '\r') == *"$BASIC:parser"* ]]; }
+# The parser processes Android recorded as ended, by their pids (as scripts/smoke.sh reads them): a list Android caps,
+# so a new pid tells a new process where a count would not. Read whole: under pipefail, a reader that stops early fails.
+parsers_ended() {
+    adb shell dumpsys activity exit-info "$BASIC" </dev/null | tr -d '\r' | awk '
+        /realUid=/ { pid = ""; for (i = 1; i <= NF; i++) if ($i ~ /^pid=/) pid = substr($i, 5) }
+        /process=[^ ]*:parser/ { print pid }' | sort -u
+}
+new_parser_ended() { [ -n "$(comm -13 <(echo "$ended_before") <(parsers_ended))" ]; }
 adb shell pm clear "$BASIC" >/dev/null
+ended_before=$(parsers_ended)
 open_basic
 within 30 screen_has "Could someone else look through this phone?" || fail "a fresh Basic does not ask its question first"
 has_id nav-summary && fail "a fresh Basic shows its summary before the question is answered"
-sleep 5
+for _ in $(seq 1 25); do
+    parser_running && fail "a fresh Basic read the apps' APKs before the question was answered"
+    sleep 1
+done
+new_parser_ended && fail "a fresh Basic read the apps' APKs before the question was answered (a parser process ended)"
 has_file "$BASIC" no_backup/tracker-scan.tsv && fail "a fresh Basic scanned the apps before the question was answered"
 [ -z "$(switch_of "$BASIC")" ] || fail "the question wrote the switch before an answer: $(switch_of "$BASIC")"
 answer no
 within 10 switch_is "$BASIC" off || fail "No did not store off: $(switch_of "$BASIC")"
 within 60 has_id nav-summary || fail "after No, Basic does not show its summary"
-ok "a fresh Basic asks first and starts no audit; No stores off and shows the summary"
+parser_ran() { parser_running || new_parser_ended; }
+within 120 parser_ran || fail "after No, no parser process ran: the watch before the answer saw nothing it could have seen"
+ok "a fresh Basic asks first and reads no APK for 25 s; No stores off, shows the summary, and the scan starts"
 adb shell pm clear "$BASIC" >/dev/null
 open_basic
 answer unsure
