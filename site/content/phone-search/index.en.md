@@ -51,8 +51,9 @@ from the phone at any time, so with this on it keeps no history of what you did 
 - Where your circumvention tool was found is looked up again at each start, so a tool you uninstalled leaves no trace.
 - If you choose to see more of one app or one tool in Now, that choice lasts until the screen turns off, and nothing
   of it is recorded.
-- The summary notification is off. If Datapavan Advanced shows a notification while it runs, it says only that it is
-  on, names no app or tool, and is hidden on the lock screen. The Quick Settings tile shows only on or off.
+- The summary notification is off. Datapavan Advanced then shows a notification only to tell you something about its
+  VPN, such as apps held until you unlock the phone: it names no app or tool, and the lock screen shows only its title.
+  The Quick Settings tile shows only on or off.
 
 **What it keeps**, because it cannot work without it:
 
