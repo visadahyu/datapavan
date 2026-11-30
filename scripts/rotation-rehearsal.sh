@@ -224,15 +224,19 @@ sign_edition() {
         # Decision 3's lineages: the old key's capabilities, each named.
         apksigner rotate --out "$WORK/keys/$e-lineage-AB.bin" --old-signer $(ks "$e-A") --set-installed-data true \
             --set-shared-uid false --set-permission false --set-rollback false --set-auth false --new-signer $(ks "$e-B")
-        apksigner rotate --out "$WORK/keys/$e-lineage-AC.bin" --old-signer $(ks "$e-A") --set-installed-data true \
-            --set-shared-uid false --set-permission false --set-rollback false --set-auth false --new-signer $(ks "$e-C")
+        # The same with the permission capability kept for A: what Android 10 needs to let an app that defines a
+        # permission of its own (AndroidX's DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION) update to B (found 2026-11-30).
+        apksigner rotate --out "$WORK/keys/$e-lineage-AB-perm.bin" --old-signer $(ks "$e-A") --set-installed-data true \
+            --set-shared-uid false --set-permission true --set-rollback false --set-auth false --new-signer $(ks "$e-B")
+        # Whoever holds A forges a lineage with apksigner's defaults, every capability on.
+        apksigner rotate --out "$WORK/keys/$e-lineage-AC.bin" --old-signer $(ks "$e-A") --new-signer $(ks "$e-C")
         # As releases are signed now.
         for step in n-d1:n-A n-d3:n-d3-A n2-d3:n2-A; do
             apksigner sign $(ks "$e-A") --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
                 --v4-signing-enabled false --out "$s-${step#*:}.apk" "$u-${step%%:*}.apk"
         done
         # Decision 3's rotated release, and the forged one.
-        for step in n1-d1:n1-B:B:AB n1-d2:n1-B-d2:B:AB n2-d3:n2-C:C:AC; do
+        for step in n1-d1:n1-B:B:AB n1-d2:n1-B-d2:B:AB n1-d1:n1-B-perm:B:AB-perm n1-d2:n1-B-d2-perm:B:AB-perm n2-d3:n2-C:C:AC; do
             IFS=: read -r from to key lineage <<<"$step"
             apksigner sign $(ks "$e-$key") --lineage "$WORK/keys/$e-lineage-$lineage.bin" --rotation-min-sdk-version 29 \
                 --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true --v4-signing-enabled false \
@@ -395,7 +399,17 @@ print(format(h, "x"))'
 
 first_install() { adb shell dumpsys package "$1" | tr -d '\r' | sed -n 's/^ *firstInstallTime=//p' | head -1; }
 
-install_apk() { adb install "$@" 2>&1 | tr -d '\r' | tail -1; }
+# Android's last word on an install, "Success" or the failure; a refusal is an answer here, not an error of the script.
+install_apk() { { adb install "$@" 2>&1 || true; } | tr -d '\r' | grep -v '^[[:space:]]*$' | tail -1; }
+# Installs, and on a refusal prints Android's answer before failing.
+installs() {
+    LAST_ANSWER=$(install_apk "$@")
+    [ "$LAST_ANSWER" = Success ] && return 0
+    echo "  Android answered: $LAST_ANSWER" | tee -a "$RESULT" >&2
+    return 1
+}
+# Set when a step of ADR 0049's decided procedure does not pass; the run goes on with what lets it, and ends saying so.
+GATE_NOT_MET=""
 
 own_copy_says() { # $1: package, $2: the text the self-check must show
     start_audit "$1" || fail "$1: no overview"
@@ -415,15 +429,25 @@ device_steps() {
     adb uninstall "$pkg" >/dev/null 2>&1 || true
 
     # 1. N with A, and data of its own.
-    [ "$(install_apk "$s-n-A.apk")" = Success ] || fail "$where: N does not install"
+    installs "$s-n-A.apk" || fail "$where: N does not install"
     start_audit "$pkg" || fail "$where: N shows no overview"
     local first files_before
     first=$(first_install "$pkg")
     files_before=$(adb shell "su 0 ls /data/data/$pkg/files /data/data/$pkg/shared_prefs" 2>/dev/null | tr -d '\r' | sort || true)
     [ "$(signers_on_device "$pkg")" = "$a|" ] || fail "$where: N's signer is not A: $(signers_on_device "$pkg")"
 
-    # 2. The rotation: N+1 over N keeps the app and its data; Android reports B, with A in the past signers.
-    [ "$(install_apk -r "$s-n1-B.apk")" = Success ] || fail "$where: N+1 over the lineage A, B is refused"
+    # 2. The rotation: N+1 over N keeps the app and its data; Android reports B, with A in the past signers. With the
+    # decided flags first; if Android refuses them because the app redefines its own permission, the lineage that keeps
+    # A's permission capability is tried, to record what would pass, and the steps go on with it.
+    local flags=1 v=""
+    if ! installs -r "$s-n1-B.apk"; then
+        [[ $LAST_ANSWER == *INSTALL_FAILED_DUPLICATE_PERMISSION* ]] || fail "$where: N+1 over the lineage A, B is refused"
+        GATE_NOT_MET=1
+        say "FINDING: $where: 2. N+1 over the lineage A, B with ADR 0049's flags is REFUSED: the app redefines its own permission (AndroidX's DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION), which A's lineage entry no longer allows (--set-permission false)"
+        installs -r "$s-n1-B-perm.apk" || fail "$where: N+1 over the lineage A, B is refused even with A's permission capability"
+        say "record: $where: 2. with --set-permission true for A, N+1 installs over N; the steps below use that lineage"
+        flags=5 v=-perm
+    fi
     [ "$(first_install "$pkg")" = "$first" ] || fail "$where: the update reinstalled the app"
     if [ -n "$files_before" ]; then
         local files_after
@@ -435,9 +459,9 @@ device_steps() {
     fi
     local signers
     signers=$(signers_on_device "$pkg")
-    # The past signers: A with the installed-data capability (1) alone, then B with all of them.
-    [[ $signers == "$b|$a:1,$b:"* ]] || fail "$where: after N+1 Android reports $signers, not B with A (capability 1) before it"
-    say "ok: $where: 2. N+1 updates N, $data_note; the signer is B, past signers A (capabilities 1: installed data) then B"
+    # The past signers: A with the installed-data capability (1) alone, or with the permission capability too (5), then B.
+    [[ $signers == "$b|$a:$flags,$b:"* ]] || fail "$where: after N+1 Android reports $signers, not B with A (capabilities $flags) before it"
+    say "ok: $where: 2. N+1 updates N, $data_note; the signer is B, past signers A (capabilities $flags) then B"
 
     # 3. The old key alone.
     local answer
@@ -452,14 +476,14 @@ device_steps() {
     own_copy_says "$pkg" "It matches Datapavan"
     screen_has "Only an earlier key" && fail "$where: N+1 with A and B in its data says only an older key matched"
     # A alone: N+1 with the data D2, as an update of the same version.
-    [ "$(install_apk -r "$s-n1-B-d2.apk")" = Success ] || fail "$where: N+1 with data D2 does not install over N+1"
+    installs -r "$s-n1-B-d2$v.apk" || fail "$where: N+1 with data D2 does not install over N+1"
     own_copy_says "$pkg" "It matches Datapavan"
     scroll_to "Only an earlier key of Datapavan matched" || fail "$where: with A alone, the self-check does not say only an older key matched"
     say "ok: $where: 5. the self-check of N+1: genuine with A and B in the data; genuine, \"only an earlier key\", with A alone"
 
     # A marked compromised: N (D3, signed with A) not confirmed; C's copy (over N) modified.
     adb uninstall "$pkg" >/dev/null
-    [ "$(install_apk "$s-n-d3-A.apk")" = Success ] || fail "$where: N with data D3 does not install"
+    installs "$s-n-d3-A.apk" || fail "$where: N with data D3 does not install"
     own_copy_says "$pkg" "It matches an official key of Datapavan that leaked on $LEAKED"
     answer=$(install_apk -r "$s-n2-C.apk")
     [ "$answer" = Success ] || fail "$where: N+2 over A, C is refused over N: $answer"
@@ -470,7 +494,7 @@ device_steps() {
 
     # 6. The default targeting, recorded.
     adb uninstall "$pkg" >/dev/null
-    [ "$(install_apk "$s-n-A.apk")" = Success ] || fail "$where: N does not install again"
+    installs "$s-n-A.apk" || fail "$where: N does not install again"
     answer=$(install_apk -r "$s-n1-default.apk")
     if [ "$answer" = Success ]; then
         signers=$(signers_on_device "$pkg")
@@ -495,6 +519,8 @@ run_avd() {
     say "== $avd: Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r')), $ANDROID_SERIAL"
     for edition in ${EDITIONS//,/ }; do device_steps "$edition" "$avd"; done
     stop_emulator
+    # A second run in the same work folder may take other emulators: the finding is kept for the last line of each.
+    [ -z "$GATE_NOT_MET" ] || touch "$WORK/gate-not-met"
 }
 
 signed_check() {
@@ -518,4 +544,8 @@ fi
 [ -z "$PREPARE_ONLY" ] || { say "== prepared in $WORK"; exit 0; }
 for avd in ${AVDS//,/ }; do run_avd "$avd"; done
 [ -z "$SIGNED_CHECK" ] || signed_check "$SIGNED_CHECK"
+if [ -n "$GATE_NOT_MET" ]; then
+    say "GATE NOT MET: the rotation rehearsal, $(date -u +%Y-%m-%d), emulators: ${AVDS//,/, }: ADR 0049's flags were refused (the FINDING lines); the other steps ran with A's permission capability kept; nothing from this run may be published"
+    exit 3
+fi
 say "PASS: the rotation rehearsal, $(date -u +%Y-%m-%d), emulators: ${AVDS//,/, }; nothing from this run may be published"
