@@ -66,8 +66,10 @@ to 17 (2026-11-22):
    pack's rows win and a maker's names can be added without a release. An imported pack is signed but may be mistaken,
    so its rows are held to the data check's forms: a row that is not well-formed is left out, an AOSP row may name
    only Settings or a permission controller, a key has at most eight rows, a screen reads at most three packages, and
-   a read that fails is no label. Today it holds 34 rows for 22 keys: 24 AOSP rows, each name present at every tag of
-   its range (no resource in range was renamed), and ten Samsung rows, below.
+   a read that fails is no label. Today it holds 35 rows for 23 keys: 25 AOSP rows, each name present at every tag of
+   its range (no resource in range was renamed), and ten Samsung rows, below. The 23rd, the switch below always-on that
+   blocks connections without a VPN (`vpn_require_connection`, the title of Settings' `lockdown_vpn` preference), was
+   added for W9 part 2's setup checklist on 2026-11-30.
 5. **How a label is worded comes from where it came from.** A label is this phone's own only when it was read
    through its maker's own row, which a device's screen showed, or through AOSP's name on a maker whose Settings show
    AOSP's labels (`SystemLabels.AOSP_MAKERS`: Google, for Pixels and the emulators). On any other maker, a label read

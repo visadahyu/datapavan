@@ -455,13 +455,13 @@ private fun AlwaysOn(state: Checklist.State, facts: Checklist.Facts, actions: Ch
     val now = Checklist.alwaysOnWords(facts)
     Text(stringResource(now, quotedLabel("always_on_vpn")), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("setup-always-on-state"))
     if (!facts.running && facts.alwaysOn != null && !facts.offSinceRestart) Note(stringResource(R.string.setup_always_on_last_run))
-    Note(stringResource(R.string.setup_always_on_how_quoted, quotedLabel("vpn"), quotedLabel("always_on_vpn")))
+    Note(stringResource(R.string.setup_always_on_how_quoted, quotedLabel("vpn"), quotedLabel("always_on_vpn"), quotedLabel("lockdown_vpn")))
     Note(stringResource(R.string.setup_always_on_break))
     Note(stringResource(R.string.setup_always_on_tool))
     OutlinedButton(onClick = actions.onVpnSettings, modifier = Modifier.testTag("setup-vpn-settings")) {
         Text(stringResource(R.string.setup_open_quoted, quotedLabel("vpn")))
     }
-    AndroidLabelsNote("vpn", "always_on_vpn")
+    AndroidLabelsNote("vpn", "always_on_vpn", "lockdown_vpn")
 }
 
 /**

@@ -9,9 +9,14 @@ repositories: settings = platform/packages/apps/Settings, res/values*/strings.xm
   platform/frameworks/base, packages/SettingsLib/res/values*/strings.xml, merged into Settings' package
   (com.android.settings) under the same names; permissioncontroller = platform/packages/apps/PackageInstaller,
   res/values*/strings.xml, for Android 11, whose permission controller held the switch for unused apps.
-rows: 34 for 22 labels. 24 aosp rows, each name present at every tag of its range; two of them read Android 11's
+rows: 35 for 23 labels. 25 aosp rows, each name present at every tag of its range; two of them read Android 11's
   switch for unused apps from Google's and AOSP's permission controller. 10 samsung rows, read by the coordinator on a
   Galaxy A40 (SM-A405FN, One UI 3, Android 11, build A405FNXXU4CWC3) on 2026-11-22 with MainActivity's debug command
   labels-read: AOSP's names, whose text the screen showed in English.
 not-settled: Samsung's other Android versions and labels (Private DNS, device admin apps, encryption and credentials,
   screen lock), and every other maker.
+added: 2026-11-30, lockdown_vpn (W9 part 2's setup checklist), by reading: the name is the title of the lockdown_vpn
+  preference in Settings' res/xml/vpn_app_management.xml at android-15.0.0_r36, read on android.googlesource.com; its
+  text in the eight languages at each tag above was read from the same ?format=TEXT pages, only that string kept, no
+  file saved, and written into scripts/testdata/android-labels-aosp.tsv through the script's own unquoting and
+  cleaning. English is "Block connections without VPN" at every tag; Arabic's text changes at Android 15.

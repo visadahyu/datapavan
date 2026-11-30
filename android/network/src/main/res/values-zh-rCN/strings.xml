@@ -754,6 +754,8 @@
     <string name="android_label_private_dns_automatic">自动</string>
     <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
     <string name="android_label_always_on_vpn">始终开启的 VPN</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">屏蔽未使用 VPN 的所有连接</string>
     <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
     <string name="android_label_screen_lock">屏幕锁定</string>
     <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->

@@ -33,6 +33,8 @@ internal object AndroidLabels {
         "private_dns_off" to listOf(0 to R.string.android_label_private_dns_off),
         "private_dns_automatic" to listOf(0 to R.string.android_label_private_dns_automatic),
         "always_on_vpn" to listOf(0 to R.string.android_label_always_on_vpn),
+        // The setup checklist's always-on item (W9, part 2): the switch below always-on that blocks connections without a VPN.
+        "lockdown_vpn" to listOf(0 to R.string.android_label_lockdown_vpn),
         // The setup checklist (W9, part 2): Android's VPN page, its battery list and "Pause app activity if unused".
         "vpn" to listOf(0 to R.string.android_label_vpn),
         "battery_optimisation" to listOf(0 to R.string.android_label_battery_optimisation),

@@ -768,6 +768,8 @@
     <string name="android_label_private_dns_automatic">خودکار</string>
     <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
     <string name="android_label_always_on_vpn">VPN همیشه روشن</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">اتصالات مسدود‌شده بدون VPN</string>
     <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
     <string name="android_label_screen_lock">قفل صفحه</string>
     <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->

@@ -643,6 +643,78 @@ install_unknown_apps	37	de	install_other_apps	Installieren unbekannter Apps
 install_unknown_apps	37	es	install_other_apps	Instalar aplicaciones desconocidas
 install_unknown_apps	37	ru	install_other_apps	Установка неизвестных приложений
 install_unknown_apps	37	zh	install_other_apps	安装未知应用
+lockdown_vpn	29	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	29	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	29	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة افتراضية خاصة
+lockdown_vpn	29	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	29	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	29	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	29	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	29	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	30	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	30	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	30	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة افتراضية خاصة
+lockdown_vpn	30	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	30	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	30	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	30	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	30	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	31	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	31	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	31	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة افتراضية خاصة
+lockdown_vpn	31	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	31	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	31	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	31	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	31	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	32	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	32	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	32	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة افتراضية خاصة
+lockdown_vpn	32	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	32	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	32	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	32	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	32	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	33	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	33	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	33	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة افتراضية خاصة
+lockdown_vpn	33	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	33	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	33	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	33	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	33	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	34	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	34	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	34	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة افتراضية خاصة
+lockdown_vpn	34	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	34	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	34	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	34	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	34	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	35	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	35	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	35	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة VPN
+lockdown_vpn	35	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	35	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	35	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	35	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	35	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	36	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	36	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	36	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة VPN
+lockdown_vpn	36	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	36	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	36	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	36	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	36	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
+lockdown_vpn	37	en	vpn_require_connection	Block connections without VPN
+lockdown_vpn	37	fa	vpn_require_connection	اتصالات مسدود‌شده بدون VPN
+lockdown_vpn	37	ar	vpn_require_connection	حظر أي اتصالات بدون شبكة VPN
+lockdown_vpn	37	fr	vpn_require_connection	Bloquer les connexions sans VPN
+lockdown_vpn	37	de	vpn_require_connection	Verbindungen ohne VPN blockieren
+lockdown_vpn	37	es	vpn_require_connection	Bloquear conexiones sin VPN
+lockdown_vpn	37	ru	vpn_require_connection	Блокировать соединения без VPN
+lockdown_vpn	37	zh	vpn_require_connection	屏蔽未使用 VPN 的所有连接
 notification_access	29	en	manage_notification_access_title	Notification access
 notification_access	29	fa	manage_notification_access_title	دسترسی به اعلان
 notification_access	29	ar	manage_notification_access_title	الوصول إلى الإشعارات

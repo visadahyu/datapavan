@@ -828,6 +828,8 @@
     <string name="android_label_private_dns_automatic">تلقائي</string>
     <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
     <string name="android_label_always_on_vpn">شبكة VPN قيد التشغيل دائمًا</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">حظر أي اتصالات بدون شبكة VPN</string>
     <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
     <string name="android_label_screen_lock">قفل الشاشة</string>
     <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->

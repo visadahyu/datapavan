@@ -38,6 +38,7 @@ private_dns	aosp	29-	com.android.settings	string	select_private_dns_configuratio
 private_dns_off	aosp	29-	com.android.settings	string	private_dns_mode_off	-	aosp:settingslib@android-10.0.0_r47..android-17.0.0_r1
 private_dns_automatic	aosp	29-	com.android.settings	string	private_dns_mode_opportunistic	-	aosp:settingslib@android-10.0.0_r47..android-17.0.0_r1
 always_on_vpn	aosp	29-	com.android.settings	string	vpn_menu_lockdown	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
+lockdown_vpn	aosp	29-	com.android.settings	string	vpn_require_connection	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
 screen_lock	aosp	29-	com.android.settings	string	unlock_set_unlock_launch_picker_title	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
 # Samsung, read on a Galaxy A40 (SM-A405FN, One UI 3, Android 11, build A405FNXXU4CWC3) on 2026-11-22: its Settings keep
 # AOSP's names, and the screen showed the text read through them, in English, for these ten.
