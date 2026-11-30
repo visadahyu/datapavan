@@ -77,6 +77,23 @@ cleanup() {
 }
 check_evidence_on cleanup
 
+# SystemUI's own lines for the "Datapavan" tile since the last click (click clears the log), for a failure: whether it
+# started the tile's screen (AOSP's CustomTile says "The activity is starting", or why not; ActivityTaskManager's START
+# and its background-start verdict), and, from Android 13, its QS logs' creation, clicks and drawn states of the tile.
+# In CI run 46373252641 the service took the click after the second reboot and asked SystemUI to open the stop's
+# confirmation, and SystemUI still showed the tile "Unavailable" with its panel open, which only these lines can explain
+# (docs/ci-flakes.md, 2026-11-30).
+systemui_tile_lines() {
+    local qs
+    echo "SystemUI's lines for the tile:"
+    adb logcat -d </dev/null 2>/dev/null | tr -d '\r' |
+        grep -E "Tile\.CustomTile|TileServices|TileLifecycleManager|START u0 .*$PKG|Background activity launch blocked|Abort background activity" |
+        grep -v wellbeing | cut -c19- | tail -8 || true
+    qs=$(timeout 30 adb shell dumpsys activity service com.android.systemui/.SystemUIService buffers </dev/null 2>/dev/null | tr -d '\r' || true)
+    grep -E "QS(TileList)?Log: .*NetworkTile.*(created|destroyed|removed|clicked|handling|updated)" <<<"$qs" |
+        sed "s|$PKG/org.visadahyu.datapavan.network.tiles.||g" | tail -10 || true
+}
+
 fail() {
     check_failed "$*"
     echo "ONBOARDING CHECK FAILED: $*" >&2
@@ -85,6 +102,7 @@ fail() {
     echo "onboarding's file: $(setup_file)" >&2
     echo "the tiles' last lines:" >&2
     tile_log | tail -8 >&2 || true
+    systemui_tile_lines >&2 || true
     if adb shell uiautomator dump "$DUMP" >/dev/null 2>&1; then
         echo "On screen:" >&2
         adb shell cat "$DUMP" | grep -o 'text="[^"]\+"' | head -20 >&2 || true
@@ -154,11 +172,54 @@ observer_down() {
     within 20 observer_gone || fail "the lab's VPN did not go"
 }
 tile_said() { grep -q "$1" <<<"$(tile_log)"; }
-# A click on "Datapavan" that its service saw: after a boot SystemUI binds the tile only as the panel shows it, and a
-# click sent before that is dropped (seen on the Android 17 emulator), so it is sent again only while none was seen.
+# SystemUI's own drawing of "Datapavan" in the open panel, read from its node ("Datapavan, On, ..."): 0 where it shows a
+# state its service drew, 1 while it shows the tile "Unavailable", 2 where no such node is on the screen (another page
+# of the panel, or an Android that names it otherwise), where nothing can be read.
+tile_in_panel() {
+    local xml
+    fresh_dump || return 2
+    xml=$(adb shell cat "$DUMP" </dev/null 2>/dev/null)
+    grep -q '="Datapavan, Unavailable' <<<"$xml" && return 1
+    grep -q '="Datapavan, ' <<<"$xml" && return 0
+    return 2
+}
+# Opens the panel until SystemUI shows the "Datapavan" tile as its service drew it. After a boot, Android 15's SystemUI
+# can create its tiles twice (its QS log says "Tile C(...NetworkTile) created" twice, with no destruction between), and
+# the service, bound for the first tile while the panel showed it, keeps that tile's token for the second: Android hands
+# a bound service's binder to the next bind without calling onBind again. The panel then shows the tile "Unavailable"
+# whatever the service draws (AOSP's TileServiceManager keeps its bind pending until the service draws with its token),
+# and the service's startActivityAndCollapse lands on the first tile, which had no click ("Launching activity before
+# click"), so nothing opens: CI run 46373252641, and reproduced on dp-api35-ci with the panel held open across the
+# second creation (docs/ci-flakes.md, 2026-11-30). Opening the panel again at once can leave it so for minutes; closed
+# past SystemUI's unbind delay (TileServiceManager.UNBIND_DELAY, 30 s), the service goes, and the next opening binds a
+# new one with the shown tile's token. A user taps the tile once it shows its state, and so does the check: while
+# SystemUI shows the tile "Unavailable" for 10 s, the panel closes for 35 s and opens again, at most three times, and the
+# check fails as that otherwise.
+panel_shows_tile() {
+    local round state
+    for round in 1 2 3; do
+        panel
+        for _ in $(seq 1 10); do
+            state=0
+            tile_in_panel || state=$?
+            [ "$state" = 1 ] || return 0
+            sleep 1
+        done
+        echo "  note: SystemUI shows the Datapavan tile Unavailable after the reboot (opening $round of the panel); it closes for 35 s" >&2
+        adb shell cmd statusbar collapse </dev/null >/dev/null
+        sleep 35
+    done
+    return 1
+}
+# A click on "Datapavan" that its service saw, once SystemUI shows the tile (panel_shows_tile; 2 where it never did): after
+# a boot SystemUI binds the tile only as the panel shows it, and a click sent before that is dropped (seen on the Android
+# 17 emulator), so it is sent again only while none was seen.
 click_network_seen() {
     for _ in 1 2 3; do
-        click "$TILE"
+        panel_shows_tile || return 2
+        adb logcat -c
+        adb shell cmd statusbar click-tile "$TILE" </dev/null >/dev/null
+        sleep 4
         tile_said '^tile network click' && return 0
     done
     return 1
@@ -641,7 +702,11 @@ sleep 3
 reboot_and_unlock
 within 60 running || fail "Android did not start the always-on tunnel at the unlock"
 grep -q '^ *always-on true lockdown true' <<<"$(dump)" || fail "the tunnel did not read always-on and lockdown: $(dump | grep always-on)"
-click_network_seen || fail "the tile's service saw no click after the reboot: $(tile_log | tail -2)"
+seen=0
+click_network_seen || seen=$?
+[ "$seen" != 2 ] ||
+    fail "SystemUI showed the Datapavan tile Unavailable at each of three openings of the panel after the reboot, 35 s apart: its tile never took what the service drew"
+[ "$seen" = 0 ] || fail "the tile's service saw no click after the reboot: $(tile_log | tail -2)"
 grep -q '^tile network click LOCKDOWN' <<<"$(tile_log)" || fail "the tile's Off under lockdown was a plain stop: $(tile_log | tail -2)"
 within 20 has_id lockdown-stop-confirm || fail "the tile's Off under lockdown did not open the stop's confirmation"
 running || fail "the tile's Off under lockdown stopped the tunnel"
