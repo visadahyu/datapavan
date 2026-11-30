@@ -460,7 +460,7 @@ adb shell pm clear "$BASIC" >/dev/null
 seed_audit "$BASIC"
 adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" --es screen_for_tests settings >/dev/null
 # The section's title says the same words as the switch: the switch is tapped by its tag, once it is on the screen.
-within 60 scroll_to "With this on, Datapavan keeps no record of what you or other apps did." || fail "Basic's settings show no switch"
+within 60 scroll_to "With this on, Datapavan keeps no record of what other apps did and no history of what you did." || fail "Basic's settings show no switch"
 within 10 tap_id profile-switch || fail "Basic's switch is not on the screen"
 within 10 tap_text "Turn on and delete" || fail "Basic's switch asked for no confirmation"
 sleep 3

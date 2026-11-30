@@ -17,7 +17,7 @@
     <string name="profile_switch">Keep nothing on this phone</string>
     <string name="profile_title">Keep nothing on this phone</string>
     <!-- Under the switch. -->
-    <string name="profile_what">With this on, Datapavan keeps no record of what you or other apps did. It works out what it shows again each time.</string>
+    <string name="profile_what">With this on, Datapavan keeps no record of what other apps did and no history of what you did. Your settings stay. It works out what it shows again each time.</string>
     <!-- Under a setting the switch sets, which shows greyed with its value. -->
     <string name="profile_sets_this">Keep nothing on this phone sets this.</string>
     <string name="profile_costs_title">What it costs</string>
