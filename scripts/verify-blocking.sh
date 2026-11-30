@@ -316,6 +316,9 @@ if [ "${codes:-0}" -gt 0 ]; then
     within 180 grades_ready || fail "the audit ran under the profile, and the grades still wait: $(dump | grep -E '^ *blocking-grades')"
     ok "under the profile the code-dependent grades wait while the network part holds no check of the apps, and no longer once the audit has run"
 else
+    # On CI (BLOCKING_REQUIRED=1) a table with no such row would pass the step unchecked: it fails instead (W9 parts 3
+    # and 3b's review, the claims review's minor 4).
+    [ "${BLOCKING_REQUIRED:-}" != 1 ] || fail "the table holds no code-dependent row, so the grades' wait cannot be checked, with BLOCKING_REQUIRED=1"
     echo "NOT RUN: the grades' wait, since the table holds no code-dependent row"
 fi
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"

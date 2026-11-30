@@ -432,6 +432,8 @@ jobs:
       BLOCKING_REQUIRED: ${{ matrix.shard == 'blocking' && '1' || '' }}
       # The audit shard's labels check (ADR 0054): a check that skips its screens fails on CI.
       LABELS_REQUIRED: ${{ matrix.shard == 'audit' && '1' || '' }}
+      # The profile shard's private-space check (W9, part 3): Android 15 and later refusing the space fails on CI.
+      PRIVATE_SPACE_REQUIRED: ${{ matrix.shard == 'profile' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

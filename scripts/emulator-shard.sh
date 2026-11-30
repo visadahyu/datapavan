@@ -69,13 +69,14 @@ checks_of() {
         proxies) echo verify-proxies.sh ;;
         # Tracker blocking and its undo (W8, part 3a, ADR 0053): the project's blocking fixture against the blocking lab
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
-        # start, unless BLOCKING_REQUIRED=1, as on CI.
+        # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too.
         blocking) echo verify-blocking.sh ;;
         # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
         # a PIN, so it has an emulator of its own. Then N5 (ADR 0047, decision 7): Android's always-on start after a
         # wipe holds every app until onboarding's start step, which restarts the emulator twice. Then decision 8's limit
-        # for Basic in Android's private space (from Android 15; NOT RUN before), whose user it makes and removes. Then
+        # for Basic in Android's private space (from Android 15; NOT RUN before, and where Android refuses the space,
+        # unless PRIVATE_SPACE_REQUIRED=1, as on CI), whose user it makes and removes. Then
         # the network part's small settings sealed under key A (W9, part 3b): migrated from the plain files, unreadable
         # on disk, kept across a restart, and gone with key A, every app held until the user has read so.
         profile) echo verify-profile.sh verify-held-start.sh verify-private-space.sh verify-sealed-settings.sh ;;

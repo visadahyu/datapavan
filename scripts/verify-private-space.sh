@@ -6,7 +6,9 @@
 # android.os.usertype.profile.PRIVATE, as Settings does. The project's own panic fixtures stand in for apps: .a in the
 # main profile alone, .b in the space alone. Each Basic opens an app's page by its debug extra (screen_for_tests
 # app:PACKAGE): the page of an app it can see, its summary for one it cannot. The space, the fixtures and Basic's data are
-# removed after. Before Android 15, or where Android refuses the space, it says NOT RUN and why.
+# removed after. Before Android 15, or where Android refuses the space, it says NOT RUN and why; with
+# PRIVATE_SPACE_REQUIRED=1, as on CI's profile shard, a refusal from Android 15 on fails instead (W9 parts 3 and 3b's
+# review, the claims review's minor 4), so that the check never passes there unrun.
 #
 #   scripts/verify-private-space.sh [Basic's debug APK]
 set -euo pipefail
@@ -48,6 +50,7 @@ fi
 made=$(adb shell pm create-user --profileOf 0 --user-type android.os.usertype.profile.PRIVATE "Private space" </dev/null 2>&1 | tr -d '\r')
 SPACE=$(sed -n 's/^Success: created user id \([0-9]*\)$/\1/p' <<<"$made")
 if [ -z "$SPACE" ]; then
+    [ "${PRIVATE_SPACE_REQUIRED:-}" != 1 ] || fail "Android $SDK made no private space here, with PRIVATE_SPACE_REQUIRED=1: $made"
     echo "NOT RUN: Android $SDK made no private space here: $made"
     exit 0
 fi
