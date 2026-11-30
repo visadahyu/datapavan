@@ -51,6 +51,8 @@ requests from GitLab to Codeberg.
     one in `rust-toolchain.toml`. cargo-ndk is pinned as in CI.
   - **`scandelete`:** F-Droid's scanner refuses binary files in the source: the fuzzing seeds and a
     test DEX file. Neither is needed to build the app, so they are deleted from the build tree.
+  - **`submodules`:** Advanced's organisation table comes from its own data repository, pinned as the
+    submodule `data/asn-table` (ADR 0036); the build holds it to the SHA-256 in `data/dbip-asn/SOURCE`.
   - **`Binaries` and `AllowedAPKSigningKeys`:** F-Droid publishes the project's own signed APK when
     its build matches the one on GitHub Releases, so both channels carry the same key (ADR 0024).
     `Binaries` names `datapavan-basic-%v.apk`; the 0.1.2 build's `binary` line names the file published

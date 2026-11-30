@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks that a commit builds into the same release APKs twice (docs/RELEASE.md, ADR 0024 point 6): those
 # of Datapavan Basic and Datapavan Advanced (ADR 0045). It clones the commit into two fresh directories
-# with different paths and builds the unsigned release APKs in each with no build cache, each edition in
+# with different paths, with the submodule it pins (data/asn-table, ADR 0036), and builds the unsigned release APKs in each with no build cache, each edition in
 # a Gradle run of its own, as F-Droid builds each on its own: Basic first in the first directory, and
 # Advanced first in the second, so that nothing one edition leaves behind can change the other. It fails
 # unless each edition's two files are identical. On a difference it lists the entries that differ;
@@ -38,6 +38,13 @@ build() {
     local dir="$WORK/$name/datapavan"
     git clone -q --no-local "$ROOT" "$dir"
     git -C "$dir" checkout -q "$COMMIT"
+    # The organisation table, the data repository the commit pins as the submodule data/asn-table (ADR 0036), as CI's
+    # checkout and F-Droid take it: from this checkout's copy of the data repository when it has one, so that nothing is
+    # fetched, else from the URL in .gitmodules. A commit from before the submodule has none.
+    if git -C "$dir" ls-files -s -- data/asn-table | grep -q '^160000 '; then
+        [ ! -e "$ROOT/data/asn-table/.git" ] || git -C "$dir" config submodule.data/asn-table.url "$ROOT/data/asn-table"
+        git -C "$dir" -c protocol.file.allow=always submodule --quiet update --init data/asn-table
+    fi
     # Where the SDK is, if this checkout says so rather than ANDROID_HOME.
     [ ! -f "$ROOT/android/local.properties" ] || cp "$ROOT/android/local.properties" "$dir/android/"
     local gradle=(./gradlew -q --no-daemon --no-build-cache --no-configuration-cache)

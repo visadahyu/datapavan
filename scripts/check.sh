@@ -31,6 +31,36 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WHAT="${1:-all}"
 
+# The organisation table (ADR 0036, "Where the table lives"): the data repository visadahyu/datapavan-asn, pinned as the
+# submodule data/asn-table, is checked out at the commit this tree pins, and its asn.bin is the table that table-sha256
+# names in both its own SOURCE and data/dbip-asn/SOURCE (the one the build checks it against).
+asn_table() {
+    local dir="$ROOT/data/asn-table" pinned head actual source said failed=0
+    pinned=$(git -C "$ROOT" ls-files -s -- data/asn-table | awk '$1 == "160000" { print $2 }')
+    if [ -z "$pinned" ]; then
+        echo "data/asn-table is not a submodule of this tree" >&2
+        return 1
+    fi
+    if [ ! -e "$dir/.git" ] || [ ! -f "$dir/asn.bin" ]; then
+        echo "data/asn-table is not checked out: git submodule update --init data/asn-table" >&2
+        return 1
+    fi
+    head=$(git -C "$dir" rev-parse HEAD)
+    if [ "$head" != "$pinned" ]; then
+        echo "data/asn-table is at $head, but this tree pins $pinned: git submodule update data/asn-table, or pin the new one" >&2
+        failed=1
+    fi
+    actual=$(sha256sum "$dir/asn.bin" | cut -d' ' -f1)
+    for source in "$dir/SOURCE" "$ROOT/data/dbip-asn/SOURCE"; do
+        said=$(sed -n 's/^table-sha256: \([0-9a-f]\{64\}\)$/\1/p' "$source" 2>/dev/null)
+        if [ "$said" != "$actual" ]; then
+            echo "data/asn-table/asn.bin is $actual, but ${source#"$ROOT/"} gives table-sha256 ${said:-(none)}" >&2
+            failed=1
+        fi
+    done
+    [ "$failed" -eq 0 ] && echo "ok: data/asn-table is at the pinned $pinned, its asn.bin the table both SOURCE files name"
+}
+
 data_gates() {
     echo "== Data: licence and source of every bundled dataset (ADR 0015)"
     local failed=0 dir file
@@ -43,13 +73,15 @@ data_gates() {
         done
         # Every other file names its licence in its first lines or in a REUSE sidecar file.
         for file in "$dir"*; do
-            case "$file" in */LICENSE | */SOURCE | *.license) continue ;; esac
+            # The organisation table's data repository's README (data/asn-table) is its own front page, bundled nowhere.
+            case "$file" in */LICENSE | */SOURCE | *.license | "$ROOT/data/asn-table/README.md") continue ;; esac
             if ! head -n 5 "$file" | grep -q 'SPDX-License-Identifier:' && [ ! -f "$file.license" ]; then
                 echo "${file#"$ROOT/"} names no licence" >&2
                 failed=1
             fi
         done
     done
+    asn_table || failed=1
     # The data pack's header (docs/DATA-PACKS.md); the Gradle build checks its values.
     if ! grep -q 'SPDX-License-Identifier:' "$ROOT/data/PACK" 2>/dev/null ||
         ! grep -qE '^sequence [1-9][0-9]*$' "$ROOT/data/PACK" || ! grep -qE '^date [0-9]{4}-[0-9]{2}-[0-9]{2}$' "$ROOT/data/PACK"; then

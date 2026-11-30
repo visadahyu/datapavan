@@ -19,7 +19,9 @@
 # from a tree that passed them only in paths that need no emulator. Paths are compared without rename
 # detection, so a file moved out of the app counts as removed from it. Anything this rule does not name
 # needs everything, and so does a change to the rule or to CI itself. A tree that holds a symbolic link or
-# a submodule needs everything too: a path the rule lets off could then be read under another name.
+# a submodule needs everything too: a path the rule lets off could then be read under another name. The one
+# exception is the organisation table's data repository, pinned as the submodule data/asn-table (ADR 0036): its
+# path is the only name it has, and a move of its pin needs everything.
 #
 #   scripts/ci-scope.sh tier <path>...   each path's tier
 #   scripts/ci-scope.sh test             the rule against its table of paths, and the choice of the
@@ -54,13 +56,14 @@ tier() {
 
 # data/: both editions bundle every file of every dataset but the scripts that make them and hidden files
 # (BundledDataTask in android/app/build.gradle.kts), and the data pack's header from data/PACK. The audit's
-# pack leaves out data/dbip-asn, data/resolvers and data/messengers, of which the network part's build reads only
-# asn.bin, resolvers.tsv and the messengers' three tables (android/network/build.gradle.kts); files at data/'s top other
-# than PACK are not bundled.
+# pack leaves out data/dbip-asn, data/asn-table, data/resolvers and data/messengers, of which the network part's build
+# reads only the pinned table (the submodule data/asn-table, a single path in a diff), resolvers.tsv and the messengers'
+# three tables (android/network/build.gradle.kts), and data/dbip-asn/SOURCE, whose table-sha256 the build holds the table
+# to without bundling it; files at data/'s top other than PACK are not bundled.
 data_tier() {
     local rest=${1#data/} name=${1##*/}
     case $rest in
-        PACK | dbip-asn/asn.bin | resolvers/resolvers.tsv) echo emulator; return ;;
+        PACK | asn-table | asn-table/* | resolvers/resolvers.tsv) echo emulator; return ;;
         messengers/clients.tsv | messengers/names.tsv | messengers/telegram-cidr.txt) echo emulator; return ;;
         dbip-asn/* | resolvers/* | messengers/*) echo build; return ;;
         */*) ;;
@@ -208,7 +211,7 @@ decide_for() {
     build=true
     emulator=true
     wireguard=true
-    links=$(git -C "$repo" ls-tree -r "$head" | awk '$1 == "120000" || $1 == "160000" { print $4 }')
+    links=$(git -C "$repo" ls-tree -r "$head" | awk '$1 == "120000" || ($1 == "160000" && $4 != "data/asn-table") { print $4 }')
     if [ -n "$links" ]; then
         echo "a symbolic link or a submodule, so everything runs: $(echo $links)" >&2
         emulator_base=""
@@ -258,13 +261,15 @@ build    data/app-signers/from-play.sh
 build    data/owners/.gitkeep
 build    data/dbip-asn/LICENSE
 build    data/dbip-asn/update.py
+build    data/dbip-asn/SOURCE
 build    data/resolvers/sources.tsv
 build    data/resolvers/LICENSE
 emulator data/PACK
 emulator data/exodus/trackers.tsv
 emulator data/exodus/LICENSE
 emulator data/attestation/google-roots.pem.license
-emulator data/dbip-asn/asn.bin
+emulator data/asn-table
+emulator .gitmodules
 emulator data/resolvers/resolvers.tsv
 emulator data/owners/README.md
 emulator data/owners/.hidden/table.tsv
@@ -371,6 +376,7 @@ TABLE
         git -C "$work" rev-parse HEAD
     }
     local full app docs lab moved again failing fixed legacy legacy_docs build_only none_proved half unproved symlink submodule
+    local table table_docs
     full=$(commit "a full pass" android/app/Main.kt=1 docs/a.md=1 lab/x=1 data/exodus/trackers.tsv=1)
     docs=$(commit "documents" docs/a.md=2 README.md=2 site/hugo.toml=2)
     lab=$(commit "the lab and unbundled data" lab/x=2 data/exodus/update.py=2)
@@ -395,6 +401,14 @@ TABLE
     submodule=$(git -C "$work" rev-parse HEAD)
     git -C "$work" rm -q --cached docs/module
     git -C "$work" checkout -q "$full"
+    # The organisation table's pinned submodule (an empty folder, as in a checkout without it), and documents after a
+    # pass with it: the one submodule the rule names lets the documents off.
+    mkdir -p "$work/data/asn-table"
+    git -C "$work" update-index --add --cacheinfo "160000,$full,data/asn-table"
+    table=$(commit "the organisation table's submodule" data/exodus/trackers.tsv=2)
+    table_docs=$(commit "documents after it" docs/a.md=6)
+    git -C "$work" checkout -q "$full"
+    rm -rf "$work/data/asn-table"
     half=$(commit "an app change passed in two halves" android/app/Main.kt=6)
     git -C "$work" checkout -q "$full"
     local wg_only not_wg wg_failed wg_failed_docs
@@ -424,6 +438,8 @@ TABLE
         echo "$half --"
         echo "$half build success"
         for shard in $listed; do echo "$half emulator $shard $([ "$shard" = network ] && echo failure || echo success)"; done
+        echo "$table build success"
+        for shard in $listed; do echo "$table emulator $shard success"; done
         echo "$wg_failed build success"
         for shard in $listed; do echo "$wg_failed emulator $shard $([ "$shard" = wireguard ] && echo failure || echo success)"; done
     } >"$work/jobs"
@@ -451,6 +467,7 @@ none_proved    build=false emulator=false wireguard=false shards=[]
 half           build=true emulator=true wireguard=false shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding"]
 symlink        build=true emulator=true wireguard=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"]
 submodule      build=true emulator=true wireguard=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"]
+table_docs     build=false emulator=false wireguard=false shards=[]
 unproved       build=true emulator=true wireguard=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"]
 legacy         build=true emulator=false wireguard=true shards=["wireguard"]
 legacy_docs    build=true emulator=false wireguard=true shards=["wireguard"]

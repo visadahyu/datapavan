@@ -30,6 +30,15 @@ if [ -z "$version" ] || [ -z "$advanced_version" ] || [ -z "$play_version" ]; th
     exit 1
 fi
 
+# The organisation table (ADR 0036): a release's Advanced carries the table the commit pins as the submodule
+# data/asn-table, so the checkout must have it at that commit (git clone --recurse-submodules, or git submodule update
+# --init; CI's checkout takes it with submodules: true). The build holds the table to data/dbip-asn/SOURCE's SHA-256.
+pinned=$(git -C "$ROOT" ls-files -s -- data/asn-table | awk '$1 == "160000" { print $2 }')
+if [ -z "$pinned" ] || [ ! -e "$ROOT/data/asn-table/.git" ] || [ "$(git -C "$ROOT/data/asn-table" rev-parse HEAD)" != "$pinned" ]; then
+    echo "data/asn-table is not checked out at the commit this tree pins (${pinned:-none}): a release never ships Advanced without its table" >&2
+    exit 1
+fi
+
 gradle=(./gradlew -q --no-daemon --no-build-cache --no-configuration-cache)
 app="$ROOT/android/app"
 cd "$ROOT/android"
