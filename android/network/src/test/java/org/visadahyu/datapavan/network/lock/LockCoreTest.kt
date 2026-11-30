@@ -258,6 +258,23 @@ class LockCoreTest {
         assertFalse(lock.open)
     }
 
+    /**
+     * The gate reads the switch as Advanced reads it (W9, part 1, review K1): never answered, the profile holds, so a
+     * new install with no code asks for one before any screen of the network part; off, no code opens.
+     */
+    @Test
+    fun the_gate_reads_unasked_as_on() {
+        val unasked = org.visadahyu.datapavan.safety.ProfileValue.UNASKED
+        val on = org.visadahyu.datapavan.safety.ProfileValue.ON
+        val off = org.visadahyu.datapavan.safety.ProfileValue.OFF
+        assertEquals(AppLock.Gate.SET_CODE, AppLock.gateFor(unasked, hasCode = false, keyLost = false, open = false))
+        assertEquals(AppLock.Gate.SET_CODE, AppLock.gateFor(on, hasCode = false, keyLost = false, open = false))
+        assertEquals(AppLock.Gate.OPEN, AppLock.gateFor(off, hasCode = false, keyLost = false, open = false))
+        assertEquals(AppLock.Gate.LOCKED, AppLock.gateFor(unasked, hasCode = true, keyLost = false, open = false))
+        assertEquals(AppLock.Gate.OPEN, AppLock.gateFor(unasked, hasCode = true, keyLost = false, open = true))
+        assertEquals(AppLock.Gate.KEY_LOST, AppLock.gateFor(off, hasCode = true, keyLost = true, open = true))
+    }
+
     /** The count, calibrated on the phone, is never below the least. */
     @Test
     fun the_count_is_calibrated_and_bounded() {

@@ -46,7 +46,10 @@ object AppLock {
         /** The lock screen. */
         LOCKED,
 
-        /** ADR 0047's profile is on and no code is set (after a forgotten code's wipe): a code first. */
+        /**
+         * ADR 0047's profile holds and no code is set: a code first. It holds when the switch is on, and in Advanced also
+         * while it was never answered (review K1): a new install, or after a forgotten code's wipe under the profile.
+         */
         SET_CODE,
 
         /** A code is set and its key is gone: only the forgotten-code route is offered, never a quiet new key. */
@@ -90,13 +93,19 @@ object AppLock {
     fun refresh(context: Context) {
         val lock = core ?: return
         if (!lock.hasCode) lostSeen = false
-        gateFlow.value = when {
-            lock.keyLost || lostSeen -> Gate.KEY_LOST
-            !lock.hasCode && Profile.value(context) == ProfileValue.ON -> Gate.SET_CODE
-            !lock.hasCode -> Gate.OPEN
-            lock.open -> Gate.OPEN
-            else -> Gate.LOCKED
-        }
+        gateFlow.value = gateFor(Profile.value(context), lock.hasCode, lock.keyLost || lostSeen, lock.open)
+    }
+
+    /**
+     * The gate for the switch's stored [value], read as this edition reads it ([Profile.effective]: unasked is on in
+     * Advanced, the only edition with this lock), so that a new install's screens are behind a code (review K1).
+     */
+    internal fun gateFor(value: ProfileValue, hasCode: Boolean, keyLost: Boolean, open: Boolean): Gate = when {
+        keyLost -> Gate.KEY_LOST
+        !hasCode && Profile.effective(value, advanced = true) -> Gate.SET_CODE
+        !hasCode -> Gate.OPEN
+        open -> Gate.OPEN
+        else -> Gate.LOCKED
     }
 
     /** Whether the screens may show their content now. */

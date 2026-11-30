@@ -163,7 +163,11 @@ private fun GateScreens(gate: AppLock.Gate) {
         ) {
             when (gate) {
                 AppLock.Gate.LOCKED -> LockScreen()
-                AppLock.Gate.SET_CODE -> SetCode(onSet = {})
+                AppLock.Gate.SET_CODE -> {
+                    SetCode(onSet = {})
+                    // Why a code first: the profile holds, unasked included in Advanced (review K1).
+                    Text(stringResource(R.string.lock_profile_needs), style = MaterialTheme.typography.bodyMedium)
+                }
                 AppLock.Gate.KEY_LOST -> KeyLost()
                 AppLock.Gate.OPEN -> Unit
             }
