@@ -73,7 +73,13 @@ internal object Frozen {
             if (e !is java.io.IOException && e !is java.security.GeneralSecurityException) throw e
             null
         }
-        hold { store -> context.getSharedPreferences(store.name, Context.MODE_PRIVATE) }
+        val disk = mapOf(
+            Stores.LEFT_OUT to context.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE),
+            Stores.NETWORK_PROXY to context.getSharedPreferences(Stores.NETWORK_PROXY.name, Context.MODE_PRIVATE),
+            Stores.BLOCKING to context.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE),
+            Stores.CHAIN to context.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE),
+        )
+        hold(disk::getValue)
     }
 
     /**
