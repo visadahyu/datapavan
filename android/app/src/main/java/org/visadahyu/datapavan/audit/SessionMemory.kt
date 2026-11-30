@@ -35,12 +35,45 @@ object SessionMemory {
     /** Moves each time the memory is cleared, for the screens that hold a copy. */
     val generation: StateFlow<Int> = cleared.asStateFlow()
 
-    /** Forgets everything here (best effort: the JVM may keep copies until they are reused). */
+    /**
+     * Forgets everything here (best effort: the JVM may keep copies until they are reused), moving [ScanEpoch] so that
+     * a scan still running cannot write its results back.
+     */
     fun clear() {
-        journal = Journal()
-        reviews.clear()
-        scan = null
+        ScanEpoch.forget {
+            journal = Journal()
+            reviews.clear()
+            scan = null
+        }
         cleared.value++
+    }
+}
+
+/**
+ * The tracker scan's epoch (W9, part 1, review C1): a number for this process that everything forgetting the scan's
+ * results moves under one lock (the scan's file deleted, [SessionMemory.clear], and so the switch and every wipe). A
+ * scan reads it at its start and writes its results, to the disk or to [SessionMemory.scan], only under the same lock
+ * while it is unchanged, so that a scan still running when the results are forgotten cannot write them back: not the
+ * whole cache of before a wipe, uninstalled apps included, nor a file once the switch is on.
+ */
+internal object ScanEpoch {
+    private val lock = Any()
+    private var value = 0L
+
+    /** The epoch now, for a scan starting. */
+    fun now(): Long = synchronized(lock) { value }
+
+    /** Moves the epoch and runs [forget] under the same lock: no write of an earlier scan lands after it. */
+    fun <T> forget(forget: () -> T): T = synchronized(lock) {
+        value++
+        forget()
+    }
+
+    /** Runs [write] under the lock only while the epoch is still [seen] and [still] holds; whether it ran. */
+    fun write(seen: Long, still: () -> Boolean, write: () -> Unit): Boolean = synchronized(lock) {
+        if (value != seen || !still()) return false
+        write()
+        true
     }
 }
 

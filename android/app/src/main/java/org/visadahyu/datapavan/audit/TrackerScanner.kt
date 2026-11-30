@@ -8,6 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -113,17 +115,19 @@ class TrackerScanner(private val context: Context) {
         } ?: return@coroutineScope emptyMap()
         // Native-library names are part of the data a cached result was made with.
         val dataVersion = sha256(signatures + sdkList.nativeLibraries.toSortedMap())
-        // With ADR 0047's profile on, the results are kept in memory alone ([SessionMemory]).
-        val memoryOnly = Profile.on(context)
-        val cached = if (memoryOnly) ScanCache.parse(SessionMemory.scan, dataVersion) else ScanCache.read(cacheFile, dataVersion)
+        // With ADR 0047's profile on, the results are kept in memory alone ([SessionMemory]). The epoch is read
+        // first: whatever forgets the results after this moves it, and the saves below then write nothing.
+        val saver = ScanSaver(cacheFile, dataVersion, epoch = ScanEpoch.now(), memoryOnly = Profile.on(context)) { Profile.on(context) }
+        val cached = if (saver.memoryOnly) ScanCache.parse(SessionMemory.scan, dataVersion) else ScanCache.read(cacheFile, dataVersion)
         val done = AtomicInteger()
         // Saved every few apps as well, so that a first scan cut short (the user leaves, Android
         // stops the app) does not start again from the beginning.
         val completed = ConcurrentHashMap<String, Pair<Long, AppTrackers>>()
         val save = Mutex()
         suspend fun saveCache(entries: Map<String, Pair<Long, AppTrackers>>) = save.withLock {
-            val rows = entries.map { (name, entry) -> Triple(name, entry.first, entry.second) }
-            if (memoryOnly) SessionMemory.scan = ScanCache.text(dataVersion, rows) else ScanCache.write(cacheFile, dataVersion, rows)
+            // A scan cancelled (the activity ended by a wipe) writes nothing more, even past the mutex's fast path.
+            currentCoroutineContext().ensureActive()
+            saver.save(entries)
         }
         val permits = Semaphore(parallelScans())
         apps.map { app ->
@@ -202,9 +206,33 @@ class TrackerScanner(private val context: Context) {
         private val UNREADABLE_BY_PARSERS = AppTrackers(emptyList(), emptyList(), unreadable = true)
 
         /** Deletes the results' file and the one a write left beside it, as turning the profile on and a wipe do. */
-        fun deleteCache(context: Context) {
-            File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name).delete()
-            File(context.noBackupFilesDir, Stores.TRACKER_SCAN.name + ".new").delete()
+        fun deleteCache(context: Context) = deleteCache(context.noBackupFilesDir)
+
+        /** The same in [dir], moving [ScanEpoch] under its lock so that a scan still running writes neither back. */
+        internal fun deleteCache(dir: File) = ScanEpoch.forget {
+            File(dir, Stores.TRACKER_SCAN.name).delete()
+            File(dir, Stores.TRACKER_SCAN.name + ".new").delete()
+        }
+    }
+}
+
+/**
+ * One scan's writes of its results (W9, part 1, review C1): to [file], or with [memoryOnly] to [SessionMemory.scan],
+ * and only while [ScanEpoch] is still the [epoch] the scan started at and the switch, read again by [profileOn], is
+ * still what it was then. A scan still running after a wipe, the switch or a screen-off clear writes nothing.
+ */
+internal class ScanSaver(
+    private val file: File,
+    private val dataVersion: String,
+    private val epoch: Long,
+    val memoryOnly: Boolean,
+    private val profileOn: () -> Boolean,
+) {
+    /** Writes [entries]; whether they were written. */
+    fun save(entries: Map<String, Pair<Long, AppTrackers>>): Boolean {
+        val rows = entries.map { (name, entry) -> Triple(name, entry.first, entry.second) }
+        return ScanEpoch.write(epoch, still = { profileOn() == memoryOnly }) {
+            if (memoryOnly) SessionMemory.scan = ScanCache.text(dataVersion, rows) else ScanCache.write(file, dataVersion, rows)
         }
     }
 }
