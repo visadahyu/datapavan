@@ -1423,6 +1423,7 @@ class NetworkVpnService : VpnService() {
         // Android's always-on VPN and lockdown, which it answers to the VPN's own app while its tunnel is established
         // (W9, part 2): for the checklist, the tile's Off under lockdown and "Off until you turn it on".
         TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
+        live = this
         summary.start()
         tracker = org.visadahyu.datapavan.network.activity.StateTracker(this) { Engine.nativeStates(it) }.also { it.start() }
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
@@ -1703,6 +1704,7 @@ class NetworkVpnService : VpnService() {
         active = false
         state.value = false
         dnsState.value = null
+        if (live === this) live = null
         summary.stop()
     }
 
@@ -1898,8 +1900,9 @@ class NetworkVpnService : VpnService() {
             is PrivateDns.Strict -> if (debuggable) "strict ${mode.host}" else "strict"
         }
         writer.println("private-dns $dns")
-        // Always-on and lockdown as the running tunnel read them (W9, part 2), and the tiles as Android told them.
-        val (alwaysOn, lockdown) = TunnelState.known(this)
+        // Always-on and lockdown as the running tunnel reads them now (W9, part 2; review T1), and the tiles as Android
+        // told them.
+        val (alwaysOn, lockdown) = TunnelState.read(this)
         writer.println(
             "always-on ${alwaysOn ?: "-"} lockdown ${lockdown ?: "-"} off-since-restart ${TunnelState.offSinceRestart(this, state.value)} " +
                 "slot-taken ${TunnelState.slotTaken(this)}",
@@ -3119,6 +3122,26 @@ class NetworkVpnService : VpnService() {
 
         /** Whether the tunnel is up, for the network part's own screens. */
         val running: StateFlow<Boolean> = state.asStateFlow()
+
+        /** The service whose tunnel is set up, for Android's always-on and lockdown read again ([vpnSettings]). */
+        @Volatile
+        private var live: NetworkVpnService? = null
+
+        /**
+         * Always-on and lockdown as Android answers them now to the running tunnel, which it answers only while the
+         * tunnel is set up; null while none is (W9 part 2's review T1). Android does not start an app's VPN again when
+         * the user turns either on or off while it runs (AOSP's `Vpn.setAlwaysOnPackageInternal`), so the start's
+         * reading goes stale; each decision that needs them reads them again here.
+         */
+        fun vpnSettings(): Pair<Boolean, Boolean>? {
+            val service = live ?: return null
+            return try {
+                service.isAlwaysOn to service.isLockdownEnabled
+            } catch (e: RuntimeException) {
+                // Android's VPN service could not answer now: the last reading stands.
+                null
+            }
+        }
 
         private val dnsState = MutableStateFlow<PrivateDns?>(null)
 

@@ -29,7 +29,8 @@ import org.visadahyu.datapavan.setup.Setup
 internal object PhoneFacts {
     fun read(context: Context, search: ToolSearch?): Checklist.Facts {
         val running = NetworkVpnService.running.value
-        val (alwaysOn, lockdown) = TunnelState.known(context)
+        // Read again from the running tunnel, which Android does not restart when they change (review O5).
+        val (alwaysOn, lockdown) = TunnelState.read(context)
         return Checklist.Facts(
             sdk = Build.VERSION.SDK_INT,
             running = running,

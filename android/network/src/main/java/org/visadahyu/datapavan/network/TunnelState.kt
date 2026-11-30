@@ -13,7 +13,8 @@ import org.visadahyu.datapavan.safety.Stores
 /**
  * What the network part knows of Android's VPN settings for it (W9, part 2): always-on and "Block connections without
  * VPN" as the running tunnel reads them (`VpnService.isAlwaysOn`, `isLockdownEnabled`, Android 10 and later, which
- * Android answers only to the VPN's own app while its tunnel is established, read in AOSP's `VpnManagerService`), the
+ * Android answers only to the VPN's own app while its tunnel is established, read in AOSP's `VpnManagerService`), at
+ * its start and again at each decision that needs them ([read]), the
  * boot it last ran in, for "Off until you turn it on" after a restart without always-on (ADR 0034), and whether the
  * tiles are in Quick Settings. The `network_state` preferences hold no app and no destination.
  */
@@ -77,6 +78,22 @@ internal object TunnelState {
 
     /** Whether Android took the slot from the network part's last run, and the user has not started or stopped it since. */
     fun slotTaken(context: Context): Boolean = prefs(context).getBoolean(SLOT_TAKEN, false)
+
+    /**
+     * Always-on and lockdown read again now from the running tunnel, and kept ([ran]) where they changed; what was last
+     * read otherwise ([known]). Each decision that needs them reads them here (W9 part 2's review T1 and O5): the
+     * tile's Off, the screen's stop and the checklist, since the user may turn either on in Android's settings while the
+     * tunnel runs, and Android does not start it again for that.
+     */
+    fun read(context: Context): Pair<Boolean?, Boolean?> {
+        NetworkVpnService.vpnSettings()?.let { (alwaysOn, lockdown) ->
+            if (alwaysOn != alwaysOnFlow.value || lockdown != lockdownFlow.value) ran(context, alwaysOn, lockdown)
+        }
+        return known(context)
+    }
+
+    /** Whether Android blocks connections without a VPN now, as the running tunnel reads it again ([read]). */
+    fun lockdownNow(context: Context): Boolean = NetworkVpnService.running.value && read(context).second == true
 
     /** What was last read of always-on and lockdown, by the running tunnel or, before, the one that ran last. */
     fun known(context: Context): Pair<Boolean?, Boolean?> {

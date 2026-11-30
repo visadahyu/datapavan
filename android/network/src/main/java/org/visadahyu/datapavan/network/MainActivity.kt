@@ -1141,7 +1141,8 @@ class MainActivity : ComponentActivity() {
      */
     private fun askStop() {
         if (!NetworkVpnService.running.value) return
-        if (TunnelState.lockdown.value == true) lockdownAsk.value = true else stopTunnel()
+        // Read again from the running tunnel: the user may have turned lockdown on since it started (review T1).
+        if (TunnelState.lockdownNow(this)) lockdownAsk.value = true else stopTunnel()
     }
 
     companion object {

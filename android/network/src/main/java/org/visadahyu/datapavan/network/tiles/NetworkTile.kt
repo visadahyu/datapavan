@@ -112,7 +112,8 @@ class NetworkTile : TileService() {
             answered = Steps.answered(Profile.value(this)),
             otherVpn = !running && TunnelState.otherVpnUp(this),
             slotTaken = !running && TunnelState.slotTaken(this),
-            lockdown = running && TunnelState.lockdown.value == true,
+            // Read again from the running tunnel: the user may have turned lockdown on since it started (review T1).
+            lockdown = running && TunnelState.lockdownNow(this),
         )
     }
 

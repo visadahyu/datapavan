@@ -240,6 +240,10 @@ lockdown set through secure settings and a reboot, Advanced read both (`isAlways
 answers only to the VPN's own app while its tunnel is established), and stopped by Advanced the tunnel stayed down for
 the 95 seconds watched; an install of a new build started it again, as `onPackageReplaced` says. So under lockdown the
 tile's and the screen's Off first say that no app will reach the internet until it starts again, and stop only on a tap.
+Android does not start a running VPN again when the user turns always-on or lockdown on in its settings
+(`Vpn.setAlwaysOnPackageInternal` leaves an app that is already prepared as it is), so the start's reading would go
+stale: the tile's Off, the screen's stop and the checklist read both again from the running tunnel at each decision
+(W9 part 2's review T1).
 A restart without always-on leaves the tunnel off, and the tile says "Off until you turn it on", from the boot count the
 running tunnel keeps (`network_state`).
 
