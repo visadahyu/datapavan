@@ -343,7 +343,7 @@ echo "== 2. \"I'm not sure\": the code first, its costs, no retention, the summa
 tap_id setup-next || fail "no Next on the first step"
 within 15 has_id setup-profile || fail "the question did not follow the first step"
 choose_answer unsure || fail "no answer I'm not sure"
-scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue under the question"
+tap_last_id profile-question-continue || fail "no Continue under the question"
 within 15 has_id lock-set-code || fail "I'm not sure with no code did not ask for Advanced's code first"
 [ "$(adb shell run-as "$PKG" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r')" != on ] || fail "the switch turned on before the code was set"
 type_into lock-set-code "$CODE"
@@ -362,7 +362,7 @@ unsure_shown && fail "the screen after I'm not sure showed around the lock"
 unlock_app
 within 20 has_id setup-profile || fail "the question did not show again once the lock was open"
 choose_answer unsure || fail "no answer I'm not sure the second time"
-scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue the second time"
+tap_last_id profile-question-continue || fail "no Continue the second time"
 within 30 unsure_shown || fail "the screen after I'm not sure did not show the second time"
 ok "Home on the screen after I'm not sure closed the lock"
 tap_last_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
@@ -393,7 +393,7 @@ onboard_no() {
     tap_id setup-next
     within 15 has_id setup-profile || fail "the question did not show"
     choose_answer no || fail "no answer No"
-    scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue"
+    tap_last_id profile-question-continue || fail "no Continue"
     within 15 has_id setup-retention || fail "No did not ask the retention"
     tap_id setup-retention-1 || fail "no choice of one day"
     scroll_to_id setup-next && tap_id setup-next || fail "no Next under the retention"
@@ -539,6 +539,7 @@ if [ "$SDK" -ge 31 ]; then
     [ "$(hibernation_run)" = false ] || fail "the user's switch off did not keep Advanced from hibernation"
     adb shell device_config delete permissions auto_revoke_unused_threshold_millis2 </dev/null >/dev/null
     adb shell device_config delete permissions auto_revoke_check_frequency_millis </dev/null >/dev/null
+    adb shell device_config set_sync_disabled_for_tests none </dev/null >/dev/null 2>&1 || true
     adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
     within 20 has_id setup-open || fail "the network screen has no way to the checklist"
     tap_id setup-open

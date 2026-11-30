@@ -666,7 +666,7 @@ onboard_by_taps() {
     within 15 has_id setup-profile || { echo "onboard_by_taps: the question did not show" >&2; return 1; }
     choose_answer no || return 1
     if [ "${1:-keep}" = off ]; then scroll_to_id setup-summary-switch && tap_id setup-summary-switch || return 1; fi
-    scroll_to_id profile-question-continue && tap_id profile-question-continue || return 1
+    tap_last_id profile-question-continue || return 1
     within 15 has_id setup-retention || { echo "onboard_by_taps: the retention did not show" >&2; return 1; }
     tap_id setup-retention-0 || return 1
     scroll_to_id setup-next && tap_id setup-next || return 1
@@ -697,15 +697,38 @@ tap_last_id() {
     tap_id "$1"
 }
 
+# Taps the element tagged $1 once it is whole on the screen: scrolled to, then moved up by short swipes while its foot
+# is in the screen's last tenth, where uiautomator lists a row cut by the screen's edge and a tap at its centre can land
+# on the navigation bar (the onboarding check on Android 15, W9 part 3).
+tap_whole_id() {
+    local size width height bounds
+    scroll_to_id "$1" || return 1
+    size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
+    width=${size% *}
+    height=${size#* }
+    for _ in 1 2 3 4; do
+        dump_screen || return 1
+        bounds=$(adb shell cat "$DUMP" </dev/null | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+        [ -n "$bounds" ] || return 1
+        set -- "$1" $bounds
+        if [ "$5" -lt $((height * 9 / 10)) ]; then
+            tap_dumped_id "$1"
+            return
+        fi
+        adb shell input swipe $((width / 2)) $((height * 6 / 10)) $((width / 2)) $((height * 4 / 10)) 300 </dev/null
+        sleep 1
+    done
+    tap_id "$1"
+}
+
 # Chooses the answer $1 (yes, no or unsure) of ADR 0047's question: scrolled to by its tag, tapped, and read back as
 # chosen, up to three times, since a tap made while a fling still moves the list can miss its row (the onboarding check
 # on Android 15, 2026-11-30, once W9 part 3 made the question longer).
 choose_answer() {
     local node
     for _ in 1 2 3; do
-        scroll_to_id "profile-answer-$1" || return 1
-        sleep 1
-        tap_id "profile-answer-$1" || continue
+        tap_whole_id "profile-answer-$1" || continue
         sleep 1
         dump_screen || continue
         node=$(adb shell cat "$DUMP" 2>/dev/null </dev/null | grep -o "resource-id=\"profile-answer-$1\"[^>]*" || true)
