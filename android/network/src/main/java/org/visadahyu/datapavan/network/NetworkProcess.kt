@@ -63,12 +63,21 @@ object NetworkProcess {
             }
             // System broadcasts only, which reach a receiver other apps cannot.
             ContextCompat.registerReceiver(app, ScreenWatch(), filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            worker.execute { apply(app) }
+            later { apply(app) }
         }
     }
 
-    /** Runs [task] on the process's worker, after any change of the stores already asked for. */
-    fun later(task: () -> Unit) = worker.execute(task)
+    /**
+     * Runs [task] on the process's worker, after any change of the stores already asked for. A store that fails there
+     * is logged, never the end of the process, which carries the tunnel.
+     */
+    fun later(task: () -> Unit) = worker.execute {
+        try {
+            task()
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "A store did not follow the switch or the wipe", e)
+        }
+    }
 
     /**
      * At each screen-off and screen-on (ADR 0047, decision 6): the lock closes at screen-off, and under the profile the
@@ -107,7 +116,15 @@ object NetworkProcess {
             Frozen.tool = null
         }
         LoggedApps.of(context).setProfile(on)
-        TunnelStore.of(context).setProfile(on)
+        try {
+            TunnelStore.of(context).setProfile(on)
+        } catch (e: java.security.GeneralSecurityException) {
+            // The state cannot be opened now (a locked phone) or ever (its key lost): the service holds the apps and
+            // says so, and the next start or change moves the configurations.
+            android.util.Log.w(TAG, "The configurations could not follow the switch now", e)
+        } catch (e: java.io.IOException) {
+            android.util.Log.w(TAG, "The configurations could not follow the switch now", e)
+        }
         AppLock.refresh(context)
     }
 
@@ -128,7 +145,11 @@ object NetworkProcess {
             log.forgetSettings()
             // The frozen copy keeps the running tunnel's chain; the disk's goes.
             ChainSettings.wipeDisk(context)
-            TunnelStore.of(context).wipe()
+            try {
+                TunnelStore.of(context).wipe()
+            } catch (e: java.security.GeneralSecurityException) {
+                android.util.Log.w(TAG, "A key of the configurations could not be deleted; the sweep deletes every key", e)
+            }
             LoggedApps.of(context).wipe()
             BlockingSettings.of(context).wipe()
             LeftOut.wipeDisk(context)
@@ -153,6 +174,7 @@ object NetworkProcess {
     }
 
     private const val LOG_WAIT_S = 10L
+    private const val TAG = "NetworkProfile"
 }
 
 /** The network part's receiver of ADR 0047's switch, its wipes and the lock (W9, part 1), in `:network`. */

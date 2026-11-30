@@ -83,6 +83,9 @@ object LockGate {
                     AppLock.refresh(activity)
                 }
 
+                // The switch may have changed while the screen stayed on top (a new intent pauses and resumes it).
+                override fun onResume(owner: LifecycleOwner) = AppLock.refresh(activity)
+
                 override fun onStop(owner: LifecycleOwner) {
                     if (activity.isChangingConfigurations) return
                     val profile = Profile.on(activity)
