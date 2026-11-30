@@ -416,7 +416,14 @@ that no try can be run off the phone and each costs its hardware. A key gone nev
 again quietly: only the forgotten-code route is offered. Five tries are free, then 30 s, 1, 2, 4, 8 and 15 minutes, then
 30 minutes a try, the count saved before each check; nothing is wiped after failures. It guards every screen of the
 network part and reads nothing behind it while closed, and it locks at each process start, at screen-off, a minute after
-the last guarded screen left (at once under the profile), by "Lock now" and on any PanicKit trigger.
+the last guarded screen left (at once under the profile), by "Lock now" and on any PanicKit trigger. Under the profile,
+the moment the last guarded screen leaves also ends screens, so that none's saved state outlives the lock: when the
+user went back from them into the audit, which opens them in its own task, only the network part's own guarded screens
+end and the audit's task stays; when the user left the app, every task of the app ends (`lock/LockGate.kt`, review N3
+of part 1). The screen turning off, a wipe and, with a code set, a PanicKit lock under the profile end every task
+too, and since W9's part 3 the audit's own screen-off receiver does so in both editions, with or without a code. A
+PanicKit `CONNECT` locks Advanced first whenever a code is set, so that the connection's screen always asks for the
+code, even over an open network screen: connecting gives another app the power to delete everything (W9, part 3).
 
 **No biometric,** on purpose: this decision's threat is a forced unlock, and a finger or a face is easier to force than a
 code; `BiometricPrompt` with the device's credential would let the phone's own code open Advanced, which is what the lock

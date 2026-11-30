@@ -153,7 +153,12 @@ log in a separate app that the Google Play build could not read.
   `:shared` module; adding its sources to each module would have compiled them twice in Advanced.
 - **The build checks the package, not the module** (`app/build.gradle.kts`):
   - each edition's merged manifest against its own allowlist: permissions with their `maxSdkVersion`, permission
-    definitions, `<queries>`, exported components and their guards, and no `android:sharedUserId`;
+    definitions, `<queries>`, exported components and their guards, and no `android:sharedUserId`. The exported
+    components every edition shares are in `allowedExported`: the launcher entry, ADR 0047's PanicKit responder
+    (`panic.PanicActivity`, with no permission, which reads only an intent's action, its sender and whether it was
+    passed on; W9, part 1) and androidx's profile installer, which only the shell's `DUMP` reaches; Advanced's own are
+    in `allowedExportedAdvanced`, which W9's part 2 fills with its two Quick Settings tiles, which only SystemUI binds
+    (`BIND_QUICK_SETTINGS_TILE`), and the tiles' long-press activity, which reads nothing of its intent;
   - the permissions an edition never requests, by name: INTERNET in Basic; the camera, microphone, location,
     contacts, messages and call log in Advanced. A wider allowlist cannot quietly break the sentence of decision 4;
   - each APK's native libraries: Basic holds `libdatapavan.so` and never `libdatapavan_network.so`; Advanced

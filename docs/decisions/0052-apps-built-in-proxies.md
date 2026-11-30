@@ -258,10 +258,24 @@ chaining is, and must follow the same switch.
      not connected no longer clears the live view (ADR 0047, decision 7).
    - **R9, the profile.** Under ADR 0047's profile, no proxy kind, flag or counter is recorded, and "Now" shows a
      first hop within the screen-on session only, behind Advanced's lock. The screen-off clear
-     (`Engine::clear_activity`) already forgets every place, full or not, and the table of ends, as a test shows. That
-     the clear also resets the proxy counters the switch's drawing reads (`LogSwitch.proxiesSeen`) and the
-     substitution's memory is W9's work, a must in DESIGN.md's W9 row: no engine path reads the profile yet. The
-     choice for one app (R3) shows a chosen app's destinations within that session too, and is kept in memory only.
+     (`Engine::clear_activity`) already forgets every place, full or not, and the table of ends, as a test shows.
+     **As built in W9's part 3** (ADR 0047, "How it is built (W9, part 3)"): the clear, which the network part runs
+     under the profile at each screen-off and screen-on, also sets back to nought every counter from `PROXIES_DECLARED`
+     on (`Counters::forget_kinds`): the proxies' six, which the switch's drawing reads (`LogSwitch.proxiesSeen`),
+     tracker blocking's four, unit U's two and the network's own proxy's thirteen, each of which tells a kind of app
+     behaviour; the next hand-over carries the noughts, and a clear asked during an engine swap is the next engine's.
+     The switch's row restarts from the counters at each clear. The counters before them (flows, bytes, packets,
+     errors, the tunnels' health) stay: they name no app, host or kind, though some say that a tunnel or ECH was used
+     at all. **The substitution's memory is kept**, against DESIGN.md's W9 row as first written (the coordinator's
+     decision of 2026-11-30, to be brought to the maintainer, reversible): forgetting a messenger's last direct
+     connection, the third parties and the names looked up would name its next ordinary flow "through a proxy" for up
+     to ten minutes after each screen-on, the false fact decision 5 exists to avoid, while keeping them shows nothing:
+     no screen shows why a flow was not named a proxy, and the entries expire on their own. Still no engine path reads
+     the profile: under it "Log where apps connect through your tool, WireGuard or a proxy" is handed to the engine as
+     off whatever is stored (`ChainSettings.logDestinationsInEffect`), at once when the profile turns on, with the
+     chain and the routes otherwise as they were, and is drawn off and greyed; its stored value is set off then, as
+     the log's retention is set to none. So a first hop keeps R2's window under the profile, and only the choice for
+     one app (R3) shows a chosen app's destinations within the session; that choice is kept in memory only.
    - **Kept from before.** The switch is drawn wherever anything is left out for it, and every left-out row links to
      it. A release's dump writes the proxy counters as `-`, eight since unit U. The substitution's state is a few instants and name
      hashes per messenger, in memory. Nothing reaches a summary, the widget or the tile (ADR 0046, decision 3).
@@ -312,13 +326,31 @@ chaining is, and must follow the same switch.
        start. Under strict Private DNS, where the engine tells the setting by the addresses handed alone, the addresses
        of the network part's last lookup of the setting's names go with them at each hand-over until the names change,
        and no chosen UID is handed while the names have none yet (review C-engine, major 1 (a)). Under the switch, its
-       note gives how many apps are chosen (the maintainer, 2026-11-25); their list is W9's, behind Advanced's lock.
+       note gives how many apps are chosen (the maintainer, 2026-11-25), and links "See them" to their list, built in
+       W9's part 3 (`ChosenActivity`, in the network process, behind Advanced's own lock, not exported): the apps, then
+       unit D's tools, each with its label and a "Stop" that ends the choice at once (R6). The screens that show or
+       change the choice, the list among them, are behind that lock since W9's part 1; the file itself is not sealed
+       yet. **Decided, and coming** (the coordinator, 2026-11-30, on W9 part 3's audit, major 9): `logged_proxies` goes
+       into one sealed store under key A with the network part's other small settings (`chain`, `left_out`,
+       `blocking`, `network_proxy`, `network-dns`), with `TunnelStore`'s path for a lost key and a migration from the
+       plain files, against ADR 0047's third kind of search, a file-system extraction after the phone's first unlock,
+       which Android's file-based encryption does not stop and the wrap does unless the extractor runs code as
+       Datapavan with access to its Keystore (ADR 0047, "How it is built (W9, part 3)").
      - *The profile (R9).* Nothing is recorded under ADR 0047's profile, so there the choice changes only what "Now"
-       shows. The store then keeps it in memory only; W9's screen-off and a wipe clear it, and turning the profile off
+       shows. The store then keeps it in memory only; the screen-off and a wipe clear it, and turning the profile off
        restores nothing and writes nothing (ADR 0047, decisions 3, 4 and 7). Each of these has the running network
        part hand the choice to the engine again, and each runs in the network process, which alone holds the session
        and the service it asks (review C-rest 5); the profile's and the wipe's writes reach the disk before they
-       return. The confirmation's words under the profile are W9's.
+       return. **As built in W9's part 3:** at each screen-off, `LoggedApps.clearSession` runs on the network process's
+       worker, then the running service hands the engine the choice without them, on the main thread, by a call
+       through a handle it sets in `onCreate` and clears in `onDestroy` (`NetworkVpnService.handChoice`; every other
+       change of the store is handed the same way, never by `startService`, which Android may refuse from the
+       background), then the engine forgets the live view, and only then may "Now" open again; so a choice made before
+       the screen turned off never shows at the next screen-on, and a chosen app's flow kept open across it shows its
+       first hop alone from then on (R6). Under the profile the choice is named for what it does there, "Show in full
+       where APP connects through a proxy" and, for unit D's tools, "Show where TOOL connects for itself", and every
+       line of it says that it lasts until the screen turns off and records nothing (the `_profile` strings,
+       `ui/ProfileWords.kt`); the list says "Only until the screen turns off."
      - *A leaf lock of its own.* The engine's set sits behind its own lock (`Shared::kept_apps`), taken only to clone
        or swap it, with nothing taken under it. Under the `proxies` lock it would deadlock: `infer` holds `proxies`
        and takes `held_back`, while the log's readers of the set hold `held_back`. The setting and the set are swapped
@@ -756,13 +788,16 @@ chaining is, and must follow the same switch.
       own, which the choice does not cover: the safe direction.
     - *A choice made by mistake* logs one app's proxy from then on, and its confirmation says so; an app that carries
       other apps' connections has theirs logged as its own.
-    - *Who opens the app's page* sees its choice, until W9's lock; the count of apps chosen is under the switch.
+    - *Who opens the app's page* sees its choice, once past Advanced's own lock (W9, part 1), and the list of every app
+      and tool chosen is one tap from the switch (W9, part 3).
     - *A tool whose key Datapavan has not recorded yet* is an ordinary app (unit B's B6), so the choice covers it if
       the user picks it, until it becomes the chain's tool, which ends the choice at the next hand-over.
     - *Another user's copy of an app* (a vendor's dual app, Android's clone profile) is not offered the choice in this
       user, whose package it would name.
     - *The store at rest* is plain preferences of the network process, as the chain's list of apps is, with each chosen
       app's first install time: an app removed while the tunnel was off stays in it until the network part runs again.
+      Under ADR 0047's profile nothing of it is on disk. Without the profile it is sealed with the other small settings
+      once W9's wrap is built (R3's store, decided on 2026-11-30 and not built yet).
   - **The tool's own row** (decision 8, R10, unit D):
     - *What the tie misses.* The tool's direct connection for a chained app is tied only when it opens within ten
       seconds of the request: to the address asked, to a name the engine gave its address, or with a TLS or QUIC hello

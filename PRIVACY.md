@@ -1,8 +1,8 @@
 # Privacy policy
 
 - **Effective:** 2026-11-07
-- **Updated:** 2026-11-28, with Datapavan Advanced's lines for 0.2.0, which is not yet released, and what the
-  audit reads about the phone's identity (ADR 0056)
+- **Updated:** 2026-11-30, with Datapavan Advanced's lines for 0.2.0, which is not yet released, what the audit
+  reads about the phone's identity (ADR 0056), and the question both editions ask first (ADR 0047)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -30,10 +30,14 @@
 All of it stays in app-private storage and is never backed up or sent. Anyone who can open Datapavan on
 your unlocked phone can see it, as they can see the rest of the app.
 
-**"Keep nothing on this phone"** (in each edition's settings; on until you choose in Datapavan Advanced, off in
-Basic). With it on, the plan's journal, the sensor review and the scan's results are kept in memory only, and go
-when the screen turns off or the app stops; in Advanced the connection log keeps nothing, where your tool was found
-is looked up again at each start, and the apps whose proxies you chose to log are kept in memory only. Turning it on
+**"Keep nothing on this phone"** (in each edition's settings). Each edition asks first whether someone else could
+look through this phone, about your situation and never about where you are: "Yes" and "I'm not sure" turn it on,
+"No" leaves it off. Nothing on the phone, such as its location, its SIM or its language, is read to guess the
+answer. Datapavan Basic checks nothing before you answer, so that it keeps nothing before you have chosen; until
+you answer, Datapavan Advanced acts as if it were on. With it on, the plan's journal, the sensor review and the
+scan's results are kept in memory only, and go when the screen turns off or the app stops; in Advanced the
+connection log keeps nothing, where your tool was found is looked up again at each start, and the apps and tools you
+chose to see one by one are kept in memory only, until the screen turns off. Turning it on
 deletes what it would not have kept. It keeps a small file of its own that says whether it is on, which anyone who
 opens the settings can see too. With it on, "Delete everything now" deletes everything Datapavan keeps but that
 switch, your appearance and language settings, the data packs and the panic app you connected, in both editions; in
@@ -128,15 +132,20 @@ is kept or sent: each audit reads it again.
   package name and the tracker's host, with when each allowance ends. To tell, for a few hosts that serve both
   tracking and an app's own sign-in, which one an app uses, it reads the tracker scan's results already kept on
   the phone. With "Keep nothing on this phone", these settings stay behind Datapavan Advanced's own code and go with
-  a wipe, and nothing of blocking is recorded.
+  a wipe, and nothing of blocking is recorded. The scan's results are then not kept on the phone, so the firewall
+  keeps its own copy of them in memory, for the apps installed now, never written anywhere, until a wipe or until it
+  stops; until your apps have been checked, the trackers it blocks only in apps whose code was checked are not
+  blocked, and its section says so.
 - **Datapavan Advanced's own code, if you set one** (needed with "Keep nothing on this phone"): never the code itself,
   only a value that checks it, made with a key that the phone's secure hardware keeps, and the count of wrong tries
   and how long Advanced locks after you leave it.
 - **The apps whose proxies you chose to log, and the circumvention tools whose own connections you chose to log, if
   you choose any:** each one's package name and when it was first installed, never anything of its connections, so
   that an app installed again, or another app that Android comes to count with it, is not logged on your earlier
-  choice. A tool's choice is kept while Datapavan does not count it as a tool, and acts again once it does. With "Keep nothing on this phone",
-  they are kept in memory only, and go with a wipe.
+  choice. A tool's choice is kept while Datapavan does not count it as a tool, and acts again once it does. Datapavan
+  Advanced lists them behind its own code, each with a way to stop it. With "Keep nothing on this phone", they are
+  kept in memory only, go when the screen turns off, and go with a wipe; and nothing of them is logged, since the
+  log keeps nothing: they only change what "Now" shows until then.
 - **Datapavan Advanced's onboarding and set-up checklist:** which of onboarding's steps you went through, and whether
   you chose the summary notification; and, as Datapavan's VPN last read them while it ran, whether Android's always-on
   VPN and its blocking of connections without a VPN were on, the phone's count of restarts at that run (to say that

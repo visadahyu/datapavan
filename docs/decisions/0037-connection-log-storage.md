@@ -144,6 +144,26 @@ Option 3.
    changes of retention, wipes, the expiry job, a full or failing database and a failing Keystore, and
    checks after each what must and must not be read back.
 
+## With ADR 0047's profile
+
+Under [ADR 0047](0047-profile-for-phones-that-may-be-searched.md)'s profile, "Keep nothing on this phone" (W9), the
+log's retention reads 0 whatever is stored (`ConnectionLog.retentionDays`; the stored value is
+`storedRetentionDays`), so decision 3's "none" holds: nothing is written, and at each of decision 3's moments whatever
+is left is deleted. Turning the profile on stores 0, deletes what is left and has the retention asked again once the
+profile is turned off (`NetworkProcess.logFollows`); turning it off restores nothing. What the log cannot reach is
+what the engine still holds for it: records made and held for their batches, the segments that wait for their apps'
+states (decision 1), and the records a messenger's proxy holds back for ten minutes ([ADR
+0052](0052-apps-built-in-proxies.md), decision 5). They are made as for any retention and then dropped by the log,
+which writes none of them, so they live only in the network process's memory until their batch, as ADR 0047 decision
+6 states, and go with the process. The log not running is what carries ADR 0052's R9 (no proxy kind, flag or counter
+recorded) and ADR 0053's decision 8 (c) (no blocked flow recorded) under the profile: neither has a way to the disk
+around the log, and the counters the engine keeps for both are set back to nought at each screen-off and screen-on
+(ADR 0047, "How it is built (W9, part 3)"). The log's share of a wipe (`NetworkProcess.wipeLog`) is decision 3's
+"Delete everything now", waited for at most ten seconds, then its settings, the retention back to none. Decision 6's
+model-based test has ADR 0047's switch and its full wipe among its steps (W9, part 1), and since W9's part 3 it runs
+the network process's own sequences for them on its log (`logFollows`, `wipeLog`), rather than restating them, and
+checks after each step that the stored retention is the model's (review K10 of part 1).
+
 ## Left open
 
 - **Day boundaries** follow the phone's time zone at the time of writing; a change of zone can make one day

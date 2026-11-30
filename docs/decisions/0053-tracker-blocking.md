@@ -230,7 +230,22 @@ signatures name it, since a tool's connection to a tracker is kept in full.
 
 (c) **The profile** (ADR 0047): allowances are kept behind Advanced's lock and wiped by a wipe, as the apps left out
 of the tunnel are (a new row of ADR 0047's table). Nothing of blocking is recorded under it: its counts are in memory
-and cleared with the live view, and the log does not run. This joins W9's must in DESIGN.md.
+and cleared with the live view, and the log does not run. This joins W9's must in DESIGN.md. **As built** (W9, parts 1
+and 3; ADR 0047, "How it is built"): blocking's screens are behind Advanced's own lock, `BlockingSettings.wipe` runs in
+every wipe, and a wipe while the tunnel runs keeps blocking's settings in memory until it stops (`Frozen`); the
+screen-off and screen-on clear takes blocking's tallies (`clear_blocked`) and, since part 3, its four counters
+(`BLOCKED_LOOKUPS` and the three after it: lookups, connections, addresses, holds), with the other counters that tell
+a kind of app behaviour, which release dumps print. The `code` grades need the audit's scan, which the profile keeps
+in the audit's memory alone and clears at each screen-off: so the network part keeps a copy of its own in memory
+(`blocking/ScanMemory.kt`), never on disk, behind the lock, for the packages installed now at the version they were
+scanned at, merged per package from each read of the audit's memory (`ScanShare`), never emptied by a partial or empty
+read, wiped by a wipe, and gone with the process; the audit tells the network part once a scan is in its memory
+(`Profile.ACTION_SCAN`), and blocking is handed again from it. A wipe while the tunnel runs keeps the grades already
+handed until it stops (`Frozen.scans`). This keeps a screen-off from quietly weakening blocking (the maintainer's
+floor: nothing escapes protection), and the copy names only installed apps, which the phone shows anyway. While the
+network part holds no scan, every `code` row stays unblocked, as for an app never scanned (decision 1 (b)), and the
+blocking section and an app's blocking lines in "Now" say so (`blocking_grades_wait`: those trackers wait until the
+apps are checked again).
 
 ### 9. Checks
 

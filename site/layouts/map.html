@@ -15,6 +15,11 @@ the other pages by title, then the guides' index and each guide. scripts/check-s
 {{- range (where (where $pages "Kind" "!=" "home") "Section" "!=" "guides").ByTitle }}
 <li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}"{{ if eq .RelPermalink $here.RelPermalink }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
 {{- end }}
+{{- /* The pages outside the guides that exist only in English, as the guide for phones that may be searched (W9, part
+3), until part 4 translates them. */ -}}
+{{- range sort (where $english "Section" "!=" "guides") "Title" }}
+<li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}" hreflang="en" lang="en" dir="ltr">{{ .Title }}</a></li>
+{{- end }}
 {{- range slice (where $pages "Section" "guides") (where $english "Section" "guides") }}{{ $guides := . }}
 {{- range where $guides "Kind" "section" }}
 <li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}"{{ if ne .Language.Lang $lang }} hreflang="en" lang="en" dir="ltr"{{ end }}>{{ .Title }}</a><ul>

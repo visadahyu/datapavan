@@ -283,7 +283,17 @@ proxy record's plan on 2026-11-24, and unit D's choices on 2026-11-25 («تای�
   servers of the configurations the user added.
 - **What a searcher can do with it:** have a bridge or a server blocked for everyone who uses it, and learn what kind
   of tool the user runs.
-- **Under ADR 0047's profile:** the same holds within the screen-on session, behind Advanced's own lock.
+- **Under ADR 0047's profile:** the same holds within the screen-on session, behind Advanced's own lock. As built in
+  W9 (parts 1 and 3; ADR 0047, "How it is built"): the clear at each screen-off and screen-on takes the tools' places,
+  the table of their connections' ends and their marks, and the counters that tell a kind of app behaviour; a tool's
+  connection still open shows again from its bytes after the clear, as this session's. A tool chosen one by one is
+  shown with no window until the screen turns off; the choice is named "Show where TOOL connects for itself" there,
+  and its words say that nothing is recorded. It lives in memory only and goes at the screen-off, before the
+  engine's clear, and a wipe takes it too. Nothing of it is logged, since the log keeps nothing and "Log where apps
+  connect through your tool, WireGuard or a proxy" is off under the profile whatever is stored. Advanced's question
+  and switch screens say the cost before the answer (`profile_tool_servers`, ADR 0047 decision 8's fourth limit):
+  while the tool runs, "Now" shows its servers, bridges and relays and the sites it reaches directly for the apps sent
+  through it, for ten minutes after each connection ends, until the screen turns off, behind Advanced's own code.
 - **What is not logged:** nothing of it, unless the user turns on the switch or the tool's choice.
 - **Before unit D:** a chained tool's servers were hidden live, and an unchained tool's were logged in full.
 
