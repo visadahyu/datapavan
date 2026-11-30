@@ -29,6 +29,10 @@ class PanicConnectActivity : ComponentActivity() {
             finish()
             return
         }
+        // Connecting gives another app the power to delete everything: with a code set, the code is asked for first,
+        // even over an open guarded screen (W9, part 3, part 1's loose end 4 (b)). Only at the first start, not again
+        // after a rotation.
+        if (savedInstanceState == null && AppLock.of(this).hasCode) AppLock.lock(this)
         LockGate.guard(this) {
             val codeSet = AppLock.of(this).hasCode
             setContent {
