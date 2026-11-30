@@ -253,10 +253,28 @@ or the algorithm's age. `<edition>` is `basic` (key `datapavan-release.p12`) or 
 ## The rotation rehearsal
 
 `scripts/release-rehearsal.sh --rotate` (`scripts/rotation-rehearsal.sh`) runs ADR 0049's seven steps with
-throwaway keys for both editions. Its record:
+throwaway keys for both editions. Its record, newest first:
 
-- **2026-11-30, branch `adr-0049`, both editions, on the Android 10 (`dp-api29`), 12 (`dp-api31`), 14 (`dp-api34`,
-  standing in for 13, whose image was not on the computer) and 17 (`dp-api37-16k`) emulators: GATE NOT MET.**
+- **2026-11-30, the second run, commit `c3e6d49c` of branch `adr-0049`, both editions, on the Android 10, 12, 14
+  (for 13) and 17 emulators, two at a time: PASS**, with ADR 0049's flags (`--set-permission false` for the old key)
+  after the editions stopped defining a permission of their own (the maintainer's way (b), ADR 0049, decision 3):
+  - on the host, as in the first run: builds, signatures, lineages, `verify-signed.py` on N and on the rotated N+1,
+    step 7;
+  - on every emulator, for each edition: N+1 over the lineage A to B updates N and keeps it (the first install time,
+    and the app's files on 10, 12 and 14), Android reports B with A in its past signers holding installed data alone
+    (capabilities 1); N+2 signed with A alone is refused; N+2 over a forged lineage A to C is refused over N+1 and
+    accepted over N (the race after a compromise, shown on purpose); the self-check says genuine with A and B in the
+    data, genuine and "only an earlier key of Datapavan matched" with A alone, "leaked on 2026-12-01" for N with A
+    marked, and "does not match" for C's copy;
+  - the default targeting installs over N everywhere too: Android reports A (v3.0) as the signer on 10 and 12, and B
+    (v3.1) on 14 and 17;
+  - Advanced's signed check on `dp-api35-ci`, with no other emulator of this run up: genuine, the pack shown, a damaged
+    copy and the pack again refused, and every network release check but the memory budget passed: 44 MB with the
+    screen open and 48 MB with the service alone, against 48 MB, as in the first run with five emulators up. The
+    budget is `verify-network-release.sh`'s, not this rehearsal's; it is named for a look of its own.
+- **2026-11-30, the first run, branch `adr-0049`, both editions, on the Android 10 (`dp-api29`), 12 (`dp-api31`), 14
+  (`dp-api34`, standing in for 13, whose image was not on the computer) and 17 (`dp-api37-16k`) emulators: GATE NOT
+  MET.**
   - Passed on the host: the builds of N, N+1 and N+2 with the three states of the data; N signed with A; N+1 with B
     over the lineage A to B (v3 alone, `--rotation-min-sdk-version 29`); N+2 with A alone and with C over a forged
     lineage A to C; `verify-signed.py --keys` on the notes, the pack, both APKs and `SHA256SUMS` of N, and of N+1 with
@@ -277,8 +295,8 @@ throwaway keys for both editions. Its record:
     passed. Advanced knew itself genuine, showed the pack, refused a damaged copy and the pack again, and its network
     part passed every release check but its memory: 41 MB with the screen open and 48 MB with the service alone,
     against a budget of 48 MB, so `verify-network-release.sh` failed it, on a computer running five other emulators.
-  - What is decided next is in ADR 0049's record: keep A's permission capability, or stop defining the permission and
-    rehearse again with the flags as decided. Until then this gate of 0.2.0 is not met.
+  - The maintainer decided the same day that the editions define no permission of their own (ADR 0049, decision 3),
+    and the second run above passed.
 
 ## What the repository checks by itself
 
