@@ -4,7 +4,8 @@ to ASN Lite, the month's release.
 
     python3 -I data/dbip-asn/update.py [release month, default the current one, as 2026-11]
 
-It writes asn.bin and SOURCE next to itself. It fails when DB-IP's download page no longer states the
+It writes asn.bin and SOURCE into the data repository's checkout, the submodule data/asn-table, and the same SOURCE
+next to itself, which pins the table's SHA-256 here. It fails when DB-IP's download page no longer states the
 licence, so that a person reads a change before the data changes (ADR 0015, decision 9); when a line of
 the file is not exactly what the format says; and when the counts move by more than a tenth from the
 last table, until a person runs it again with DATAPAVAN_ACCEPT_CHANGE=1.
@@ -31,6 +32,21 @@ ASes holds 256 ASes in index order, each its number (a varint, the difference fr
 block's first from 0), the length of its name (a varint) and the name in UTF-8.
 
 core/net/src/organisations.rs reads it.
+
+The monthly update (ADR 0036, "Where the table lives"): the table lives in the public data repository
+https://github.com/visadahyu/datapavan-asn, which this repository pins as the submodule data/asn-table at one
+commit. With the submodule checked out (git submodule update --init data/asn-table):
+
+    python3 -I data/dbip-asn/update.py 2026-12
+    git -C data/asn-table switch main
+    git -C data/asn-table add asn.bin SOURCE
+    git -C data/asn-table commit -S -s -m "Add the December 2026 table from DB-IP's IP to ASN Lite release"
+    git -C data/asn-table push                      # the data repository first, so that the pin names a public commit
+    git add data/asn-table data/dbip-asn/SOURCE     # then the pin and its SOURCE here, in one commit
+    scripts/check.sh data                           # the pinned table against table-sha256 in both SOURCE files
+
+The build refuses a table whose SHA-256 is not the one data/dbip-asn/SOURCE gives (android/network/build.gradle.kts),
+so a submodule moved without its SOURCE, or a SOURCE without its table, fails rather than shipping either.
 """
 import csv
 import datetime
@@ -55,6 +71,8 @@ LICENCE_STATEMENT = (
     "International License."
 )
 HERE = pathlib.Path(__file__).resolve().parent
+# The data repository's checkout (a git submodule; its .git is a file that points into this repository's).
+TABLE_DIR = HERE.parent / "asn-table"
 MAGIC = b"DPASN\0\0\2"
 # The longest organisation name kept; longer ones are cut at a character boundary.
 MAX_NAME = 120
@@ -143,6 +161,8 @@ def write_table(month, digest, v4, v6, ases, index) -> bytes:
 
 def main() -> None:
     month = sys.argv[1] if len(sys.argv) > 1 else datetime.date.today().strftime("%Y-%m")
+    if not (TABLE_DIR / ".git").exists():
+        sys.exit(f"{TABLE_DIR} is not checked out: git submodule update --init data/asn-table first")
     if not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
         sys.exit(f"not a release month: {month}")
 
@@ -206,9 +226,9 @@ def main() -> None:
                 sys.exit(f"{key} moved from {old[key]} to {new}; check, then run with DATAPAVAN_ACCEPT_CHANGE=1")
 
     table = write_table(month, digest, v4, v6, [(n, names[i].encode("utf-8")) for i, n in enumerate(numbers)], index)
-    (HERE / "asn.bin").write_bytes(table)
+    (TABLE_DIR / "asn.bin").write_bytes(table)
     retrieved = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    (HERE / "SOURCE").write_text(
+    source = (
         "# SPDX-License-Identifier: CC0-1.0\n"
         f"retrieved: {retrieved}\n"
         f"release: {month}\n"
@@ -222,7 +242,10 @@ def main() -> None:
         f"table-bytes: {len(table)}\n"
         f"table-sha256: {hashlib.sha256(table).hexdigest()}\n"
     )
+    (TABLE_DIR / "SOURCE").write_text(source)
+    (HERE / "SOURCE").write_text(source)
     print(f"{lines} lines; {len(v4)} IPv4 and {len(v6)} IPv6 ranges, {len(numbers)} AS numbers; {len(table)} bytes")
+    print("now commit asn.bin and SOURCE in data/asn-table, push it, and pin it here (this file's docstring says how)")
 
 
 if __name__ == "__main__":

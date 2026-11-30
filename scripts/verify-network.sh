@@ -348,7 +348,7 @@ PY
     echo "ok: $round: an app's own encrypted DNS, to a known resolver"
 
     # A flow to an address no DNS answer gave is named after its network's organisation, when this
-    # build carries the table (data/dbip-asn/update.py; a clean checkout has none, ADR 0036).
+    # build carries the table (the submodule data/asn-table; a checkout without it has none, ADR 0036).
     if adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" | grep -q 'organisations 20'; then
         # One of Google's name servers' addresses: apps rarely look its name up, and a name from DNS
         # would come first (Android or an app may look up dns.google, which names 8.8.8.8).

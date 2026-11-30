@@ -11,4 +11,7 @@ number keeps one organisation name (the one covering the most addresses, cut at 
 and the result is written in a binary format of its own. The table is offered under the same
 licence; nothing in it is endorsed by DB-IP.
 
+The table lives in its own public repository, https://github.com/visadahyu/datapavan-asn, which this
+repository pins as the git submodule data/asn-table (ADR 0036), with the same licence files.
+
 update.py is part of Datapavan's code, under the Apache License 2.0 (LICENSE at the repository's root).

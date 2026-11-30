@@ -49,7 +49,7 @@ from fractions import Fraction
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 PUBLIC_SUFFIX = os.path.join(ROOT, "data", "public-suffix", "icann.dat")
-ASN_TABLE = os.path.join(ROOT, "data", "dbip-asn", "asn.bin")
+ASN_TABLE = os.path.join(ROOT, "data", "asn-table", "asn.bin")
 # PREREG-2b's pinned tables (its "Pinned tables"): the Public Suffix List and the ASN table, by SHA-256.
 PSL_SHA256 = "0ecb35ffbf03e4b303fedbcf265686ea330fe8b39dcd84bbf98605ea5b150613"
 ASN_SHA256 = "1c6676b4a32f116904e9af8a7c9cee83fd1a39093c1137aad9bbe0814d6c8c4d"

@@ -540,9 +540,11 @@ abstract class BundledDataTask : DefaultTask() {
         val files = source.walkTopDown()
             .filter { it.isFile && it.parentFile != source && it.extension !in setOf("py", "sh") && !it.name.startsWith(".") }
             // Datasets that only the network part uses go into Advanced's APK, not the audit app's (ADR 0036): the
-            // organisation table, and the resolvers and the messengers (ADR 0052) compiled into the network part's
-            // engine.
-            .filter { it.relativeTo(source).invariantSeparatorsPath.substringBefore('/') !in setOf("dbip-asn", "resolvers", "messengers") }
+            // organisation table (its converter in dbip-asn, the table itself in the asn-table submodule), and the
+            // resolvers and the messengers (ADR 0052) compiled into the network part's engine.
+            .filter {
+                it.relativeTo(source).invariantSeparatorsPath.substringBefore('/') !in setOf("dbip-asn", "asn-table", "resolvers", "messengers")
+            }
             .map { it.relativeTo(source).invariantSeparatorsPath to it }
             .sortedBy { it.first }
             .toList()

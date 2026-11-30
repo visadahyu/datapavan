@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import javax.inject.Inject
 
 plugins {
@@ -254,11 +255,19 @@ abstract class ToolTable : DefaultTask() {
     }
 }
 
-/** Copies the table from address to organisation into the assets, when there is one. */
+/**
+ * Copies the table from address to organisation into the assets, when there is one: the one the submodule
+ * data/asn-table pins, which must be the table data/dbip-asn/SOURCE names by its SHA-256 (ADR 0036). A checkout
+ * without the submodule has an empty data/asn-table and builds Advanced without the table.
+ */
 abstract class OrganisationTable : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val table: ConfigurableFileCollection
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val source: RegularFileProperty
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -268,7 +277,16 @@ abstract class OrganisationTable : DefaultTask() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
-        table.files.singleOrNull()?.takeIf { it.isFile }?.copyTo(out.resolve("asn.bin"))
+        val file = table.files.singleOrNull()?.takeIf { it.isFile } ?: return
+        val pinned = source.get().asFile.readLines().firstOrNull { it.startsWith("table-sha256: ") }?.substringAfter(": ")?.trim()
+        val actual = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        if (actual != pinned) {
+            throw GradleException(
+                "data/asn-table/asn.bin is not the table data/dbip-asn/SOURCE names (table-sha256 $pinned, the file $actual): " +
+                    "check out the pinned commit (git submodule update data/asn-table), or pin the new one (data/dbip-asn/update.py)",
+            )
+        }
+        file.copyTo(out.resolve("asn.bin"))
     }
 }
 
@@ -320,10 +338,11 @@ androidComponents {
         }
         variant.sources.jniLibs?.addGeneratedSourceDirectory(cargoTask, CargoNdkTask::outputDir)
 
-        // The table from address to organisation, if data/dbip-asn/update.py has built one. It is not in this
-        // repository (ADR 0036, "The size, and where the table lives"), so a clean checkout builds without it.
+        // The table from address to organisation, from the data repository this one pins as the submodule
+        // data/asn-table (ADR 0036, "Where the table lives"): a checkout without the submodule builds without it.
         val tableTask = tasks.register<OrganisationTable>("organisationTable$suffix") {
-            table.from(repositoryRoot.file("data/dbip-asn/asn.bin"))
+            table.from(repositoryRoot.file("data/asn-table/asn.bin"))
+            source.set(repositoryRoot.file("data/dbip-asn/SOURCE"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(tableTask, OrganisationTable::outputDir)
 

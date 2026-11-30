@@ -112,8 +112,16 @@ checkout without it still builds Advanced, without the table. Tor commits its ge
 repository each month; that is simpler, but this repository would double in a year. The data
 repository is created before the first monthly update; until then the table is not committed (`.gitignore`),
 and a clean checkout builds Advanced without it.
-- **Data that only the network part uses stays out of Basic.** `dbip-asn` is left out of the audit's data
-  pack (`android/app/build.gradle.kts`); the network part's build (`android/network`) copies the table into
+**2026-11-30:** the data repository exists, [visadahyu/datapavan-asn](https://github.com/visadahyu/datapavan-asn),
+holding the November table, and this repository pins it as the submodule `data/asn-table` (commit `eeffd1c`). The
+network part's build copies `data/asn-table/asn.bin` into Advanced's assets and fails if its SHA-256 is not
+`table-sha256` in `data/dbip-asn/SOURCE`; `scripts/check.sh data` checks the pin and both `SOURCE` files. CI's
+checkouts, `scripts/reproducible.sh`, `scripts/release-build.sh` and F-Droid's recipe take the submodule; a
+checkout without it has an empty `data/asn-table` and builds Advanced without the table, as before.
+`data/dbip-asn/update.py` writes each month's table into the submodule and says how it is committed there and
+pinned here.
+- **Data that only the network part uses stays out of Basic.** `dbip-asn` and `asn-table` are left out of the
+  audit's data pack (`android/app/build.gradle.kts`); the network part's build (`android/network`) copies the table into
   its own assets, which only Advanced carries.
 
 ## Consequences
