@@ -601,7 +601,12 @@ ok "Basic: the switch deletes the journal, the review and the scan, takes the ca
 echo "== 8. Basic's own question, and the audit's saved state under the profile (W9, part 3)"
 switch_of() { adb shell run-as "$1" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r'; }
 switch_is() { [ "$(switch_of "$1")" = "$2" ]; }
-open_basic() { adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" "$@" >/dev/null; }
+# Opens Basic's audit; with a debug screen ($@) from a fresh start, since the audit reads one only as it is made: an
+# intent to its running screen leaves it where it was.
+open_basic() {
+    [ $# -eq 0 ] || adb shell am force-stop "$BASIC"
+    adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" "$@" >/dev/null
+}
 # Whether Android holds a task of the package $1 at all, in Recents or not: its affinity is the package.
 task_of() { grep -qE "Recent #[0-9]+: Task\{.* A=[0-9]+:$1[ }]" <<<"$(adb shell dumpsys activity recents </dev/null | tr -d '\r')"; }
 # Chooses the answer $1 (yes, no, unsure) and goes on. Each row is found by its own tag: a text found by its start
@@ -674,6 +679,7 @@ within 90 has_id nav-summary || fail "Basic restored the page of $A from a proce
 ok "under the profile, state Android restores after Basic's process ended is dropped: it opens on its summary"
 # Advanced's audit, under the profile with a code: the same at the screen-off.
 switch_file "$PKG" on
+adb shell am force-stop "$PKG"
 adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$A" >/dev/null
 within 90 screen_has_holding "$A" || fail "Advanced's audit did not open the page of $A"
 screen_off_on
