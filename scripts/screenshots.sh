@@ -175,6 +175,9 @@ echo "== Screenshots and accessibility check on Android $(adb shell getprop ro.b
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 [ -z "$NOW" ] || now_screens
+# Basic asks ADR 0047's question at its first open (W9, part 3): answered "No" by its file, as smoke.sh does for the
+# checks of ordinary use, so that each language opens on the summary; the question has its own screenshot below.
+profile_off "$PKG"
 # Every destination, the settings, an app's page and the plan: light in every language and both
 # pseudo-locales, dark in English and Persian.
 for mode in light dark large; do
