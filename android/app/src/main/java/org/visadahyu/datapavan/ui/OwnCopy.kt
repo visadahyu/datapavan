@@ -98,16 +98,20 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
         }
         if (signing != null) item {
             Text(
-                stringResource(
-                    when {
-                        signing.debug -> R.string.own_debug
-                        verdict is SignatureVerdict.Genuine -> R.string.own_genuine
-                        verdict is SignatureVerdict.Modified || verdict is SignatureVerdict.UnknownKey -> R.string.own_not_genuine
-                        else -> R.string.own_no_record
-                    },
-                ),
+                when {
+                    signing.debug -> stringResource(R.string.own_debug)
+                    // The same rules as for any app (ADR 0049, decision 3): a key that leaked confirms nothing.
+                    verdict is SignatureVerdict.Compromised -> stringResource(R.string.own_compromised, verdict.since)
+                    verdict is SignatureVerdict.Genuine -> stringResource(R.string.own_genuine)
+                    verdict is SignatureVerdict.Modified || verdict is SignatureVerdict.UnknownKey -> stringResource(R.string.own_not_genuine)
+                    else -> stringResource(R.string.own_no_record)
+                },
                 style = MaterialTheme.typography.bodyMedium,
             )
+            // After a key change, until the data or the app is updated (ADR 0049, decision 3, "The transition").
+            if (!signing.debug && verdict is SignatureVerdict.Genuine && verdict.pastKeyOnly) {
+                Text(stringResource(R.string.own_past_key), style = MaterialTheme.typography.bodyMedium)
+            }
         }
         item { HostSection() }
         item { Note(stringResource(R.string.own_updates)) }

@@ -41,6 +41,14 @@ class RulesTest {
     }
 
     @Test
+    fun `a copy signed with a key that leaked is a finding of its own, not a modified copy`() {
+        val compromised = SignatureVerdict.Compromised("App", "1".repeat(64), "2026-12-01")
+        val findings = Rules.forApp(app(), signature = compromised)
+        assertEquals(listOf(FindingKind.SIGNER_COMPROMISED), findings)
+        assertEquals(Severity.MEDIUM, FindingKind.SIGNER_COMPROMISED.severity)
+    }
+
+    @Test
     fun `a VPN app with accessibility is the most urgent finding`() {
         val findings = Rules.forApp(app(isVpnApp = true, special = setOf(SpecialAccess.ACCESSIBILITY), installer = null))
         assertEquals(FindingKind.VPN_WITH_REMOTE_CONTROL, findings.first())

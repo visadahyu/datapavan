@@ -17,6 +17,8 @@ enum class FindingKind(val severity: Severity) {
     TRAFFIC_SHARING(Severity.MEDIUM),
     REMOTE_SUPPORT(Severity.LOW),
     SCREEN_RECORDING(Severity.LOW),
+    /** Signed now with a recorded key that leaked (ADR 0049, decision 3): not modified, since genuine copies carried it. */
+    SIGNER_COMPROMISED(Severity.MEDIUM),
     UNKNOWN_SOURCE(Severity.INFO),
     SIGNER_UNKNOWN(Severity.INFO),
     LEAKED_KEY_FROM_STORE(Severity.INFO),
@@ -139,6 +141,7 @@ object Rules {
         if (SdkCategory.SCREEN_RECORDING in sdks) add(FindingKind.SCREEN_RECORDING)
         if (signature is SignatureVerdict.Modified) add(FindingKind.MODIFIED_APP)
         if (signature is SignatureVerdict.UnknownKey) add(FindingKind.SIGNER_UNKNOWN)
+        if (signature is SignatureVerdict.Compromised) add(FindingKind.SIGNER_COMPROMISED)
         val control = app.special intersect REMOTE_CONTROL
         if (app.isVpnApp && control.isNotEmpty()) add(FindingKind.VPN_WITH_REMOTE_CONTROL)
         if (!app.isVpnApp && !app.isSystem && control.isNotEmpty()) add(FindingKind.REMOTE_CONTROL)

@@ -598,4 +598,8 @@
          password. Neutral words (K J-2): nothing says that settings were erased, or that any are kept. -->
     <string name="frozen_title">Datapavan\'s VPN</string>
     <string name="frozen_body">Turn the VPN off to see its settings.</string>
+
+    <!-- ADR 0049, decision 3 (0.2.0), as in the audit app's file: a tool signed now with a key that leaked on a date.
+         %1$s is the tool's name, %2$s the date as YYYY-MM-DD. -->
+    <string name="signature_compromised">This copy of %1$s is signed with a key of its developer that leaked on %2$s. So this copy cannot be confirmed. Update %1$s, or install it again from its official website or store.</string>
 </resources>

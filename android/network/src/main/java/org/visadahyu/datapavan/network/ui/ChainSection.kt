@@ -342,6 +342,11 @@ private fun KeyVerdict(verdict: SignatureVerdict) {
             Text(stringResource(text, app), style = body, color = MaterialTheme.colorScheme.error)
             Fingerprint(verdict.fingerprint)
         }
+        // Not in red: genuine earlier releases carry the same key (ADR 0049, decision 3).
+        is SignatureVerdict.Compromised -> {
+            Text(stringResource(R.string.signature_compromised, app, verdict.since), style = body)
+            Fingerprint(verdict.fingerprint)
+        }
         // The network part looks for the table's package names only, so a build under another name is never the tool.
         is SignatureVerdict.Disguised -> Unit
     }

@@ -1028,6 +1028,7 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.REMOTE_SUPPORT -> R.string.finding_remote_support_title
     FindingKind.SCREEN_RECORDING -> R.string.finding_screen_recording_title
     FindingKind.SIGNER_UNKNOWN -> R.string.finding_signer_unknown_title
+    FindingKind.SIGNER_COMPROMISED -> R.string.finding_signer_compromised_title
     FindingKind.USER_CERTIFICATE_AUTHORITY -> R.string.finding_user_ca_title
     FindingKind.WIRELESS_DEBUGGING -> R.string.finding_wireless_debugging_title
     FindingKind.BOOTLOADER_UNLOCKED -> R.string.finding_bootloader_unlocked_title
@@ -1077,6 +1078,7 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.REMOTE_SUPPORT -> R.string.finding_remote_support_body
     FindingKind.SCREEN_RECORDING -> R.string.finding_screen_recording_body
     FindingKind.SIGNER_UNKNOWN -> R.string.finding_signer_unknown_body
+    FindingKind.SIGNER_COMPROMISED -> R.string.finding_signer_compromised_body
     FindingKind.USER_CERTIFICATE_AUTHORITY -> R.string.finding_user_ca_body
     FindingKind.WIRELESS_DEBUGGING -> R.string.finding_wireless_debugging_body
     FindingKind.BOOTLOADER_UNLOCKED -> R.string.finding_bootloader_unlocked_body

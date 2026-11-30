@@ -46,6 +46,11 @@ internal fun SignatureSection(verdict: SignatureVerdict) {
                 Text(stringResource(text, verdict.app), style = body, color = MaterialTheme.colorScheme.error)
                 Fingerprint(verdict.fingerprint)
             }
+            // Not in red: genuine earlier releases carry the same key (ADR 0049, decision 3).
+            is SignatureVerdict.Compromised -> {
+                Text(stringResource(R.string.signature_compromised, verdict.app, verdict.since), style = body)
+                Fingerprint(verdict.fingerprint)
+            }
             is SignatureVerdict.Disguised -> {
                 var shown by rememberSaveable { mutableStateOf(false) }
                 if (shown) {

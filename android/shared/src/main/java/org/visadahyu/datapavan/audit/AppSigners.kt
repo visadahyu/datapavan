@@ -18,6 +18,11 @@ data class SignerRecord(
     /** Whose key it is: `developer`, `google` or `fdroid`. */
     val controller: String,
     val debug: Boolean,
+    /**
+     * The day from which this certificate's key is held to have leaked, or null (ADR 0049, decision 3): the last column
+     * of `signers.tsv`, which 0.1.2 and earlier do not read.
+     */
+    val compromised: String? = null,
 )
 
 /** An app whose official certificates are known. */
@@ -45,6 +50,24 @@ sealed interface SignatureVerdict {
 
     /** A genuine build of a known app under another package name, such as a disguised build. */
     data class Disguised(override val app: String) : SignatureVerdict
+
+    /**
+     * Signed with a recorded key of the app that leaked on [since] (ADR 0049, decision 3). Genuine earlier releases
+     * carry the same key, so the copy is not shown as modified, and no longer as genuine either.
+     */
+    data class Compromised(override val app: String, val fingerprint: String, val since: String) : SignatureVerdict
+}
+
+/** How a certificate pinned by an earlier check compares with an app's signing now (ADR 0049, decision 3: the Verifier). */
+sealed interface PinnedChange {
+    /** The same certificate signs the app now. */
+    data object Same : PinnedChange
+
+    /** The pinned certificate was rotated to [to], its recorded successor in the app's lineage. */
+    data class Rotation(val from: String, val to: String) : PinnedChange
+
+    /** Any other change, which is reported. */
+    data class Unexplained(val from: String, val to: String) : PinnedChange
 }
 
 /** The list of official certificates, and the rules that judge an installed copy against it. */
@@ -52,8 +75,8 @@ class AppSigners(apps: List<KnownApp>) {
     private val byPackage = apps.associateBy { it.packageName }
 
     /** Developer keys, for recognising a known app under another name. Keys held by F-Droid or Google identify one build only. */
-    private val byDeveloperKey: Map<String, KnownApp> = apps
-        .flatMap { app -> app.records.filter { it.controller == "developer" && !it.debug }.map { it.sha256 to app } }
+    private val byDeveloperKey: Map<String, Pair<KnownApp, SignerRecord>> = apps
+        .flatMap { app -> app.records.filter { it.controller == "developer" && !it.debug }.map { it.sha256 to (app to it) } }
         .toMap()
 
     val size: Int get() = byPackage.size
@@ -67,18 +90,28 @@ class AppSigners(apps: List<KnownApp>) {
         val known = byPackage[packageName]
         if (known == null) {
             val single = signing.current.singleOrNull() ?: return null
-            return byDeveloperKey[single]?.let { SignatureVerdict.Disguised(it.name) }
+            val (app, record) = byDeveloperKey[single] ?: return null
+            // A key that leaked proves nothing of a build under another name (ADR 0049, decision 3).
+            return record.compromised?.let { SignatureVerdict.Compromised(app.name, single, it) } ?: SignatureVerdict.Disguised(app.name)
         }
         val recorded = known.records.associateBy { it.sha256 }
         if (signing.current.size > 1) {
-            // Several signers: every one of them must be recorded.
+            // Several signers: every one of them must be recorded, and none may have leaked.
             if (signing.current.all { it in recorded }) {
+                signing.current.firstNotNullOfOrNull { current -> recorded.getValue(current).compromised?.let { current to it } }
+                    ?.let { (current, since) -> return SignatureVerdict.Compromised(known.name, current, since) }
                 return SignatureVerdict.Genuine(known.name, recorded.getValue(signing.current.first()).controller, pastKeyOnly = false)
             }
         } else {
             val current = signing.current.firstOrNull() ?: return null
-            recorded[current]?.let { return SignatureVerdict.Genuine(known.name, it.controller, pastKeyOnly = false) }
-            signing.history.firstOrNull { it in recorded }?.let {
+            recorded[current]?.let {
+                // Signed now with a key that leaked (ADR 0049, decision 3): no longer genuine, and not modified.
+                return it.compromised?.let { since -> SignatureVerdict.Compromised(known.name, current, since) }
+                    ?: SignatureVerdict.Genuine(known.name, it.controller, pastKeyOnly = false)
+            }
+            // A lineage vouches for a newer key only through an older key that did not leak: whoever holds a leaked key
+            // can make a lineage from it to a key of their own (ADR 0049, decision 3, which changes ADR 0018's decision 5).
+            signing.history.firstOrNull { recorded[it]?.let { record -> record.compromised == null } == true }?.let {
                 return SignatureVerdict.Genuine(known.name, recorded.getValue(it).controller, pastKeyOnly = true)
             }
         }
@@ -95,6 +128,22 @@ class AppSigners(apps: List<KnownApp>) {
         }
     }
 
+    /**
+     * How [signing] of [packageName] compares with the certificate [pinned] by an earlier check (ADR 0049, decision 3,
+     * for the Verifier of ADR 0040). A change is a rotation only if the new certificate is recorded for the app and did
+     * not leak, and the app's lineage holds the pinned certificate just before it. Any other change, to a key the list
+     * does not hold included, is unexplained, and the Verifier reports it.
+     */
+    fun pinnedChange(packageName: String, pinned: String, signing: AppSigning): PinnedChange {
+        val now = signing.current.singleOrNull() ?: return PinnedChange.Unexplained(pinned, signing.current.joinToString(" "))
+        if (now == pinned) return PinnedChange.Same
+        val record = byPackage[packageName]?.records?.firstOrNull { it.sha256 == now }
+        val at = signing.history.indexOf(now)
+        val successor = at > 0 && signing.history[at - 1] == pinned
+        return if (record != null && record.compromised == null && successor) PinnedChange.Rotation(pinned, now)
+        else PinnedChange.Unexplained(pinned, now)
+    }
+
     companion object {
         const val APPS_PATH = "app-signers/apps.tsv"
         const val SIGNERS_PATH = "app-signers/signers.tsv"
@@ -102,12 +151,17 @@ class AppSigners(apps: List<KnownApp>) {
         /** Grades 1 to 4 are evidence; grade 5 is a single reading. */
         private const val MAX_PROVEN_GRADE = 4
 
-        /** Reads `apps.tsv` and `signers.tsv` as `data/app-signers/update.py` writes them. Malformed lines are skipped. */
+        /**
+         * Reads `apps.tsv` and `signers.tsv` as `data/app-signers/update.py` writes them. Malformed lines are skipped.
+         * `signers.tsv`'s columns are read by position. The compromised mark, a date or `-`, is the last one, the ninth,
+         * so that copies that read only the first six read the file as before (ADR 0049, decision 3).
+         */
         fun parse(apps: String, signers: String): AppSigners {
             val records = rows(signers).mapNotNull { columns ->
                 val grade = columns.getOrNull(2)?.toIntOrNull() ?: return@mapNotNull null
                 if (columns.size < 6 || !SHA256.matches(columns[1])) return@mapNotNull null
-                columns[0] to SignerRecord(columns[1], grade, columns[3].split(',').first(), columns[5] == "yes")
+                val compromised = columns.getOrNull(COMPROMISED_COLUMN)?.takeIf(DATE::matches)
+                columns[0] to SignerRecord(columns[1], grade, columns[3].split(',').first(), columns[5] == "yes", compromised)
             }.groupBy({ it.first }, { it.second })
             val known = rows(apps).mapNotNull { columns ->
                 if (columns.size < 3) return@mapNotNull null
@@ -122,5 +176,9 @@ class AppSigners(apps: List<KnownApp>) {
             .toList()
 
         private val SHA256 = Regex("[0-9a-f]{64}")
+
+        /** `signers.tsv`'s last column: the day from which a key is held to have leaked, or `-`. */
+        private const val COMPROMISED_COLUMN = 8
+        private val DATE = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
     }
 }

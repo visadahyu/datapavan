@@ -127,4 +127,16 @@
         <item quantity="other">Android said a screenshot was taken while the network part was on screen, %1$d times since it started.</item>
     </plurals>
     <string name="own_host_again">Look again</string>
+
+    <!--
+        ADR 0049, decision 3 (0.2.0): a copy signed now with a key that the data marks as leaked, from a date, is no
+        longer shown as genuine, and not as modified either, since genuine earlier releases carry the same key. %1$s is
+        the app's name, %2$s the date as YYYY-MM-DD. The self-check says the same of Datapavan itself, and says when
+        only an older key of Datapavan matched (after a key change, until the data or the app is updated).
+    -->
+    <string name="signature_compromised">This copy of %1$s is signed with a key of its developer that leaked on %2$s. So this copy cannot be confirmed. Update %1$s, or install it again from its official website or store.</string>
+    <string name="finding_signer_compromised_title">Signed with a key that leaked</string>
+    <string name="finding_signer_compromised_body">This copy is signed with a key of its developer that leaked. Genuine earlier copies carry the same key, so this copy cannot be confirmed. Update the app, or install it again from its official website or store.</string>
+    <string name="own_compromised">It matches an official key of Datapavan that leaked on %1$s, so this copy cannot be confirmed. Update Datapavan, or install it again from a channel you trust and compare its key.</string>
+    <string name="own_past_key">Only an earlier key of Datapavan matched. Datapavan changed its key, and the list this copy carries does not hold the new one yet. Updating the data or the app checks it.</string>
 </resources>

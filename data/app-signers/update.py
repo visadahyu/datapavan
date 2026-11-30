@@ -4,7 +4,12 @@
 
     data/app-signers/update.py [--cache DIR] [--cache-only]
     data/app-signers/update.py --read-play DIR --api LEVEL
+    data/app-signers/update.py --marks-only
 
+A certificate listed in compromised.tsv gets its date in signers.tsv's last column, the ninth, and every other
+certificate `-` (ADR 0049, decision 3). The column is last because the app reads the columns by position and
+releases up to 0.1.2 read only the first six. --marks-only rewrites that column from compromised.tsv and changes
+nothing else, with no network: after a key leaks, the mark must not wait for every source to be fetched again.
 
 Needs network access, apksigner and aapt2 from the Android SDK's build-tools, and a JDK's jarsigner and
 keytool. Downloaded APKs and indexes are untrusted: they are only read, by apksigner, aapt2 and the JDK,
@@ -241,6 +246,49 @@ def repository_index(repo, cache):
         return json.loads(archive.read("index-v1.json"))["packages"]
 
 
+SIGNERS_HEADER = [
+    "# SPDX-License-Identifier: CC0-1.0",
+    "# Official signing certificates of VPN, proxy and circumvention apps, and of Datapavan itself (ADR 0018,",
+    "# ADR 0024), written by update.py.",
+    "# Columns: package, SHA-256 of the signing certificate, grade (1 strongest to 5), whose key, channels,",
+    "# debug (yes: an Android debug certificate), checked, sources, compromised (the day from which the key is held",
+    "# to have leaked, from compromised.tsv, or -; ADR 0049).",
+]
+DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def compromised_marks():
+    """(package, sha256) -> the day from which the key is held to have leaked, from compromised.tsv."""
+    marks = {}
+    path = HERE / "compromised.tsv"
+    for number, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
+        if not line or line.startswith("#"):
+            continue
+        columns = line.split("\t")
+        if len(columns) != 4 or not re.fullmatch(r"[0-9a-f]{64}", columns[1]) or not DATE.fullmatch(columns[2]) \
+                or not columns[3].startswith("https://"):
+            raise Problem(f"compromised.tsv line {number}: package, SHA-256, YYYY-MM-DD and the notice's https URL")
+        if (columns[0], columns[1]) in marks:
+            raise Problem(f"compromised.tsv line {number}: {columns[0]} {columns[1]} is listed twice")
+        marks[(columns[0], columns[1])] = columns[2]
+    return marks
+
+
+def write_marks():
+    """Rewrites only the last column of signers.tsv from compromised.tsv (--marks-only)."""
+    marks = compromised_marks()
+    rows = [line.split("\t") for line in (HERE / "signers.tsv").read_text().splitlines()
+            if line and not line.startswith("#")]
+    known = {(r[0], r[1]) for r in rows}
+    missing = sorted(set(marks) - known)
+    if missing:
+        raise Problem("compromised.tsv lists certificates that signers.tsv does not hold: "
+                      + ", ".join(f"{p} {d}" for p, d in missing))
+    lines = SIGNERS_HEADER + ["\t".join(r[:8] + [marks.get((r[0], r[1]), "-")]) for r in rows]
+    (HERE / "signers.tsv").write_text("\n".join(lines) + "\n")
+    print(f"signers.tsv: {len(marks)} of {len(rows)} certificates marked compromised")
+
+
 def allowed_keys(url, cache):
     text = fetch(url, cache).read_text()
     block = re.search(r"^AllowedAPKSigningKeys:(.*(?:\n\s+-.*)*)", text, re.M)
@@ -255,7 +303,14 @@ def main():
     parser.add_argument("--read-play", type=pathlib.Path, metavar="DIR", help="record the Play APKs in DIR in play.tsv")
     parser.add_argument("--api", type=int, help="the API level of the device the Play APKs come from")
     parser.add_argument("--cache-only", action="store_true", help="read only files already in the cache")
+    parser.add_argument("--marks-only", action="store_true", help="rewrite only the compromised column, from compromised.tsv")
     args = parser.parse_args()
+    if args.marks_only:
+        try:
+            write_marks()
+        except Problem as error:
+            sys.exit(f"Problem: {error}")
+        return
     global OFFLINE
     OFFLINE = args.cache_only
     if args.read_play:
@@ -371,18 +426,19 @@ def main():
             if line and not line.startswith("#"):
                 columns = line.split("\t")
                 checked[(columns[0], columns[1])] = columns[6]
-    lines = [
-        "# SPDX-License-Identifier: CC0-1.0",
-        "# Official signing certificates of VPN, proxy and circumvention apps, and of Datapavan itself (ADR 0018,",
-        "# ADR 0024), written by update.py.",
-        "# Columns: package, SHA-256 of the signing certificate, grade (1 strongest to 5), whose key, channels,",
-        "# debug (yes: an Android debug certificate), checked, sources.",
-    ]
+    try:
+        marks = compromised_marks()
+    except Problem as error:
+        problems.append(str(error))
+        marks = {}
+    for key in sorted(set(marks) - set(found)):
+        problems.append(f"compromised.tsv lists {key[0]} {key[1]}, which no source records")
+    lines = list(SIGNERS_HEADER)
     for (package, digest), entry in sorted(found.items()):
         lines.append("\t".join([
             package, digest, str(min(entry["grades"])), ",".join(sorted(entry["controllers"])),
             ",".join(sorted(entry["channels"])), "yes" if entry["debug"] else "no", checked.get((package, digest), today),
-            " ".join(sorted(entry["sources"])),
+            " ".join(sorted(entry["sources"])), marks.get((package, digest), "-"),
         ]))
     (HERE / "signers.tsv").write_text("\n".join(lines) + "\n")
     grades = [min(e["grades"]) for e in found.values()]

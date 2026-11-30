@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: CC0-1.0
+# Signing certificates whose keys are held to have leaked (ADR 0049, decision 3), written by hand, each with the
+# project's public notice. update.py copies each date into the last column of signers.tsv, where the app reads it: a
+# copy signed now with such a key is no longer shown as genuine, and a lineage through it makes no other key genuine.
+# Columns: package, SHA-256 of the signing certificate, the day from which the key is held to have leaked
+# (YYYY-MM-DD), the notice.
