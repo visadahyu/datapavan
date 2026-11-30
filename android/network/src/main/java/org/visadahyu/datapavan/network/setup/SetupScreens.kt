@@ -539,7 +539,16 @@ private fun Battery(state: Checklist.State, battery: Checklist.Battery, steps: L
     }
     battery.pauseIfUnusedOff?.let { off ->
         Text(
-            stringResource(if (off) R.string.setup_battery_unused_off_quoted else R.string.setup_battery_unused_on_quoted, quotedLabel("unused_app_setting")),
+            stringResource(
+                when {
+                    off -> R.string.setup_battery_unused_off_quoted
+                    // What it takes back, by version: from Android 17 the local-network grant; before, nothing Advanced
+                    // holds (notifications are never taken back from 13), only the stop.
+                    Build.VERSION.SDK_INT >= PhoneFacts.LOCAL_NETWORK_SDK -> R.string.setup_battery_unused_on_quoted
+                    else -> R.string.setup_battery_unused_on_stops_quoted
+                },
+                quotedLabel("unused_app_setting"),
+            ),
             style = MaterialTheme.typography.bodyMedium,
             color = if (off) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.error,
             modifier = Modifier.testTag("setup-unused-${if (off) "off" else "on"}"),

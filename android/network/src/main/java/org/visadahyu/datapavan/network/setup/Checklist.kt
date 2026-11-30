@@ -48,9 +48,10 @@ object Checklist {
         /** `UsageStatsManager.getAppStandbyBucket()`; the restricted bucket (45) stops the log's expiry job. */
         val bucket: Int?,
         /**
-         * "Pause app activity if unused" (Android 11 and later) as `PackageManager.isAutoRevokeWhitelisted()` reads it:
-         * true once the user turned it off for Advanced; null before Android 11, which has none. Android exempts no VPN
-         * app from it (PermissionController's HibernationPolicy, read for W9; VPN.md).
+         * "Pause app activity if unused" (Android 12 and later) as `PackageManager.isAutoRevokeWhitelisted()` reads it:
+         * true once the user turned it off for Advanced; null before Android 12: Android 10 has none, and Android 11's
+         * only takes back runtime permissions, of which Advanced holds none there. Android exempts no VPN app from it
+         * (PermissionController's HibernationPolicy, read for W9; VPN.md).
          */
         val pauseIfUnusedOff: Boolean?,
     ) {

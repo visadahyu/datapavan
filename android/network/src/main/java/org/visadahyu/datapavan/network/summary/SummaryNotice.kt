@@ -23,8 +23,10 @@ import org.visadahyu.datapavan.setup.Setup
 
 /**
  * ADR 0046 (a)'s summary notification (W9, part 2), posted by the running tunnel: on a channel of its own, low
- * importance, silent, no badge, hidden on the lock screen (`VISIBILITY_SECRET`), kept off a paired watch (local only),
- * computed on the phone from the engine's memory alone, never naming an app or a destination. Only after onboarding's
+ * importance, silent, no badge, hidden on the lock screen (`VISIBILITY_SECRET`), local only (`FLAG_LOCAL_ONLY`, which
+ * Wear OS's bridge honours: not sent to a paired Wear OS watch), computed on the phone from the engine's memory alone,
+ * never naming an app or a destination, and kept nowhere by Datapavan (Android's notification history, where the user
+ * turned it on, keeps it 24 hours, as it keeps every notification). Only after onboarding's
  * question was answered "No" with the summary on, never under ADR 0047's profile, and only where Android lets
  * notifications show ([Steps.summaryShown]). A tap opens "Now", behind Advanced's own lock. Read again each minute
  * while the screen is on and at each screen-on, not while it is off, when no one sees it. The user may dismiss it; it

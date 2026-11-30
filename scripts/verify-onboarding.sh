@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # W9 part 2's emulator check (docs/VPN.md, "Onboarding, the checklist and the tiles"): Advanced's onboarding, its setup
-# checklist, the summary notification and the two Quick Settings tiles, on the emulators of Android 11, 15 and 17, in
-# the onboarding shard. Nothing names a real app or server: the other VPN is the lab's own reference observer
-# (lab/gaps-observer), which forwards nothing.
+# checklist, the summary notification and the two Quick Settings tiles, in the onboarding shard: CI runs it on the
+# Android 15 emulator, and scripts/emulator-shards.sh --avd on the emulators of Android 11 and 17 too before a push.
+# Nothing names a real app or server: the other VPN is the lab's own reference observer (lab/gaps-observer), which
+# forwards nothing.
 #   1. a first start opens onboarding's first step, a tile's tap before the question opens onboarding, nothing is posted;
 #      the checklist opened before the question asks for Advanced's code first (W9 part 1's review K1);
 #   2. "I'm not sure" asks for Advanced's own code first, shows what it costs, and skips the retention; the summary is off;
@@ -263,7 +264,8 @@ fi
 
 echo "== 5. the VPN settings, the battery list and Pause app activity if unused open"
 for item in setup-vpn-settings setup-battery-list setup-unused; do
-    if [ "$item" = setup-unused ] && [ "$SDK" -lt 30 ]; then continue; fi
+    # "Pause app activity if unused" is offered from Android 12: Android 11's takes back only runtime permissions.
+    if [ "$item" = setup-unused ] && [ "$SDK" -lt 31 ]; then continue; fi
     scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
     sleep 3
     case $(focused) in

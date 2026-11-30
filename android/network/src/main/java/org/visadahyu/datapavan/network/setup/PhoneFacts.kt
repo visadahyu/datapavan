@@ -75,7 +75,9 @@ internal object PhoneFacts {
             ignoringOptimisations = power?.isIgnoringBatteryOptimizations(context.packageName) == true,
             backgroundRestricted = activity?.isBackgroundRestricted == true,
             bucket = usage?.appStandbyBucket,
-            pauseIfUnusedOff = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) context.packageManager.isAutoRevokeWhitelisted else null,
+            // Android 11's switch only takes back runtime permissions, of which Advanced holds none there: from 12, where
+            // it also stops a hibernated app (the claims review's minor).
+            pauseIfUnusedOff = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) context.packageManager.isAutoRevokeWhitelisted else null,
         )
     }
 

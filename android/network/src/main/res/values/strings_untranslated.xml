@@ -315,7 +315,7 @@
     <!-- Step 2, below ADR 0047's question: ADR 0046 (a)'s summary notification. -->
     <string name="setup_summary_title">The summary notification</string>
     <string name="setup_summary_what">While Datapavan\'s VPN runs, a quiet notification can say how many apps you were not using sent data, and how much. For example: In the last 10 minutes, 3 apps you were not using sent 2.1 MB.</string>
-    <string name="setup_summary_who">It never names an app or a place. It is hidden on the lock screen and kept off a paired watch, but anyone who unlocks the phone can read it, and so can apps you let read your notifications.</string>
+    <string name="setup_summary_who">It never names an app or a place, and Datapavan keeps it nowhere. It is hidden on the lock screen and not sent to a paired Wear OS watch. But anyone who unlocks the phone can read it, and so can apps you let read your notifications. If Android\'s notification history is on, Android keeps it there for 24 hours.</string>
     <string name="setup_summary_switch">Show the summary</string>
     <string name="setup_summary_profile">With Keep nothing on this phone on, the summary is off.</string>
     <!-- Step 3 (ADR 0040, decision 2). log_keep_none and log_keep_days are the choices' names. -->
@@ -348,7 +348,7 @@
     <string name="other_vpn_maybe_confirm">Start</string>
     <!-- Under Android's lockdown ("Block connections without VPN"), the stop from the network screen and the tile. -->
     <string name="lockdown_stop_title">Stop and block every app?</string>
-    <string name="lockdown_stop_body">Android is set to block connections without a VPN. If you stop Datapavan\'s VPN, no app can reach the internet until you start it again. Android does not start it again by itself.</string>
+    <string name="lockdown_stop_body">Android is set to block connections without a VPN. If you stop Datapavan\'s VPN, no app can reach the internet until you start it again. Android starts it again by itself only when the phone restarts or Datapavan is updated.</string>
     <string name="lockdown_stop_confirm">Stop it</string>
     <!-- The setup checklist. %1$s of setup_item_title is an item's name, %2$s its state (setup_state_*). -->
     <string name="setup_checklist_title">Set-up checklist</string>
@@ -385,7 +385,7 @@
     <string name="setup_item_private_dns">Private DNS</string>
     <!-- %1$s is Android's label of Private DNS. -->
     <string name="setup_dns_strict_quoted">\"%1$s\" is set to a provider. Android then sends every app\'s lookups to it, encrypted, past Datapavan, so Datapavan names those connections only by the provider.</string>
-    <string name="setup_dns_strict_stays">Datapavan does not ask you to turn it off: that would show your lookups to the network.</string>
+    <string name="setup_dns_strict_stays">Datapavan does not ask you to turn it off: while Datapavan\'s VPN is off, and for apps you left out of it, that would show their lookups to the network.</string>
     <!-- %1$s and %2$s are Android's labels of Private DNS's off and automatic. -->
     <string name="setup_dns_chain_quoted">Sending apps through your tool needs it set to \"%1$s\" or \"%2$s\".</string>
     <string name="setup_dns_unknown_quoted">\"%1$s\" is not set to a provider. Once Datapavan\'s VPN runs, it tells off and automatic apart.</string>
@@ -419,7 +419,9 @@
     <string name="setup_battery_bucket">Android has put Datapavan in its most restricted group, which stops the log\'s daily clean-up.</string>
     <string name="setup_app_page">Open Datapavan Advanced\'s app page</string>
     <!-- %1$s is Android's label of "Pause app activity if unused". -->
-    <string name="setup_battery_unused_on_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android takes back its permissions and, while its VPN is not running, stops it. Turn it off for Datapavan.</string>
+    <!-- From Android 17, where the switch also takes back the local-network grant; setup_battery_unused_on_stops_quoted on Android 12 to 16. -->
+    <string name="setup_battery_unused_on_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android takes back its access to the local network and, while its VPN is not running, stops it. Turn it off for Datapavan.</string>
+    <string name="setup_battery_unused_on_stops_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android stops it while its VPN is not running. Turn it off for Datapavan.</string>
     <string name="setup_battery_unused_off_quoted">\"%1$s\" is off for Datapavan.</string>
     <!-- The maker's own battery manager. %1$s is the maker's name, such as Samsung. -->
     <string name="setup_maker_title">%1$s\'s own battery settings</string>
@@ -445,7 +447,7 @@
     <string name="battery_step_choose">Choose %1$s.</string>
     <string name="battery_step_choose_for_app">Find Datapavan Advanced and choose %1$s.</string>
     <string name="setup_item_tiles">Quick Settings tiles</string>
-    <string name="setup_tiles_body">Two tiles can go in Quick Settings: Datapavan turns its VPN on and off, and Pause blocking pauses tracker blocking for ten minutes. While the phone is locked they show only whether the VPN is on, and each tap asks for the phone\'s unlock first.</string>
+    <string name="setup_tiles_body">Two tiles can go in Quick Settings: Datapavan turns its VPN on and off, and Pause blocking pauses tracker blocking for ten minutes. While the phone is locked, Datapavan shows only whether its VPN is on, Pause blocking only whether blocking is paused and for how many minutes, and each tap asks for the phone\'s unlock first.</string>
     <string name="setup_tiles_added">Both tiles are in Quick Settings.</string>
     <string name="setup_tiles_add_network">Add the Datapavan tile</string>
     <string name="setup_tiles_add_pause">Add the Pause blocking tile</string>

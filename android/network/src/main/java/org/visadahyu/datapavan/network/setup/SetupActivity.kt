@@ -427,8 +427,8 @@ class SetupActivity : ComponentActivity() {
         onBatteryList = { PhoneFacts.open(this, PhoneFacts.batteryList()) },
         onAppPage = { PhoneFacts.open(this, PhoneFacts.appPage(this)) },
         onPauseIfUnused = {
-            // Android 10 has no such switch, and the checklist offers none there.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) PhoneFacts.open(this, PhoneFacts.pauseIfUnused(this))
+            // The checklist offers it from Android 12 (PhoneFacts.battery).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PhoneFacts.open(this, PhoneFacts.pauseIfUnused(this))
         },
         onAddTile = ::addTile,
         onNetworkScreen = {

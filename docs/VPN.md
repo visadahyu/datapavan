@@ -254,9 +254,11 @@ but nothing for a VPN, always-on or not; a running app is skipped at a run, and 
 visible or a component of it was used. On the Android 15 emulator, with the threshold set to a second and the job run by
 hand: a running tunnel was skipped; Advanced stopped was hibernated (Android 12 and later stop a hibernated app); the
 user's switch off for Advanced kept it from hibernation. Android 11 only revokes runtime permissions, of which Advanced
-holds none there; from 13, `POST_NOTIFICATIONS` is never revoked; on 17, `ACCESS_LOCAL_NETWORK` would be. So the
-checklist reads the switch (`isAutoRevokeWhitelisted`) and opens it for Advanced (`ACTION_AUTO_REVOKE_PERMISSIONS`),
-with Android's own label; ADR 0034's open question 6 is settled.
+holds none there; from 13, `POST_NOTIFICATIONS` is never revoked; on 17, `ACCESS_LOCAL_NETWORK` would be. So from
+Android 12 the checklist reads the switch (`isAutoRevokeWhitelisted`) and opens it for Advanced
+(`ACTION_AUTO_REVOKE_PERMISSIONS`), with Android's own label, saying that Android would stop Advanced and, from 17,
+take back its local-network grant; on Android 11 it shows nothing of it (W9 part 2's claims review). ADR 0034's open
+question 6 is settled.
 
 **Battery.** The checklist says, without a permission, whether Advanced is in Android's "not optimised" list (said, not
 asked for: the network part keeps network access without it, ADR 0034), whether its background use is restricted, and
@@ -273,7 +275,9 @@ none: no page of their own could be read or found, and dontkillmyapp.com's steps
 on (Oppo's are for Android 9, OnePlus's of the OnePlus 6 era, with no OxygenOS version; W9 part 2's review K3). `scripts/battery-guides.py` holds every row to its source and licence.
 
 **The summary notification** (ADR 0046 (a)) is posted by the running tunnel, on a channel of its own, low, silent, no
-badge, hidden on the lock screen and kept off a paired watch: "In the last 10 minutes, N apps you were not using sent
+badge, hidden on the lock screen and local only (`FLAG_LOCAL_ONLY`, which Wear OS's bridge honours: not sent to a
+paired Wear OS watch), kept nowhere by Datapavan (Android's notification history, where the user turned it on, keeps
+it 24 hours, as it keeps every notification): "In the last 10 minutes, N apps you were not using sent
 X", or for five minutes after the screen comes on, while it was off; counts and sizes only, the tool not counted, its
 floor 0 until the lab run sets it with "Now"'s, and the A40's paired battery measurement is that lab run's. It is posted
 only after the question was answered "No" with it left on, never under the profile; a tap opens "Now" behind the lock;
@@ -294,7 +298,8 @@ activity for `ACTION_QS_TILE_PREFERENCES` that reads nothing of its intent, afte
 Advanced's lock.
 
 Checked by the JVM tests (`setup/`, `tiles/`, `summary/`), `scripts/battery-guides.py` in `check.sh data`, and
-`scripts/verify-onboarding.sh` in the onboarding shard on the Android 11, 15 and 17 emulators.
+`scripts/verify-onboarding.sh` in the onboarding shard: CI runs it on the Android 15 emulator, and
+`scripts/emulator-shards.sh` on the Android 11 and 17 emulators too before a push.
 
 ## Engineering constraints
 

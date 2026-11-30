@@ -397,8 +397,9 @@ amendment.
    its packets to a LAN address enter the tunnel. How the network part reads another app's grant by UID, the
    implicit grant of apps targeting 36 or lower included. mDNS, SSDP and broadcast with the tunnel's routes.
 4. **The tile** turns the tunnel on without a foreground service on 10 to 17, and opens the network screen when
-   consent is missing. Answered for 11, 15 and 17 by `scripts/verify-onboarding.sh` (W9, part 2): the tap's
-   `startService` starts it, the panel being shown; 10 is not in the network shard.
+   consent is missing. Answered for 11, 15 and 17 by `scripts/verify-onboarding.sh` (W9, part 2), run on those
+   emulators before the push (CI's onboarding shard runs Android 15 only): the tap's `startService` starts it, the panel
+   being shown; 10 is not in the onboarding shard.
 5. **After an update without always-on:** does the tunnel come back, and could a `MY_PACKAGE_REPLACED`
    receiver (no permission needed) restart it without a foreground service.
 6. **Unused-app hibernation** (Android 11 and later): does a running VPN count as use, or are

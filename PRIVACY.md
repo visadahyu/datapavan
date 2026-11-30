@@ -143,7 +143,8 @@ is kept or sent: each audit reads it again.
   the VPN stays off after a restart), whether Android last ended it for another VPN app or from its settings (so that
   the tile asks before it starts it again), and whether the two Quick Settings tiles are added. Nothing about any app. The
   summary notification, if you chose it, is worked out on the phone from what "Now" holds in memory, says only how many
-  apps sent how much, and is kept nowhere.
+  apps sent how much, and Datapavan keeps it nowhere; where Android's notification history is on, Android keeps it
+  there for 24 hours, as it keeps every notification.
 - **The WireGuard configurations you add,** at most eight: each one's text, which holds its private key and its
   server, and the name you gave it, encrypted under a key that Android's keystore keeps (in the phone's separate
   security chip where it has one), in storage that is never backed up or moved to another phone. Beside them, also

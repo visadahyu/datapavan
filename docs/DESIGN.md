@@ -1206,7 +1206,7 @@ Settings tiles, "Datapavan" and "Pause blocking", not active tiles, so that Syst
 no count; counts only unlocked and never under the profile; starts, stops and pauses after the phone's unlock; under
 lockdown the Off confirms first, since Android does not start an always-on VPN its own app stopped (AOSP's `Vpn`, and
 the emulator). Checked by JVM tests, `scripts/battery-guides.py` and `scripts/verify-onboarding.sh` in the onboarding
-shard on the Android 11, 15 and 17 emulators, a TalkBack walk and the screens in Persian. The strings are in English until
+shard (CI runs it on the Android 15 emulator; before a push, `scripts/emulator-shards.sh` on 11 and 17 too), a TalkBack walk and the screens in Persian. The strings are in English until
 part 3's translations; the summary's floor and its battery cost wait for ADR 0046's lab run.
 
 | # | Milestone | Done when |
