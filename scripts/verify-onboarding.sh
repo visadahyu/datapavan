@@ -7,8 +7,13 @@
 #   1. a first start opens onboarding's first step, a tile's tap before the question opens onboarding, nothing is posted;
 #      the checklist opened before the question asks for Advanced's code first (W9 part 1's review K1);
 #   2. "I'm not sure" asks for Advanced's own code first, shows what it costs, and skips the retention; the summary is off;
-#   3. "No": the retention is asked; Android's notifications are asked in the start's context (Android 13 and later), a
-#      refusal of the VPN consent is said and onboarding goes on to the checklist;
+#      Home on its screen of costs closes the lock under the profile (review O4), and so does Home after a rotation of
+#      a guarded step (review O2);
+#   3. "No": the retention is asked; with the lab's VPN up the start step's first tap asks before it takes the slot; the
+#      notifications are asked in the start's context (Android 13 and later), a refusal of the VPN consent is said and
+#      onboarding goes on to the checklist; with no consent held, the tile's tap asks for it on the network screen, after
+#      the unlock (review T2); with consent held and the lab's VPN up, the checklist's notifications button starts nothing
+#      and takes no slot (review O1);
 #   4. Android 17: the local-network grant is asked from the checklist, with "Now"'s flag that it was asked once;
 #   5. the VPN settings, the battery list and "Pause app activity if unused" open;
 #   6. "Pause app activity if unused" (Android 12 and later; PermissionController's hibernation job with a threshold of a
@@ -17,12 +22,14 @@
 #   7. the tiles, added and clicked through cmd statusbar: "Datapavan" starts and stops the tunnel, "Pause blocking"
 #      pauses blocking for ten minutes and a second tap resumes; a long press's activity opens "Now"; the summary is
 #      posted hidden on the lock screen, local only, low, naming no app;
-#   8. with a PIN set (locksettings, removed after): the tile shows no count once the screen went off, and a tap on the
-#      locked phone stops nothing until the phone is unlocked;
-#   9. with the lab's VPN up, the tile starts nothing: the network screen says what starting would do, and the lab's VPN
-#      keeps the slot;
+#   8. with a PIN set (locksettings, removed after): the tile shows no count once the screen went off, in its own log and
+#      in SystemUI's own text, and a tap on the locked phone stops nothing until the phone is unlocked;
+#   9. with the lab's VPN up after it took the slot from Datapavan's, the tile and the network screen's switch start
+#      nothing: the screen says what starting would do, and the lab's VPN keeps the slot; with the lab's VPN gone, the
+#      slot taken from the last run still has the tile ask first, and the confirmed start clears it (review T2);
 #  10. a restart without always-on leaves the tile at "Off until you turn it on" and the checklist's always-on at "needs
-#      a look"; then always-on with lockdown, set through secure settings and a reboot: the tunnel reads both, the tile's
+#      a look"; always-on with lockdown turned on in Android's VPN settings while the tunnel runs: the tunnel reads both
+#      again, and the tile's Off asks first (review T1); then after a reboot: Android starts the tunnel, the tile's
 #      Off opens the stop's confirmation, and Android does not start the tunnel again once Advanced stopped it (AOSP's
 #      Vpn); the settings cleared and the emulator restarted after, so that no lockdown outlives the check.
 #
@@ -53,6 +60,7 @@ ALWAYS_ON_SET=""
 
 cleanup() {
     adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+    adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     if [ -n "$PIN_SET" ]; then adb shell locksettings clear --old "$PIN" >/dev/null 2>&1 || true; fi
     if [ -n "$ALWAYS_ON_SET" ]; then
@@ -116,6 +124,67 @@ type_into() {
     sleep 1
     adb shell input text "$2"
     adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+}
+# Opens Advanced's own lock with the code.
+unlock_app() {
+    type_into lock-code "$CODE"
+    tap_id lock-open || fail "no button to open Advanced's lock"
+}
+# Turns the screen to $1 quarter-turns (0 or 1), so that the screen on top is made again.
+rotate() {
+    adb shell settings put system accelerometer_rotation 0 </dev/null
+    adb shell settings put system user_rotation "$1" </dev/null
+    sleep 4
+}
+# Leaves the screen with Home and opens onboarding again: under the profile, the lock asks for the code.
+home_and_back() {
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+    adb shell am start -n "$PKG/$SETUP" >/dev/null </dev/null
+}
+# The lab's own VPN, up with its slot; and gone.
+observer_up() {
+    adb shell appops set "$OBSERVER" ACTIVATE_VPN allow </dev/null
+    adb shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null </dev/null
+    within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up"
+}
+observer_gone() { ! vpn_owner_is "$OBSERVER"; }
+observer_down() {
+    adb shell am force-stop "$OBSERVER" </dev/null
+    within 20 observer_gone || fail "the lab's VPN did not go"
+}
+tile_said() { grep -q "$1" <<<"$(tile_log)"; }
+reads_lockdown() { grep -q '^ *always-on true lockdown true' <<<"$(dump)"; }
+# The network part's state preferences (TunnelState), which the service's dump cannot show once it stopped.
+state_file() { adb shell run-as "$PKG" cat shared_prefs/network_state.xml </dev/null 2>/dev/null | tr -d '\r'; }
+# Taps the settings button of the row titled $1 in Android's VPN settings: the button whose middle is nearest the
+# title's, from the screen's dump.
+tap_gear_of() {
+    local xy
+    dump_screen || return 1
+    xy=$(adb shell cat "$DUMP" </dev/null | python3 -I -c '
+import re, sys
+nodes = re.findall(r"<node [^>]*>", sys.stdin.read())
+def box(node):
+    m = re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node)
+    return tuple(map(int, m.groups())) if m else None
+titles = [box(n) for n in nodes if ("text=\"%s\"" % sys.argv[1]) in n and box(n)]
+gears = [box(n) for n in nodes if "id/settings_button" in n and box(n)]
+pairs = [(abs((t[1] + t[3]) / 2 - (g[1] + g[3]) / 2), g) for t in titles for g in gears]
+pairs = [p for p in pairs if p[0] < 160]
+if pairs:
+    g = min(pairs)[1]
+    print((g[0] + g[2]) // 2, (g[1] + g[3]) // 2)
+' "$1")
+    [ -n "$xy" ] || return 1
+    # shellcheck disable=SC2086
+    adb shell input tap $xy
+}
+# Turns on the switch titled $1 on Android's settings page on screen, and answers Android's confirmation if it asks.
+settings_switch_on() {
+    tap_text "$1" || fail "Android's VPN page has no \"$1\""
+    sleep 2
+    if has_id android:id/button1; then tap_id android:id/button1; sleep 2; fi
 }
 # Taps a button of Android's own dialog by its resource id, waiting for it.
 tap_android() { within 20 has_id "$1" || fail "Android's dialog did not show $1"; tap_id "$1"; }
@@ -210,8 +279,30 @@ type_into lock-set-again "$CODE"
 tap_id lock-set-save || fail "no button to set the code"
 within 30 has_id profile-unsure-continue || fail "the screen after I'm not sure did not show"
 [ "$(adb shell run-as "$PKG" cat no_backup/profile </dev/null | tr -d '\r')" = on ] || fail "I'm not sure did not turn the switch on"
+# Review O4: the screen of costs, whose switch turns the profile off, is behind the lock from the answer's storing on:
+# Home there closes the lock under the profile, and onboarding asks for the code on its return.
+home_and_back
+within 15 has_id lock-code || fail "Home on the screen after I'm not sure left Advanced's lock open"
+has_id profile-unsure-continue && fail "the screen after I'm not sure showed around the lock"
+unlock_app
+within 20 has_id setup-profile || fail "the question did not show again once the lock was open"
+scroll_to_id profile-answer-unsure && tap_id profile-answer-unsure || fail "no answer I'm not sure the second time"
+scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue the second time"
+within 30 has_id profile-unsure-continue || fail "the screen after I'm not sure did not show the second time"
+ok "Home on the screen after I'm not sure closed the lock"
 tap_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
 within 30 has_id setup-tool || fail "the profile on did not go on to the tool's step"
+# Review O2: a rotation of a guarded step hands its count over to the screen made again, so that Home after it still
+# closes the lock under the profile.
+rotate 1
+within 20 has_id setup-tool || fail "the tool's step did not come back after a rotation"
+rotate 0
+within 20 has_id setup-tool || fail "the tool's step did not come back after the rotation back"
+home_and_back
+within 15 has_id lock-code || fail "Home after a rotation of a guarded onboarding step left Advanced's lock open"
+unlock_app
+within 20 has_id setup-tool || fail "the tool's step did not show once the lock was open"
+ok "a rotation of a guarded step, then Home: the lock closed"
 grep -q 'summary=off' <<<"$(setup_file)" || fail "the summary is not off under the profile: $(setup_file)"
 grep -q 'retention' <<<"$(setup_file)" && fail "the retention was passed under the profile: $(setup_file)"
 ok "the code first, the retention skipped, the summary off: $(setup_file)"
@@ -237,10 +328,22 @@ onboard_no() {
 }
 onboard_no
 grep -q 'summary=on' <<<"$(setup_file)" || fail "No with the switch left on did not keep the summary on: $(setup_file)"
+# Another VPN up as the start step shows (the claims review's minor): its first tap says so and waits for a second.
+observer_up
+tap_id setup-start-button || fail "no start button"
+within 15 has_id other-vpn-confirm || fail "the start step with the lab's VPN up did not ask before taking its slot"
+has_id other-vpn-up || fail "the start step's ask does not say that another VPN is on"
+vpn_owner_is "$OBSERVER" || fail "the start step's first tap took the lab's VPN's slot"
+adb shell input keyevent KEYCODE_BACK
+# The dialog is a window of its own; the step's words under it are read once it is gone.
+within 15 has_id setup-other-vpn || fail "the start step does not say that another VPN is on"
+observer_down
+ok "the start step's first tap with the lab's VPN up asked first"
 tap_id setup-start-button || fail "no start button"
 if [ "$SDK" -ge 33 ]; then
-    within 20 has_id com.android.permissioncontroller:id/permission_allow_button || fail "the start did not ask for notifications"
-    tap_id com.android.permissioncontroller:id/permission_allow_button
+    # Refused once, so that Android asks again from the checklist's button below.
+    within 20 has_id com.android.permissioncontroller:id/permission_deny_button || fail "the start did not ask for notifications"
+    tap_id com.android.permissioncontroller:id/permission_deny_button
 fi
 tap_android android:id/button2
 within 15 has_id setup-refused || fail "a refused consent was not said"
@@ -248,6 +351,45 @@ tap_id setup-skip || fail "no Not now after the refusal"
 within 15 has_id setup-checklist || fail "onboarding did not go on to the checklist after the refusal"
 grep -q 'start' <<<"$(setup_file)" || fail "onboarding is not done after Not now: $(setup_file)"
 ok "the retention asked, the notifications in context, the refusal said, the checklist after it"
+# Review T2: the tile decides a start without VpnService.prepare and prepares only after the unlock; with no consent
+# held, the network screen asks for it.
+adb shell input keyevent KEYCODE_HOME
+click "$TILE"
+tile_said '^tile network click START' || fail "the tile's tap with no consent held was not a start: $(tile_log | tail -2)"
+within 15 tile_said '^tile network unlocked CONSENT' || fail "after the unlock, the tile did not find the consent missing: $(tile_log | tail -2)"
+within 20 has_id android:id/button2 || fail "the tile's start with no consent held did not ask for it: $(focused)"
+tap_id android:id/button2
+stopped || fail "the tunnel started with no consent"
+adb shell input keyevent KEYCODE_HOME
+ok "with no consent held, the tile asked for it after the unlock"
+# Review O1: the checklist's notifications button asks Android's dialog alone. With consent held and the lab's VPN up,
+# it starts nothing and takes no slot. Android 13 and later only: before, notifications need no grant, and the
+# checklist offers no button.
+allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+if [ "$SDK" -ge 33 ]; then
+    observer_up
+    adb shell am start -n "$PKG/$SETUP" --ez checklist true >/dev/null </dev/null
+    within 20 has_id setup-checklist || fail "the checklist did not open"
+    scroll_to_id setup-notifications && tap_id setup-notifications || fail "the checklist offers no notifications button"
+    sleep 3
+    if has_id com.android.permissioncontroller:id/permission_allow_button; then
+        tap_id com.android.permissioncontroller:id/permission_allow_button
+    else
+        # Android's notification settings for Advanced, where it asks no more.
+        back_to_window "$PKG/$SETUP" 15 || fail "Back from the notification settings did not return to the checklist: $(focused)"
+    fi
+    sleep 5
+    stopped || fail "the checklist's notifications button started Datapavan"
+    vpn_owner_is "$OBSERVER" || fail "the checklist's notifications button took the lab's VPN's slot"
+    observer_down
+    adb shell input keyevent KEYCODE_HOME
+    ok "the checklist's notifications button took no slot"
+else
+    echo "skipped: Android $SDK asks no notifications grant, and the checklist offers no button"
+fi
+# The checklist again, for the steps that follow.
+adb shell am start -n "$PKG/$SETUP" --ez checklist true >/dev/null </dev/null
+within 20 has_id setup-checklist || fail "the checklist did not open again"
 
 echo "== 4. the local network, Android 17"
 if [ "$SDK" -ge 37 ]; then
@@ -375,6 +517,9 @@ sleep 3
 grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the tile kept its count after the screen went off: $(last_tile network)"
 adb shell input keyevent KEYCODE_WAKEUP
 sleep 2
+# The log cleared after the screen-off's line, so that the locked panel's own drawing is the one read (the claims
+# review's minor).
+adb logcat -c
 panel
 dump_screen || fail "the locked screen could not be read"
 # The tile's node: its text "Datapavan, ..." where SystemUI shows the tile large, its description alone where it shows
@@ -382,7 +527,10 @@ dump_screen || fail "the locked screen could not be read"
 node=$(adb shell cat "$DUMP" </dev/null | tr '>' '\n' | grep -E 'text="Datapavan, |content-desc="Datapavan"' | head -1 || true)
 bounds=$(grep -o 'bounds="[^"]*"' <<<"$node" | grep -o '[0-9]\+' | tr '\n' ' ' || true)
 [ -n "$bounds" ] || fail "the locked phone's Quick Settings show no Datapavan tile"
+[ -n "$(last_tile network)" ] || fail "the locked panel did not draw the tile"
 grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the locked phone's tile says more than On: $(last_tile network)"
+# SystemUI's own text of the tile, what anyone holding the locked phone reads: no count.
+grep -qE 'sent|in the background|with the screen off' <<<"$node" && fail "SystemUI shows the tile's counts on the locked phone: $node"
 adb logcat -c
 set -- $bounds
 adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
@@ -396,21 +544,46 @@ adb shell locksettings clear --old "$PIN" >/dev/null
 PIN_SET=""
 ok "no count after screen-off; the locked tap waited for the unlock"
 
-echo "== 9. another VPN up: the tile starts nothing"
+echo "== 9. another VPN up, or the slot taken from the last run: one tap starts nothing"
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-adb shell appops set "$OBSERVER" ACTIVATE_VPN allow </dev/null
-adb shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null </dev/null
-sleep 5
-within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up"
+# Datapavan runs, and the lab's VPN takes the slot from it: Android revokes Advanced's (onRevoke).
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 30 running || fail "the tunnel did not start before the lab's VPN"
+adb shell input keyevent KEYCODE_HOME
+observer_up
+within 20 stopped || fail "the lab's VPN did not take the slot from Datapavan's"
+grep -q 'name="slot_taken" value="true"' <<<"$(state_file)" || fail "the slot taken was not kept: $(state_file)"
 click "$TILE"
-grep -q '^tile network click OTHER_VPN' <<<"$(tile_log)" || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
-within 20 has_id other-vpn-confirm || fail "the network screen did not say what starting would do"
+tile_said '^tile network click OTHER_VPN' || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
+within 20 has_id other-vpn-up || fail "the network screen did not say that another VPN is on"
 vpn_owner_is "$OBSERVER" || fail "the tile's tap took the lab's VPN's slot"
 stopped || fail "the tunnel started beside the lab's VPN"
 adb shell input keyevent KEYCODE_BACK
-adb shell am force-stop "$OBSERVER"
-ok "the lab's VPN kept its slot; the network screen asked"
+# The network screen's own switch with the lab's VPN up (the claims review's minor).
+adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
+tap_text "Turn on" || fail "the network screen has no Turn on"
+within 15 has_id other-vpn-up || fail "the network screen's switch with the lab's VPN up did not ask first"
+vpn_owner_is "$OBSERVER" || fail "the network screen's first tap took the lab's VPN's slot"
+stopped || fail "the network screen's first tap started the tunnel beside the lab's VPN"
+adb shell input keyevent KEYCODE_BACK
+observer_down
+ok "the lab's VPN kept its slot; the tile and the network screen asked"
+# The lab's VPN gone, as a tool still connecting would show none (review T2): the slot taken from the last run still has
+# the tile ask first, and the confirmed start clears it.
+adb shell input keyevent KEYCODE_HOME
+click "$TILE"
+tile_said '^tile network click OTHER_VPN' || fail "with the slot taken from the last run, the tile did not ask first: $(tile_log | tail -2)"
+within 20 has_id other-vpn-maybe || fail "the network screen did not say that the slot was taken from the last run"
+stopped || fail "the tile started the tunnel with the slot taken from the last run"
+tap_id other-vpn-confirm || fail "no confirmation of the start"
+within 30 running || fail "the confirmed start did not start the tunnel"
+grep -q 'slot-taken false' <<<"$(dump)" || fail "the start did not clear the slot taken: $(dump | grep slot-taken)"
+grep -q 'slot_taken' <<<"$(state_file)" && fail "the start left the slot taken in the preferences: $(state_file)"
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null </dev/null
+within 20 stopped || fail "the tunnel did not stop"
+adb shell input keyevent KEYCODE_HOME
+ok "the slot taken from the last run: the tile asked first, the confirmed start cleared it"
 
 echo "== 10. a restart without always-on, then always-on with lockdown"
 adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
@@ -429,10 +602,32 @@ tap_id setup-open
 within 20 has_id setup-checklist || fail "the checklist did not open"
 scroll_to_id setup-item-always-on-attention || fail "the checklist's always-on does not need a look after the restart"
 adb shell input keyevent KEYCODE_HOME
+# Review T1: always-on with lockdown turned on in Android's VPN settings while the tunnel runs, as the checklist tells
+# the user to: Android does not start the tunnel again, and the tile's Off reads lockdown again and asks first. The app
+# is stopped first: a start sent to the task the checklist is on top of would only bring it to the front.
+adb shell am force-stop "$PKG"
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 30 running || fail "the tunnel did not start before always-on was set"
+grep -q '^ *always-on false lockdown false' <<<"$(dump)" || fail "always-on read before it was set: $(dump | grep always-on)"
+ALWAYS_ON_SET=1
+adb shell am start -a android.settings.VPN_SETTINGS >/dev/null </dev/null
+within 20 screen_has "Datapavan Advanced" || fail "Android's VPN settings do not list Datapavan Advanced"
+tap_gear_of "Datapavan Advanced" || fail "no settings button on Datapavan Advanced's row of Android's VPN settings"
+within 20 screen_has "Always-on VPN" || fail "Datapavan Advanced's VPN page did not open"
+settings_switch_on "Always-on VPN"
+settings_switch_on "Block connections without VPN"
+adb shell input keyevent KEYCODE_HOME
+running || fail "turning on always-on in Android's settings stopped the tunnel"
+within 20 reads_lockdown || fail "the running tunnel did not read always-on and lockdown again: $(dump | grep always-on)"
+click "$TILE"
+tile_said '^tile network click LOCKDOWN' || fail "the tile's Off after lockdown was turned on was a plain stop: $(tile_log | tail -2)"
+within 20 has_id lockdown-stop-confirm || fail "the tile's Off after lockdown was turned on did not ask first"
+running || fail "the tile's Off after lockdown was turned on stopped the tunnel"
+adb shell input keyevent KEYCODE_BACK
+ok "lockdown turned on while the tunnel ran: read again, and the tile's Off asked first"
 adb shell am force-stop "$PKG"
 adb shell settings put secure always_on_vpn_app "$PKG"
 adb shell settings put secure always_on_vpn_lockdown 1
-ALWAYS_ON_SET=1
 sleep 3
 reboot_and_unlock
 within 60 running || fail "Android did not start the always-on tunnel at the unlock"
