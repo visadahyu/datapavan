@@ -106,11 +106,14 @@ files_of() {
     adb shell run-as "$PKG" sh -c "'cd /data/data/$PKG && find no_backup shared_prefs -type f 2>/dev/null'" </dev/null | tr -d '\r' | sort
 }
 has_file() { grep -qx "$1" <<<"$(files_of)"; }
-# Whether Android lists the package's VPN as the one up: Android names its owner from Android 11 on.
+# Whether Android lists the package's VPN as the one up: Android names its owner from Android 11 on; on Android 10, which
+# does not, the service's own dump says whether it runs (as verify-profile.sh reads it).
 vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
+    [ -n "$uid" ] || return 1
+    grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity </dev/null | tr -d '\r')" && return 0
+    [ "$SDK" -lt 30 ] && running
 }
 locked_screen() { dump_screen && has_id lock-code; }
 # Types the code into the field tagged $1 and taps the button tagged $2, as verify-profile.sh does.
