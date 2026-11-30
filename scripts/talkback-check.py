@@ -81,14 +81,20 @@ def check(path):
         # Each tile is said with its state and subtitle beside its name, as SystemUI joins them ("Off. Datapavan.
         # Switch"), and no part of what one tile says twice in a row ("Off, Off" said a subtitle that only repeated
         # the switch's state, the walk of 2026-11-30).
+        # A line counts for a tile only where the tile's label is one of its parts on its own: a notification that names
+        # "Datapavan Advanced" or "Datapavan's VPN" is not the tile (the claims review's minor).
         spoken = [s.split("\t", 1)[1] for s in said]
+
+        def parts(line):
+            return [p.strip() for p in re.split(r"[,.\u060c]", line) if p.strip()]
+
         for label in TILES:
-            with_label = [s for s in spoken if label in s]
-            if not any(re.sub(re.escape(label), "", s).strip(" .,\u060c") for s in with_label):
+            with_label = [s for s in spoken if label in parts(s)]
+            if not any(len(parts(s)) > 1 for s in with_label):
                 problems.append(f"the tile {label!r} was not said with its state")
             for s in with_label:
-                parts = [p.strip() for p in re.split(r"[,.\u060c]", s) if p.strip()]
-                if any(a == b for a, b in zip(parts, parts[1:])):
+                said_parts = parts(s)
+                if any(a == b for a, b in zip(said_parts, said_parts[1:])):
                     problems.append(f"the tile {label!r} says a word twice: {s[:60]!r}")
         return problems
     if not any(n[3] == "heading" for n in nodes):
