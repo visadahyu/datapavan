@@ -297,8 +297,25 @@ public class ProxyActivity extends Activity {
             byte[] reply = read(in, 4);
             if (reply[1] != 0) throw new IOException();
             read(in, reply[3] == 4 ? 18 : 6);
-            return echoed(s, clientHello(INNER, new byte[32], new byte[32]));
+            String echoed = echoed(s, clientHello(INNER, new byte[32], new byte[32]));
+            held(s);
+            return echoed;
         }
+    }
+
+    /**
+     * With the extra "hold" (seconds), the flow stays open that long after its first echo, then sends once more: the
+     * profile's check of a choice that ends at screen-off while its flow is open (W9, part 3, the audit's major 8). It
+     * logs "holding" once its first echo came back.
+     */
+    private void held(Socket s) throws Exception {
+        String hold = extra("hold");
+        if (hold.isEmpty()) return;
+        Log.i(TAG, "holding");
+        Thread.sleep(Long.parseLong(hold) * 1000);
+        byte[] more = new byte[64];
+        RANDOM.nextBytes(more);
+        echoed(s, more);
     }
 
     private String basic() {

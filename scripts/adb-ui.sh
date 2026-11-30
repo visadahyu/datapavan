@@ -573,9 +573,9 @@ allow_vpn() {
 }
 
 # Datapavan Advanced reads ADR 0047's switch, never answered, as on (W9, part 1): the checks of ordinary use turn it off,
-# as a user who answered "No" has it, by its file, in a debug build, with no process of the app running. Basic reads it
-# as off until its own question; scripts/verify-profile.sh checks the switch itself. In Advanced such a user has also run
-# onboarding to its end (setup_done).
+# as a user who answered "No" has it, by its file, in a debug build, with no process of the app running. Basic asks its
+# own question first while it is unanswered (W9, part 3); scripts/verify-profile.sh checks the switch and the question. In
+# Advanced such a user has also run onboarding to its end (setup_done).
 profile_off() {
     adb shell am force-stop "$1" </dev/null
     adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf off > /data/data/$1/no_backup/profile'" </dev/null
@@ -588,6 +588,26 @@ profile_off() {
 setup_done() {
     adb shell am force-stop "$1" </dev/null
     adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && echo seen=what,profile,retention,tool,start > /data/data/$1/no_backup/setup && echo summary=off >> /data/data/$1/no_backup/setup'" </dev/null
+}
+
+# ADR 0047's switch set to $2 (on or off) by its file in Datapavan Advanced ($1, a debug build) while its network process
+# runs, and that process told as the switch's own write tells it (W9, part 3): the running tunnel follows it, its stores
+# brought into line, without a restart. Run as the app, whose receiver is not exported.
+profile_while_running() {
+    adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf $2 > /data/data/$1/no_backup/profile'" </dev/null
+    adb shell run-as "$1" am broadcast -n "$1/org.visadahyu.datapavan.network.ProfileReceiver" \
+        -a org.visadahyu.datapavan.profile.APPLY </dev/null >/dev/null
+}
+
+# The phone's screen turned off and on again, the keyguard dismissed where it has no PIN: under ADR 0047's profile the
+# network part clears its live view at both (W9, part 3).
+screen_off_on() {
+    adb shell input keyevent KEYCODE_SLEEP </dev/null
+    sleep 3
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null
+    sleep 1
+    adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+    sleep 3
 }
 
 # The same in a release build, which has no run-as, by taps. Advanced's first start opens onboarding (W9, part 2), which

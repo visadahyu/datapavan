@@ -857,4 +857,31 @@ workload_reaches || fail "the app taken back did not reach the server"
 for _ in $(seq 1 10); do [ -n "$(new_workload_flows "$seen")" ] && break; sleep 1; done
 [ -n "$(new_workload_flows "$seen")" ] || fail "the network part did not see the app's traffic after it was taken back"
 echo "ok: taken back, the app passes through the network part again"
+
+# ADR 0047's profile (W9, part 3; ADR 0046 decision 3, ADR 0052 R3), turned on while the tunnel runs with "Log where apps
+# connect ..." stored on (the audit's critical 1): the switch is handed as off at once, so that no chained destination is
+# in the live view, its dump lines or the network part's own lines in Android's log; the test tool's own connection is in
+# "Now" under the tool's row, and gone after a screen-off and on.
+grep -q "log-destinations on" <<<"$(dump log-destinations on)" || fail "the switch \"Log where apps connect ...\" could not be turned on"
+switch_in_effect() { grep -qE "^ *log-switch $1 stored $2$" <<<"$(dump)"; }
+within 10 switch_in_effect on on || fail "the switch is not on before the profile: $(dump | grep -E '^ *log-switch' || echo none)"
+profile_while_running "$PKG" on
+within 15 switch_in_effect off off || fail "turned on while the tunnel runs, the profile did not hand the switch as off: $(dump | grep -E '^ *log-switch' || echo none)"
+adb logcat -c
+open_own || fail "under the profile the test tool did not open its own connection"
+ask_through_tool "$HOST:$PORT"
+grep -q 'activity-read true' <<<"$(dump activity-read)" || fail "the tracker of the apps' states did not read"
+[ -n "$(places_at "$(tool_places)" "$HOST")" ] || fail "under the profile \"Now\" does not show where the tool connects for itself: $(tool_places | tr '\n' ';')"
+chained=$(activity_line "$WORKLOAD_UID")
+grep -q " through-tool=1 places=0 " <<<"$chained" || fail "under the profile with the switch stored on, the live view keeps a destination of the chained app: $chained"
+network_pid=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r' || true)
+! grep -qF "$HOST" <<<"$(adb logcat -d --pid="$network_pid" </dev/null | tr -d '\r')" ||
+    fail "under the profile the network part's own lines in Android's log name the server's address"
+close_own || fail "the test tool did not close its own connection"
+screen_off_on
+no_tool_place() { [ -z "$(places_at "$(tool_places)" "$HOST")" ]; }
+within 10 no_tool_place || fail "after the screen-off and on under the profile, the tool's places stayed in \"Now\": $(tool_places | tr '\n' ';')"
+profile_while_running "$PKG" off
+dump log-destinations off >/dev/null
+echo "ok: under the profile the switch stored on is handed as off at once, no chained destination shows, and the tool's own connection is in \"Now\" until the screen turns off"
 echo "== chain check passed"

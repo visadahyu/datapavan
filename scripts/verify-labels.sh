@@ -175,7 +175,9 @@ EXPECTED=$(python3 -I "$ROOT/scripts/android-labels.py" --expected "$API")
 
 # A fresh start: no data pack imported, as an import of a test pack could hold other rows.
 adb shell pm clear "$PKG" >/dev/null
-adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
+# Basic asks ADR 0047's question at its first open (W9, part 3): answered off by its file, as the checks of ordinary use.
+profile_off "$PKG"
+timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 read_dump=""
 for _ in $(seq 1 10); do
     read_dump=$(adb shell dumpsys activity "$PKG/.MainActivity" labels-read </dev/null | tr -d '\r')
@@ -240,7 +242,7 @@ always_fa=$(phone_label always_on_vpn fa)
 # The phone in English, Datapavan in Persian: the finding's button is the phone's label, Persian beside it.
 set_app_language "$PKG" fa
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
+timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 # The network tab's usage access card keeps Datapavan's name for the access and gives the phone's own (the maintainer,
 # 2026-11-22): the page's and its switch's names, the phone's first.
 usage_fa=$(phone_label usage_access fa)
@@ -269,7 +271,7 @@ PHONE_CHANGED=1
 set_phone_locale fa-IR || fail "the phone's language did not change to Persian"
 set_app_language "$PKG" en
 adb shell am force-stop "$PKG"
-adb shell am start -W -a org.visadahyu.datapavan.action.OPEN_PLAN -n "$PKG/.MainActivity" >/dev/null
+timeout -k 5 60 adb shell am start -W -a org.visadahyu.datapavan.action.OPEN_PLAN -n "$PKG/.MainActivity" >/dev/null
 tap_text "Medium" || fail "the plan's level Medium is not on screen (Datapavan's language: $(adb shell cmd locale get-app-locales "$PKG" | tr -d '\r'))"
 tap_text "Start" || fail "the plan has nothing to start at Medium"
 card="turn off the “$RLI$usb_fa$PDI ($LRI$usb_en$PDI)” switch on the “$RLI$dev_fa$PDI ($LRI$dev_en$PDI)” page."
@@ -293,7 +295,7 @@ if [ -f "$ADVANCED_APK" ]; then
         local above
         above=$(sed -n 's/.*<string name="dns_local_names">\([^<]*\)<.*/\1/p' "$ROOT/android/network/src/main/res/$2/strings.xml" | sed "s/\\\\'/'/g")
         adb shell am force-stop "$ADVANCED"
-        adb shell am start -W -n "$ADVANCED/org.visadahyu.datapavan.network.MainActivity" >/dev/null
+        timeout -k 5 60 adb shell am start -W -n "$ADVANCED/org.visadahyu.datapavan.network.MainActivity" >/dev/null
         scroll_to "${above:0:24}" || fail "the names' section is not on screen ('${above:0:24}')"
         for _ in 1 2 3; do
             screen_contains "$1" && return 0

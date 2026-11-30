@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -362,7 +363,7 @@ private fun Custom(view: DnsView, typing: Boolean, actions: DnsActions, onTyping
             singleLine = true,
             isError = refused,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.semantics { if (refused) error(refusal) },
+            modifier = Modifier.semantics { if (refused) error(refusal) }.testTag("dns-custom-at"),
         )
         OutlinedTextField(
             value = addresses,

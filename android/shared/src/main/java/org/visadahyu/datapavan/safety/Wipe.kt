@@ -16,6 +16,10 @@ import java.security.KeyStore
  *    that [Stores.kept] does not keep, `lib` alone aside, and everything in its device-protected data folder, and every
  *    alias in the app's AndroidKeyStore but the lock's, so that a store or a key added later cannot outlive a wipe
  *    ([sweep]; review C7 and K8: a `getDir` folder, `code_cache` and the device-protected storage included).
+ *    `code_cache` goes while the processes run, which is harmless and kept (W9, part 3, the fixer's note on part 1): it
+ *    holds only caches Android and its libraries make again (the renderer's shader caches, compiled code), a file open
+ *    in it stays readable until it is closed, and `getCodeCacheDir` makes the folder again at its next call; the
+ *    profile check opens the app's screens again after each wipe.
  *
  * Crash-safe by markers in `noBackupFilesDir` (one per process, then [Stores.WIPE_SWEEP] last): each process deletes
  * its own after its part, and runs its part at its start while the marker is there; the sweep runs once both are gone,

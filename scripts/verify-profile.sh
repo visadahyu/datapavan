@@ -39,6 +39,7 @@ B=$FIXTURE.b
 TOOL=org.visadahyu.datapavan.testtool
 TOOL_PORT=10870
 CHAIN_XML=$(mktemp)
+REVIEW_XML=$(mktemp)
 CODE=246813
 PIN=1111
 # shellcheck source=scripts/adb-ui.sh
@@ -53,7 +54,7 @@ cleanup() {
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     if [ -n "$PIN_SET" ]; then adb shell locksettings clear --old "$PIN" >/dev/null 2>&1 || true; fi
     for app in "$A" "$B" "$TOOL"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
-    rm -f "$CHAIN_XML"
+    rm -f "$CHAIN_XML" "$REVIEW_XML"
     adb shell pm clear "$PKG" >/dev/null 2>&1 || true
     adb shell pm clear "$BASIC" >/dev/null 2>&1 || true
 }
@@ -106,7 +107,13 @@ seed_audit() {
     local pkg=$1
     adb shell am force-stop "$pkg"
     put_file "$pkg" files/journal.txt 'datapavan-journal 1\nsession\t1000\tLIGHT\t-\n'
-    put_file "$pkg" shared_prefs/sensor_review.xml "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n<string name=\\\\\"$A\\\\\">MICROPHONE</string>\n</map>\n"
+    # Written whole from a local file, its XML's quotes as Android's own preferences write them (W9, part 3: the shell's
+    # quoting had taken them out, and only the file's existence was checked).
+    printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" '<map>' "    <string name=\"$A\">MICROPHONE</string>" '</map>' \
+        >"$REVIEW_XML"
+    put_whole "$pkg" shared_prefs/sensor_review.xml "$REVIEW_XML"
+    grep -qF "<string name=\"$A\">MICROPHONE</string>" <<<"$(adb shell run-as "$pkg" cat shared_prefs/sensor_review.xml </dev/null | tr -d '\r')" ||
+        fail "the seeded sensor review is not the XML Android's preferences write"
     put_file "$pkg" no_backup/tracker-scan.tsv "data\tlab\n$A\t1\t0\t1\t\n"
 }
 
@@ -162,11 +169,11 @@ in_recents() {
     done < <(adb shell dumpsys activity recents </dev/null | tr -d '\r')
     return 1
 }
-# Whether the input method's dump holds the code's field (a number password, inputType 0x12) with
-# IME_FLAG_NO_PERSONALIZED_LEARNING (0x1000000) among its options.
+# Whether the input method's dump holds the code's field (a number password, inputType 0x12), or a field of the input
+# type $2, with IME_FLAG_NO_PERSONALIZED_LEARNING (0x1000000) among its options.
 no_learning() {
     local value
-    for value in $(grep -o 'inputType=0x12 imeOptions=0x[0-9a-f]*' <<<"$1" | sed 's/.*imeOptions=//'); do
+    for value in $(grep -o "inputType=${2:-0x12} imeOptions=0x[0-9a-f]*" <<<"$1" | sed 's/.*imeOptions=//'); do
         [ $((value & 0x1000000)) -ne 0 ] && return 0
     done
     return 1
@@ -335,6 +342,16 @@ locked_screen || fail "the right code opened during the wait"
 sleep 30
 unlock
 ok "five wrong codes, then a wait of 30 s, then the right code opens"
+# The flag on a field of the network part's own settings too (W9, part 3; part 1's brief named the DNS field): the custom
+# resolver's address, a URI field (inputType 0x11), opened, typed in nothing and left as it was.
+scroll_to "Your own resolver" || fail "the network screen shows no custom resolver"
+tap_text "Your own resolver" || fail "the custom resolver could not be chosen"
+within 10 tap_id dns-custom-at || fail "no custom resolver's address field"
+sleep 1
+no_learning "$(adb shell dumpsys input_method | tr -d '\r\000')" 0x11 ||
+    fail "the custom resolver's field under the profile does not ask the keyboard not to learn (IME_FLAG_NO_PERSONALIZED_LEARNING)"
+adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+ok "the keyboard is asked not to learn from the custom resolver's field"
 adb shell input keyevent KEYCODE_SLEEP
 sleep 2
 phone_unlock
@@ -360,6 +377,16 @@ has_id nav-summary || fail "under the profile, going back to the audit from the 
 ok "going back to the audit under the profile locks the network part and leaves the audit open"
 
 echo "== 4. PanicKit"
+# Over an open network screen too, with a code set, a CONNECT asks for the code first (W9, part 3, part 1's loose end 4
+# (b)): connecting gives another app the power to delete. Left with Back, which connects nothing.
+open_network
+unlock
+fixture "$A" connect result "$PKG"
+within 10 locked_screen || fail "a connection over the open network screen did not ask for the code"
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+[ "$(state_of profile-panic)" != "$A" ] || fail "a connection left at its lock screen connected $A"
+ok "a connection over the open network screen asks for the code first"
 # Left first: under the profile Home locks at once, so the connection must ask for the code.
 adb shell input keyevent KEYCODE_HOME
 sleep 2
@@ -485,6 +512,8 @@ echo "== 7. Basic: the switch, Recents and the connected wipe"
 adb install -r "$BASIC_APK" >/dev/null
 adb shell pm clear "$BASIC" >/dev/null
 seed_audit "$BASIC"
+# Answered "No" by its file: Basic asks its own question first while it is unanswered (W9, part 3; step 8 checks it).
+switch_file "$BASIC" off
 adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" --es screen_for_tests settings >/dev/null
 # The section's title says the same words as the switch: the switch is tapped by its tag, once it is on the screen. The
 # line found is the one below the switch, and a swipe's fling can leave that line at the list's top with the switch
@@ -519,5 +548,84 @@ left=$(files_of "$BASIC" | grep -v '^files/attestation-lab$\|^files/profileInsta
 extra=$(comm -23 <(sort <<<"$left") <(printf '%s\n' no_backup/panic no_backup/panic.lock no_backup/profile no_backup/profile.lock | sort))
 [ -z "$extra" ] || fail "Basic's connected wipe left: $(echo $extra)"
 ok "Basic: the switch deletes the journal, the review and the scan, takes the card from Recents, and .a's trigger wipes"
+
+echo "== 8. Basic's own question, and the audit's saved state under the profile (W9, part 3)"
+switch_of() { adb shell run-as "$1" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r'; }
+switch_is() { [ "$(switch_of "$1")" = "$2" ]; }
+open_basic() { adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" "$@" >/dev/null; }
+# Whether Android holds a task of the package $1 at all, in Recents or not: its affinity is the package.
+task_of() { grep -qE "Recent #[0-9]+: Task\{.* A=[0-9]+:$1[ }]" <<<"$(adb shell dumpsys activity recents </dev/null | tr -d '\r')"; }
+# Chooses the answer $1 (yes, no, unsure) and goes on.
+answer() {
+    within 30 scroll_to "Your answer" || fail "the question shows no answers"
+    tap_id "profile-answer-$1" || fail "no answer $1 on the screen"
+    scroll_to "You can change this at any time in Settings." || fail "the question shows no way on"
+    tap_id profile-question-continue || fail "the question has no Continue"
+}
+# A fresh Basic asks first, in place of everything, and starts no audit: no scan's file before the answer.
+adb shell pm clear "$BASIC" >/dev/null
+open_basic
+within 30 screen_has "Could someone else look through this phone?" || fail "a fresh Basic does not ask its question first"
+has_id nav-summary && fail "a fresh Basic shows its summary before the question is answered"
+sleep 5
+has_file "$BASIC" no_backup/tracker-scan.tsv && fail "a fresh Basic scanned the apps before the question was answered"
+[ -z "$(switch_of "$BASIC")" ] || fail "the question wrote the switch before an answer: $(switch_of "$BASIC")"
+answer no
+within 10 switch_is "$BASIC" off || fail "No did not store off: $(switch_of "$BASIC")"
+within 60 has_id nav-summary || fail "after No, Basic does not show its summary"
+ok "a fresh Basic asks first and starts no audit; No stores off and shows the summary"
+adb shell pm clear "$BASIC" >/dev/null
+open_basic
+answer unsure
+within 10 switch_is "$BASIC" on || fail "I'm not sure did not store on: $(switch_of "$BASIC")"
+within 10 screen_has "When you are not sure, Datapavan keeps nothing, the safer choice. You can turn it off below." ||
+    fail "after I'm not sure, Basic does not say what it costs"
+scroll_to "Continue" || fail "the screen after I'm not sure has no way on"
+tap_id profile-unsure-continue || fail "the screen after I'm not sure has no Continue"
+within 60 has_id nav-summary || fail "after I'm not sure, Basic does not show its summary"
+ok "I'm not sure stores on, says what it costs, then shows the summary"
+# A phone of 0.1.x: a journal, a review and a scan, the switch never answered. Yes first says what goes.
+adb shell pm clear "$BASIC" >/dev/null
+seed_audit "$BASIC"
+open_basic
+answer yes
+within 10 screen_has "Turn on and delete" || fail "Yes on a phone that keeps a journal did not say what goes"
+screen_has "Datapavan deletes now what it would not keep with this on" || fail "the confirmation does not name what goes"
+tap_id profile-on-confirm || fail "the confirmation has no button"
+within 10 switch_is "$BASIC" on || fail "Yes did not store on: $(switch_of "$BASIC")"
+sleep 3
+for gone in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv; do has_file "$BASIC" "$gone" && fail "Yes on a 0.1.x phone left $gone"; done
+ok "on a phone that kept a journal, a review and a scan, Yes first names what goes, and leaves none of them"
+# Under the profile an app's page opened in the audit goes at the screen-off with its task, and the next open runs the
+# audit again on its summary (part 1's loose end 2).
+open_basic --es screen_for_tests "app:$A"
+within 90 screen_has "$A" || fail "the audit did not open the page of $A"
+screen_off_on
+sleep 2
+task_of "$BASIC" && fail "under the profile Basic's task outlived the screen-off"
+open_basic
+within 90 has_id nav-summary || fail "after the screen-off under the profile, Basic did not open on its summary"
+ok "under the profile an app's page in Basic goes with its task at the screen-off, and the next open runs the audit again"
+# Its process ended with its task kept, as Android ends a process in the background: the state Android restores is the
+# last process's, and is dropped (the audit's major 4).
+open_basic --es screen_for_tests "app:$A"
+within 90 screen_has "$A" || fail "the audit did not open the page of $A"
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am kill "$BASIC"
+sleep 2
+[ -z "$(adb shell pidof "$BASIC" </dev/null | tr -d '\r')" ] || fail "Basic's process outlived am kill"
+task_of "$BASIC" || fail "Basic's task did not outlive its process: the restore is not checked"
+open_basic
+within 90 has_id nav-summary || fail "Basic restored the page of $A from a process that had ended"
+ok "under the profile, state Android restores after Basic's process ended is dropped: it opens on its summary"
+# Advanced's audit, under the profile with a code: the same at the screen-off.
+switch_file "$PKG" on
+adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$A" >/dev/null
+within 90 screen_has "$A" || fail "Advanced's audit did not open the page of $A"
+screen_off_on
+sleep 2
+task_of "$PKG" && fail "under the profile Advanced's task outlived the screen-off"
+ok "under the profile an app's page in Advanced's audit goes with its task at the screen-off"
 
 echo "== the profile check passed"

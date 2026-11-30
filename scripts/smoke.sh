@@ -35,6 +35,9 @@ fail() {
 echo "== Smoke test on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
 adb install -r ${INSTALL_ABI:+--abi "$INSTALL_ABI"} "$APK" >/dev/null
+# Basic asks ADR 0047's question at its first open (W9, part 3; scripts/verify-profile.sh checks it): answered off by its
+# file for the checks of ordinary use that follow, where the build lets the file be written.
+if adb shell run-as "$PKG" true </dev/null >/dev/null 2>&1; then profile_off "$PKG"; fi
 if [ -n "${INSTALL_ABI:-}" ]; then
     abi=$(adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*primaryCpuAbi=\([^ ]*\).*/\1/p' | head -1)
     [ "$abi" = "$INSTALL_ABI" ] || fail "installed as $abi, not $INSTALL_ABI"

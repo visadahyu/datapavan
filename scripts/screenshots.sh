@@ -138,7 +138,7 @@ now_screens() {
         for locale in $locales; do
             set_language "$locale"
             adb shell am force-stop "$PKG"
-            adb shell am start -W -n "$PKG/$network" --ez start true >/dev/null
+            timeout -k 5 60 adb shell am start -W -n "$PKG/$network" --ez start true >/dev/null
             within 20 network_running || { echo "SCREENSHOTS FAILED: the network part's tunnel did not come up in $locale" >&2; exit 1; }
             # The log kept for a week, so that the history shows the shell's entries and the days' buttons, not
             # only the line of a log that keeps nothing (review c1 of W5's third part, screens, nit 13).
@@ -216,16 +216,22 @@ for mode in light dark large; do
         within 10 gone_id app-row || { echo "SCREENSHOTS FAILED: the app's page did not open in $locale" >&2; exit 1; }
         capture app
         # The plan, opened as its launcher shortcut opens it (xml/shortcuts.xml).
-        adb shell am start -W -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/.MainActivity" --ez screenshots_for_tests true >/dev/null
+        timeout -k 5 60 adb shell am start -W -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/.MainActivity" --ez screenshots_for_tests true >/dev/null
         for _ in $(seq 1 60); do has_id plan && break; sleep 1; done
         has_id plan || { echo "SCREENSHOTS FAILED: the plan did not open in $locale" >&2; exit 1; }
         capture plan
         # The phone's identity (ADR 0056), as debug builds' screen_for_tests opens it once the audit has loaded.
         adb shell am force-stop "$PKG"
-        adb shell am start -W -n "$PKG/.MainActivity" --es screen_for_tests identity --ez screenshots_for_tests true >/dev/null
+        timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" --es screen_for_tests identity --ez screenshots_for_tests true >/dev/null
         for _ in $(seq 1 60); do has_id identity-page && break; sleep 1; done
         has_id identity-page || { echo "SCREENSHOTS FAILED: the identity page did not open in $locale" >&2; exit 1; }
         capture identity
+        # Basic's own question (W9, part 3), as debug builds' screen_for_tests opens it whatever the switch holds.
+        adb shell am force-stop "$PKG"
+        timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" --es screen_for_tests question --ez screenshots_for_tests true >/dev/null
+        for _ in $(seq 1 30); do has_id profile-question && break; sleep 1; done
+        has_id profile-question || { echo "SCREENSHOTS FAILED: the question did not open in $locale" >&2; exit 1; }
+        capture question
         if [ -n "$passed" ]; then echo "ok: $locale ($mode)"; else echo "problems: $locale ($mode)"; failed=1; fi
     done
 done

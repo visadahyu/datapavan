@@ -267,4 +267,38 @@ for leak in "$TRACKER" "$CLOAKED" blocklab "$A" "$B" "$BROWSER" "blocking fixtur
     ! grep -qiF "$leak" <<<"$notifications" || fail "a notification names '$leak'"
 done
 ok "no notification names an app or a name of the run"
+
+# 8. ADR 0047's profile (W9, part 3; ADR 0053 decision 8 (c)), turned on while the tunnel runs: a blocked lookup is
+# tallied in "Now" and counted, the log keeps nothing; a screen-off and on takes the tallies and blocking's counters
+# (67 to 70) to nought; blocking's settings stay on disk; and with the audit's process gone and none of its checks read,
+# the code-dependent grades wait (blocking_grades_wait), until the audit has run and told the network part.
+blocking_counts() { dump | sed -n 's/^ *counters //p' | head -1 | awk '{ print $68 + $69 + $70 + $71 }'; }
+profile_while_running "$PKG" on
+sleep 3
+[ "$(lookup "$A" "$TRACKER")" = none ] || fail "under the profile A's lookup of the blocked name got an address"
+grep -qE "^ *blocked $A_UID $TRACKER [1-9]" <<<"$(dump)" || fail "under the profile the network part tallied no blocked lookup of A"
+[ "$(blocking_counts)" -gt 0 ] || fail "under the profile blocking's counters did not count the blocked lookup"
+dump log-flush >/dev/null
+[ -z "$(dump log-today | sed -n 's/^ *log-record //p')" ] || fail "under the profile the log holds records"
+screen_off_on
+! grep -qE "^ *blocked " <<<"$(dump)" || fail "after the screen-off and on under the profile, blocking's tallies stayed: $(dump | grep -E '^ *blocked ')"
+[ "$(blocking_counts)" = 0 ] || fail "after the screen-off and on under the profile, blocking's counters are not nought: $(blocking_counts)"
+adb shell run-as "$PKG" ls shared_prefs </dev/null | tr -d '\r' | grep -qx blocking.xml || fail "under the profile blocking's settings left the disk"
+grep -qE '^ *blocking on ' <<<"$(dump)" || fail "under the profile blocking is not on"
+ok "under the profile a blocked lookup is tallied and counted with the log empty; a screen-off and on takes the tallies and counters, and the settings stay"
+codes=$(dump | grep -E '^ *blocking on ' | head -1 | awk '{ for (i = 1; i <= NF; i++) if ($i == "table") print $(i + 4) }')
+if [ "${codes:-0}" -gt 0 ]; then
+    main_pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+    [ -z "$main_pid" ] || adb shell run-as "$PKG" kill -9 "$main_pid" </dev/null
+    sleep 2
+    dump blocking-switch on >/dev/null
+    grep -qE '^ *blocking-grades wait$' <<<"$(dump)" || fail "with no check of the apps read under the profile, the grades do not wait: $(dump | grep -E '^ *blocking-grades')"
+    timeout -k 5 60 adb shell am start -W -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null
+    grades_ready() { grep -qE '^ *blocking-grades ready$' <<<"$(dump)"; }
+    within 180 grades_ready || fail "the audit ran under the profile, and the grades still wait: $(dump | grep -E '^ *blocking-grades')"
+    ok "under the profile the code-dependent grades wait while the network part holds no check of the apps, and no longer once the audit has run"
+else
+    echo "NOT RUN: the grades' wait, since the table holds no code-dependent row"
+fi
+profile_while_running "$PKG" off
 echo "== the blocking check passed"

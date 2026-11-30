@@ -934,6 +934,82 @@ PY
 }
 beneath_row
 
+# 8. ADR 0047's profile (W9, part 3; ADR 0052 decision 8, R9 and R3), turned on while the tunnel runs with the switch
+# stored on, as a user turns it on: the switch is handed to the engine as off at once and stored off (the audit's critical
+# 1); after a screen-off and on, the counters of the kinds of app behaviour are nought and "Now" holds no place; a declared
+# SOCKS5 flow then shows its first hop alone, the proxies' counters count it, and the log keeps nothing. On an emulator
+# that `adb root` takes, as in step 2, the chosen app's flow is shown in full, held open across a screen-off and on, and
+# after it the choice is gone (`proxy-logged -`, `proxy-logged-tools -`), the counters nought, and the held flow's next
+# bytes are shown at their first hop alone (R6; the audit's major 8). The profile is turned off again after.
+kinds() { dump | sed -n 's/^ *counters //p' | head -1 | awk '{ s = 0; for (i = 62; i <= 86; i++) s += $i; print s + 0 }'; }
+counter() { dump | sed -n 's/^ *counters //p' | head -1 | awk -v at="$1" '{ print $(at + 1) + 0 }'; }
+switch_in_effect() { grep -qE "^ *log-switch $1 stored $2$" <<<"$(dump)"; }
+grep -q "log-destinations on" <<<"$(dump log-destinations on)" || fail "the switch \"Log where apps connect ...\" could not be turned on"
+within 10 switch_in_effect on on || fail "the switch is not on before the profile: $(dump | grep -E '^ *log-switch' || echo none)"
+profile_while_running "$PKG" on
+within 15 switch_in_effect off off ||
+    fail "turned on while the tunnel runs, the profile did not hand the switch as off and store it off: $(dump | grep -E '^ *log-switch' || echo none)"
+screen_off_on
+no_place() { [ -z "$(proxies_now)" ]; }
+within 10 no_place || fail "after the screen-off and on under the profile, \"Now\" still holds places: $(proxies_now)"
+[ "$(kinds)" = 0 ] || fail "after the screen-off and on under the profile, the kinds' counters are not nought: $(kinds)"
+fixture "$FIXTURE" socks5 echoed "${lab[@]}" --es port "$PROXYLAB_PORT"
+hop_alone() { grep -qE "^$APP_UID socks5:read:pnv:-:- ${HOST//./\\.}:$PROXYLAB_PORT " <<<"$(proxies_now)"; }
+within 15 hop_alone || fail "under the profile with the switch stored on, \"Now\" does not show the SOCKS5 proxy's first hop alone: $(proxies_now)"
+none_asked_now || fail "under the profile, \"Now\" shows where the app asked its proxy to go: $(proxies_now)"
+[ "$(counter 61)" -gt 0 ] || fail "under the profile, the engine did not count the declared proxy request: $(counter 61)"
+dump log-flush >/dev/null
+[ -z "$(dump log-today | sed -n 's/^ *log-record //p')" ] || fail "under the profile the log holds records"
+echo "ok: under the profile, the switch is handed off at once and stored off, a screen-off and on leaves no place and no kind's count, and a declared proxy shows its first hop alone, counted, with the log empty"
+grep -q "proxy-log $FIXTURE on" <<<"$(dump proxy-log "$FIXTURE" on)" || fail "the dump did not make the choice for the fixture under the profile"
+within 5 names_uid "$APP_UID" || fail "under the profile the network part did not hand the fixture as chosen: $(logged_uids)"
+if [ "$(adb shell getprop ro.build.type | tr -d '\r')" != user ]; then
+    UNROOT=1
+    adb root >/dev/null 2>&1 || true
+    timeout 60 adb wait-for-device || true
+    for _ in $(seq 1 10); do
+        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && ROOTED=1 && break
+        sleep 1
+    done
+fi
+if [ -n "$ROOTED" ]; then
+    ADV_UID=$(uid_of "$PKG")
+    DNAT_RULE="-m owner --uid-owner $ADV_UID -d $CHOICE_ADDRESS -p tcp --dport $PROXYLAB_PORT -j DNAT --to-destination $HOST:$PROXYLAB_PORT"
+    adb shell "iptables -w -t nat -I OUTPUT 1 $DNAT_RULE" || fail "the emulator's nat table took no rule"
+    DNAT_SET=1
+    adb logcat -c
+    adb shell am start -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action socks5 --es host "$CHOICE_ADDRESS" \
+        --es user "$PROXYLAB_USER" --es password "$PROXYLAB_PASSWORD" --es port "$PROXYLAB_PORT" --es hold 25 >/dev/null
+    holding() { grep -qx holding <<<"$(fixture_log)"; }
+    within 20 holding || fail "the fixture's held flow did not open: $(fixture_log | tail -3)"
+    full_now() { grep -qE "^$APP_UID socks5:read:p:inner\\.proxylab\\.test@443:- ${CHOICE_ADDRESS//./\\.}:$PROXYLAB_PORT " <<<"$(proxies_now)"; }
+    within 10 full_now || fail "under the profile, the chosen app's flow is not shown in full: $(proxies_now)"
+    screen_off_on
+    within 10 names_none || fail "after the screen-off under the profile, the fixture is still handed as chosen: $(logged_uids)"
+    [ "$(dump | sed -n 's/^ *proxy-logged-tools //p')" = - ] || fail "after the screen-off under the profile, a tool is still handed as chosen"
+    [ "$(kinds)" = 0 ] || fail "after the screen-off and on with a chosen flow open, the kinds' counters are not nought: $(kinds)"
+    none_asked_now || fail "after the screen-off and on, \"Now\" still shows where the chosen app asked its proxy to go: $(proxies_now)"
+    fixture_done() { grep -qx done <<<"$(fixture_log)"; }
+    within 40 fixture_done || fail "the fixture's held flow did not end"
+    grep -qx "socks5 ok echoed" <<<"$(fixture_log)" || fail "the fixture's held flow failed: $(fixture_log | tail -3)"
+    hop_after() { grep -qE "^$APP_UID socks5:read:pv:-:- ${CHOICE_ADDRESS//./\\.}:$PROXYLAB_PORT " <<<"$(proxies_now)"; }
+    within 10 hop_after || fail "the held flow's bytes after the screen-on are not shown at their first hop: $(proxies_now)"
+    none_asked_now || fail "the held flow's bytes after the screen-on show where it asked its proxy to go: $(proxies_now)"
+    adb shell "iptables -w -t nat -D OUTPUT $DNAT_RULE" || fail "the emulator's nat rule could not be deleted"
+    DNAT_SET=""
+    adb unroot >/dev/null 2>&1 || true
+    timeout 60 adb wait-for-device || true
+    ROOTED=""
+    UNROOT=""
+    echo "ok: under the profile the chosen app's flow is shown in full until the screen turns off; after it the choice is gone, the counters nought, and the flow kept open shows its first hop alone (R6)"
+else
+    screen_off_on
+    within 10 names_none || fail "after the screen-off under the profile, the fixture is still handed as chosen: $(logged_uids)"
+    echo "NOT RUN: the chosen app's flow in full and held across the screen-off need adb root, which this build refuses; the choice still goes at the screen-off"
+fi
+profile_while_running "$PKG" off
+within 15 switch_in_effect off off || fail "the profile turned off restored the switch: $(dump | grep -E '^ *log-switch' || echo none)"
+
 # No password anywhere the network part writes or Android logs.
 shown="$(dump)
 $(dump log-today)

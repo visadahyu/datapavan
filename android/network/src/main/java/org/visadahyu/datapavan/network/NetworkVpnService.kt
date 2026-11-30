@@ -2051,6 +2051,8 @@ class NetworkVpnService : VpnService() {
         writer.println(
             "blocking ${if (settings.on) "on" else "off"} paused-ms $paused table ${counts.joinToString(" ")} covered ${facts.covered.size}",
         )
+        // Under ADR 0047's profile, whether the code-dependent grades wait for a check of the apps (W9, part 3).
+        writer.println("blocking-grades ${if (facts.gradesWait) "wait" else "ready"}")
         facts.browsers.forEach { writer.println("blocking-browser $it") }
         settings.appsAllowed(now).toSortedMap().forEach { (name, until) -> writer.println("blocking-allowed $name $until") }
         settings.entriesAllowed().sortedWith(compareBy({ it.first }, { it.second }))
@@ -2420,6 +2422,11 @@ class NetworkVpnService : VpnService() {
         Engine.nativeFlowProxies().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("flow-proxy $it") }
         writer.println("proxy-logged ${loggedHanded.joinToString(" ").ifEmpty { "-" }}")
         writer.println("proxy-logged-tools ${toolsLoggedHanded.joinToString(" ").ifEmpty { "-" }}")
+        // The log switch as the engine is handed it and as stored (W9, part 3: off under the profile whatever is stored).
+        val chainSettings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        writer.println(
+            "log-switch ${if (chainSettings.logDestinationsInEffect) "on" else "off"} stored ${if (chainSettings.logDestinations) "on" else "off"}",
+        )
         writer.println("proxy-tools read=$toolsReadings chosen=${toolsReadChosen ?: "-"} ${toolsHanded.joinToString(" ").ifEmpty { "-" }}")
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             for (uid in loggedHanded) writer.println("proxy-sandbox $uid ${android.os.Process.getSdkSandboxUidForAppUid(uid)}")

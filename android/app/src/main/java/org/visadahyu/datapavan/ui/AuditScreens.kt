@@ -284,6 +284,12 @@ internal fun DatapavanApp(
         }
     }
     var answered by rememberSaveable { mutableStateOf(false) }
+    // Debug builds only (MainActivity.EXTRA_TEST_SCREEN): the question on its own, whatever the switch holds, for
+    // scripts/talkback-walk.sh and scripts/screenshots.sh; answering it there stores the answer as it does at a first run.
+    if (testScreen == "question" && !answered) {
+        BasicQuestion(keeps = false) { answered = true }
+        return
+    }
     val run = first
     if (run == null) {
         Scaffold(modifier = Modifier.fillMaxSize()) { insets -> Loading(insets) }
@@ -319,7 +325,8 @@ private fun BasicQuestion(keeps: Boolean, onDone: () -> Unit) {
             modifier = Modifier.padding(insets).verticalScroll(rememberScrollState()).padding(24.dp).testTag("profile-question"),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ProfileQuestion(advanced = false, onDone = { onDone() }, keeps = keeps)
+            // Basic's at a first run; the edition's own where a debug build's walk opens it in Advanced.
+            ProfileQuestion(advanced = Profile.advanced(LocalContext.current), onDone = { onDone() }, keeps = keeps)
         }
     }
 }
