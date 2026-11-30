@@ -453,7 +453,6 @@ class ConnectionLog internal constructor(
         private const val TAG = "NetworkLog"
         private val NAME = Stores.LOG_DB.name
         private val PREFS = Stores.LOG_PREFS.name
-        private val ALIAS = Stores.LOG_KEY.name
         private const val RETENTION = "retention_days"
         // No log becomes evidence by default (ADR 0040): it keeps nothing until the user chooses, at
         // onboarding once W9 brings it, and in the log's settings until then.
@@ -485,7 +484,7 @@ class ConnectionLog internal constructor(
             instance ?: run {
                 val app = context.applicationContext
                 val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_PREFS
-                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, ALIAS), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
+                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
                     .also { instance = it }
             }
         }

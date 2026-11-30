@@ -452,12 +452,14 @@ with the maintainer's word on what a wipe keeps.
   and port; the apps whose own proxies were chosen leave the disk; the configurations go under key B. Each store is
   cleared through the store, so that no copy in memory writes a deleted file back. Turning it off restores nothing.
 - **The wipes** (`Wipe.kt`). Layer 1: each store's own wipe in its own process. Layer 2, the sweep, by the wipe's owner
-  (Basic's main process, Advanced's `:network`) once every process's part is done: every entry under `filesDir`,
-  `noBackupFilesDir`, `cacheDir`, `databases` and `shared_prefs` that the registry does not keep, preferences by
-  `deleteSharedPreferences` and databases by `deleteDatabase`, then every alias of the app's AndroidKeyStore but the
-  lock's, after the audit's part, so that its attestation key in use is not deleted under it. Crash-safe by markers
-  (`wipe-sweep` first and last, `wipe-app`, `wipe-network`), each holding the wipe's kind; no count or date of wipes is
-  kept. The button and the connected trigger keep the code, its count and the pin (`Wipe.KEEPS_LOCK_AND_PIN`, the
+  (Basic's main process, Advanced's `:network`) once every process's part is done: the whole data folder but `lib`
+  (the system's link to the native libraries), every entry under `files`, `no_backup`, `cache`, `databases` and
+  `shared_prefs` that the registry does not keep and every other entry whole (`code_cache`, a `getDir` folder), the
+  device-protected data folder whole, preferences by `deleteSharedPreferences` and databases by `deleteDatabase`, then
+  every alias of the app's AndroidKeyStore but the lock's, after the audit's part, so that its attestation key in use is
+  not deleted under it. Crash-safe by markers (`wipe-network`, `wipe-app`, then `wipe-sweep` last, which the sweep
+  deletes last; a part that finds its marker without the sweep's writes them all again), each holding the wipe's kind;
+  no count or date of wipes is kept. The button and the connected trigger keep the code, its count and the pin (`Wipe.KEEPS_LOCK_AND_PIN`, the
   maintainer's word of 2026-11-29); "Forgot the code" under the profile is the same wipe and takes the code too, and
   without the profile takes the network part's stores and the code, never the audit's journal. A wipe also finishes
   every task of the app, cancels its notifications and clears what it copied. A wipe while the tunnel runs freezes its
@@ -468,8 +470,11 @@ with the maintainer's word on what a wipe keeps.
 - **The registry** (`safety/Stores.kt`) lists every file, folder, preference file, database and Keystore alias of both
   editions with its process and fate, and patterns for the names built at run time (the hardware check's aliases,
   `AtomicFile`'s `.new` and `.bak`, androidx.profileinstaller's records). A JVM test fails on any call in the sources
-  that makes a store (`getSharedPreferences(`, `File(…Dir`, `KeyGenParameterSpec.Builder(`, `deleteDatabase` and the
-  rest) without naming its entry, and on any entry no source uses.
+  that makes a store (`getSharedPreferences(`, `getDefaultSharedPreferences(`, `File(…Dir`, a folder's `resolve(`, a
+  template on one, `createTempFile(`, external and device-protected storage, `KeyGenParameterSpec.Builder(`,
+  `KeyProtection`, the Keystore helpers, an alias's constant, `deleteDatabase`, Room, DataStore and the rest) without
+  naming its entry on its line, on a comment naming one at a site the test does not list, and on any entry no code
+  uses.
 - **PanicKit, as read** from Guardian Project's library at aa55a38 (2019-07-05; `Panic.java`, `PanicResponder.java`,
   `PanicTrigger.java`, `PanicUtils.java`, static reading): three actions, `info.guardianproject.panic.action.TRIGGER`,
   `CONNECT` and `DISCONNECT`, each an activity the sender starts for a result, so that the receiver reads the sender

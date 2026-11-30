@@ -2807,7 +2807,7 @@ class NetworkVpnService : VpnService() {
             }
         }
         if (args.indexOf("tunnel-key-delete").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) } == "a") {
-            org.visadahyu.datapavan.network.tunnel.KeystoreWrap().destroy()
+            org.visadahyu.datapavan.network.tunnel.KeystoreWrap(org.visadahyu.datapavan.safety.Stores.TUNNELS_KEY_A.name).destroy()
             writer.println("tunnel-key-deleted a")
         }
         // ADR 0047's profile, which W9's switch turns on and off: every configuration wrapped again under its key.
@@ -2832,7 +2832,7 @@ class NetworkVpnService : VpnService() {
         if (probe != null) {
             // The store sets how the network part tells a locked phone; the probe's key is read the same way.
             org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this)
-            val wrap = org.visadahyu.datapavan.network.tunnel.KeystoreWrap(PROBE_ALIAS, unlockedOnly = true)
+            val wrap = org.visadahyu.datapavan.network.tunnel.KeystoreWrap(org.visadahyu.datapavan.safety.Stores.TUNNELS_PROBE_KEY.name, unlockedOnly = true)
             val file = java.io.File(filesDir, org.visadahyu.datapavan.safety.Stores.TUNNEL_KEY_PROBE.name)
             val started = SystemClock.elapsedRealtimeNanos()
             val said = when (probe) {
@@ -3060,9 +3060,6 @@ class NetworkVpnService : VpnService() {
 
         /** How long the debug command `qr-decode` waits for the decoder. */
         private const val QR_WAIT_MS = 20_000L
-
-        /** The debug builds' key that needs an unlocked phone, for the measure of `setUnlockedDeviceRequired`. */
-        private const val PROBE_ALIAS = "network-tunnels-probe"
 
         /** When a configuration still closed after an unlock is tried again. */
         private val UNLOCK_RETRIES_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L)

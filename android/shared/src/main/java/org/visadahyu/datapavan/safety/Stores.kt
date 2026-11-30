@@ -118,12 +118,17 @@ object Stores {
     val LOG_MODEL_PREFS = Store("log-model", Place.PREFS, Owner.NETWORK, Fate.LAB, advancedOnly = true)
     val LOG_MODEL_DB = Store("log-model.db", Place.DATABASE, Owner.NETWORK, Fate.LAB, advancedOnly = true)
 
+    /** The debug builds' Keystore aliases: the log's model's key and the measure of `setUnlockedDeviceRequired`. */
+    val LOG_MODEL_KEY = Store("network-log-model", Place.KEY, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+    val TUNNELS_PROBE_KEY = Store("network-tunnels-probe", Place.KEY, Owner.NETWORK, Fate.LAB, advancedOnly = true)
+
     val all: List<Store> = listOf(
         JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
         LOG_DB, LOG_PREFS, LOG_KEY, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
         BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, QR_CAPTURE, LOCK, LOCK_KEY,
-        ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB,
+        ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB, LOG_MODEL_KEY,
+        TUNNELS_PROBE_KEY,
     )
 
     /** The hardware check's keys: one alias per check (audit/HardwareCheck.kt), deleted when it ends. */
@@ -138,13 +143,24 @@ object Stores {
     )
 
     /**
+     * The fate of the entry [name] directly under [place]: its store's, a kept file's own `AtomicFile` backup or new copy
+     * with it (a crash may leave the value there), or a [patterns]' entry; null for a name the registry does not know,
+     * which the sweep deletes.
+     */
+    fun fateOf(place: Place, name: String): Pair<Store?, Fate>? {
+        all.firstOrNull { it.place == place && (it.name == name || name.removeSuffix(".bak") == it.name || name.removeSuffix(".new") == it.name) }
+            ?.let { return it to it.fate }
+        return patterns.firstOrNull { it.place == place && it.regex.matches(name) }?.let { null to it.fate }
+    }
+
+    /**
      * Whether the full wipe's sweep keeps the entry [name] directly under [place]: the stores whose fate is [Fate.KEPT],
      * the lock's while the wipe keeps it ([keepLock]) and the PanicKit pin while it keeps that ([keepPin]), the marker
      * that the sweep deletes last, and in a debuggable build ([lab]) the labs' files. Anything else goes.
      */
-    fun kept(place: Place, name: String, keepLock: Boolean, keepPin: Boolean, lab: Boolean): Boolean = all.any { store ->
-        // A kept file's own `AtomicFile` backup or new copy is kept with it, since a crash may leave the value there.
-        store.place == place && (store.name == name || name.removeSuffix(".bak") == store.name || name.removeSuffix(".new") == store.name) && when (store.fate) {
+    fun kept(place: Place, name: String, keepLock: Boolean, keepPin: Boolean, lab: Boolean): Boolean {
+        val (store, fate) = fateOf(place, name) ?: return false
+        return when (fate) {
             Fate.KEPT -> true
             Fate.LOCK_AND_PIN -> if (store == PANIC || store == PANIC_LOCK) keepPin else keepLock
             Fate.LAB -> lab
@@ -152,6 +168,21 @@ object Stores {
             Fate.WIPED, Fate.PROFILE, Fate.PROFILE_PART -> false
         }
     }
+
+    /**
+     * The folders directly under the app's data folder whose entries the registry names, by the folder's name: every
+     * other entry there (`code_cache`, a `getDir` folder `app_*`, a file no one named) is the sweep's whole, but [LIB].
+     */
+    val folders: Map<String, Place> = mapOf(
+        "files" to Place.FILES,
+        "no_backup" to Place.NO_BACKUP,
+        "cache" to Place.CACHE,
+        "databases" to Place.DATABASE,
+        "shared_prefs" to Place.PREFS,
+    )
+
+    /** The one entry of the data folder the sweep never touches: the link to the app's native libraries, the system's. */
+    const val LIB = "lib"
 
     /** The Keystore aliases the full wipe keeps: the lock's key while it keeps the lock ([keepLock]). */
     fun keptAlias(alias: String, keepLock: Boolean): Boolean = keepLock && alias == LOCK_KEY.name

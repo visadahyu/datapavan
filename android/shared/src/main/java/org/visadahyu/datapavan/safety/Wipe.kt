@@ -12,9 +12,10 @@ import java.security.KeyStore
  * app, and "Forgot the code" on Advanced's lock screen. Two layers:
  * 1. each store's own wipe in its own process, through the store, so that no live copy in memory writes it back (the
  *    audit's in the main process, the network part's in `:network`);
- * 2. the wipe's owner (Basic's main process, Advanced's `:network`) then deletes every file under the app's folders that
- *    [Stores.kept] does not keep, and every alias in the app's AndroidKeyStore but the lock's, so that a store or a key
- *    added later cannot outlive a wipe ([sweep]).
+ * 2. the wipe's owner (Basic's main process, Advanced's `:network`) then deletes everything under the app's data folder
+ *    that [Stores.kept] does not keep, `lib` alone aside, and everything in its device-protected data folder, and every
+ *    alias in the app's AndroidKeyStore but the lock's, so that a store or a key added later cannot outlive a wipe
+ *    ([sweep]; review C7 and K8: a `getDir` folder, `code_cache` and the device-protected storage included).
  *
  * Crash-safe by markers in `noBackupFilesDir` (one per process, then [Stores.WIPE_SWEEP] last): each process deletes
  * its own after its part, and runs its part at its start while the marker is there; the sweep runs once both are gone,
@@ -117,25 +118,23 @@ object Wipe {
         return kind
     }
 
-    /** The folders the sweep goes through, each with the place its entries are named under. */
-    fun folders(context: Context): List<Pair<File, Stores.Place>> = listOfNotNull(
-        context.filesDir to Stores.Place.FILES,
-        context.noBackupFilesDir to Stores.Place.NO_BACKUP,
-        context.cacheDir to Stores.Place.CACHE,
-        context.getDatabasePath("x").parentFile?.let { it to Stores.Place.DATABASE },
-        File(context.applicationInfo.dataDir, "shared_prefs") to Stores.Place.PREFS,
-    )
-
     /**
-     * The entries under [folders] that the sweep deletes, by place and name: everything [Stores.kept] does not keep. Pure,
-     * for the JVM tests. A preference file is named without `.xml`, as `getSharedPreferences` names it.
+     * The entries under the data folder [dataDir] that the sweep deletes: in the folders the registry names
+     * ([Stores.folders]), every entry [Stores.kept] does not keep, with its place; every other entry whole, with no
+     * place, but [Stores.LIB]. Pure, for the JVM tests. A preference file is named without `.xml`, as
+     * `getSharedPreferences` names it.
      */
-    fun doomed(folders: List<Pair<File, Stores.Place>>, kind: Kind, lab: Boolean): List<Pair<File, Stores.Place>> =
-        folders.flatMap { (folder, place) ->
-            folder.listFiles().orEmpty().sortedBy { it.name }.filter { entry ->
-                val name = if (place == Stores.Place.PREFS) entry.name.removeSuffix(".xml") else entry.name
-                !Stores.kept(place, name, keepLock = !kind.deletesLock, keepPin = !kind.deletesPin, lab = lab)
-            }.map { it to place }
+    fun doomed(dataDir: File, kind: Kind, lab: Boolean): List<Pair<File, Stores.Place?>> =
+        dataDir.listFiles().orEmpty().sortedBy { it.name }.flatMap { top ->
+            val place = Stores.folders[top.name]
+            when {
+                top.name == Stores.LIB -> emptyList()
+                place == null || !top.isDirectory -> listOf(top to null)
+                else -> top.listFiles().orEmpty().sortedBy { it.name }.filter { entry ->
+                    val name = if (place == Stores.Place.PREFS) entry.name.removeSuffix(".xml") else entry.name
+                    !Stores.kept(place, name, keepLock = !kind.deletesLock, keepPin = !kind.deletesPin, lab = lab)
+                }.map { it to place }
+            }
         }
 
     /**
@@ -146,12 +145,18 @@ object Wipe {
      */
     fun sweep(context: Context, kind: Kind) {
         val lab = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        for ((entry, place) in doomed(folders(context), kind, lab)) {
+        val dataDir = File(context.applicationInfo.dataDir)
+        for ((entry, place) in doomed(dataDir, kind, lab)) {
             when (place) {
                 Stores.Place.PREFS -> if (entry.name.endsWith(".xml")) context.deleteSharedPreferences(entry.name.removeSuffix(".xml")) else entry.delete()
                 Stores.Place.DATABASE -> if (entry.name.endsWith(".db")) context.deleteDatabase(entry.name) else entry.deleteRecursively()
                 else -> entry.deleteRecursively()
             }
+        }
+        // The device-protected storage keeps nothing of the registry's: everything there goes, but the libraries' link.
+        val protected = context.applicationInfo.deviceProtectedDataDir?.let(::File)
+        if (protected != null && protected.canonicalPath != dataDir.canonicalPath) {
+            for (entry in protected.listFiles().orEmpty()) if (entry.name != Stores.LIB) entry.deleteRecursively()
         }
         sweepKeys(keepLock = !kind.deletesLock)
         done(context, Stores.WIPE_SWEEP)

@@ -542,8 +542,8 @@ class TunnelStore(
                 KeystoreWrap.locked = { app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked == true }
                 TunnelStore(
                     File(app.noBackupFilesDir, Stores.TUNNELS.name),
-                    KeystoreWrap(),
-                    KeystoreWrap(KeystoreWrap.UNLOCKED_ALIAS, unlockedOnly = true),
+                    KeystoreWrap(Stores.TUNNELS_KEY_A.name),
+                    KeystoreWrap(Stores.TUNNELS_KEY_B.name, unlockedOnly = true),
                 ).also {
                     it.profileOn = { Profile.on(app) }
                     store = it

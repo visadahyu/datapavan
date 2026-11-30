@@ -83,7 +83,7 @@ enum class KeyHome { STRONGBOX, TRUSTED_ENVIRONMENT, SECURE_HARDWARE, SOFTWARE, 
  * Keystore makes unusable while the phone is locked, even to code running as the network part. [TunnelStore] wraps the
  * configurations under key B while ADR 0047's profile is on, and what decides the routes under key A always.
  */
-class KeystoreWrap(private val alias: String = ALIAS, private val unlockedOnly: Boolean = false) : Wrap {
+class KeystoreWrap(private val alias: String, private val unlockedOnly: Boolean = false) : Wrap {
     private val keyStore: KeyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
 
     override fun wrap(slot: Int, part: Wrap.Part, plain: ByteArray): ByteArray {

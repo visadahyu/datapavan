@@ -39,10 +39,13 @@ class WipeTest {
         assertEquals(listOf(Stores.WIPE_AUDIT, Stores.WIPE_SWEEP), Wipe.markers(Wipe.Kind.FULL, advanced = false))
     }
 
-    /** A phone's app folders, with a file for every store of the registry and a few no one named. */
-    private fun seed(): List<Pair<File, Stores.Place>> {
-        val folders = Stores.Place.entries.filter { it != Stores.Place.KEY }.map { place -> File(root, place.name.lowercase()).apply { mkdirs() } to place }
-        val byPlace = folders.associate { (folder, place) -> place to folder }
+    /**
+     * A phone's data folder: a file for every store of the registry in its folder, a few no one named, and what lies
+     * beside the registry's folders (Android's `code_cache`, a `getDir` folder, a file at the top, and `lib`).
+     */
+    private fun seed(): File {
+        val data = File(root, "data").apply { mkdirs() }
+        val byPlace = Stores.folders.entries.associate { (name, place) -> place to File(data, name).apply { mkdirs() } }
         for (store in Stores.all.filter { it.place != Stores.Place.KEY }) {
             val name = if (store.place == Stores.Place.PREFS) store.name + ".xml" else store.name
             File(byPlace.getValue(store.place), name).writeText("x")
@@ -52,33 +55,63 @@ class WipeTest {
         File(byPlace.getValue(Stores.Place.PREFS), "a_store_added_later.xml").writeText("x")
         File(byPlace.getValue(Stores.Place.DATABASE), "log.db-wal").writeText("x")
         File(byPlace.getValue(Stores.Place.NO_BACKUP), Stores.PROFILE.name + ".bak").writeText("x")
-        return folders
+        File(byPlace.getValue(Stores.Place.FILES), "a-folder-added-later").mkdirs()
+        File(byPlace.getValue(Stores.Place.FILES), "a-folder-added-later/inside").writeText("x")
+        for (path in listOf("code_cache/startup", "app_textures/t", "app_webview/Default/Cookies", "a-file-at-the-top", "lib/libdatapavan.so")) {
+            File(data, path).apply { parentFile?.mkdirs() }.writeText("x")
+        }
+        return data
+    }
+
+    /** The files [Wipe.doomed] leaves under [data], by their paths from it. */
+    private fun survivors(data: File, kind: Wipe.Kind, lab: Boolean): Set<String> {
+        val doomed = Wipe.doomed(data, kind, lab).map { it.first }
+        return data.walkTopDown().filter { it.isFile }.filter { file -> doomed.none { file == it || file.startsWith(it) } }
+            .map { it.relativeTo(data).path }.toSet()
     }
 
     /**
-     * The sweep deletes everything but the switch, the appearance and the language, the data packs, the lock and the pin
-     * where the wipe keeps them, the labs' files in a debug build, and its own marker, which it deletes last; a store
-     * added later is deleted with no change here.
+     * The sweep goes through the whole data folder but `lib` (review C7 and K8) and keeps exactly what ADR 0047 decision 7
+     * keeps, as the registry's kept entries say: the switch, the appearance and the language, the data packs, the lock's
+     * verifier and its attempt state and the PanicKit pin where the wipe keeps them, the labs' files in a debug build,
+     * and its own marker, which it deletes last. A store added later, a `getDir` folder, `code_cache` and a file at the
+     * top go with no change here.
      */
     @Test
     fun the_sweep_keeps_only_the_kept_list() {
-        val folders = seed()
-        fun survivors(kind: Wipe.Kind, lab: Boolean): Set<String> {
-            val doomed = Wipe.doomed(folders, kind, lab).map { it.first }.toSet()
-            return folders.flatMap { (folder, _) -> folder.listFiles().orEmpty().toList() }.filter { it !in doomed }.map { it.name }.toSet()
-        }
-        val always = setOf("profile", "profile.bak", "profile.lock", "settings.xml", "datapack", "wipe-sweep")
-        assertEquals(always + setOf("panic", "panic.lock", "lock"), survivors(Wipe.Kind.FULL, lab = false))
-        assertEquals(always + setOf("panic", "panic.lock"), survivors(Wipe.Kind.FORGOT_FULL, lab = false))
-        val labs = Stores.all.filter { it.fate == Stores.Fate.LAB }.map { if (it.place == Stores.Place.PREFS) it.name + ".xml" else it.name }.toSet()
-        assertEquals(always + setOf("panic", "panic.lock", "lock") + labs, survivors(Wipe.Kind.FULL, lab = true))
-        // Every store the profile does not keep goes with the full wipe.
-        val doomed = Wipe.doomed(folders, Wipe.Kind.FULL, lab = false).map { it.first.name }.toSet()
+        val data = seed()
+        val always = setOf(
+            "no_backup/profile", "no_backup/profile.bak", "no_backup/profile.lock", "shared_prefs/settings.xml", "no_backup/datapack",
+            "no_backup/wipe-sweep", "lib/libdatapavan.so",
+        )
+        val pin = setOf("no_backup/panic", "no_backup/panic.lock")
+        assertEquals(always + pin + "no_backup/lock", survivors(data, Wipe.Kind.FULL, lab = false))
+        assertEquals(always + pin, survivors(data, Wipe.Kind.FORGOT_FULL, lab = false))
+        val labs = Stores.all.filter { it.fate == Stores.Fate.LAB && it.place != Stores.Place.KEY }.map { store ->
+            val folder = Stores.folders.entries.single { it.value == store.place }.key
+            "$folder/" + if (store.place == Stores.Place.PREFS) store.name + ".xml" else store.name
+        }.toSet()
+        assertEquals(always + pin + "no_backup/lock" + labs, survivors(data, Wipe.Kind.FULL, lab = true))
+        // The kept list is the registry's: KEPT, the lock and the pin, the sweep's marker, and nothing else.
+        val kept = Stores.all.filter { it.fate == Stores.Fate.KEPT || it.fate == Stores.Fate.LOCK_AND_PIN && it.place != Stores.Place.KEY || it == Stores.WIPE_SWEEP }
+        assertEquals(
+            kept.map { store -> Stores.folders.entries.single { it.value == store.place }.key + "/" + if (store.place == Stores.Place.PREFS) store.name + ".xml" else store.name }.toSet(),
+            survivors(data, Wipe.Kind.FULL, lab = false) - "no_backup/profile.bak" - "lib/libdatapavan.so",
+        )
+        // Every store the profile does not keep goes with the full wipe, and so does whatever no one named.
+        val gone = (data.walkTopDown().filter { it.isFile }.map { it.relativeTo(data).path }.toSet() - survivors(data, Wipe.Kind.FULL, lab = false))
         for (store in Stores.all.filter { it.fate in setOf(Stores.Fate.PROFILE, Stores.Fate.PROFILE_PART, Stores.Fate.WIPED) && it.place != Stores.Place.KEY }) {
+            val folder = Stores.folders.entries.single { it.value == store.place }.key
             val name = if (store.place == Stores.Place.PREFS) store.name + ".xml" else store.name
-            assertTrue("${store.name} survives the wipe", name in doomed)
+            assertTrue("${store.name} survives the wipe", "$folder/$name" in gone)
         }
-        assertTrue("a store added later goes", "a-store-added-later" in doomed && "a_store_added_later.xml" in doomed)
+        for (path in listOf(
+            "no_backup/a-store-added-later", "shared_prefs/a_store_added_later.xml", "files/a-folder-added-later/inside", "code_cache/startup",
+            "app_textures/t", "app_webview/Default/Cookies", "a-file-at-the-top", "databases/log.db-wal",
+        )) assertTrue("$path survives the wipe", path in gone)
+        // The registry's folders themselves stay, emptied; the rest of the top goes whole, but lib.
+        val tops = Wipe.doomed(data, Wipe.Kind.FULL, lab = false).filter { it.second == null }.map { it.first.name }.toSet()
+        assertEquals(setOf("code_cache", "app_textures", "app_webview", "a-file-at-the-top"), tops)
     }
 
     /** Only the lock's key is kept, and only while the wipe keeps the lock; every other alias goes. */
