@@ -114,7 +114,7 @@ start_tunnel() { timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN"
 # Whether the lab's dump says the chain's tool is kept in memory alone, the chain on.
 tool_in_memory() { [ "$(state_of profile-tool)" = "memory chain true" ]; }
 # A file of the app's, written whole from the local file $3 while no process of the app runs.
-put_whole() { adb exec-in "run-as $1 sh -c 'cat > /data/data/$1/$2'" <"$3"; }
+put_whole() { adb exec-in "run-as $1 sh -c 'mkdir -p /data/data/$1/${2%/*} && cat > /data/data/$1/$2'" <"$3"; }
 
 # Turns the switch off for the checks of ordinary use, by its file, while no process of the app runs (debug builds).
 switch_file() { adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf $2 > /data/data/$1/no_backup/profile'" </dev/null; }

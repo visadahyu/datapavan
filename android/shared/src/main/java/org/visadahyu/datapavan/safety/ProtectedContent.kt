@@ -48,7 +48,12 @@ fun ProtectedContent(content: @Composable () -> Unit) {
     }
 }
 
-/** Compose's clipboard for [ProtectedContent]: read as the platform's, written only through [SensitiveCopy]. */
+/**
+ * Compose's clipboard for [ProtectedContent]: read as the platform's, written only through [SensitiveCopy]. It is an
+ * [AndroidClipboard], which Compose marks as visible for tests, because Foundation's text fields reach the platform's
+ * clipboard through that interface alone (`nativeClipboardManager`, to offer Paste) and fail on any other.
+ */
+@android.annotation.SuppressLint("VisibleForTests")
 private class SensitiveClipboard(private val context: Context) : AndroidClipboard {
     override val clipboardManager: ClipboardManager
         get() = checkNotNull(context.getSystemService(ClipboardManager::class.java))
