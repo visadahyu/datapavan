@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Checks that every place that publishes Datapavan's keys matches the files in keys/ (ADR 0024).
+"""Checks that every place that publishes Datapavan's keys matches the files in keys/ (ADR 0024, ADR 0049).
 
-    scripts/check-keys.py
+    scripts/check-keys.py [--root DIRECTORY]
 
 People compare these fingerprints to tell a genuine copy from a fake, and the app's self-check reads
 the same value from data/app-signers. A typing mistake in any of them would make a genuine copy look
 fake, so each one is compared with the certificate itself. Part of scripts/check.sh.
+
+Each edition has a signing key of its own (ADR 0049, decision 1), and decision 2 lists where both
+fingerprints are published: the README's "Checking a copy", keys/ and keys/README.md, RELEASE.md, the
+website's source (site/hugo.toml) and its built pages in every language (docs/site/), the edition's F-Droid
+recipe (AllowedAPKSigningKeys), and data/app-signers (apps.tsv, signers.tsv and sources.tsv). Until
+Datapavan Advanced's certificate is in keys/, no place may carry a fingerprint for it, so that nothing is
+published that the check cannot compare. The compromised marks in signers.tsv's last column must be the
+ones compromised.tsv lists (ADR 0049, decision 3). --root runs the check on another copy of these files,
+which scripts/check-keys-test.py uses.
 """
+import argparse
 import base64
 import hashlib
 import pathlib
@@ -15,8 +25,16 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PACKAGE = "org.visadahyu.datapavan"
-RECIPE = "docs/fdroid/org.visadahyu.datapavan.yml"
+# Each edition: its package, its certificate in keys/, its F-Droid recipe and its name in apps.tsv.
+EDITIONS = [
+    ("Datapavan Basic", "org.visadahyu.datapavan", "keys/datapavan-release.pem",
+     "docs/fdroid/org.visadahyu.datapavan.yml", "Datapavan"),
+    ("Datapavan Advanced", "org.visadahyu.datapavan.advanced", "keys/datapavan-advanced-release.pem",
+     "docs/fdroid/org.visadahyu.datapavan.advanced.yml", "Datapavan Advanced"),
+]
+# People read the fingerprints in these, in one line or in several.
+DOCUMENTS = ("README.md", "keys/README.md", "docs/RELEASE.md")
+GROUP = re.compile(r'"((?:[0-9A-F]{2}:){7}[0-9A-F]{2})"')
 
 problems = []
 
@@ -38,42 +56,114 @@ def public_key(path):
     return lines[1]
 
 
-def main():
-    pem = re.search(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", text("keys/datapavan-release.pem"), re.S)
+def certificate_digest(path):
+    pem = re.search(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", text(path), re.S)
     if not pem:
-        sys.exit("keys/datapavan-release.pem holds no certificate")
-    digest = hashlib.sha256(base64.b64decode(pem.group(1))).hexdigest()
+        sys.exit(f"{path} holds no certificate")
+    return hashlib.sha256(base64.b64decode(pem.group(1))).hexdigest()
+
+
+def site_pages():
+    """The website's built front pages: English at the root, and one folder for each other language."""
+    return sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/site").glob("**/index.html")
+                  if p.parent == ROOT / "docs/site" or (p.parent.parent == ROOT / "docs/site" and len(p.parent.name) == 2))
+
+
+def hugo_fingerprints():
+    """Every fingerprint site/hugo.toml gives, written there as four quoted groups of eight pairs each."""
+    found = set()
+    for line in text("site/hugo.toml").splitlines():
+        groups = GROUP.findall(line)
+        if len(groups) == 4:
+            found.add(":".join(groups))
+    return found
+
+
+def check_edition(name, package, pem, recipe, listed):
+    """The checks for an edition whose certificate is in keys/. Returns its digest."""
+    digest = certificate_digest(pem)
     pairs = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
-
-    # People read the fingerprint in these, in one line or in several.
-    for path in ("README.md", "keys/README.md", "docs/RELEASE.md", "docs/site/index.html"):
+    for path in DOCUMENTS + tuple(site_pages()):
         if pairs not in re.sub(r"\s|<br>", "", text(path)):
-            problems.append(f"{path} does not show the certificate's fingerprint {pairs}")
+            problems.append(f"{path} does not show {name}'s fingerprint {pairs}")
+    if pairs not in hugo_fingerprints():
+        problems.append(f"site/hugo.toml does not give {name}'s fingerprint {pairs}")
+    if not (ROOT / recipe).is_file() or f"AllowedAPKSigningKeys: {digest}\n" not in text(recipe):
+        problems.append(f"{recipe}: AllowedAPKSigningKeys is not {digest}")
 
-    if f"AllowedAPKSigningKeys: {digest}\n" not in text(RECIPE):
-        problems.append(f"{RECIPE}: AllowedAPKSigningKeys is not {digest}")
+    published = [r for r in rows("data/app-signers/sources.tsv") if r[0] == package and r[3] == "published"]
+    if [(r[2], r[5].replace(":", "").lower()) for r in published] != [("developer", digest)]:
+        problems.append(f"data/app-signers/sources.tsv needs one published developer row for {package} with {digest}")
+    signers = [r for r in rows("data/app-signers/signers.tsv") if r[0] == package]
+    current = [r for r in signers if r[1] == digest]
+    if [(r[2], r[3], r[5], r[8] if len(r) > 8 else "") for r in current] != [("1", "developer", "no", "-")]:
+        problems.append(f"data/app-signers/signers.tsv needs one grade 1 developer row for {package} with {digest}, "
+                        "not marked compromised")
+    # After a rotation, the older certificates of the lineage keep their rows (ADR 0049, decision 3).
+    for r in signers:
+        if r[1] != digest and (r[2], r[3], r[5]) != ("1", "developer", "no"):
+            problems.append(f"data/app-signers/signers.tsv: {package} {r[1]} is not an earlier developer key")
+    if [(r[1], r[2]) for r in rows("data/app-signers/apps.tsv") if r[0] == package] != [(listed, "yes")]:
+        problems.append(f"data/app-signers/apps.tsv needs {package} named \"{listed}\" with a closed key set")
+    return digest
 
-    published = [r for r in rows("data/app-signers/sources.tsv") if r[0] == PACKAGE]
-    if [(r[2], r[3], r[5].replace(":", "").lower()) for r in published] != [("developer", "published", digest)]:
-        problems.append(f"data/app-signers/sources.tsv needs one published developer row for {PACKAGE} with {digest}")
-    signers = [r for r in rows("data/app-signers/signers.tsv") if r[0] == PACKAGE]
-    if [(r[1], r[2], r[3], r[5]) for r in signers] != [(digest, "1", "developer", "no")]:
-        problems.append(f"data/app-signers/signers.tsv needs one grade 1 developer row for {PACKAGE} with {digest}")
-    if [r[2] for r in rows("data/app-signers/apps.tsv") if r[0] == PACKAGE] != ["yes"]:
-        problems.append(f"data/app-signers/apps.tsv needs {PACKAGE} with a closed key set")
+
+def check_unpublished(name, package, recipe):
+    """Before an edition's certificate is in keys/, nothing may publish a fingerprint for it."""
+    for path in ("apps.tsv", "signers.tsv", "sources.tsv"):
+        if any(r[0] == package for r in rows(f"data/app-signers/{path}")):
+            problems.append(f"data/app-signers/{path} has a row for {package}, whose certificate is not in keys/ yet")
+    if (ROOT / recipe).is_file() and re.search(r"^AllowedAPKSigningKeys:", text(recipe), re.M):
+        problems.append(f"{recipe} names a signing key for {name}, whose certificate is not in keys/ yet")
+    print(f"keys: {name}'s certificate is not in keys/ yet, and no place names one for it")
+
+
+def check_marks():
+    """signers.tsv's last column holds what compromised.tsv lists, and nothing else (ADR 0049, decision 3)."""
+    listed = {(r[0], r[1]): r[2] for r in rows("data/app-signers/compromised.tsv")}
+    marked = {}
+    for r in rows("data/app-signers/signers.tsv"):
+        mark = r[8] if len(r) == 9 else None
+        if mark is None or not (mark == "-" or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", mark)):
+            problems.append(f"data/app-signers/signers.tsv: {r[0]} {r[1]} has no compromised column (a date or -) last")
+        elif mark != "-":
+            marked[(r[0], r[1])] = mark
+    if marked != listed:
+        problems.append("data/app-signers/signers.tsv's compromised marks are not compromised.tsv's: "
+                        "run data/app-signers/update.py --marks-only")
+
+
+def main():
+    global ROOT
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=pathlib.Path, default=ROOT)
+    ROOT = parser.parse_args().root.resolve()
+
+    digests = []
+    for name, package, pem, recipe, listed in EDITIONS:
+        if (ROOT / pem).is_file():
+            digests.append((name, check_edition(name, package, pem, recipe, listed)))
+        elif package == EDITIONS[0][1]:
+            sys.exit(f"{pem} is missing")
+        else:
+            check_unpublished(name, package, recipe)
+    # One key per edition (ADR 0049, decision 1).
+    if len({d for _, d in digests}) != len(digests):
+        problems.append("Datapavan Basic and Datapavan Advanced are signed with the same certificate")
+    check_marks()
 
     data_key = public_key("keys/datapavan-data-1.pub")
     notes_key = public_key("keys/datapavan-notes-1.pub")
     if f"key {data_key}\n" not in text("data/PACK"):
         problems.append(f"data/PACK does not name the data-signing key {data_key}")
     for path in ("README.md", "keys/README.md"):
-        for name, key in (("data-signing", data_key), ("release notes", notes_key)):
+        for key_name, key in (("data-signing", data_key), ("release notes", notes_key)):
             if key not in text(path):
-                problems.append(f"{path} does not show the {name} key {key}")
+                problems.append(f"{path} does not show the {key_name} key {key}")
 
     if problems:
         sys.exit("\n".join(problems))
-    print(f"keys: every published copy matches keys/ ({pairs})")
+    print("keys: every published copy matches keys/ (" + "; ".join(f"{n} {d[:16]}…" for n, d in digests) + ")")
 
 
 main()

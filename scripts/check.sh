@@ -56,8 +56,10 @@ data_gates() {
         echo "data/PACK is missing, or lacks its licence, sequence or date" >&2
         failed=1
     fi
-    # Every published copy of the project's keys (ADR 0024).
+    # Every published copy of the project's keys (ADR 0024), both editions' (ADR 0049), and the check's own test with a
+    # throwaway certificate for Advanced, whose real one is made offline.
     python3 -I "$ROOT/scripts/check-keys.py" || failed=1
+    python3 -I "$ROOT/scripts/check-keys-test.py" || failed=1
     # What the public documents say, against the code and the record (ADR 0039), and the check's own test.
     python3 -I "$ROOT/scripts/check-truth.py" || failed=1
     python3 -I "$ROOT/scripts/check-truth-test.py" || failed=1
