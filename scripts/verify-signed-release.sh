@@ -50,7 +50,12 @@ sequence=$(printf '%s\n' "$pack_name" | sed -n 's/^datapavan-data-\([0-9]*\)\.pa
 [ -f "$apk" ] && [ -f "$pack" ] && [ -n "$sequence" ] || fail "the notes in $OUT name no APK or data pack that is there"
 
 adb uninstall "$PKG" >/dev/null 2>&1 || true
-"$ROOT/scripts/smoke.sh" "$apk"
+# A release published before ADR 0047's question (0.1.2 and earlier, by its file name) opens on its summary; any later
+# one asks first, which the smoke test answers by taps (W9 parts 3 and 3b's review, K1).
+case $(field APK) in
+    datapavan-0.1.[0-2].apk) SMOKE_NO_QUESTION=1 "$ROOT/scripts/smoke.sh" "$apk" ;;
+    *) "$ROOT/scripts/smoke.sh" "$apk" ;;
+esac
 "$ROOT/scripts/verify-shortcuts.sh" | tail -1
 start_audit || fail "no overview"
 tap_id settings || fail "no settings button"

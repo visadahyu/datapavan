@@ -35,9 +35,28 @@ fail() {
 echo "== Smoke test on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
 adb install -r ${INSTALL_ABI:+--abi "$INSTALL_ABI"} "$APK" >/dev/null
-# Basic asks ADR 0047's question at its first open (W9, part 3; scripts/verify-profile.sh checks it): answered off by its
-# file for the checks of ordinary use that follow, where the build lets the file be written.
-if adb shell run-as "$PKG" true </dev/null >/dev/null 2>&1; then profile_off "$PKG"; fi
+# Basic asks ADR 0047's question at its first open (W9, part 3; scripts/verify-profile.sh checks it), answered "No" for the
+# checks of ordinary use that follow: by its file where the build lets it be written (a debug build), else by taps, as a
+# user answers it, which a signed release needs (scripts/release-rehearsal.sh and verify-signed-release.sh run this on
+# one; W9 parts 3 and 3b's review, K1): it fails unless the question shows first. SMOKE_NO_QUESTION=1 is for a release
+# published before the question, 0.1.2 and earlier, which opens on its summary (verify-signed-release.sh sets it by the
+# release's file name; the version name cannot tell, since Basic's build says 0.1.2 until 0.2.0 is released).
+if adb shell run-as "$PKG" true </dev/null >/dev/null 2>&1; then
+    profile_off "$PKG"
+elif [ "${SMOKE_NO_QUESTION:-}" = 1 ]; then
+    echo "ok: a release from before the question, which opens on its summary"
+else
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null
+    adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+    adb shell cmd locale set-app-locales "$PKG" --locales en </dev/null >/dev/null 2>&1 || true
+    adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" </dev/null >/dev/null
+    within 30 has_id profile-question || fail "a fresh install did not ask its question first"
+    has_id nav-summary && fail "a fresh install shows its summary before the question is answered"
+    choose_answer no || fail "the question's answer No could not be chosen"
+    tap_last_id profile-question-continue || fail "the question has no Continue"
+    within 60 has_id nav-summary || fail "after No, the summary did not appear"
+    echo "ok: the release asked its question first, answered No by taps"
+fi
 if [ -n "${INSTALL_ABI:-}" ]; then
     abi=$(adb shell dumpsys package "$PKG" | tr -d '\r' | sed -n 's/.*primaryCpuAbi=\([^ ]*\).*/\1/p' | head -1)
     [ "$abi" = "$INSTALL_ABI" ] || fail "installed as $abi, not $INSTALL_ABI"
