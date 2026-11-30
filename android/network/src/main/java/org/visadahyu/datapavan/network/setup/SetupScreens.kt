@@ -212,13 +212,31 @@ private fun GuideButtons(guides: List<GuideLink>, onGuide: (GuideLink) -> Unit) 
     }
 }
 
-/** The start step's state: another VPN up, its confirmation open, a start under way, a refusal. */
+/**
+ * The start step's state: another VPN up, its confirmation open, a start under way (the user's own tap, [anyway] once
+ * they confirmed that another VPN goes off), a refusal. Kept across a rotation ([save], [restore]), so that Android's
+ * answers to the notifications dialog and the consent find the start they belong to (review O1 and its minors).
+ */
 internal data class StartView(
     val otherVpn: Boolean = false,
     val confirming: Boolean = false,
     val starting: Boolean = false,
     val refused: Boolean = false,
-)
+    val anyway: Boolean = false,
+) {
+    fun save(state: android.os.Bundle) {
+        state.putBooleanArray(SAVED, booleanArrayOf(otherVpn, confirming, starting, refused, anyway))
+    }
+
+    companion object {
+        private const val SAVED = "setup_start"
+
+        fun restore(state: android.os.Bundle?): StartView {
+            val saved = state?.getBooleanArray(SAVED)?.takeIf { it.size == 5 } ?: return StartView()
+            return StartView(saved[0], saved[1], saved[2], saved[3], saved[4])
+        }
+    }
+}
 
 internal class StartActions(
     /** A tap on the start: [anyway] once the user confirmed that another VPN goes off. */

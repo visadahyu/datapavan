@@ -119,4 +119,20 @@ class StepsTest {
             assertTrue(Steps.guarded(answered = Steps.answered(value), checklist = true))
         }
     }
+
+    /**
+     * Review O1 and its minor: Android's notifications dialog is shared by the start step and the checklist's button,
+     * and only the start step's own tap goes on to the VPN consent, which for an app that holds consent takes the slot
+     * at once; another VPN that came up during the dialog, or before a recreation, is named first unless the user
+     * confirmed.
+     */
+    @Test
+    fun only_the_start_steps_tap_goes_on_to_the_consent() {
+        for (otherVpn in listOf(false, true)) for (anyway in listOf(false, true)) {
+            assertEquals("the checklist's button, other VPN $otherVpn", Steps.Next.FACTS, Steps.next(starting = false, otherVpn = otherVpn, anyway = anyway))
+        }
+        assertEquals(Steps.Next.CONSENT, Steps.next(starting = true, otherVpn = false, anyway = false))
+        assertEquals(Steps.Next.CONFIRM, Steps.next(starting = true, otherVpn = true, anyway = false))
+        assertEquals(Steps.Next.CONSENT, Steps.next(starting = true, otherVpn = true, anyway = true))
+    }
 }

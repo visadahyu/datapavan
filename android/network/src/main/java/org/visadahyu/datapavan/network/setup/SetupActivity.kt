@@ -94,13 +94,22 @@ class SetupActivity : ComponentActivity() {
     private var counting = false
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) startTunnel() else start = start.copy(refused = true, starting = false)
+        if (result.resultCode == RESULT_OK) startTunnel() else start = start.copy(refused = true, starting = false, anyway = false)
     }
 
-    /** Android 13 and later: notifications, asked in the start's context; the start goes on whatever the answer. */
+    /**
+     * Android 13 and later: notifications, asked in the start's context; the start goes on whatever the answer, but only
+     * a start the user asked for on the start step, checked again for another VPN ([Steps.next]; review O1).
+     */
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         SummaryNotice.current?.again()
-        askConsent()
+        goOn()
+    }
+
+    /** The checklist's own ask for notifications: its answer only changes what the checklist reads (review O1). */
+    private val askChecklistNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        SummaryNotice.current?.again()
+        readFacts()
     }
 
     private val askLocal = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -124,6 +133,7 @@ class SetupActivity : ComponentActivity() {
         val testBuild = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         ScreenProtection.attach(this, screenshotsForTests = testBuild && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
         if (savedInstanceState == null && intent.getBooleanExtra(Setup.EXTRA_AGAIN, false)) Setup.update(this, Steps::again)
+        start = StartView.restore(savedInstanceState)
         checklist = intent.getBooleanExtra(Setup.EXTRA_CHECKLIST, false)
         asked = Profile.value(this) != ProfileValue.UNASKED
         lifecycle.addObserver(
@@ -157,6 +167,11 @@ class SetupActivity : ComponentActivity() {
         counting = true
         AppLock.of(this).started(atOnce = Profile.on(this))
         AppLock.refresh(this)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        start.save(outState)
     }
 
     override fun onResume() {
@@ -276,25 +291,40 @@ class SetupActivity : ComponentActivity() {
 
     private val startActions = StartActions(
         onStart = { anyway ->
+            start = start.copy(confirming = false, refused = false, starting = true, anyway = anyway)
             // Read again at the tap: a VPN that came up since the step showed is named before its slot is taken.
-            val other = TunnelState.otherVpnUp(this)
-            if (other && !anyway) {
-                start = start.copy(otherVpn = true, confirming = true)
+            if (Steps.next(starting = true, otherVpn = TunnelState.otherVpnUp(this), anyway = anyway) == Steps.Next.CONFIRM) {
+                confirmOtherVpn()
             } else {
-                start = start.copy(confirming = false, refused = false, starting = true)
                 askNotificationsThenConsent()
             }
         },
-        onCancelConfirm = { start = start.copy(confirming = false) },
+        onCancelConfirm = { start = start.copy(confirming = false, starting = false, anyway = false) },
         onSkip = { pass(SetupStep.START) },
         onGuide = ::openGuide,
     )
+
+    private fun confirmOtherVpn() {
+        start = start.copy(otherVpn = true, confirming = true, starting = false, anyway = false)
+    }
 
     private fun askNotificationsThenConsent() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !PhoneFacts.notificationsAllowed(this)) {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            askConsent()
+            goOn()
+        }
+    }
+
+    /**
+     * After the notifications' answer, or at once: Android's consent only for the start step's own start, and another VPN
+     * that came up meanwhile named first ([Steps.next]; review O1 and its minor).
+     */
+    private fun goOn() {
+        when (Steps.next(start.starting, TunnelState.otherVpnUp(this), start.anyway)) {
+            Steps.Next.FACTS -> readFacts()
+            Steps.Next.CONFIRM -> confirmOtherVpn()
+            Steps.Next.CONSENT -> askConsent()
         }
     }
 
@@ -304,13 +334,13 @@ class SetupActivity : ComponentActivity() {
         try {
             consent.launch(ask)
         } catch (e: ActivityNotFoundException) {
-            start = start.copy(refused = true, starting = false)
+            start = start.copy(refused = true, starting = false, anyway = false)
         }
     }
 
     private fun startTunnel() {
         startService(Intent(this, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_START))
-        start = start.copy(starting = false, refused = false)
+        start = start.copy(starting = false, refused = false, anyway = false)
         pass(SetupStep.START)
     }
 
@@ -339,7 +369,7 @@ class SetupActivity : ComponentActivity() {
         },
         onNotifications = {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
-                askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                askChecklistNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 PhoneFacts.open(this, PhoneFacts.notificationSettings(this))
             }

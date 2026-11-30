@@ -67,4 +67,28 @@ object Steps {
      * a network screen as the others are, and asks for the code first while the switch is unasked.
      */
     fun guarded(answered: Boolean, checklist: Boolean): Boolean = answered || checklist
+
+    /** What follows Android's notifications dialog, or a tap on the start step's button. */
+    enum class Next {
+        /** Only the checklist's facts are read again: the dialog was the checklist's, or no start is under way. */
+        FACTS,
+
+        /** Another VPN is up and the user has not confirmed: the start step says so, and waits for the second tap. */
+        CONFIRM,
+
+        /** Android's VPN consent, then the start. */
+        CONSENT,
+    }
+
+    /**
+     * Whether the start goes on to Android's VPN consent (W9 part 2's review O1 and its minor): only from the start
+     * step's own tap ([starting]), never from the checklist's notifications button, which shares Android's dialog; and,
+     * read again after the dialog or a recreation, never while another VPN is up unless the user confirmed ([anyway]),
+     * since `VpnService.prepare` hands an app that holds consent the slot with no dialog.
+     */
+    fun next(starting: Boolean, otherVpn: Boolean, anyway: Boolean): Next = when {
+        !starting -> Next.FACTS
+        otherVpn && !anyway -> Next.CONFIRM
+        else -> Next.CONSENT
+    }
 }
