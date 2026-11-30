@@ -77,12 +77,12 @@ object NetworkProcess {
                 val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive != false
                 screenFlow.value = Screen(interactive, 0, 0)
                 AppLock.of(app)
-                val filter = IntentFilter().apply {
-                    addAction(Intent.ACTION_SCREEN_OFF)
-                    addAction(Intent.ACTION_SCREEN_ON)
+                // System broadcasts only, which reach a receiver other apps cannot. One receiver per action (E1): Android
+                // cancels a waiting broadcast of the same delivery group only for the receivers the newer one also
+                // reaches (AOSP main's BroadcastQueueModernImpl), so that a screen-on no longer cancels the screen-off.
+                for (action in listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON)) {
+                    ContextCompat.registerReceiver(app, ScreenWatch(), IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
                 }
-                // System broadcasts only, which reach a receiver other apps cannot.
-                ContextCompat.registerReceiver(app, ScreenWatch(), filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                 worker.execute {
                     try {
                         apply(app)
@@ -117,35 +117,52 @@ object NetworkProcess {
      * so that a phone handed over after it was locked shows nothing earlier, and "Now" drops its copy; at screen-off the
      * apps and tools chosen one by one go first, as the profile's screen says (`LoggedApps.clearSession`, review K3), and
      * the running engine is handed the choice without them ([clearScreen]).
+     *
+     * A screen-off can be missed (W9 parts 3 and 3b's review, E1): from Android 14 on, Android sends both broadcasts in
+     * one delivery group, the most recent kept, and defers them to a cached process until it is active again, so that
+     * with the tunnel off a later screen-on cancelled the screen-off still waiting for `:network`'s one receiver of both.
+     * Each action now has its own receiver, which AOSP's main branch no longer cancels; where an Android release still
+     * does, a screen-on that follows no screen-off this process saw ([offMissed]) does the screen-off's work first,
+     * before its own: the lock closes, and under the profile the session's choices go. The newest of the two always
+     * arrives, at the latest when the process is active again.
      */
     private class ScreenWatch : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val on = intent.action == Intent.ACTION_SCREEN_ON
+            val off = offMissed(on, screenFlow.value.on) || !on
             val profile = Profile.on(context)
-            if (!on) {
+            if (off) {
                 AppLock.lock(context)
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasks(context)
             }
             val ons = screenFlow.value.ons + if (on) 1 else 0
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
-            if (profile) clearScreen(context, on, ons) else raiseCleared(ons)
+            if (profile) clearScreen(context, off, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
         }
     }
 
     /**
-     * The profile's clear of one screen-off or screen-on (W9, part 3, decision 1): on the worker, behind any change of
-     * the switch, the session's choices of apps and tools go at screen-off; then on the main thread, in that order, the
-     * running service hands the engine the choice without them ([NetworkVpnService.handChoice]), the engine forgets the
-     * live view, and only then [Screen.cleared] reaches [ons], so that "Now" opens only once the engine holds no earlier
-     * choice and no earlier view. A screen-on's clear queues behind a screen-off's.
+     * Whether a screen-on ([on]) comes with no screen-off since the screen was last known on ([wasOn]): the screen-off was
+     * missed (E1), and its work is done at this screen-on. The first broadcast after the process's start counts against
+     * the screen as Android said it was then.
      */
-    private fun clearScreen(context: Context, on: Boolean, ons: Int) {
+    internal fun offMissed(on: Boolean, wasOn: Boolean): Boolean = on && wasOn
+
+    /**
+     * The profile's clear of one screen-off or screen-on (W9, part 3, decision 1): on the worker, behind any change of
+     * the switch, the session's choices of apps and tools go at a screen-off ([off]: also one missed and found at the
+     * screen-on after it, E1); then on the main thread, in that order, the running service hands the engine the choice
+     * without them ([NetworkVpnService.handChoice]), the engine forgets the live view, and only then [Screen.cleared]
+     * reaches [ons], so that "Now" opens only once the engine holds no earlier choice and no earlier view. A screen-on's
+     * clear queues behind a screen-off's.
+     */
+    private fun clearScreen(context: Context, off: Boolean, ons: Int) {
         later {
             clearSequence(
-                on,
+                off,
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
                 clear = { Engine.nativeClearActivity() },
@@ -155,17 +172,18 @@ object NetworkProcess {
     }
 
     /**
-     * [clearScreen]'s order, as a function the JVM tests hold: at screen-off ([on] false) the session's choices go first;
-     * then the hand-over, which runs what follows once it ran: the engine's clear, then the raise of [Screen.cleared].
+     * [clearScreen]'s order, as a function the JVM tests hold: at a screen-off ([off], one missed included) the session's
+     * choices go first; then the hand-over, which runs what follows once it ran: the engine's clear, then the raise of
+     * [Screen.cleared].
      */
     internal fun clearSequence(
-        on: Boolean,
+        off: Boolean,
         clearSession: () -> Unit,
         handOver: (after: () -> Unit) -> Unit,
         clear: () -> Unit,
         raise: () -> Unit,
     ) {
-        if (!on) clearSession()
+        if (off) clearSession()
         handOver {
             clear()
             raise()

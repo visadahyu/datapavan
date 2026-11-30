@@ -25,8 +25,8 @@ class ProfileReachTest {
     fun theScreenOffClearsTheChoiceThenHandsItThenClearsTheEngineThenRaises() {
         val steps = mutableListOf<String>()
         var pending: (() -> Unit)? = null
-        fun run(on: Boolean) = NetworkProcess.clearSequence(
-            on,
+        fun run(off: Boolean) = NetworkProcess.clearSequence(
+            off,
             clearSession = { steps += "session" },
             handOver = { after ->
                 steps += "hand"
@@ -35,15 +35,40 @@ class ProfileReachTest {
             clear = { steps += "clear" },
             raise = { steps += "raise" },
         )
-        run(on = false)
+        run(off = true)
         // Nothing is cleared or raised until the hand-over has run on the main thread.
         assertEquals(listOf("session", "hand"), steps)
         pending?.invoke()
         assertEquals(listOf("session", "hand", "clear", "raise"), steps)
         steps.clear()
-        run(on = true)
+        run(off = false)
         pending?.invoke()
         assertEquals(listOf("hand", "clear", "raise"), steps)
+    }
+
+    /**
+     * A screen-off missed by a cached `:network` (W9 parts 3 and 3b's review, E1: Android 14's delivery group keeps only
+     * the newest of the two broadcasts): the screen-on that comes with no screen-off before it does the screen-off's work
+     * (the lock, and under the profile the session's choices), and an ordinary screen-on does not.
+     */
+    @Test
+    fun aScreenOnWithNoScreenOffBeforeItDoesTheScreenOffsWork() {
+        // The screen known on, then a screen-on: the screen-off between was missed.
+        assertTrue(NetworkProcess.offMissed(on = true, wasOn = true))
+        // The screen known off, then a screen-on: nothing was missed.
+        assertFalse(NetworkProcess.offMissed(on = true, wasOn = false))
+        // A screen-off is never one missed: it does its own work.
+        assertFalse(NetworkProcess.offMissed(on = false, wasOn = true))
+        assertFalse(NetworkProcess.offMissed(on = false, wasOn = false))
+        // Along the broadcasts a process receives from a start with the screen on: only the screen-on of an off and on
+        // pair (its screen-off cancelled while the process was cached), then an off and an on both delivered.
+        var wasOn = true
+        val cleared = listOf(true, false, true).map { on ->
+            val off = NetworkProcess.offMissed(on, wasOn) || !on
+            wasOn = on
+            off
+        }
+        assertEquals(listOf(true, true, false), cleared)
     }
 
     /** "Now" shows the engine's view only with the screen on and this screen-on's clear done (review N6). */
