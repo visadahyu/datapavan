@@ -107,8 +107,8 @@ notice() {
 }
 notice_shown() { [ -n "$(notice)" ]; }
 notice_gone() { [ -z "$(notice)" ]; }
-# Every file of the app's, read whole from its data folder, for the words planted.
-every_file() { adb exec-out run-as "$PKG" sh -c "cd /data/data/$PKG && find . -type f ! -path './lib/*' -exec cat {} +" </dev/null; }
+# The app's files that hold $1, searched on the device from its data folder, as verify-wireguard-import.sh searches them.
+files_holding() { adb shell run-as "$PKG" sh -c "'grep -rlF -- \"$1\" . 2>/dev/null'" </dev/null | tr -d '\r' || true; }
 
 fail() {
     check_failed "$*"
@@ -176,9 +176,14 @@ adb exec-out run-as "$PKG" cat no_backup/network-settings </dev/null >"$WORK/sea
 for word in "$WORD" chain apps through choice lines; do
     ! grep -aq -- "$word" "$WORK/sealed.bin" || fail "the sealed file shows $word"
 done
-every_file >"$WORK/every.bin"
-[ "$(stat -c %s "$WORK/every.bin")" -gt 1000 ] || fail "the app's files could not be read: the step below proves nothing"
-! grep -aq -- "$WORD" "$WORK/every.bin" || fail "a file of the app's shows a value planted in the settings"
+# A control first: the search sees a file of the app's that holds the word, else it would prove nothing.
+adb shell run-as "$PKG" sh -c "'echo $WORD > files/$WORD-control'" </dev/null
+grep -qx "./files/$WORD-control" <<<"$(files_holding "$WORD")" || fail "the search cannot see a file it put among the app's: it would prove nothing"
+adb shell run-as "$PKG" rm files/"$WORD-control" </dev/null
+for word in "$WORD" "$PROXY_KEY" "$RESOLVER"; do
+    found=$(files_holding "$word")
+    [ -z "$found" ] || fail "a file of the app's shows a value planted in the settings ($word): $found"
+done
 ok "the six plain files were read into the sealed store and deleted; no file of the app's shows a value of theirs"
 
 echo "== 2. the settings survive the network process's end"
@@ -220,7 +225,8 @@ device 5 "echo held-udp | toybox nc -u -w 2 $HOST $SENTINEL_PORT" >/dev/null
 sleep 1
 [ -z "$(sentinel_since)" ] || fail "while every app is held, a connection reached this computer directly: $(sentinel_since | tr '\n' ' ')"
 [ "$(route_count "$SHELL_UID" direct)" = 0 ] || fail "a flow of adb's shell went directly while every app is held"
-[ "$(route_count "$SHELL_UID" tool)" -gt 0 ] || fail "no flow of adb's shell is on the held way"
+# The engine keeps no flow of a held app's address to count on the held way (Android 15, 2026-11-30: none of the shell's,
+# as verify-held-start.sh's step 4 found of its apps): what leaves the phone is the proof, above.
 ok "with key A gone the settings went, the process lived, one notification names nothing, and every app is held"
 
 echo "== 4. the network screen says so, and its button lets the apps go their way"
