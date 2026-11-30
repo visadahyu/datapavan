@@ -30,7 +30,10 @@ import org.visadahyu.datapavan.setup.Setup
  * while the screen is on and at each screen-on, not while it is off, when no one sees it. The user may dismiss it; it
  * then comes back only when the network part starts again (decision 2 (a)).
  */
-internal class SummaryNotice(private val context: Context) {
+internal class SummaryNotice(service: Context) {
+    /** The application's context only, which lives as long as the process: [current] keeps this while the tunnel runs. */
+    private val context: Context = service.applicationContext
+
     private val main = Handler(Looper.getMainLooper())
     private var running = false
     private var posted = false
@@ -104,7 +107,9 @@ internal class SummaryNotice(private val context: Context) {
         /** How often the summary is read again while the screen is on. */
         private const val EVERY_MS = 60_000L
 
-        /** The running tunnel's summary, for the screen watch and the answers' changes. */
+        /** The running tunnel's summary, for the screen watch and the answers' changes; null once it stops. */
+        // It holds the application's context alone, which outlives no process.
+        @android.annotation.SuppressLint("StaticFieldLeak")
         @Volatile
         var current: SummaryNotice? = null
             private set

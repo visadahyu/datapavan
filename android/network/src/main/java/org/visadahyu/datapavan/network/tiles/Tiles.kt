@@ -112,6 +112,8 @@ internal object Tiles {
      * Opens [intent], one of this app's own screens, from a tile and closes the panel: from Android 14 only with a
      * `PendingIntent` (`startActivityAndCollapse(Intent)` throws for an app that targets 34 or later).
      */
+    // Below 14 the PendingIntent form does not exist: the Intent form is the only one there.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     fun open(service: TileService, intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

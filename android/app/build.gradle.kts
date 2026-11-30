@@ -99,7 +99,11 @@ val allowedExportedAdvanced: Map<String, String> = mapOf(
     "org.visadahyu.datapavan.network.tiles.PauseTile" to "android.permission.BIND_QUICK_SETTINGS_TILE",
     "org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" to "",
 )
-val allowedExportedInDebug = if (advanced) mapOf("org.visadahyu.datapavan.network.MainActivity" to "") else emptyMap()
+val allowedExportedInDebug = if (advanced) {
+    mapOf("org.visadahyu.datapavan.network.MainActivity" to "", "org.visadahyu.datapavan.network.setup.SetupActivity" to "")
+} else {
+    emptyMap()
+}
 
 // The services that parse untrusted input, which must stay in an isolated process (ADR 0045, decision 9): the audit's
 // parsers in every edition, and in Advanced the QR decoder of a WireGuard configuration's picture (W7, part 2).

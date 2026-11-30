@@ -13,5 +13,14 @@
             android:name="org.visadahyu.datapavan.network.MainActivity"
             android:exported="true"
             tools:replace="android:exported" />
+        <!--
+            W9, part 2: onboarding's screen and its checklist, for scripts/talkback-walk.sh and the screens in a
+            right-to-left language, which reach them by adb; only its own extras (again, checklist, the screenshot
+            switch) are read, as from the app itself.
+        -->
+        <activity
+            android:name="org.visadahyu.datapavan.network.setup.SetupActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
     </application>
 </manifest>

@@ -324,7 +324,13 @@ adb shell cmd statusbar collapse >/dev/null
 within 90 summary_posted || fail "no summary was posted after No with the summary on"
 notice=$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") { inside = index($0, pkg) > 0 && index($0, "id=7301") > 0 } inside')
 grep -q 'importance=2' <<<"$notice" || fail "the summary is not of low importance"
-grep -q 'LOCAL_ONLY' <<<"$notice" || fail "the summary is not local only"
+# Android 15 names the flags; Android 11 prints them in hex (LOCAL_ONLY is 0x100).
+flags=$(sed -n 's/^ *flags=\([^ ]*\).*/\1/p' <<<"$notice" | head -1)
+case $flags in
+    *LOCAL_ONLY*) ;;
+    0x*) [ $((flags & 0x100)) -ne 0 ] || fail "the summary is not local only: flags $flags" ;;
+    *) fail "the summary is not local only: flags ${flags:-none}" ;;
+esac
 grep -qE 'vis=(-1|SECRET)' <<<"$notice" || fail "the summary is not hidden on the lock screen"
 text=$(sed -n 's/.*android.text=String (\(.*\))$/\1/p' <<<"$notice" | head -1)
 grep -qE '^(In the last 10 minutes|While the screen was off)' <<<"$text" || fail "the summary's words: $text"

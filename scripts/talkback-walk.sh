@@ -14,7 +14,7 @@
 #
 #   scripts/talkback-walk.sh [output directory, default build/talkback]
 #
-# WALK_ONLY=setup walks only W9 part 2's screens: Advanced's onboarding, from Settings' "Set up again" with the answers
+# WALK_ONLY=setup walks only W9 part 2's screens: Advanced's onboarding, opened as Settings' "Set up again", with the answers
 # of a user who answers "No", its setup checklist, and the two Quick Settings tiles in SystemUI's panel, whose state and
 # subtitle TalkBack says (W9 part 2's S-tier verdict). Without it every screen is walked, these last.
 #
@@ -26,6 +26,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/build/talkback}"
 PKG=org.visadahyu.datapavan.advanced
 NETWORK=org.visadahyu.datapavan.network.MainActivity
+SETUP=org.visadahyu.datapavan.network.setup.SetupActivity
 # Advanced holds Basic's classes, so its audit's activity is named in full.
 AUDIT=org.visadahyu.datapavan.MainActivity
 TALKBACK=com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService
@@ -163,9 +164,9 @@ start_activity() { adb shell am start -W -n "$PKG/$1" "${@:2}" >/dev/null; }
 # W9 part 2: onboarding again from Settings, answered as "No", the checklist after it, and the tiles in SystemUI's panel.
 walk_setup() {
     adb shell am force-stop "$PKG"
-    begin; start_activity "$AUDIT"; sleep 6
-    begin; click settings
-    begin; click setup-again; walk setup-what
+    # Opened as Settings' "Set up again" opens it (debug builds export the screen): a click could not scroll Settings' list
+    # to the row while TalkBack holds its focus there.
+    begin; adb shell am start -n "$PKG/$SETUP" --ez again true >/dev/null; sleep 6; walk setup-what
     begin; click setup-next; walk setup-profile
     click profile-answer-no
     begin; click profile-question-continue; walk setup-retention

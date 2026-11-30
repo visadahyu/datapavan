@@ -360,7 +360,10 @@ class SetupActivity : ComponentActivity() {
         onVpnSettings = { PhoneFacts.open(this, PhoneFacts.vpnSettings()) },
         onBatteryList = { PhoneFacts.open(this, PhoneFacts.batteryList()) },
         onAppPage = { PhoneFacts.open(this, PhoneFacts.appPage(this)) },
-        onPauseIfUnused = { PhoneFacts.open(this, PhoneFacts.pauseIfUnused(this)) },
+        onPauseIfUnused = {
+            // Android 10 has no such switch, and the checklist offers none there.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) PhoneFacts.open(this, PhoneFacts.pauseIfUnused(this))
+        },
         onAddTile = ::addTile,
         onNetworkScreen = {
             startActivity(Intent(this, MainActivity::class.java))

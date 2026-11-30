@@ -100,6 +100,7 @@ internal object PhoneFacts {
     fun batteryList() = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
 
     /** "Pause app activity if unused" for Advanced: Android 11 and later, on Advanced's own page. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.R)
     fun pauseIfUnused(context: Context) = Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.fromParts("package", context.packageName, null))
 
     fun vpnSettings() = Intent(Settings.ACTION_VPN_SETTINGS)
