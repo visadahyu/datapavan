@@ -394,8 +394,10 @@ jobs:
   #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;
   # - profile: ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the
   #   project's own fixture and Advanced's own lock (W9, part 1, scripts/verify-profile.sh), in both editions, and
-  #   the hold of every app at Android's always-on start after a wipe (N5, scripts/verify-held-start.sh), and Basic in
-  #   Android's private space checking only the space's apps (scripts/verify-private-space.sh);
+  #   the hold of every app at Android's always-on start after a wipe (N5, scripts/verify-held-start.sh), Basic in
+  #   Android's private space checking only the space's apps (scripts/verify-private-space.sh), and the network
+  #   part's small settings sealed under key A, their migration and a lost key (W9, part 3b,
+  #   scripts/verify-sealed-settings.sh);
   # - onboarding: Datapavan Advanced's onboarding, its setup checklist, the summary notification and the two Quick
   #   Settings tiles against the lab's reference observer (W9, part 2, scripts/verify-onboarding.sh), out of the network
   #   shard so that each fits this job's 40 minutes;

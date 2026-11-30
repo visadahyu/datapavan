@@ -294,7 +294,8 @@ within 20 vpn_up || fail "the tunnel with a chain did not come up"
 [ "$(state_of profile-tool)" = "none chain true" ] || fail "a chain with no tool found is not held: $(state_of profile-tool)"
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab >/dev/null
 within 60 tool_in_memory || fail "the service did not find the tool by itself while the chosen apps were held: $(state_of profile-tool)"
-grep -q '"tool"\|"host"\|"port"' <<<"$(adb shell run-as "$PKG" cat shared_prefs/chain.xml </dev/null | tr -d '\r')" &&
+# The chain as the file sealed under key A holds it (W9, part 3b): chain.xml above was an earlier build's, read into it.
+grep -qE '^settings-disk chain (tool|host|port) ' <<<"$(dump settings-state | sed 's/^ *//')" &&
     fail "the tool found under the unanswered switch was written to the disk"
 adb shell am force-stop "$TOOL"
 ok "an app chained with no tool found is held, and the service finds the tool by itself and keeps it in memory alone"
@@ -315,10 +316,15 @@ within 20 vpn_up || fail "the network part's tunnel did not come up"
 # Preferences written with apply reach the disk a moment after.
 sleep 3
 seeded=$(files_of "$PKG")
-for path in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv databases/log.db shared_prefs/chain.xml \
-    shared_prefs/log.xml shared_prefs/logged_proxies.xml shared_prefs/left_out.xml shared_prefs/blocking.xml shared_prefs/network_proxy.xml \
-    shared_prefs/network-dns.xml shared_prefs/now_screen.xml no_backup/tunnels no_backup/profile; do
+for path in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv databases/log.db \
+    shared_prefs/log.xml no_backup/network-settings shared_prefs/now_screen.xml no_backup/tunnels no_backup/profile; do
     grep -qx "$path" <<<"$seeded" || fail "the seed left no $path"
+done
+# The six small settings are sections of the file sealed under key A (W9, part 3b), none a plain file.
+sealed=$(dump settings-state | sed 's/^ *//')
+for section in chain logged_proxies left_out blocking network_proxy network-dns; do
+    grep -q "^settings-disk $section " <<<"$sealed" || fail "the seed left nothing of $section in the sealed file"
+    grep -qx "shared_prefs/$section.xml" <<<"$seeded" && fail "the seed left $section in a plain file"
 done
 for key in network-chain network-log network-tunnels; do grep -qw "$key" <<<"$(state_of profile-keys)" || fail "the seed made no key $key"; done
 seeded_keys=$(state_of profile-keys)
@@ -359,15 +365,19 @@ after=$(files_of "$PKG")
 for gone in files/journal.txt shared_prefs/sensor_review.xml no_backup/tracker-scan.tsv databases/log.db; do
     grep -qx "$gone" <<<"$after" && fail "turning the switch on left $gone"
 done
-for kept in shared_prefs/chain.xml shared_prefs/left_out.xml shared_prefs/blocking.xml shared_prefs/network_proxy.xml shared_prefs/network-dns.xml \
-    shared_prefs/now_screen.xml no_backup/tunnels no_backup/profile no_backup/lock; do
+for kept in no_backup/network-settings shared_prefs/now_screen.xml no_backup/tunnels no_backup/profile no_backup/lock; do
     grep -qx "$kept" <<<"$after" || fail "turning the switch on deleted $kept, which the profile keeps"
 done
-chain=$(adb shell run-as "$PKG" cat shared_prefs/chain.xml </dev/null | tr -d '\r')
-grep -q '"tool"\|"host"\|"port"' <<<"$chain" && fail "the chain still keeps the tool, its host or its port"
+# The sealed file's sections as it holds them (W9, part 3b): the profile keeps the apps left out, blocking, the proxy
+# choices and the names' setting, and of the chain all but the tool.
+sealed=$(dump settings-state | sed 's/^ *//')
+for section in left_out blocking network_proxy network-dns; do
+    grep -q "^settings-disk $section " <<<"$sealed" || fail "turning the switch on deleted $section, which the profile keeps"
+done
+chain=$(sed -n 's/^settings-disk chain //p' <<<"$sealed")
+grep -qE '^(tool|host|port) ' <<<"$chain" && fail "the chain still keeps the tool, its host or its port"
 grep -q "$A" <<<"$chain" || fail "the chain lost its chosen apps, which the profile keeps"
-grep -q "$A" <<<"$(adb shell run-as "$PKG" cat shared_prefs/logged_proxies.xml </dev/null 2>/dev/null | tr -d '\r')" &&
-    fail "the apps' proxies chosen are still on the disk"
+grep -q "^settings-disk logged_proxies .*$A" <<<"$sealed" && fail "the apps' proxies chosen are still on the disk"
 grep -qw network-log <<<"$(state_of profile-keys)" && fail "turning the switch on left the log's key pair"
 grep -qw network-lock <<<"$(state_of profile-keys)" || fail "the lock made no key of its own"
 [ "$(state_of profile-log)" = "stored 0 holds 0" ] || fail "the log keeps a retention under the profile: $(state_of profile-log)"

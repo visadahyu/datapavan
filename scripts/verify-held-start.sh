@@ -208,6 +208,8 @@ within 30 sh -c "! adb shell run-as $PKG ls no_backup </dev/null | tr -d '\r' | 
 sleep 3
 has_file no_backup/setup && fail "the wipe left onboarding's file"
 has_file shared_prefs/chain.xml && fail "the wipe left the chain's settings"
+# The chain's settings are a section of the file sealed under key A, which chain.xml above was read into (W9, part 3b).
+has_file no_backup/network-settings && fail "the wipe left the sealed settings"
 [ "$(state_of profile-frozen)" = true ] || fail "the running tunnel's chain was not frozen at the wipe"
 vpn_up || fail "the tunnel stopped at the wipe"
 not_held || fail "the tunnel that runs through the wipe holds the apps: its frozen copy must keep working"

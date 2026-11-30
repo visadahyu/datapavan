@@ -911,7 +911,8 @@ vpn_seen() {
     probe "$PROBE" vpn-seen inside
     wait_line "vpn-seen inside done" 30
     # Left out as the user leaves an app out on the network screen (ADR 0041): the network part's own list of apps,
-    # which it reads when its tunnel starts. Debug builds let adb write into the app's files.
+    # which it reads when its tunnel starts. Debug builds let adb write into the app's files: an earlier build's plain
+    # file, which the network process reads into its section of the settings sealed under key A (W9, part 3b).
     a shell am force-stop "$ADVANCED"
     a shell "run-as $ADVANCED sh -c 'mkdir -p shared_prefs && cat > shared_prefs/left_out.xml'" <<EOF
 <?xml version='1.0' encoding='utf-8' standalone='yes' ?>

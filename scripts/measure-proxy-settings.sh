@@ -492,8 +492,8 @@ for app in "$FIXTURE" "$OUTSIDE" "$TARGET37"; do adb uninstall "$app" >/dev/null
 adb install "$ROOT/build/proxy-fixture/proxy-fixture.apk" >/dev/null
 adb install "$ROOT/build/proxy-fixture/proxy-fixture-outside.apk" >/dev/null
 [ "$SDK_INT" -lt 37 ] || adb install "$ROOT/build/proxy-fixture/proxy-fixture-target37.apk" >/dev/null
-# The second copy left out of the tunnel, as the network screen's choice stores it (ADR 0041), before the network part
-# first starts.
+# The second copy left out of the tunnel (ADR 0041), before the network part first starts: as an earlier build's plain
+# file, which the network part reads into its settings sealed under key A at its start (W9, part 3b).
 printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" '<map>' '    <set name="apps">' \
     "        <string>$OUTSIDE</string>" '    </set>' '</map>' >"$OUT/$RUN-left_out.xml"
 adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs && cat > shared_prefs/left_out.xml'" <"$OUT/$RUN-left_out.xml"

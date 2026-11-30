@@ -289,7 +289,8 @@ dump log-flush >/dev/null
 screen_off_on
 ! grep -qE "^ *blocked " <<<"$(dump)" || fail "after the screen-off and on under the profile, blocking's tallies stayed: $(dump | grep -E '^ *blocked ')"
 [ "$(blocking_counts)" = 0 ] || fail "after the screen-off and on under the profile, blocking's counters are not nought: $(blocking_counts)"
-adb shell run-as "$PKG" ls shared_prefs </dev/null | tr -d '\r' | grep -qx blocking.xml || fail "under the profile blocking's settings left the disk"
+# Blocking's section of the settings sealed under key A, as the file holds it (W9, part 3b; a debug build's dump).
+grep -qx 'settings-disk blocking on true' <<<"$(dump settings-state | sed 's/^ *//')" || fail "under the profile blocking's settings left the disk"
 grep -qE '^ *blocking on ' <<<"$(dump)" || fail "under the profile blocking is not on"
 ok "under the profile a blocked lookup is tallied and counted with the log empty; a screen-off and on takes the tallies and counters, and the settings stay"
 codes=$(dump | grep -E '^ *blocking on ' | head -1 | awk '{ for (i = 1; i <= NF; i++) if ($i == "table") print $(i + 4) }')
