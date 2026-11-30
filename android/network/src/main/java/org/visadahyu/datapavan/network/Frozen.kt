@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
+import org.visadahyu.datapavan.safety.Stores
 
 /**
  * The network part's one holder in memory of the chain and the routes (W9, part 1, the audit's critical 1): every
@@ -11,10 +12,13 @@ import org.visadahyu.datapavan.network.tunnel.TunnelStore
  *
  * - **Under ADR 0047's profile** the tool, its host and port are never on the disk: [tool] holds where the tool was
  *   found in this process, found again at each start.
- * - **After a wipe while the tunnel runs** the chain, the apps left out and the configurations' routes are kept here as
- *   they were ([freeze]) until the tunnel stops ([thaw]), so that no app sent through the user's tool or a WireGuard
- *   configuration goes out directly once their stores are gone (VPN.md: "Advanced must not become the leak"), not even
- *   for an app installed after the wipe. The next start finds the stores empty and asks for the apps again.
+ * - **After a wipe while the tunnel runs** the chain, the apps left out, the configurations' routes, the choices to send
+ *   apps through a network's own proxy ([throughProxy]) and blocking's settings ([blocking]) are kept here as they were
+ *   ([freeze]) until the tunnel stops ([thaw]), so that no app sent through the user's tool, a WireGuard configuration
+ *   or the user's own network proxy goes out directly once their stores are gone (VPN.md: "Advanced must not become the
+ *   leak"), not even for an app installed after the wipe, and blocking does not stop at the next settle (W9, part 1,
+ *   review N1). The next start finds the stores empty: the formerly chained apps then run with nothing chained, as
+ *   without Datapavan, until the user chooses again (ADR 0047, decision 7, the part open for the maintainer).
  */
 internal object Frozen {
     /** Where the tool was found in this process, under the profile. */
@@ -31,6 +35,16 @@ internal object Frozen {
 
     @Volatile
     var routes: TunnelStore.State? = null
+        private set
+
+    /** The choices "Send apps through this proxy" (ThroughProxy), as they were at the wipe. */
+    @Volatile
+    var throughProxy: SharedPreferences? = null
+        private set
+
+    /** Blocking's settings (BlockingSettings), as they were at the wipe. */
+    @Volatile
+    var blocking: SharedPreferences? = null
         private set
 
     /** Where the tool was last found, in the frozen copy: the tool the running tunnel goes through. */
@@ -59,8 +73,18 @@ internal object Frozen {
             if (e !is java.io.IOException && e !is java.security.GeneralSecurityException) throw e
             null
         }
-        leftOut = MemoryPreferences(context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.LEFT_OUT.name, Context.MODE_PRIVATE).all)
-        chain = MemoryPreferences(context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.CHAIN.name, Context.MODE_PRIVATE).all)
+        hold { store -> context.getSharedPreferences(store.name, Context.MODE_PRIVATE) }
+    }
+
+    /**
+     * The preferences' part of [freeze], from [disk] (each store's file by its registry entry): the apps left out, the
+     * proxy choices, blocking, and the chain last, which [on] reads.
+     */
+    internal fun hold(disk: (Stores.Store) -> SharedPreferences) {
+        leftOut = MemoryPreferences(disk(Stores.LEFT_OUT).all)
+        throughProxy = MemoryPreferences(disk(Stores.NETWORK_PROXY).all)
+        blocking = MemoryPreferences(disk(Stores.BLOCKING).all)
+        chain = MemoryPreferences(disk(Stores.CHAIN).all)
     }
 
     /**
@@ -87,6 +111,8 @@ internal object Frozen {
     fun thaw() {
         chain = null
         leftOut = null
+        throughProxy = null
+        blocking = null
         routes = null
         password = null
         frozenTool = null

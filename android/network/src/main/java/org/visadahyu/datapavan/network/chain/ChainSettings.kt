@@ -204,9 +204,14 @@ class ChainSettings private constructor(
          * preferences, with the tool in memory under ADR 0047's profile.
          */
         fun of(context: Context): ChainSettings {
-            Frozen.chain?.let { return ChainSettings(it, { true }, frozen = true) }
             val app = context.applicationContext
-            return ChainSettings(app.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE), { Profile.on(app) })
+            return over(app.getSharedPreferences(Stores.CHAIN.name, Context.MODE_PRIVATE)) { Profile.on(app) }
+        }
+
+        /** The same over [disk], with the tool in memory while [memoryOnly], for the JVM tests too. */
+        internal fun over(disk: SharedPreferences, memoryOnly: () -> Boolean): ChainSettings {
+            Frozen.chain?.let { return ChainSettings(it, { true }, frozen = true) }
+            return ChainSettings(disk, memoryOnly)
         }
     }
 }

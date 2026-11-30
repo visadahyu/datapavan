@@ -4,6 +4,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.network.blocking.BlockingSettings
+import org.visadahyu.datapavan.network.chain.ChainSettings
+import org.visadahyu.datapavan.network.proxy.ThroughProxy
+import org.visadahyu.datapavan.safety.Stores
 
 /**
  * No chained or tunnelled app goes out directly (W9, part 1, the audit's critical 1): under the profile before the tool
@@ -55,5 +59,42 @@ class FrozenTest {
         assertEquals(9050, prefs.getInt("port", 0))
         prefs.edit().clear().commit()
         assertTrue(prefs.all.isEmpty())
+    }
+
+    /**
+     * A wipe while the tunnel runs (W9, part 1, review N1 and N12), through the stores' own readers: the preferences
+     * frozen, then the disk's wiped as the wipe wipes them. Until the tunnel stops, the chain, the apps left out, the
+     * choice to send direct apps through the network's own proxy and blocking read as they were, so no direct app goes
+     * out from the user's own address at the next settle and blocking does not stop; once it stops, the stores speak.
+     */
+    @Test
+    fun a_wipe_while_the_tunnel_runs_keeps_the_proxy_choice_and_blocking() {
+        val key = ThroughProxy.key(1, "192.0.2.1", 3128)
+        val disk = mapOf(
+            Stores.CHAIN to MemoryPreferences(mapOf("on" to true, "all_apps" to false, "apps" to setOf("org.example.chat"))),
+            Stores.LEFT_OUT to MemoryPreferences(mapOf("apps" to setOf("org.example.bank"))),
+            Stores.NETWORK_PROXY to MemoryPreferences(emptyMap<String, Any>()),
+            Stores.BLOCKING to MemoryPreferences(emptyMap<String, Any>()),
+        )
+        ThroughProxy.over(disk.getValue(Stores.NETWORK_PROXY)).set(key, true)
+        BlockingSettings.over(disk.getValue(Stores.BLOCKING)).on = true
+        try {
+            Frozen.hold { disk.getValue(it) }
+            ThroughProxy.wipeDisk(disk.getValue(Stores.NETWORK_PROXY))
+            for (prefs in disk.values) prefs.edit().clear().commit()
+            assertTrue(Frozen.on)
+            assertTrue("the proxy choice went with the disk", ThroughProxy.over(disk.getValue(Stores.NETWORK_PROXY)).on(key))
+            assertTrue("blocking went with the disk", BlockingSettings.over(disk.getValue(Stores.BLOCKING)).on)
+            val chain = ChainSettings.over(disk.getValue(Stores.CHAIN)) { false }
+            assertTrue(chain.on)
+            assertEquals(setOf("org.example.chat"), chain.apps)
+            assertEquals(setOf("org.example.bank"), LeftOut.over(disk.getValue(Stores.LEFT_OUT)).apps)
+            Frozen.thaw()
+            assertFalse(ThroughProxy.over(disk.getValue(Stores.NETWORK_PROXY)).on(key))
+            assertFalse(BlockingSettings.over(disk.getValue(Stores.BLOCKING)).on)
+            assertFalse(ChainSettings.over(disk.getValue(Stores.CHAIN)) { false }.on)
+        } finally {
+            Frozen.thaw()
+        }
     }
 }

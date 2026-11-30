@@ -151,9 +151,10 @@ object NetworkProcess {
                 android.util.Log.w(TAG, "A key of the configurations could not be deleted; the sweep deletes every key", e)
             }
             LoggedApps.of(context).wipe()
-            BlockingSettings.of(context).wipe()
+            // The frozen copies keep the running tunnel's proxy choices and blocking; the disk's go.
+            BlockingSettings.wipeDisk(context)
             LeftOut.wipeDisk(context)
-            ThroughProxy.of(context).wipe()
+            ThroughProxy.wipeDisk(context)
             DnsSettings.of(context).wipe()
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()

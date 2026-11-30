@@ -4,6 +4,7 @@ import org.visadahyu.datapavan.safety.Stores
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import org.visadahyu.datapavan.network.Frozen
 
 /**
  * The user's tracker blocking (W8, part 3a; ADR 0053), in the preferences `blocking` of the network process: whether it
@@ -103,7 +104,7 @@ class BlockingSettings internal constructor(private val store: Store, private va
     }.toSet()
 
     /** Forgets everything here, blocking off again: ADR 0047's wipe (W9), beside the apps left out of the tunnel. */
-    fun wipe() = store.clear()
+    internal fun wipe() = store.clear()
 
     private fun appEnds(): Map<String, Long> = store.strings(APPS).mapNotNull { line ->
         val parts = line.split('\t')
@@ -125,10 +126,16 @@ class BlockingSettings internal constructor(private val store: Store, private va
         private const val APPS = "apps_allowed"
         private const val ENTRIES = "entries_allowed"
 
-        fun of(context: Context): BlockingSettings {
-            val prefs = context.applicationContext.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE)
-            return BlockingSettings(Preferences(prefs), context.packageName)
-        }
+        /** The settings: after a wipe while the tunnel runs, as they were ([Frozen]) until it stops (W9, part 1, review N1). */
+        fun of(context: Context): BlockingSettings = over(disk(context), context.packageName)
+
+        internal fun over(disk: SharedPreferences, self: String = "") = BlockingSettings(Preferences(Frozen.blocking ?: disk), self)
+
+        /** ADR 0047's wipe (decision 7): everything here on the disk; a copy [Frozen] took for the running tunnel stays. */
+        fun wipeDisk(context: Context) = BlockingSettings(Preferences(disk(context))).wipe()
+
+        private fun disk(context: Context): SharedPreferences =
+            context.applicationContext.getSharedPreferences(Stores.BLOCKING.name, Context.MODE_PRIVATE)
     }
 
     private class Preferences(private val prefs: SharedPreferences) : Store {

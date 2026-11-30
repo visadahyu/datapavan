@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import org.visadahyu.datapavan.network.Frozen
 import org.visadahyu.datapavan.network.NetworkVpnService
 import org.visadahyu.datapavan.network.dns.NetworkProxy
 
@@ -54,10 +55,6 @@ class ThroughProxy private constructor(private val prefs: SharedPreferences, pri
         }
     }
 
-    /** ADR 0047's wipe (decision 7): every choice, through the preferences. */
-    fun wipe() {
-        if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
-    }
 
     companion object {
         private const val KEYS = "through"
@@ -77,9 +74,25 @@ class ThroughProxy private constructor(private val prefs: SharedPreferences, pri
         /** The key of a network's proxy at [host] and [port] on a network of [transport] (`Engine.nativeProxies`' codes). */
         fun key(transport: Int, host: String, port: Int): String = "$transport ${NetworkProxy.folded(NetworkProxy.bare(host))} $port"
 
+        /**
+         * ADR 0047's wipe (decision 7): every choice, on the disk, through the preferences; a copy [Frozen] took for the
+         * running tunnel stays until it stops (W9, part 1, review N1).
+         */
+        fun wipeDisk(context: Context) = wipeDisk(disk(context))
+
+        internal fun wipeDisk(prefs: SharedPreferences) {
+            if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
+        }
+
+        private fun disk(context: Context): SharedPreferences =
+            context.applicationContext.getSharedPreferences(Stores.NETWORK_PROXY.name, Context.MODE_PRIVATE)
+
+        /** The choices over [disk]: after a wipe while the tunnel runs, as they were ([Frozen]) until it stops. */
+        internal fun over(disk: SharedPreferences, changed: () -> Unit = {}) = ThroughProxy(Frozen.throughProxy ?: disk, changed)
+
         fun of(context: Context): ThroughProxy {
             val app = context.applicationContext
-            return ThroughProxy(app.getSharedPreferences(Stores.NETWORK_PROXY.name, Context.MODE_PRIVATE)) {
+            return over(disk(app)) {
                 if (NetworkVpnService.running.value) {
                     try {
                         app.startService(Intent(app, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_PROXIES))

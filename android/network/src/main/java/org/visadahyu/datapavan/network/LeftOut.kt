@@ -30,9 +30,10 @@ class LeftOut private constructor(private val prefs: SharedPreferences, private 
         }
 
         /** The apps left out: after a wipe while the tunnel runs, as they were ([Frozen]) until it stops. */
-        fun of(context: Context) = LeftOut(
-            Frozen.leftOut ?: context.applicationContext.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE),
-            context.packageName,
-        )
+        fun of(context: Context) =
+            over(context.applicationContext.getSharedPreferences(Stores.LEFT_OUT.name, Context.MODE_PRIVATE), context.packageName)
+
+        /** The same over [disk], for the JVM tests too. */
+        internal fun over(disk: SharedPreferences, self: String = "") = LeftOut(Frozen.leftOut ?: disk, self)
     }
 }
