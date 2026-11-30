@@ -34,4 +34,8 @@ release_notes() {
     printf '\n%s\n' "Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own
 apps' traffic and the servers you choose, and never asks for your camera, microphone, location, contacts,
 messages or call log. No Datapavan app ever asks you for money."
+    printf '\n%s\n' "Build provenance: CI built this release's unsigned files from the commit above, and GitHub's attestation for them is
+checked with \"gh attestation verify\". It covers CI's unsigned files only. To tie each signed APK to them, compare it with
+CI's unsigned file with \"apksigcopier compare\"; docs/PROVENANCE.md has the steps. CI is the one builder independent of
+the developer's computer; nothing here says anyone outside the project has reviewed the code."
 }
