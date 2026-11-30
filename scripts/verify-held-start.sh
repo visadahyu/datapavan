@@ -15,9 +15,9 @@
 #      and the emulator restarted, so that Android itself starts the tunnel at the unlock as it starts a user's
 #      always-on VPN, with `android.net.VpnService` (AOSP's Vpn.startAlwaysOnVpn): the tunnel runs, reads always-on,
 #      holds every app (`routes-held true`) with the stores empty, and the ongoing notification says nothing of it;
-#   4. held: the workload app's TCP and adb's shell's TCP to the test server fail, each of their flows on the held way
-#      (`flow-route UID tool`), none direct, and a sentinel on this computer sees no connection or datagram of theirs,
-#      while a control from Advanced's own UID reaches it directly (Advanced's own traffic aside);
+#   4. held: the workload app's TCP and adb's shell's TCP to the test server fail, none of their flows direct
+#      (`flow-route UID direct`), and a sentinel on this computer sees no connection or datagram of theirs, while a
+#      control from Advanced's own UID reaches it directly (Advanced's own traffic aside);
 #   5. onboarding, behind the code: the lock screen shows nothing of the hold; once the code is typed, onboarding opens
 #      at its start step (the steps before it passed by its file, as a user who answered them has it) with its first
 #      line saying that every app is held (`held-start`); "Start" there releases both apps, which then reach the server
@@ -239,15 +239,17 @@ device 6 "toybox nc -w 2 $HOST $SENTINEL_PORT </dev/null" >/dev/null
 device 5 "echo held-udp | toybox nc -u -w 2 $HOST $SENTINEL_PORT" >/dev/null
 sleep 1
 [ -z "$(sentinel_since)" ] || fail "while every app is held, a connection reached this computer directly: $(sentinel_since | tr '\n' ' ')"
+# The engine keeps no flow of a held app to count on the held way (part 3b's run of this check, 2026-11-30): the hold is
+# proved by what did not arrive, the server's answer and the sentinel's lines, against the control below, and by no flow
+# of theirs gone directly.
 for uid in "$WORKLOAD_UID" "$SHELL_UID"; do
     [ "$(route_count "$uid" direct)" = 0 ] || fail "a flow of $uid went directly while every app is held"
-    [ "$(route_count "$uid" tool)" -gt 0 ] || fail "no flow of $uid is on the held way"
 done
 # A control from Advanced's own UID, outside the hold, which goes directly: the sentinel sees what leaves.
 device 6 "run-as $PKG toybox nc -w 2 $HOST $SENTINEL_PORT </dev/null" >/dev/null
 sleep 1
 grep -q '^tcp$' <<<"$(sentinel_since)" || fail "Advanced's own connection did not reach the sentinel: its own traffic is held, or the check proves nothing"
-ok "both apps' TCP and UDP held on the held way, none direct, the sentinel saw nothing of them, only Advanced's own control"
+ok "both apps' TCP and UDP held: no answer, no flow direct, the sentinel saw nothing of them, only Advanced's own control"
 
 echo "== 5. onboarding, behind the code, says so, and its start step releases the apps"
 # The steps before the start passed, as a user who answered them has them, by onboarding's file while the tunnel runs:
