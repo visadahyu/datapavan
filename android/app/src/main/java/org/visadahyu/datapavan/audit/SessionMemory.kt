@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +11,7 @@ import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.SystemBroadcasts
 import org.visadahyu.datapavan.safety.Wipe
 
 /**
@@ -126,7 +126,7 @@ object AuditProcess {
     private fun start(app: Context) {
         if (!registered) {
             registered = true
-            ContextCompat.registerReceiver(
+            SystemBroadcasts.register(
                 app,
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
@@ -138,7 +138,6 @@ object AuditProcess {
                     }
                 },
                 IntentFilter(Intent.ACTION_SCREEN_OFF),
-                ContextCompat.RECEIVER_NOT_EXPORTED,
             )
             // Advanced: the scan's service lives as long as this process, for the network part's binding (ScanShare).
             if (Profile.advanced(app)) {

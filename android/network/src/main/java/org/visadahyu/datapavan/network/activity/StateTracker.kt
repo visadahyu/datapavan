@@ -15,7 +15,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserManager
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.ScheduledThreadPoolExecutor
@@ -23,6 +22,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicBoolean
 import org.visadahyu.datapavan.audit.hasUsageAccess
+import org.visadahyu.datapavan.safety.SystemBroadcasts
 
 /**
  * Reads the apps' states from Android's usage events for the engine (ADR 0046, decision 1), in the network part's
@@ -152,7 +152,7 @@ internal class StateTracker(private val context: Context, private val tell: (Byt
             addAction(Intent.ACTION_TIME_CHANGED)
         }
         // System broadcasts only: they reach a receiver that other apps cannot.
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        SystemBroadcasts.register(context, receiver, filter)
         post(force = true)
     }
 

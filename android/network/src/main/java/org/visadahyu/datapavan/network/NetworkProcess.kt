@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
-import androidx.core.content.ContextCompat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -26,6 +25,7 @@ import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.SystemBroadcasts
 import org.visadahyu.datapavan.safety.Wipe
 
 /**
@@ -81,7 +81,7 @@ object NetworkProcess {
                 // cancels a waiting broadcast of the same delivery group only for the receivers the newer one also
                 // reaches (AOSP main's BroadcastQueueModernImpl), so that a screen-on no longer cancels the screen-off.
                 for (action in listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON)) {
-                    ContextCompat.registerReceiver(app, ScreenWatch(), IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED)
+                    SystemBroadcasts.register(app, ScreenWatch(), IntentFilter(action))
                 }
                 worker.execute {
                     try {

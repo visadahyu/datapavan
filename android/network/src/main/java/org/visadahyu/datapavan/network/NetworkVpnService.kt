@@ -1082,9 +1082,8 @@ class NetworkVpnService : VpnService() {
             }
         }
         // A protected broadcast that only the system sends.
-        androidx.core.content.ContextCompat.registerReceiver(
+        org.visadahyu.datapavan.safety.SystemBroadcasts.register(
             this, receiver, android.content.IntentFilter(android.net.Proxy.PROXY_CHANGE_ACTION),
-            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         proxyChanges = receiver
     }
@@ -1112,7 +1111,7 @@ class NetworkVpnService : VpnService() {
             addAction(Intent.ACTION_PACKAGE_REMOVED)
             addDataScheme("package")
         }
-        androidx.core.content.ContextCompat.registerReceiver(this, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        org.visadahyu.datapavan.safety.SystemBroadcasts.register(this, receiver, filter)
         packages = receiver
     }
 
@@ -1535,8 +1534,8 @@ class NetworkVpnService : VpnService() {
         // Exported: the unlock is told by the keyguard in SystemUI's process, whose broadcast a receiver that is not
         // exported never gets, as the emulator showed (part 2's code waited forever); USER_PRESENT is a protected
         // broadcast, which no app can send.
-        androidx.core.content.ContextCompat.registerReceiver(
-            this, receiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_EXPORTED,
+        org.visadahyu.datapavan.safety.SystemBroadcasts.register(
+            this, receiver, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), exported = true,
         )
         unlockWait = receiver
     }

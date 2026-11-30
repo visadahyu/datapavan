@@ -137,6 +137,21 @@ Four things need deciding before that release:
   --set-shared-uid false --set-permission false --set-rollback false --set-auth false`. Each flag is named, so that
   apksigner's defaults decide nothing. The rehearsal checks that both editions still update and work with these
   settings.
+- **No permission of the editions' own** (the maintainer, 2026-11-30, «بله، راه ب», after the rehearsal's finding in
+  the record below). Android lets an update redefine a permission the app defines only if the old key keeps the
+  permission capability, so an app that defines one cannot take that capability from a key that leaked. The editions
+  therefore define none, and a rotation revokes every capability of the old key but installed data on the day it
+  leaks:
+  - androidx.core's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is removed from both editions' manifests, and
+    `allowedPermissionDefinitions` in the build is empty, so that a library cannot bring a permission back unnoticed;
+  - every receiver registered at run time goes through `SystemBroadcasts.register` and takes only protected system
+    broadcasts, which no app can send (AOSP's `protected-broadcast` list): not exported from Android 13, or exported
+    where the system's sender is another process (SystemUI's USER_PRESENT); below 13, with no permission, which is
+    safe only for such broadcasts;
+  - `scripts/check-receivers.py`, part of `scripts/check.sh`, fails the build for a registration anywhere else, for an
+    action outside that list or one that AOSP's list (as recorded in `scripts/testdata/aosp-protected-broadcasts.txt`)
+    does not protect, and for a release APK that still names the permission or holds the code that builds it; a
+    self-test plants each.
 - **What triggers a rotation:**
   - **A suspected compromise.** Any sign that a private key or its passphrase left the offline media: a medium lost
     or seen, an APK under the key that the project did not release (found in the transparency log, by a user or by
@@ -471,8 +486,10 @@ emulators; Android 13's image was not on the computer, and 14 stood in for it. I
 - **A decision for the maintainer,** before 0.2.0, since this gate is not met as decided: (a) keep A's permission
   capability in decision 3, with a build check that the editions define no other permission; or (b) stop defining
   the permission (register those receivers without AndroidX's permission, since their broadcasts are protected) and
-  rehearse again with the flags as decided; or (c) another way. The rehearsal script keeps both lineages and says
-  "GATE NOT MET" until one is decided.
+  rehearse again with the flags as decided; or (c) another way.
+- **Decided the same day: (b)** («بله، راه ب»), so that a rotation revokes every capability of a key that leaked on
+  the day it leaks; decision 3 now says how ("No permission of the editions' own"). The rehearsal requires every step
+  with the decided flags again, the default targeting included, and its new record is in RELEASE.md.
 
 ## Sources
 

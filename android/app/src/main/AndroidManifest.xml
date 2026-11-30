@@ -4,8 +4,7 @@
 
     <!--
         v0.1 permissions (ADR 0014). None of them allows a network connection; INTERNET stays
-        forbidden by the build. (AndroidX adds one app-internal signature permission for
-        non-exported receivers.)
+        forbidden by the build.
         allowBackup=false disables cloud backup. Device-to-device transfer must be excluded
         separately on Android 12+, which data_extraction_rules does; backup_rules is required by
         Lint for Android 10-11 and excludes everything as well.
@@ -38,6 +37,18 @@
     -->
     <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+    <!--
+        No permission of the app's own (ADR 0049, decision 3, as decided on 2026-11-30): androidx.core's signature
+        permission for receivers registered with ContextCompat is removed, in both editions, since a permission the app
+        defines is one its old signing key must keep through a key rotation. Receivers registered at run time take only
+        protected system broadcasts, which no app can send (shared/.../safety/SystemBroadcasts.kt).
+    -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
 
     <application
         android:allowBackup="false"

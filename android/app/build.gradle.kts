@@ -58,8 +58,6 @@ val basicPermissions = mapOf(
     // decisions 1 and 4; W9's threat model's fixes, M8). Normal; neither reads the picture.
     "android.permission.DETECT_SCREEN_CAPTURE" to "",
     "android.permission.DETECT_SCREEN_RECORDING" to "",
-    // androidx.core defines it, app-internal, for its non-exported receivers.
-    "$editionApplicationId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" to "",
 )
 // What the network part adds in Advanced (ADR 0034).
 val networkPermissions = mapOf(
@@ -87,7 +85,12 @@ val neverRequested = if (advanced) {
 }
 check(neverRequested.none { it in allowedPermissions }) { "The $edition allowlist holds a permission the edition never requests" }
 // The permissions the build may define: androidx.core's, signature only.
-val allowedPermissionDefinitions = listOf("$editionApplicationId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
+// The permissions the editions define: none (ADR 0049, decision 3, as decided on 2026-11-30). A permission the app
+// defines is one its old signing key must keep through a key rotation, or Android refuses the update; with none, a
+// rotation takes every capability from a key that leaked. androidx.core's DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION is
+// removed in app/src/main/AndroidManifest.xml, and receivers registered at run time take only protected system
+// broadcasts (shared/.../safety/SystemBroadcasts.kt, scripts/check-receivers.py).
+val allowedPermissionDefinitions = emptyList<String>()
 // Exported components, each with the permission that guards it ("" for none): the launcher entry, the PanicKit
 // responder, which any app may send a trigger and which reads nothing of the intent but its action and its sender (ADR
 // 0047, decision 7; W9, part 1), and androidx's profile installer, which only the shell's DUMP may reach. Advanced's

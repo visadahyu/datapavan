@@ -319,6 +319,12 @@ android_gates() {
     # Compose's (a selection's or a text field's Copy) in ProtectedContent.kt alone, which hands every screen one that
     # copies through SensitiveCopy (review C3 and K9). Kotlin and Java, the build folders aside by name. Read from a
     # file list, not a pipe that grep could close early.
+    # No permission of the editions' own, so that a key rotation takes every capability from a key that leaked (ADR
+    # 0049, decision 3, as decided on 2026-11-30): receivers registered at run time take only protected system
+    # broadcasts, through SystemBroadcasts.kt alone; the release APKs are checked below.
+    echo "== Android: receivers registered at run time take only protected system broadcasts (scripts/check-receivers.py)"
+    python3 -I "$ROOT/scripts/check-receivers.py"
+    python3 -I "$ROOT/scripts/check-receivers.py" --self-test
     echo "== Android: the clipboard is written in one place (shared/.../safety/SensitiveCopy.kt)"
     local copies clipboards safety="android/shared/src/main/java/org/visadahyu/datapavan/safety"
     local excluded=(--exclude-dir=build --exclude-dir=build-advanced --exclude-dir=.gradle --exclude-dir=.gradle-advanced)
@@ -350,6 +356,10 @@ android_gates() {
         :app:lintDebug :app:lintRelease :app:testDebugUnitTest \
         :app:assembleDebug :app:assembleRelease :app:bundleRelease \
         :app:verifyApkDebug :app:verifyApkRelease
+    echo "== Android: neither edition's release APK defines or uses a permission of its own (ADR 0049)"
+    python3 -I "$ROOT/scripts/check-receivers.py" --apk \
+        "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
+        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
     echo "== Android: no release APK or bundle holds a class or a package of the lab (ADR 0048)"
     local out
     out="$ROOT/android/app"
