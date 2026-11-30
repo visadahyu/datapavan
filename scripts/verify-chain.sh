@@ -873,7 +873,17 @@ reopen_screen
 screen_says "$SWITCH" || fail "the chain screen did not offer the test tool again for the profile's step"
 scroll_to_top
 choose "$SWITCH" || fail "the chain's switch did not turn on again for the profile's step"
-ask_through_tool "$HOST:$PORT"
+scroll_to_top
+scroll_to "Only the apps I choose" && marked "Only the apps I choose" || fail "the choice of apps is not the chosen apps' for the profile's step"
+# The network part hands the chain to the engine after the tap, as it does at the first turn on, which waits too: the
+# workload app's request is made again until the tool is asked for it.
+chained_again() {
+    local asked
+    asked=$(tool_log | grep -c "^connect $HOST $PORT$" || true)
+    grep -q "^tcp $HOST:$PORT pong$" <<<"$(work --es tcp "$HOST:$PORT")" &&
+        [ "$(tool_log | grep -c "^connect $HOST $PORT$" || true)" -gt "$asked" ]
+}
+within 30 chained_again || fail "with the chain on again, the workload app's request did not go through the tool"
 echo "ok: the chain is on again, the workload app's request going through the tool"
 
 # ADR 0047's profile (W9, part 3; ADR 0046 decision 3, ADR 0052 R3), turned on while the tunnel runs with "Log where apps
@@ -901,7 +911,12 @@ no_tool_place() { [ -z "$(places_at "$(tool_places)" "$HOST")" ]; }
 within 10 no_tool_place || fail "after the screen-off and on under the profile, the tool's places stayed in \"Now\": $(tool_places | tr '\n' ';')"
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 dump log-destinations off >/dev/null
-# The chain off again, as the steps before the profile's left it for the next check.
-grep -q "chain off" <<<"$(dump unchain)" || fail "the chain did not turn off after the profile's step"
+# The chain off again through its switch, as the steps before the profile's left it for the next check.
+adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+scroll_to_top
+scroll_to "$SWITCH" || fail "the chain's switch is not on the screen after the profile's step"
+switch_off() { ! marked "$SWITCH"; }
+switch_off || tap_text "$SWITCH" || fail "the chain's switch could not be tapped after the profile's step"
+within 10 switch_off || fail "the chain's switch did not turn off after the profile's step"
 echo "ok: under the profile the switch stored on is handed as off at once, no chained destination shows, and the tool's own connection is in \"Now\" until the screen turns off"
 echo "== chain check passed"
