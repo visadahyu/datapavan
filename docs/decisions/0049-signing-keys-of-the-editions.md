@@ -376,6 +376,26 @@ is still built and signed from it.
 - **The three places and who holds each share,** which stay private. The second key holder, at 1.0 (ADR 0039).
 - **The key that signs Sigsum entries,** which ADR 0043's build decides.
 
+## How it is built
+
+In the product, for 0.2.0 (branch `adr-0049`, 2026-11-30); the offline half, in the strategy repository's scripts:
+- **Decision 2:** `scripts/check-keys.py` compares both certificates with every place this decision lists, and refuses
+  a place that names a key for Advanced before `keys/datapavan-advanced-release.pem` exists; `scripts/check-keys-test.py`
+  plants each mismatch with a throwaway certificate. Advanced's F-Droid recipe is
+  `docs/fdroid/org.visadahyu.datapavan.advanced.yml`, its `AllowedAPKSigningKeys` added with the certificate.
+- **Decision 3:** the compromised mark is the last column of `signers.tsv`, a date or `-`, written by `update.py` from
+  `data/app-signers/compromised.tsv` (`--marks-only` without the network); last, since the app reads the columns by
+  position and 0.1.2 reads only the first six, so 0.1.2 ignores it. The three rules are in `AppSigners.judge`
+  (`SignatureVerdict.Compromised`, the finding "Signed with a key that leaked", medium), the self-check's sentences,
+  and `AppSigners.pinnedChange`, the Verifier's rule for a pinned certificate, ready for the Verifier of ADR 0040,
+  which is not built yet. The rehearsal is `scripts/release-rehearsal.sh --rotate`; its record is in RELEASE.md.
+- **Decision 4:** `scripts/key-shares.mjs`, with the library kept in `scripts/vendor/` (the record below), and
+  `scripts/key-shares-test.mjs`.
+- **Decision 6:** `scripts/prepare-signing.sh` prepares both editions and Basic's Play bundle in one run, in the three
+  folders stick A carries (`to-sign/`, `to-sign-advanced/`, `to-sign-play/`), with one notes file written by
+  `scripts/release-notes.sh`; `scripts/verify-signed.py` reads both blocks and the tag's `SHA256SUMS`;
+  `scripts/verify-signed-release.sh advanced` runs Advanced's signed APK on an emulator.
+
 ## Record
 
 **2026-11-30, the library of decision 4, fetched and read** (0.2.0's build of this ADR; the download with the
@@ -419,7 +439,40 @@ maintainer's word of the same day):
 - **The share files** carry the header decision 4 lists, plus the share's own SHA-256 and length for the yearly
   check, and the share's bytes in base64, so that a share can also be printed. `scripts/key-shares-test.mjs`, part
   of `scripts/check.sh`, holds fixed vectors made with this version, which every pair must recover through the
-  library and through the test's own interpolation, and round trips through files.
+  library and through the test's own interpolation, and round trips through files. A share is the bundle's size plus
+  one byte, a third more in base64: the rehearsal's bundle, an uncompressed tar of an RSA 4096 keystore, its
+  certificate, passphrase and text, was 20 KB, its share file 28 KB. Compressing the tar would make a share small
+  enough for a few printed QR codes.
+
+**2026-11-30, the rotation rehearsal of decision 3: the decided flags are refused on every version tried.**
+`scripts/release-rehearsal.sh --rotate` ran with throwaway keys for both editions on the Android 10, 12, 14 and 17
+emulators; Android 13's image was not on the computer, and 14 stood in for it. Its record is in RELEASE.md.
+- **What passed:** the builds, the lineages, the signatures, `verify-signed.py` on the notes of N and of the rotated
+  N+1 with its "Rotated from:" lines, and step 7's recovery from shares.
+- **What Android refused:** N+1 signed with B over the lineage A to B with this decision's flags, on every emulator,
+  for both editions: `INSTALL_FAILED_DUPLICATE_PERMISSION: Package org.visadahyu.datapavan attempting to redeclare
+  permission org.visadahyu.datapavan.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION already owned by
+  org.visadahyu.datapavan`. Each edition defines one permission of its own, the signature permission AndroidX core
+  adds for `ContextCompat.registerReceiver` with `RECEIVER_NOT_EXPORTED` (`allowedPermissionDefinitions` in
+  `android/app/build.gradle.kts` pins it as the only one). Android lets an update redefine it only if the lineage gives
+  the old signer the permission capability, which `--set-permission false` takes away. The default targeting, the
+  fallback this decision names, fails the same way on Android 14 and 17, where B signs through v3.1; on 10 and 12 it
+  installs only because A still signs.
+- **With A's permission capability kept** (`--set-permission true`, every other flag as decided), N+1 installs over
+  N on every emulator with the first install time kept (and the app's files, where the emulator lets them be read),
+  and Android reports B as the signer with A's capabilities 5 (installed data and permission). Then on every emulator
+  and for both editions: N+2 signed with A alone is refused; N+2 over a forged lineage A to C is refused over N+1 and
+  accepted over N (the race, shown on purpose); the self-check says genuine with A and B in the data, genuine with
+  "only an earlier key" with A alone, "leaked on" for N with A marked, and not genuine for C's copy.
+- **What the permission capability would give A:** an app signed with A could be granted the editions' signature
+  permissions. The only one guards dynamic receivers whose broadcasts are all protected ones that only the system
+  sends (screen on and off, package changes, the proxy's change, the user present, the time set), so today it
+  would give such an app nothing it could use; a permission added later would be shared with A too.
+- **A decision for the maintainer,** before 0.2.0, since this gate is not met as decided: (a) keep A's permission
+  capability in decision 3, with a build check that the editions define no other permission; or (b) stop defining
+  the permission (register those receivers without AndroidX's permission, since their broadcasts are protected) and
+  rehearse again with the flags as decided; or (c) another way. The rehearsal script keeps both lineages and says
+  "GATE NOT MET" until one is decided.
 
 ## Sources
 

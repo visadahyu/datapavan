@@ -108,6 +108,17 @@ All notable changes to this project are documented here. The format follows
   - **More of the attestation is read:** a locked phone running a system signed with its owner's key is reported as such, with its verified boot key to compare with the one its project publishes; a value is shown as the hardware's only when Google's root confirms it, and otherwise as the system's word.
   - **One check at a time,** each with a key of its own, so that turning the phone during a check cannot make a sound phone's check look tampered with.
   - **The parser reads the extension as leniently as Google's verifier where the meaning is not in doubt,** and as strictly where it is, and says where it differs. It is tested against the chains of seven real phones in Google's test data, cut at every element, and fuzzed inside valid extensions.
+- Signing keys that leak (ADR 0049, decision 3), in both editions: the data can mark an app's signing key as leaked
+  from a date, in a last column of `data/app-signers/signers.tsv` that 0.1.2 ignores. A copy signed with a marked key
+  is no longer shown as genuine, nor as modified, since genuine earlier copies carry the same key: "signed with a key
+  of its developer that leaked on DATE; this copy cannot be confirmed" (a medium finding). A key rotated from a marked
+  key no longer makes another key genuine, and Datapavan's own "Is this copy genuine?" reads the same rows, and says
+  when only an earlier key of Datapavan matched.
+- One signing key for each edition, ready to rotate and backed up in shares (ADR 0049): the release scripts prepare and
+  check both editions and the Play bundle under one tag with one notes file; a key's rotation is rehearsed for both
+  editions on emulators (`scripts/release-rehearsal.sh --rotate`); `scripts/key-shares.mjs` splits a key 2-of-3 with
+  Privy's audited Shamir library, pinned; and Basic's bundle for Google Play carries a code transparency file that
+  anyone can check on a copy from Play (ADR 0057, proposed).
 - RUSTSEC-2026-0620 (curve25519-dalek's AVX-512 backend, 2026-11-29): the copy that the engine's tests use moved to 5.1.0, which fixes it. The copy that ships, 4.1.3 under x25519-dalek 2.0.1, has no fix in its line and is not affected, on the advisory's own terms: its AVX-512 backend needs a nightly compiler and the build uses stable Rust, and X25519's x-only multiplication is unaffected. `core/deny.toml` records the exception and when it goes.
 
 ## [0.1.2] - 2026-11-08

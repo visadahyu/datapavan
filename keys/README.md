@@ -5,6 +5,11 @@ system with networking off. The secret halves stay on encrypted offline media: t
 repository, on an online computer or in CI ([docs/RELEASE.md](../docs/RELEASE.md), ADR 0024). The keys
 are separate, so that a leak of one cannot forge what the others sign.
 
+Before 0.2.0 two more are made the same way and published here: Datapavan Advanced's own APK signing
+certificate, `datapavan-advanced-release.pem` (ADR 0049: one key for each edition), and the code
+transparency certificate of Datapavan Basic on Google Play, `datapavan-play-transparency.pem` (ADR 0057).
+Until then, the certificate below is Datapavan Basic's.
+
 ## The APK signing certificate
 
 [datapavan-release.pem](datapavan-release.pem): RSA 4096, `CN=Datapavan, O=Visadahyu`, valid until 2076.

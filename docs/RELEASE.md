@@ -27,8 +27,8 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
    read-only, compare every file, and sign something with the copy on it. A check of a copy in memory passes with no media at
    all, which is how the first set of keys was lost on 2026-11-05, before anything was signed with them. The key's certificate is what users and other apps
    compare, so it must outlive the project's releases: 18,250 days is 50 years. If the key is ever lost,
-   no update can reach an installed copy (ADR 0024, point 1); if it leaks, the project must say so
-   publicly and ask users to reinstall.
+   no update can reach an installed copy (ADR 0024, point 1), unless two of its shares remain (step 7 below); if it
+   leaks, it is rotated as "Rotating a key" says, and the project says so publicly.
 2. **The data-signing key**, as [DATA-PACKS.md](DATA-PACKS.md#keys) describes, and **a key for
    release notes**, in the same offline session. They are separate, so that a leak of one cannot
    forge what the other signs:
@@ -52,13 +52,62 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
    [SECURITY.md](../SECURITY.md) says. An e-mail address with an OpenPGP key waits for 1.0: its private
    key needs a device of its own, and until then the server runs no mail service.
 
+## Once, before 0.2.0: Advanced's key, the shares and Play's keys
+
+From 0.2.0 each edition has a signing key of its own, each key is backed up in 2-of-3 shares, a rotation is rehearsed
+before it is needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and Basic's bundle for Google Play
+carries a code transparency file ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need
+the maintainer in person and the offline system, in the strategy repository's start files, one command each.
+`scripts/key-shares.mjs` and bundletool's jars go to stick A beside Debian's `nodejs` and the JDK (`scripts/bundletool.sh
+--copy`), with their hashes.
+
+5. **Play's upload key and the code transparency key** (ADR 0031, ADR 0057), in one session, on Basic's backup stick
+   beside Basic's other keys, each with its own passphrase:
+
+   ```sh
+   keytool -genkeypair -keystore datapavan-play-transparency.p12 -storetype PKCS12 -alias datapavan-play-transparency \
+       -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Datapavan Play code transparency, O=Visadahyu"
+   ```
+
+   Its certificate (`keytool -exportcert -rfc`) becomes `keys/datapavan-play-transparency.pem`. The code transparency
+   key is never the upload key, and its backups are whole copies, as the data and notes keys' are.
+6. **The shares, rehearsed first.** With a throwaway key, the whole round trip on the live system: the bundle (the
+   PKCS12 keystore, its passphrase, the certificate and a short text on how to restore) made in memory, split with
+   `node key-shares.mjs split <bundle> --key <name> --out <folder>`, the three share files written to three media,
+   each medium closed and opened again read-only, each pair combined from the media
+   (`node key-shares.mjs combine <share> <share> --out <bundle>`, which checks the bundle's SHA-256 from the shares'
+   headers), and a test file signed with each recovered keystore and its certificate compared.
+7. **Datapavan Advanced's key**, on its own new encrypted stick with its own passphrase, on its own paper, never
+   Basic's, as ADR 0049's decision 1 says:
+
+   ```sh
+   keytool -genkeypair -keystore datapavan-advanced-release.p12 -storetype PKCS12 -alias datapavan-advanced \
+       -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Datapavan Advanced, O=Visadahyu"
+   ```
+
+   The copy is proven as step 1 says: the stick closed, opened again read-only, and something signed with the copy on
+   it. Then each APK key is split 2-of-3 as step 6 rehearsed, in a boot with only that key's medium attached, to three
+   media in three places: two USB sticks of two different makers and, where a share's size allows, one on paper
+   (printed QR codes of its text), each kept apart. Once a year each share is read (`node key-shares.mjs check <share>`, which compares its bytes
+   with its header) and its medium replaced if it fails, by splitting again.
+8. **The certificates published**, in one commit before the release: `keys/datapavan-advanced-release.pem` and
+   `keys/datapavan-play-transparency.pem`; Advanced's rows in `data/app-signers` (`apps.tsv`: "Datapavan Advanced",
+   closed; `signers.tsv`: grade 1, developer; `sources.tsv`: the published fingerprint); both fingerprints in the
+   README's "Checking a copy", `keys/README.md`, this file, `site/hugo.toml` and the built pages; Advanced's
+   `AllowedAPKSigningKeys`. `scripts/check-keys.py` compares every place with the files.
+9. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
+   `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13 emulators
+   and the newest one. Its result and date go into "The rotation rehearsal" below.
+
 ## Every release
 
 1. **Version.** Raise `versionCode` by one and set `versionName` and `RELEASE_DATE` in
-   `android/app/build.gradle.kts`; move the changelog's "Unreleased" items under the new version, with
-   the same date; write
+   `android/app/build.gradle.kts`, and on the lines of Advanced and of the Play edition their own `versionCode` and
+   the same `versionName` (one version line, ADR 0045 and ADR 0049, decision 6); move the changelog's "Unreleased"
+   items under the new version, with the same date; write
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most) and its
-   translations. If the interface changed, take the store images again with `scripts/store-images.sh`
+   translations, and Advanced's changelog, `docs/changelogs/advanced/<its versionCode>.txt` (500 characters at most;
+   in the notes and the GitHub release only, until Advanced's F-Droid recipe gives it a store place). If the interface changed, take the store images again with `scripts/store-images.sh`
    on an emulator with CI's image (`dp-api35-ci`) at a phone's size (`wm size 1080x2400; wm density 420`): the icon from the launcher
    icon's layers, and six screenshots per language in SystemUI's demo mode.
 2. **Strings.** No `strings_untranslated.xml` is left under `android/*/src/main/res/values/`: strings added in
@@ -93,59 +142,156 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
    is changed or dated before signing, never left for the next release.
 4. **Data pack.** If `data/` changed, raise the sequence in `data/PACK`, set its date, and sign the
    pack offline ([DATA-PACKS.md](DATA-PACKS.md#publishing-a-pack)).
-5. **Signing, offline.** `scripts/prepare-signing.sh <directory> [<edition>]` gathers what goes to the offline
-   system for one edition, `basic` unless `advanced` is given, from a clean commit on `main`: the unsigned APK,
-   once two builds agree, the data pack's payload, the notes and their hashes. Each edition is prepared in a
-   directory of its own. Copy them over and sign the APK:
+5. **Signing, offline** (ADR 0049, decision 6: one tag, both editions, one notes file).
+   `scripts/prepare-signing.sh <directory>` gathers, from one clean commit on `origin/main`, once two builds of each
+   agree (`scripts/reproducible.sh`): `to-sign/` with Basic's unsigned APK, the data pack's payload and `notes.txt`;
+   `to-sign-advanced/` with Advanced's unsigned APK; `to-sign-play/` with Basic's Google Play bundle,
+   `datapavan-basic-play-<version>-unsigned.aab`; each folder with its `SHA256SUMS`. The notes begin "Datapavan
+   Basic and Datapavan Advanced <version>", give the commit, the data pack and its fingerprint once, then a block for
+   each edition whose APK hash and certificate the offline boots fill in (`@@BASIC_APK_SHA256@@`,
+   `@@BASIC_FINGERPRINT@@`, `@@ADVANCED_APK_SHA256@@`, `@@ADVANCED_FINGERPRINT@@`), and close with each edition's
+   changelog and the sentence to teach. `prepare-signing.sh <directory> basic` or `advanced` prepares one edition,
+   for rehearsals. Stick A carries the three folders to two boots of the offline system, each with only one key's
+   medium attached, Advanced's first. Before asking for the first password, each boot prints the SHA-256 of every
+   unsigned file it signs, which the maintainer compares with CI's job summary of the same commit, read on the phone.
+   - **Advanced's boot**, with Advanced's stick alone:
 
-   ```sh
-   apksigner sign --ks datapavan-release.p12 --ks-key-alias datapavan \
-       --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
-       --v4-signing-enabled false --out datapavan-<edition>-<version>.apk datapavan-<edition>-<version>-unsigned.apk
-   apksigner verify --verbose --print-certs --min-sdk-version 24 datapavan-<edition>-<version>.apk
-   ```
+     ```sh
+     apksigner sign --ks datapavan-advanced-release.p12 --ks-key-alias datapavan-advanced \
+         --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+         --v4-signing-enabled false --out datapavan-advanced-<version>.apk datapavan-advanced-<version>-unsigned.apk
+     apksigner verify --verbose --print-certs --min-sdk-version 24 datapavan-advanced-<version>.apk
+     ```
 
-   The APK's name carries the edition from the release after 0.1.2 (ADR 0045; the maintainer, 2026-11-14):
-   `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`. Basic and Advanced share one version
-   line, so Datapavan Advanced 0.2.0 comes from the same commit as Datapavan Basic 0.2.0, and the script
-   refuses Advanced at another version than Basic's. The published 0.1.2 keeps `datapavan-0.1.2.apk`.
+     into `signed-advanced/`, with its hash and certificate in the boot's report.
+   - **Basic's boot**, with Basic's backup stick: Basic's APK the same way (`--ks datapavan-release.p12
+     --ks-key-alias datapavan`), the data pack (step 4), the Play bundle (ADR 0057: `bundletool add-transparency`
+     with the code transparency key, checked in memory, then the upload key's signature) into `signed-play/`, then
+     the notes with both blocks, Advanced's from `signed-advanced/`, which must match its report (step 6), and last
+     the tag's `SHA256SUMS` over `datapavan-basic-<version>.apk`, `datapavan-advanced-<version>.apk`, the pack,
+     `notes.txt` and `notes.txt.sig`. It is not signed; the notes are, and they name each file's hash.
 
-   The printed SHA-256 must be the published fingerprint, and both v2 and v3 must say `true`. The
+   The printed SHA-256 must be the edition's published fingerprint, and both v2 and v3 must say `true`. The
    schemes are named because apksigner's defaults depend on the APK: for minSdk 29 it signs with v3
    alone, which tools that read only v2 cannot check, and it writes a v4 `.idsig` file that no channel
    publishes (found by the rehearsal on 2026-11-05). `--min-sdk-version 24` makes `verify` report v2
-   too, which it otherwise skips for this minSdk.
-6. **Release notes, signed.** The notes name the version, the commit, the APK's SHA-256, the certificate's
-   fingerprint and the sentence to teach (ADR 0045, decision 4: "Genuine Datapavan Basic never has internet
-   access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, …").
-   Their first line is the edition's name and the version, "Datapavan Basic <version>". They are signed offline with the release notes key
-   (`signify-openbsd -S -e -s datapavan-notes-1.sec -m notes.txt`), so that users and channel
-   operators can check them with `signify -V -e` (ADR 0024, point 3).
+   too, which it otherwise skips for this minSdk. A release after a rotation is signed as "Rotating a key" says.
+   The published 0.1.2 keeps `datapavan-0.1.2.apk` and its notes of one edition.
+6. **Release notes, signed.** The notes name the version, the commit, the data pack and its fingerprint, each
+   edition's APK, its SHA-256 and its certificate's fingerprint (and "Rotated from:" after a rotation), each
+   edition's changelog and the sentence to teach (ADR 0045, decision 4: "Genuine Datapavan Basic never has internet
+   access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, …"). They
+   are signed once, in Basic's boot, with the release notes key (`signify-openbsd -S -e -s datapavan-notes-1.sec -m
+   notes.txt`), so that users and channel operators can check them with `signify -V -e` (ADR 0024, point 3).
 7. **Check what came back** on the main system, from the published keys only:
-   `python3 -I scripts/verify-signed.py <directory> [<commit>] [<edition>]` checks the signatures of the notes and the data
-   pack, that the notes name the release commit, its version, the APK's hash and certificate and the
-   pack's fingerprint, and that the pack holds the data the APK carries. Then
-   `scripts/verify-signed-release.sh <directory>` runs Basic's signed APK on CI's emulator image (Advanced's
-   check is still to build; `scripts/verify-network-release.sh` runs its release build): it must
-   know itself genuine and refuse a damaged copy of the pack. On `dp-api30`, put the signed APK
-   through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and `verify-shortcuts.sh`.
-8. **Publish** the signed APK, the notes and their signature on GitHub Releases and under `download/` on the
-   website, where `site/hugo.toml` names the current APK, its hash, size, tag and `release_code`, whose
-   store changelog the download section shows, and tag the commit
-   (`v<version>`). The tag itself is not signed, since none of the offline keys can sign a Git tag. The
+   `python3 -I scripts/verify-signed.py <directory> [<commit>]` checks the signatures of the notes and the data
+   pack, that the notes name the release commit and its version, each edition's APK, its hash and its certificate
+   against the edition's file in `keys/`, the pack's fingerprint, that the pack holds the data each APK carries,
+   and that `SHA256SUMS` lists exactly the tag's files with the hashes the notes give. `scripts/play-transparency.sh
+   check-bundle signed-play/datapavan-basic-play-<version>.aab` checks the Play bundle's code transparency file
+   against `keys/datapavan-play-transparency.pem`. Then on CI's emulator image,
+   `scripts/verify-signed-release.sh <directory> basic` and `scripts/verify-signed-release.sh <directory> advanced`:
+   each edition must know itself genuine and refuse a damaged copy of the pack, and Advanced's network part runs as
+   users get it (`verify-network-release.sh --signed`). On `dp-api30`, put Basic's signed APK through
+   `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and `verify-shortcuts.sh`.
+8. **Publish** both signed APKs, the data pack, the notes, their signature and `SHA256SUMS` on GitHub Releases under
+   the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the current APKs, their
+   hashes, sizes, tag and `release_code`, whose store changelog the download section shows, and tag the commit.
+   The tag itself is not signed, since none of the offline keys can sign a Git tag. The
    signed notes name the commit, so a tag moved later no longer matches them: compare with
    `git rev-parse v<version>^{commit}`. A key for tags can be added later, if `git verify-tag` should work too.
-9. **F-Droid.** F-Droid builds from the tag. With reproducible builds it publishes the APK signed by
-   the project only when its own build matches; the recipe lists the certificate's fingerprint.
-   [fastlane/](../fastlane/) holds the store texts, which F-Droid reads from the repository.
+9. **Google Play.** The bundle from `signed-play/` is uploaded (the maintainer, in Play's console). Once Play serves
+   it on the closed track, `scripts/play-transparency.sh check-phone` on a copy installed from Play checks that its
+   code is the code the project signed (ADR 0057), before production.
+10. **F-Droid.** F-Droid builds from the tag. With reproducible builds it publishes the APK signed by
+    the project only when its own build matches; each edition's recipe lists its own certificate's fingerprint.
+    [fastlane/](../fastlane/) holds Basic's store texts, which F-Droid reads from the repository. Both editions are
+    filed from 2027-01-28 ([CHANNELS.md](CHANNELS.md)).
+
+## Rotating a key
+
+ADR 0049's decision 3, for either APK key, in the offline system, for a suspected compromise, a change of key holder
+or the algorithm's age. `<edition>` is `basic` (key `datapavan-release.p12`) or `advanced`
+(`datapavan-advanced-release.p12`).
+
+1. **The new key**, made as in step 1 or 7 above, named with its number (`datapavan-release-2.p12`,
+   `datapavan-advanced-release-2.p12`), and split into shares before anything is signed with it.
+2. **The lineage**, signed by the key it replaces, with the old key's capabilities each named:
+
+   ```sh
+   apksigner rotate --out <edition>-lineage-2.bin \
+       --old-signer --ks <old>.p12 --set-installed-data true --set-shared-uid false \
+           --set-permission false --set-rollback false --set-auth false \
+       --new-signer --ks <new>.p12
+   apksigner lineage --in <edition>-lineage-2.bin --print-certs
+   ```
+
+   It holds certificates and signatures, no secret, and is published in `keys/` beside the new certificate.
+3. **The new certificate recorded** in `data/app-signers` and everywhere step 8 above lists, in the release commit.
+   The old certificate keeps its row.
+4. **The rotated release,** for every supported version, with no v2 from then on, so that the old key signs nothing:
+
+   ```sh
+   apksigner sign --ks <new>.p12 --lineage <edition>-lineage-2.bin --rotation-min-sdk-version 29 \
+       --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true \
+       --v4-signing-enabled false --out datapavan-<edition>-<version>.apk datapavan-<edition>-<version>-unsigned.apk
+   apksigner verify --verbose --print-certs datapavan-<edition>-<version>.apk
+   apksigner lineage --in datapavan-<edition>-<version>.apk --print-certs
+   ```
+
+   `verify` must show the new certificate, with v3 true; `lineage`, the old certificate, then the new one. These are
+   the flags the rotation rehearsal checks on every emulator (below).
+5. **The notes** give the new certificate as the block's "Signing certificate SHA-256", and add "Rotated from:"
+   with the old one; `verify-signed.py` checks it against the APK's lineage.
+6. **After a compromise, also:** a public notice in the README, on the website and in the notes (which key, since
+   when, what to do); the old certificate's row in `data/app-signers/compromised.tsv` with the date and the notice,
+   `data/app-signers/update.py --marks-only` to write the mark into `signers.tsv`'s last column, and a data pack
+   signed with the data key, which reaches Basic without an app update. A copy signed with a marked key is then
+   shown as one that cannot be confirmed, and a lineage through it makes no other key genuine. Releases up to 0.1.2
+   read only the first six columns and ignore the mark.
+
+## The rotation rehearsal
+
+`scripts/release-rehearsal.sh --rotate` (`scripts/rotation-rehearsal.sh`) runs ADR 0049's seven steps with
+throwaway keys for both editions. Its record:
+
+- **2026-11-30, branch `adr-0049`, both editions, on the Android 10 (`dp-api29`), 12 (`dp-api31`), 14 (`dp-api34`,
+  standing in for 13, whose image was not on the computer) and 17 (`dp-api37-16k`) emulators: GATE NOT MET.**
+  - Passed on the host: the builds of N, N+1 and N+2 with the three states of the data; N signed with A; N+1 with B
+    over the lineage A to B (v3 alone, `--rotation-min-sdk-version 29`); N+2 with A alone and with C over a forged
+    lineage A to C; `verify-signed.py --keys` on the notes, the pack, both APKs and `SHA256SUMS` of N, and of N+1 with
+    its "Rotated from:" lines, and a changed `SHA256SUMS` refused; step 7, a throwaway keystore split 2-of-3, each
+    pair recovering it and signing with its certificate.
+  - **Refused on every emulator, for both editions:** N+1 over the lineage with ADR 0049's flags,
+    `INSTALL_FAILED_DUPLICATE_PERMISSION`: each edition redefines its own permission,
+    `<package>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` (AndroidX's), which the old key may redefine only with the
+    permission capability that `--set-permission false` takes away. The default targeting is refused the same way on
+    14 and 17; on 10 and 12 it installs, with A still the signer.
+  - **With A's permission capability kept**, on every emulator and for both editions: N+1 updates N and keeps it (the
+    first install time, and the app's files on 10, 12 and 14, where root reads them), Android reports B with A in its
+    past signers (capabilities 5); N+2 with A alone is refused; N+2 over A to C is refused over N+1 and **accepted
+    over N**, the race after a compromise; the self-check says genuine with A and B in the data, genuine and "only an
+    earlier key of Datapavan matched" with A alone, "leaked on 2026-12-01" for N with A marked, and "does not match"
+    for C's copy.
+  - On CI's image (`dp-api35-ci`, `--signed-check`), `verify-signed-release.sh` on the rehearsal's signed N: Basic
+    passed. Advanced knew itself genuine, showed the pack, refused a damaged copy and the pack again, and its network
+    part passed every release check but its memory: 41 MB with the screen open and 48 MB with the service alone,
+    against a budget of 48 MB, so `verify-network-release.sh` failed it, on a computer running five other emulators.
+  - What is decided next is in ADR 0049's record: keep A's permission capability, or stop defining the permission and
+    rehearse again with the flags as decided. Until then this gate of 0.2.0 is not met.
 
 ## What the repository checks by itself
 
 - The build fails if any component adds the INTERNET permission, and `verifyApkRelease` checks the
   native library and its JNI export.
 - `scripts/reproducible.sh` compares two builds of the same commit.
-- `scripts/check-keys.py` fails if the fingerprint or a key in the README, the website, the F-Droid
-  recipe, `data/PACK` or `data/app-signers` differs from the files in `keys/`.
+- `scripts/check-keys.py` fails if either edition's fingerprint, the code transparency fingerprint or a key in
+  the README, the website, an F-Droid recipe, `data/PACK` or `data/app-signers` differs from the files in `keys/`,
+  if a place names a certificate for Advanced before `keys/` holds it, if the two editions share a certificate, or if
+  `signers.tsv`'s compromised marks are not `compromised.tsv`'s. `scripts/check-keys-test.py` plants each mismatch
+  with a throwaway certificate and fails if one goes unseen.
+- `scripts/key-shares-test.mjs` checks the split backup's script with fixed vectors of the pinned library, an
+  interpolation of its own and round trips through share files.
 - `scripts/check-truth.py` fails if a public document disagrees with its source:
   - the release tags against the changelog, the status lines of the README, SECURITY.md, CHANNELS.md and
     this file, the app's version and build date, and the website's download button;
@@ -158,6 +304,7 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
   `scripts/check-truth-test.py` plants one false statement for each check and fails if it goes unseen.
   CI runs both on every push, documents only included.
 - `scripts/release-rehearsal.sh` signs a release build and its notes with throwaway keys and checks
-  the schemes, the certificate, the version, the permissions and the notes' signature.
+  the schemes, the certificate, the version, the permissions and the notes' signature; with `--rotate`, the key
+  rotation above. `scripts/play-transparency.sh rehearse` runs code transparency's path with throwaway keys.
 - `ThemeTest`, `scripts/plain-language.py` and `scripts/screenshots.sh` keep the interface's contrast,
   wording and touch targets.
