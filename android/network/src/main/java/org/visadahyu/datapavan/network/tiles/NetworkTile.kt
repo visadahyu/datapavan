@@ -5,6 +5,8 @@ import android.net.VpnService
 import android.service.quicksettings.TileService
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import org.visadahyu.datapavan.network.MainActivity
 import org.visadahyu.datapavan.network.NetworkProcess
@@ -29,7 +31,10 @@ class NetworkTile : TileService() {
     private var listening = false
     private val scope = kotlinx.coroutines.MainScope()
 
-    /** While the panel shows the tile, the tunnel's start or stop draws it again. */
+    /**
+     * While the panel shows the tile, the tunnel's start or stop and the screen's turning off or on draw it again: a
+     * count goes at screen-off even where SystemUI keeps the tile bound with the panel left open (seen on Android 11).
+     */
     private var watching: kotlinx.coroutines.Job? = null
 
     override fun onTileAdded() {
@@ -44,7 +49,9 @@ class NetworkTile : TileService() {
         listening = true
         show()
         watching?.cancel()
-        watching = scope.launch { NetworkVpnService.running.drop(1).collect { show() } }
+        watching = scope.launch {
+            merge(NetworkVpnService.running.drop(1).map { }, NetworkProcess.screen.drop(1).map { }).collect { show() }
+        }
     }
 
     /** The counts go as the panel closes, so that SystemUI's cached state never holds one (the audit's major 5). */
