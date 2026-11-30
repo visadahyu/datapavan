@@ -60,6 +60,15 @@ class TileModelTest {
         assertEquals(TileModel.pause(facts(pausedUntil = 2_000_000)), TileModel.pause(facts(pausedUntil = 2_000_000, locked = true, profile = true)))
     }
 
+    /** Review T4: the tile's ask, given again from Recents as the task's first intent, is not acted on. */
+    @Test
+    fun the_tiles_ask_is_not_replayed_from_recents() {
+        val tile = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+        assertTrue(TileModel.asksFromTile(tile))
+        assertFalse(TileModel.asksFromTile(tile or android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+        assertFalse(TileModel.asksFromTile(0x00100000))
+    }
+
     /** Taps: onboarding first; never a start while another VPN is up; lockdown's Off opens the screen; a pause resumes. */
     @Test
     fun taps() {

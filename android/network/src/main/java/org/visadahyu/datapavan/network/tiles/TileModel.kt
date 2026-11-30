@@ -133,6 +133,13 @@ object TileModel {
     /** A start after the unlock, by `VpnService.prepare`'s answer: the start where consent is held, else its screen. */
     fun started(consent: Boolean): NetworkTap = if (consent) NetworkTap.START else NetworkTap.CONSENT
 
+    /**
+     * Whether the network screen acts on the tile's ask in an intent with these [flags] (review T4): never where Android
+     * gives the task's first intent again because the user reopened the screen from Recents
+     * (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`), which would start or stop the tunnel with no tap.
+     */
+    fun asksFromTile(flags: Int): Boolean = flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+
     /** What a tap on "Pause blocking" does, once the phone is unlocked. */
     enum class PauseTap { ONBOARDING, NOTHING, PAUSE, RESUME }
 

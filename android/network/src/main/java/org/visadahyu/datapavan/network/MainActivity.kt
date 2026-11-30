@@ -364,9 +364,11 @@ class MainActivity : ComponentActivity() {
     /**
      * The "Datapavan" tile's way in (W9, part 2): [EXTRA_ASK_START] where Android's consent is missing or another VPN is
      * up, [EXTRA_ASK_STOP] under lockdown. Each only asks, as the screen's own buttons do; nothing else of the intent is
-     * read.
+     * read. Reopened from Recents, Android gives the task's first intent again, the tile's: it is not acted on (review
+     * T4).
      */
     private fun askedFromTile(intent: Intent) {
+        if (!org.visadahyu.datapavan.network.tiles.TileModel.asksFromTile(intent.flags)) return
         if (intent.getBooleanExtra(EXTRA_ASK_START, false)) requestStart()
         if (intent.getBooleanExtra(EXTRA_ASK_STOP, false)) askStop()
     }
