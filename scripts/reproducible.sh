@@ -12,13 +12,17 @@
 # edition twice.
 #
 #   scripts/reproducible.sh [commit, default HEAD] [file to keep Basic's APK in] [file to keep Advanced's APK in]
-#                           [file to keep the Play bundle in]
+#                           [file to keep the Play bundle in] [file to write SHA256SUMS in]
 #
 # With a fourth argument, each directory also builds Basic's Google Play bundle (-Pdatapavan.edition=play
 # :app:bundleRelease, ADR 0031), last in the first directory and first in the second, and the two bundles must be
 # identical too: the method of the closed test's bundle of 2026-11-29, which scripts/prepare-signing.sh uses for a
 # release (ADR 0049, decision 6). The Play edition shares Basic's build directory and task history, so each edition's
 # file is copied out as soon as its own Gradle run ends. The files are kept only if every pair of builds agrees.
+# The fifth file is in sha256sum's format, named for the release's files (datapavan-basic-<version>-unsigned.apk,
+# datapavan-advanced-<version>-unsigned.apk, and datapavan-basic-play-<version>-unsigned.aab when the fourth argument
+# asked for the bundle), for scripts/compare-hashes.py, which sets them beside CI's and the F-Droid image's hashes
+# (ADR 0043, decision 1).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -94,3 +98,18 @@ compare advanced || ok=1
 [ -z "${2:-}" ] || cp "$WORK/first-basic.apk" "$2"
 [ -z "${3:-}" ] || cp "$WORK/first-advanced.apk" "$3"
 [ -z "${4:-}" ] || cp "$WORK/first-play.aab" "$4"
+if [ -n "${5:-}" ]; then
+    gradle_text=$(git -C "$ROOT" show "$COMMIT:android/app/build.gradle.kts")
+    version=$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' <<<"$gradle_text")
+    advanced_version=$(sed -n 's/^ *if (advanced) { versionCode = [0-9]*; versionName = "\(.*\)" }$/\1/p' <<<"$gradle_text")
+    play_version=$(sed -n 's/^ *if (play) { versionCode = [0-9]*; versionName = "\(.*\)" }$/\1/p' <<<"$gradle_text")
+    if [ -z "$version" ] || [ -z "$advanced_version" ] || { [ -n "${4:-}" ] && [ -z "$play_version" ]; }; then
+        echo "the commit's android/app/build.gradle.kts names no version of an edition built here" >&2
+        exit 1
+    fi
+    {
+        echo "$(sha256sum "$WORK/first-basic.apk" | cut -d' ' -f1)  datapavan-basic-$version-unsigned.apk"
+        echo "$(sha256sum "$WORK/first-advanced.apk" | cut -d' ' -f1)  datapavan-advanced-$advanced_version-unsigned.apk"
+        [ -z "${4:-}" ] || echo "$(sha256sum "$WORK/first-play.aab" | cut -d' ' -f1)  datapavan-basic-play-$play_version-unsigned.aab"
+    } >"$5"
+fi
