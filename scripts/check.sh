@@ -302,12 +302,23 @@ android_gates() {
         [ ! -f "$pending" ] || python3 -I "$ROOT/scripts/plain-language.py" "$pending"
     done
     # Every copy to the clipboard goes through SensitiveCopy, which marks it sensitive under ADR 0047's profile and a
-    # secret always (W9, part 1, decision 7). Read from a file list, not a pipe that grep could close early.
+    # secret always (W9, part 1, decision 7): the platform's clipboard is reached in SensitiveCopy.kt alone, and
+    # Compose's (a selection's or a text field's Copy) in ProtectedContent.kt alone, which hands every screen one that
+    # copies through SensitiveCopy (review C3 and K9). Kotlin and Java, the build folders aside by name. Read from a
+    # file list, not a pipe that grep could close early.
     echo "== Android: the clipboard is written in one place (shared/.../safety/SensitiveCopy.kt)"
-    local copies
-    copies=$(grep -rl --include='*.kt' 'setPrimaryClip' "$ROOT/android" | grep -v '/build' | sed "s|^$ROOT/||" | sort || true)
-    if [ "$copies" != "android/shared/src/main/java/org/visadahyu/datapavan/safety/SensitiveCopy.kt" ]; then
+    local copies clipboards safety="android/shared/src/main/java/org/visadahyu/datapavan/safety"
+    local excluded=(--exclude-dir=build --exclude-dir=build-advanced --exclude-dir=.gradle --exclude-dir=.gradle-advanced)
+    copies=$(grep -rl --include='*.kt' --include='*.java' "${excluded[@]}" 'setPrimaryClip' "$ROOT/android" | sed "s|^$ROOT/||" | sort || true)
+    if [ "$copies" != "$safety/SensitiveCopy.kt" ]; then
         echo "setPrimaryClip outside SensitiveCopy.kt: $copies" >&2
+        exit 1
+    fi
+    clipboards=$(grep -rlE --include='*.kt' --include='*.java' "${excluded[@]}" \
+        'ClipboardManager(::|\.)class|CLIPBOARD_SERVICE|LocalClipboard|nativeClipboard|setClipEntry|clipboardManager' "$ROOT/android" |
+        sed "s|^$ROOT/||" | sort || true)
+    if [ "$clipboards" != "$(printf '%s\n' "$safety/ProtectedContent.kt" "$safety/SensitiveCopy.kt")" ]; then
+        echo "The clipboard reached outside SensitiveCopy.kt and ProtectedContent.kt: $clipboards" >&2
         exit 1
     fi
     echo "== Android: the network part's colours are the audit app's (network/.../ui/Theme.kt)"
