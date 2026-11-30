@@ -3,7 +3,7 @@
 # "How to repeat it" does, for the third builder of the hash check before signing (ADR 0043, decision 1; ADR 0039,
 # gate 2): CI's, scripts/reproducible.sh's on the development computer, and this. It is the one builder that shares
 # nothing with the development computer, so it mounts none of this computer's toolchains: the container gets the
-# commit's source as a git bundle (read-only), its inner script (read-only), the recipes it builds from, and a folder
+# commit's source as a clone of the repository (read-only), its inner script (read-only), the recipes it builds from, and a folder
 # for its results. The Android NDK, the one native toolchain the recipe asks the build server for, the container
 # fetches itself and checks against NDK_SHA256 below before it unpacks a byte of it. Everything else, as in F-Droid's
 # build, the container fetches fresh: the Rust toolchain (rustup, from F-Droid's source library), cargo-ndk,
@@ -105,10 +105,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The commit's source and nothing else of this computer: a bundle of the commit's history, read by git in the container.
-git -C "$ROOT" bundle create "$WORK/source.bundle" "$COMMIT" --not --tags 2>/dev/null ||
-    git -C "$ROOT" bundle create "$WORK/source.bundle" "$COMMIT" >/dev/null 2>&1 ||
-    fail "could not bundle $COMMIT"
+# The commit's source and nothing else of this computer: a clone of the repository at the commit (as scripts/reproducible.sh
+# makes), mounted read-only; the container clones it again into a folder of its own.
+git clone -q --no-local "$ROOT" "$WORK/source" || fail "could not clone the repository"
+git -C "$WORK/source" checkout -q "$COMMIT" || fail "$COMMIT is on no branch or tag of this repository"
 
 # The recipes: the repository's, with the commit and version set; Advanced's from the same, as ADR 0045 asks.
 recipe=$ROOT/docs/fdroid/org.visadahyu.datapavan.yml
@@ -123,7 +123,7 @@ start = lines.index("Builds:")
 end = next(i for i in range(start + 1, len(lines)) if lines[i] and not lines[i].startswith(" "))
 head, build, tail = lines[:start], lines[start + 1:end], lines[end:]
 # One build item: the recipe's 0.1.2 build, set to this commit. F-Droid's comparison with a published APK (Binaries
-# and the item's binary line) cannot be made before the release, and the repository is the bundle's clone.
+# and the item's binary line) cannot be made before the release, and the repository is the container's clone of the commit.
 head = [re.sub(r"^Repo: .*", "Repo: /work/repo", l) for l in head if not l.startswith("Binaries:")]
 build = [l for l in build if not l.strip().startswith("binary:")]
 tail = [l for l in tail if not l.startswith(("AllowedAPKSigningKeys:", "AutoUpdateMode:", "UpdateCheckMode:", "CurrentVersion"))]
@@ -171,7 +171,7 @@ build_server_always: false
 EOF
 
 mounts=(
-    -v "$WORK/source.bundle:/in/source.bundle:ro"
+    -v "$WORK/source:/in/source:ro"
     -v "$WORK/metadata:/in/metadata:ro"
     -v "$WORK/config.yml:/in/config.yml:ro"
     -v "$ROOT/scripts/fdroid-image-inner.sh:/in/inner.sh:ro"
@@ -181,7 +181,7 @@ mounts=(
 
 echo "== Building $COMMIT in $IMAGE (nothing of this computer's toolchains mounted)"
 docker run --name "$NAME" --user root "${mounts[@]}" \
-    -e COMMIT="$COMMIT" -e NDK_URL="$NDK_URL" -e NDK_SHA256="$NDK_SHA256" -e NDK_VERSION="$NDK_VERSION" \
+    -e HOST_OWNER="$(id -u):$(id -g)" -e COMMIT="$COMMIT" -e NDK_URL="$NDK_URL" -e NDK_SHA256="$NDK_SHA256" -e NDK_VERSION="$NDK_VERSION" \
     -e VERSION="$version" -e ADVANCED_VERSION="$advanced_version" -e CODE="$code" -e ADVANCED_CODE="$advanced_code" \
     "$IMAGE" bash /in/inner.sh
 

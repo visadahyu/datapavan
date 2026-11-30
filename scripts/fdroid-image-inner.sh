@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The half of scripts/fdroid-image-build.sh that runs inside F-Droid's build-server image. Not run by hand: the
-# outer script mounts it read-only with the commit's source bundle (/in/source.bundle), the two recipes (/in/metadata),
+# outer script mounts it read-only with the commit's source (/in/source, a clone), the two recipes (/in/metadata),
 # fdroid's config (/in/config.yml) and the results folder (/out), and gives it the environment below. It fetches the
 # NDK and checks it against NDK_SHA256 before it unpacks it, then builds each edition with `fdroid build --on-server`
 # and copies each unsigned APK to /out with a SHA256SUMS in sha256sum's format.
@@ -35,11 +35,12 @@ grep -qx "Pkg.Revision = $NDK_VERSION" "$unpacked/source.properties" ||
 $SUDO rm -rf "$SDK/ndk/$NDK_VERSION"
 $SUDO mv "$unpacked" "$SDK/ndk/$NDK_VERSION"
 
-# 2. The commit's source, from the bundle, in the place the recipes name.
+# 2. The commit's source, from the clone, in the place the recipes name.
 mkdir -p /work
-git clone -q /in/source.bundle /work/repo 2>/dev/null || { git init -q /work/repo && git -C /work/repo fetch -q /in/source.bundle "$COMMIT"; }
+git config --global --add safe.directory '*'
+git clone -q --no-local /in/source /work/repo
 git -C /work/repo checkout -q "$COMMIT"
-[ "$(git -C /work/repo rev-parse HEAD)" = "$COMMIT" ] || { echo "the bundle's checkout is not $COMMIT" >&2; exit 1; }
+[ "$(git -C /work/repo rev-parse HEAD)" = "$COMMIT" ] || { echo "the clone's checkout is not $COMMIT" >&2; exit 1; }
 
 # 3. fdroid's working folder: the recipes, the config, and F-Droid's rustup source library, which is fetched here, from
 # F-Droid's own metadata repository (its hash is printed so that a run's input is on record).
@@ -65,3 +66,5 @@ advanced=$(ls unsigned/org.visadahyu.datapavan.advanced_*.apk)
 cp "$basic" "/out/datapavan-basic-$VERSION-unsigned.apk"
 cp "$advanced" "/out/datapavan-advanced-$ADVANCED_VERSION-unsigned.apk"
 (cd /out && sha256sum -- datapavan-*-unsigned.apk >SHA256SUMS)
+# The results belong to whoever ran the outer script, not to the container's root.
+[ -z "${HOST_OWNER:-}" ] || chown -R "$HOST_OWNER" /out
