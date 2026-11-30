@@ -69,6 +69,7 @@ point 5).
 | [0054](0054-android-labels-read-from-the-phone.md) | Android's own labels, read from the phone | Accepted |
 | [0055](0055-an-odoh-relay-of-the-projects-own.md) | An Oblivious DoH relay of the project's own, and a bounded exception to ADR 0016 | Proposed |
 | [0056](0056-the-phones-identity-in-the-audit.md) | The phone's identity in the audit | Proposed |
+| [0057](0057-code-transparency-on-google-play.md) | Code transparency for Datapavan Basic on Google Play | Proposed |
 
 ## Template
 

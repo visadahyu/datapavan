@@ -14,8 +14,9 @@ website's source (site/hugo.toml) and its built pages in every language (docs/si
 recipe (AllowedAPKSigningKeys), and data/app-signers (apps.tsv, signers.tsv and sources.tsv). Until
 Datapavan Advanced's certificate is in keys/, no place may carry a fingerprint for it, so that nothing is
 published that the check cannot compare. The compromised marks in signers.tsv's last column must be the
-ones compromised.tsv lists (ADR 0049, decision 3). --root runs the check on another copy of these files,
-which scripts/check-keys-test.py uses.
+ones compromised.tsv lists (ADR 0049, decision 3). Once keys/datapavan-play-transparency.pem exists, the
+README and keys/README.md show its fingerprint (ADR 0057). --root runs the check on another copy of these
+files, which scripts/check-keys-test.py uses.
 """
 import argparse
 import base64
@@ -34,6 +35,8 @@ EDITIONS = [
 ]
 # People read the fingerprints in these, in one line or in several.
 DOCUMENTS = ("README.md", "keys/README.md", "docs/RELEASE.md")
+# Basic's code transparency certificate on Google Play (ADR 0057), made offline with Play's upload key.
+TRANSPARENCY = "keys/datapavan-play-transparency.pem"
 GROUP = re.compile(r'"((?:[0-9A-F]{2}:){7}[0-9A-F]{2})"')
 
 problems = []
@@ -147,9 +150,17 @@ def main():
             sys.exit(f"{pem} is missing")
         else:
             check_unpublished(name, package, recipe)
-    # One key per edition (ADR 0049, decision 1).
+    # The code transparency key of Basic on Google Play (ADR 0057), once its certificate is published.
+    if (ROOT / TRANSPARENCY).is_file():
+        digest = certificate_digest(TRANSPARENCY)
+        pairs = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
+        for path in ("README.md", "keys/README.md"):
+            if pairs not in re.sub(r"\s|<br>", "", text(path)):
+                problems.append(f"{path} does not show the code transparency certificate's fingerprint {pairs}")
+        digests.append(("the code transparency key", digest))
+    # One key per edition (ADR 0049, decision 1), and the code transparency key apart from both (ADR 0057).
     if len({d for _, d in digests}) != len(digests):
-        problems.append("Datapavan Basic and Datapavan Advanced are signed with the same certificate")
+        problems.append("two of Datapavan's keys in keys/ share one certificate")
     check_marks()
 
     data_key = public_key("keys/datapavan-data-1.pub")

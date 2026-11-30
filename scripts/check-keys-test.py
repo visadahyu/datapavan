@@ -147,6 +147,23 @@ def main():
             r / "data/app-signers/compromised.tsv", "a").write(f"{ADVANCED}\t{digest}\t2026-12-01\thttps://example.org/notice\n"))
         planted(after, "a signers.tsv row without the compromised column", lambda r: edit(
             r, "data/app-signers/signers.tsv", f"https://example.org\t-\n", "https://example.org\n"))
+
+        # Basic's code transparency certificate on Google Play (ADR 0057): once in keys/, the READMEs show it.
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", str(tmp / "t.key"),
+                        "-out", str(tmp / "t.pem"), "-days", "1", "-subj", "/CN=Datapavan Play code transparency test"],
+                       check=True, capture_output=True)
+        der = subprocess.run(["openssl", "x509", "-in", str(tmp / "t.pem"), "-outform", "DER"], capture_output=True, check=True).stdout
+        digest = hashlib.sha256(der).hexdigest()
+        pairs = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
+        planted(after, "a code transparency certificate the READMEs do not show", lambda r: shutil.copy2(
+            tmp / "t.pem", r / "keys/datapavan-play-transparency.pem"))
+        shown = tmp / "shown"
+        shutil.copytree(after, shown)
+        shutil.copy2(tmp / "t.pem", shown / "keys/datapavan-play-transparency.pem")
+        for path in ("README.md", "keys/README.md"):
+            with open(shown / path, "a", encoding="utf-8") as out:
+                out.write(f"\n```\n{pairs}\n```\n")
+        expect("a code transparency certificate the READMEs show", shown, passes=True)
     if failures:
         sys.exit("\n".join(["CHECK-KEYS TEST FAILED:"] + failures))
     print("check-keys-test: every planted mismatch was caught")
