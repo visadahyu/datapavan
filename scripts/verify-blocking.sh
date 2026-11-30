@@ -297,7 +297,18 @@ if [ "${codes:-0}" -gt 0 ]; then
     main_pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
     [ -z "$main_pid" ] || adb shell run-as "$PKG" kill -9 "$main_pid" </dev/null
     sleep 2
-    dump blocking-switch on >/dev/null
+    # The switch is a job the dump does not wait for (LabCommands): its handover, which reads the grades again, is
+    # polled to its end before they are read, or the grades read are those handed before the profile was on.
+    started=$(dump blocking-switch on | sed -n 's/^ *blocking-started \([0-9]*\)$/\1/p')
+    [ -n "$started" ] || fail "the lab's blocking switch did not start"
+    switched=""
+    for _ in $(seq 1 60); do
+        polled=$(dump blocking-poll "$started")
+        grep -qE "^ *blocking-done $started$" <<<"$polled" && { switched=yes; break; }
+        ! grep -qE "^ *blocking-lost $started$" <<<"$polled" || break
+        sleep 1
+    done
+    [ -n "$switched" ] || fail "the lab's blocking switch did not end: $(dump blocking-poll "$started" | grep -E '^ *blocking-')"
     grep -qE '^ *blocking-grades wait$' <<<"$(dump)" || fail "with no check of the apps read under the profile, the grades do not wait: $(dump | grep -E '^ *blocking-grades')"
     timeout -k 5 60 adb shell am start -W -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null
     grades_ready() { grep -qE '^ *blocking-grades ready$' <<<"$(dump)"; }
