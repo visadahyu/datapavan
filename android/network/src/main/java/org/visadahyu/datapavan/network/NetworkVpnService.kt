@@ -78,6 +78,12 @@ class NetworkVpnService : VpnService() {
     private val settingsRetry = Any()
     private var settingsTries = 0
 
+    /**
+     * Whether a release of the sealed settings' hold waits for the names' setting to be handed off the main thread
+     * ([followSettings]), so that a second change of the store does not begin another. Main thread; [close] ends it.
+     */
+    private var settingsReleasing = false
+
     /** ADR 0046 (a)'s summary notification, while the tunnel runs (W9, part 2). */
     private val summary by lazy { org.visadahyu.datapavan.network.summary.SummaryNotice(this) }
 
@@ -1369,24 +1375,54 @@ class NetworkVpnService : VpnService() {
 
     /**
      * The sealed settings opened at last, or their loss was read on the network screen (W9, part 3b; [handSettings]): the
-     * hold for them ends, and, unless N5's goes on, every app's route is handed from the stores as at a normal start,
-     * and the tunnel set up again where the user left apps out, as [releaseHold] does. Nothing while the tunnel is off, or
-     * where the hold did not change. Main thread only.
+     * hold for them ends once the engine holds the six stores as at a normal start ([SettingsHold.release]): the names'
+     * setting, handed on the process's worker since it reads the data pack, and the network's proxy choice first, which
+     * the run's start handed from the empty sections (W9 parts 3 and 3b's review, S2); then, unless N5's hold goes on,
+     * every app's route, the tunnels', the chain's, the proxies' and blocking's, and the tunnel set up again where the
+     * user left apps out, as [releaseHold] does. The settings held again (lost) hand the held routes at once. Nothing
+     * while the tunnel is off, or where the hold did not change. Main thread only.
      */
     private fun followSettings() {
         if (!active || Frozen.on) return
         val now = SealedSettings.of(this).holds
         if (now == settingsHeld) return
-        settingsHeld = now
         if (now) {
+            settingsHeld = true
             retrySettingsLater()
-        } else {
-            main.removeCallbacksAndMessages(settingsRetry)
-            settingsTries = 0
+            if (holding) return
+            applyRoutes()
+            if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+            return
         }
-        if (holding) return
-        applyRoutes()
-        if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+        main.removeCallbacksAndMessages(settingsRetry)
+        settingsTries = 0
+        if (settingsReleasing) return
+        settingsReleasing = true
+        val run = runs
+        SettingsHold.release(
+            handNames = { after ->
+                org.visadahyu.datapavan.network.NetworkProcess.later {
+                    try {
+                        org.visadahyu.datapavan.network.dns.DnsSettings.apply(this)
+                    } finally {
+                        // The run that asked, still running, and the settings still open: else the next change decides.
+                        main.post {
+                            if (runs != run) return@post
+                            settingsReleasing = false
+                            if (!active || SealedSettings.of(this).holds) return@post
+                            settingsHeld = false
+                            after()
+                        }
+                    }
+                }
+            },
+            handProxy = ::recomputeResolverProxy,
+            n5Holding = { holding },
+            handRoutes = {
+                applyRoutes()
+                if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+            },
+        )
     }
 
     /**
@@ -1790,6 +1826,7 @@ class NetworkVpnService : VpnService() {
         Frozen.thaw()
         holding = false
         settingsHeld = false
+        settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
         heldState.value = false
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()

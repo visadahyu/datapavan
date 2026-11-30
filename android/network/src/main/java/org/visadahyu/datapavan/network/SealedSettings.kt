@@ -47,7 +47,7 @@ import org.visadahyu.datapavan.safety.Stores
  *   change made over the empty view replaces the file's values once it opens (W9 parts 3 and 3b's review, S1), and
  *   [holds] is true, so that the service holds every app rather than read a chained app's setting as off. It tries again
  *   at a read after [RETRY_MS], off the main thread alone ([onMain]: a read there asks the writer's thread to try), and
- *   when the service asks.
+ *   when the service asks; once it opens, the process brings the stores into line with the switch again ([changed]).
  * - **Lost for good** (key A gone, as after a reset of the phone's Keystore, or the file damaged): `TunnelStore`'s path.
  *   The settings go (the file is deleted and the sections start empty), the process lives, and the user is told: the
  *   marker [Stores.SETTINGS_LOST] stays until the user has read so on the network screen ([seen]), one notification
@@ -679,8 +679,12 @@ internal class SealedSettings(
                         )
                     },
                 ).also { store ->
-                    store.changed = { _ ->
+                    store.changed = { reopened ->
                         Notices.show(app, Notices.Kind.SETTINGS_LOST, store.lost)
+                        // The profile's moves (the tool to memory, the chosen apps and tools out of their section) saw
+                        // empty sections while the store was closed: they are made again now, on the process's worker
+                        // (S's minor 1), and the service follows after them.
+                        if (reopened) NetworkProcess.later { NetworkProcess.apply(app) }
                         NetworkVpnService.handSettings()
                     }
                     instance = store
