@@ -46,6 +46,9 @@ import org.visadahyu.datapavan.network.log.LogRecord
 class NetworkVpnService : VpnService() {
     private var active = false
 
+    /** ADR 0046 (a)'s summary notification, while the tunnel runs (W9, part 2). */
+    private val summary by lazy { org.visadahyu.datapavan.network.summary.SummaryNotice(this) }
+
     /** The tunnel's addresses for this run (ADR 0041): the common ones, unless a network beneath uses them. */
     @Volatile
     private var addresses = TunnelAddresses.COMMON
@@ -353,7 +356,11 @@ class NetworkVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> stop()
+            // The user's own stop: the next boot shows plain "Off", not "Off until you turn it on" (W9, part 2).
+            ACTION_STOP -> {
+                TunnelState.stopped(this)
+                stop()
+            }
             // The tunnels' routes before the chain, from the store as it stands: an app the screen moved from the tool
             // to a configuration has its tunnel's route in the engine before it leaves the chain's list, so that it
             // never goes directly in between (fix round, security review M2).
@@ -1413,6 +1420,11 @@ class NetworkVpnService : VpnService() {
         countersSince = setUpAt
         active = true
         state.value = true
+        // Android's always-on VPN and lockdown, which it answers to the VPN's own app while its tunnel is established
+        // (W9, part 2): for the checklist, the tile's Off under lockdown and "Off until you turn it on".
+        TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
+        summary.start()
+        org.visadahyu.datapavan.network.tiles.Tiles.refresh(this)
         tracker = org.visadahyu.datapavan.network.activity.StateTracker(this) { Engine.nativeStates(it) }.also { it.start() }
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
         publishProxyContext()
@@ -1692,10 +1704,13 @@ class NetworkVpnService : VpnService() {
         active = false
         state.value = false
         dnsState.value = null
+        summary.stop()
+        org.visadahyu.datapavan.network.tiles.Tiles.refresh(this)
     }
 
     /** Another VPN took Android's one VPN slot, or the user turned the network part off in Settings. */
     override fun onRevoke() {
+        TunnelState.stopped(this)
         stop()
     }
 
@@ -1882,6 +1897,16 @@ class NetworkVpnService : VpnService() {
             is PrivateDns.Strict -> if (debuggable) "strict ${mode.host}" else "strict"
         }
         writer.println("private-dns $dns")
+        // Always-on and lockdown as the running tunnel read them (W9, part 2), and the tiles as Android told them.
+        val (alwaysOn, lockdown) = TunnelState.known(this)
+        writer.println("always-on ${alwaysOn ?: "-"} lockdown ${lockdown ?: "-"} off-since-restart ${TunnelState.offSinceRestart(this, state.value)}")
+        writer.println(
+            "tiles network ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.NETWORK)} " +
+                "pause ${TunnelState.tileAdded(this, org.visadahyu.datapavan.network.tiles.Tiles.PAUSE)}",
+        )
+        val shown = (getSystemService(android.app.NotificationManager::class.java)?.activeNotifications.orEmpty())
+            .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
+        writer.println("summary ${org.visadahyu.datapavan.setup.Setup.read(this).summary.name.lowercase()} shown $shown")
         // The encrypted resolver's way now (W8, part 1); release builds only its kind, never which resolver.
         Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { line ->
             val shown = if (debuggable || !line.startsWith("way ")) line else "way " + line.removePrefix("way ").substringBefore(' ')

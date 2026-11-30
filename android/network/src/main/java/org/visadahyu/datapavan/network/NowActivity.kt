@@ -636,6 +636,17 @@ class NowActivity : ComponentActivity() {
         /** The screen's own preferences: whether Android was asked for the local-network grant once (S2, m8). */
         private const val ASKED_LOCAL = "asked_local_network"
 
+        /**
+         * Whether Android was asked once for the local-network grant, here or by the setup checklist (W9, part 2), which
+         * shares it, so that the user is never asked twice.
+         */
+        internal fun askedLocal(context: Context): Boolean =
+            context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.NOW_SCREEN.name, Context.MODE_PRIVATE).getBoolean(ASKED_LOCAL, false)
+
+        internal fun markAskedLocal(context: Context) =
+            context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.NOW_SCREEN.name, Context.MODE_PRIVATE)
+                .edit { putBoolean(ASKED_LOCAL, true) }
+
         /** ADR 0047's wipe (decision 7): the screen's own preferences, through the preferences. */
         fun wipe(context: Context) {
             val prefs = context.getSharedPreferences(org.visadahyu.datapavan.safety.Stores.NOW_SCREEN.name, Context.MODE_PRIVATE)

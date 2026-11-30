@@ -1,0 +1,157 @@
+package org.visadahyu.datapavan.network.summary
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.text.format.Formatter
+import org.visadahyu.datapavan.network.Engine
+import org.visadahyu.datapavan.network.NetworkProcess
+import org.visadahyu.datapavan.network.NowActivity
+import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.setup.Steps
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.setup.Setup
+
+/**
+ * ADR 0046 (a)'s summary notification (W9, part 2), posted by the running tunnel: on a channel of its own, low
+ * importance, silent, no badge, hidden on the lock screen (`VISIBILITY_SECRET`), kept off a paired watch (local only),
+ * computed on the phone from the engine's memory alone, never naming an app or a destination. Only after onboarding's
+ * question was answered "No" with the summary on, never under ADR 0047's profile, and only where Android lets
+ * notifications show ([Steps.summaryShown]). A tap opens "Now", behind Advanced's own lock. Read again each minute
+ * while the screen is on and at each screen-on, not while it is off, when no one sees it. The user may dismiss it; it
+ * then comes back only when the network part starts again (decision 2 (a)).
+ */
+internal class SummaryNotice(private val context: Context) {
+    private val main = Handler(Looper.getMainLooper())
+    private var running = false
+    private var posted = false
+    private var dismissed = false
+    private val tick = Runnable { tick() }
+
+    fun start() {
+        running = true
+        posted = false
+        dismissed = false
+        current = this
+        tick()
+    }
+
+    fun stop() {
+        running = false
+        main.removeCallbacks(tick)
+        if (current === this) current = null
+        cancel(context)
+    }
+
+    /** At a screen change or a change of the answers: read again now. */
+    fun again() = main.post { if (running) tick() }
+
+    private fun tick() {
+        main.removeCallbacks(tick)
+        if (!running) return
+        update()
+        main.postDelayed(tick, EVERY_MS)
+    }
+
+    private fun update() {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!Steps.summaryShown(Setup.read(context), Profile.value(context), allowed(context))) {
+            cancel(context)
+            posted = false
+            return
+        }
+        // Dismissed by the user since it was posted: not again until the next start.
+        if (posted && manager.activeNotifications.none { it.id == ID }) dismissed = true
+        if (dismissed || !NetworkProcess.screen.value.on) return
+        val snapshot = Snapshot.parse(Engine.nativeActivity()) ?: return
+        val text = words(context, Summary.line(snapshot, System.currentTimeMillis()))
+        manager.createNotificationChannel(channel(context))
+        val open = PendingIntent.getActivity(
+            context,
+            ID,
+            NowActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notice = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_tile_datapavan)
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setVisibility(Notification.VISIBILITY_SECRET)
+            .setLocalOnly(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setNumber(0)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setContentIntent(open)
+            .build()
+        manager.notify(ID, notice)
+        posted = true
+    }
+
+    companion object {
+        const val ID = 7_301
+        const val CHANNEL = "network-summary"
+
+        /** How often the summary is read again while the screen is on. */
+        private const val EVERY_MS = 60_000L
+
+        /** The running tunnel's summary, for the screen watch and the answers' changes. */
+        @Volatile
+        var current: SummaryNotice? = null
+            private set
+
+        fun channel(context: Context) = NotificationChannel(
+            CHANNEL,
+            context.getString(R.string.summary_channel),
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            setShowBadge(false)
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = Notification.VISIBILITY_SECRET
+        }
+
+        fun cancel(context: Context) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(ID)
+        }
+
+        fun allowed(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+        /** The line's words: counts and sizes only. */
+        fun words(context: Context, line: Summary.Line): String {
+            val res = context.resources
+            return when (line) {
+                is Summary.Line.TenMinutes -> if (line.apps == 0) {
+                    context.getString(R.string.summary_ten_minutes_none)
+                } else {
+                    res.getQuantityString(R.plurals.summary_ten_minutes, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+                }
+                is Summary.Line.WhileOff -> {
+                    val span = duration(context, line.minutes)
+                    if (line.apps == 0) {
+                        context.getString(R.string.summary_while_off_none, span)
+                    } else {
+                        res.getQuantityString(R.plurals.summary_while_off, line.apps, span, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+                    }
+                }
+            }
+        }
+
+        /** "2 h 10 min", "45 min". */
+        fun duration(context: Context, minutes: Long): String {
+            val hours = minutes / 60
+            val rest = (minutes % 60).toInt()
+            return if (hours > 0) context.getString(R.string.summary_hours_minutes, hours.toInt(), rest) else context.getString(R.string.summary_minutes, rest)
+        }
+    }
+}

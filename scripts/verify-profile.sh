@@ -17,7 +17,8 @@
 #   4. PanicKit: .a connected by its CONNECT and the user's tap behind the lock; .b, the impostor (.a signed with another
 #      key), .a's plain startActivity and .a's trigger relayed by .b with FLAG_ACTIVITY_FORWARD_RESULT each only lock, as
 #      the responder's own answer in the debug log says, and change no file; .a's trigger wipes everything but the kept
-#      list, the switch still on, the code and the pin kept;
+#      list, the switch still on, the code and the pin kept, and onboarding, whose file it took, runs again behind the
+#      code (W9, part 2);
 #   5. the network process killed between the markers: the wipe is finished at its next start;
 #   6. the phone's screen lock removed: the code is not let through without its key, and no key is made quietly;
 #   7. Basic: the switch, Recents, and .a's connected wipe, with no lock.
@@ -192,6 +193,9 @@ answer_of() {
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 adb install -r "$ADVANCED_APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
+# Onboarding run to its end (W9, part 2; adb-ui.sh's setup_done), so that the network screen opens as it does after it;
+# the switch stays unasked until this check sets it.
+setup_done "$PKG"
 for role in a b; do
     adb uninstall "$FIXTURE.$role" >/dev/null 2>&1 || true
     adb install "$ROOT/build/panic-fixture/panic-fixture-$role.apk" >/dev/null
@@ -238,6 +242,8 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG again"
 
 echo "== 1. ordinary use keeps everything"
 switch_file "$PKG" off
+# The clean start took onboarding's file too: run to its end again (adb-ui.sh's setup_done), as before step 0.
+setup_done "$PKG"
 seed_audit "$PKG"
 start_tunnel
 within 20 vpn_up || fail "the network part's tunnel did not come up"
@@ -409,8 +415,12 @@ within 20 sh -c "adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q 'TRIGGER
 sleep 2
 within 30 sh -c "! adb shell run-as $PKG ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "the wipe's markers stayed"
 sleep 3
+# Onboarding's lock file (W9, part 2) is made again, empty, by any read of onboarding's file after the wipe (the summary
+# while the tunnel runs, the debug dump: LockedFile makes its lock at a read); onboarding's file itself goes and stays
+# gone, since the profile check never runs onboarding again.
 left=$(files_of "$PKG" | grep -v '^\(no_backup/lab\|files/dnslab\|files/attestation-lab\|files/tunnel-key-probe\)\(/.*\)\?$' |
-    grep -v '^shared_prefs/log-model\.xml$\|^databases/log-model\.db\(-.*\)\?$\|^files/profileInstalled$' || true)
+    grep -v '^shared_prefs/log-model\.xml$\|^databases/log-model\.db\(-.*\)\?$\|^files/profileInstalled$\|^no_backup/setup\.lock$' || true)
+grep -qx 'no_backup/setup' <<<"$left" && fail "the connected app's wipe left onboarding's file"
 expected=$(printf '%s\n' no_backup/lock no_backup/panic no_backup/panic.lock no_backup/profile no_backup/profile.lock | sort)
 extra=$(comm -23 <(grep -v '^no_backup/datapack\(/.*\)\?$\|^shared_prefs/settings\.xml$' <<<"$left" | sort) <(echo "$expected"))
 [ -z "$extra" ] || fail "the connected app's wipe left: $(echo $extra)"
@@ -422,9 +432,21 @@ keys=$(state_of profile-keys)
 [ "$(state_of profile-frozen)" = true ] || fail "the running tunnel's chain was not frozen at the wipe"
 vpn_up || fail "the tunnel stopped at the wipe"
 ok "$A's trigger wiped everything but the kept list; the switch, the code and the pin stayed; the tunnel's chain is frozen"
+# The wipe took onboarding's file (ADR 0047 decision 7; W9, part 2): the network screen opens onboarding again, from its
+# first step, behind the code the wipe kept.
+locked=$(state_of profile-lock | cut -d' ' -f4)
+open_network
+if [ "$locked" = false ]; then
+    within 10 locked_screen || fail "after the wipe, onboarding showed before Advanced's code"
+    type_code lock-code lock-open "$CODE"
+fi
+within 20 has_id setup-what || fail "after the wipe, the network screen did not open onboarding's first step"
+ok "after the wipe, onboarding runs again from its first step, behind the code the wipe kept"
 
 echo "== 5. the network process killed between the markers"
 adb shell am force-stop "$PKG"
+# Onboarding run to its end again after the wipe, as its user would, for the steps from here on.
+setup_done "$PKG"
 for marker in wipe-sweep wipe-app wipe-network; do
     adb shell run-as "$PKG" sh -c "'printf full > /data/data/$PKG/no_backup/$marker'" </dev/null
 done

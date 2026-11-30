@@ -91,8 +91,14 @@ val allowedExported = mapOf(
     "org.visadahyu.datapavan.panic.PanicActivity" to "",
     "androidx.profileinstaller.ProfileInstallReceiver" to "android.permission.DUMP",
 )
-// Advanced's own exported components beyond the shared ones, none yet: W9's part 2 adds its Quick Settings tiles here.
-val allowedExportedAdvanced: Map<String, String> = emptyMap()
+// Advanced's own exported components beyond the shared ones (W9, part 2; ADR 0034): its two Quick Settings tiles, which
+// only SystemUI may bind, and the long press's way to "Now", which SystemUI starts for QS_TILE_PREFERENCES and which
+// reads nothing of its intent.
+val allowedExportedAdvanced: Map<String, String> = mapOf(
+    "org.visadahyu.datapavan.network.tiles.NetworkTile" to "android.permission.BIND_QUICK_SETTINGS_TILE",
+    "org.visadahyu.datapavan.network.tiles.PauseTile" to "android.permission.BIND_QUICK_SETTINGS_TILE",
+    "org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" to "",
+)
 val allowedExportedInDebug = if (advanced) mapOf("org.visadahyu.datapavan.network.MainActivity" to "") else emptyMap()
 
 // The services that parse untrusted input, which must stay in an isolated process (ADR 0045, decision 9): the audit's

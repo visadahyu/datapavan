@@ -91,6 +91,9 @@ internal fun NetworkScreen(
     onLock: () -> Unit = {},
     onProfile: () -> Unit = {},
     onWipe: () -> Unit = {},
+    /** The setup checklist's items that need attention (W9, part 2), and its way in. */
+    setupAttention: Int = 0,
+    onSetup: () -> Unit = {},
 ) {
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
@@ -153,6 +156,16 @@ internal fun NetworkScreen(
             }
             // "Now" (ADR 0046, decision 2 (d)): what apps sent, and whether the user was using them.
             OutlinedButton(onClick = onNow) { Text(stringResource(R.string.now_open)) }
+            // The setup checklist (W9, part 2), with what needs attention: it comes back when a state changes.
+            OutlinedButton(onClick = onSetup, modifier = Modifier.testTag("setup-open")) { Text(stringResource(R.string.setup_checklist_open)) }
+            if (setupAttention > 0) {
+                Text(
+                    pluralStringResource(R.plurals.setup_attention, setupAttention, setupAttention),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("setup-attention-count"),
+                )
+            }
             // Strict Private DNS is said once, in the names' section below (W8's fix round, review R-m5).
             if (running && privateDns != null && privateDns != PrivateDns.Plain && privateDns !is PrivateDns.Strict) {
                 PrivateDnsNote(privateDns)

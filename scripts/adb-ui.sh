@@ -512,36 +512,98 @@ allow_vpn() {
 
 # Datapavan Advanced reads ADR 0047's switch, never answered, as on (W9, part 1): the checks of ordinary use turn it off,
 # as a user who answered "No" has it, by its file, in a debug build, with no process of the app running. Basic reads it
-# as off until its own question; scripts/verify-profile.sh checks the switch itself.
+# as off until its own question; scripts/verify-profile.sh checks the switch itself. In Advanced such a user has also run
+# onboarding to its end (setup_done).
 profile_off() {
     adb shell am force-stop "$1" </dev/null
     adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf off > /data/data/$1/no_backup/profile'" </dev/null
+    case $1 in *.advanced) setup_done "$1" ;; esac
 }
 
-# The same in a release build, which has no run-as, by taps: the audit's settings, the row of the switch, and the switch
-# on the network part's screen. Never answered, the switch reads as on in Advanced, so that screen asks for a code
-# first (W9, part 1, review K1): a code is set, the switch turned off, and the code removed again, which only the
-# switch off allows. Fails unless the switch then reads off (review K12). The app's process is stopped after.
+# Datapavan Advanced's onboarding as run to its end, with the summary off (W9, part 2), by its file, in a debug build,
+# with no process of the app running: the network screen and the audit's launcher open onboarding until then.
+# scripts/verify-onboarding.sh checks onboarding itself.
+setup_done() {
+    adb shell am force-stop "$1" </dev/null
+    adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && echo seen=what,profile,retention,tool,start > /data/data/$1/no_backup/setup && echo summary=off >> /data/data/$1/no_backup/setup'" </dev/null
+}
+
+# The same in a release build, which has no run-as, by taps. Advanced's first start opens onboarding (W9, part 2), which
+# is outside the lock while the switch is unasked, and it is answered as such a user answers it: "No", the log keeping
+# nothing, and "Not now" at the start, so that a check starts the tunnel itself. Where onboarding has run already, the
+# switch is turned off on the network part's screen, reached from the audit's settings: never answered, it reads as on
+# in Advanced, so that screen asks for a code first (W9, part 1, review K1): a code is set, the switch turned off, and
+# the code removed again, which only the switch off allows. Either way it fails unless the switch then reads off on that
+# screen (review K12). The app's process is stopped after.
 profile_off_by_taps() {
-    local code=246813
+    local code=246813 first='' summary=0
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 </dev/null || true
+    adb shell cmd locale set-app-locales "$1" --locales en >/dev/null 2>&1 </dev/null || true
+    adb shell am force-stop "$1" </dev/null
+    adb shell am start -n "$1/org.visadahyu.datapavan.MainActivity" >/dev/null </dev/null
+    # Onboarding opens over the audit's first frame: the audit counts as first only once its summary stays three reads.
+    for _ in $(seq 1 40); do
+        if has_id setup-what; then first=onboarding; break; fi
+        if has_id nav-summary; then summary=$((summary + 1)); else summary=0; fi
+        if [ "$summary" -ge 3 ]; then first=audit; break; fi
+        sleep 1
+    done
+    [ -n "$first" ] || { echo "profile_off_by_taps: neither onboarding nor the audit showed" >&2; return 1; }
+    if [ "$first" = onboarding ]; then onboard_by_taps || return 1; fi
     start_audit "$1" || return 1
     tap_id settings || return 1
     within 30 tap_text "Keep nothing on this phone" || return 1
-    if within 15 has_id lock-set-code; then
-        tap_id lock-set-code || return 1
-        adb shell input text "$code" </dev/null
-        tap_id lock-set-again || return 1
-        adb shell input text "$code" </dev/null
-        adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 </dev/null || true
-        tap_id lock-set-save || return 1
+    if [ "$first" = audit ]; then
+        if within 15 has_id lock-set-code; then
+            tap_id lock-set-code || return 1
+            adb shell input text "$code" </dev/null
+            tap_id lock-set-again || return 1
+            adb shell input text "$code" </dev/null
+            adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 </dev/null || true
+            tap_id lock-set-save || return 1
+        fi
+        within 15 tap_id profile-switch || return 1
+    else
+        within 15 has_id profile-switch || return 1
     fi
-    within 15 tap_id profile-switch || return 1
     within 10 switch_reads_off || return 1
     if has_id lock-remove; then
         tap_id lock-remove || return 1
         within 10 has_id lock-set || return 1
     fi
     adb shell am force-stop "$1" </dev/null
+}
+
+# Answers Advanced's onboarding on the screen as a user who answers "No" does, from its first step to the checklist:
+# the summary as its switch is ($1, "keep" by default, "off" to turn it off), the log keeping nothing, and "Not now" at
+# the start. Each step is found by its screen's tag.
+onboard_by_taps() {
+    within 30 has_id setup-what || { echo "onboard_by_taps: onboarding's first step did not show" >&2; return 1; }
+    tap_id setup-next || return 1
+    within 15 has_id setup-profile || { echo "onboard_by_taps: the question did not show" >&2; return 1; }
+    scroll_to_id profile-answer-no && tap_id profile-answer-no || return 1
+    if [ "${1:-keep}" = off ]; then scroll_to_id setup-summary-switch && tap_id setup-summary-switch || return 1; fi
+    scroll_to_id profile-question-continue && tap_id profile-question-continue || return 1
+    within 15 has_id setup-retention || { echo "onboard_by_taps: the retention did not show" >&2; return 1; }
+    tap_id setup-retention-0 || return 1
+    scroll_to_id setup-next && tap_id setup-next || return 1
+    within 15 has_id setup-tool || { echo "onboard_by_taps: the tool's step did not show" >&2; return 1; }
+    within 30 has_id setup-tool-found || return 1
+    scroll_to_id setup-next && tap_id setup-next || return 1
+    within 15 has_id setup-start || { echo "onboard_by_taps: the start did not show" >&2; return 1; }
+    scroll_to_id setup-skip && tap_id setup-skip || return 1
+    within 15 has_id setup-checklist || { echo "onboard_by_taps: the checklist did not show" >&2; return 1; }
+}
+
+# Scrolls down until an element whose resource-id is $1 is on screen, as scroll_to does for a text.
+scroll_to_id() {
+    has_id "$1" && return 0
+    for _ in $(seq 1 30); do
+        swipe_up
+        has_id "$1" && return 0
+    done
+    return 1
 }
 
 # Whether the screen's switch tagged profile-switch reads off (its row is the control, checkable and not checked).

@@ -234,6 +234,11 @@ abstract class ToolTable : DefaultTask() {
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
     abstract val guides: ConfigurableFileCollection
 
+    /** data/battery/steps.tsv: the makers' battery managers, step by step, for the setup checklist (W9, part 2). */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val battery: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
 
@@ -243,6 +248,7 @@ abstract class ToolTable : DefaultTask() {
         out.deleteRecursively()
         out.mkdirs()
         table.get().asFile.copyTo(out.resolve("tools.tsv"))
+        battery.get().asFile.copyTo(out.resolve("battery-steps.tsv"))
         signers.files.forEach { it.copyTo(out.resolve("app-signers/${it.name}")) }
         guides.files.forEach { it.copyTo(out.resolve(it.name)) }
     }
@@ -325,6 +331,7 @@ androidComponents {
             table.set(repositoryRoot.file("data/tools/tools.tsv"))
             signers.from(listOf("apps.tsv", "signers.tsv", "SOURCE").map { repositoryRoot.file("data/app-signers/$it") })
             guides.from(listOf("guides.tsv", "guide-steps.tsv", "guide-labels.tsv").map { repositoryRoot.file("data/tools/$it") })
+            battery.set(repositoryRoot.file("data/battery/steps.tsv"))
         }
         variant.sources.assets?.addGeneratedSourceDirectory(toolsTask, ToolTable::outputDir)
     }
@@ -343,7 +350,7 @@ tasks.withType<Test>().configureEach {
     // lab's test certificates (dns/ExchangerTest.kt).
     inputs.files(
         listOf(
-            "data/app-signers", "data/tools", "data/odoh", "data/dns-presets", "data/public-suffix", "scripts/dnslab/certs",
+            "data/app-signers", "data/tools", "data/battery", "data/odoh", "data/dns-presets", "data/public-suffix", "scripts/dnslab/certs",
             // W8, part 3b: the guides' pages, which the screen must match, and the test tool's labels.
             "docs/site/guides", "scripts/test-tool/res",
             // W8, part 3a: tracker blocking's table and exceptions, εxodus's trackers and the owners' tables (blocking/*Test.kt).

@@ -486,6 +486,8 @@ if [ -z "${FIXTURES_BUILT:-}" ]; then
 fi
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
+# Onboarding run to its end (W9, part 2; adb-ui.sh's setup_done), so that the network screen opens as it does after it.
+setup_done "$PKG"
 for app in "$FIXTURE" "$OUTSIDE" "$TARGET37"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
 adb install "$ROOT/build/proxy-fixture/proxy-fixture.apk" >/dev/null
 adb install "$ROOT/build/proxy-fixture/proxy-fixture-outside.apk" >/dev/null

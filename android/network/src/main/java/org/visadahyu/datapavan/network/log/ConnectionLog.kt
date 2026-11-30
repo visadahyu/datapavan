@@ -94,6 +94,24 @@ class ConnectionLog internal constructor(
     /** The retention as the user chose it, whatever the profile says. */
     val storedRetentionDays: Int get() = prefs.getInt(RETENTION, DEFAULT_RETENTION)
 
+    /**
+     * Whether the user chose a retention (W9, part 2; the audit's minor 14), beside the value, so that "none" chosen and
+     * "not asked yet" are told apart: onboarding and the checklist ask while it is false. ADR 0047's profile forgets it
+     * ([forgetAsked]), so that turning the profile off asks again (decision 4).
+     */
+    val retentionAsked: Boolean get() = prefs.getBoolean(RETENTION_ASKED, false)
+
+    /** The user's choice of retention, from onboarding, the network screen or the profile's screen: kept, and asked. */
+    fun choose(days: Int) {
+        retentionDays = days
+        prefs.edit { putBoolean(RETENTION_ASKED, true) }
+    }
+
+    /** ADR 0047's profile, turned on: the next time it is off, the retention is asked again. */
+    fun forgetAsked() {
+        if (prefs.contains(RETENTION_ASKED)) prefs.edit { remove(RETENTION_ASKED) }
+    }
+
     /** ADR 0047's wipe (decision 7): the log's settings too, through the preferences, the retention back to none. */
     fun forgetSettings() {
         if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
@@ -454,6 +472,7 @@ class ConnectionLog internal constructor(
         private val NAME = Stores.LOG_DB.name
         private val PREFS = Stores.LOG_PREFS.name
         private const val RETENTION = "retention_days"
+        private const val RETENTION_ASKED = "retention_asked"
         // No log becomes evidence by default (ADR 0040): it keeps nothing until the user chooses, at
         // onboarding once W9 brings it, and in the log's settings until then.
         private const val DEFAULT_RETENTION = 0

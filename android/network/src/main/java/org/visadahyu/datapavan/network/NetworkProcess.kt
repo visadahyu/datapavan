@@ -99,6 +99,10 @@ object NetworkProcess {
             val before = screenFlow.value
             val ons = before.ons + if (on) 1 else 0
             screenFlow.value = Screen(on, ons, ons)
+            // The tiles drop their counts at screen-off, so that SystemUI keeps none (W9, part 2), and the summary is read
+            // again at screen-on.
+            org.visadahyu.datapavan.network.tiles.Tiles.refresh(context)
+            org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
         }
     }
 
@@ -115,6 +119,8 @@ object NetworkProcess {
         val log = ConnectionLog.of(context)
         if (on) {
             if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
+            // Turning the profile off later asks the retention again (W9, part 2; ADR 0047, decision 4).
+            log.forgetAsked()
             // The tool moves into memory (Frozen.tool) before it leaves the disk.
             ChainSettings.of(context).forgetTool()
         }
@@ -131,6 +137,9 @@ object NetworkProcess {
             android.util.Log.w(TAG, "The configurations could not follow the switch now", e)
         }
         AppLock.refresh(context)
+        // The summary and the tiles follow the switch at once (W9, part 2).
+        org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
+        org.visadahyu.datapavan.network.tiles.Tiles.refresh(context)
     }
 
     /**

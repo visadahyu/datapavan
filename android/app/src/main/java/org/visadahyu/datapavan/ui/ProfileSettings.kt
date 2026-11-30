@@ -36,6 +36,8 @@ import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ProfileSection
 import org.visadahyu.datapavan.safety.WipeButton
 import org.visadahyu.datapavan.safety.Wipe
+import org.visadahyu.datapavan.setup.Setup
+import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.shared.R as SharedR
 
 /**
@@ -69,6 +71,13 @@ internal fun ProfileSettings() {
             Text(stringResource(if (on) SharedR.string.profile_value_on else SharedR.string.profile_value_off), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(SharedR.string.profile_row_open), style = MaterialTheme.typography.bodyMedium)
         }
+        // Advanced's onboarding again, and its setup checklist (W9, part 2), in the network part.
+        SetupRow(R.string.setup_again_row, R.string.setup_again_row_body, "setup-again") {
+            Intent().setClassName(context, Setup.ONBOARDING_CLASS).putExtra(Setup.EXTRA_AGAIN, true)
+        }
+        SetupRow(R.string.setup_checklist_row, R.string.setup_checklist_row_body, "setup-checklist") {
+            Intent().setClassName(context, Setup.ONBOARDING_CLASS).putExtra(Setup.EXTRA_CHECKLIST, true)
+        }
         return
     }
     var reads by remember { mutableIntStateOf(0) }
@@ -97,6 +106,30 @@ internal fun ProfileSettings() {
                 ),
             )
         }
+    }
+}
+
+/** A row of Advanced's settings that opens a screen of the network part by its class name. */
+@Composable
+private fun SetupRow(title: Int, body: Int, tag: String, intent: () -> Intent) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button) {
+                try {
+                    context.startActivity(intent())
+                } catch (e: ActivityNotFoundException) {
+                    // Not in this build.
+                }
+            }
+            .testTag(tag)
+            .padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(stringResource(title), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(body), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

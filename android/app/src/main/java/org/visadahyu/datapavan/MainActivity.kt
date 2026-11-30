@@ -20,8 +20,10 @@ import java.io.FileDescriptor
 import java.io.PrintWriter
 import org.visadahyu.datapavan.audit.AuditProcess
 import org.visadahyu.datapavan.core.NativeCore
+import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ProtectedContent
 import org.visadahyu.datapavan.safety.ScreenProtection
+import org.visadahyu.datapavan.setup.Setup
 import org.visadahyu.datapavan.ui.AndroidLabels
 import org.visadahyu.datapavan.ui.AppPreferences
 import org.visadahyu.datapavan.ui.DatapavanApp
@@ -64,6 +66,15 @@ class MainActivity : ComponentActivity() {
         ScreenProtection.attach(this, screenshotsForTests = debuggable && intent.getBooleanExtra(EXTRA_SCREENSHOTS, false))
         // An activity restored after a rotation or a language change keeps the screen it showed.
         if (savedInstanceState == null) launch.value = LaunchTarget.of(intent.action)
+        // Datapavan Advanced's first start: its onboarding, in the network part, until it has run to its end (W9, part 2).
+        // Basic keeps its own first screen.
+        if (savedInstanceState == null && testScreen == null && Profile.advanced(this) && !Setup.done(this)) {
+            try {
+                startActivity(Intent().setClassName(this, Setup.ONBOARDING_CLASS))
+            } catch (e: android.content.ActivityNotFoundException) {
+                // Not in this build.
+            }
+        }
         setContent {
             var theme by remember { mutableStateOf(preferences.theme) }
             // Android's own labels, read from the phone once for this screen's languages (ADR 0054).

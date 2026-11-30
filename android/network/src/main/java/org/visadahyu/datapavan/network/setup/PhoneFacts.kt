@@ -1,0 +1,121 @@
+package org.visadahyu.datapavan.network.setup
+
+import android.Manifest
+import android.app.ActivityManager
+import android.app.usage.UsageStatsManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import org.visadahyu.datapavan.network.NetworkVpnService
+import org.visadahyu.datapavan.network.TunnelState
+import org.visadahyu.datapavan.network.chain.ToolSearch
+import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.tiles.Tiles
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.setup.Setup
+
+/**
+ * The checklist's facts, read from the phone (W9, part 2), each without a permission: Android's grants, the battery
+ * manager's hold, Private DNS before and under the tunnel, always-on as the running tunnel read it. Blocking reads
+ * (the package manager, the settings): off the main thread.
+ */
+internal object PhoneFacts {
+    fun read(context: Context, search: ToolSearch?): Checklist.Facts {
+        val running = NetworkVpnService.running.value
+        val (alwaysOn, lockdown) = TunnelState.known(context)
+        return Checklist.Facts(
+            sdk = Build.VERSION.SDK_INT,
+            running = running,
+            profile = Profile.on(context),
+            retentionAsked = ConnectionLog.of(context).retentionAsked,
+            summary = Setup.read(context).summary,
+            notificationsAllowed = notificationsAllowed(context),
+            localNetwork = localNetwork(context),
+            dns = Checklist.dns(running, NetworkVpnService.privateDns.value, strictBefore = strictBefore(context)),
+            alwaysOn = alwaysOn,
+            lockdown = lockdown,
+            otherVpn = TunnelState.otherVpnUp(context),
+            toolInProxyMode = search is ToolSearch.Answering,
+            offSinceRestart = TunnelState.offSinceRestart(context, running),
+            battery = battery(context),
+            tilesAdded = TunnelState.tileAdded(context, Tiles.NETWORK) && TunnelState.tileAdded(context, Tiles.PAUSE),
+        )
+    }
+
+    fun notificationsAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** Android 17's grant; null before 17. */
+    fun localNetwork(context: Context): Boolean? = if (Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK) {
+        null
+    } else {
+        context.checkSelfPermission(NetworkVpnService.LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** Before the tunnel, only strict can be known: the active network's provider (the audit's minor 10). */
+    private fun strictBefore(context: Context): Boolean {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        return connectivity.getLinkProperties(connectivity.activeNetwork)?.privateDnsServerName != null
+    }
+
+    fun battery(context: Context): Checklist.Battery {
+        val power = context.getSystemService(PowerManager::class.java)
+        val activity = context.getSystemService(ActivityManager::class.java)
+        val usage = context.getSystemService(UsageStatsManager::class.java)
+        return Checklist.Battery(
+            ignoringOptimisations = power?.isIgnoringBatteryOptimizations(context.packageName) == true,
+            backgroundRestricted = activity?.isBackgroundRestricted == true,
+            bucket = usage?.appStandbyBucket,
+            pauseIfUnusedOff = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) context.packageManager.isAutoRevokeWhitelisted else null,
+        )
+    }
+
+    /** Android 17, API 37, which brought `ACCESS_LOCAL_NETWORK`. */
+    const val LOCAL_NETWORK_SDK = 37
+
+    /** Opens [intent], else Advanced's own app page, else Settings. */
+    fun open(context: Context, intent: Intent) {
+        for (candidate in listOf(intent, appPage(context), Intent(Settings.ACTION_SETTINGS))) {
+            try {
+                context.startActivity(candidate)
+                return
+            } catch (e: ActivityNotFoundException) {
+                continue
+            } catch (e: SecurityException) {
+                continue
+            }
+        }
+    }
+
+    fun appPage(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+
+    /** Android's list of apps whose battery use is not optimised: no permission needed, unlike the one-app dialog. */
+    fun batteryList() = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+
+    /** "Pause app activity if unused" for Advanced: Android 11 and later, on Advanced's own page. */
+    fun pauseIfUnused(context: Context) = Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.fromParts("package", context.packageName, null))
+
+    fun vpnSettings() = Intent(Settings.ACTION_VPN_SETTINGS)
+
+    /** Android's notification settings for Advanced. */
+    fun notificationSettings(context: Context) =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+    /**
+     * The network settings, where Android keeps Private DNS, with its row marked where Android's own Settings app
+     * understands the request (as the network screen opens them).
+     */
+    fun privateDnsSettings(): Intent {
+        val row = "private_dns_settings"
+        return Intent(Settings.ACTION_WIRELESS_SETTINGS)
+            .putExtra(":settings:fragment_args_key", row)
+            .putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", row) })
+    }
+}

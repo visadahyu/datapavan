@@ -134,6 +134,16 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 onTurnOff = { Profile.set(activity, false) },
             )
             if (on) WipeButton(advanced = true) { Wipe.start(activity, Wipe.Kind.FULL) }
+            // Turned off, the retention is asked again (W9, part 2; ADR 0047, decision 4): the log keeps nothing until then.
+            var retentionAsked by remember(on) { mutableStateOf(org.visadahyu.datapavan.network.log.ConnectionLog.of(activity).retentionAsked) }
+            if (!on && !retentionAsked) {
+                Text(stringResource(R.string.setup_retention_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.setup_retention_again), style = MaterialTheme.typography.bodyMedium)
+                org.visadahyu.datapavan.network.setup.RetentionChoice(null) { days ->
+                    org.visadahyu.datapavan.network.log.ConnectionLog.of(activity).choose(days)
+                    retentionAsked = true
+                }
+            }
             HorizontalDivider()
             LockSettings(on, hasCode, lock, onSet = { setting = {} }, onChanged = {
                 AppLock.refresh(activity)

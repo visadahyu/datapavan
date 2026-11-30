@@ -72,4 +72,10 @@
     <!-- Information. -->
     <string name="finding_developer_options_title">Developer options are on</string>
     <string name="finding_developer_options_body">Developer options hold settings for testing apps, such as USB debugging. Turn them off when you do not need them.</string>
+    <!-- Datapavan Advanced only (W9, part 2): Settings' ways to its onboarding again and to its setup checklist, in the
+         network part. In English only until part 3's translation round (ADR 0030). -->
+    <string name="setup_again_row">Set up again</string>
+    <string name="setup_again_row_body">The questions Datapavan Advanced asked at its first start, with your answers as they are now.</string>
+    <string name="setup_checklist_row">Set-up checklist</string>
+    <string name="setup_checklist_row_body">What Android and your phone\'s maker set for Datapavan Advanced, and what to change.</string>
 </resources>

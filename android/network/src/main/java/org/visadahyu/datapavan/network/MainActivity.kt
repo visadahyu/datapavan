@@ -66,6 +66,18 @@ class MainActivity : ComponentActivity() {
     /** Android refused the VPN consent the last time the network part asked. */
     private val refused = mutableStateOf(false)
 
+    /**
+     * Another VPN is up as the user asks to start (W9, part 2; the audit's critical 1): the screen says what starting does
+     * and starts only on a second, explicit tap.
+     */
+    private val otherVpnAsk = mutableStateOf(false)
+
+    /** Under Android's lockdown, a stop asked: the screen says that the phone then has no traffic, and stops on a tap. */
+    private val lockdownAsk = mutableStateOf(false)
+
+    /** How many items of the setup checklist need attention (W9, part 2), read each time the screen opens. */
+    private val setupAttention = mutableIntStateOf(0)
+
     /** How long the connection log keeps its records, and whether the user just deleted it. */
     private val retention = mutableIntStateOf(0)
     private val deleted = mutableStateOf(false)
@@ -133,14 +145,9 @@ class MainActivity : ComponentActivity() {
      * which has the service read the apps again; not for the pause, which it hands at once.
      */
     private fun changeBlocking(full: Boolean, change: (org.visadahyu.datapavan.network.blocking.BlockingSettings) -> Unit) {
-        change(org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this))
+        // The same handover as the "Pause blocking" tile's (W9, part 2).
+        org.visadahyu.datapavan.network.blocking.BlockingChange.change(this, full, change)
         readBlocking()
-        if (NetworkVpnService.running.value) {
-            startService(
-                Intent(this, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_BLOCKING)
-                    .putExtra(NetworkVpnService.EXTRA_FULL, full),
-            )
-        }
     }
 
     private val blockingActions = org.visadahyu.datapavan.network.ui.BlockingSettingsActions(
@@ -220,9 +227,16 @@ class MainActivity : ComponentActivity() {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable && savedInstanceState == null && intent.getBooleanExtra(EXTRA_START, false)) {
             onlyApps = intent.getStringExtra(NetworkVpnService.EXTRA_ONLY_APPS)
-            requestStart()
+            requestStart(anyway = true)
         }
         if (debuggable && intent.getBooleanExtra(EXTRA_STOP, false)) stopTunnel()
+        // Onboarding first, until it has run to its end (W9, part 2): before the lock, since its question comes before
+        // any code.
+        if (savedInstanceState == null && !org.visadahyu.datapavan.setup.Setup.done(this)) {
+            startActivity(Intent(this, org.visadahyu.datapavan.network.setup.SetupActivity::class.java))
+            finish()
+            return
+        }
         // Behind Advanced's own lock (W9, part 1, decision 6): nothing below is read until it is open.
         LockGate.guard(this) { opened(savedInstanceState) }
     }
@@ -290,10 +304,10 @@ class MainActivity : ComponentActivity() {
                     chainActions = chainActions,
                     tunnels = tunnels.value,
                     tunnelActions = tunnelActions,
-                    onStart = ::requestStart,
-                    onStop = ::stopTunnel,
+                    onStart = { requestStart() },
+                    onStop = ::askStop,
                     onRetention = { days ->
-                        log.retentionDays = days
+                        log.choose(days)
                         retention.intValue = days
                         deleted.value = false
                     },
@@ -317,13 +331,37 @@ class MainActivity : ComponentActivity() {
                     },
                     onProfile = { startActivity(android.content.Intent(this, ProfileActivity::class.java)) },
                     onWipe = { org.visadahyu.datapavan.safety.Wipe.start(this, org.visadahyu.datapavan.safety.Wipe.Kind.FULL) },
+                    setupAttention = setupAttention.intValue,
+                    onSetup = {
+                        startActivity(
+                            Intent(this, org.visadahyu.datapavan.network.setup.SetupActivity::class.java)
+                                .putExtra(org.visadahyu.datapavan.setup.Setup.EXTRA_CHECKLIST, true),
+                        )
+                    },
                 )
+                if (otherVpnAsk.value) {
+                    org.visadahyu.datapavan.network.setup.OtherVpnDialog(onYes = { requestStart(anyway = true) }, onNo = { otherVpnAsk.value = false })
+                }
+                if (lockdownAsk.value) {
+                    org.visadahyu.datapavan.network.setup.LockdownStopDialog(onYes = ::stopTunnel, onNo = { lockdownAsk.value = false })
+                }
                 }
                 }
             }
         }
+        if (savedInstanceState == null) askedFromTile(intent)
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable) openNow(intent)
+    }
+
+    /**
+     * The "Datapavan" tile's way in (W9, part 2): [EXTRA_ASK_START] where Android's consent is missing or another VPN is
+     * up, [EXTRA_ASK_STOP] under lockdown. Each only asks, as the screen's own buttons do; nothing else of the intent is
+     * read.
+     */
+    private fun askedFromTile(intent: Intent) {
+        if (intent.getBooleanExtra(EXTRA_ASK_START, false)) requestStart()
+        if (intent.getBooleanExtra(EXTRA_ASK_STOP, false)) askStop()
     }
 
     /**
@@ -353,6 +391,8 @@ class MainActivity : ComponentActivity() {
                 // The tool may have been started, stopped or installed while this screen was away.
                 searchTool()
                 countChosen()
+                // The setup checklist's items that need attention (W9, part 2).
+                readSetupAttention()
             }
         }
     }
@@ -376,6 +416,17 @@ class MainActivity : ComponentActivity() {
                 ready = !NetworkVpnService.running.value || published.handReady,
             )
             runOnUiThread { if (count != logSwitch.value.chosen) logSwitch.value = logSwitch.value.copy(chosen = count) }
+        }
+    }
+
+    /** The setup checklist's items that need attention (W9, part 2), off the main thread. */
+    private fun readSetupAttention() {
+        if (!org.visadahyu.datapavan.network.lock.AppLock.isOpen(this)) return
+        worker.execute {
+            val count = org.visadahyu.datapavan.network.setup.Checklist.attention(
+                org.visadahyu.datapavan.network.setup.PhoneFacts.read(this, chain.value.search),
+            )
+            runOnUiThread { setupAttention.intValue = count }
         }
     }
 
@@ -1027,19 +1078,30 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(EXTRA_LOG_SWITCH, false)) {
             logSwitch.value = logSwitch.value.copy(asked = true, asks = logSwitch.value.asks + 1)
         }
+        LockGate.afterUnlock(this) { askedFromTile(intent) }
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (!debuggable) return
         if (intent.getBooleanExtra(EXTRA_START, false)) {
             onlyApps = intent.getStringExtra(NetworkVpnService.EXTRA_ONLY_APPS)
-            requestStart()
+            requestStart(anyway = true)
         }
         if (intent.getBooleanExtra(EXTRA_STOP, false)) stopTunnel()
         openNow(intent)
     }
 
-    /** Asks for Android's VPN consent the first time, then starts the tunnel. */
-    private fun requestStart() {
+    /**
+     * Asks for Android's VPN consent the first time, then starts the tunnel. With another VPN up it first says what
+     * starting does, and starts only once the user confirms ([anyway]): `VpnService.prepare` hands an app that holds
+     * consent the slot with no dialog, stopping a tool's VPN mode, whose apps would then go out directly (W9, part 2;
+     * the audit's critical 1). The debug builds' start from adb is the checks' own and confirms itself.
+     */
+    private fun requestStart(anyway: Boolean = false) {
         refused.value = false
+        if (!anyway && TunnelState.otherVpnUp(this)) {
+            otherVpnAsk.value = true
+            return
+        }
+        otherVpnAsk.value = false
         val ask = VpnService.prepare(this) ?: return startTunnel()
         try {
             consent.launch(ask)
@@ -1056,7 +1118,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stopTunnel() {
+        lockdownAsk.value = false
         startService(Intent(this, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_STOP))
+    }
+
+    /**
+     * The screen's stop: under Android's lockdown, first what stopping does (no traffic for any app until the network
+     * part starts again, since Android does not start an always-on VPN that its own app stopped; VPN.md).
+     */
+    private fun askStop() {
+        if (!NetworkVpnService.running.value) return
+        if (TunnelState.lockdown.value == true) lockdownAsk.value = true else stopTunnel()
     }
 
     companion object {
@@ -1083,6 +1155,14 @@ class MainActivity : ComponentActivity() {
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_LOG_SWITCH, true)
                 .addFlags(LogSwitch.LINK_FLAGS)
+
+        /**
+         * The "Datapavan" tile's asks (W9, part 2): the start, where Android's consent is missing or another VPN is up,
+         * and the stop under lockdown, each shown as the screen's own button would. Not exported: only this app's own
+         * intents reach the screen.
+         */
+        const val EXTRA_ASK_START = "ask_start"
+        const val EXTRA_ASK_STOP = "ask_stop"
 
         /** Debug builds: start the tunnel at once (scripts/verify-network.sh). */
         private const val EXTRA_START = "start"

@@ -126,6 +126,80 @@
             android:theme="@style/Theme.Network" />
 
         <!--
+            Advanced's onboarding and its setup checklist (W9, part 2), in the network process: opened by the audit's
+            launcher at Advanced's first start and from its Settings by class name, and by the network screen and the
+            tiles. Not exported. Behind Advanced's lock once ADR 0047's question is answered (setup/SetupActivity.kt).
+        -->
+        <activity
+            android:name=".setup.SetupActivity"
+            android:exported="false"
+            android:process=":network"
+            android:theme="@style/Theme.Network" />
+
+        <!--
+            The two Quick Settings tiles (ADR 0046 (c); ADR 0053, decision 6 (c); ADR 0034's exported components; W9,
+            part 2): "Datapavan" turns the network part on and off, "Pause blocking" pauses tracker blocking for ten
+            minutes. Exported, as tiles are, and guarded by BIND_QUICK_SETTINGS_TILE, so that only SystemUI binds them;
+            they accept nothing from any intent. Active tiles, so that SystemUI asks them to draw only when the network
+            part asks it to (at the tunnel's start and stop, at screen-off and screen-on) and while the panel is open;
+            toggleable, so that a screen reader says them as switches. app/build.gradle.kts lists them among Advanced's
+            exported components.
+        -->
+        <service
+            android:name=".tiles.NetworkTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_datapavan"
+            android:label="@string/tile_network_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:process=":network">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name=".tiles.PauseTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_pause"
+            android:label="@string/tile_pause_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:process=":network">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="true" />
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
+        <!--
+            A long press on either tile (ADR 0046 (d); W9, part 2): SystemUI starts this app's activity for
+            QS_TILE_PREFERENCES, so it is exported for that action. It has no screen and accepts nothing from its intent:
+            it opens "Now", after the phone's unlock where it is locked, behind Advanced's own lock. In the build's list of
+            Advanced's exported components.
+        -->
+        <activity
+            android:name=".tiles.TilePreferencesActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:process=":network"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
+        </activity>
+
+        <!--
             The network part's side of ADR 0047's switch, its wipes and the lock: only this app's own explicit intents
             reach it, which start the network process where it does not run (NetworkProcess.kt).
         -->
