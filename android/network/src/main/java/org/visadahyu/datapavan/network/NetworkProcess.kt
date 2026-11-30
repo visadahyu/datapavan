@@ -102,8 +102,9 @@ object NetworkProcess {
     /**
      * Brings the network part's stores into line with the switch (decision 3), at the process's start and at each
      * change, after any wipe whose marker is there: with the profile on, the log keeps nothing and what it held goes,
-     * the tool, its host and port leave the disk, the choice of apps' proxies goes to memory and the configurations to
-     * key B; with it off, nothing is restored and nothing written back. Each store writes only where it changes.
+     * the tool, its host and port leave the disk for memory, the choice of apps' proxies goes to memory and the
+     * configurations to key B; with it off, nothing is restored and nothing written back. Each store writes only where
+     * it changes.
      */
     fun apply(context: Context) {
         wipeIfPending(context)
@@ -111,10 +112,11 @@ object NetworkProcess {
         val log = ConnectionLog.of(context)
         if (on) {
             if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
+            // The tool moves into memory (Frozen.tool) before it leaves the disk.
             ChainSettings.of(context).forgetTool()
-        } else {
-            Frozen.tool = null
         }
+        // Turned off, the tool found in this process stays in memory until it is found again and written: nothing is
+        // written back, and the chosen apps are not held meanwhile (review N4).
         LoggedApps.of(context).setProfile(on)
         try {
             TunnelStore.of(context).setProfile(on)

@@ -263,6 +263,8 @@ class NetworkVpnService : VpnService() {
                 exchanger.warm()
                 // The search domains of the network before go with it, before this one's arrive (review S-C1).
                 tellDnsNetwork(null, "")
+                // A tool not found yet may answer on this network (review N4).
+                main.post { chainHeld() }
             }
             setUnderlyingNetworks(arrayOf(network))
         }
@@ -293,6 +295,7 @@ class NetworkVpnService : VpnService() {
             main.post { if (active) applyProxies() }
             recomputeResolverProxy()
             if (network == told && dns == toldDns) return
+            main.post { chainHeld() }
             Engine.nativeNetworkChanged(dns, network != told)
             told = network
             toldDns = dns
@@ -1326,19 +1329,57 @@ class NetworkVpnService : VpnService() {
     private val unlocking = Any()
     private var unlocksSeen = 0
 
-    /** Looks for the tool again off the main thread, and applies the chain again where its proxy moved. */
+    /**
+     * Looks for the tool again off the main thread, and applies the chain again where its proxy moved. While the chosen
+     * apps are held for a tool not found (under the profile at a start, or a tool that starts after an always-on tunnel),
+     * it looks again after [CHAIN_RETRIES_MS] and at each change of the network beneath ([chainHeld]), so that the apps
+     * are not left with no connectivity until the network screen opens (W9, part 1, review N4).
+     */
     private fun refreshChain() {
         if (!org.visadahyu.datapavan.network.chain.ChainSettings.of(this).on) return
+        if (!chainSearching.compareAndSet(false, true)) return
         Thread {
-            val search = org.visadahyu.datapavan.network.chain.Tools.search(this, "service")
-            val found = (search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering)?.found ?: return@Thread
-            val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-            val before = settings.lastTool
-            settings.remember(found)
-            // On the main thread, behind any change the screen sent, the tunnels' routes first (M2).
-            if (settings.lastTool != before) main.post { if (active) applyRoutes() }
+            try {
+                val search = org.visadahyu.datapavan.network.chain.Tools.search(this, "service")
+                val found = (search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering)?.found
+                val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+                if (found != null) {
+                    val before = settings.lastTool
+                    settings.remember(found)
+                    // On the main thread, behind any change the screen sent, the tunnels' routes first (M2).
+                    if (settings.lastTool != before) main.post { if (active) applyRoutes() }
+                }
+                main.post { if (active) searchChainLater(held = settings.on && settings.lastTool == null) }
+            } finally {
+                chainSearching.set(false)
+            }
         }.apply { name = "network-chain" }.start()
     }
+
+    /** Main thread: the next search while the chosen apps are held, with back-off; none once the tool answers. */
+    private fun searchChainLater(held: Boolean) {
+        main.removeCallbacksAndMessages(chainSearch)
+        if (!held) {
+            chainTries = 0
+            return
+        }
+        val wait = CHAIN_RETRIES_MS.getOrElse(chainTries) { CHAIN_RETRIES_MS.last() }
+        chainTries++
+        main.postDelayed({ if (active) refreshChain() }, chainSearch, wait)
+    }
+
+    /** Main thread: the network beneath changed; while the chosen apps are held, the tool is looked for at once. */
+    private fun chainHeld() {
+        if (!active || chainTries == 0) return
+        chainTries = 0
+        main.removeCallbacksAndMessages(chainSearch)
+        refreshChain()
+    }
+
+    /** The token of the chain's searches while held, how many ran since the tool last answered, and whether one runs. */
+    private val chainSearch = Any()
+    private var chainTries = 0
+    private val chainSearching = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun start(intent: Intent?) {
         if (active) return
@@ -1641,6 +1682,8 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(reopen)
         reopenTries = 0
         main.removeCallbacksAndMessages(riseCheck)
+        main.removeCallbacksAndMessages(chainSearch)
+        chainTries = 0
         setup = null
         current = null
         told = null
@@ -3023,6 +3066,9 @@ class NetworkVpnService : VpnService() {
 
         /** When a configuration still closed after an unlock is tried again. */
         private val UNLOCK_RETRIES_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L)
+
+        /** When the tool is looked for again while the chosen apps are held for it: then every two minutes. */
+        private val CHAIN_RETRIES_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L, 60_000L, 120_000L)
 
         /** The tunnel no configuration has, that every app is held to while the store's state cannot be opened. */
         private const val HOLD_TUNNEL = Int.MAX_VALUE

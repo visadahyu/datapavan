@@ -97,4 +97,29 @@ class FrozenTest {
             Frozen.thaw()
         }
     }
+
+    /**
+     * The switch changed while the tunnel runs (W9, part 1, review N4): turned on, the tool leaves the disk for memory
+     * rather than for nowhere, and turned off again it stays there until it is found again, so the chosen apps are
+     * never held with no connectivity by the switch alone.
+     */
+    @Test
+    fun the_switch_moves_the_tool_to_memory_never_away() {
+        val disk = MemoryPreferences(mapOf("on" to true, "tool" to "org.example.tool", "host" to "127.0.0.1", "port" to 1080, "udp" to true))
+        val tool = ChainSettings.Remembered("org.example.tool", "127.0.0.1", 1080, true)
+        var profile = false
+        val settings = ChainSettings.over(disk) { profile }
+        try {
+            Frozen.tool = null
+            assertEquals(tool, settings.lastTool)
+            profile = true
+            settings.forgetTool()
+            assertFalse("the tool stays on the disk", disk.contains("tool") || disk.contains("host") || disk.contains("port"))
+            assertEquals("the tool is gone from memory too", tool, settings.lastTool)
+            profile = false
+            assertEquals("turned off, the apps are held", tool, settings.lastTool)
+        } finally {
+            Frozen.tool = null
+        }
+    }
 }

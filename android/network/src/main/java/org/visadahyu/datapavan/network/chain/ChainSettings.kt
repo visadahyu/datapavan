@@ -70,10 +70,17 @@ class ChainSettings private constructor(
         get() {
             if (frozen) return Frozen.frozenTool
             if (memoryOnly()) return Frozen.tool
-            val tool = prefs.getString(TOOL, null) ?: return null
-            val host = prefs.getString(HOST, null) ?: return null
-            return Remembered(tool, host, prefs.getInt(PORT, 0), prefs.getBoolean(UDP, true))
+            // With the switch turned off while the tunnel ran, the disk has no tool until it is found again: the one
+            // found in this process goes on carrying the chosen apps meanwhile (W9, part 1, review N4).
+            return onDisk() ?: Frozen.tool
         }
+
+    /** The tool as the disk holds it, or null. */
+    private fun onDisk(): Remembered? {
+        val tool = prefs.getString(TOOL, null) ?: return null
+        val host = prefs.getString(HOST, null) ?: return null
+        return Remembered(tool, host, prefs.getInt(PORT, 0), prefs.getBoolean(UDP, true))
+    }
 
     /** Where the tool's proxy is, from the tool that answered: in memory alone under the profile. */
     fun remember(found: FoundTool) {
@@ -115,6 +122,9 @@ class ChainSettings private constructor(
      * the password stay, since the chain cannot work without them. Writes only where something is there.
      */
     fun forgetTool() {
+        // Into memory first: the running tunnel goes on through the tool it found, rather than holding the chosen apps
+        // with no connectivity until the tool is found again (W9, part 1, review N4).
+        if (!frozen) onDisk()?.let { Frozen.tool = it }
         if (listOf(TOOL, HOST, PORT, UDP).any(prefs::contains)) {
             prefs.edit(commit = true) {
                 remove(TOOL)
