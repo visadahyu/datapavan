@@ -178,7 +178,8 @@ class SetupActivity : ComponentActivity() {
         setContent {
             NetworkTheme {
                 ProtectedContent {
-                    if (guarded) Guarded { Screen() } else Screen()
+                    // One place in the composition, guarded or not: the answer stored keeps its screen (review O4).
+                    Guarded(guarded) { Screen() }
                 }
             }
         }

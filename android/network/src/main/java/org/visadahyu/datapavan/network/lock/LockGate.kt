@@ -233,11 +233,15 @@ object LockGate {
         tops.any { top -> top != null && top.first == ownPackage && processOf(top.second).let { it != null && it != thisProcess } }
 }
 
-/** The screen's own content while the lock is open; the lock's screens in its place otherwise. */
+/**
+ * The screen's own content while the lock is open, or while the screen is not [guarded]; the lock's screens in its place
+ * otherwise. The content stays at one place of the composition whether or not it is guarded, so that a screen that
+ * becomes guarded while the lock is open (onboarding, as its question's answer is stored) keeps its state.
+ */
 @Composable
-fun Guarded(content: @Composable () -> Unit) {
+fun Guarded(guarded: Boolean = true, content: @Composable () -> Unit) {
     val gate by AppLock.gate.collectAsState()
-    if (gate == AppLock.Gate.OPEN) content() else GateScreens(gate)
+    if (!guarded || gate == AppLock.Gate.OPEN) content() else GateScreens(gate)
 }
 
 @Composable
