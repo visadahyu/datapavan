@@ -63,11 +63,11 @@ import org.visadahyu.datapavan.setup.SummaryChoice
  * again from Settings ("Set up again", [Setup.EXTRA_AGAIN]), and as the checklist alone from Settings and the network
  * screen ([Setup.EXTRA_CHECKLIST]). A step left unfinished resumes where it was ([Steps.next]). Not exported.
  *
- * While ADR 0047's switch is still unasked it is not behind Advanced's own lock: nothing is kept then (unasked reads as
- * the profile in Advanced), and the question must come before any code. Once the question is answered it is guarded as
- * every other screen of the network part is: the gate composed in place of its content, and its time on screen counted
- * for the lock's timeout ([counting]). "Yes" and "I'm not sure" ask for the code first, where none is set, before the
- * switch turns on (ADR 0047, decision 6).
+ * While ADR 0047's switch is still unasked, onboarding's first two steps are not behind Advanced's own lock: nothing is
+ * kept then (unasked reads as the profile in Advanced), and the question must come before any code. Once the question is
+ * answered, and as the checklist always ([Steps.guarded]), it is guarded as every other screen of the network part is:
+ * the gate composed in place of its content, and its time on screen counted for the lock's timeout ([counting]). "Yes"
+ * and "I'm not sure" ask for the code first, where none is set, before the switch turns on (ADR 0047, decision 6).
  */
 class SetupActivity : ComponentActivity() {
     private var progress by mutableStateOf(SetupProgress.NEW)
@@ -78,6 +78,9 @@ class SetupActivity : ComponentActivity() {
 
     /** Whether the question was answered when the screen last looked: the lock guards the screen from then on. */
     private var asked by mutableStateOf(false)
+
+    /** Whether the lock guards the screen now: from the question's answer on, and the checklist always (review K1). */
+    private val guarded: Boolean get() = Steps.guarded(asked, checklist)
 
     private var retentionAsked by mutableStateOf(false)
     private var retentionDays by mutableIntStateOf(0)
@@ -142,15 +145,15 @@ class SetupActivity : ComponentActivity() {
         setContent {
             NetworkTheme {
                 ProtectedContent {
-                    if (asked) Guarded { Screen() } else Screen()
+                    if (guarded) Guarded { Screen() } else Screen()
                 }
             }
         }
     }
 
-    /** The lock counts this screen from the question's answer on, as it counts every guarded screen. */
+    /** The lock counts this screen once it is guarded, as it counts every guarded screen. */
     private fun startCounting() {
-        if (counting || !asked) return
+        if (counting || !guarded) return
         counting = true
         AppLock.of(this).started(atOnce = Profile.on(this))
         AppLock.refresh(this)
@@ -192,7 +195,7 @@ class SetupActivity : ComponentActivity() {
         retentionAsked = log.retentionAsked
         retentionDays = log.retentionDays
         asked = Profile.value(this) != ProfileValue.UNASKED
-        if (asked) startCounting()
+        if (guarded) startCounting()
         showing = Steps.next(progress, Profile.value(this), retentionAsked)
         if (showing == SetupStep.TOOL || showing == SetupStep.START) {
             if (search == null) searchTool()

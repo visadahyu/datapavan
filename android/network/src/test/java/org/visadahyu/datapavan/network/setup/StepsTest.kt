@@ -93,4 +93,30 @@ class StepsTest {
         assertTrue(Steps.answered(ProfileValue.ON))
         assertTrue(Steps.answered(ProfileValue.OFF))
     }
+
+    /**
+     * W9 part 1's review K1 with onboarding: while the switch is unasked every network screen asks for a code first, and
+     * onboarding stays outside the lock only for its first two steps, the only ones it can show then, whatever its file
+     * holds; the checklist asks for the code first as the network screen does, and once the question is answered
+     * everything is guarded.
+     */
+    @Test
+    fun only_the_question_is_outside_the_lock_while_unasked() {
+        val unasked = ProfileValue.UNASKED
+        assertEquals(
+            org.visadahyu.datapavan.network.lock.AppLock.Gate.SET_CODE,
+            org.visadahyu.datapavan.network.lock.AppLock.gateFor(unasked, hasCode = false, keyLost = false, open = false),
+        )
+        val subsets = (0 until (1 shl SetupStep.entries.size)).map { bits -> SetupStep.entries.filterIndexed { i, _ -> bits and (1 shl i) != 0 }.toSet() }
+        for (seen in subsets) for (summary in SummaryChoice.entries) for (retention in listOf(false, true)) {
+            val step = Steps.next(SetupProgress(seen, summary), unasked, retention)
+            assertTrue("unasked, $seen and $summary show $step", step == SetupStep.WHAT || step == SetupStep.PROFILE)
+        }
+        assertFalse(Steps.guarded(answered = Steps.answered(unasked), checklist = false))
+        assertTrue(Steps.guarded(answered = Steps.answered(unasked), checklist = true))
+        for (value in listOf(ProfileValue.ON, ProfileValue.OFF)) {
+            assertTrue(Steps.guarded(answered = Steps.answered(value), checklist = false))
+            assertTrue(Steps.guarded(answered = Steps.answered(value), checklist = true))
+        }
+    }
 }

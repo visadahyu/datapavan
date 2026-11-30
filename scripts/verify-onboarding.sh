@@ -4,6 +4,7 @@
 # the network shard. Nothing names a real app or server: the other VPN is the lab's own reference observer
 # (lab/gaps-observer), which forwards nothing.
 #   1. a first start opens onboarding's first step, a tile's tap before the question opens onboarding, nothing is posted;
+#      the checklist opened before the question asks for Advanced's code first (W9 part 1's review K1);
 #   2. "I'm not sure" asks for Advanced's own code first, shows what it costs, and skips the retention; the summary is off;
 #   3. "No": the retention is asked; Android's notifications are asked in the start's context (Android 13 and later), a
 #      refusal of the VPN consent is said and onboarding goes on to the checklist;
@@ -186,6 +187,15 @@ grep -q '^tile network click ONBOARDING' <<<"$(tile_log)" || fail "a tap before 
 within 15 has_id setup-what || fail "a tap of the tile before the question did not open onboarding"
 grep -qE '^tile network state .* subtitle (Off|On)$' <<<"$(last_tile network)" || fail "the tile drew more than its state before the question: $(last_tile network)"
 ok "onboarding at the first start and from the tile, nothing posted"
+# The checklist, which the audit's settings open too, is a network screen as the others are: before the question it asks
+# for Advanced's code first, as they do (W9 part 1's review K1); only onboarding's first two steps are outside the lock.
+adb shell am force-stop "$PKG" </dev/null
+adb shell am start -n "$PKG/$SETUP" --ez checklist true >/dev/null </dev/null
+within 15 has_id lock-set-code || fail "the checklist before the question did not ask for Advanced's code first"
+has_id setup-checklist && fail "the checklist showed before the question, around the lock"
+first_start
+within 30 has_id setup-what || fail "onboarding's first step did not show again after the checklist's check"
+ok "the checklist before the question asks for Advanced's code first"
 
 echo "== 2. \"I'm not sure\": the code first, its costs, no retention, the summary off"
 tap_id setup-next || fail "no Next on the first step"

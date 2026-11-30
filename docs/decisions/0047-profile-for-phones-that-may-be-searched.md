@@ -510,9 +510,13 @@ which Advanced's onboarding composes at its second step and Basic's first run wi
 "Yes" or "I'm not sure" on a phone whose switch is off now first confirming what turning it on deletes (decision 4), and
 part 1's screen after "I'm not sure". In Advanced, "Yes" and "I'm not sure" ask for Advanced's own code first where none
 is set (decision 6), and ADR 0046's summary is asked below the question on the same screen, off with the profile. While
-the switch is unasked, onboarding's screens are not behind Advanced's lock: nothing is kept then, and the question
-comes before any code. With the profile on, the retention's step is not shown; turned off later, the retention is asked
-again (on the profile's screen and the setup checklist) and the summary stays off until its switch is turned on.
+the switch is unasked, onboarding's first two steps, the only ones it shows then, are not behind Advanced's lock: nothing
+is kept then, and the question comes before any code. Its setup checklist is, as every other network screen is, so that
+before the answer it asks for the code first (part 1's review K1). Onboarding's file, `noBackupFilesDir/setup`, is kept
+by the profile and deleted by the full wipe, which decision 7 lets keep no more than the switch, the appearance, the
+language, the data packs, the code and the pin: after a wipe onboarding runs again, behind the code the wipe keeps. With
+the profile on, the retention's step is not shown; turned off later, the retention is asked again (on the profile's
+screen and the setup checklist) and the summary stays off until its switch is turned on.
 
 ## Settled by the maintainer on 2026-11-14
 

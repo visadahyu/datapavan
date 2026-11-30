@@ -58,4 +58,13 @@ object Steps {
      * onboarding (the audit's major 7; ADR 0047 decision 1, the safer error).
      */
     fun answered(profile: ProfileValue): Boolean = profile != ProfileValue.UNASKED
+
+    /**
+     * Whether Advanced's own lock guards onboarding's screen: from the question's answer on, and the setup checklist
+     * always. While the switch is unasked, Advanced reads it as on and every other network screen asks for a code first
+     * (W9 part 1's review K1, `AppLock.gateFor`); onboarding then shows only its first two steps ([next] gives no other),
+     * outside the lock, since the question comes before any code. The checklist, which the audit's settings open too, is
+     * a network screen as the others are, and asks for the code first while the switch is unasked.
+     */
+    fun guarded(answered: Boolean, checklist: Boolean): Boolean = answered || checklist
 }

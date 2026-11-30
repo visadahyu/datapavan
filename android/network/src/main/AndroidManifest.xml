@@ -128,7 +128,8 @@
         <!--
             Advanced's onboarding and its setup checklist (W9, part 2), in the network process: opened by the audit's
             launcher at Advanced's first start and from its Settings by class name, and by the network screen and the
-            tiles. Not exported. Behind Advanced's lock once ADR 0047's question is answered (setup/SetupActivity.kt).
+            tiles. Not exported. Behind Advanced's lock once ADR 0047's question is answered, and the checklist always
+            (setup/SetupActivity.kt).
         -->
         <activity
             android:name=".setup.SetupActivity"
