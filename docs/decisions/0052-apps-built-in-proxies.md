@@ -314,7 +314,8 @@ chaining is, and must follow the same switch.
      - *R8 for the choice.* It is written only by the network part's screens, which are not exported, and by the
        debug builds' dump command `proxy-log`, which takes only this project's own packages. Every fact that excludes
        a flow comes from Android or from the network part's own reading, never from an app's bytes.
-     - *The store* (`proxy/LoggedApps.kt`, the preferences `logged_proxies` of the network process): one line per
+     - *The store* (`proxy/LoggedApps.kt`, the section `logged_proxies` of the network process's settings sealed under
+       key A, W9's part 3b): one line per
        package, with its kind (unit D's tools a kind of their own) and its first install time, never a UID, and
        nothing of any flow. Android gives a removed app's UID to another after a reboot, and a package name can be
        installed again by anyone: an entry whose package is gone, or whose first install time changed, is dropped at
@@ -330,13 +331,15 @@ chaining is, and must follow the same switch.
        note gives how many apps are chosen (the maintainer, 2026-11-25), and links "See them" to their list, built in
        W9's part 3 (`ChosenActivity`, in the network process, behind Advanced's own lock, not exported): the apps, then
        unit D's tools, each with its label and a "Stop" that ends the choice at once (R6). The screens that show or
-       change the choice, the list among them, are behind that lock since W9's part 1; the file itself is not sealed
-       yet. **Decided, and coming** (the coordinator, 2026-11-30, on W9 part 3's audit, major 9): `logged_proxies` goes
-       into one sealed store under key A with the network part's other small settings (`chain`, `left_out`,
-       `blocking`, `network_proxy`, `network-dns`), with `TunnelStore`'s path for a lost key and a migration from the
-       plain files, against ADR 0047's third kind of search, a file-system extraction after the phone's first unlock,
-       which Android's file-based encryption does not stop and the wrap does unless the extractor runs code as
-       Datapavan with access to its Keystore (ADR 0047, "How it is built (W9, part 3)").
+       change the choice, the list among them, are behind that lock since W9's part 1, and the file is sealed since
+       its part 3b (the coordinator's decision of 2026-11-30, on W9 part 3's audit, major 9): `logged_proxies` is a
+       section of one file sealed under key A with the network part's other small settings (`chain`, `left_out`,
+       `blocking`, `network_proxy`, `network-dns`; `network.SealedSettings`, `noBackupFilesDir/network-settings`),
+       with `TunnelStore`'s path for a lost key (the settings go, the process lives, the user is told, and every app
+       is held until the user has read so) and a migration from the plain file, against ADR 0047's third kind of
+       search, a file-system extraction after the phone's first unlock, which Android's file-based encryption does
+       not stop and the wrap does unless the extractor runs code as Datapavan with access to its Keystore (ADR 0047,
+       "How it is built (W9, part 3)").
      - *The profile (R9).* Nothing is recorded under ADR 0047's profile, so there the choice changes only what "Now"
        shows. The store then keeps it in memory only; the screen-off and a wipe clear it, and turning the profile off
        restores nothing and writes nothing (ADR 0047, decisions 3, 4 and 7). Each of these has the running network
@@ -795,10 +798,11 @@ chaining is, and must follow the same switch.
       the user picks it, until it becomes the chain's tool, which ends the choice at the next hand-over.
     - *Another user's copy of an app* (a vendor's dual app, Android's clone profile) is not offered the choice in this
       user, whose package it would name.
-    - *The store at rest* is plain preferences of the network process, as the chain's list of apps is, with each chosen
-      app's first install time: an app removed while the tunnel was off stays in it until the network part runs again.
-      Under ADR 0047's profile nothing of it is on disk. Without the profile it is sealed with the other small settings
-      once W9's wrap is built (R3's store, decided on 2026-11-30 and not built yet).
+    - *The store at rest* is a section of the network process's settings sealed under key A, as the chain's list of
+      apps is, with each chosen app's first install time: an app removed while the tunnel was off stays in it until
+      the network part runs again. Under ADR 0047's profile nothing of it is on disk. Without the profile an
+      extraction of the phone's files reads nothing of it unless the extractor runs code as Datapavan with access to
+      its Keystore (W9, part 3b).
   - **The tool's own row** (decision 8, R10, unit D):
     - *What the tie misses.* The tool's direct connection for a chained app is tied only when it opens within ten
       seconds of the request: to the address asked, to a name the engine gave its address, or with a TLS or QUIC hello

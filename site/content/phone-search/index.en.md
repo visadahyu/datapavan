@@ -60,7 +60,9 @@ from the phone at any time, so with this on it keeps no history of what you did 
 - in Datapavan Advanced: the apps you send through your circumvention tool and the password Datapavan made for it,
   the apps you leave out of Datapavan's VPN, tracker blocking's settings and the trackers you allowed, your DNS
   settings, and the choice to send apps through a network's own proxy. You see them only after entering Datapavan
-  Advanced's code, and "Delete everything now" deletes them;
+  Advanced's code, and "Delete everything now" deletes them. They are kept in one file, encrypted under a key that
+  Android's keystore keeps, so a copy of the phone's files shows nothing of them unless whoever made it can run code
+  as Datapavan Advanced on that phone;
 - in Datapavan Advanced, your WireGuard configurations, encrypted under a key in the phone's secure hardware that
   opens only while the phone is unlocked. If Datapavan starts again while the phone is locked, the apps that go
   through them wait until you unlock it.

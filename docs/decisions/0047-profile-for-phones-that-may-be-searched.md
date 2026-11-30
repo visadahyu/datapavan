@@ -37,9 +37,9 @@ Basic's items; it does not list Advanced's yet, since Advanced is not released.
 | Basic | Data packs the user imported | `datapack/` | That a newer list was imported. The lists are public and signed |
 | Basic | The appearance, and before Android 13 the language | `settings` preferences | Nothing of use |
 | Advanced | All of Basic's, plus the connection log ([ADR 0037](0037-connection-log-storage.md)): the database, each day's wrapped keys and the Keystore key pair | App-private database and preferences | Which app spoke to whom, for as long as the retention keeps it |
-| Advanced | The chain's settings: on or off, all apps or a list of apps, whether chained destinations are logged, the tool, its host and port, UDP, and the generated proxy password under a Keystore key | `chain` preferences | The user's circumvention tool, even after it was uninstalled before the search, and which apps the user sends through it |
-| Advanced | The apps whose own proxies the user chose to log ([ADR 0052](0052-apps-built-in-proxies.md), decision 8, R3): each app's packages, each with its first install time, never a UID | `logged_proxies` preferences | That the user wanted to see where those apps connect through a proxy, and when each was installed; an app removed while the tunnel was off, until the network part runs again. The preferences are written through a backup file and a rename, and flash keeps old blocks until they are reused, as for every store here |
-| Advanced | The apps left out of the tunnel ([ADR 0041](0041-visibility-and-coexistence.md)) | `left_out` preferences | Little: apps that do not work with a VPN |
+| Advanced | The chain's settings: on or off, all apps or a list of apps, whether chained destinations are logged, the tool, its host and port, UDP, and the generated proxy password under a Keystore key | `chain`, a section of `noBackupFilesDir/network-settings`, sealed under key A (W9, part 3b) | Nothing readable without the phone's Keystore. With it, by code run as Datapavan: the user's circumvention tool, even after it was uninstalled before the search, and which apps the user sends through it |
+| Advanced | The apps whose own proxies the user chose to log ([ADR 0052](0052-apps-built-in-proxies.md), decision 8, R3): each app's packages, each with its first install time, never a UID | `logged_proxies`, a section of the same sealed file | Nothing readable without the phone's Keystore. With it, by code run as Datapavan: that the user wanted to see where those apps connect through a proxy, and when each was installed; an app removed while the tunnel was off, until the network part runs again. The file is written beside the old one and renamed into place, and flash keeps old blocks until they are reused, as for every store here |
+| Advanced | The apps left out of the tunnel ([ADR 0041](0041-visibility-and-coexistence.md)) | `left_out`, a section of the same sealed file | Little, and nothing readable without the phone's Keystore: apps that do not work with a VPN |
 | Advanced | The WireGuard configurations ([ADR 0035](0035-wireguard-upstream.md), W7): each one's text, with its private key and its server, and its name, wrapped with AES-256-GCM under key B (`network-tunnels-unlocked`, which needs an unlocked phone) while the profile is on, under key A (`network-tunnels`, which opens at any time) otherwise; and what decides the routes, under key A always: which apps go through each, how many there are, the order and the default, "Local network directly", and whether the profile is on | `noBackupFilesDir/tunnels` (no backup, no device transfer), and the two non-exportable Keystore keys | Nothing without the phone's Keystore. With it, by code run as Datapavan or above: under key A, which apps the user sends through a VPN provider's configuration, at any time after the first unlock; the provider, its server and the account's key under key A without the profile, and under key B with it only while the phone is unlocked (from Android 12), not from a locked phone after its first unlock; and from a dump of the running `:network` process's memory, the configurations the engine set, which no app can prevent |
 | Advanced | The flows of this run, in memory, for the network screen | Memory | What apps did since the network part started, to anyone who opens the network screen |
 
@@ -117,8 +117,8 @@ asks the question and keeps its own switch; each says that the other edition has
 | The chosen apps, the UDP choice and the proxy password (Advanced) | Kept | Kept, since the chain cannot work without them. Behind Advanced's lock, and wiped by a wipe. "All apps through the tool" keeps no list |
 | The apps left out of the tunnel (Advanced) | Kept | Kept, and wiped by a wipe |
 | Tracker blocking's settings and allowances (Advanced, ADR 0053) | Kept | Kept, behind Advanced's lock, and wiped by a wipe (`BlockingSettings.wipe`); nothing of blocking is recorded: its counts are in memory, cleared with the live view's, its four counters with them (W9, part 3). The grades that depend on an app's code read a copy of the audit's scan that the network part keeps in its own memory (the row on the scan's results); while it holds none, blocking's section and an app's blocking lines say that those trackers wait for the next check of the apps (`blocking_grades_wait`) |
-| The choice "Send apps through this proxy" for a network's own proxy (Advanced, ADR 0052, decision 11; `network_proxy` preferences): the proxy's host and port, and the day each was last seen | Kept | Kept, behind Advanced's lock, and wiped by a wipe |
-| The names' settings (Advanced, ADR 0042; `network-dns` preferences): the way chosen, a resolver of the user's own included, strict, "only this resolver", the notice | Kept | Kept, behind Advanced's lock, and wiped by a wipe: a resolver of the user's own names a server they chose |
+| The choice "Send apps through this proxy" for a network's own proxy (Advanced, ADR 0052, decision 11; the `network_proxy` section of the settings sealed under key A, W9, part 3b): the proxy's host and port, and the day each was last seen | Kept | Kept, behind Advanced's lock, and wiped by a wipe |
+| The names' settings (Advanced, ADR 0042; the `network-dns` section of the sealed settings): the way chosen, a resolver of the user's own included, strict, "only this resolver", the notice | Kept | Kept, behind Advanced's lock, and wiped by a wipe: a resolver of the user's own names a server they chose |
 | "Now"'s own preferences (Advanced, ADR 0046; `now_screen`): whether Android was asked once for the local-network grant | Kept | Kept, and wiped by a wipe |
 | The WireGuard configurations (Advanced) | Kept, wrapped under key A, which opens at any time | Kept, since the apps sent through them cannot work without them, and wrapped again under key B, which needs an unlocked phone (the maintainer, 2026-11-20; ADR 0035): the network part started again while the phone is locked holds their apps until the unlock and says so in one notification that names no provider or configuration. What decides the routes stays under key A, so the apps are held, never sent directly. A wipe deletes all of `noBackupFilesDir/tunnels` and both Keystore keys, which leaves any copy of the wraps unreadable; the user adds the configurations again afterwards. W9 wires the switch to the store's call (`TunnelStore.setProfile`) |
 | ADR 0046's widget | Offered | Its provider is disabled, so it cannot be added. One already placed shows only the app's mark, and the switch's screen asks the user to remove it, since no app can remove a widget from a launcher |
@@ -635,21 +635,51 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
   screen: connecting gives another app the power to delete (part 1's loose end 4 (b)).
 - **ADR 0037's model-based test** runs the network process's own sequences on its log (`NetworkProcess.logFollows`,
   `NetworkProcess.wipeLog`) and checks the stored retention against its own after each step (review K10 of part 1).
-- **The network part's small settings, sealed: decided, and coming** (the coordinator, 2026-11-30, on the audit's
-  major 9; not built yet). What Advanced keeps on disk under the profile beside the configurations is plain
-  preferences of the network process: the chain's settings (`chain`), the apps left out (`left_out`), blocking's
-  settings and allowances (`blocking`), the choices for a network's own proxy (`network_proxy`) and the names'
-  settings (`network-dns`), and, without the profile, the apps and tools chosen one by one (`logged_proxies`). The
-  lock keeps a person from reading them on screen; it does nothing against this ADR's third kind of search, a
-  file-system extraction of a phone after its first unlock, which Android's file-based encryption does not stop,
-  since its keys stay open from then on. One sealed store under key A for all six meets it, as `TunnelStore`'s wrap
-  does for the configurations' routes: an extraction of the files then yields nothing readable unless the extractor
-  runs code as Datapavan with access to its Keystore. It comes with `TunnelStore`'s path for a lost key (the settings
-  go, the process lives, the user is told), a migration from the plain files (each read once, written sealed, the
-  plain file deleted), its entry in `Stores.kt` and the wipe's sweep, and tests of sealing, opening, a lost key and the
-  migration, and on the emulator files that cannot be read without the key. It is built as part 3's last step, or as
-  a part 3b of its own if it runs long. Until then the six files are at par with the field's VPN apps (Mullvad's and
-  Proton's split-tunnel lists are plain files, part 3's audit) and below `TunnelStore`.
+- **The network part's small settings, sealed: built** (W9, part 3b; the coordinator's decision of 2026-11-30 on the
+  audit's major 9, confirmed by the maintainer that day). What Advanced keeps on disk under the profile beside the
+  configurations was plain preferences of the network process: the chain's settings (`chain`), the apps left out
+  (`left_out`), blocking's settings and allowances (`blocking`), the choices for a network's own proxy
+  (`network_proxy`) and the names' settings (`network-dns`), and, without the profile, the apps and tools chosen one
+  by one (`logged_proxies`). The lock keeps a person from reading them on screen; it does nothing against this ADR's
+  third kind of search, a file-system extraction of a phone after its first unlock, which Android's file-based
+  encryption does not stop, since its keys stay open from then on. All six are now sections of one file,
+  `noBackupFilesDir/network-settings` (`network.SealedSettings`; `Stores.SEALED_SETTINGS`, whose fate is the sections'
+  own), one AES-256-GCM wrap under key A (`network-tunnels`, which opens at any time, as `TunnelStore`'s routes are),
+  with a label of its own in the associated data, so that neither store's file opens as the other's. An extraction of
+  the files then yields nothing readable unless the extractor runs code as Datapavan with access to its Keystore; the
+  file's presence and length still say that some setting is kept, never which. Each section is a `SharedPreferences`,
+  so the stores and `Frozen`'s copies read it as they read their preferences; the file is opened once per process, at
+  `NetworkProcess.apply` on the worker, and read from memory after, so that the engine's hand-overs never wait for the
+  Keystore; `apply` seals the whole file again on a thread of its own, `commit` before it returns, each beside the old
+  file and renamed into place; a store with every section empty keeps no file. What the profile keeps in memory alone
+  (the chain's tool, the apps and tools chosen one by one) never reaches a section.
+  - **Migration.** A plain preference file of a section that an earlier build wrote is read into its section at the
+    open, the file is sealed, and only then is the plain file deleted; a seal that fails keeps it for the next write.
+    A plain file found beside a sealed one (a crash between the two, or an emulator check's file) replaces its section.
+    Flash may keep the old plain file's blocks until they are reused, as for every store here.
+  - **Cannot be opened now** (the Keystore busy or restarting): the store reads as empty, keeps a change made meanwhile
+    to lay over the file's values once it opens, and never writes over the file. The service holds every app as N5's
+    hold does (the held chain over every app but Advanced's own, no route, no app left out), so that no chained app is
+    read as unchained, and asks the store to open again after 2, 5, 15, 30 and 60 seconds, then each minute; the
+    network screen says so (`settings_closed`). It ends when the store opens.
+  - **Lost for good** (key A gone, as after a reset of the phone's Keystore, or the file damaged): `TunnelStore`'s
+    path. The settings go (the file is deleted, every section starts empty), the process lives, and the user is told:
+    a marker (`network-settings.lost`, its presence alone) stays until the user has read so, one notification
+    meanwhile (`lost_title`, which names nothing, with `settings_lost_notice`), and the network screen's first card
+    (`settings_lost_*`). Since nothing tells which apps went through the tool or the network's proxy, every app is held
+    as above until the card's "Let the apps go their way"; each app then goes directly until the user sets the chain
+    and the rest again.
+  - **Wipes.** A wipe deletes the file first, with its sections, any plain file left and the marker, before key A goes
+    with the configurations, and the sweep deletes whatever is left; a wipe's frozen copy keeps the running tunnel's.
+  - **Checked** by JVM tests (`SealedSettingsTest`: sealing and opening, reads from memory, the migration and a seal
+    that fails during it, a key lost or a file damaged, a store that cannot be opened now, the wipe and `Frozen`'s
+    copy, the label) and on the emulator (`scripts/verify-sealed-settings.sh`, in the profile shard: the six plain
+    files migrated and deleted, no file of the app's showing a value planted in them, the settings kept across the
+    network process's end, and with key A deleted the settings gone, one notification naming nothing, adb's shell held
+    with no flow direct, and the card's button letting it reach the server again).
+
+  The six are now at par with `TunnelStore`'s routes, above the field's VPN apps (Mullvad's and Proton's split-tunnel
+  lists are plain files, part 3's audit).
 - **N5, the start without the user after a wipe** (the maintainer's decision of 2026-11-30, decision 7). The rule is
   `HeldStart` (network process), pure functions: a start is the user's only by `NetworkVpnService.ACTION_START`
   (onboarding's start step, the network screen's switch, the tile after the unlock); Android's always-on start comes

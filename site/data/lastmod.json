@@ -341,11 +341,11 @@
  },
  "/phone-search/": {
   "date": "2026-11-30",
-  "sha256": "d82a38f4c2371341a7b719f80deda38d31533c53c180bc4ec3784bf3dba53a9e"
+  "sha256": "d4837ee2512f261e3a20a719f3730bf461574693b1a72465cd48a0589ed32a9d"
  },
  "/privacy/": {
   "date": "2026-11-30",
-  "sha256": "62af6b11a723c448820a6b7c4629f96339b744903b30ed573319bf8397f11027"
+  "sha256": "9d3334f4437fc3cb6a8e3714cbc0a43d65faff7650cda2c3e93047d324a075b7"
  },
  "/ru/": {
   "date": "2026-11-26",

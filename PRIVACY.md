@@ -154,6 +154,14 @@ is kept or sent: each audit reads it again.
   summary notification, if you chose it, is worked out on the phone from what "Now" holds in memory, says only how many
   apps sent how much, and Datapavan keeps it nowhere; where Android's notification history is on, Android keeps it
   there for 24 hours, as it keeps every notification.
+- **How those settings are kept:** your circumvention tool's settings, "Send apps through this proxy", the apps you
+  leave out, tracker blocking's settings, the apps and tools you chose to log, and how apps that go directly look up
+  names are kept together in one file, encrypted under the key that also keeps which apps go through each WireGuard
+  configuration: Android's keystore keeps it, it opens even while the phone is locked, and the file is never backed
+  up or moved to another phone. A copy of the phone's files shows nothing of them unless whoever made it can run code
+  as Datapavan Advanced on that phone. If that key is ever lost, as after the phone's key store is reset, these
+  settings go: Datapavan holds every app, and says so in one notification that names nothing, until you choose on
+  its screen.
 - **The WireGuard configurations you add,** at most eight: each one's text, which holds its private key and its
   server, and the name you gave it, encrypted under a key that Android's keystore keeps (in the phone's separate
   security chip where it has one), in storage that is never backed up or moved to another phone. Beside them, also
