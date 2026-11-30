@@ -1,0 +1,37 @@
+# shellcheck shell=bash
+# The release notes' text (ADR 0049, decision 6), sourced by scripts/prepare-signing.sh, which writes them with
+# placeholders for the offline boots to fill in, and by scripts/rotation-rehearsal.sh, which fills them as the boots
+# would, so that the rehearsal checks the very format a release uses. scripts/verify-signed.py reads it.
+#
+#   release_notes TITLE COMMIT SEQUENCE FINGERPRINT VERSION EDITIONS BASIC_CHANGES ADVANCED_CHANGES
+#
+# TITLE is "Datapavan Basic and Datapavan Advanced <version>", or one edition's name and version for a rehearsal of
+# one edition. EDITIONS is "basic advanced", "basic" or "advanced"; the CHANGES are the files of each edition's
+# changelog. Each edition's block holds @@<EDITION>_APK_SHA256@@ and @@<EDITION>_FINGERPRINT@@ (EDITION in capitals).
+
+release_edition_name() {
+    case $1 in
+        basic) echo "Datapavan Basic" ;;
+        advanced) echo "Datapavan Advanced" ;;
+    esac
+}
+
+release_notes() {
+    local title=$1 commit=$2 sequence=$3 fingerprint=$4 version=$5 editions=$6 basic_changes=$7 advanced_changes=$8
+    local edition upper changes
+    printf '%s\n\nCommit: %s\nData pack: datapavan-data-%s.pack\nData pack fingerprint: %s\n' \
+        "$title" "$commit" "$sequence" "$fingerprint"
+    for edition in $editions; do
+        upper=$(tr 'a-z' 'A-Z' <<<"$edition")
+        printf '\n%s\nAPK: datapavan-%s-%s.apk\nAPK SHA-256: @@%s_APK_SHA256@@\nSigning certificate SHA-256: @@%s_FINGERPRINT@@\n' \
+            "$(release_edition_name "$edition")" "$edition" "$version" "$upper" "$upper"
+    done
+    for edition in $editions; do
+        changes=$basic_changes
+        [ "$edition" = basic ] || changes=$advanced_changes
+        printf '\nWhat changed in %s %s:\n%s\n' "$(release_edition_name "$edition")" "$version" "$(cat "$changes")"
+    done
+    printf '\n%s\n' "Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own
+apps' traffic and the servers you choose, and never asks for your camera, microphone, location, contacts,
+messages or call log. No Datapavan app ever asks you for money."
+}

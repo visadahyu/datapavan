@@ -12,8 +12,13 @@
 # edition twice.
 #
 #   scripts/reproducible.sh [commit, default HEAD] [file to keep Basic's APK in] [file to keep Advanced's APK in]
+#                           [file to keep the Play bundle in]
 #
-# The files are kept only if every pair of builds agrees.
+# With a fourth argument, each directory also builds Basic's Google Play bundle (-Pdatapavan.edition=play
+# :app:bundleRelease, ADR 0031), last in the first directory and first in the second, and the two bundles must be
+# identical too: the method of the closed test's bundle of 2026-11-29, which scripts/prepare-signing.sh uses for a
+# release (ADR 0049, decision 6). The Play edition shares Basic's build directory and task history, so each edition's
+# file is copied out as soon as its own Gradle run ends. The files are kept only if every pair of builds agrees.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,8 +26,8 @@ COMMIT="$(git -C "$ROOT" rev-parse "${1:-HEAD}")"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-# Builds the release APKs into $WORK/<name>-basic.apk and $WORK/<name>-advanced.apk, in the order given
-# after the name.
+# Builds the release APKs into $WORK/<name>-basic.apk and $WORK/<name>-advanced.apk, and the Play bundle into
+# $WORK/<name>-play.aab, in the order given after the name.
 build() {
     local name=$1
     shift
@@ -33,18 +38,26 @@ build() {
     [ ! -f "$ROOT/android/local.properties" ] || cp "$ROOT/android/local.properties" "$dir/android/"
     local gradle=(./gradlew -q --no-daemon --no-build-cache --no-configuration-cache)
     for edition in "$@"; do
-        local own=()
-        # Advanced keeps a task history of its own (android/app/build.gradle.kts).
-        [ "$edition" = basic ] || own=(--project-cache-dir .gradle-advanced)
-        (cd "$dir/android" && "${gradle[@]}" -Pdatapavan.edition="$edition" "${own[@]}" :app:assembleRelease)
+        case $edition in
+            basic)
+                (cd "$dir/android" && "${gradle[@]}" -Pdatapavan.edition=basic :app:assembleRelease)
+                cp "$dir/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$WORK/$name-basic.apk" ;;
+            advanced)
+                # Advanced keeps a task history of its own (android/app/build.gradle.kts).
+                (cd "$dir/android" && "${gradle[@]}" -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleRelease)
+                cp "$dir/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk" "$WORK/$name-advanced.apk" ;;
+            play)
+                (cd "$dir/android" && "${gradle[@]}" -Pdatapavan.edition=play :app:bundleRelease)
+                cp "$dir/android/app/build/outputs/bundle/release/app-release.aab" "$WORK/$name-play.aab" ;;
+        esac
     done
-    cp "$dir/android/app/build/outputs/apk/release/app-release-unsigned.apk" "$WORK/$name-basic.apk"
-    cp "$dir/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk" "$WORK/$name-advanced.apk"
 }
 
-# Compares the two builds of one edition ($1: basic or advanced); shows how they differ when they do.
+# Compares the two builds of one edition ($1: basic, advanced or play); shows how they differ when they do.
 compare() {
-    local first="$WORK/first-$1.apk" second="$WORK/second-with-a-longer-path-$1.apk"
+    local suffix=apk
+    [ "$1" != play ] || suffix=aab
+    local first="$WORK/first-$1.$suffix" second="$WORK/second-with-a-longer-path-$1.$suffix"
     local a b
     a=$(sha256sum "$first" | cut -d' ' -f1)
     b=$(sha256sum "$second" | cut -d' ' -f1)
@@ -65,12 +78,19 @@ compare() {
 }
 
 echo "== Building $COMMIT twice"
-build first basic advanced
-build second-with-a-longer-path advanced basic
+if [ -n "${4:-}" ]; then
+    build first basic advanced play
+    build second-with-a-longer-path play advanced basic
+else
+    build first basic advanced
+    build second-with-a-longer-path advanced basic
+fi
 
 ok=0
 compare basic || ok=1
 compare advanced || ok=1
+[ -z "${4:-}" ] || compare play || ok=1
 [ "$ok" = 0 ] || exit 1
 [ -z "${2:-}" ] || cp "$WORK/first-basic.apk" "$2"
 [ -z "${3:-}" ] || cp "$WORK/first-advanced.apk" "$3"
+[ -z "${4:-}" ] || cp "$WORK/first-play.aab" "$4"
