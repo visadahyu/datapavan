@@ -555,11 +555,14 @@ switch_is() { [ "$(switch_of "$1")" = "$2" ]; }
 open_basic() { adb shell am start -n "$BASIC/org.visadahyu.datapavan.MainActivity" "$@" >/dev/null; }
 # Whether Android holds a task of the package $1 at all, in Recents or not: its affinity is the package.
 task_of() { grep -qE "Recent #[0-9]+: Task\{.* A=[0-9]+:$1[ }]" <<<"$(adb shell dumpsys activity recents </dev/null | tr -d '\r')"; }
-# Chooses the answer $1 (yes, no, unsure) and goes on.
+# Chooses the answer $1 (yes, no, unsure) and goes on. Each row is found by its own tag: a text found by its start
+# ("Your answer") is also the start of the line above the costs, at the top of the screen, which left the rows below it
+# off the screen (the first Android 15 run of 2026-11-30).
 answer() {
-    within 30 scroll_to "Your answer" || fail "the question shows no answers"
+    within 30 has_id profile-question || fail "the question is not on the screen"
+    scroll_to_id "profile-answer-$1" || fail "the question shows no answer $1"
     tap_id "profile-answer-$1" || fail "no answer $1 on the screen"
-    scroll_to "You can change this at any time in Settings." || fail "the question shows no way on"
+    scroll_to_id profile-question-continue || fail "the question shows no way on"
     tap_id profile-question-continue || fail "the question has no Continue"
 }
 # A fresh Basic asks first, in place of everything, and starts no audit: no scan's file before the answer.
@@ -580,7 +583,7 @@ answer unsure
 within 10 switch_is "$BASIC" on || fail "I'm not sure did not store on: $(switch_of "$BASIC")"
 within 10 screen_has "When you are not sure, Datapavan keeps nothing, the safer choice. You can turn it off below." ||
     fail "after I'm not sure, Basic does not say what it costs"
-scroll_to "Continue" || fail "the screen after I'm not sure has no way on"
+scroll_to_id profile-unsure-continue || fail "the screen after I'm not sure has no way on"
 tap_id profile-unsure-continue || fail "the screen after I'm not sure has no Continue"
 within 60 has_id nav-summary || fail "after I'm not sure, Basic does not show its summary"
 ok "I'm not sure stores on, says what it costs, then shows the summary"
