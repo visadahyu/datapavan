@@ -1,0 +1,96 @@
+package org.visadahyu.datapavan.network.setup
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.ProfileAnswer
+import org.visadahyu.datapavan.safety.ProfileValue
+import org.visadahyu.datapavan.setup.SetupProgress
+import org.visadahyu.datapavan.setup.SetupStep
+import org.visadahyu.datapavan.setup.SummaryChoice
+
+/** Advanced's onboarding's rules (W9, part 2, as the brief's audit ordered them). */
+class StepsTest {
+    /** The questions and the start only, the tool found before the start, so that the slot is never taken unseen. */
+    @Test
+    fun the_steps_come_in_the_audited_order() {
+        assertEquals(
+            listOf(SetupStep.WHAT, SetupStep.PROFILE, SetupStep.RETENTION, SetupStep.TOOL, SetupStep.START),
+            Steps.order(profileOn = false),
+        )
+        assertTrue(Steps.order(false).indexOf(SetupStep.TOOL) < Steps.order(false).indexOf(SetupStep.START))
+        assertTrue(Steps.order(false).indexOf(SetupStep.PROFILE) < Steps.order(false).indexOf(SetupStep.RETENTION))
+    }
+
+    /** Under the profile the retention is not shown: the log keeps nothing (ADR 0047, decision 1). */
+    @Test
+    fun the_profile_hides_the_retention() {
+        assertEquals(listOf(SetupStep.WHAT, SetupStep.PROFILE, SetupStep.TOOL, SetupStep.START), Steps.order(profileOn = true))
+        val afterQuestion = SetupProgress(setOf(SetupStep.WHAT, SetupStep.PROFILE), SummaryChoice.OFF)
+        assertEquals(SetupStep.TOOL, Steps.next(afterQuestion, ProfileValue.ON, retentionAsked = false))
+        assertEquals(SetupStep.RETENTION, Steps.next(afterQuestion.copy(summary = SummaryChoice.ON), ProfileValue.OFF, retentionAsked = false))
+    }
+
+    /** A stop at each step resumes at that step; once every step is passed, the checklist shows (null). */
+    @Test
+    fun a_stop_at_each_step_resumes_there() {
+        val steps = Steps.order(profileOn = false)
+        var progress = SetupProgress.NEW
+        for (step in steps) {
+            val profile = if (SetupStep.PROFILE in progress.seen) ProfileValue.OFF else ProfileValue.UNASKED
+            val asked = SetupStep.RETENTION in progress.seen
+            assertEquals("after ${progress.seen}", step, Steps.next(progress, profile, asked))
+            // The same progress read again (the app stopped and came back) resumes at the same step.
+            val again = SetupProgress.decode(SetupProgress.encode(progress))
+            assertEquals(step, Steps.next(again, profile, asked))
+            progress = Steps.passed(progress, step)
+            if (step == SetupStep.PROFILE) progress = progress.copy(summary = Steps.summary(profileOn = false, wanted = true))
+        }
+        assertNull(Steps.next(progress, ProfileValue.OFF, retentionAsked = true))
+        assertTrue(progress.done)
+    }
+
+    /** A passed step whose answer went missing is asked again: the switch unasked, a retention never chosen. */
+    @Test
+    fun a_missing_answer_is_asked_again() {
+        val all = SetupProgress(SetupStep.entries.toSet(), SummaryChoice.ON)
+        assertEquals(SetupStep.PROFILE, Steps.next(all, ProfileValue.UNASKED, retentionAsked = true))
+        assertEquals(SetupStep.RETENTION, Steps.next(all, ProfileValue.OFF, retentionAsked = false))
+        assertEquals(SetupStep.PROFILE, Steps.next(all.copy(summary = SummaryChoice.UNASKED), ProfileValue.OFF, retentionAsked = true))
+        // "Set up again": every step from the first, the answers where they live.
+        assertEquals(SetupStep.WHAT, Steps.next(Steps.again(all), ProfileValue.OFF, retentionAsked = true))
+        assertEquals(SummaryChoice.ON, Steps.again(all).summary)
+    }
+
+    /** The summary: on unless turned off without the profile, off with it, whatever its switch showed. */
+    @Test
+    fun the_summary_follows_the_profile() {
+        assertEquals(SummaryChoice.ON, Steps.summary(profileOn = false, wanted = true))
+        assertEquals(SummaryChoice.OFF, Steps.summary(profileOn = false, wanted = false))
+        assertEquals(SummaryChoice.OFF, Steps.summary(profileOn = true, wanted = true))
+        for (answer in ProfileAnswer.entries) {
+            val on = Profile.effective(Profile.valueOf(answer), advanced = true)
+            assertEquals(answer != ProfileAnswer.NO, on)
+            assertEquals(if (on) SummaryChoice.OFF else SummaryChoice.ON, Steps.summary(on, wanted = true))
+        }
+    }
+
+    /** Nothing is posted before step 2, never under the profile, never without Android's leave. */
+    @Test
+    fun nothing_is_posted_before_the_question() {
+        assertFalse(Steps.summaryShown(SetupProgress.NEW, ProfileValue.UNASKED, notificationsAllowed = true))
+        // Even a summary stored "on" is not shown while the switch is unasked or on.
+        val on = SetupProgress(setOf(SetupStep.WHAT, SetupStep.PROFILE), SummaryChoice.ON)
+        assertFalse(Steps.summaryShown(on, ProfileValue.UNASKED, notificationsAllowed = true))
+        assertFalse(Steps.summaryShown(on, ProfileValue.ON, notificationsAllowed = true))
+        assertFalse(Steps.summaryShown(on, ProfileValue.OFF, notificationsAllowed = false))
+        assertFalse(Steps.summaryShown(on.copy(summary = SummaryChoice.OFF), ProfileValue.OFF, notificationsAllowed = true))
+        assertTrue(Steps.summaryShown(on, ProfileValue.OFF, notificationsAllowed = true))
+        assertFalse(Steps.answered(ProfileValue.UNASKED))
+        assertTrue(Steps.answered(ProfileValue.ON))
+        assertTrue(Steps.answered(ProfileValue.OFF))
+    }
+}

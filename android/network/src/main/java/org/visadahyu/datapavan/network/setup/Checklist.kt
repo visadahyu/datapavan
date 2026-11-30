@@ -1,0 +1,174 @@
+package org.visadahyu.datapavan.network.setup
+
+import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.setup.SummaryChoice
+
+/**
+ * The setup checklist (W9, part 2; ADR 0034's health check): one screen after the start, reachable from Settings and
+ * the network screen, each item with its state read from the phone and its action. An item comes back to "needs
+ * attention" when what it reads changes (a restart without always-on, a battery restriction). Pure: [items] decides from
+ * [Facts], which the screen reads ([PhoneFacts]).
+ */
+object Checklist {
+    /** What an item says of itself. */
+    enum class State {
+        /** Set as recommended. */
+        OK,
+
+        /** Something to look at: counted on the network screen's way in. */
+        ATTENTION,
+
+        /** Said, with nothing to fix, or not known until the network part runs. */
+        INFO,
+    }
+
+    enum class Kind { RETENTION, NOTIFICATIONS, SUMMARY, LOCAL_NETWORK, PRIVATE_DNS, ALWAYS_ON, BATTERY, TILES }
+
+    /** Private DNS as far as it can be known: before the tunnel only strict ([dns]), under it `PrivateDns.of`'s answer. */
+    enum class Dns {
+        /** The tunnel is off and no strict provider is set: off or automatic, which the tunnel tells apart. */
+        NOT_STRICT_YET,
+
+        /** Strict, to a provider: every app's lookups go there past Advanced's resolver. */
+        STRICT,
+
+        /** Read under the tunnel: automatic with a network server that encrypts (port 853 refused under the tunnel). */
+        AUTOMATIC,
+
+        /** Read under the tunnel: off, or automatic with nothing to encrypt to; Advanced names every lookup. */
+        PLAIN,
+    }
+
+    /** The phone's battery manager's hold on Advanced, each read without a permission. */
+    data class Battery(
+        /** `isIgnoringBatteryOptimizations`: the app is in Android's "not optimised" list. */
+        val ignoringOptimisations: Boolean,
+        /** `ActivityManager.isBackgroundRestricted()`: the user restricted its background use. */
+        val backgroundRestricted: Boolean,
+        /** `UsageStatsManager.getAppStandbyBucket()`; the restricted bucket (45) stops the log's expiry job. */
+        val bucket: Int?,
+        /**
+         * "Pause app activity if unused" (Android 11 and later) as `PackageManager.isAutoRevokeWhitelisted()` reads it:
+         * true once the user turned it off for Advanced; null before Android 11, which has none. Android exempts no VPN
+         * app from it (PermissionController's HibernationPolicy, read for W9; VPN.md).
+         */
+        val pauseIfUnusedOff: Boolean?,
+    ) {
+        val restrictedBucket: Boolean get() = bucket != null && bucket >= RESTRICTED_BUCKET
+    }
+
+    data class Facts(
+        val sdk: Int,
+        val running: Boolean,
+        /** ADR 0047's profile as it holds now (unasked reads as on in Advanced). */
+        val profile: Boolean,
+        val retentionAsked: Boolean,
+        val summary: SummaryChoice,
+        /** Android 13 and later: whether Advanced may post notifications; true before 13. */
+        val notificationsAllowed: Boolean,
+        /** Android 17: whether Advanced holds the local-network grant; null before 17, which has no such grant. */
+        val localNetwork: Boolean?,
+        val dns: Dns,
+        /** What the running tunnel last read of always-on and lockdown; null while never read. */
+        val alwaysOn: Boolean?,
+        val lockdown: Boolean?,
+        /** Another VPN, not Advanced's, is up now. */
+        val otherVpn: Boolean,
+        /** A circumvention tool answers in proxy mode. */
+        val toolInProxyMode: Boolean,
+        /** The phone restarted since the tunnel last ran without always-on: it stays off until the user starts it. */
+        val offSinceRestart: Boolean,
+        val battery: Battery,
+        /** Both tiles are in Quick Settings, as their services were told. */
+        val tilesAdded: Boolean,
+    )
+
+    data class Item(val kind: Kind, val state: State)
+
+    /** The items in their order, each with its state; the retention only while it was never chosen without the profile. */
+    fun items(facts: Facts): List<Item> = buildList {
+        if (!facts.profile && !facts.retentionAsked) add(Item(Kind.RETENTION, State.ATTENTION))
+        add(Item(Kind.NOTIFICATIONS, if (facts.notificationsAllowed) State.OK else State.ATTENTION))
+        // The summary's own switch; under the profile it is off and greyed.
+        add(Item(Kind.SUMMARY, State.INFO))
+        facts.localNetwork?.let { add(Item(Kind.LOCAL_NETWORK, if (it) State.OK else State.ATTENTION)) }
+        add(Item(Kind.PRIVATE_DNS, privateDns(facts)))
+        add(Item(Kind.ALWAYS_ON, alwaysOn(facts)))
+        add(Item(Kind.BATTERY, battery(facts.battery)))
+        add(Item(Kind.TILES, if (facts.tilesAdded) State.OK else State.INFO))
+    }
+
+    /**
+     * Private DNS as the checklist can know it (the audit's minor 10): once the tunnel runs, as `PrivateDns.of` reads the
+     * VPN's own network ([underTunnel], as NetworkVpnService publishes it); before, only strict, from the active network's
+     * `privateDnsServerName` ([strictBefore]).
+     */
+    fun dns(running: Boolean, underTunnel: org.visadahyu.datapavan.network.PrivateDns?, strictBefore: Boolean): Dns = when {
+        running && underTunnel is org.visadahyu.datapavan.network.PrivateDns.Strict -> Dns.STRICT
+        running && underTunnel == org.visadahyu.datapavan.network.PrivateDns.Network -> Dns.AUTOMATIC
+        running && underTunnel == org.visadahyu.datapavan.network.PrivateDns.Plain -> Dns.PLAIN
+        strictBefore -> Dns.STRICT
+        else -> Dns.NOT_STRICT_YET
+    }
+
+    /** How many items need attention: the count on the network screen's way in. */
+    fun attention(facts: Facts): Int = items(facts).count { it.state == State.ATTENTION }
+
+    /**
+     * Strict Private DNS is not asked to be turned off (that would show the lookups to the network); it needs attention
+     * only where it stops what the user set up, the chain through a tool, which needs off or automatic (ADR 0038).
+     */
+    fun privateDns(facts: Facts): State = when (facts.dns) {
+        Dns.STRICT -> if (facts.toolInProxyMode) State.ATTENTION else State.INFO
+        Dns.NOT_STRICT_YET -> State.INFO
+        Dns.AUTOMATIC, Dns.PLAIN -> State.OK
+    }
+
+    /**
+     * Always-on with "Block connections without VPN" is recommended where Advanced is the phone's one VPN: no VPN tool,
+     * or a tool in proxy mode (VPN.md, "Connectivity"). While another VPN is up it is not, since always-on for Advanced
+     * would keep that tool from starting its own VPN mode. Known only from the running tunnel (Android answers
+     * `isAlwaysOn` to the VPN's own app while it runs); a restart that left it off is attention whatever was read.
+     */
+    fun alwaysOn(facts: Facts): State = when {
+        facts.offSinceRestart -> State.ATTENTION
+        facts.otherVpn && !facts.running -> State.INFO
+        facts.alwaysOn == null -> State.INFO
+        facts.alwaysOn && facts.lockdown == true -> State.OK
+        else -> State.ATTENTION
+    }
+
+    /**
+     * The battery item needs attention where Android stops or may stop the network part: background use restricted, the
+     * restricted bucket, or "Pause app activity if unused" left on, which after months without opening Advanced revokes
+     * its permissions and, from Android 12, stops it. Android's "not optimised" list is said, not asked for: the network
+     * part keeps network access in Doze without it (ADR 0034).
+     */
+    fun battery(battery: Battery): State =
+        if (battery.backgroundRestricted || battery.restrictedBucket || battery.pauseIfUnusedOff == false) State.ATTENTION else State.OK
+
+    /**
+     * What the Private DNS item says for each mode (the brief's check: the screen's text per mode), as the network part's
+     * strings: strict names the provider's route past Advanced, that Advanced does not ask to turn it off, and that the
+     * chain needs off or automatic; before the tunnel only strict is known; off and automatic leave the names to
+     * Advanced, automatic's encryption refused under the tunnel (ADR 0042, decision 9).
+     */
+    fun dnsWords(dns: Dns): List<Int> = when (dns) {
+        Dns.STRICT -> listOf(R.string.setup_dns_strict_quoted, R.string.setup_dns_strict_stays, R.string.setup_dns_chain_quoted)
+        Dns.NOT_STRICT_YET -> listOf(R.string.setup_dns_unknown_quoted)
+        Dns.AUTOMATIC, Dns.PLAIN -> listOf(R.string.setup_dns_plain_quoted)
+    }
+
+    /** What the always-on item says of the state now, in the order [alwaysOn] decides it. */
+    fun alwaysOnWords(facts: Facts): Int = when {
+        facts.offSinceRestart -> R.string.setup_always_on_restarted
+        facts.otherVpn && !facts.running -> R.string.setup_always_on_other_vpn
+        facts.alwaysOn == null -> R.string.setup_always_on_unknown
+        facts.alwaysOn && facts.lockdown == true -> R.string.setup_always_on_set
+        facts.alwaysOn -> R.string.setup_always_on_no_block
+        else -> R.string.setup_always_on_off
+    }
+
+    /** `UsageStatsManager.STANDBY_BUCKET_RESTRICTED`. */
+    const val RESTRICTED_BUCKET = 45
+}

@@ -1,0 +1,61 @@
+package org.visadahyu.datapavan.network.setup
+
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.ProfileValue
+import org.visadahyu.datapavan.setup.SetupProgress
+import org.visadahyu.datapavan.setup.SetupStep
+import org.visadahyu.datapavan.setup.SummaryChoice
+
+/**
+ * The rules of Advanced's onboarding (W9, part 2, as the brief's audit reordered it), as pure functions the JVM tests
+ * hold: the questions and the start only, (1) what Advanced does, (2) ADR 0047's question with ADR 0046 (a)'s summary,
+ * (3) the retention, (4) the tool found, (5) the start; the rest is the setup checklist.
+ */
+object Steps {
+    /** The steps in their order: the retention is not shown under the profile, since the log keeps nothing (ADR 0047). */
+    fun order(profileOn: Boolean): List<SetupStep> = SetupStep.entries.filter { !(profileOn && it == SetupStep.RETENTION) }
+
+    /**
+     * The step to show: the first in order that was not passed, or whose answer is missing (the profile's switch still
+     * unasked, a retention never chosen); null once all are, when the checklist shows. Unasked, the profile reads as on in
+     * Advanced, so the retention waits behind the question, which comes before it.
+     */
+    fun next(progress: SetupProgress, profile: ProfileValue, retentionAsked: Boolean): SetupStep? {
+        val on = Profile.effective(profile, advanced = true)
+        return order(on).firstOrNull { step ->
+            val answered = when (step) {
+                SetupStep.PROFILE -> profile != ProfileValue.UNASKED && progress.summary != SummaryChoice.UNASKED
+                SetupStep.RETENTION -> retentionAsked
+                else -> true
+            }
+            step !in progress.seen || !answered
+        }
+    }
+
+    /** The progress once [step] is passed. */
+    fun passed(progress: SetupProgress, step: SetupStep): SetupProgress = progress.copy(seen = progress.seen + step)
+
+    /** "Set up again": every step from the first, the answers kept where they live. */
+    fun again(progress: SetupProgress): SetupProgress = progress.copy(seen = emptySet())
+
+    /**
+     * The summary's answer stored with the profile's (ADR 0046 (a); ADR 0047's table): with the profile on it is off,
+     * whatever the switch showed; without it, what the user left the switch at, on unless turned off. Turning the profile
+     * off later leaves it off, the safer choice: nothing is posted that the user did not ask for while it was off, and
+     * the checklist offers the switch.
+     */
+    fun summary(profileOn: Boolean, wanted: Boolean): SummaryChoice = if (profileOn || !wanted) SummaryChoice.OFF else SummaryChoice.ON
+
+    /**
+     * Whether the summary may be posted now: only after the question was answered "No" and the summary chosen (nothing
+     * before step 2, ADR 0046 (a)), never under the profile, and only where Android lets notifications show.
+     */
+    fun summaryShown(progress: SetupProgress, profile: ProfileValue, notificationsAllowed: Boolean): Boolean =
+        progress.summary == SummaryChoice.ON && profile == ProfileValue.OFF && notificationsAllowed
+
+    /**
+     * Whether the question of step 2 is answered: until it is, the tiles behave as under the profile and a tap opens
+     * onboarding (the audit's major 7; ADR 0047 decision 1, the safer error).
+     */
+    fun answered(profile: ProfileValue): Boolean = profile != ProfileValue.UNASKED
+}

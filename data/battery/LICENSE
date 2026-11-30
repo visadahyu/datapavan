@@ -1,0 +1,11 @@
+data/battery is under the Creative Commons Attribution 4.0 International licence (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/legalcode).
+
+The rows whose licence column says CC-BY-4.0 are adapted from dontkillmyapp.com, by Urbandroid Team, whose
+content is under CC BY 4.0 (https://github.com/urbandroid-team/dont-kill-my-app/blob/master/LICENCE, "Attribution 4.0
+International"; read on 2026-11-30). Changes: only the menu paths' labels are taken, as the site writes them in
+English, each step reworded in Datapavan's own words (the battery_step_* strings), split into one row per step and
+keyed by Android version. No prose of the site is copied.
+
+The rows whose licence column says maker hold facts read on each phone maker's own help page, which the row names:
+the names of the maker's settings, quoted. They are offered under the same licence, as part of this adaptation.

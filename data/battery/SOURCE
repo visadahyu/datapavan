@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: CC0-1.0
+retrieved: 2026-11-30
+makers: samsung, xiaomi, huawei, oneplus, realme, vivo (W9, part 2): the project's own phones (Samsung) and the field's
+  most-cited aggressive battery managers. Oppo has no guide: no Oppo page could be read (support.oppo.com refused the
+  fetch), and dontkillmyapp.com gives Oppo steps only for ColorOS 6 (Android 9, below Advanced's Android 10) and a phone
+  whose version it does not name. Google's Pixels and the emulators need none: Android's own lists are the checklist's.
+method: each step read by hand from the maker's own help page, and from dontkillmyapp.com only where no maker page gives
+  it; the labels quoted as the page writes them in English. Where the pages disagree, the maker's page wins, and the
+  rest are written down below. The Android version of a maker's OS is inferred from the OS's known base where the page
+  does not say it.
+sources:
+  samsung: https://www.samsung.com/ca/support/mobile-devices/galaxy-phone-sleeping-apps/ (updated 2024-03-08),
+    https://www.samsung.com/us/support/answer/ANS00088422/, https://www.samsung.com/us/support/answer/ANS10002534/ (One UI
+    7, the Galaxy S25), https://www.samsung.com/uk/support/mobile-devices/how-to-optimise-the-battery-life-on-a-galaxy-smartphone/
+    (updated 2025-11-27); One UI 2 from https://dontkillmyapp.com/samsung
+  xiaomi: https://www.mi.com/global/support/faq/details/KA-507608/ (HyperOS 1, the Xiaomi 14T),
+    https://www.mi.com/global/support/faq/details/KA-538010/ (HyperOS 2, the Xiaomi 15); MIUI 14 from
+    https://dontkillmyapp.com/xiaomi
+  huawei: https://consumer.huawei.com/en/support/content/en-us15850065/ (EMUI 9.0 and later)
+  oneplus: https://dontkillmyapp.com/oneplus (no OnePlus page found)
+  realme: https://www.realme.com/in/support/kw/doc/2068409, https://www.realme.com/in/support/kw/doc/2068406 (both
+    updated 2025-12-29)
+  vivo: https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/,
+    https://www.vivoglobal.ph/questionlist/app-manager/ (Funtouch OS 3.0 and later)
+conflicts:
+  samsung: "Never sleeping apps" (One UI 3 to 6 pages, 2024) against "Never auto sleeping apps" (the One UI 7 pages,
+    2025); no Samsung page says which One UI version renamed it, so the rows split at Android 15, marked confirm:A56.
+    The way in is "Battery and device care > Battery" on the US and Canadian pages, "Device care > Battery" on the UK
+    page and "Battery" on the One UI 7 page. Samsung's UAE page (2026-06-22) names "App power management" for the
+    S24 and S25, against every other page; it is not used.
+  xiaomi: dontkillmyapp.com writes "No restriction", Xiaomi's own page "No restrictions"; Xiaomi's is used.
+  realme: one page (2088481, 2025-02-27, no version) asks for "Allow auto-launch", which page 2068406 says realme UI
+    5.0 to 7.0 do not have; the latter is used.
+checked: none yet on a phone. The Galaxy A40 (One UI 3) checks Samsung's rows for Android 11 when it is connected; the
+  rows for Android 15 and later wait for the maintainer's look on the Galaxy A56.

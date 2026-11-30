@@ -1,0 +1,128 @@
+package org.visadahyu.datapavan.network.setup
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.network.PrivateDns
+import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.setup.SummaryChoice
+
+/** The setup checklist's rules (W9, part 2): each item's state from the phone's facts, and what it says. */
+class ChecklistTest {
+    private val battery = Checklist.Battery(ignoringOptimisations = false, backgroundRestricted = false, bucket = 10, pauseIfUnusedOff = true)
+
+    private fun facts(
+        sdk: Int = 35,
+        running: Boolean = true,
+        profile: Boolean = false,
+        retentionAsked: Boolean = true,
+        dns: Checklist.Dns = Checklist.Dns.PLAIN,
+        alwaysOn: Boolean? = true,
+        lockdown: Boolean? = true,
+        otherVpn: Boolean = false,
+        tool: Boolean = false,
+        restarted: Boolean = false,
+        battery: Checklist.Battery = this.battery,
+        localNetwork: Boolean? = null,
+        notifications: Boolean = true,
+    ) = Checklist.Facts(
+        sdk, running, profile, retentionAsked, SummaryChoice.ON, notifications, localNetwork, dns, alwaysOn, lockdown, otherVpn, tool, restarted,
+        battery, tilesAdded = false,
+    )
+
+    private fun state(facts: Checklist.Facts, kind: Checklist.Kind) = Checklist.items(facts).single { it.kind == kind }.state
+
+    /** Everything as recommended: nothing needs attention. */
+    @Test
+    fun all_set_needs_no_attention() {
+        assertEquals(0, Checklist.attention(facts()))
+        assertFalse(Checklist.items(facts()).any { it.kind == Checklist.Kind.LOCAL_NETWORK })
+        assertEquals(Checklist.State.OK, state(facts(sdk = 37, localNetwork = true), Checklist.Kind.LOCAL_NETWORK))
+        assertEquals(Checklist.State.ATTENTION, state(facts(sdk = 37, localNetwork = false), Checklist.Kind.LOCAL_NETWORK))
+        assertEquals(Checklist.State.ATTENTION, state(facts(notifications = false), Checklist.Kind.NOTIFICATIONS))
+    }
+
+    /** The retention comes back when it was never chosen without the profile (turned off later), never under it. */
+    @Test
+    fun the_retention_is_asked_again_only_without_the_profile() {
+        assertTrue(Checklist.items(facts(retentionAsked = false)).any { it.kind == Checklist.Kind.RETENTION && it.state == Checklist.State.ATTENTION })
+        assertFalse(Checklist.items(facts(profile = true, retentionAsked = false)).any { it.kind == Checklist.Kind.RETENTION })
+        assertFalse(Checklist.items(facts(retentionAsked = true)).any { it.kind == Checklist.Kind.RETENTION })
+    }
+
+    /**
+     * Private DNS by mode: before the tunnel only strict is known; under it `PrivateDns.of`'s reading; strict needs a look
+     * only where a tool's chain needs off or automatic, and is never asked to be turned off.
+     */
+    @Test
+    fun private_dns_by_mode() {
+        assertEquals(Checklist.Dns.STRICT, Checklist.dns(running = true, underTunnel = PrivateDns.Strict("dns.example"), strictBefore = false))
+        assertEquals(Checklist.Dns.PLAIN, Checklist.dns(running = true, underTunnel = PrivateDns.Plain, strictBefore = true))
+        assertEquals(Checklist.Dns.AUTOMATIC, Checklist.dns(running = true, underTunnel = PrivateDns.Network, strictBefore = false))
+        assertEquals(Checklist.Dns.STRICT, Checklist.dns(running = false, underTunnel = null, strictBefore = true))
+        assertEquals(Checklist.Dns.NOT_STRICT_YET, Checklist.dns(running = false, underTunnel = null, strictBefore = false))
+        assertEquals(Checklist.State.INFO, state(facts(dns = Checklist.Dns.STRICT), Checklist.Kind.PRIVATE_DNS))
+        assertEquals(Checklist.State.ATTENTION, state(facts(dns = Checklist.Dns.STRICT, tool = true), Checklist.Kind.PRIVATE_DNS))
+        assertEquals(Checklist.State.OK, state(facts(dns = Checklist.Dns.AUTOMATIC, tool = true), Checklist.Kind.PRIVATE_DNS))
+        assertEquals(Checklist.State.INFO, state(facts(dns = Checklist.Dns.NOT_STRICT_YET), Checklist.Kind.PRIVATE_DNS))
+    }
+
+    /** The Private DNS item's text per mode, held to the English strings. */
+    @Test
+    fun private_dns_text_per_mode() {
+        val strings = english()
+        val strict = Checklist.dnsWords(Checklist.Dns.STRICT).map { strings.getValue(it) }
+        assertTrue(strict[0].contains("past Datapavan") && strict[0].contains("only by the provider"))
+        assertTrue(strict[1].contains("does not ask you to turn it off"))
+        assertTrue(strict[2].contains("through your tool"))
+        val plain = strings.getValue(Checklist.dnsWords(Checklist.Dns.PLAIN).single())
+        assertEquals(Checklist.dnsWords(Checklist.Dns.PLAIN), Checklist.dnsWords(Checklist.Dns.AUTOMATIC))
+        assertTrue(plain.contains("names every app") && plain.contains("refuses"))
+        assertTrue(strings.getValue(Checklist.dnsWords(Checklist.Dns.NOT_STRICT_YET).single()).contains("Once Datapavan\\'s VPN runs"))
+        for (mode in Checklist.Dns.entries) assertFalse(Checklist.dnsWords(mode).any { strings.getValue(it).contains("turn it off for") })
+    }
+
+    /**
+     * Always-on is recommended where Advanced is the phone's one VPN: shown as needing a look when off or without
+     * lockdown, as something to know while another VPN is up or before the tunnel ever ran, and as needing a look after a
+     * restart that left the tunnel off.
+     */
+    @Test
+    fun always_on_by_what_runs() {
+        assertEquals(Checklist.State.OK, state(facts(), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.ATTENTION, state(facts(lockdown = false), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.ATTENTION, state(facts(alwaysOn = false, lockdown = false), Checklist.Kind.ALWAYS_ON))
+        // Another VPN up (a tool in VPN mode): always-on for Advanced would keep it from starting; not recommended now.
+        assertEquals(Checklist.State.INFO, state(facts(running = false, otherVpn = true, alwaysOn = false), Checklist.Kind.ALWAYS_ON))
+        assertEquals(R.string.setup_always_on_other_vpn, Checklist.alwaysOnWords(facts(running = false, otherVpn = true, alwaysOn = false)))
+        // A tool in proxy mode leaves Advanced the one VPN: recommended.
+        assertEquals(Checklist.State.ATTENTION, state(facts(tool = true, alwaysOn = false, lockdown = false), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.INFO, state(facts(running = false, alwaysOn = null, lockdown = null), Checklist.Kind.ALWAYS_ON))
+        assertEquals(Checklist.State.ATTENTION, state(facts(running = false, restarted = true), Checklist.Kind.ALWAYS_ON))
+        assertEquals(R.string.setup_always_on_restarted, Checklist.alwaysOnWords(facts(running = false, restarted = true)))
+        assertEquals(R.string.setup_always_on_no_block, Checklist.alwaysOnWords(facts(lockdown = false)))
+    }
+
+    /** The battery item: a restriction, the restricted bucket or "Pause app activity if unused" left on need a look. */
+    @Test
+    fun battery_states() {
+        assertEquals(Checklist.State.OK, Checklist.battery(battery))
+        // Optimised is said, not asked for: the network part keeps network access without the exemption (ADR 0034).
+        assertEquals(Checklist.State.OK, Checklist.battery(battery.copy(ignoringOptimisations = false)))
+        assertEquals(Checklist.State.ATTENTION, Checklist.battery(battery.copy(backgroundRestricted = true)))
+        assertEquals(Checklist.State.ATTENTION, Checklist.battery(battery.copy(bucket = Checklist.RESTRICTED_BUCKET)))
+        assertEquals(Checklist.State.OK, Checklist.battery(battery.copy(bucket = 40)))
+        assertEquals(Checklist.State.ATTENTION, Checklist.battery(battery.copy(pauseIfUnusedOff = false)))
+        // Android 10 has no such switch.
+        assertEquals(Checklist.State.OK, Checklist.battery(battery.copy(pauseIfUnusedOff = null)))
+    }
+
+    /** The network part's English strings, by their R ids. */
+    private fun english(): Map<Int, String> {
+        val text = File("src/main/res/values/strings_untranslated.xml").readText() + File("src/main/res/values/strings.xml").readText()
+        val byName = Regex("""<string name="([a-z0-9_]+)">(.*?)</string>""").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
+        return R.string::class.java.fields.mapNotNull { field -> byName[field.name]?.let { field.getInt(null) to it } }.toMap()
+    }
+}

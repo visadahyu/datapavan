@@ -298,4 +298,184 @@
     </plurals>
     <string name="lock_screen_off">It also locks when the screen turns off, and when a panic app sends its signal.</string>
     <string name="profile_open">Keep nothing on this phone, the code and the panic app</string>
+    <!-- W9, part 2: Advanced's onboarding, its setup checklist, ADR 0046 (a)'s summary notification and the two Quick
+         Settings tiles. In English only until part 3's translation round (ADR 0030). Words in quotes with a place
+         (\"%1$s\") are Android's own labels, read from the phone (ADR 0054). Now is the name of a screen. No string names a
+         country or a region (ADR 0047); none says which app or where (ADR 0046's rule for what shows outside the app).
+         The VPN tool is the user's own; Datapavan never recommends one. -->
+    <string name="setup_window_title">Set up Datapavan Advanced</string>
+    <string name="setup_next">Next</string>
+    <!-- Step 1 (ADR 0041, decision 1). -->
+    <string name="setup_what_title">What Datapavan Advanced does</string>
+    <string name="setup_what_vpn">Datapavan Advanced is a VPN that runs on this phone. It notes which app connects where, without root and without opening encrypted traffic. Nothing leaves the phone for Datapavan.</string>
+    <string name="setup_what_seen">Every app can tell that a VPN is on. Some apps report it, and a few refuse to work with one.</string>
+    <string name="setup_what_leave_out">You can leave such an app out of Datapavan\'s VPN. It then goes out directly, and Datapavan does not see where it connects.</string>
+    <string name="setup_what_cannot">Datapavan cannot hide that a VPN is on, and it cannot read what apps send inside encrypted connections.</string>
+    <string name="setup_what_one_vpn">Android runs one VPN at a time. If you use a VPN tool, it can run beside Datapavan in its proxy mode.</string>
+    <!-- Step 2, below ADR 0047's question: ADR 0046 (a)'s summary notification. -->
+    <string name="setup_summary_title">The summary notification</string>
+    <string name="setup_summary_what">While Datapavan\'s VPN runs, a quiet notification can say how many apps you were not using sent data, and how much. For example: In the last 10 minutes, 3 apps you were not using sent 2.1 MB.</string>
+    <string name="setup_summary_who">It never names an app or a place. It is hidden on the lock screen and kept off a paired watch, but anyone who unlocks the phone can read it, and so can apps you let read your notifications.</string>
+    <string name="setup_summary_switch">Show the summary</string>
+    <string name="setup_summary_profile">With Keep nothing on this phone on, the summary is off.</string>
+    <!-- Step 3 (ADR 0040, decision 2). log_keep_none and log_keep_days are the choices' names. -->
+    <string name="setup_retention_title">How long should the log keep where apps connected?</string>
+    <string name="setup_retention_body">The log lets you look back at which app connected where, day by day. The longer it keeps, the more it shows, to you and to anyone who gets into Datapavan.</string>
+    <string name="setup_retention_none">Only Now shows what apps do, while Datapavan\'s VPN runs. Nothing is written down.</string>
+    <string name="setup_retention_day">Enough to look back at today and yesterday.</string>
+    <string name="setup_retention_week">Enough to see what apps do over a week.</string>
+    <string name="setup_retention_month">The most history, and the most to find on the phone.</string>
+    <string name="setup_retention_again">Nothing is kept until you choose.</string>
+    <!-- Step 4 (ADR 0041, decision 8). chain_none, chain_not_answering and chain_found say what was found. -->
+    <string name="setup_tool_title">Your VPN tool</string>
+    <string name="setup_tool_body">Datapavan looks for a circumvention tool on this phone. A tool in its proxy mode can run beside Datapavan.</string>
+    <!-- Step 5: the start, with the notifications' ask. -->
+    <string name="setup_start_title">Start Datapavan\'s VPN</string>
+    <string name="setup_start_body">Android asks you once to let Datapavan set up a VPN. You can turn it off at any time.</string>
+    <string name="setup_start_notifications">Datapavan also asks to show notifications: when your tool stops, when its VPN stops, when a WireGuard server stops answering, and when configurations wait for you to unlock the phone. The summary shows there too, if you chose it.</string>
+    <string name="setup_start_button">Start</string>
+    <string name="setup_start_again">Try again</string>
+    <string name="setup_start_skip">Not now</string>
+    <string name="setup_start_refused_later">You can start it later on the network screen. Until then, the checklist cannot read what needs the VPN to run.</string>
+    <!-- Another VPN is up as the user starts (the audit's critical 1): on onboarding's start, the network screen and the tile. -->
+    <string name="other_vpn_title">Turn the other VPN off?</string>
+    <string name="other_vpn_words">Another VPN is on. Starting Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.</string>
+    <string name="other_vpn_start_anyway">Start anyway</string>
+    <string name="other_vpn_confirm">Turn it off and start</string>
+    <!-- Under Android's lockdown ("Block connections without VPN"), the stop from the network screen and the tile. -->
+    <string name="lockdown_stop_title">Stop and block every app?</string>
+    <string name="lockdown_stop_body">Android is set to block connections without a VPN. If you stop Datapavan\'s VPN, no app can reach the internet until you start it again. Android does not start it again by itself.</string>
+    <string name="lockdown_stop_confirm">Stop it</string>
+    <!-- The setup checklist. %1$s of setup_item_title is an item's name, %2$s its state (setup_state_*). -->
+    <string name="setup_checklist_title">Set-up checklist</string>
+    <string name="setup_checklist_open">Set-up checklist</string>
+    <string name="setup_checklist_reading">Reading this phone\'s settings…</string>
+    <string name="setup_checklist_all_set">Nothing needs a look.</string>
+    <!-- %1$d is how many items need a look. -->
+    <plurals name="setup_attention">
+        <item quantity="one">%1$d item needs a look.</item>
+        <item quantity="other">%1$d items need a look.</item>
+    </plurals>
+    <string name="setup_open_network">Open the network screen</string>
+    <string name="setup_choices_title">What you chose</string>
+    <!-- %1$s is the switch's name, Keep nothing on this phone. -->
+    <string name="setup_choice_profile_on">%1$s is on. You can change it in Settings.</string>
+    <string name="setup_choice_profile_off">%1$s is off. You can change it in Settings.</string>
+    <!-- %1$s is a choice of log_keep_none or log_keep_days. -->
+    <string name="setup_choice_retention">The log: %1$s. You can change it on the network screen.</string>
+    <string name="setup_item_title">%1$s: %2$s</string>
+    <string name="setup_state_ok">set</string>
+    <string name="setup_state_attention">needs a look</string>
+    <string name="setup_state_info">to know</string>
+    <string name="setup_item_retention">How long the log keeps</string>
+    <string name="setup_item_notifications">Notifications</string>
+    <string name="setup_notifications_on">Datapavan may show notifications.</string>
+    <string name="setup_notifications_off">Notifications are off for Datapavan, so it cannot tell you when your tool or its VPN stops.</string>
+    <string name="setup_notifications_open">Allow notifications</string>
+    <string name="setup_item_summary">Summary notification</string>
+    <string name="setup_summary_needs_notifications">The summary shows only once notifications are allowed.</string>
+    <string name="setup_item_local_network">Local network</string>
+    <string name="setup_local_body">Android 17 asks before an app reaches devices on your network, such as a printer or a TV. Datapavan\'s VPN carries every app\'s traffic, so it needs this to pass that traffic on.</string>
+    <string name="setup_local_each_app">Each app still needs its own permission too.</string>
+    <string name="setup_local_allow">Allow</string>
+    <string name="setup_item_private_dns">Private DNS</string>
+    <!-- %1$s is Android's label of Private DNS. -->
+    <string name="setup_dns_strict_quoted">\"%1$s\" is set to a provider. Android then sends every app\'s lookups to it, encrypted, past Datapavan, so Datapavan names those connections only by the provider.</string>
+    <string name="setup_dns_strict_stays">Datapavan does not ask you to turn it off: that would show your lookups to the network.</string>
+    <!-- %1$s and %2$s are Android's labels of Private DNS's off and automatic. -->
+    <string name="setup_dns_chain_quoted">Sending apps through your tool needs it set to \"%1$s\" or \"%2$s\".</string>
+    <string name="setup_dns_unknown_quoted">\"%1$s\" is not set to a provider. Once Datapavan\'s VPN runs, it tells off and automatic apart.</string>
+    <string name="setup_dns_plain_quoted">Private DNS is \"%1$s\" or \"%2$s\", so Datapavan names every app\'s lookups. On automatic, Android tries to encrypt lookups to Datapavan; Datapavan refuses, takes them on the phone and sends them on its own encrypted way.</string>
+    <string name="setup_dns_open_quoted">Open \"%1$s\"</string>
+    <!-- %1$s is Android's label of a screen or setting. -->
+    <string name="setup_open_quoted">Open \"%1$s\"</string>
+    <string name="setup_item_always_on">Always-on</string>
+    <!-- %1$s in the setup_always_on_* states is Android's label of Always-on VPN. -->
+    <string name="setup_always_on_set">\"%1$s\" is on for Datapavan, and connections without a VPN are blocked.</string>
+    <string name="setup_always_on_no_block">\"%1$s\" is on for Datapavan, but connections without a VPN are not blocked.</string>
+    <string name="setup_always_on_off">\"%1$s\" is off for Datapavan. After a restart, its VPN stays off until you turn it on.</string>
+    <string name="setup_always_on_unknown">Datapavan reads \"%1$s\" once its VPN runs.</string>
+    <string name="setup_always_on_restarted">The phone restarted and Datapavan\'s VPN stayed off, since \"%1$s\" was off. It stays off until you turn it on.</string>
+    <string name="setup_always_on_other_vpn">Another VPN is on now. \"%1$s\" for Datapavan is for when Datapavan is the phone\'s one VPN.</string>
+    <string name="setup_always_on_last_run">As Datapavan\'s VPN read it when it last ran.</string>
+    <!-- %1$s is Android's label of its VPN page, %2$s of Always-on VPN. -->
+    <string name="setup_always_on_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, turn on \"%2$s\", and turn on the switch below it that blocks connections without a VPN. No app then goes out while Datapavan\'s VPN is not running.</string>
+    <string name="setup_always_on_break">This blocks on purpose in one case: if Datapavan\'s VPN stops by an error, the phone has no internet until it starts again, rather than letting apps out unseen.</string>
+    <string name="setup_always_on_tool">With it set for Datapavan, a VPN tool cannot start its own VPN mode. Use the tool\'s proxy mode instead.</string>
+    <string name="setup_item_battery">Battery</string>
+    <!-- %1$s is Android's label of its list of apps whose battery use is optimised. -->
+    <string name="setup_battery_not_optimised_quoted">Datapavan is not optimised in \"%1$s\".</string>
+    <string name="setup_battery_optimised_quoted">Datapavan is optimised in \"%1$s\", as most apps are. Its VPN keeps its network access anyway, so this needs no change.</string>
+    <string name="setup_battery_restricted">You restricted Datapavan\'s battery use in the background. Android may then stop its VPN.</string>
+    <string name="setup_battery_bucket">Android has put Datapavan in its most restricted group, which stops the log\'s daily clean-up.</string>
+    <string name="setup_app_page">Open Datapavan Advanced\'s app page</string>
+    <!-- %1$s is Android's label of "Pause app activity if unused". -->
+    <string name="setup_battery_unused_on_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android takes back its permissions and may stop it, even while its VPN is set up. Turn it off for Datapavan.</string>
+    <string name="setup_battery_unused_off_quoted">\"%1$s\" is off for Datapavan.</string>
+    <!-- The maker's own battery manager. %1$s is the maker's name, such as Samsung. -->
+    <string name="setup_maker_title">%1$s\'s own battery settings</string>
+    <!-- %1$d is the step's number, %2$s its words. -->
+    <string name="setup_maker_step">%1$d. %2$s</string>
+    <string name="setup_maker_names">The settings\' names are as the maker writes them in English. In another language, and on other versions, they may differ.</string>
+    <string name="setup_maker_source_maker">These steps come from %1$s\'s own help pages.</string>
+    <string name="setup_maker_source_dkma">Some steps are adapted from dontkillmyapp.com, by Urbandroid Team, under the CC BY 4.0 licence.</string>
+    <string name="setup_maker_unchecked">Not yet checked on a phone with this version.</string>
+    <!-- Between the levels of a path, such as Battery › Background usage limits. -->
+    <string name="setup_maker_path_separator">" › "</string>
+    <!-- A maker's label, as the maker writes it. -->
+    <string name="setup_maker_label">\"%1$s\"</string>
+    <!-- The steps of data/battery/steps.tsv: %1$s and %2$s are the maker's labels. -->
+    <string name="battery_step_open">In your phone\'s settings, open %1$s.</string>
+    <string name="battery_step_off">Turn off %1$s.</string>
+    <string name="battery_step_on">Turn on %1$s.</string>
+    <string name="battery_step_add">Open %1$s and add Datapavan Advanced.</string>
+    <string name="battery_step_remove">If Datapavan Advanced is in %1$s or %2$s, take it out there first.</string>
+    <string name="battery_step_app">Tap Datapavan Advanced.</string>
+    <string name="battery_step_on_app">Turn it on for Datapavan Advanced.</string>
+    <string name="battery_step_choose">Choose %1$s.</string>
+    <string name="battery_step_choose_for_app">Find Datapavan Advanced and choose %1$s.</string>
+    <string name="setup_item_tiles">Quick Settings tiles</string>
+    <string name="setup_tiles_body">Two tiles can go in Quick Settings: Datapavan turns its VPN on and off, and Pause blocking pauses tracker blocking for ten minutes. While the phone is locked they show only whether the VPN is on, and each tap asks for the phone\'s unlock first.</string>
+    <string name="setup_tiles_added">Both tiles are in Quick Settings.</string>
+    <string name="setup_tiles_add_network">Add the Datapavan tile</string>
+    <string name="setup_tiles_add_pause">Add the Pause blocking tile</string>
+    <string name="setup_tiles_by_hand">Open Quick Settings, choose to edit it, and drag the two tiles in.</string>
+    <!-- ADR 0046 (a)'s summary notification: counts and sizes only. %2$s is a size such as 2.1 MB. -->
+    <string name="summary_channel">Summary of what apps sent</string>
+    <plurals name="summary_ten_minutes">
+        <item quantity="one">In the last 10 minutes, %1$d app you were not using sent %2$s.</item>
+        <item quantity="other">In the last 10 minutes, %1$d apps you were not using sent %2$s.</item>
+    </plurals>
+    <string name="summary_ten_minutes_none">In the last 10 minutes, no app you were not using sent data.</string>
+    <!-- %1$s is how long the screen was off (summary_hours_minutes or summary_minutes), %2$d the apps, %3$s a size. -->
+    <plurals name="summary_while_off">
+        <item quantity="one">While the screen was off (%1$s), %2$d app you were not using sent %3$s.</item>
+        <item quantity="other">While the screen was off (%1$s), %2$d apps you were not using sent %3$s.</item>
+    </plurals>
+    <string name="summary_while_off_none">While the screen was off (%1$s), no app you were not using sent data.</string>
+    <string name="summary_hours_minutes">%1$d h %2$d min</string>
+    <string name="summary_minutes">%1$d min</string>
+    <!-- The Quick Settings tiles. tile_network_label is the edition's short name, as the launcher shows it. -->
+    <string name="tile_network_label">Datapavan</string>
+    <string name="tile_pause_label">Pause blocking</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_off_until">Off until you turn it on</string>
+    <string name="tile_blocking_on">Blocking trackers</string>
+    <string name="tile_blocking_off">Tracker blocking is off</string>
+    <!-- %1$d is the minutes left of the pause, counted down. -->
+    <plurals name="tile_paused">
+        <item quantity="one">Paused, %1$d minute left</item>
+        <item quantity="other">Paused, %1$d minutes left</item>
+    </plurals>
+    <string name="tile_counts_none">On, no app sent in the background</string>
+    <!-- The summary's counts while the phone is unlocked: %1$d apps, %2$s a size. -->
+    <plurals name="tile_counts">
+        <item quantity="one">On, %1$d app sent %2$s in the background</item>
+        <item quantity="other">On, %1$d apps sent %2$s in the background</item>
+    </plurals>
+    <plurals name="tile_counts_while_off">
+        <item quantity="one">On, %1$d app sent %2$s with the screen off</item>
+        <item quantity="other">On, %1$d apps sent %2$s with the screen off</item>
+    </plurals>
 </resources>

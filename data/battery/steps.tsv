@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: CC-BY-4.0
+# The phone makers' battery managers, step by step, for Datapavan Advanced's setup checklist (W9, part 2; ADR 0034, the
+# "Onboarding" and "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" bullets; docs/VPN.md, "Engineering constraints"): how to keep
+# a maker's own battery manager from putting Advanced to sleep or stopping it. Chosen on the phone by Build.MANUFACTURER
+# and the Android version. Every step has its source: the maker's own help page first; dontkillmyapp.com, whose
+# content is under CC BY 4.0 (Urbandroid Team, https://github.com/urbandroid-team/dont-kill-my-app/blob/master/LICENCE),
+# only where no maker page gives the step. A maker with no sourced step for an Android version gets no guide there.
+# The words are the network part's strings (battery_step_*); the labels are the maker's own words as the source writes
+# them in English, quoted as facts of its interface, never its prose. scripts/battery-guides.py checks this file.
+# Columns, by tabs:
+#   maker     Build.MANUFACTURER in lower case
+#   api       the Android versions it holds for: 30-34, 35- (35 and later); the maker's OS version named in the
+#             comment above each group, its Android version inferred from the OS's known base where the source does
+#             not say it
+#   order     the step's place, 1 first, within the maker and range
+#   string    the network part's string that says it (battery_step_*)
+#   labels    what fills the string's places, in order, separated by '|'; a path's levels by ' > '; '-' for none
+#   source    the page the step is read from (retrieved 2026-11-30)
+#   licence   maker (a fact read on the maker's own page, its labels quoted) or CC-BY-4.0 (adapted from dontkillmyapp.com)
+#   checked   device:MODEL BUILD where a phone's screen showed the step; confirm:A56 for a Samsung row the maintainer
+#             confirms on the Galaxy A56 (never driven by an agent); unchecked otherwise
+#
+# Samsung, One UI 2 (Android 10): App power management.
+samsung	29-29	1	battery_step_open	Device care > Battery > App power management	https://dontkillmyapp.com/samsung	CC-BY-4.0	unchecked
+samsung	29-29	2	battery_step_off	Put unused apps to Sleep	https://dontkillmyapp.com/samsung	CC-BY-4.0	unchecked
+samsung	29-29	3	battery_step_add	Apps that won't be put to sleep	https://dontkillmyapp.com/samsung	CC-BY-4.0	unchecked
+# Samsung, One UI 3 to 6 (Android 11 to 14): Background usage limits.
+samsung	30-34	1	battery_step_open	Battery and device care > Battery > Background usage limits	https://www.samsung.com/us/support/answer/ANS00088422/	maker	unchecked
+samsung	30-34	2	battery_step_remove	Sleeping apps|Deep sleeping apps	https://www.samsung.com/ca/support/mobile-devices/galaxy-phone-sleeping-apps/	maker	unchecked
+samsung	30-34	3	battery_step_add	Never sleeping apps	https://www.samsung.com/ca/support/mobile-devices/galaxy-phone-sleeping-apps/	maker	unchecked
+samsung	30-34	4	battery_step_off	Put unused apps to sleep	https://www.samsung.com/us/support/answer/ANS00088422/	maker	unchecked
+# Samsung, One UI 7 and later (Android 15 and later): the list renamed "Never auto sleeping apps".
+samsung	35-	1	battery_step_open	Battery > Background usage limits	https://www.samsung.com/us/support/answer/ANS10002534/	maker	confirm:A56
+samsung	35-	2	battery_step_remove	Sleeping apps|Deep sleeping apps	https://www.samsung.com/us/support/answer/ANS00088422/	maker	confirm:A56
+samsung	35-	3	battery_step_add	Never auto sleeping apps	https://www.samsung.com/us/support/answer/ANS10002534/	maker	confirm:A56
+samsung	35-	4	battery_step_off	Put unused apps to sleep	https://www.samsung.com/us/support/answer/ANS10002534/	maker	confirm:A56
+# Xiaomi, MIUI 12.5 to 14 (Android 12 and 13).
+xiaomi	31-33	1	battery_step_open	Apps	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
+xiaomi	31-33	2	battery_step_app	-	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
+xiaomi	31-33	3	battery_step_open	App permissions	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
+xiaomi	31-33	4	battery_step_on	Background autostart	https://dontkillmyapp.com/xiaomi	CC-BY-4.0	unchecked
+# Xiaomi, HyperOS (Android 14 and later).
+xiaomi	34-	1	battery_step_open	Apps > Permissions > Background autostart	https://www.mi.com/global/support/faq/details/KA-507608/	maker	unchecked
+xiaomi	34-	2	battery_step_on_app	-	https://www.mi.com/global/support/faq/details/KA-507608/	maker	unchecked
+xiaomi	34-	3	battery_step_open	Battery	https://www.mi.com/global/support/faq/details/KA-538010/	maker	unchecked
+xiaomi	34-	4	battery_step_app	-	https://www.mi.com/global/support/faq/details/KA-538010/	maker	unchecked
+xiaomi	34-	5	battery_step_choose	No restrictions	https://www.mi.com/global/support/faq/details/KA-538010/	maker	unchecked
+# Huawei, EMUI 10 and later (Android 10 and later).
+huawei	29-	1	battery_step_open	Phone Manager > App launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-	2	battery_step_choose_for_app	Manage manually	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-	3	battery_step_on	Auto-launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-	4	battery_step_on	Secondary launch	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+huawei	29-	5	battery_step_on	Run in background	https://consumer.huawei.com/en/support/content/en-us15850065/	maker	unchecked
+# OnePlus, OxygenOS: no maker page gives the steps, and dontkillmyapp.com names no OxygenOS version.
+oneplus	29-	1	battery_step_open	Battery > Battery optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+oneplus	29-	2	battery_step_app	-	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+oneplus	29-	3	battery_step_choose	Don't optimize	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+oneplus	29-	4	battery_step_open	Advanced optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+oneplus	29-	5	battery_step_off	Deep optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+oneplus	29-	6	battery_step_off	Sleep standby optimization	https://dontkillmyapp.com/oneplus	CC-BY-4.0	unchecked
+# Realme, realme UI 1.0 to 3.0 (Android 10 to 12L).
+realme	29-32	1	battery_step_open	Battery > Battery usage	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	29-32	2	battery_step_app	-	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	29-32	3	battery_step_on	Allow Background Activity	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	29-32	4	battery_step_on	Allow auto launch	https://www.realme.com/in/support/kw/doc/2068406	maker	unchecked
+# Realme, realme UI 4.0 and 5.0 (Android 13 and 14).
+realme	33-34	1	battery_step_open	Battery > More settings > App battery management	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	33-34	2	battery_step_app	-	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	33-34	3	battery_step_on	Allow Background Activity	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+# Realme, realme UI 6.0 and 7.0 (Android 15 and 16).
+realme	35-	1	battery_step_open	Battery > Power saving settings > App battery management	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	35-	2	battery_step_app	-	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+realme	35-	3	battery_step_on	Allow Background Activity	https://www.realme.com/in/support/kw/doc/2068409	maker	unchecked
+# Vivo, Funtouch OS 3.0 and later (every Android version Advanced runs on).
+vivo	29-	1	battery_step_open	Battery > High background power consumption	https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/	maker	unchecked
+vivo	29-	2	battery_step_on_app	-	https://www.vivoglobal.ph/questionlist/How-to-turn-onoff-High-background-power-consumption/	maker	unchecked
+vivo	29-	3	battery_step_open	More settings > Permission management > Autostart	https://www.vivoglobal.ph/questionlist/app-manager/	maker	unchecked
+vivo	29-	4	battery_step_on_app	-	https://www.vivoglobal.ph/questionlist/app-manager/	maker	unchecked
