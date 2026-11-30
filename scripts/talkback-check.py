@@ -31,7 +31,13 @@ SCRIPTS = ((re.compile(r"[\u0600-\u06FF]"), ("fas", "ara")), (re.compile(r"[\u04
 CODES = {"fa": ("fa", "fas"), "ar": ("ar", "ara")}
 # Screens opened by a click, where TalkBack should say something on arriving.
 # Not "now-paused": its confirmation is a line shown only while the VPN runs, and the walk runs with the VPN off.
-CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check)$")
+# Advanced's onboarding and checklist (W9, part 2) open as windows of their own, named by their window's title.
+CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what)$")
+# SystemUI's Quick Settings panel, walked for the tiles' words (W9, part 2): its headings are SystemUI's, not the app's;
+# what must hold there is that each tile is said with its state and subtitle.
+SYSTEM_PANELS = {"qs-tiles"}
+# The tiles' labels, in English until part 3's translations.
+TILES = ("Datapavan", "Pause blocking")
 # TalkBack's own hint, "Double-tap to <action>", carries the app's name for the action (an onClickLabel), which Compose
 # takes as plain text: in the phone's language (a known gap in docs/ACCESSIBILITY.md), not counted.
 HINT = re.compile(r"^(Double-tap|Double-tap and hold) to ")
@@ -71,6 +77,13 @@ def check(path):
             if script.search(text) and asked not in languages:
                 problems.append(f"said in the wrong voice ({asked}): {text[:50]!r}")
                 break
+    if screen in SYSTEM_PANELS:
+        # Each tile is said with its subtitle (its state) after its name, as SystemUI joins them: "Datapavan, Off".
+        spoken = [s.split("\t", 1)[1] for s in said]
+        for label in TILES:
+            if not any(re.search(re.escape(label) + r"\s*[,\u060c]\s*\S", s) for s in spoken):
+                problems.append(f"the tile {label!r} was not said with its state")
+        return problems
     if not any(n[3] == "heading" for n in nodes):
         problems.append("no heading")
     if locale in CODES:

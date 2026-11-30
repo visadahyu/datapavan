@@ -14,6 +14,10 @@
 #
 #   scripts/talkback-walk.sh [output directory, default build/talkback]
 #
+# WALK_ONLY=setup walks only W9 part 2's screens: Advanced's onboarding, from Settings' "Set up again" with the answers
+# of a user who answers "No", its setup checklist, and the two Quick Settings tiles in SystemUI's panel, whose state and
+# subtitle TalkBack says (W9 part 2's S-tier verdict). Without it every screen is walked, these last.
+#
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
 set -euo pipefail
@@ -156,9 +160,33 @@ walk() {
 
 start_activity() { adb shell am start -W -n "$PKG/$1" "${@:2}" >/dev/null; }
 
+# W9 part 2: onboarding again from Settings, answered as "No", the checklist after it, and the tiles in SystemUI's panel.
+walk_setup() {
+    adb shell am force-stop "$PKG"
+    begin; start_activity "$AUDIT"; sleep 6
+    begin; click settings
+    begin; click setup-again; walk setup-what
+    begin; click setup-next; walk setup-profile
+    click profile-answer-no
+    begin; click profile-question-continue; walk setup-retention
+    click setup-retention-0
+    begin; click setup-next; sleep 4; walk setup-tool
+    begin; click setup-next; walk setup-start
+    begin; click setup-skip; sleep 4; walk setup-checklist
+    adb shell cmd statusbar add-tile "$PKG/org.visadahyu.datapavan.network.tiles.NetworkTile" >/dev/null
+    adb shell cmd statusbar add-tile "$PKG/org.visadahyu.datapavan.network.tiles.PauseTile" >/dev/null
+    adb shell input keyevent KEYCODE_HOME
+    begin; adb shell cmd statusbar expand-settings >/dev/null; sleep 4; walk qs-tiles
+    adb shell cmd statusbar collapse >/dev/null
+}
+
 talkback_on
 for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell cmd locale set-app-locales "$PKG" --locales "$locale"
+    if [ "${WALK_ONLY:-}" = setup ]; then
+        walk_setup
+        continue
+    fi
     adb shell am force-stop "$PKG"
     begin; start_activity "$AUDIT"; sleep 6; walk summary
     for tab in apps phone network; do begin; click "nav-$tab"; walk "$tab"; done
@@ -185,6 +213,7 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell am force-stop "$PKG"
     start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 4
     begin; click now-pause; walk now-paused
+    walk_setup
 done
 
 # What a reader of the record looks for first.

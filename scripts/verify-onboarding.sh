@@ -1,0 +1,421 @@
+#!/usr/bin/env bash
+# W9 part 2's emulator check (docs/VPN.md, "Onboarding, the checklist and the tiles"): Advanced's onboarding, its setup
+# checklist, the summary notification and the two Quick Settings tiles, on the emulators of Android 11, 15 and 17, in
+# the network shard. Nothing names a real app or server: the other VPN is the lab's own reference observer
+# (lab/gaps-observer), which forwards nothing.
+#   1. a first start opens onboarding's first step, a tile's tap before the question opens onboarding, nothing is posted;
+#   2. "I'm not sure" asks for Advanced's own code first, shows what it costs, and skips the retention; the summary is off;
+#   3. "No": the retention is asked; Android's notifications are asked in the start's context (Android 13 and later), a
+#      refusal of the VPN consent is said and onboarding goes on to the checklist;
+#   4. Android 17: the local-network grant is asked from the checklist, with "Now"'s flag that it was asked once;
+#   5. the VPN settings, the battery list and "Pause app activity if unused" open;
+#   6. "Pause app activity if unused" (Android 12 and later; PermissionController's hibernation job with a threshold of a
+#      second, run by hand, never by waiting): a running tunnel is skipped, a stopped Advanced is hibernated, the user's
+#      switch off keeps it, as the checklist says;
+#   7. the tiles, added and clicked through cmd statusbar: "Datapavan" starts and stops the tunnel, "Pause blocking"
+#      pauses blocking for ten minutes and a second tap resumes; the summary is posted hidden on the lock screen, local
+#      only, low, naming no app;
+#   8. with a PIN set (locksettings, removed after): the tile shows no count once the screen went off, and a tap on the
+#      locked phone stops nothing until the phone is unlocked;
+#   9. with the lab's VPN up, the tile starts nothing: the network screen says what starting would do, and the lab's VPN
+#      keeps the slot;
+#  10. a restart without always-on leaves the tile at "Off until you turn it on" and the checklist's always-on at "needs
+#      a look"; then always-on with lockdown, set through secure settings and a reboot: the tunnel reads both, the tile's
+#      Off opens the stop's confirmation, and Android does not start the tunnel again once Advanced stopped it (AOSP's
+#      Vpn); the settings cleared and the emulator restarted after, so that no lockdown outlives the check.
+#
+#   scripts/verify-onboarding.sh [Advanced's debug APK]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APK="${1:-$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk}"
+OBSERVER_APK="$ROOT/build/gaps-observer/gaps-observer.apk"
+PKG=org.visadahyu.datapavan.advanced
+AUDIT=org.visadahyu.datapavan.MainActivity
+NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
+SETUP=org.visadahyu.datapavan.network.setup.SetupActivity
+SERVICE=org.visadahyu.datapavan.network.NetworkVpnService
+TILE=$PKG/org.visadahyu.datapavan.network.tiles.NetworkTile
+PAUSE=$PKG/org.visadahyu.datapavan.network.tiles.PauseTile
+OBSERVER=org.visadahyu.lab.gapsobserver
+CODE=246813
+PIN=1111
+# shellcheck source=scripts/adb-ui.sh
+. "$ROOT/scripts/adb-ui.sh"
+
+[ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL to the emulator's serial" >&2; exit 2; }
+is_emulator || { echo "verify-onboarding.sh runs on an emulator only" >&2; exit 2; }
+SDK=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+PIN_SET=""
+ALWAYS_ON_SET=""
+
+cleanup() {
+    adb shell cmd statusbar collapse >/dev/null 2>&1 || true
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    if [ -n "$PIN_SET" ]; then adb shell locksettings clear --old "$PIN" >/dev/null 2>&1 || true; fi
+    if [ -n "$ALWAYS_ON_SET" ]; then
+        adb shell settings delete secure always_on_vpn_app >/dev/null 2>&1 || true
+        adb shell settings put secure always_on_vpn_lockdown 0 >/dev/null 2>&1 || true
+    fi
+    adb shell device_config delete permissions auto_revoke_unused_threshold_millis2 >/dev/null 2>&1 || true
+    adb shell device_config delete permissions auto_revoke_check_frequency_millis >/dev/null 2>&1 || true
+    adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default >/dev/null 2>&1 || true
+    adb shell cmd statusbar remove-tile "$TILE" >/dev/null 2>&1 || true
+    adb shell cmd statusbar remove-tile "$PAUSE" >/dev/null 2>&1 || true
+    adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
+    adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+}
+check_evidence_on cleanup
+
+fail() {
+    check_failed "$*"
+    echo "ONBOARDING CHECK FAILED: $*" >&2
+    echo "the service's lines:" >&2
+    dump 2>/dev/null | grep -E '^ *(running|always-on|tiles|summary|blocking )' >&2 || true
+    echo "onboarding's file: $(setup_file)" >&2
+    echo "the tiles' last lines:" >&2
+    tile_log | tail -8 >&2 || true
+    if adb shell uiautomator dump "$DUMP" >/dev/null 2>&1; then
+        echo "On screen:" >&2
+        adb shell cat "$DUMP" | grep -o 'text="[^"]\+"' | head -20 >&2 || true
+    fi
+    adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
+    exit 1
+}
+ok() { echo "ok: $*"; }
+
+dump() { adb shell dumpsys activity service "$PKG/$SERVICE" "$@" </dev/null | tr -d '\r'; }
+running() { grep -q '^ *running true$' <<<"$(dump 2>/dev/null)"; }
+stopped() { ! running; }
+setup_file() { adb shell run-as "$PKG" cat no_backup/setup </dev/null 2>/dev/null | tr -d '\r' | paste -sd ' ' -; }
+tile_log() { adb logcat -d -s DatapavanTile </dev/null | tr -d '\r' | sed -n 's/.*DatapavanTile: //p'; }
+last_tile() { tile_log | grep "^tile $1 state" | tail -1; }
+# The window with the focus, as "package/class", from the window manager's dump, which Android 11 to 17 all print
+# (adb-ui.sh's resumed_and_focused reads topResumedActivity, which Android 11's dump lacks).
+focused() { adb shell dumpsys window </dev/null | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\)}.*/\1/p' | head -1; }
+top_is() { [ "$(focused)" = "$1" ]; }
+# Presses Back and waits until the window $1 has the focus.
+back_to_window() {
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    within "${2:-15}" top_is "$1"
+}
+summary_posted() { grep -q "id=7301" <<<"$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep "pkg=$PKG")"; }
+
+# Types the code into the field tagged $1, as verify-profile.sh does.
+type_into() {
+    tap_id "$1" || fail "no field $1 on the screen"
+    sleep 1
+    adb shell input text "$2"
+    adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+}
+# Taps a button of Android's own dialog by its resource id, waiting for it.
+tap_android() { within 20 has_id "$1" || fail "Android's dialog did not show $1"; tap_id "$1"; }
+first_start() {
+    adb shell input keyevent KEYCODE_WAKEUP
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
+    adb shell am force-stop "$PKG"
+    adb shell am start -n "$PKG/$AUDIT" >/dev/null </dev/null
+}
+# Quick Settings opened afresh: the tiles are not active ones, so SystemUI binds them, and takes their clicks, while it
+# shows them, and they draw from the phone's state as it opens.
+panel() {
+    adb shell cmd statusbar collapse </dev/null >/dev/null
+    sleep 1
+    adb shell cmd statusbar expand-settings </dev/null >/dev/null
+    sleep 3
+}
+click() {
+    panel
+    adb logcat -c
+    adb shell cmd statusbar click-tile "$1" </dev/null >/dev/null
+    sleep 4
+}
+# Unlocks the phone's keyguard (the PIN set for step 8).
+phone_unlock() {
+    adb shell input keyevent KEYCODE_WAKEUP
+    sleep 1
+    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    sleep 1
+    adb shell input text "$PIN"
+    adb shell input keyevent KEYCODE_ENTER
+    sleep 3
+}
+reboot_and_unlock() {
+    adb shell sync
+    adb reboot
+    sleep 20
+    timeout 300 adb wait-for-device
+    for _ in $(seq 1 120); do
+        [ "$(adb shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '\r')" = 1 ] && break
+        sleep 2
+    done
+    sleep 5
+    for _ in 1 2 3; do
+        adb shell input keyevent KEYCODE_WAKEUP
+        adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+        sleep 3
+        grep -q 'RUNNING_UNLOCKED' <<<"$(adb shell dumpsys user </dev/null | tr -d '\r')" && return 0
+    done
+    fail "the emulator did not unlock after its reboot"
+}
+
+"$ROOT/lab/gaps-observer/build.sh" >/dev/null
+adb install -r "$APK" >/dev/null
+adb shell pm clear "$PKG" >/dev/null
+adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
+adb install "$OBSERVER_APK" >/dev/null
+
+echo "== 1. a first start opens onboarding"
+first_start
+within 30 has_id setup-what || fail "Advanced's first start did not open onboarding's first step"
+top_is "$PKG/$SETUP" || fail "onboarding is not the screen on top at the first start"
+summary_posted && fail "a summary was posted before the question"
+adb shell cmd statusbar add-tile "$TILE" </dev/null >/dev/null
+adb shell cmd statusbar add-tile "$PAUSE" </dev/null >/dev/null
+adb shell input keyevent KEYCODE_HOME
+click "$TILE"
+grep -q '^tile network click ONBOARDING' <<<"$(tile_log)" || fail "a tap before the question did not choose onboarding: $(tile_log | tail -2)"
+within 15 has_id setup-what || fail "a tap of the tile before the question did not open onboarding"
+grep -qE '^tile network state .* subtitle (Off|On)$' <<<"$(last_tile network)" || fail "the tile drew more than its state before the question: $(last_tile network)"
+ok "onboarding at the first start and from the tile, nothing posted"
+
+echo "== 2. \"I'm not sure\": the code first, its costs, no retention, the summary off"
+tap_id setup-next || fail "no Next on the first step"
+within 15 has_id setup-profile || fail "the question did not follow the first step"
+scroll_to_id profile-answer-unsure && tap_id profile-answer-unsure || fail "no answer I'm not sure"
+scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue under the question"
+within 15 has_id lock-set-code || fail "I'm not sure with no code did not ask for Advanced's code first"
+[ "$(adb shell run-as "$PKG" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r')" != on ] || fail "the switch turned on before the code was set"
+type_into lock-set-code "$CODE"
+type_into lock-set-again "$CODE"
+tap_id lock-set-save || fail "no button to set the code"
+within 30 has_id profile-unsure-continue || fail "the screen after I'm not sure did not show"
+[ "$(adb shell run-as "$PKG" cat no_backup/profile </dev/null | tr -d '\r')" = on ] || fail "I'm not sure did not turn the switch on"
+tap_id profile-unsure-continue || fail "no way on from the screen after I'm not sure"
+within 30 has_id setup-tool || fail "the profile on did not go on to the tool's step"
+grep -q 'summary=off' <<<"$(setup_file)" || fail "the summary is not off under the profile: $(setup_file)"
+grep -q 'retention' <<<"$(setup_file)" && fail "the retention was passed under the profile: $(setup_file)"
+ok "the code first, the retention skipped, the summary off: $(setup_file)"
+
+echo "== 3. \"No\": the retention, the notifications in the start's context, a consent refused"
+adb shell pm clear "$PKG" >/dev/null
+# No VPN consent held, as on a phone where Advanced was never started: Android's dialog asks.
+adb shell appops set "$PKG" ACTIVATE_VPN ignore </dev/null
+[ "$SDK" -lt 33 ] || adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
+first_start
+onboard_no() {
+    within 30 has_id setup-what || fail "onboarding did not open after a clear"
+    tap_id setup-next
+    within 15 has_id setup-profile || fail "the question did not show"
+    scroll_to_id profile-answer-no && tap_id profile-answer-no || fail "no answer No"
+    scroll_to_id profile-question-continue && tap_id profile-question-continue || fail "no Continue"
+    within 15 has_id setup-retention || fail "No did not ask the retention"
+    tap_id setup-retention-1 || fail "no choice of one day"
+    scroll_to_id setup-next && tap_id setup-next || fail "no Next under the retention"
+    within 30 has_id setup-tool-found || fail "the tool's step did not say what it found"
+    scroll_to_id setup-next && tap_id setup-next || fail "no Next on the tool's step"
+    within 15 has_id setup-start || fail "the start did not follow the tool's step"
+}
+onboard_no
+grep -q 'summary=on' <<<"$(setup_file)" || fail "No with the switch left on did not keep the summary on: $(setup_file)"
+tap_id setup-start-button || fail "no start button"
+if [ "$SDK" -ge 33 ]; then
+    within 20 has_id com.android.permissioncontroller:id/permission_allow_button || fail "the start did not ask for notifications"
+    tap_id com.android.permissioncontroller:id/permission_allow_button
+fi
+tap_android android:id/button2
+within 15 has_id setup-refused || fail "a refused consent was not said"
+tap_id setup-skip || fail "no Not now after the refusal"
+within 15 has_id setup-checklist || fail "onboarding did not go on to the checklist after the refusal"
+grep -q 'start' <<<"$(setup_file)" || fail "onboarding is not done after Not now: $(setup_file)"
+ok "the retention asked, the notifications in context, the refusal said, the checklist after it"
+
+echo "== 4. the local network, Android 17"
+if [ "$SDK" -ge 37 ]; then
+    scroll_to_id setup-local-network && tap_id setup-local-network || fail "the checklist offers no local-network grant"
+    within 15 has_id com.android.permissioncontroller:id/grant_dialog || fail "Android was not asked for the local-network grant"
+    tap_id com.android.permissioncontroller:id/permission_deny_button || adb shell input keyevent KEYCODE_BACK
+    sleep 2
+    grep -q 'name="asked_local_network" value="true"' <<<"$(adb shell run-as "$PKG" cat shared_prefs/now_screen.xml </dev/null | tr -d '\r')" ||
+        fail "the checklist's ask did not set Now's flag that Android was asked once"
+    ok "the grant asked once, the flag shared with Now"
+else
+    echo "skipped: Android $SDK has no local-network grant"
+fi
+
+echo "== 5. the VPN settings, the battery list and Pause app activity if unused open"
+for item in setup-vpn-settings setup-battery-list setup-unused; do
+    if [ "$item" = setup-unused ] && [ "$SDK" -lt 30 ]; then continue; fi
+    scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
+    sleep 3
+    case $(focused) in
+        com.android.settings/* | com.google.android.permissioncontroller/* | com.android.permissioncontroller/*) ;;
+        *) fail "$item opened $(focused), not Android's settings" ;;
+    esac
+    back_to_window "$PKG/$SETUP" 15 || fail "Back from $item did not return to the checklist: $(focused)"
+done
+ok "Android's VPN, battery and unused-app settings open from the checklist"
+
+allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+[ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+[ "$SDK" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
+
+echo "== 6. Pause app activity if unused: Android exempts no VPN app"
+if [ "$SDK" -ge 31 ]; then
+    CONTROLLER=$(adb shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package:\(com\(\.google\)\{0,1\}\.android\.permissioncontroller\)$/\1/p' | head -1)
+    [ -n "$CONTROLLER" ] || fail "no permission controller on this emulator"
+    hibernation_run() {
+        # The job skips its first run after it was scheduled (HibernationPolicy's SKIP_NEXT_RUN): run it three times.
+        for _ in 1 2 3; do
+            adb shell cmd jobscheduler run -f "$CONTROLLER" 2 </dev/null >/dev/null
+            sleep 8
+        done
+        adb shell cmd app_hibernation get-state "$PKG" </dev/null | tr -d '\r'
+    }
+    adb shell device_config put permissions auto_revoke_unused_threshold_millis2 1000 </dev/null
+    adb shell device_config put permissions auto_revoke_check_frequency_millis 1000 </dev/null
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+    within 30 running || fail "the tunnel did not start for the hibernation run"
+    adb shell input keyevent KEYCODE_HOME
+    sleep 3
+    [ "$(hibernation_run)" = false ] || fail "a running tunnel's app was hibernated"
+    running || fail "the hibernation run stopped the running tunnel"
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null </dev/null
+    within 20 stopped || fail "the tunnel did not stop"
+    adb shell input keyevent KEYCODE_HOME
+    adb shell am force-stop "$PKG"
+    sleep 3
+    [ "$(hibernation_run)" = true ] || fail "Advanced, stopped and unused, was not hibernated: a VPN app is not exempt"
+    adb shell cmd app_hibernation set-state "$PKG" false </dev/null
+    adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore </dev/null
+    [ "$(hibernation_run)" = false ] || fail "the user's switch off did not keep Advanced from hibernation"
+    adb shell device_config delete permissions auto_revoke_unused_threshold_millis2 </dev/null >/dev/null
+    adb shell device_config delete permissions auto_revoke_check_frequency_millis </dev/null >/dev/null
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
+    within 20 has_id setup-open || fail "the network screen has no way to the checklist"
+    tap_id setup-open
+    within 20 has_id setup-checklist || fail "the network screen's way in did not open the checklist"
+    scroll_to_id setup-unused-off || fail "the checklist does not say that Pause app activity if unused is off"
+    adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default </dev/null
+    ok "a running tunnel skipped, a stopped Advanced hibernated, the user's switch keeps it, the checklist says so"
+else
+    echo "skipped: Android $SDK revokes only runtime permissions, of which Advanced has none there"
+fi
+
+echo "== 7. the tiles"
+adb shell am force-stop "$PKG"
+click "$TILE"
+within 30 running || fail "the Datapavan tile did not start the tunnel: $(tile_log | tail -2)"
+grep -q '^tile network click START' <<<"$(tile_log)" || fail "the tile's tap was not a start"
+click "$TILE"
+within 20 stopped || fail "the Datapavan tile did not stop the tunnel"
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 30 running || fail "the tunnel did not start again"
+dump blocking-set on >/dev/null
+click "$PAUSE"
+paused=$(dump | sed -n 's/^ *blocking on paused-ms \([0-9]*\) .*/\1/p')
+[ "${paused:-0}" -gt 590000 ] && [ "$paused" -le 600000 ] || fail "the pause tile did not pause blocking for ten minutes: ${paused:-none}"
+grep -q 'subtitle Paused, 10 minutes left' <<<"$(last_tile pause)" || fail "the pause tile does not count ten minutes: $(last_tile pause)"
+click "$PAUSE"
+[ "$(dump | sed -n 's/^ *blocking on paused-ms \([0-9]*\) .*/\1/p')" = 0 ] || fail "a second tap did not resume blocking"
+dump blocking-set off >/dev/null
+adb shell cmd statusbar collapse >/dev/null
+within 90 summary_posted || fail "no summary was posted after No with the summary on"
+notice=$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") { inside = index($0, pkg) > 0 && index($0, "id=7301") > 0 } inside')
+grep -q 'importance=2' <<<"$notice" || fail "the summary is not of low importance"
+grep -q 'LOCAL_ONLY' <<<"$notice" || fail "the summary is not local only"
+grep -qE 'vis=(-1|SECRET)' <<<"$notice" || fail "the summary is not hidden on the lock screen"
+text=$(sed -n 's/.*android.text=String (\(.*\))$/\1/p' <<<"$notice" | head -1)
+grep -qE '^(In the last 10 minutes|While the screen was off)' <<<"$text" || fail "the summary's words: $text"
+for app in $(adb shell pm list packages -3 </dev/null | tr -d '\r' | sed 's/^package://'); do
+    grep -qF "$app" <<<"$text" && fail "the summary names $app"
+done
+ok "the tiles start, stop, pause and resume; the summary is low, local only, hidden on the lock screen: $text"
+
+echo "== 8. a PIN: no count once the screen went off, nothing stopped from a locked phone"
+adb shell locksettings set-pin "$PIN" >/dev/null
+PIN_SET=1
+panel
+grep -qE 'subtitle On, ' <<<"$(last_tile network)" || fail "the unlocked tile shows no count: $(last_tile network)"
+adb logcat -c
+adb shell input keyevent KEYCODE_SLEEP
+sleep 3
+grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the tile kept its count after the screen went off: $(last_tile network)"
+adb shell input keyevent KEYCODE_WAKEUP
+sleep 2
+panel
+dump_screen || fail "the locked screen could not be read"
+bounds=$(adb shell cat "$DUMP" | grep -o 'text="Datapavan, [^"]*"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+[ -n "$bounds" ] || fail "the locked phone's Quick Settings show no Datapavan tile"
+grep -q 'text="Datapavan, On"' <<<"$(adb shell cat "$DUMP")" || fail "the locked phone's tile says more than On"
+adb logcat -c
+set -- $bounds
+adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+sleep 3
+grep -q '^tile network click STOP locked true' <<<"$(tile_log)" || fail "the locked tap was not seen as locked: $(tile_log | tail -2)"
+running || fail "a tap on the locked phone stopped the tunnel before the unlock"
+adb shell input text "$PIN"
+adb shell input keyevent KEYCODE_ENTER
+within 20 stopped || fail "the tap did not stop the tunnel once the phone was unlocked"
+adb shell locksettings clear --old "$PIN" >/dev/null
+PIN_SET=""
+ok "no count after screen-off; the locked tap waited for the unlock"
+
+echo "== 9. another VPN up: the tile starts nothing"
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+adb shell appops set "$OBSERVER" ACTIVATE_VPN allow </dev/null
+adb shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null </dev/null
+sleep 5
+grep -q "Active package name: $OBSERVER" <<<"$(adb shell dumpsys vpn_management </dev/null | tr -d '\r')" || fail "the lab's VPN did not come up"
+click "$TILE"
+grep -q '^tile network click OTHER_VPN' <<<"$(tile_log)" || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
+within 20 has_id other-vpn-confirm || fail "the network screen did not say what starting would do"
+grep -q "Active package name: $OBSERVER" <<<"$(adb shell dumpsys vpn_management </dev/null | tr -d '\r')" || fail "the tile's tap took the lab's VPN's slot"
+stopped || fail "the tunnel started beside the lab's VPN"
+adb shell input keyevent KEYCODE_BACK
+adb shell am force-stop "$OBSERVER"
+ok "the lab's VPN kept its slot; the network screen asked"
+
+echo "== 10. a restart without always-on, then always-on with lockdown"
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+within 30 running || fail "the tunnel did not start without always-on"
+grep -q '^ *always-on false lockdown false' <<<"$(dump)" || fail "the tunnel read always-on where none is set: $(dump | grep always-on)"
+adb shell input keyevent KEYCODE_HOME
+reboot_and_unlock
+sleep 10
+stopped || fail "the tunnel came back after a restart without always-on"
+panel
+grep -q 'subtitle Off until you turn it on' <<<"$(last_tile network)" || fail "the tile after a restart without always-on: $(last_tile network)"
+adb shell cmd statusbar collapse >/dev/null
+adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
+within 20 has_id setup-open || fail "the network screen did not open after the restart"
+tap_id setup-open
+within 20 has_id setup-checklist || fail "the checklist did not open"
+scroll_to_id setup-item-always-on-attention || fail "the checklist's always-on does not need a look after the restart"
+adb shell input keyevent KEYCODE_HOME
+adb shell am force-stop "$PKG"
+adb shell settings put secure always_on_vpn_app "$PKG"
+adb shell settings put secure always_on_vpn_lockdown 1
+ALWAYS_ON_SET=1
+sleep 3
+reboot_and_unlock
+within 60 running || fail "Android did not start the always-on tunnel at the unlock"
+grep -q '^ *always-on true lockdown true' <<<"$(dump)" || fail "the tunnel did not read always-on and lockdown: $(dump | grep always-on)"
+click "$TILE"
+grep -q '^tile network click LOCKDOWN' <<<"$(tile_log)" || fail "the tile's Off under lockdown was a plain stop: $(tile_log | tail -2)"
+within 20 has_id lockdown-stop-confirm || fail "the tile's Off under lockdown did not open the stop's confirmation"
+running || fail "the tile's Off under lockdown stopped the tunnel"
+tap_id lockdown-stop-confirm
+within 20 stopped || fail "the confirmed stop did not stop the tunnel"
+sleep 60
+stopped || fail "Android started the always-on tunnel again after Advanced stopped it"
+adb shell settings delete secure always_on_vpn_app >/dev/null
+adb shell settings put secure always_on_vpn_lockdown 0
+sleep 3
+reboot_and_unlock
+ALWAYS_ON_SET=""
+ok "Off until you turn it on after a restart; lockdown read and kept; no restart after Advanced's own stop"
+
+echo "ONBOARDING CHECK PASSED (Android $SDK)"

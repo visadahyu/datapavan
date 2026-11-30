@@ -68,6 +68,9 @@ data_gates() {
     # the check's own test; build-site.sh below writes their pages from the same data.
     python3 -I "$ROOT/scripts/guides.py" || failed=1
     python3 -I "$ROOT/scripts/guides.py" --self-test || failed=1
+    # The phone makers' battery guides of Advanced's setup checklist (W9, part 2): every step with its source and licence.
+    python3 -I "$ROOT/scripts/battery-guides.py" || failed=1
+    python3 -I "$ROOT/scripts/battery-guides.py" --self-test || failed=1
     # Android's own labels (ADR 0054): the rows of data/android-labels and every android_label_* fallback, in eight
     # languages, against AOSP's text as scripts/testdata/android-labels-aosp.tsv records it, and the check's own test.
     python3 -I "$ROOT/scripts/android-labels.py" || failed=1

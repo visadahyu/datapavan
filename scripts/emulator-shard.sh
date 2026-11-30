@@ -44,8 +44,9 @@ SHARDS="network audit screens dns proxies blocking profile wireguard"
 checks_of() {
     case $1 in
         # The network part in Datapavan Advanced: its smoke test, its engine end to end, its chaining through a test
-        # tool, the live counters by the apps' states, its connection log, and its release build as users get it.
-        network) echo smoke-network.sh verify-network.sh verify-chain.sh verify-activity.sh verify-log.sh verify-network-release.sh ;;
+        # tool, the live counters by the apps' states, its connection log, its release build as users get it, and its
+        # onboarding, setup checklist, summary notification and tiles (W9, part 2), last, since it restarts the emulator.
+        network) echo smoke-network.sh verify-network.sh verify-chain.sh verify-activity.sh verify-log.sh verify-network-release.sh verify-onboarding.sh ;;
         # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan,
         # the launcher shortcuts, the data pack import, and Android's own labels with the screens that quote them
         # (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard where
