@@ -87,7 +87,11 @@ object LockGate {
                 override fun onResume(owner: LifecycleOwner) = AppLock.refresh(activity)
 
                 override fun onStop(owner: LifecycleOwner) {
-                    if (activity.isChangingConfigurations) return
+                    // Made again at once: the new screen's start follows, and no leave is counted (review N2).
+                    if (activity.isChangingConfigurations) {
+                        lock.handedOver()
+                        return
+                    }
                     val profile = Profile.on(activity)
                     if (lock.stopped(atOnce = profile)) {
                         AppLock.refresh(activity)

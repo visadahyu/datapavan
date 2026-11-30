@@ -210,6 +210,36 @@ class LockCoreTest {
         assertFalse(lock.open)
     }
 
+    /**
+     * A rotation (W9, part 1, review N2): the screen stops to be made again, its new self starts, and only then does the
+     * user leave. The leave locks at once under the profile and the timeout counts from it, as without the rotation;
+     * the stop of a rotation counts as no leave, and no start goes without its stop.
+     */
+    @Test
+    fun a_rotation_then_a_leave_still_locks() {
+        val lock = lock()
+        lock.set("246813".toCharArray(), count)
+        lock.started(atOnce = true)
+        lock.handedOver()
+        lock.started(atOnce = true)
+        assertTrue("a rotation is no leave", lock.open)
+        assertTrue("the leave after a rotation locks under the profile", lock.stopped(atOnce = true))
+        assertFalse(lock.open)
+        // Without the profile: rotated twice, then left; the timeout runs from the leave.
+        assertEquals(LockCore.Tried.Opened, lock.unlock("246813".toCharArray()))
+        lock.started(atOnce = false)
+        repeat(2) {
+            lock.handedOver()
+            now += 120_000
+            lock.started(atOnce = false)
+            assertTrue("a rotation starts no timeout", lock.open)
+        }
+        assertFalse(lock.stopped(atOnce = false))
+        now += 60_000
+        lock.started(atOnce = false)
+        assertFalse("the timeout after the leave", lock.open)
+    }
+
     /** The screen-off and a trigger lock; removing the code opens; a wipe that takes the lock leaves no code. */
     @Test
     fun lock_remove_and_wipe() {

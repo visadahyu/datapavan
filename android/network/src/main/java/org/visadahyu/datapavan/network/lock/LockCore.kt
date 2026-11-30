@@ -211,6 +211,15 @@ class LockCore(
         shown++
     }
 
+    /**
+     * A guarded screen stopped to be made again at once (a rotation, a fold, a new font size or split screen): the new
+     * one's [started] follows, so this counts neither as a leave nor for the timeout (W9, part 1, review N2).
+     */
+    @Synchronized
+    fun handedOver() {
+        shown = (shown - 1).coerceAtLeast(0)
+    }
+
     /** A guarded screen stopped; [atOnce] (the profile) locks as soon as the last one has. Returns whether it locked. */
     @Synchronized
     fun stopped(atOnce: Boolean): Boolean {
