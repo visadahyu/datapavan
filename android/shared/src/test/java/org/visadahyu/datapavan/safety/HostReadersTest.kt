@@ -120,6 +120,51 @@ class HostReadersTest {
         assertEquals(listOf("org.visadahyu.datapavan.advanced"), HostReaders.strangers(listOf("org.visadahyu.datapavan.advanced"), "org.visadahyu.datapavan"))
     }
 
+    /**
+     * A process Android starts for the app is named after the zygote, then `<pre-initialized>`, before it is bound, and
+     * the crash dumper runs a moment under the app's UID (review O m1): only a name the same process carries in both
+     * readings counts, and those passing names never do.
+     */
+    @Test
+    fun `processes count only when both readings show them under one name`() {
+        val pkg = "org.visadahyu.datapavan.advanced"
+        val starting = mapOf(4100 to pkg, 4200 to "zygote64", 4300 to "/apex/com.android.runtime/bin/crash_dump64")
+        val started = mapOf(4100 to pkg, 4200 to "<pre-initialized>", 4400 to "usap64")
+        assertEquals(emptyList<String>(), HostReaders.strangers(HostReaders.steadyNames(starting, started), pkg))
+        val bound = mapOf(4100 to pkg, 4200 to "$pkg:network")
+        assertEquals(emptyList<String>(), HostReaders.strangers(HostReaders.steadyNames(bound, bound), pkg))
+        // A slow start, seen twice before it is bound, and a cloner's own process, seen twice.
+        val slow = mapOf(4100 to pkg, 4200 to "<pre-initialized>", 4500 to "com.lbe.parallel.intl:p0")
+        assertEquals(listOf("com.lbe.parallel.intl:p0"), HostReaders.strangers(HostReaders.steadyNames(slow, slow), pkg))
+    }
+
+    /** A network part started by the ask itself was not running when the page looked (review O m1). */
+    @Test
+    fun `a process started after the ask was started by it`() {
+        assertTrue(HostReaders.startedBy(started = 10_500, asked = 10_000))
+        assertFalse(HostReaders.startedBy(started = 2_000, asked = 10_000))
+        assertFalse(HostReaders.startedBy(started = 10_500, asked = 0))
+    }
+
+    /**
+     * On a phone whose system user runs no person's apps (headless, Android 12 and later), the first person's user is
+     * not the system user: that alone is no space of its own (review O m6).
+     */
+    @Test
+    fun `a space of its own, on phones with and without a headless system user`() {
+        // Android 13 and later: a profile is one, on either kind of phone; a headless phone's main user is not.
+        assertTrue(HostReaders.otherSpace(profile = true, systemUser = false, headless = true))
+        assertFalse(HostReaders.otherSpace(profile = false, systemUser = false, headless = true))
+        assertFalse(HostReaders.otherSpace(profile = false, systemUser = true, headless = false))
+        // Another person's user beside the system user's.
+        assertTrue(HostReaders.otherSpace(profile = false, systemUser = false, headless = false))
+        // Android 12: no answer about profiles; Android 10 and 11: no answer about headless phones either.
+        assertFalse(HostReaders.otherSpace(profile = null, systemUser = false, headless = true))
+        assertTrue(HostReaders.otherSpace(profile = null, systemUser = false, headless = false))
+        assertTrue(HostReaders.otherSpace(profile = null, systemUser = false, headless = null))
+        assertFalse(HostReaders.otherSpace(profile = null, systemUser = true, headless = null))
+    }
+
     @Test
     fun `the packages Android names for the UID`() {
         val pkg = "org.visadahyu.datapavan"

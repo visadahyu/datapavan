@@ -28,6 +28,12 @@ data class HostReading(
     val cloner: List<String>,
     /** Known hooking frameworks' traces ([HostReaders.hookTraces]). */
     val hooks: List<String>,
+    /**
+     * How many screenshots Android said were taken of this process's screens since it started ([ScreenWatch]): the
+     * network part's, carried to the audit's page with its reading, whose own count the page reads live (the fix
+     * round's review, O m3).
+     */
+    val screenshots: Int = 0,
 ) {
     val clear: Boolean get() = debugger.isEmpty() && cloner.isEmpty() && hooks.isEmpty()
 }
@@ -40,11 +46,16 @@ data class HostReading(
  * page reads again each time it opens.
  */
 object HostCheck {
-    /** Reads this process now, off the main thread: about a third of a second, for the second tracer reading. */
+    /**
+     * Reads this process now, off the main thread: about a third of a second, for the second tracer reading and the
+     * second reading of the UID's processes.
+     */
     fun read(context: Context): HostReading {
+        val processes = ownUidProcesses()
         val first = readText("/proc/self/status")
         SystemClock.sleep(TRACER_PAUSE_MS)
         val second = readText("/proc/self/status")
+        val processesAgain = ownUidProcesses()
         val maps = readText("/proc/self/maps").orEmpty()
         val debugger = buildList {
             if (Debug.isDebuggerConnected()) add("JDWP")
@@ -60,7 +71,7 @@ object HostCheck {
         }
         val cloner = buildList {
             addAll(HostReaders.foreignApks(maps, own, codelessApks(context)))
-            addAll(HostReaders.strangers(ownUidProcesses(), packageName))
+            addAll(HostReaders.strangers(HostReaders.steadyNames(processes, processesAgain), packageName))
             addAll(HostReaders.uidStrangers(context.packageManager.getPackagesForUid(Process.myUid())?.toList(), packageName).map { "UID ${Process.myUid()}: $it" })
             val files = try { context.filesDir.canonicalPath } catch (e: java.io.IOException) { context.filesDir.path }
             if (!HostReaders.dataFolderOurs(files, packageName)) add(files)
@@ -69,16 +80,23 @@ object HostCheck {
         }.distinct()
         val threads = File("/proc/self/task").listFiles().orEmpty().mapNotNull { readText("${it.path}/comm")?.trim() }
         val hooks = HostReaders.hookTraces(maps, threads) { name -> loadable(name, context.classLoader) }
-        return HostReading(debugger, cloner, hooks)
+        return HostReading(debugger, cloner, hooks, ScreenWatch.screenshots.value)
     }
 
     /**
-     * Whether this copy runs for an Android user other than the phone's first: a work profile, a private space, a
-     * clone or dual-app profile, or another user. A plain fact, never a signal (the audit's J12; ADR 0047, decision 8):
-     * Android's own separation, in which the audit sees only that profile's apps.
+     * Whether this copy runs in a space beside the phone's main one: a work profile, a private space, a clone or
+     * dual-app profile, or another user. A plain fact, never a signal (the audit's J12; ADR 0047, decision 8): Android's
+     * own separation, in which the audit sees only that space's apps. Read as [HostReaders.otherSpace] reads it.
      */
-    fun inOtherSpace(context: Context): Boolean =
-        context.getSystemService(UserManager::class.java)?.isSystemUser == false
+    fun inOtherSpace(context: Context): Boolean {
+        val users = context.getSystemService(UserManager::class.java) ?: return false
+        val sdk = Build.VERSION.SDK_INT
+        return HostReaders.otherSpace(
+            profile = if (sdk >= Build.VERSION_CODES.TIRAMISU) users.isProfile else null,
+            systemUser = users.isSystemUser,
+            headless = if (sdk >= Build.VERSION_CODES.S) UserManager.isHeadlessSystemUserMode() else null,
+        )
+    }
 
     /** The network part's reading, for the audit's page: [Network.Unknown] until [askNetwork]. */
     val network: StateFlow<Network> get() = networkFlow.asStateFlow()
@@ -92,12 +110,19 @@ object HostCheck {
         /** Asked at [at] (elapsed time), no answer yet. */
         data class Asked(val at: Long) : Network
         data class Read(val reading: HostReading) : Network
+
+        /** The network part answered that its reading failed (the fix round's review, O m7). */
+        data object NotRead : Network
     }
 
     /**
      * Asks the `:network` process to read itself, if it runs: the audit's page in Advanced. Not asked when it does not
-     * run, so that the page never starts it.
+     * run. Should it end between that look and the ask, Android starts it for the ask's receiver; the ask carries when
+     * it was sent, and a process started after that answers that it was not running and reads nothing, leaving Android
+     * to end it as it ends any process with nothing to do (the fix round's review, O m1).
      */
+    // The app's own receiver, which an app always sees.
+    @android.annotation.SuppressLint("QueryPermissionsNeeded")
     fun askNetwork(context: Context) {
         val running = context.getSystemService(ActivityManager::class.java)?.runningAppProcesses.orEmpty()
             .any { it.processName == context.packageName + NETWORK_PROCESS }
@@ -105,20 +130,45 @@ object HostCheck {
             networkFlow.value = Network.NotRunning
             return
         }
-        networkFlow.value = Network.Asked(SystemClock.elapsedRealtime())
-        Profile.tell(context, HostAsk::class.java.name, ACTION_ASK)
+        val at = SystemClock.elapsedRealtime()
+        networkFlow.value = Network.Asked(at)
+        val ask = Intent(ACTION_ASK).setClassName(context, HostAsk::class.java.name).setPackage(context.packageName)
+            .putExtra(EXTRA_ASKED_AT, at)
+        if (context.packageManager.queryBroadcastReceivers(ask, 0).isEmpty()) return
+        context.sendBroadcast(ask)
     }
 
-    internal fun answered(reading: HostReading) {
-        networkFlow.value = Network.Read(reading)
+    /** What the network part answers an ask sent at [askedAt]: its reading, or that it did not run, or could not read. */
+    internal fun answer(context: Context, askedAt: Long): Intent {
+        val answer = Intent(ACTION_ANSWER).setClassName(context, HostAnswer::class.java.name).setPackage(context.packageName)
+        if (HostReaders.startedBy(Process.getStartElapsedRealtime(), askedAt)) return answer.putExtra(EXTRA_STATE, STATE_NOT_RUNNING)
+        val reading = try {
+            read(context)
+        } catch (e: Throwable) {
+            return answer.putExtra(EXTRA_STATE, STATE_NOT_READ)
+        }
+        return intentOf(reading, answer)
+    }
+
+    internal fun answered(intent: Intent) {
+        networkFlow.value = when (intent.getStringExtra(EXTRA_STATE)) {
+            STATE_NOT_RUNNING -> Network.NotRunning
+            STATE_NOT_READ -> Network.NotRead
+            else -> Network.Read(readingOf(intent))
+        }
     }
 
     const val ACTION_ASK = "org.visadahyu.datapavan.host.ASK"
     const val ACTION_ANSWER = "org.visadahyu.datapavan.host.ANSWER"
+    internal const val EXTRA_ASKED_AT = "asked_at"
     private const val NETWORK_PROCESS = ":network"
     private const val EXTRA_DEBUGGER = "debugger"
     private const val EXTRA_CLONER = "cloner"
     private const val EXTRA_HOOKS = "hooks"
+    private const val EXTRA_SCREENSHOTS = "screenshots"
+    private const val EXTRA_STATE = "state"
+    private const val STATE_NOT_RUNNING = "not_running"
+    private const val STATE_NOT_READ = "not_read"
 
     /** Long enough for a crash dumper or a profiler's sample to let go; short enough not to keep a page waiting. */
     private const val TRACER_PAUSE_MS = 300L
@@ -127,11 +177,13 @@ object HostCheck {
         .putStringArrayListExtra(EXTRA_DEBUGGER, ArrayList(reading.debugger))
         .putStringArrayListExtra(EXTRA_CLONER, ArrayList(reading.cloner))
         .putStringArrayListExtra(EXTRA_HOOKS, ArrayList(reading.hooks))
+        .putExtra(EXTRA_SCREENSHOTS, reading.screenshots)
 
     internal fun readingOf(intent: Intent): HostReading = HostReading(
         intent.getStringArrayListExtra(EXTRA_DEBUGGER).orEmpty(),
         intent.getStringArrayListExtra(EXTRA_CLONER).orEmpty(),
         intent.getStringArrayListExtra(EXTRA_HOOKS).orEmpty(),
+        intent.getIntExtra(EXTRA_SCREENSHOTS, 0),
     )
 
     private fun readText(path: String): String? = try {
@@ -145,16 +197,18 @@ object HostCheck {
         readText("/proc/$pid/cmdline")?.substringBefore('\u0000')?.takeIf { it.isNotEmpty() }
 
     /**
-     * The names of the processes of this process's UID that it can see. Android hides other UIDs' processes from an
-     * app's view of /proc, so the UID is checked again from each one's status.
+     * The processes of this process's UID that it can see, by ID, each with its name (empty for one whose line cannot
+     * be read). Android hides other UIDs' processes from an app's view of /proc, so the UID is checked again from each
+     * one's status.
      */
-    private fun ownUidProcesses(): List<String> {
+    private fun ownUidProcesses(): Map<Int, String> {
         val uid = Process.myUid().toString()
         return File("/proc").listFiles { file -> file.name.all(Char::isDigit) }.orEmpty().mapNotNull { dir ->
             val status = readText("${dir.path}/status") ?: return@mapNotNull null
             val real = status.lineSequence().firstOrNull { it.startsWith("Uid:") }?.substringAfter(':')?.trim()?.split(Regex("\\s+"))?.firstOrNull()
-            if (real != uid) null else processName(dir.name.toInt()).orEmpty()
-        }
+            val pid = dir.name.toIntOrNull() ?: return@mapNotNull null
+            if (real != uid) null else pid to processName(pid).orEmpty()
+        }.toMap()
     }
 
     /**
@@ -198,16 +252,21 @@ object HostCheck {
     }
 }
 
-/** In Advanced's `:network` process: reads that process and answers the audit's page ([HostCheck.askNetwork]). */
+/**
+ * In Advanced's `:network` process: reads that process and answers the audit's page ([HostCheck.askNetwork]). Nothing
+ * thrown on its thread reaches the process, whose tunnel it would end (the fix round's review, O m7): a failed reading
+ * answers that it was not read, and a failed answer leaves the page saying that the network part did not answer.
+ */
 class HostAsk : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != HostCheck.ACTION_ASK) return
+        val askedAt = intent.getLongExtra(HostCheck.EXTRA_ASKED_AT, 0L)
         val pending = goAsync()
         Thread {
             try {
-                val answer = HostCheck.intentOf(HostCheck.read(context), Intent(HostCheck.ACTION_ANSWER))
-                    .setClassName(context, HostAnswer::class.java.name).setPackage(context.packageName)
-                context.sendBroadcast(answer)
+                context.sendBroadcast(HostCheck.answer(context, askedAt))
+            } catch (e: Throwable) {
+                // The page's wait ends with "The network part did not answer."
             } finally {
                 pending.finish()
             }
@@ -218,6 +277,6 @@ class HostAsk : BroadcastReceiver() {
 /** In the main process: the network part's answer, for the audit's page ([HostCheck.network]). */
 class HostAnswer : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == HostCheck.ACTION_ANSWER) HostCheck.answered(HostCheck.readingOf(intent))
+        if (intent.action == HostCheck.ACTION_ANSWER) HostCheck.answered(intent)
     }
 }

@@ -460,15 +460,18 @@ the files.
   `FLAG_HAS_CODE`), nor in the folders where Android keeps overlays and their maps (`/data/overlays/`,
   `/data/resource-cache/`): a maker's theme or icon overlay of `android` updated on `/data` is mapped into every app and
   runs no code (the fix round's review, O J2), while an APK of a package with code, or one in another app's data folder,
-  still counts;
-  processes of the app's UID named otherwise than the app, its own included (Android hides other UIDs' processes from
-  an app's view of `/proc`); the packages `getPackagesForUid` names for the UID; the files' folder, which must be one
+  still counts; processes of the app's UID named otherwise than the app, its own included (Android hides other UIDs'
+  processes from an app's view of `/proc`), each under one name in two readings 300 ms apart and never under a name a
+  process carries for a moment (the zygote's and `<pre-initialized>` before Android binds it to the app, the crash
+  dumper's; the fix round's review, O m1); the packages `getPackagesForUid` names for the UID; the files' folder, which must be one
   Android keeps for the app for one of its users; and the UID Android reports for the package.
 - **An Android profile is not a cloner** (the audit's J12). A work profile, a private space, a clone or dual-app
   profile or another user is Android's own separation, and [ADR 0047](0047-profile-for-phones-that-may-be-searched.md)
   decision 8 suggests private space for Basic. The page says it as a plain fact, never as a signal, in decision 8's
   words: Android keeps each space's apps apart, so Datapavan sees and checks only the apps in its space
-  (`UserManager.isSystemUser` false).
+  (`UserManager.isProfile` from Android 13, or a user other than the system user where the system user is a person's:
+  `isSystemUser` false and, from Android 12, `isHeadlessSystemUserMode` false, since on a phone whose system user runs
+  no person's apps every person's user is another; the fix round's review, O m6).
 - **Hooks:** known frameworks' traces in the process: mapped files' names (Frida's agent and its gadget as `libgadget`,
   since a bare "gadget" matched the A40's USB gadget HAL, Xposed, LSPosed, EdXposed, Riru, Zygisk, Substrate, SandHook,
   Whale), threads' names (`gum-js-loop`, `pool-frida`, and GLib's `gmain`
@@ -478,14 +481,19 @@ the files.
   both normal permissions, in both editions' manifests and allowlists ([ADR 0014](0014-v0.1-permissions.md),
   PRIVACY.md). Both are registered while each screen is started, in `ScreenProtection.attach`, so every screen of both
   processes notices (`safety/ScreenWatch.kt`). A short message says it on whatever screen is shown, and the page counts
-  the screenshots and says while the screen is recorded, for the process's life only. Once an app registers the
+  the screenshots of each process's screens, for that process's life only (in Advanced the network part's count comes
+  with its reading and shows under it; O m3), and says while the screen is recorded; at a process's last screen
+  stopped, nothing of it is recorded, so a recording begun meanwhile is told again on return (O m4). Once an app registers the
   first, Android's own screenshot preview says that the app detected the screenshot. The first hears only screenshots
   taken with the phone's keys or its screenshot button, the second only recordings through MediaProjection (screen
   recorders, screen sharing); `adb shell screencap` and `screenrecord` reach neither.
 - **Each process reads its own `/proc/self`** (m-f): a release build's processes cannot read each other's. Advanced's
-  network process reads itself when the page asks, only while it runs (the page never starts it), and answers by an
-  explicit intent to a receiver of the main process that is not exported (`HostAsk`, `HostAnswer`); the page shows its
-  signals under "The network part".
+  network process reads itself when the page asks, only while it runs, and answers by an explicit intent to a receiver
+  of the main process that is not exported (`HostAsk`, `HostAnswer`); the page shows its signals under "The network
+  part". Should the process end between the page's look and its ask, Android starts it for the ask's receiver: the ask
+  carries when it was sent, and a process started after that answers that it was not running and reads nothing (O m1).
+  Nothing thrown while it reads reaches the process, whose tunnel it would end: the page says that it could not look at
+  itself (O m7).
 - **What each says.** Each signal in words, as a sign and never as proof, with what it means for what the app shows: a
   debugger or a hook can change what Datapavan reads and shows, the hardware check included, so what it shows then
   cannot be relied on; a cloner can read all that Datapavan holds. Each names its harmless causes (developers attach
@@ -499,8 +507,13 @@ the files.
   over JDWP and a native tracer (`strace`, as root on the emulator's userdebug image), each shown while attached and
   gone after; a screenshot taken with the screenshot key (`KEYCODE_SYSRQ`), counted on the page; a recording through
   a MediaProjection fixture of the project's own (`scripts/recording-fixture`), shown while it runs and gone after it
-  stops; in Advanced, the network part's own debugger shown under the network part while the audit's part stays clear.
-  The private-space check (`scripts/verify-private-space.sh`) shows the plain fact on the space's page. Each check
-  was first shown failing on its defect: with the callbacks not registered, the screenshot step fails. Not shown on a
+  stops; in Advanced, the network part's own debugger shown under the network part while the audit's part stays clear,
+  and a screenshot of the network screen counted under the network part, not as the audit's. The private-space check
+  (`scripts/verify-private-space.sh`) shows the plain fact on the space's page, and that the space's own reading finds
+  no signal (O m2). Of these steps only the screenshot step was first shown failing on its defect, with the callbacks
+  not registered (O m5), and the network part's screenshot with the count not carried. On the lab's Galaxy A40
+  (Android 11), Basic's page found none, with and without AOSP's icon shape and accent colour overlays. Not shown on a
   device: an app cloner and a hooking framework, which are apps and tools this project did not build (lane 2); their
-  readers are tested over fixtures, each of eleven mutants of them failing the tests.
+  readers are tested over fixtures, each of eleven mutants of them failing the tests, and the fix round's readers
+  (two readings of the processes, an ask that started the process, the space's fact, a recording told again) each
+  failing its test as a mutant.

@@ -33,8 +33,12 @@ object ScreenWatch {
     /** How many screenshots Android said were taken of this process's screens since it started. */
     val screenshots: StateFlow<Int> get() = screenshotsFlow.asStateFlow()
 
+    /** The screens of this process started now, on the main thread, as [start] and [stop] count them. */
+    private var started = 0
+
     /** Registers [activity]'s callbacks while it is started; the observer calls [stop] at its stop. */
     fun start(activity: Activity, watchers: Watchers) {
+        screenStarted()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) Capture.register(activity, watchers)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) Recording.register(activity, watchers)
     }
@@ -42,6 +46,20 @@ object ScreenWatch {
     fun stop(activity: Activity, watchers: Watchers) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) Capture.unregister(activity, watchers)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) Recording.unregister(activity, watchers)
+        screenStopped()
+    }
+
+    internal fun screenStarted() {
+        started += 1
+    }
+
+    /**
+     * At the process's last screen stopped, nothing of it is on the screen, so nothing of it is recorded: the next
+     * screen started says so again when a recording that began meanwhile shows it (the fix round's review, O m4).
+     */
+    internal fun screenStopped() {
+        started = maxOf(0, started - 1)
+        if (started == 0) recordingFlow.value = false
     }
 
     /** One screen's callbacks, made once with it, so that the same ones are taken off at its stop. */
@@ -59,9 +77,14 @@ object ScreenWatch {
     }
 
     internal fun recorded(context: Context, visible: Boolean) {
+        if (recordingNoticed(visible)) Toast.makeText(context, R.string.screen_recording_noticed, Toast.LENGTH_LONG).show()
+    }
+
+    /** Takes Android's word that this process's screens are [visible] in a recording; true when that is new. */
+    internal fun recordingNoticed(visible: Boolean): Boolean {
         val was = recordingFlow.value
         recordingFlow.value = visible
-        if (visible && !was) Toast.makeText(context, R.string.screen_recording_noticed, Toast.LENGTH_LONG).show()
+        return visible && !was
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)

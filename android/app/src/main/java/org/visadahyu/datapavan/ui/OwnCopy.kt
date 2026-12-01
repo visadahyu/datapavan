@@ -155,8 +155,19 @@ private fun HostSection() {
             Column(Modifier.testTag("own-host-network"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.own_host_network), style = MaterialTheme.typography.titleSmall)
                 when (val part = network) {
-                    is HostCheck.Network.Read -> Signals(part.reading, "own-host-network-read")
+                    is HostCheck.Network.Read -> {
+                        Signals(part.reading, "own-host-network-read")
+                        // The network part's screens' screenshots, which its process counts (review O m3).
+                        val counted = part.reading.screenshots
+                        if (counted > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.own_host_network_screenshots, counted, counted),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
                     HostCheck.Network.NotRunning -> Text(stringResource(R.string.own_host_network_off), style = MaterialTheme.typography.bodyMedium)
+                    HostCheck.Network.NotRead -> Text(stringResource(R.string.own_host_network_unread), style = MaterialTheme.typography.bodyMedium)
                     is HostCheck.Network.Asked, HostCheck.Network.Unknown -> Text(
                         stringResource(if (waited) R.string.own_host_network_silent else R.string.own_host_network_waiting),
                         style = MaterialTheme.typography.bodyMedium,

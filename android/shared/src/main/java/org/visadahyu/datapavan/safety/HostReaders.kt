@@ -58,6 +58,39 @@ object HostReaders {
         names.filter { it.isNotEmpty() && it != packageName && !it.startsWith("$packageName:") }.distinct()
 
     /**
+     * The names of the processes seen in both of two readings of `/proc` a moment apart ([first], [second]: each
+     * process's ID and name), for [strangers] (the fix round's review, O m1). A process Android starts for the app
+     * carries the zygote's name, then `<pre-initialized>`, until it is bound to the app, and Android's crash dumper runs
+     * for a moment under the app's UID: a reading while the network part starts, or a thread crashes, would show them.
+     * So a name counts only when the same process carries it in both readings, and those passing names never count.
+     */
+    fun steadyNames(first: Map<Int, String>, second: Map<Int, String>): List<String> =
+        first.filter { (pid, name) -> second[pid] == name && name.substringAfterLast('/') !in PASSING }.values.toList()
+
+    /**
+     * Whether a process that started at [started] was started by an ask sent at [asked] (both elapsed time, as
+     * `Process.getStartElapsedRealtime` and `SystemClock.elapsedRealtime` give them): a network part that was not
+     * running when the page looked, which Android started for the ask's receiver (the fix round's review, O m1).
+     */
+    fun startedBy(started: Long, asked: Long): Boolean = asked > 0 && started >= asked
+
+    /**
+     * Whether this copy runs in a space beside the phone's main one, a plain fact for the page (ADR 0047 decision 8;
+     * the fix round's review, O m6), from Android's answers for this copy's user: [profile] (`UserManager.isProfile`,
+     * from Android 13, null before), [systemUser] (`isSystemUser`) and [headless] (`isHeadlessSystemUserMode`, from
+     * Android 12, null before). On a phone whose system user runs no person's apps (headless), every person's user is
+     * not the system user, so that alone says nothing: a profile does, and another user only where the system user is a
+     * person's.
+     */
+    fun otherSpace(profile: Boolean?, systemUser: Boolean, headless: Boolean?): Boolean =
+        profile == true || (!systemUser && headless != true)
+
+    /** The names a process of the app's UID carries for a moment: the zygotes', before binding, the crash dumper's. */
+    private val PASSING = setOf(
+        "<pre-initialized>", "zygote", "zygote64", "usap32", "usap64", "crash_dump", "crash_dump32", "crash_dump64",
+    )
+
+    /**
      * The packages Android names for this process's UID ([forUid], from `getPackagesForUid`) that are not this app, or
      * a line saying none, when Android names none: in an app cloner the UID is the host's. A shared UID would also show,
      * which no edition of Datapavan has.

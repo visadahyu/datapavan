@@ -113,6 +113,9 @@ timeout -k 5 60 adb shell am start -W --user "$SPACE" -n "$BASIC/org.visadahyu.d
     --es screen_for_tests settings:own_copy </dev/null >/dev/null
 within 60 screen_has "Is this copy genuine" || fail "Basic in the private space did not open the page about its copy"
 scroll_to "This copy runs in a space of its own" || fail "Basic's page in the private space does not say that it runs in a space of its own"
-ok "Basic's page about its copy says, in the private space, that it sees only the space's apps"
+# The space is no signal (the fix round's review, O m2): its own reading finds none, read below the fact once it is done.
+within 20 screen_has "None of these signs was found." ||
+    fail "Basic's page in the private space shows a signal, or no reading: $(adb shell cat "$DUMP" </dev/null | grep -o 'text="[^"]*"' | tr '\n' ' ')"
+ok "Basic's page about its copy says, in the private space, that it sees only the space's apps, and finds no signal"
 adb shell input keyevent KEYCODE_HOME </dev/null
 echo "== the private space check passed"

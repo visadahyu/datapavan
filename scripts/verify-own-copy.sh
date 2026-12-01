@@ -10,7 +10,8 @@
 # - from Android 15, a recording by the project's MediaProjection fixture (scripts/recording-fixture), which the check
 #   lets record without Android's question, shows "being recorded now", and the line goes when it stops;
 # - Advanced's network part reads its own process when the page asks (each process reads its own /proc/self): none at
-#   first, then its own debugger, while the audit's part stays clear.
+#   first, then its own debugger, while the audit's part stays clear; from Android 14, a screenshot of the network
+#   screen is counted under the network part, not as the audit's.
 #
 # What no emulator shows here: an app cloner and a hooking framework, which are apps and tools this project did not
 # build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator's Android
@@ -136,7 +137,7 @@ echo "== The page about this copy on Android $(adb shell getprop ro.build.versio
 adb install -r --no-incremental "$BASIC_APK" >/dev/null
 profile_off "$PKG"
 open_own_copy "$PKG"
-section_has own-host-audit "^None found" || fail "Basic's page did not say that it found nothing"
+section_has own-host-audit "^None of these signs was found" || fail "Basic's page did not say that it found nothing"
 # The main profile's copy is told no plain fact of a space of its own (scripts/verify-private-space.sh checks the
 # space's copy, which is).
 ! texts_under own-host | grep -q "runs in a space of its own" || fail "the main profile's page says that it runs in a space of its own"
@@ -149,7 +150,7 @@ section_has own-host-audit "^A debugger is attached" 5 || fail "a debugger attac
 section_has own-host-audit "^Seen: .*JDWP" 5 || fail "the page does not say that JDWP showed the debugger"
 detach_debugger
 look_again
-section_has own-host-audit "^None found" 10 || fail "the debugger is still on the page after it left"
+section_has own-host-audit "^None of these signs was found" 10 || fail "the debugger is still on the page after it left"
 echo "ok: a Java debugger is shown while it is attached, and only then"
 
 # A native tracer, as root: only the emulator's userdebug image lets adb trace an app.
@@ -171,7 +172,7 @@ if adb root >/dev/null 2>&1 && sleep 2 && adb wait-for-device && [ "$(adb shell 
     adb wait-for-device
     rooted=""
     look_again
-    section_has own-host-audit "^None found" 10 || fail "the tracer is still on the page after it left"
+    section_has own-host-audit "^None of these signs was found" 10 || fail "the tracer is still on the page after it left"
     echo "ok: a native tracer is shown by its TracerPid while it traces"
 else
     not_run "a native tracer: adb cannot run as root on this image"
@@ -180,7 +181,7 @@ fi
 # A screenshot with the phone's screenshot key, from Android 14.
 if [ "$sdk" -ge 34 ]; then
     adb shell input keyevent KEYCODE_SYSRQ </dev/null
-    section_has own-host "^Android said a screenshot was taken while Datapavan was on screen, once since" 20 ||
+    section_has own-host "^Android said a screenshot was taken while Datapavan.s audit was on screen, once since" 20 ||
         fail "a screenshot with the screenshot key is not on the page"
     echo "ok: a screenshot taken with the screenshot key is noticed"
 else
@@ -216,14 +217,32 @@ section_has own-host-network "^The network part is not running now" 10 || fail "
 adb shell am start -n "$ADVANCED/org.visadahyu.datapavan.network.MainActivity" </dev/null >/dev/null
 within 30 network_runs || fail "Advanced's network part did not start"
 sleep 2
-adb shell input keyevent KEYCODE_BACK </dev/null
-within 10 screen_has "Is this copy genuine" || fail "Back from the network screen did not return to the page about this copy"
+# From Android 14, a screenshot of the network screen is counted by the network process, and the page shows that count
+# under the network part, never as the audit's (the fix round's review, O m3).
+if [ "$sdk" -ge 34 ]; then
+    adb shell input keyevent KEYCODE_SYSRQ </dev/null
+    sleep 5
+fi
+# Back leaves the screenshot's preview first where it still shows.
+for _ in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    within 4 screen_has "Is this copy genuine" && break
+done
+screen_has "Is this copy genuine" || fail "Back from the network screen did not return to the page about this copy"
 look_again
-section_has own-host-network "^None found" 20 || fail "Advanced's network part did not answer that it found nothing"
+section_has own-host-network "^None of these signs was found" 20 || fail "Advanced's network part did not answer that it found nothing"
+if [ "$sdk" -ge 34 ]; then
+    section_has own-host-network "^Android said a screenshot was taken while the network part was on screen, once since" 10 ||
+        fail "a screenshot of the network screen is not on the page under the network part"
+    ! texts_under own-host | grep -q "while Datapavan.s audit was on screen" || fail "a screenshot of the network screen was counted as the audit's"
+    echo "ok: a screenshot of the network part's screen is counted under the network part"
+else
+    not_run "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
+fi
 attach_debugger "$ADVANCED:network" "Advanced's network part"
 look_again
 section_has own-host-network "^Seen: .*JDWP" 20 || fail "a debugger on the network part is not on the page"
-section_has own-host-audit "^None found" 5 || fail "a debugger on the network part was shown as the audit's"
+section_has own-host-audit "^None of these signs was found" 5 || fail "a debugger on the network part was shown as the audit's"
 detach_debugger
 echo "ok: Advanced's network part reads itself and answers the page"
 

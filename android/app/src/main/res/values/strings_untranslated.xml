@@ -102,17 +102,17 @@
          hacked, compromised, threat, risk, fake. In English until part 4's translation round. -->
     <string name="own_host_title">Where this copy runs</string>
     <string name="own_host_intro">Datapavan also looks for signs that something else can read or change this copy while it runs. Each is a sign, not proof: a changed system can hide all of them, and some have harmless causes. Whatever it finds, the app keeps working, and nothing is sent anywhere.</string>
-    <string name="own_host_none">None found: no debugger, no other app that runs this copy inside itself, and no known tool that changes how apps run.</string>
+    <string name="own_host_none">None of these signs was found.</string>
     <string name="own_host_debugger">A debugger is attached. It can read and change everything this copy holds and shows, so what Datapavan shows now cannot be relied on. App developers attach one to test their apps. If you did not, restart the phone and look again.</string>
     <string name="own_host_cloner">This copy seems to run inside another app, as apps that make second copies of other apps do. That app can read everything Datapavan holds and change what it shows. Install Datapavan itself, and open it from its own icon.</string>
     <string name="own_host_hooks">Traces of a tool that changes how apps run were found. Such a tool can change what Datapavan reads and shows, the hardware check too. Developers and testers use these tools. If you did not set one up, the results on this phone cannot be relied on.</string>
     <!-- %1$s: what showed it, as the app read it: a file, a process or a thread name. -->
     <string name="own_host_seen">Seen: %1$s</string>
-    <string name="own_host_recording">Android says this screen is being recorded now. While Datapavan\'s screens are protected, they show black in the recording.</string>
-    <!-- %1$d: how many, since the app started. -->
+    <string name="own_host_recording">Android says this screen is being recorded now. While Datapavan\'s screens are protected, they do not show in the recording.</string>
+    <!-- %1$d: how many, since the audit's part of the app started. In Datapavan Advanced the network part counts its own screens (own_host_network_screenshots). -->
     <plurals name="own_host_screenshots">
-        <item quantity="one">Android said a screenshot was taken while Datapavan was on screen, once since Datapavan started.</item>
-        <item quantity="other">Android said a screenshot was taken while Datapavan was on screen, %1$d times since Datapavan started.</item>
+        <item quantity="one">Android said a screenshot was taken while Datapavan\'s audit was on screen, once since it started.</item>
+        <item quantity="other">Android said a screenshot was taken while Datapavan\'s audit was on screen, %1$d times since it started.</item>
     </plurals>
     <string name="own_host_profile">This copy runs in a space of its own beside the phone\'s main one, such as a work profile, a private space, a space for second copies of apps, or another user. Android keeps the apps of each space apart, so Datapavan sees and checks only the apps in this space.</string>
     <!-- Datapavan Advanced only: its network part runs in a process of its own, which reads itself. -->
@@ -120,5 +120,11 @@
     <string name="own_host_network_off">The network part is not running now, so there is nothing of it to look at.</string>
     <string name="own_host_network_waiting">Asking the network part.</string>
     <string name="own_host_network_silent">The network part did not answer.</string>
+    <string name="own_host_network_unread">The network part could not look at itself this time.</string>
+    <!-- %1$d: how many, since the network part started. -->
+    <plurals name="own_host_network_screenshots">
+        <item quantity="one">Android said a screenshot was taken while the network part was on screen, once since it started.</item>
+        <item quantity="other">Android said a screenshot was taken while the network part was on screen, %1$d times since it started.</item>
+    </plurals>
     <string name="own_host_again">Look again</string>
 </resources>
