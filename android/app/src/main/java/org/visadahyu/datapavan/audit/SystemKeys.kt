@@ -24,7 +24,7 @@ data class KeyFacts(
     /** Why one of its signing keys cannot be trusted, or null. */
     val untrusted: KeyKind?,
     val origin: Origin,
-    /** Installed from Google Play or from the phone maker's own store, by what the installer reported. */
+    /** Installed from Google Play or from the phone maker's own store or installer, by what the installer reported. */
     val fromTrustedStore: Boolean,
     /**
      * Signed with this phone's system key and installed with no installer: put there by the phone's
@@ -72,9 +72,14 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
         private val SHA256 = Regex("[0-9a-f]{64}")
         private val KINDS = mapOf("aosp-test" to KeyKind.AOSP_TEST, "google-dev" to KeyKind.GOOGLE_DEV, "leaked" to KeyKind.LEAKED)
 
-        /** The makers' own app stores, by the maker the phone reports (`Build.MANUFACTURER`). */
+        /**
+         * The makers' own app stores and installers, by the maker the phone reports (`Build.MANUFACTURER`). Samsung's
+         * update center and OMC agent update and install its apps outside its store: on the Galaxy A56 on 2026-12-01,
+         * Bixby, its voice wake-up, Calendar, Clock and Samsung Kids, all signed with the leaked platform key, which
+         * Basic 0.1.3-ct1 called different from the official app (ADR 0023, decision 6).
+         */
         private val MAKER_STORES = mapOf(
-            "samsung" to setOf("com.sec.android.app.samsungapps"),
+            "samsung" to setOf("com.sec.android.app.samsungapps", "com.samsung.android.app.updatecenter", "com.samsung.android.app.omcagent"),
             "xiaomi" to setOf("com.xiaomi.market", "com.xiaomi.mipicks"),
             "huawei" to setOf("com.huawei.appmarket"),
             "honor" to setOf("com.hihonor.appmarket"),

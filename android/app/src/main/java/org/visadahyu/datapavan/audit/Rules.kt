@@ -146,7 +146,9 @@ object Rules {
         if (!app.isSystem && SpecialAccess.INSTALL_UNKNOWN_APPS in app.special) add(FindingKind.INSTALLS_APPS)
         if (!app.isSystem && app.sensors.isNotEmpty()) add(FindingKind.SENSORS)
         if (trackers != null && trackers.embedded.isNotEmpty()) add(FindingKind.TRACKERS)
-        if (!app.isSystem && app.installer !in KNOWN_STORES) add(FindingKind.UNKNOWN_SOURCE)
+        // The maker's own installers on its phones (keys.fromTrustedStore, `SystemKeys`) are no unknown source either:
+        // Samsung's update center installs Calendar and Clock on the Galaxy A56.
+        if (!app.isSystem && app.installer !in KNOWN_STORES && keys?.fromTrustedStore != true) add(FindingKind.UNKNOWN_SOURCE)
     }.sortedBy { it.severity }
 
     /**

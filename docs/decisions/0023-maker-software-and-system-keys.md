@@ -78,9 +78,11 @@ The research behind this record is kept in the maintainer's private repository.
 6. **App findings:**
    - an app signed with a leaked or public test key, of this phone or another, that was installed
      later or updated from a source other than the maker's store or Google Play: high;
-   - the same from the maker's store or Google Play, or put there by the phone's own setup (no
-     installer, and signed with this phone's own system key): a note, because the maker still signs
-     its apps with that key. (The setup case comes from the build, which found three such Samsung apps
+   - the same from the maker's store or its own installers or Google Play, or put there by the phone's own setup
+     (no installer, and signed with this phone's own system key): a note, because the maker still signs
+     its apps with that key. Samsung's own installers are its Galaxy Store, its update center
+     (`com.samsung.android.app.updatecenter`) and its OMC agent (`com.samsung.android.app.omcagent`), the last two
+     added on 2026-12-01 (see Consequences); an app from them is no unknown source either. (The setup case comes from the build, which found three such Samsung apps
      on the A40 on 2026-10-31; an app installed from a file always has an installer.)
    - an app installed later and signed with this phone's system key, which is not leaked: a note.
 7. **Nothing of the maker's is to be removed by default.** Where research shows what a maker's
@@ -90,6 +92,11 @@ The research behind this record is kept in the maintainer's private repository.
 ## Consequences
 - The Galaxy A56 (Android 16, 2025) carries the same leaked key (same SHA-256 and serial number, read
   on 2026-10-31), so the leak is not limited to old phones.
+- On the Galaxy A56 (Android 16), read on 2026-12-01: Bixby and its voice wake-up are updated over the system image,
+  and Calendar and Clock installed after it, by Samsung's update center, and Samsung Kids by its OMC agent, all signed
+  with the leaked platform key. Basic 0.1.3-ct1, on Google Play's closed test, took neither installer for Samsung's and
+  called each "different from the official app" (high), and Calendar and Clock an unknown source; both installers now
+  count as Samsung's own, on Samsung phones only.
 - On the A40, the overview reports the leaked system key, and Samsung's six store apps signed with it
   get a note, not a warning. The emulator gets the development-key note.
 - Before it is built:
