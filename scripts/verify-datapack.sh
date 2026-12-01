@@ -115,7 +115,9 @@ expect "This data pack would change what Datapavan trusts"
 expect "It takes keys off Google"
 tap_text "Keep the data in use" || fail "the warning has no way to keep the data in use"
 expect "The pack was not imported. The data in use stays."
-expect "Data pack $sequence of "
+# Kept back: nothing written. The screen's own line on the pack in use is at the top of a list longer than scroll_to
+# goes back through from the import button, so the store's folder is read instead.
+! adb shell run-as "$PKG" ls no_backup/datapack/installed.pack </dev/null >/dev/null 2>&1 || fail "a pack kept back was written"
 import_pack datapavan-test-newer.pack
 expect "This data pack would change what Datapavan trusts"
 tap_text "Use this pack" || fail "the warning has no way to take the pack"
