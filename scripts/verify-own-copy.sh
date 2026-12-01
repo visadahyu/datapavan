@@ -232,6 +232,15 @@ done
 screen_has "Is this copy genuine" || fail "Back from the network screen did not return to the page about this copy"
 look_again
 section_has own-host-network "^None of these signs was found" 20 || fail "Advanced's network part did not answer that it found nothing"
+# The debugger first, while the network process is awake from the page's ask: Android 15 freezes a cached process about
+# ten seconds after it last worked, and a frozen one answers no JDWP handshake.
+attach_debugger "$ADVANCED:network" "Advanced's network part"
+look_again
+section_has own-host-network "^Seen: .*JDWP" 20 || fail "a debugger on the network part is not on the page"
+section_has own-host-audit "^None of these signs was found" 5 || fail "a debugger on the network part was shown as the audit's"
+detach_debugger
+echo "ok: Advanced's network part reads itself and answers the page"
+# The last reading holds the network process's count of screenshots.
 if [ "$sdk" -ge 34 ]; then
     section_has own-host-network "^Android said a screenshot was taken while the network part was on screen, once since" 10 ||
         fail "a screenshot of the network screen is not on the page under the network part"
@@ -240,11 +249,5 @@ if [ "$sdk" -ge 34 ]; then
 else
     not_run "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
 fi
-attach_debugger "$ADVANCED:network" "Advanced's network part"
-look_again
-section_has own-host-network "^Seen: .*JDWP" 20 || fail "a debugger on the network part is not on the page"
-section_has own-host-audit "^None of these signs was found" 5 || fail "a debugger on the network part was shown as the audit's"
-detach_debugger
-echo "ok: Advanced's network part reads itself and answers the page"
 
 echo "== the page about this copy passed"
