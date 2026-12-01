@@ -437,3 +437,61 @@ nothing and by ADR 0037's keys.
 The PanicKit answer covers both editions: only the trigger app the user connected, pinned by package and signing
 certificate, can make the app wipe; while ADR 0047's profile is off its trigger locks Advanced or closes Basic by
 default, or wipes where the user chose so; any other trigger only locks Advanced and does nothing in Basic.
+
+## How decisions 1 and 4 are built (W9, the threat model's fixes)
+
+Built on `w9-threat-b`, 2026-12-01, from the review of DESIGN §8 (its M8: decision 4 was not built, and gate 5 of 0.2.0
+needs it, [ADR 0039](0039-release-gates.md)) and the audit of that unit's plan (J11, J12, m-f, m-g). The page "Is this
+copy genuine?" of both editions has a section "Where this copy runs" (`ui/OwnCopy.kt`), read again each time the page
+opens and at "Look again". The readers are pure functions (`safety/HostReaders.kt`), tested over the maps of
+Datapavan's own process captured on the Android 15 emulator and over what a cloner and a hooking framework add
+(`HostReadersTest`); `safety/HostCheck.kt` reads the files.
+
+- **A debugger:** `Debug.isDebuggerConnected` (a Java debugger over JDWP, which only a debuggable build or a changed
+  system allows) and `TracerPid` in `/proc/self/status`, read twice 300 ms apart, so that Android's crash dumper, which
+  attaches for a moment when a thread crashes, and a profiler's single sample are passed over.
+- **An app cloner** (decision 4's "inside an app cloner": an app that runs Datapavan's code in its own process, under
+  its own UID): APKs mapped into the process (`/proc/self/maps`) that are neither the app's own (its `sourceDir`, its
+  splits, the shared libraries it uses, the WebView provider's files) nor the system's (its partitions and APEX);
+  processes of the app's UID named otherwise than the app, its own included (Android hides other UIDs' processes from
+  an app's view of `/proc`); the packages `getPackagesForUid` names for the UID; the files' folder, which must be one
+  Android keeps for the app for one of its users; and the UID Android reports for the package.
+- **An Android profile is not a cloner** (the audit's J12). A work profile, a private space, a clone or dual-app
+  profile or another user is Android's own separation, and [ADR 0047](0047-profile-for-phones-that-may-be-searched.md)
+  decision 8 suggests private space for Basic. The page says it as a plain fact, never as a signal, in decision 8's
+  words: Android keeps each space's apps apart, so Datapavan sees and checks only the apps in its space
+  (`UserManager.isSystemUser` false).
+- **Hooks:** known frameworks' traces in the process: mapped files' names (Frida's agent and gadget, Xposed, LSPosed,
+  EdXposed, Riru, Zygisk, Substrate, SandHook, Whale), threads' names (`gum-js-loop`, `pool-frida`, and GLib's `gmain`
+  and `gdbus`, which Frida brings and Datapavan never runs) and Xposed's bridge class where a class loader finds it.
+- **The screen in a screenshot or a recording** (decision 1): `Activity.registerScreenCaptureCallback` from Android 14
+  (`DETECT_SCREEN_CAPTURE`) and `WindowManager.addScreenRecordingCallback` from Android 15 (`DETECT_SCREEN_RECORDING`),
+  both normal permissions, in both editions' manifests and allowlists ([ADR 0014](0014-v0.1-permissions.md),
+  PRIVACY.md). Both are registered while each screen is started, in `ScreenProtection.attach`, so every screen of both
+  processes notices (`safety/ScreenWatch.kt`). A short message says it on whatever screen is shown, and the page counts
+  the screenshots and says while the screen is recorded, for the process's life only. Once an app registers the
+  first, Android's own screenshot preview says that the app detected the screenshot. The first hears only screenshots
+  taken with the phone's keys or its screenshot button, the second only recordings through MediaProjection (screen
+  recorders, screen sharing); `adb shell screencap` and `screenrecord` reach neither.
+- **Each process reads its own `/proc/self`** (m-f): a release build's processes cannot read each other's. Advanced's
+  network process reads itself when the page asks, only while it runs (the page never starts it), and answers by an
+  explicit intent to a receiver of the main process that is not exported (`HostAsk`, `HostAnswer`); the page shows its
+  signals under "The network part".
+- **What each says.** Each signal in words, as a sign and never as proof, with what it means for what the app shows: a
+  debugger or a hook can change what Datapavan reads and shows, the hardware check included, so what it shows then
+  cannot be relied on; a cloner can read all that Datapavan holds. Each names its harmless causes (developers attach
+  debuggers, testers use hooking tools) and what showed it. Nothing locks, nothing is kept on disk, nothing is sent.
+  The emulator's signal stays with the hardware check (decision 5's "No hardware check on an emulator").
+- **Limits.** A hook already in the process, or a changed system, can hide every one of these signals, as the Context
+  says; a cloner that answers `getPackagesForUid` and the paths for Datapavan, and maps nothing of its own, is not seen.
+  Decision 6's check from a second phone, which a hook on this one cannot reach, is not built.
+- **Shown on an emulator** (`scripts/verify-own-copy.sh`, in the screens shard, on CI's Android 15 image and on the
+  lab's Android 14 image, `dp-api34`, where Android has no recording callback): in Basic, a Java debugger attached
+  over JDWP and a native tracer (`strace`, as root on the emulator's userdebug image), each shown while attached and
+  gone after; a screenshot taken with the screenshot key (`KEYCODE_SYSRQ`), counted on the page; a recording through
+  a MediaProjection fixture of the project's own (`scripts/recording-fixture`), shown while it runs and gone after it
+  stops; in Advanced, the network part's own debugger shown under the network part while the audit's part stays clear.
+  The private-space check (`scripts/verify-private-space.sh`) shows the plain fact on the space's page. Each check
+  was first shown failing on its defect: with the callbacks not registered, the screenshot step fails. Not shown on a
+  device: an app cloner and a hooking framework, which are apps and tools this project did not build (lane 2); their
+  readers are tested over fixtures, each of eleven mutants of them failing the tests.

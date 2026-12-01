@@ -89,6 +89,28 @@ The signature library is also tested against Project Wycheproof's Ed25519 vector
 is published with every pack, and anyone can compute it: `tail -n +3 datapavan-data-N.pack | sha256sum`.
 A pack that someone signed with a stolen key and gave to a few people matches no published fingerprint.
 
+**A pack that changes trust** (W9's threat model's fixes, M10; the audit's J13). A good signature says only that
+the pack was signed with the data key: whoever holds that key could make one that changes what the app trusts. So
+an import is three steps (`DataPackStore.verify`, then the screen's warning, then `DataPackStore.write`): the pack is
+checked as above, then compared, file by file as the app reads them (the imported pack's file, else the APK's), with
+the data in use (`datapack/TrustChanges.kt`), and before it is taken the *Data sources* screen says, each in its own
+words, whether it:
+- changes any file of `odoh/` (the relays, the targets, their keys, and the operator, person, jurisdiction and
+  network facts the pair rule reads), in Datapavan Advanced only, since Basic never resolves a name;
+- changes the attestation roots (`attestation/google-roots.pem`), compared as the set of certificates, so that their
+  order and line ends do not count;
+- takes serials off the attestation revocation list (`attestation/revoked-serials.txt`), read as the hardware check
+  reads it; adding serials is not a change of trust;
+- makes a data-signing key trusted that was not before: a new key announced, or one the pack in use revoked and this
+  one does not.
+
+The user may take the pack ("Use this pack") or keep the data in use. Taking it checks it again against the data in
+use then, and a pack that would change more than the user was shown is shown again. The project's own packs make
+these changes too, now and then (a new list of revoked keys, a rotation, a new relay), so the warning says to take
+such a pack only from the project's release page or from someone the user trusts. Other datasets (the official
+signers of tools, the blocking grades, the tools' ports) change without a warning: a key holder can still change
+them, which DESIGN §8 states as a limit (A10).
+
 **Old data.** The app cannot know whether a newer pack exists, or whether someone keeps it from the
 user. When the pack in use is more than six months old, the overview says so and links to the *Data
 sources* screen.

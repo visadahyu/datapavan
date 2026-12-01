@@ -1,8 +1,9 @@
 # Privacy policy
 
 - **Effective:** 2026-11-07
-- **Updated:** 2026-11-30, with Datapavan Advanced's lines for 0.2.0, which is not yet released, what the audit
-  reads about the phone's identity (ADR 0056), and the question both editions ask first (ADR 0047)
+- **Updated:** 2026-12-01, with Datapavan Advanced's lines for 0.2.0, which is not yet released, what the audit
+  reads about the phone's identity (ADR 0056), the question both editions ask first (ADR 0047), and the signs about
+  Datapavan's own copy, with the screenshots and recordings Android tells it of (ADR 0040)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -26,6 +27,10 @@
 - **Your settings:** the appearance, and before Android 13 the language you chose.
 - **The tracker scan's results,** so that unchanged apps are not scanned again, and **data packs** you
   imported.
+- **Signs about Datapavan's own copy, in memory only** (from 0.2.0): what each of its processes reads of itself to
+  tell whether a debugger, another app that runs Datapavan inside itself, or a tool that changes how apps run is
+  present, and how many screenshots Android said were taken of its screens since it started. They are shown on the
+  page "Is this copy genuine?", never kept on disk and never sent.
 
 All of it stays in app-private storage and is never backed up or sent. Anyone who can open Datapavan on
 your unlocked phone can see it, as they can see the rest of the app.
@@ -262,6 +267,7 @@ camera app takes the photo for it, or you pick a picture.
 | Usage access, in Datapavan Advanced | Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android's record, back to the phone's start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for the "Now" view, and, if you keep a connection log, as the state of each record, for the days you chose | Datapavan Advanced, from 0.2.0 |
 | Network state | Telling whether a VPN is active. It does not allow any connection | v0.1 |
 | Hide other apps' overlays | From Android 12: while Datapavan is on the screen, other apps cannot draw over it. It does not allow any connection | Datapavan Basic after 0.1.2, and Datapavan Advanced |
+| Detect screenshots and screen recording | From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android's screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection | Both editions, from 0.2.0 |
 | VPN (granted by you) | The **local** firewall. Traffic is filtered on the phone and never sent to us | Datapavan Advanced, from 0.2.0 |
 | Internet | Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it | Datapavan Advanced, from 0.2.0 |
 | Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept for a phone that may be searched waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose; they name no provider and no configuration | Datapavan Advanced, from 0.2.0 |

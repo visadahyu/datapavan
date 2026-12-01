@@ -310,7 +310,12 @@ phones that may be searched, `site/content/phone-search/`, says them in English 
   only the space's own apps and their use, not the rest of the phone (W9 part 3's audit, major 6, which amended
   "It suits Basic": a profile's apps see only that profile's). It does not suit Advanced: the space's apps are
   stopped while it is locked, and a VPN covers only the apps of its own profile. A searcher may also demand that the
-  space be opened.
+  space be opened. The page about the app's own copy ("Is this copy genuine?") says so as a plain fact wherever the app
+  runs for an Android user other than the phone's first (a private space, a work profile, a clone or dual-app profile,
+  another user): that Android keeps each space's apps apart, so Datapavan sees and checks only the apps in its space.
+  It is Android's own separation, never one of [ADR 0040](0040-own-safety-in-an-untrusted-environment.md) decision
+  4's signals, which name only app cloners that run Datapavan inside another app (W9's threat model's fixes, M8; the
+  audit's J12).
 
 ### 9. No disguised icon or name
 
@@ -418,7 +423,8 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
   and reviewed as ADR 0030 sets out. PRIVACY.md lists what each edition keeps, with and without the profile.
 
 The profile is done when all of the above pass in CI or in the release check (ADR 0039), and the threat model
-(DESIGN.md §8) names it in its row on seizure and inspection.
+(DESIGN.md §8) names it in its row on seizure and inspection (since W9's threat model's fixes, the rows A1 to A4, on
+someone who looks at the phone, a searcher and an extraction before and after the first unlock).
 
 ## Best in class, checked on 2026-11-14
 
