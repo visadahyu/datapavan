@@ -391,10 +391,7 @@ jobs:
   #   Android 17 run, where it does, is local, as the script's header says) (scripts/smoke.sh,
   #   scripts/verify-audit.sh, scripts/verify-plan.sh, scripts/verify-shortcuts.sh, scripts/verify-datapack.sh,
   #   scripts/verify-labels.sh, scripts/verify-identity.sh);
-  # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh), then ADR 0040
-  #   decision 4's signals on the page about Datapavan's own copy: a debugger over JDWP and a native tracer, a
-  #   screenshot by the screenshot key, a recording by the project's MediaProjection fixture, and Advanced's network
-  #   part reading itself (W9's threat model's fixes, M8; scripts/verify-own-copy.sh), each step required;
+  # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);
   # - blocking: tracker blocking and its undo (W8, part 3a, ADR 0053), the project's blocking fixture against the
   #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;
   # - profile: ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the
@@ -405,7 +402,10 @@ jobs:
   #   scripts/verify-sealed-settings.sh);
   # - onboarding: Datapavan Advanced's onboarding, its setup checklist, the summary notification and the two Quick
   #   Settings tiles against the lab's reference observer (W9, part 2, scripts/verify-onboarding.sh), out of the network
-  #   shard so that each fits this job's 40 minutes;
+  #   shard so that each fits this job's 40 minutes; then ADR 0040 decision 4's signals on the page about Datapavan's
+  #   own copy: a debugger over JDWP and a native tracer, a screenshot by the screenshot key, a recording by the
+  #   project's MediaProjection fixture, and Advanced's network part reading itself (W9's threat model's fixes, M8;
+  #   scripts/verify-own-copy.sh), each step required;
   # - wireguard: the network part's WireGuard upstream and the import of its configurations against the lab's peers of the
   #   kernel's WireGuard on the runner (scripts/verify-wireguard.sh, verify-wireguard-import.sh), only where the
   #   scope rule's WireGuard checks run, and in the weekly run.
@@ -439,8 +439,8 @@ jobs:
       LABELS_REQUIRED: ${{ matrix.shard == 'audit' && '1' || '' }}
       # The profile shard's private-space check (W9, part 3): Android 15 and later refusing the space fails on CI.
       PRIVATE_SPACE_REQUIRED: ${{ matrix.shard == 'profile' && '1' || '' }}
-      # The screens shard's own-copy check (W9's threat model's fixes, M8): a step that does not run fails on CI.
-      OWN_COPY_REQUIRED: ${{ matrix.shard == 'screens' && '1' || '' }}
+      # The onboarding shard's own-copy check (W9's threat model's fixes, M8): a step that does not run fails on CI.
+      OWN_COPY_REQUIRED: ${{ matrix.shard == 'onboarding' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

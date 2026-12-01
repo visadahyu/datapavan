@@ -485,7 +485,7 @@ Datapavan's own process captured on the Android 15 emulator and over what a clon
 - **Limits.** A hook already in the process, or a changed system, can hide every one of these signals, as the Context
   says; a cloner that answers `getPackagesForUid` and the paths for Datapavan, and maps nothing of its own, is not seen.
   Decision 6's check from a second phone, which a hook on this one cannot reach, is not built.
-- **Shown on an emulator** (`scripts/verify-own-copy.sh`, in the screens shard, on CI's Android 15 image and on the
+- **Shown on an emulator** (`scripts/verify-own-copy.sh`, in the onboarding shard, on CI's Android 15 image and on the
   lab's Android 14 image, `dp-api34`, where Android has no recording callback): in Basic, a Java debugger attached
   over JDWP and a native tracer (`strace`, as root on the emulator's userdebug image), each shown while attached and
   gone after; a screenshot taken with the screenshot key (`KEYCODE_SYSRQ`), counted on the page; a recording through

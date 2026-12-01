@@ -16,7 +16,7 @@
 # build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator's Android
 # version cannot take says NOT RUN, and the check fails on it where OWN_COPY_REQUIRED=1 (CI's Android 15).
 #
-# Run scripts/smoke.sh first, which installs Basic's debug APK.
+# It installs Basic's debug APK with its question answered "No" (profile_off), and Advanced's, which it removes after.
 #
 #   scripts/verify-own-copy.sh [path/to/advanced-debug.apk]
 set -euo pipefail
@@ -25,6 +25,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PKG=org.visadahyu.datapavan
 ADVANCED=org.visadahyu.datapavan.advanced
 ADVANCED_APK="${1:-$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk}"
+BASIC_APK="$ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 FIXTURE=org.visadahyu.datapavan.recordingfixture
 JDWP_PORT=${JDWP_PORT:-8761}
 # shellcheck source=scripts/adb-ui.sh
@@ -131,6 +132,9 @@ sdk=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
 echo "== The page about this copy on Android $(adb shell getprop ro.build.version.release </dev/null | tr -d '\r') (API $sdk)"
 
 # Basic: nothing found at first.
+[ -f "$BASIC_APK" ] || fail "no Basic debug APK at $BASIC_APK"
+adb install -r --no-incremental "$BASIC_APK" >/dev/null
+profile_off "$PKG"
 open_own_copy "$PKG"
 section_has own-host-audit "^None found" || fail "Basic's page did not say that it found nothing"
 # The main profile's copy is told no plain fact of a space of its own (scripts/verify-private-space.sh checks the
