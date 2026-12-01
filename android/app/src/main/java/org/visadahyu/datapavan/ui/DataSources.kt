@@ -175,7 +175,7 @@ private fun TrustWarning(candidate: Pending, onTake: () -> Unit, onKeep: () -> U
     Card(modifier = Modifier.fillMaxWidth().testTag("data-trust-warning")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                stringResource(R.string.data_trust_title, candidate.pack.sequence),
+                stringResource(R.string.data_trust_title),
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() },
             )

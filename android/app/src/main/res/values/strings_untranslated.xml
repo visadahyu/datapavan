@@ -81,9 +81,8 @@
 
     <!-- W9, the threat model's fixes, M10 (the audit's J13): an imported data pack that changes what the app trusts is
          shown before it is taken, each change in its own words, and the user may keep the data in use. In English until
-         part 4's translation round. Calm words: a project's own pack makes these changes too, now and then. %1$d is
-         the pack's number. -->
-    <string name="data_trust_title">Data pack %1$d changes what Datapavan trusts</string>
+         part 4's translation round. Calm words: a project's own pack makes these changes too, now and then. -->
+    <string name="data_trust_title">This data pack would change what Datapavan trusts</string>
     <!-- Datapavan Advanced only: Basic never uses these servers. -->
     <string name="data_trust_odoh">It changes the servers Datapavan Advanced may use to look up names privately, or what decides which two of them work together: who runs each one, and where. Two servers run by the same people could link your address to the names your apps look up.</string>
     <string name="data_trust_roots">It changes the Google certificates that the hardware check trusts. With a certificate from someone else, a phone that is not locked and verified could look as if it were.</string>

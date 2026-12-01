@@ -111,13 +111,13 @@ import_pack datapavan-test-damaged.pack
 expect "The signature does not match"
 # A pack that changes what the app trusts waits for the user's word: kept back first, then taken.
 import_pack datapavan-test-newer.pack
-expect "Data pack $newer changes what Datapavan trusts"
+expect "This data pack would change what Datapavan trusts"
 expect "It takes keys off Google"
 tap_text "Keep the data in use" || fail "the warning has no way to keep the data in use"
 expect "The pack was not imported. The data in use stays."
 expect "Data pack $sequence of "
 import_pack datapavan-test-newer.pack
-expect "Data pack $newer changes what Datapavan trusts"
+expect "This data pack would change what Datapavan trusts"
 tap_text "Use this pack" || fail "the warning has no way to take the pack"
 expect "Data pack $newer is now in use."
 import_pack datapavan-test-newer.pack
