@@ -247,6 +247,9 @@ pub(super) struct Live {
     /// Whether its destination stays out of the log (a chained app's flow, [`Shared::hides`]): its
     /// record holds no address, port or name, and no hello names it later.
     pub(super) hidden: bool,
+    /// The stand-in address a hidden flow went to (ADR 0038), kept beside its stripped record for the profile's clear
+    /// alone, which keeps the stand-ins of open flows (W9, the threat model's fixes, E3): never logged, shown or written.
+    pub(super) stand_in: Option<std::net::Ipv4Addr>,
     /// Whether it was named an app's own proxy without where the app asked it to go, as "Log where these apps
     /// connect" was off (ADR 0052): a fact of its naming, apart from `hidden`, so that the live view and the
     /// log can follow the switch each in its own way. No hello names it later. Only a take-back clears it.
@@ -463,6 +466,7 @@ impl Shared {
         let hidden = via.is_some_and(|chain| !chain.log_destinations)
             || self.hides(flow.uid, flow.destination);
         let direct = via.is_none();
+        let stand_in = stand_in_of(flow).filter(|_| hidden);
         let stripped;
         let flow = if hidden {
             stripped = without_destination(flow);
@@ -509,6 +513,7 @@ impl Shared {
                 state: None,
                 after: 0,
                 hidden,
+                stand_in,
                 unkept: false,
                 direct,
                 tied,
@@ -840,6 +845,16 @@ impl Shared {
     }
 }
 
+/// The stand-in address `flow` went to, if its destination is one (ADR 0038), for [`Live::stand_in`].
+pub(super) fn stand_in_of(flow: &Flow) -> Option<std::net::Ipv4Addr> {
+    match flow.destination.ip().to_canonical() {
+        std::net::IpAddr::V4(address) if crate::standins::is_stand_in(address.into()) => {
+            Some(address)
+        }
+        _ => None,
+    }
+}
+
 /// A flow with its destination left out, as the log keeps a chained app's ([`Shared::hides`]): no
 /// address, port, name or network.
 pub(super) fn without_destination(flow: &Flow) -> Flow {
@@ -875,6 +890,7 @@ impl Shared {
             for live in live.values_mut() {
                 if !live.hidden && self.hides(live.flow.uid, live.flow.destination) {
                     live.hidden = true;
+                    live.stand_in = stand_in_of(&live.flow);
                     live.flow = without_destination(&live.flow);
                 }
             }
@@ -1174,6 +1190,63 @@ mod tests {
             unreachable!("an open flow is live")
         };
         bytes
+    }
+
+    /// E3 and K J-1 (W9, the threat model's fixes): a chained flow hidden while the switch is off, as under ADR 0047's
+    /// profile every chained flow is, keeps its stand-in beside it in `Live`, never in its record, and each of the
+    /// profile's clears keeps that stand-in while the flow is open; every stand-in without an open flow goes at the clear,
+    /// one used in the session just ended too.
+    #[test]
+    fn a_hidden_open_flow_keeps_its_stand_in_through_the_profiles_clears() {
+        let shared = shared();
+        let (open, used) = {
+            let mut stand_ins = lock(&shared.stand_ins);
+            (
+                stand_ins.address("open.example"),
+                stand_ins.address("used.example"),
+            )
+        };
+        let chain = crate::Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 1080)),
+            credentials: None,
+            tool: 10_999,
+            apps: None,
+            udp: true,
+            log_destinations: false,
+        };
+        let hidden = Flow {
+            destination: SocketAddr::new(std::net::IpAddr::V4(open), 443),
+            ..flow(1)
+        };
+        assert!(
+            shared.record_via(hidden, Some(&chain)).is_some(),
+            "an open flow is live"
+        );
+        for live in lock(&shared.live).values() {
+            assert!(live.hidden, "the switch is off");
+            assert!(
+                !crate::standins::is_stand_in(live.flow.destination.ip()),
+                "the flow keeps no destination"
+            );
+        }
+        for clear in 1..=2 {
+            shared.clear_activity();
+            let mut stand_ins = lock(&shared.stand_ins);
+            assert_eq!(
+                stand_ins.name(std::net::IpAddr::V4(open)).as_deref(),
+                Some("open.example"),
+                "clear {clear}: an open flow's stand-in stays"
+            );
+            assert_eq!(
+                stand_ins.name(std::net::IpAddr::V4(used)),
+                None,
+                "clear {clear}: a stand-in with no open flow goes"
+            );
+        }
+        // Once the flow ends, its stand-in goes at the next clear.
+        lock(&shared.live).clear();
+        shared.clear_activity();
+        assert!(lock(&shared.stand_ins).is_empty());
     }
 
     /// The records written so far, taken.

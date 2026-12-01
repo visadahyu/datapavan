@@ -487,20 +487,28 @@ impl Resolver {
         lock(&self.search).clear();
     }
 
-    /// ADR 0047's profile cleared the live view (W9, the threat model's fixes, M5): the answers kept, the targets whose
-    /// key was asked for again and the questions being renewed go, which hold names; the ladder and the targets' keys
-    /// stay, which hold none (a key fetched anew would be a marker of its own on the network, the review's M3).
+    /// ADR 0047's profile cleared the live view (W9, the threat model's fixes, M5): the answers kept and the questions
+    /// being renewed go, which hold names; the ladder, the targets' keys and the targets whose key was asked for again,
+    /// with when, stay, which hold none (a key fetched anew would be a marker of its own on the network, the review's M3,
+    /// and clearing that bound would let one be fetched at each screen cycle, the review's E8).
     pub(super) fn forget_answers(&self) {
         lock(&self.cache).clear();
-        lock(&self.refreshing).clear();
         lock(&self.renewing).clear();
     }
 
-    /// The tests' way in: keeps `answer` as an encrypted way's, and a question as being renewed.
+    /// The tests' way in: keeps `answer` as an encrypted way's, a question as being renewed, and the first target as
+    /// one whose key was asked for again now.
     #[cfg(test)]
     pub(super) fn keep_for_tests(&self, answer: &[u8], now: Duration) {
         lock(&self.cache).insert(answer, now);
         lock(&self.renewing).push(answer.to_vec());
+        lock(&self.refreshing).push((0, Instant::now()));
+    }
+
+    /// How many targets' keys were asked for again within their bound ([`REFRESH_EVERY`]).
+    #[cfg(test)]
+    pub(super) fn refreshing_for_tests(&self) -> usize {
+        lock(&self.refreshing).len()
     }
 
     /// How many answers are kept, and how many questions are being renewed.

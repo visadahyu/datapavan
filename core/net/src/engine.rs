@@ -57,7 +57,7 @@ use crate::organisations::Organisations;
 use crate::owners::{NetworkKind, Owners};
 use crate::packet::{self, Skip, TCP};
 use crate::resolvers::Resolvers;
-use crate::standins::{StandIns, is_stand_in};
+use crate::standins::StandIns;
 #[cfg(test)]
 use crate::tls::Hello;
 use crate::tun::Tun;
@@ -1261,22 +1261,25 @@ impl Shared {
     /// The names the engine holds for the answers it gave, forgotten at each clear of the live view under ADR 0047's
     /// profile (W9, the threat model's fixes, M5; its audit's J8): the two caches of answers (the direct apps' and the
     /// chained apps' through the tool), the encrypted resolver's answers and what it renews ([`resolver::Resolver`]'s
-    /// own, its ladder and the targets' keys kept), and the stand-ins no flow used since the clear before, those of the
-    /// flows still open kept. Each lock alone, the live flows' read before the stand-ins'. The cost: one lookup per name
-    /// after each clear, and RFC 8767's stale answers of up to a day are lost, which matters under "strict". What stays,
-    /// a stated limit: the names given to addresses ([`Names`], at least an hour each), which the network's proxy's rule
-    /// by name, the guard of names ECH hides and the messengers' facts decide by, as tracker blocking's ties of its own,
-    /// so that a flow to an address learned before the clear is decided as before; and the substitution's memory.
+    /// own, its ladder, the targets' keys and the bound on their fetches kept), and every stand-in but those of the flows
+    /// still open (K J-1), a hidden flow's read from beside its stripped record ([`logbook::Live`]'s `stand_in`, E3),
+    /// since under the profile every chained flow is hidden. Each lock alone, the live flows' read before the
+    /// stand-ins'. The cost: one lookup per name after each clear, and RFC 8767's stale answers of up to a day are lost,
+    /// which matters under "strict"; a chained app that reuses a stand-in from its own cache after the clear, with no
+    /// flow open to it, is refused and looks the name up again. What stays, a stated limit: the names given to addresses
+    /// ([`Names`], up to 8,192, each at least an hour and up to a day, on a clock that stops while the phone sleeps),
+    /// which the network's proxy's rule by name, the guard of names ECH hides and the messengers' facts decide by, as
+    /// tracker blocking's ties of its own, so that a flow to an address learned before the clear is decided as before;
+    /// and the substitution's memory.
     fn forget_names(&self) {
         lock(&self.direct_answers).clear();
         lock(&self.tool_answers).clear();
         self.resolver.forget_answers();
-        let open: Vec<IpAddr> = lock(&self.live)
+        let open: Vec<Ipv4Addr> = lock(&self.live)
             .values()
-            .map(|live| live.flow.destination.ip())
-            .filter(|ip| is_stand_in(*ip))
+            .filter_map(|live| live.stand_in.or_else(|| logbook::stand_in_of(&live.flow)))
             .collect();
-        lock(&self.stand_ins).forget_unused(|address| open.contains(&IpAddr::V4(address)));
+        lock(&self.stand_ins).forget_all_but(|address| open.contains(&address));
     }
 
     fn keep(&self, flow: Flow) {
@@ -4419,10 +4422,9 @@ mod tests {
     }
 
     /// W9, the threat model's fixes (M5; its audit's J8): the profile's clear of the live view forgets the names the
-    /// engine answered: the direct apps' and the tool's caches, the encrypted resolver's answers and renewals, and the
-    /// stand-ins no flow used since the clear before; a stand-in used since is kept, so the tool is still asked for its
-    /// name, and a name given to an address before the clear still names a flow to it, which the network's proxy's rule
-    /// by name and the guard of ECH names decide by, so that such a flow is decided as before.
+    /// engine answered: the direct apps' and the tool's caches, the encrypted resolver's answers and renewals, and every
+    /// stand-in with no open flow (K J-1); a name given to an address before the clear still names a flow to it, which the
+    /// network's proxy's rule by name and the guard of ECH names decide by, so that such a flow is decided as before.
     #[test]
     fn the_profiles_clear_forgets_the_names_the_engine_answered() {
         let shared = shared();
@@ -4473,25 +4475,26 @@ mod tests {
             (0, 0),
             "the resolver's answers stay"
         );
-        // Both were given since the engine began: one clear keeps them.
-        assert_eq!(lock(&shared.stand_ins).len(), 2);
-        // One is used after the clear; the other not, and goes at the next.
-        let target = SocketAddr::new(IpAddr::V4(used), 443);
+        // The bound on fetches of the targets' keys holds no name and stays (the review's E8): a clear would let a key be
+        // fetched again at each screen cycle, a marker on the network of its own.
+        assert_eq!(
+            shared.resolver.refreshing_for_tests(),
+            1,
+            "the bound on key fetches went"
+        );
+        // No flow is open to either (K J-1): both go at the clear, the one used in the session too; the tool is then
+        // asked for neither (a hidden open flow's stays: logbook's tests).
         assert!(
-            matches!(shared.tool_target(target), Some(crate::socks5::Target::Name(ref n, 443)) if n == "used.example")
+            lock(&shared.stand_ins).is_empty(),
+            "a stand-in with no open flow stays"
         );
-        shared.clear_activity();
-        let mut stand_ins = lock(&shared.stand_ins);
-        assert_eq!(
-            stand_ins.name(IpAddr::V4(old)),
-            None,
-            "a stand-in unused since the last clear stays"
-        );
-        assert_eq!(
-            stand_ins.name(IpAddr::V4(used)).as_deref(),
-            Some("used.example")
-        );
-        drop(stand_ins);
+        for stand_in in [old, used] {
+            let target = SocketAddr::new(IpAddr::V4(stand_in), 443);
+            assert!(
+                shared.tool_target(target).is_none(),
+                "a dropped stand-in is refused"
+            );
+        }
         assert_eq!(
             lock(&shared.names).get(server, None, Instant::now()),
             Some("direct.example"),
