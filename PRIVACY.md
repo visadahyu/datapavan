@@ -125,7 +125,9 @@ is kept or sent: each audit reads it again.
   With tracker blocking on, it also counts in memory how many lookups and connections blocking stopped for each
   app and tracker, and since when.
 - **Your circumvention tool's settings:** whether apps go through it and which ones, the tool's host and port, and
-  the password Datapavan made for it, which is encrypted under a key that Android's keystore protects.
+  the user name and password Datapavan made for it, which are encrypted under a key that Android's keystore protects.
+  Since 0.2.0 the user name is 12 random letters and digits made with the password, so that your tool's own settings,
+  where you type both, do not name Datapavan; a password made before keeps the name `datapavan`.
 - **"Send apps through this proxy", if you turn it on** (off until you do): for each network's proxy you chose, the
   kind of network (such as Wi-Fi or mobile) and the proxy's host and port, never the network's name, until you turn
   it off, or until Datapavan has not seen that proxy in a network's settings for 90 days.
@@ -160,8 +162,10 @@ is kept or sent: each audit reads it again.
   apps sent how much, and Datapavan keeps it nowhere; where Android's notification history is on, Android keeps it
   there for 24 hours, as it keeps every notification.
 - **How those settings are kept:** your circumvention tool's settings, "Send apps through this proxy", the apps you
-  leave out, tracker blocking's settings, the apps and tools you chose to log, and how apps that go directly look up
-  names are kept together in one file, encrypted under the key that also keeps which apps go through each WireGuard
+  leave out, tracker blocking's settings, the apps and tools you chose to log, how apps that go directly look up
+  names, and the VPN's own state from the bullet above (Android's VPN settings as it last read them, the restart it ran
+  in, whether another VPN or you took its place, and the tiles added; onboarding's steps and the summary's choice stay
+  in a plain file of their own, which says nothing about any app) are kept together in one file, encrypted under the key that also keeps which apps go through each WireGuard
   configuration: Android's keystore keeps it, it opens even while the phone is locked, and the file is never backed
   up or moved to another phone. A copy of the phone's files shows nothing of them unless whoever made it can run code
   as Datapavan Advanced on that phone. If that key is ever lost, as after the phone's key store is reset, these
