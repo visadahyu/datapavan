@@ -42,7 +42,8 @@ internal class LocalGrants(
         synchronized(kept) {
             kept[uid]?.let { (answer, at) -> if (now - at < TTL_MS) return answer }
         }
-        val sandbox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && Process.isSdkSandboxUid(uid)
+        // Public from Android 15; the rule holds only from 17.
+        val sandbox = Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && Process.isSdkSandboxUid(uid)
         val answer = decide(packages.getPackagesForUid(uid)?.toList(), sandbox) {
             packages.checkPermission(PERMISSION, it) == PackageManager.PERMISSION_GRANTED
         } ?: return null
