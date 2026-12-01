@@ -20,8 +20,9 @@ import java.io.InputStream
  * reads the same files with the same rules (W5's third part).
  */
 class DataPackStore private constructor(
-    private val assets: AssetManager,
-    private val resolver: ContentResolver,
+    /** The APK's payload, read once when [bundled] is first used. */
+    private val bundledPayload: () -> ByteArray,
+    private val resolver: ContentResolver?,
     private val directory: File,
     private val native: PackNative,
     /**
@@ -35,8 +36,7 @@ class DataPackStore private constructor(
 ) {
     /** The pack in the APK. A build that cannot read its own data is broken, so this fails loudly. */
     val bundled: DataPack by lazy {
-        val bytes = assets.open(BUNDLED_ASSET).use { it.readBytes() }
-        when (val reading = PackReader.payload(native, bytes)) {
+        when (val reading = PackReader.payload(native, bundledPayload())) {
             is PackReading.Read -> reading.pack
             is PackReading.Refused -> error("$BUNDLED_ASSET: ${reading.reason}")
         }
@@ -69,7 +69,7 @@ class DataPackStore private constructor(
      */
     fun verify(uri: Uri): Verification {
         val bytes = try {
-            resolver.openInputStream(uri)?.use { readAtMost(it, MAX_PACK_BYTES) }
+            resolver?.openInputStream(uri)?.use { readAtMost(it, MAX_PACK_BYTES) }
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
@@ -156,7 +156,7 @@ class DataPackStore private constructor(
 
         /** The process's store, read through [native], kept for the process's life (the audit's). */
         fun get(context: Context, native: PackNative): DataPackStore = instance ?: synchronized(this) {
-            instance ?: DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = true, network = Profile.advanced(context))
+            instance ?: DataPackStore(payloadOf(context.assets), context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = true, network = Profile.advanced(context))
                 .also { instance = it }
         }
 
@@ -165,7 +165,16 @@ class DataPackStore private constructor(
          * which needs one file of the pack now and then and keeps no copy of the pack in its memory.
          */
         fun read(context: Context, native: PackNative): DataPackStore =
-            DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = false, network = Profile.advanced(context))
+            DataPackStore(payloadOf(context.assets), context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = false, network = Profile.advanced(context))
+
+        /**
+         * A store over [directory], with [payload] as the APK's pack and no file picker: for the JVM tests of the import's
+         * steps (DataPackStoreTest).
+         */
+        internal fun over(directory: File, native: PackNative, payload: ByteArray, network: Boolean): DataPackStore =
+            DataPackStore({ payload }, null, directory, native, cleans = true, network = network)
+
+        private fun payloadOf(assets: AssetManager): () -> ByteArray = { assets.open(BUNDLED_ASSET).use { it.readBytes() } }
 
         /**
          * The imported pack in [directory], checked again with [native] against the chain it was imported with

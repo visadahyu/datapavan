@@ -64,16 +64,25 @@ internal fun DataSources(insets: PaddingValues, onBack: () -> Unit, onImported: 
     // A pack that changes what Datapavan trusts, shown before it is taken (the threat model's fixes, M10).
     var pending by remember { mutableStateOf<Pending?>(null) }
     var declined by remember { mutableStateOf(false) }
+    // While a pack is written, "Use this pack" does nothing: a second tap would write it again and say "not newer"
+    // (the fix round's review, O m8). Read and set on the main thread, before the write starts.
+    var writing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun take(candidate: Pending) {
+        if (writing) return
+        writing = true
         scope.launch {
-            val result = withContext(Dispatchers.IO) { store.write(candidate) }
-            pending = (result as? ImportResult.Unconfirmed)?.pending
-            outcome = result.takeUnless { it is ImportResult.Unconfirmed }
-            if (result is ImportResult.Imported) {
-                pack = result.pack
-                imported = true
-                onImported()
+            try {
+                val result = withContext(Dispatchers.IO) { store.write(candidate) }
+                pending = (result as? ImportResult.Unconfirmed)?.pending
+                outcome = result.takeUnless { it is ImportResult.Unconfirmed }
+                if (result is ImportResult.Imported) {
+                    pack = result.pack
+                    imported = true
+                    onImported()
+                }
+            } finally {
+                writing = false
             }
         }
     }
@@ -141,6 +150,7 @@ internal fun DataSources(insets: PaddingValues, onBack: () -> Unit, onImported: 
             pending?.let { candidate ->
                 TrustWarning(
                     candidate,
+                    enabled = !writing,
                     onTake = { take(candidate) },
                     onKeep = {
                         pending = null
@@ -171,7 +181,7 @@ internal fun DataSources(insets: PaddingValues, onBack: () -> Unit, onImported: 
  * the file came from the project, or from whoever else holds that key, only the user can tell from where they got it.
  */
 @Composable
-private fun TrustWarning(candidate: Pending, onTake: () -> Unit, onKeep: () -> Unit) {
+private fun TrustWarning(candidate: Pending, enabled: Boolean, onTake: () -> Unit, onKeep: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().testTag("data-trust-warning")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
@@ -181,8 +191,8 @@ private fun TrustWarning(candidate: Pending, onTake: () -> Unit, onKeep: () -> U
             )
             for (change in candidate.changes) Text(stringResource(trustChangeText(change)), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(R.string.data_trust_where), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = onTake) { Text(stringResource(R.string.data_trust_take)) }
-            TextButton(onClick = onKeep) { Text(stringResource(R.string.data_trust_keep)) }
+            OutlinedButton(onClick = onTake, enabled = enabled) { Text(stringResource(R.string.data_trust_take)) }
+            TextButton(onClick = onKeep, enabled = enabled) { Text(stringResource(R.string.data_trust_keep)) }
         }
     }
 }
