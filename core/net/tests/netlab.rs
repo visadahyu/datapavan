@@ -25,7 +25,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::os::fd::{AsFd, OwnedFd, RawFd};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream, UdpSocket};
@@ -90,8 +90,16 @@ static PROTECT_DELAY: AtomicU64 = AtomicU64::new(0);
 /// enter it), and takes [`PROTECT_DELAY`].
 struct Lab;
 
+/// The chain's tool of the test that runs (W9, the threat model's fixes, C1): the engine asks who holds the tool's port
+/// before each SOCKS5 session, and the lab's proxies listen on the loopback. [`lab_chain`]'s tool unless a test says
+/// another; the lab runs its tests one at a time.
+static LAB_TOOL: AtomicU32 = AtomicU32::new(APP + 1);
+
 impl Platform for Lab {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        if local.ip().is_loopback() {
+            return Some(LAB_TOOL.load(Ordering::Relaxed));
+        }
         if SLOW_PORTS.contains(&local.port()) {
             std::thread::sleep(SLOW_ANSWER);
         }
@@ -1210,6 +1218,7 @@ fn sending_keeps_a_mapping_open() -> Outcome {
 /// The lab's chain: the app the lab's Android names for every socket in the tunnel goes through the
 /// tool's proxy at `proxy`, the tool being another app.
 fn lab_chain(proxy: SocketAddr) -> Chain {
+    LAB_TOOL.store(APP + 1, Ordering::Relaxed);
     Chain {
         proxy,
         credentials: None,
@@ -4821,6 +4830,7 @@ fn the_tools_own_flows_and_chained_apps_are_not_read_for_a_proxy() -> Outcome {
                 tool: SECOND_APP,
                 ..lab_chain(tool.address)
             }));
+            LAB_TOOL.store(SECOND_APP, Ordering::Relaxed);
             let own = scripted_proxy(SERVER, SOCKS).await?;
             let mut chained = app_connect(own).await?;
             step(&mut chained, &[5, 1, 0], &[5, 2]).await?;
@@ -6730,6 +6740,7 @@ fn the_tools_own_flow_is_never_rescued() -> Outcome {
                 tool: SECOND_APP,
                 ..lab_chain(tool.address)
             }));
+            LAB_TOOL.store(SECOND_APP, Ordering::Relaxed);
             let proxy = squid_lab(&engine, &["example.test"]).await?;
             let socket = TcpSocket::new_v4()?;
             socket.bind(SocketAddr::from((

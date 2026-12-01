@@ -39,6 +39,10 @@ struct ByRange;
 
 impl Platform for ByRange {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(10_200);
+        }
         match local.port() / 1_000 {
             41 => Some(FIRST),
             42 => Some(SECOND),
