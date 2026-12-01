@@ -1,5 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.zip.ZipFile
@@ -129,8 +131,11 @@ val forbiddenLibraries = if (advanced) emptyList() else listOf(networkLibrary)
 // androidx.graphics:graphics-path's, which Compose's ui-graphics brings. Any other fails the APK check.
 val dependencyNativeLibraries = listOf("libandroidx.graphics.path.so")
 // The methods of NetworkVpnService that the network part's library calls back by name (core/network-jni/src/lib.rs),
-// which R8 must neither remove nor rename (network/proguard-rules.pro).
-val jniCallbacks = if (advanced) listOf("ownerUid", "protectSocket", "logRecords", "statesWanted", "resolveEndpoint", "routeOfApp", "exchange", "dnsChanged") else emptyList()
+// which R8 must neither remove nor rename (network/proguard-rules.pro): read from the library's source itself, each
+// `jni_str!` name with the `jni_sig!` after it, so that the check cannot drift from the calls (W9, the threat model's
+// fixes, K-1: a list written here missed `localAllowed` and `toolRefused`, which release builds then lost).
+val jniCallbackSource: File? = if (advanced) rootProject.file("../core/network-jni/src/lib.rs") else null
+val jniCallbackClass = "Lorg/visadahyu/datapavan/network/NetworkVpnService;"
 
 // The licence texts every APK carries under assets/licences/ (NOTICE, W7's fix round, review M4): NOTICE, LICENSE,
 // and the texts of every crate inside its native libraries (licences/, scripts/licences.py); Advanced adds the network
@@ -711,8 +716,18 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     @get:Input
     abstract val dependencyLibraries: ListProperty<String>
 
+    /**
+     * The network part's JNI library's source (core/network-jni/src/lib.rs), whose calls back into [callbackClass] this
+     * check reads ([jniCallbacks]); unset for an edition without that library.
+     */
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val callbackSource: RegularFileProperty
+
+    /** The class those calls go to, as a dex type descriptor. */
     @get:Input
-    abstract val callbacks: ListProperty<String>
+    abstract val callbackClass: Property<String>
 
     /** The debug builds' lab record's logcat tag (src/debug/.../AttestationLab.kt), and whether this APK holds it. */
     @get:Input
@@ -764,14 +779,22 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     }
                 }
                 lines += "OK $apk holds no other native library"
-                // A method name the code keeps is in some dex file's string table.
-                val code = zip.entries().asSequence().filter { it.name.matches(Regex("classes\\d*\\.dex")) }
-                    .joinToString("") { entry -> String(zip.getInputStream(entry).use { it.readBytes() }, Charsets.ISO_8859_1) }
-                callbacks.get().forEach { name ->
-                    if (!code.contains(name)) {
-                        throw GradleException("${element.outputFile}: no method $name in its code; the network part's library calls it by name (network/proguard-rules.pro)")
+                val dexes = zip.entries().asSequence().filter { it.name.matches(Regex("classes\\d*\\.dex")) }
+                    .map { entry -> zip.getInputStream(entry).use { it.readBytes() } }.toList()
+                val code = dexes.joinToString("") { String(it, Charsets.ISO_8859_1) }
+                // Each method the library calls back, by its name and its signature, among the methods the dex files
+                // declare or call: one R8 removed or renamed is in none.
+                if (callbackSource.isPresent) {
+                    val methods = dexes.flatMapTo(HashSet()) { dexMethods(it) }
+                    jniCallbacks(callbackSource.get().asFile.readText()).forEach { (name, signature) ->
+                        val method = "${callbackClass.get()}->$name$signature"
+                        if (method !in methods) {
+                            throw GradleException(
+                                "${element.outputFile}: no method $name$signature in ${callbackClass.get()}; the network part's library calls it by name (network/proguard-rules.pro)",
+                            )
+                        }
+                        lines += "OK $apk keeps $name$signature"
                     }
-                    lines += "OK $apk keeps $name"
                 }
                 // The hardware check's lab record logs certificate chains: debug builds only (ADR 0040). A debug
                 // APK must hold its tag, so that this check is shown to see it, and a release APK must not.
@@ -798,6 +821,58 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
             }
         }
         report.get().asFile.writeText(lines.joinToString("\n", postfix = "\n"))
+    }
+
+    /**
+     * The methods the network part's JNI library calls back by name, read from its source ([source], core/network-jni/src/
+     * lib.rs): each `jni_str!("name")` followed by its `jni_sig!("signature")`, as `call_method` takes them. A `jni_str!`
+     * written any other way fails the build, so that a call this reading misses is never left unchecked.
+     */
+    private fun jniCallbacks(source: String): List<Pair<String, String>> {
+        val pairs = Regex("""jni_str!\("(\w+)"\)\s*,\s*jni_sig!\("([^"]+)"\)""").findAll(source)
+            .map { it.groupValues[1] to it.groupValues[2] }.toList()
+        val names = Regex("""jni_str!\(""").findAll(source).count()
+        if (pairs.isEmpty() || pairs.size != names) {
+            throw GradleException(
+                "core/network-jni/src/lib.rs: ${pairs.size} calls back read of $names jni_str! names; the APK check reads only jni_str!(\"name\"), jni_sig!(\"signature\")",
+            )
+        }
+        return pairs.distinct()
+    }
+
+    /**
+     * The methods a dex file declares or calls ([dex]), each as `Lclass;->name(parameters)return`: its `method_ids` table,
+     * read through `type_ids`, `proto_ids` and `string_ids` at the offsets the dex format's header gives. The names here are
+     * ASCII.
+     */
+    private fun dexMethods(dex: ByteArray): Set<String> {
+        val buffer = ByteBuffer.wrap(dex).order(ByteOrder.LITTLE_ENDIAN)
+        fun u4(at: Int) = buffer.getInt(at)
+        fun u2(at: Int) = buffer.getShort(at).toInt() and 0xffff
+        val strings = u4(0x3C)
+        val types = u4(0x44)
+        val protos = u4(0x4C)
+        val methodCount = u4(0x58)
+        val methods = u4(0x5C)
+        fun string(index: Int): String {
+            var at = u4(strings + 4 * index)
+            while (dex[at].toInt() and 0x80 != 0) at++ // the ULEB128 length in UTF-16 units
+            at++
+            var end = at
+            while (dex[end] != 0.toByte()) end++
+            return String(dex, at, end - at, Charsets.UTF_8)
+        }
+        fun type(index: Int) = string(u4(types + 4 * index))
+        fun proto(index: Int): String {
+            val at = protos + 12 * index
+            val parameters = u4(at + 8)
+            val list = if (parameters == 0) "" else (0 until u4(parameters)).joinToString("") { type(u2(parameters + 4 + 2 * it)) }
+            return "($list)${type(u4(at + 4))}"
+        }
+        return (0 until methodCount).mapTo(HashSet()) { i ->
+            val at = methods + 8 * i
+            "${type(u2(at))}->${string(u4(at + 4))}${proto(u2(at + 2))}"
+        }
     }
 }
 
@@ -921,7 +996,8 @@ androidComponents {
             libraries.set(requiredLibraries)
             forbidden.set(forbiddenLibraries)
             dependencyLibraries.set(dependencyNativeLibraries)
-            callbacks.set(jniCallbacks)
+            jniCallbackSource?.let { callbackSource.set(it) }
+            callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
             absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace"))
