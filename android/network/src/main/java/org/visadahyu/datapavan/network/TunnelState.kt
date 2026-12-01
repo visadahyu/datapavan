@@ -16,7 +16,11 @@ import org.visadahyu.datapavan.safety.Stores
  * Android answers only to the VPN's own app while its tunnel is established, read in AOSP's `VpnManagerService`), at
  * its start and again at each decision that needs them ([read]), the
  * boot it last ran in, for "Off until you turn it on" after a restart without always-on (ADR 0034), and whether the
- * tiles are in Quick Settings. The `network_state` preferences hold no app and no destination.
+ * tiles are in Quick Settings. They hold no app and no destination, and since W9's threat model's fixes (m2; its audit's
+ * J10) they are the seventh section of the settings sealed under key A ([SealedSettings], [Stores.NETWORK_STATE]): that
+ * another VPN or the user took Advanced's slot, always-on, lockdown and the tiles are not in a plain file. While those
+ * settings cannot be opened, the slot reads as taken ([slotTaken]), so that the tile opens the screen rather than take a
+ * slot another VPN may hold.
  */
 internal object TunnelState {
     private val alwaysOnFlow = MutableStateFlow<Boolean?>(null)
@@ -26,7 +30,7 @@ internal object TunnelState {
     val alwaysOn: StateFlow<Boolean?> get() = alwaysOnFlow.asStateFlow()
     val lockdown: StateFlow<Boolean?> get() = lockdownFlow.asStateFlow()
 
-    private fun prefs(context: Context) = context.getSharedPreferences(Stores.NETWORK_STATE.name, Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = SealedSettings.of(context).section(Stores.NETWORK_STATE)
 
     /** The phone's boot count (`Settings.Global.BOOT_COUNT`, a public setting), or -1 where it gives none. */
     fun boot(context: Context): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
@@ -76,8 +80,18 @@ internal object TunnelState {
         }
     }
 
-    /** Whether Android took the slot from the network part's last run, and the user has not started or stopped it since. */
-    fun slotTaken(context: Context): Boolean = prefs(context).getBoolean(SLOT_TAKEN, false)
+    /**
+     * Whether Android took the slot from the network part's last run, and the user has not started or stopped it since; and
+     * while the sealed settings cannot be opened, taken (m2), as [slotTaken]'s rule says for the JVM tests.
+     */
+    fun slotTaken(context: Context): Boolean {
+        val sealed = SealedSettings.of(context)
+        val stored = prefs(context).getBoolean(SLOT_TAKEN, false)
+        return slotTaken(sealed.state == SealedSettings.State.OPEN, stored)
+    }
+
+    /** The rule of [slotTaken]: what is stored where the sealed settings are open, else taken. */
+    fun slotTaken(open: Boolean, stored: Boolean): Boolean = !open || stored
 
     /**
      * Always-on and lockdown read again now from the running tunnel, and kept ([ran]) where they changed; what was last

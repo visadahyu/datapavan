@@ -540,7 +540,11 @@ internal class SealedSettings(
 
     companion object {
         /** The stores sealed here, each a section by its name. */
-        val SECTIONS = listOf(Stores.CHAIN, Stores.LEFT_OUT, Stores.BLOCKING, Stores.NETWORK_PROXY, Stores.DNS, Stores.LOGGED_PROXIES)
+        val SECTIONS = listOf(
+            Stores.CHAIN, Stores.LEFT_OUT, Stores.BLOCKING, Stores.NETWORK_PROXY, Stores.DNS, Stores.LOGGED_PROXIES,
+            // The seventh, since W9's threat model's fixes (m2): Android's VPN settings as last read, the slot taken, the tiles.
+            Stores.NETWORK_STATE,
+        )
 
         /** The format of the sealed bytes, their first byte. */
         const val FORMAT: Byte = 1

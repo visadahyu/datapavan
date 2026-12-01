@@ -640,7 +640,8 @@ within 30 running || fail "the tunnel did not start before the lab's VPN"
 adb shell input keyevent KEYCODE_HOME
 observer_up
 within 20 stopped || fail "the lab's VPN did not take the slot from Datapavan's"
-grep -q 'name="slot_taken" value="true"' <<<"$(state_file)" || fail "the slot taken was not kept: $(state_file)"
+# Kept in the sealed settings (W9, the threat model's fixes, m2), not in a plain file: the tile's ask below shows it was kept.
+[ -z "$(state_file)" ] || fail "network_state is in a plain file: $(state_file)"
 click "$TILE"
 tile_said '^tile network click OTHER_VPN' || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
 within 20 has_id other-vpn-up || fail "the network screen did not say that another VPN is on"
@@ -666,7 +667,7 @@ stopped || fail "the tile started the tunnel with the slot taken from the last r
 tap_id other-vpn-confirm || fail "no confirmation of the start"
 within 30 running || fail "the confirmed start did not start the tunnel"
 grep -q 'slot-taken false' <<<"$(dump)" || fail "the start did not clear the slot taken: $(dump | grep slot-taken)"
-grep -q 'slot_taken' <<<"$(state_file)" && fail "the start left the slot taken in the preferences: $(state_file)"
+[ -z "$(state_file)" ] || fail "the start left network_state in a plain file: $(state_file)"
 adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null </dev/null
 within 20 stopped || fail "the tunnel did not stop"
 adb shell input keyevent KEYCODE_HOME
