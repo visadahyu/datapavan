@@ -548,6 +548,10 @@ within 10 locked_screen || fail "after the wipe, the network screen showed befor
 tap_id lock-forgot || fail "no \"Forgot the code\" on the lock screen"
 # The confirmation is a dialog, a window of its own, whose test tags are not resource ids: its button by its words.
 within 10 tap_text "Delete and open" || fail "\"Forgot the code\" asked for no confirmation"
+# The forgotten-code wipe ends every task of the app, as the button's does: the network screen is opened again, and the
+# gate asks for a new code first.
+sleep 3
+open_network
 within 30 has_id lock-set-code || fail "after \"Forgot the code\", no new code was asked for"
 [ "$(state_of profile-frozen)" = true ] || fail "the forgotten-code wipe ended the frozen copy while the tunnel runs"
 NEW_CODE=24680

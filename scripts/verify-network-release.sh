@@ -162,21 +162,54 @@ answer=$(timeout 8 adb shell "echo probe-release | nc -u -q 2 $HOST $((PORT + 1)
 grep -q '^probe-release$' <<<"$answer" || fail "no UDP echo through the release build"
 echo "ok: TCP and UDP pass the release build's tunnel"
 
+# The network part's memory, with its screen open and with the service alone, measured before "Now" and the history
+# below load their own screens into the same process (the budget is the network screen's and the service's).
+open_kb=$(pss)
+adb shell input keyevent KEYCODE_BACK
+sleep 15
+alone_kb=$(pss)
+echo "  memory: $((open_kb / 1024)) MB with the screen open, $((alone_kb / 1024)) MB with the service alone (budget $BUDGET_MB MB)"
+[ "$open_kb" -le $((BUDGET_MB * 1024)) ] && [ "$alone_kb" -le $((BUDGET_MB * 1024)) ] ||
+    fail "the network part's memory is over its budget of $BUDGET_MB MB"
+echo "ok: the network part's memory is within its budget"
+# The network screen again, as users reach it, for "Now" (W9, the threat model's fixes, m3).
+# Not start_audit, whose force-stop would end the tunnel: the audit, still open under the network screen, is brought back.
+adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null </dev/null
+within 30 has_id nav-summary || fail "the audit of the release build did not show again"
+open_tab network || fail "no network page in the release build's audit"
+tap_id open-network || fail "no way to the network part on the release build's network page"
+within 15 screen_has "Turn off" || fail "the network screen did not open again"
+
 # Android names the app of the release build's flows (the owner lookup, which R8 renamed until 2026-11-10): "Now" shows
 # the shell's row, by its package; and the log gets its records about 30 s after the flow ends (the log's call): the
 # shell's history holds the test server. Both read on the screens, as a user reads them, since the release build's dump
 # says neither (m3).
 tap_text "See what apps send now" || fail "no way to \"Now\" on the release build's network screen"
-within 20 screen_has_holding com.android.shell || fail "\"Now\" does not show the shell's row: Android named no app"
+# The shell's row, scrolled to: "Now" adds new apps at the end of its list.
+shell_row() {
+    local n
+    for n in 1 2 3 4 5 6 7 8; do
+        screen_has_holding com.android.shell && return 0
+        drag_up
+    done
+    return 1
+}
+within 20 shell_row || fail "\"Now\" does not show the shell's row: Android named no app"
 echo "ok: Android names the app of the release build's flows"
+# Its history, from the log, holds the test server once the engine handed the records over, about 30 s after the flow.
 recorded() {
+    shell_row || return 1
+    tap_holding com.android.shell || return 1
+    within 10 screen_has "History of" || return 1
+    screen_has_holding "$HOST" && return 0
     adb shell input keyevent KEYCODE_BACK </dev/null
     sleep 1
-    tap_holding com.android.shell || return 1
-    sleep 2
-    screen_has_holding "$HOST"
+    return 1
 }
-within 60 recorded || fail "the release build's log got no record of the shell's connection to $HOST"
+within 90 recorded || fail "the release build's log got no record of the shell's connection to $HOST"
+# Back from the history to "Now", and from "Now" to the network screen, whose memory is measured next.
+adb shell input keyevent KEYCODE_BACK </dev/null
+sleep 1
 adb shell input keyevent KEYCODE_BACK </dev/null
 echo "ok: the release build's log gets records"
 
@@ -201,15 +234,6 @@ fi
 way=$(sed -n 's/^ *dns-way //p' <<<"$gate")
 [ "$(wc -w <<<"$way")" -le 1 ] || fail "the release build's dump names the resolver: dns-way $way"
 echo "ok: the release build's dump takes no DNS command, and its way names only its kind (${way:-none})"
-
-open_kb=$(pss)
-adb shell input keyevent KEYCODE_BACK
-sleep 15
-alone_kb=$(pss)
-echo "  memory: $((open_kb / 1024)) MB with the screen open, $((alone_kb / 1024)) MB with the service alone (budget $BUDGET_MB MB)"
-[ "$open_kb" -le $((BUDGET_MB * 1024)) ] && [ "$alone_kb" -le $((BUDGET_MB * 1024)) ] ||
-    fail "the network part's memory is over its budget of $BUDGET_MB MB"
-echo "ok: the network part's memory is within its budget"
 
 if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
     fail "the network part crashed"
