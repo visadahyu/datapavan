@@ -382,15 +382,17 @@ jobs:
   #   the emulator step's 35 minutes;
   # - audit: the audit app's smoke test (overview shown, no INTERNET permission, no crash), then the audit
   #   verification, which gives a test fixture app risky access and checks that the audit reports it, the
-  #   remediation plan's hand-off, journal and undo with the same fixture, the launcher shortcuts as
-  #   Android hands them to the launcher, the data pack import, and Android's own labels read from the phone in eight
-  #   languages against AOSP's text, with the screens that quote them, a skip failing (ADR 0054), and the phone's
-  #   identity against the identity lab's probe: no card of another build, developer options, the identity page, and
-  #   the lab record of the second key holding only its numeric code, with the app's whole log holding nothing of the
-  #   keystore's message (ADR 0056; this job's image is API 35, whose message holds no echo of the IDs sent: the
-  #   Android 17 run, where it does, is local, as the script's header says) (scripts/smoke.sh,
-  #   scripts/verify-audit.sh, scripts/verify-plan.sh, scripts/verify-shortcuts.sh, scripts/verify-datapack.sh,
-  #   scripts/verify-labels.sh, scripts/verify-identity.sh);
+  #   remediation plan's hand-off, journal and undo with the same fixture, and the launcher shortcuts as Android hands
+  #   them to the launcher (scripts/smoke.sh, scripts/verify-audit.sh, scripts/verify-plan.sh,
+  #   scripts/verify-shortcuts.sh);
+  # - audit-data: the smoke test again, then the data pack import with its trust warning, and Android's own labels read
+  #   from the phone in eight languages against AOSP's text, with the screens that quote them, a skip failing (ADR
+  #   0054), and the phone's identity against the identity lab's probe: no card of another build, developer options,
+  #   the identity page, and the lab record of the second key holding only its numeric code, with the app's whole log
+  #   holding nothing of the keystore's message (ADR 0056; this job's image is API 35, whose message holds no echo of
+  #   the IDs sent: the Android 17 run, where it does, is local, as the script's header says) (scripts/smoke.sh,
+  #   scripts/verify-datapack.sh, scripts/verify-labels.sh, scripts/verify-identity.sh), out of the audit shard so that
+  #   each fits the emulator step's 35 minutes;
   # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);
   # - blocking: tracker blocking and its undo (W8, part 3a, ADR 0053), the project's blocking fixture against the
   #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;
@@ -435,8 +437,8 @@ jobs:
       PROXYLAB_NO_BUILD: ${{ matrix.shard == 'proxies' && '1' || '' }}
       # The blocking shard (W8, part 3a, ADR 0053): a check that cannot start the blocking lab fails on CI.
       BLOCKING_REQUIRED: ${{ matrix.shard == 'blocking' && '1' || '' }}
-      # The audit shard's labels check (ADR 0054): a check that skips its screens fails on CI.
-      LABELS_REQUIRED: ${{ matrix.shard == 'audit' && '1' || '' }}
+      # The audit-data shard's labels check (ADR 0054): a check that skips its screens fails on CI.
+      LABELS_REQUIRED: ${{ matrix.shard == 'audit-data' && '1' || '' }}
       # The profile shard's private-space check (W9, part 3): Android 15 and later refusing the space fails on CI.
       PRIVATE_SPACE_REQUIRED: ${{ matrix.shard == 'profile' && '1' || '' }}
       # The onboarding shard's own-copy check (W9's threat model's fixes, M8): a step that does not run fails on CI.

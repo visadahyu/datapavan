@@ -38,7 +38,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SHARDS="network activity audit screens dns proxies blocking profile onboarding wireguard"
+SHARDS="network activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
 
 # The checks of shard $1, in order.
 checks_of() {
@@ -50,11 +50,15 @@ checks_of() {
         # it: out of the network shard since W9 parts 3 and 3b, whose CI run (46591677927) reached the emulator step's 35
         # minutes in it with every check passing (the chain's check alone takes 18).
         activity) echo verify-activity.sh verify-log.sh verify-network-release.sh ;;
-        # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan,
-        # the launcher shortcuts, the data pack import, and Android's own labels with the screens that quote them
-        # (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard where
-        # LABELS_REQUIRED=1, as on CI. Then the phone's identity against the identity lab's probe (ADR 0056).
-        audit) echo smoke.sh verify-audit.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-labels.sh verify-identity.sh ;;
+        # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan and the
+        # launcher shortcuts.
+        audit) echo smoke.sh verify-audit.sh verify-plan.sh verify-shortcuts.sh ;;
+        # Basic again from its smoke test, then the data pack import, and Android's own labels with the screens that
+        # quote them (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard
+        # where LABELS_REQUIRED=1, as on CI. Then the phone's identity against the identity lab's probe (ADR 0056). Out
+        # of the audit shard since the threat model's fixes: it took 34 min 21 s as a CI job on e2420480, the emulator
+        # step's bound being 35, and the data pack's trust warning added to it.
+        audit-data) echo smoke.sh verify-datapack.sh verify-labels.sh verify-identity.sh ;;
         # Basic's screens in every language with the accessibility check.
         screens) echo screenshots.sh ;;
         # The network part's WireGuard upstream against the lab's peers of the kernel's WireGuard, and the import of its
