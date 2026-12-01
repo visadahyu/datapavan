@@ -103,6 +103,8 @@ internal fun NetworkScreen(
     settingsClosed: Boolean = false,
     /** The chain's tool while the chain is on, which is never left out of the VPN (C1, the audit's J2). */
     chainTool: String? = null,
+    /** Whether another app held the tool's port since the VPN started, and was sent nothing (the review's E9). */
+    portStranger: Boolean = false,
 ) {
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
@@ -211,9 +213,12 @@ internal fun NetworkScreen(
                 // for a removed configuration is said to wait, never to go through one (fix round, screens review m1).
                 val (through, waiting) = org.visadahyu.datapavan.network.tunnel.Routes.split(tunnels.routes, tunnels.configurations.map { it.slot }, leftOut)
                 val tunnelled = through.mapValues { (_, slot) -> tunnels.names[slot] ?: stringResource(R.string.tunnel_closed_name) }
+                // The tool left out that holds the chain: the chain's where known, else an installed tool's (K J-3).
+                val toolOut = org.visadahyu.datapavan.network.chain.ChainStart.toolLeftOut(chain.on, chainTool, chain.tools.keys.toList(), leftOut)
                 ChainSection(
                     chain, privateDns, chainActions, tunnelled, waiting.keys, logSwitch = at(LogSwitch.Place.CHAIN), chosen = logSwitch.chosen,
-                    toolLeftOut = chainTool != null && chainTool in leftOut,
+                    toolLeftOut = toolOut?.let { chain.tools[it] ?: chain.chainedName ?: it },
+                    portStranger = portStranger,
                 )
                 // One setting, shown alike in every place: the chain's, which every place's change goes through.
                 TunnelsSection(
@@ -228,7 +233,7 @@ internal fun NetworkScreen(
                     choices = choices,
                     actions = tunnelActions,
                 )
-                LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut, chainTool)
+                LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut, chain.on, chainTool, chain.tools.keys)
             }
             LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
                 if (LogSwitch.Place.ALONE in places && !settingsClosed) {
@@ -378,7 +383,9 @@ private fun LeftOutSection(
     choices: List<AppChoice>,
     onLoadApps: () -> Unit,
     onLeaveOut: (String, Boolean) -> Unit,
+    chainOn: Boolean = false,
     chainTool: String? = null,
+    tools: Collection<String> = emptyList(),
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -407,8 +414,9 @@ private fun LeftOutSection(
         if (open) {
             for (app in choices) {
                 val out = app.packageName in leftOut
-                // The chain's tool cannot be left out (C1, the audit's J2); one left out before can be taken back in.
-                val kept = !out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(app.packageName, chainTool != null, chainTool)
+                // The chain's tool cannot be left out (C1, the audit's J2), nor while the chain is on any installed tool it
+                // can go through (K J-3); one left out before can be taken back in.
+                val kept = !out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(app.packageName, chainOn, chainTool, tools)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

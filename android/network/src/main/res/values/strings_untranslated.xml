@@ -587,7 +587,12 @@
          a port only for apps inside it, and Datapavan sends nothing to the tool's port before Android names the tool. A
          tool left out before this rule holds the chain until it is taken back in. -->
     <string name="chain_tool_left_out">%1$s is left out of the VPN. Android tells Datapavan which app holds a port only for apps inside the VPN, so Datapavan cannot check that the port is really %1$s\'s. The apps you chose wait. Take %1$s back in under Apps and the VPN.</string>
-    <string name="left_out_tool_kept">Your circumvention tool stays in the VPN while it carries your apps. Datapavan checks that its port is really the tool\'s, and Android tells it so only for apps inside the VPN.</string>
+    <!-- K J-3: while apps go through a tool, every circumvention tool installed that they could go through stays in, since
+         under the profile which one is the tool is not known until Datapavan finds it. -->
+    <string name="left_out_tool_kept">Your circumvention tools stay in the VPN while apps go through one of them. Datapavan checks that the port it uses is really the tool\'s, and Android tells it so only for apps inside the VPN.</string>
+    <!-- The review's E9: another app held the tool's port since the VPN started, and the engine refused every session to it
+         before its first byte. One calm line, in ADR 0040's way: what happened and what Datapavan did. -->
+    <string name="chain_port_stranger">Another app was listening on your circumvention tool\'s port. Datapavan sent it nothing and looked for your tool again.</string>
     <!-- W9, the threat model's fixes (M2): while a wipe's copy of the settings runs the VPN, every network screen shows only
          this and the button that turns the VPN off, whatever code was set after the wipe: no live activity, no chain, no
          password. Neutral words (K J-2): nothing says that settings were erased, or that any are kept. -->

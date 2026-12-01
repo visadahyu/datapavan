@@ -43,13 +43,27 @@ const UDP_EVICTED: usize = 32;
 const UDP_IDENTIFIED: usize = 47;
 const UDP_UNIDENTIFIED: usize = 48;
 
+/// The ports the tests' tools listen on, as [`chain`] hands them to the engine.
+static TOOL_PORTS: std::sync::Mutex<Vec<u16>> = std::sync::Mutex::new(Vec::new());
+
+/// Whether Android names the tool as the owner of a connection whose own end is `local` (W9, the threat model's fixes,
+/// C1): only the tool's listening end on the loopback, never the engine's end of the same connection, so that an
+/// engine that asked the other way round would be refused here (the review's E10).
+fn tool_end(local: SocketAddr) -> bool {
+    local.ip().is_loopback()
+        && TOOL_PORTS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&local.port())
+}
+
 /// Android names the app by its port inside the tunnel.
 struct ByPort;
 
 impl Platform for ByPort {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
         // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
-        if local.ip().is_loopback() {
+        if tool_end(local) {
             return Some(TOOL);
         }
         match local.port() {
@@ -140,6 +154,10 @@ fn set_up_again_with(
 }
 
 fn chain(proxy: SocketAddr) -> Chain {
+    TOOL_PORTS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(proxy.port());
     Chain {
         proxy,
         credentials: None,
@@ -1253,7 +1271,7 @@ struct SlowProtect;
 impl Platform for SlowProtect {
     fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
         // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
-        if local.ip().is_loopback() {
+        if tool_end(local) {
             return Some(TOOL);
         }
         ByPort.owner(protocol, local, remote)
@@ -1620,7 +1638,7 @@ impl Owners {
 impl Platform for Owners {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
         // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
-        if local.ip().is_loopback() {
+        if tool_end(local) {
             return Some(TOOL);
         }
         self.0
@@ -2925,7 +2943,7 @@ impl Counting {
 impl Platform for Counting {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
         // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
-        if local.ip().is_loopback() {
+        if tool_end(local) {
             return Some(TOOL);
         }
         self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -3248,7 +3266,7 @@ impl SlowOwners {
 impl Platform for SlowOwners {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
         // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
-        if local.ip().is_loopback() {
+        if tool_end(local) {
             return Some(TOOL);
         }
         self.1
@@ -3824,7 +3842,7 @@ impl Staged {
 impl Platform for Staged {
     fn owner(&self, _: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
         // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
-        if local.ip().is_loopback() {
+        if tool_end(local) {
             return Some(TOOL);
         }
         self.asked

@@ -322,6 +322,7 @@ class MainActivity : ComponentActivity() {
             val logLock by log.lock.collectAsState()
             val profile by org.visadahyu.datapavan.safety.Profile.state.collectAsState()
             val held by NetworkVpnService.held.collectAsState()
+            val portStranger by NetworkVpnService.portStranger.collectAsState()
             NetworkTheme {
                 ProtectedContent {
                 Guarded {
@@ -377,6 +378,7 @@ class MainActivity : ComponentActivity() {
                     onSettingsSeen = ::settingsSeen,
                     settingsClosed = settingsClosed.value,
                     chainTool = chainTool.value,
+                    portStranger = portStranger && running,
                 )
                 if (otherVpnAsk.value) {
                     org.visadahyu.datapavan.network.setup.OtherVpnDialog(
@@ -534,6 +536,10 @@ class MainActivity : ComponentActivity() {
             }
             // Every installed tool's guide (W8, part 3b): which one runs as a VPN is not Android's to tell.
             val guides = Guides.installed(Guides.book(this), table, ::installed)
+            // The tools of the table installed here that the chain can go through, in the table's order (K J-3): where the
+            // chain's tool is not known, as under ADR 0047's profile, they decide what "left out" means.
+            val tools = table.filter { it.proxyMode && it.socksListeners.isNotEmpty() && installed(it.packageName) }
+                .associate { it.packageName to it.name }
             runOnUiThread {
                 chain.value = chain.value.copy(
                     search = search,
@@ -543,6 +549,7 @@ class MainActivity : ComponentActivity() {
                     password = password,
                     chainedName = chainedName,
                     guides = guides,
+                    tools = tools,
                 )
                 showSettings()
                 if (found != null) applyChain()
@@ -569,9 +576,11 @@ class MainActivity : ComponentActivity() {
      * since it no longer passes through the network part. A tunnel that is up is set up again for the change.
      */
     private fun leaveOut(packageName: String, out: Boolean) {
-        // The chain's tool stays in: Android names its port's owner only inside the VPN (C1, the audit's J2).
+        // The chain's tool stays in: Android names its port's owner only inside the VPN (C1, the audit's J2); and every
+        // installed tool the chain can go through, where its tool is not known (K J-3).
         val settings = ChainSettings.of(this)
-        if (out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(packageName, settings.on, settings.lastTool?.packageName)) return
+        val tools = chain.value.tools.keys
+        if (out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(packageName, settings.on, settings.lastTool?.packageName, tools)) return
         val store = LeftOut.of(this)
         store.apps = if (out) store.apps + packageName else store.apps - packageName
         leftOut.value = store.apps

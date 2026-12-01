@@ -714,11 +714,17 @@ impl Platform for Service {
         }
     }
 
-    /// `NetworkVpnService.toolRefused()`, which posts a search for the tool to its main thread, at most one at a time
-    /// and a few seconds apart, and returns at once (W9, the threat model's fixes, C1).
-    fn tool_refused(&self) {
+    /// `NetworkVpnService.toolRefused(stranger)`, which posts a search for the tool to its main thread, at most one at a
+    /// time and a few seconds apart, notes for the chain section whether another app held the port (E9), and returns at
+    /// once (W9, the threat model's fixes, C1).
+    fn tool_refused(&self, stranger: bool) {
         let _ = self.attached(&mut |env| {
-            env.call_method(&self.service, jni_str!("toolRefused"), jni_sig!("()V"), &[])?;
+            env.call_method(
+                &self.service,
+                jni_str!("toolRefused"),
+                jni_sig!("(Z)V"),
+                &[JValue::Bool(stranger)],
+            )?;
             Ok(())
         });
     }

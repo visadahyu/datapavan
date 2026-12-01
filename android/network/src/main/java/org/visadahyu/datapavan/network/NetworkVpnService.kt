@@ -1193,11 +1193,14 @@ class NetworkVpnService : VpnService() {
         val handed = org.visadahyu.datapavan.network.chain.ChainStart.handed(settings.on, remembered != null, toolConfirmed, leftOut)
         if (handed == org.visadahyu.datapavan.network.chain.ChainStart.Handed.HELD) {
             // Under ADR 0047's profile the tool is not kept, and is found again at each start (W9, part 1, the audit's
-            // critical 1): until it is, the chosen apps are held, handed with a tool that has no UID and a port nothing
-            // of the tool's answers on, so that none goes directly. A remembered tool not confirmed yet waits the same,
-            // and a search is asked for.
+            // critical 1): until it is, the chosen apps are held, handed with a port nothing of the tool's answers on and
+            // no credentials, so that none goes directly. A remembered tool not confirmed yet waits the same, and a search
+            // is asked for; its own UID is handed meanwhile, so that its own connections go directly and are not held
+            // until the search confirms it (the review's E4): the engine's check of each session's owner still refuses
+            // any session to the held port.
             val held = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
-            Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinationsInEffect)
+            val tool = org.visadahyu.datapavan.network.chain.ChainStart.heldTool(remembered?.packageName, ::uidOf)
+            Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, tool, held, udp = false, logDestinations = settings.logDestinationsInEffect)
             if (remembered != null && !leftOut) main.post { if (active && !toolConfirmed) refreshChain() }
             return
         }
@@ -1611,14 +1614,16 @@ class NetworkVpnService : VpnService() {
 
     /**
      * Called by the engine, from its thread, when it closed a connection to the tool's proxy before its first byte because
-     * Android did not name the tool as the port's owner (C1): another app took the port, or the tool left the VPN. The
-     * chained apps wait, each session refused; a search, at most one each [REFUSED_SEARCH_MS], finds the tool where it
-     * listens now. Returns at once.
+     * Android did not name the tool as the port's owner (C1): another app took the port ([stranger]), or the tool left the
+     * VPN. The chained apps wait, each session refused; a search, at most one each [REFUSED_SEARCH_MS], finds the tool
+     * where it listens now. Another app's is noted for the chain section's line ([portStranger], the review's E9). Returns
+     * at once. Kept in release builds by network/proguard-rules.pro, which the release gate checks against lib.rs.
      */
     @Suppress("unused")
-    fun toolRefused() {
+    fun toolRefused(stranger: Boolean) {
         main.post {
             if (!active) return@post
+            if (stranger) strangerState.value = true
             val now = android.os.SystemClock.elapsedRealtime()
             if (refusedSearchAt != 0L && now - refusedSearchAt < REFUSED_SEARCH_MS) return@post
             refusedSearchAt = now
@@ -1987,6 +1992,7 @@ class NetworkVpnService : VpnService() {
         measuredOn = null
         active = false
         state.value = false
+        strangerState.value = false
         dnsState.value = null
         if (live === this) live = null
         summary.stop()
@@ -2886,8 +2892,28 @@ class NetworkVpnService : VpnService() {
      * Debug builds only, for W6's end-to-end test: `chain HOST PORT TOOL_UID udp|no-udp all|UID,UID
      * [USER PASSWORD]` turns chaining on through the SOCKS5 proxy at HOST and PORT, and `unchain` turns
      * it off. Each prints `chain on` or `chain off`; credentials are never printed.
+     *
+     * `chain-stored on|off` turns the chain's stored setting on, for every app, or off, as the screen's switch does, and
+     * hands it, so that the service's own search finds the tool and chains through it, for scripts/verify-tool-port.sh's
+     * check of the search a refusal wakes (the review's E10); it prints `chain-stored on` or `chain-stored off`, and the
+     * tool the chain last went through as `chain-tool PORT` once a search found it (no host, no package).
      */
     private fun debugChain(args: List<String>, writer: PrintWriter) {
+        val stored = args.indexOf("chain-stored").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+        if (stored == "on" || stored == "off") {
+            val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+            settings.allApps = true
+            settings.on = stored == "on"
+            main.post {
+                if (!active) return@post
+                applyChain()
+                refreshChain()
+            }
+            writer.println("chain-stored $stored")
+        }
+        if ("chain-tool" in args) {
+            writer.println("chain-tool ${org.visadahyu.datapavan.network.chain.ChainSettings.of(this).lastTool?.port?.takeIf { toolConfirmed } ?: "-"}")
+        }
         if ("unchain" in args) {
             Engine.nativeChain("", 0, null, null, 0, null, udp = false, logDestinations = false)
             writer.println("chain off")
@@ -3503,6 +3529,21 @@ class NetworkVpnService : VpnService() {
          * for the first line of the network screen and of onboarding, behind the code; never in a notification.
          */
         val held: StateFlow<Boolean> = heldState.asStateFlow()
+
+        private val strangerState = MutableStateFlow(false)
+
+        /**
+         * Whether, since the tunnel started, the engine refused a session because Android named another app as the owner
+         * of the tool's port (W9, the threat model's fixes, C1; the review's E9), for one calm line in the chain section:
+         * the engine sent that app nothing. In memory only; it goes when the tunnel stops, and under ADR 0047's profile at
+         * each clear of the live view ([forgetStranger]).
+         */
+        val portStranger: StateFlow<Boolean> = strangerState.asStateFlow()
+
+        /** Under ADR 0047's profile, at each screen-off and screen-on, with the live view: [portStranger] goes. */
+        fun forgetStranger() {
+            strangerState.value = false
+        }
 
         /**
          * Onboarding's start step was passed: the running service ends a hold, on the main thread ([releaseHold]),

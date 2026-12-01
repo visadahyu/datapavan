@@ -438,9 +438,10 @@ pub trait Platform: Send + Sync + 'static {
 
     /// A connection to the user's tool's proxy was closed before its first byte, because Android did not name the
     /// tool as the owner of the port (W9, the threat model's fixes, C1): the chained apps wait, as each of their
-    /// sessions is refused, until a search finds the tool again. Returns at once; the network part's Kotlin side
-    /// searches when its own rules allow, off the engine's thread.
-    fn tool_refused(&self) {}
+    /// sessions is refused, until a search finds the tool again. `stranger` when Android named another app as the
+    /// port's owner, which the chain section says in one line (the review's E9); not when it named none. Returns at once;
+    /// the network part's Kotlin side searches when its own rules allow, off the engine's thread.
+    fn tool_refused(&self, _stranger: bool) {}
 
     /// Whether the app `uid` may reach Android 17's local network (W9, the threat model's fixes, M1; ADR 0034, point
     /// 5): it holds `ACCESS_LOCAL_NETWORK` itself, by any of its packages, as Android's own check would read it. Called

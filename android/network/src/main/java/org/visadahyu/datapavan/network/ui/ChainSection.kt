@@ -20,6 +20,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,6 +68,12 @@ internal data class ChainView(
      * the chain's tool. The chain on counts it too.
      */
     val counted: Boolean = false,
+    /**
+     * The tools of the table installed here that the chain can go through, by package with the table's name, in the
+     * table's order (W9, the threat model's fixes, K J-3): where the chain's tool is not known, as under ADR 0047's
+     * profile, they decide which tool left out of the VPN holds the chain, and their rows cannot be left out.
+     */
+    val tools: Map<String, String> = emptyMap(),
 )
 
 /** What the user can change in the chain. */
@@ -102,10 +109,15 @@ internal fun ChainSection(
     /** How many apps the user chose to log one by one (the proxy record's unit C), for the switch's note. */
     chosen: Int = 0,
     /**
-     * Whether the chain's tool was left out of the VPN before the network screen stopped allowing it (C1, the audit's
-     * J2): the chain holds its apps, and this section says to take the tool back in.
+     * The name of the tool left out of the VPN before the network screen stopped allowing it, which holds the chain (C1,
+     * the audit's J2; K J-3): the chain holds its apps, and this section says to take the tool back in. Null for none.
      */
-    toolLeftOut: Boolean = false,
+    toolLeftOut: String? = null,
+    /**
+     * Whether, since the VPN started, another app held the tool's port and was sent nothing (the review's E9): one calm
+     * line says so.
+     */
+    portStranger: Boolean = false,
 ) {
     val bidi = BidiFormatter.getInstance()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,12 +126,19 @@ internal fun ChainSection(
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() },
         )
-        if (view.on && toolLeftOut) {
+        if (view.on && toolLeftOut != null) {
             Text(
-                stringResource(R.string.chain_tool_left_out, bidi.unicodeWrap(view.chainedName ?: "")),
+                stringResource(R.string.chain_tool_left_out, bidi.unicodeWrap(toolLeftOut)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        if (view.on && portStranger) {
+            Text(
+                stringResource(R.string.chain_port_stranger),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("chain-port-stranger"),
             )
         }
         when (val search = view.search) {

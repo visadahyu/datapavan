@@ -15,5 +15,5 @@
     public boolean exchange(long, int, java.lang.String, byte[], byte[], byte[]);
     public void dnsChanged();
     public int localAllowed(int);
-    public void toolRefused();
+    public void toolRefused(boolean);
 }

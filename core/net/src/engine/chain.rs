@@ -387,13 +387,20 @@ async fn tool_owns(shared: &Arc<Shared>, chain: &Chain, stream: &TcpStream) -> i
         tries += 1;
         tokio::time::sleep(OWNER_PAUSE).await;
     };
-    let refused = match owner {
+    let stranger = match owner {
         Some(uid) if uid == chain.tool && uid != 0 => return Ok(()),
-        Some(uid) if uid != 0 => &shared.counters.beneath.tool_port_stranger,
-        _ => &shared.counters.beneath.tool_port_unknown,
+        Some(uid) => uid != 0,
+        None => false,
     };
-    super::Counters::add(refused, 1);
-    shared.platform.tool_refused();
+    super::Counters::add(
+        if stranger {
+            &shared.counters.beneath.tool_port_stranger
+        } else {
+            &shared.counters.beneath.tool_port_unknown
+        },
+        1,
+    );
+    shared.platform.tool_refused(stranger);
     Err(io::Error::new(
         io::ErrorKind::HostUnreachable,
         "the tool's port is not the tool's",
@@ -466,6 +473,8 @@ pub(super) mod port {
         answers: Mutex<VecDeque<Option<u32>>>,
         pub asked: AtomicUsize,
         pub refused: AtomicUsize,
+        /// The refusals told as another app's (E9).
+        pub strangers: AtomicUsize,
     }
 
     impl Platform for PortOwner {
@@ -491,8 +500,11 @@ pub(super) mod port {
 
         fn log(&self, _: &[u8]) {}
 
-        fn tool_refused(&self) {
+        fn tool_refused(&self, stranger: bool) {
             self.refused.fetch_add(1, Ordering::SeqCst);
+            if stranger {
+                self.strangers.fetch_add(1, Ordering::SeqCst);
+            }
         }
     }
 
@@ -556,6 +568,7 @@ pub(super) mod port {
             answers: Mutex::new(answers.iter().copied().collect()),
             asked: AtomicUsize::new(0),
             refused: AtomicUsize::new(0),
+            strangers: AtomicUsize::new(0),
         });
         let shared = Arc::new(shared_with(Arc::clone(&owner) as Arc<dyn Platform>));
         let chain = Chain {
@@ -1475,6 +1488,11 @@ mod tests {
                 1,
                 "the network part is told"
             );
+            assert_eq!(
+                android.strangers.load(Ordering::SeqCst),
+                1,
+                "as another app's, for the chain section's line (E9)"
+            );
         }
 
         /// Android names no owner (a tool left out of the VPN, a port not on the phone): the same, counted apart.
@@ -1490,6 +1508,12 @@ mod tests {
                 android.asked.load(Ordering::SeqCst),
                 1,
                 "none is not asked again"
+            );
+            assert_eq!(android.refused.load(Ordering::SeqCst), 1);
+            assert_eq!(
+                android.strangers.load(Ordering::SeqCst),
+                0,
+                "no owner named is told as none"
             );
         }
 

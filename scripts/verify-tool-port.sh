@@ -9,7 +9,10 @@
 # test tool listens on the port again and the same chain carries the shell's connection with nothing changed: the hold
 # was the refusals alone. Last, the test tool left out of the VPN (the debug builds' `left-out-set`, as before the screen
 # kept the chain's tool in): Android names no owner, so the tool is asked for nothing, each session counted as no owner;
-# taken back in, the shell goes through it again. The Kotlin side's own client of the tool (ODoH through it, ToolSocket)
+# taken back in, the shell goes through it again. Then the chain as the screen's switch sets it, found by the service's
+# own search: the tool moves to a second port and the stranger takes its first, and the refusal wakes a search that
+# finds the tool where it now listens, with no restart; the chain section says that another app held the tool's port
+# (the review's E9 and E10). The Kotlin side's own client of the tool (ODoH through it, ToolSocket)
 # is held by the JVM tests, not here. Nothing is left running: the tunnel, the stranger and the tool stop, and both are
 # uninstalled.
 #
@@ -65,6 +68,7 @@ fail() {
     exit 1
 }
 cleanup() {
+    dump chain-stored off >/dev/null 2>&1 || true
     dump unchain >/dev/null 2>&1 || true
     dump left-out-set "$TOOL" off >/dev/null 2>&1 || true
     adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null 2>&1 </dev/null || true
@@ -157,4 +161,46 @@ grep -q "chain on" <<<"$chained" || fail "the chain did not turn on once the too
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 within 10 tool_asked || fail "the tool taken back in was not asked for the shell's destination"
 echo "ok: taken back in, the tool carries the shell again"
+
+# The search a refusal wakes (the review's E10; C1's J3) and the chain section's line (E9): the chain as the screen's
+# switch sets it, for every app (the debug builds' `chain-stored`), which the service's own search chains through the
+# tool; then the tool moves to its second port in the debug builds' table and the stranger takes its first. The shell's
+# next connection reaches the stranger, which receives no byte; the engine's refusal wakes a search, which finds the tool
+# on its new port, and the shell's next connection goes through it, with no restart. The test tool takes no password
+# here: the engine offers SOCKS5's no-password way beside the network part's own password, and the tool takes the first.
+NEW_PORT=10871
+chain_port() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$1" ]; }
+tool_listening() { grep -q "^listening $1" <<<"$(tool_log)"; }
+stranger_listening() { grep -q "^listening $1$" <<<"$(stranger_log)"; }
+dump unchain >/dev/null
+adb shell am force-stop "$TOOL" </dev/null
+adb logcat -c </dev/null
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" >/dev/null </dev/null
+within 10 tool_listening "$TOOL_PORT" || fail "the test tool does not listen on its port"
+grep -q "chain-stored on" <<<"$(dump chain-stored on)" || fail "the chain's stored setting could not be turned on"
+within 30 chain_port "$TOOL_PORT" || fail "the service's search did not chain through the tool: $(dump chain-tool | grep chain-tool)"
+device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
+within 10 tool_asked || fail "the stored chain did not carry the shell through the tool"
+adb shell am force-stop "$TOOL" </dev/null
+adb logcat -c </dev/null
+adb shell am start-foreground-service -n "$STRANGER/.StrangerService" --ei port "$TOOL_PORT" >/dev/null </dev/null
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$NEW_PORT" >/dev/null </dev/null
+within 10 stranger_listening "$TOOL_PORT" || fail "the stranger does not hold the tool's first port"
+within 10 tool_listening "$NEW_PORT" || fail "the test tool does not listen on its second port"
+before=$(counter "$STRANGER_PLACE")
+moved=$SECONDS
+device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
+within 30 chain_port "$NEW_PORT" || fail "the refusal woke no search that found the tool on its second port: $(dump chain-tool | grep chain-tool)"
+woke=$((SECONDS - moved))
+[ $(( $(counter "$STRANGER_PLACE") - before )) -ge 1 ] || fail "the engine counted no session refused for the stranger"
+device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
+within 10 tool_asked || fail "the tool on its second port was not asked for the shell's destination"
+received=$(grep -E '^bytes [0-9]+ [1-9]' <<<"$(stranger_log)" || true)
+[ -z "$received" ] || fail "the stranger on the tool's first port received bytes: $received"
+echo "ok: with the stranger on the tool's first port, the refusal woke a search that found the tool on its second port within ${woke} s, and the shell went through it; the stranger received no byte"
+# E9: the chain section says, in one calm line, that another app held the tool's port.
+adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
+scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
+echo "ok: the chain section says that another app held the tool's port"
+grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"
 echo "== tool port check passed"
