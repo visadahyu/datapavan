@@ -27,8 +27,10 @@
     <string name="profile_costs">There is no history. You can undo a change of the plan only until the screen turns off. Each check of your apps reads every app again.</string>
     <string name="profile_costs_advanced">Datapavan Advanced asks for its own code each time you come back to it. The connection log keeps nothing.</string>
     <!-- Datapavan Advanced only (W9, part 3; ADR 0047 decision 8's fourth limit): where a circumvention tool connects for
-         itself is shown in Now under the profile too, for its ten minutes, until the screen turns off. -->
-    <string name="profile_tool_servers">While your circumvention tool runs, Now shows where it connects until the screen turns off, for ten minutes after each connection ends: its servers, bridges and relays, and the sites it reaches directly for the apps you send through it. This is behind Datapavan Advanced\'s own code. Someone who gets the code sees them, and could have a bridge or a server blocked for everyone who uses it.</string>
+         itself is shown in Now under the profile too, for its ten minutes, until the screen turns off. W9, the threat
+         model's fixes (M2, and its audit's m-e): "Forgot the code" deletes first, Now shows nothing while the VPN runs on
+         the copy it kept, and a code set then sees the tool's connections again once the VPN has stopped and started. -->
+    <string name="profile_tool_servers">While your circumvention tool runs, Now shows where it connects until the screen turns off, for ten minutes after each connection ends: its servers, bridges and relays, and the sites it reaches directly for the apps you send through it. This is behind Datapavan Advanced\'s own code. Someone who gets the code sees them, and could have a bridge or a server blocked for everyone who uses it. Forgot the code first deletes what Datapavan keeps, and Now shows nothing until the VPN is turned off. After that, whoever set the new code sees where your tool connects again.</string>
     <string name="profile_limits">Anyone who has your unlocked phone can still see that Datapavan is installed and that this switch is on.</string>
     <string name="profile_keyboard">Keyboards are asked not to learn from what you type in Datapavan. Some keyboards ignore this.</string>
     <string name="profile_other_edition">Datapavan Basic and Datapavan Advanced each have a switch of their own.</string>

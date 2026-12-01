@@ -539,16 +539,45 @@ ok "$A's trigger wiped everything but the kept list; the switch, the code and th
 cleared=$(clip_now)
 [ "$cleared" = none ] || fail "the wipe left the value copied before it on the clipboard: ${cleared:-nothing read}"
 ok "the wipe cleared the clipboard of the value copied from Datapavan before it"
-# The wipe took onboarding's file (ADR 0047 decision 7; W9, part 2): the network screen opens onboarding again, from its
-# first step, behind the code the wipe kept.
-locked=$(state_of profile-lock | cut -d' ' -f4)
+# M2 (W9, the threat model's fixes; its audit's J7): while the wipe's frozen copy runs the tunnel, "Forgot the code" and a
+# new code open nothing of it: every network screen, "Now" included, shows only that the VPN keeps its earlier settings
+# in memory until it stops, and the stop; no chain, no password, no app. The forgotten-code wipe deletes the lock, and the
+# gate asks for a new code first (decision 7).
 open_network
-if [ "$locked" = false ]; then
-    within 10 locked_screen || fail "after the wipe, onboarding showed before Advanced's code"
-    type_code lock-code lock-open "$CODE"
-fi
+within 10 locked_screen || fail "after the wipe, the network screen showed before Advanced's code"
+tap_id lock-forgot || fail "no \"Forgot the code\" on the lock screen"
+within 10 tap_id lock-forgot-confirm || fail "\"Forgot the code\" asked for no confirmation"
+within 30 has_id lock-set-code || fail "after \"Forgot the code\", no new code was asked for"
+[ "$(state_of profile-frozen)" = true ] || fail "the forgotten-code wipe ended the frozen copy while the tunnel runs"
+NEW_CODE=24680
+tap_id lock-set-code
+adb shell input text "$NEW_CODE"
+tap_id lock-set-again
+adb shell input text "$NEW_CODE"
+adb shell input keyevent KEYCODE_ESCAPE >/dev/null 2>&1 || true
+tap_id lock-set-save || fail "no button to set the new code"
+within 20 has_id frozen || fail "with the frozen copy running, the network screen showed more than its line and its stop"
+for shown in "Password" "Apps and the VPN" "through your tool" "$A"; do
+    screen_has "$shown" && fail "with the frozen copy running, the network screen shows \"$shown\""
+done
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez now true >/dev/null </dev/null
+sleep 3
+within 20 has_id frozen || fail "with the frozen copy running, \"Now\" showed more than the frozen line"
+for shown in "through your tool" "$A"; do
+    screen_has "$shown" && fail "with the frozen copy running, \"Now\" shows \"$shown\""
+done
+vpn_up || fail "the frozen copy's tunnel stopped before its stop"
+tap_id frozen-stop || fail "the frozen screen has no stop"
+vpn_off() { ! vpn_up; }
+within 20 vpn_off || fail "the frozen screen's stop did not stop the tunnel"
+CODE=$NEW_CODE
+ok "after \"Forgot the code\" and a new code, every network screen and \"Now\" show only the frozen line and its stop, which stops the tunnel"
+# The wipe took onboarding's file (ADR 0047 decision 7; W9, part 2): the network screen opens onboarding again, from its
+# first step, behind the new code.
+open_network
+within 10 locked_screen && type_code lock-code lock-open "$CODE"
 within 20 has_id setup-what || fail "after the wipe, the network screen did not open onboarding's first step"
-ok "after the wipe, onboarding runs again from its first step, behind the code the wipe kept"
+ok "after the wipe and the tunnel's stop, onboarding runs again from its first step, behind the new code"
 
 echo "== 5. the network process killed between the markers"
 adb shell am force-stop "$PKG"
