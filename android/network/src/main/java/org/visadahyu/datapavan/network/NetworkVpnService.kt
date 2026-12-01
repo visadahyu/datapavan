@@ -1184,13 +1184,13 @@ class NetworkVpnService : VpnService() {
             null
         }
         val password = settings.password().takeIf { known?.auth != "none" }
-        val user = org.visadahyu.datapavan.network.chain.ChainSettings.userFor(remembered.packageName)
+        val user = settings.user(remembered.packageName)
         val apps = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
         Engine.nativeChain(
             remembered.host,
             remembered.port,
-            password?.let { user.toByteArray() },
-            password?.toByteArray(),
+            user?.takeIf { password != null }?.toByteArray(),
+            password?.takeIf { user != null }?.toByteArray(),
             // A tool no longer installed has no UID: no app is taken for it, and nothing goes directly.
             uidOf(remembered.packageName) ?: NO_UID,
             apps,

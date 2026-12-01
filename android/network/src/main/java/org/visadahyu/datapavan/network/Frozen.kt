@@ -66,7 +66,18 @@ internal object Frozen {
     var password: String? = null
         private set
 
+    /** The user name kept beside it (W9, the threat model's fixes, M11), opened likewise. */
+    @Volatile
+    var user: String? = null
+        private set
+
     val on: Boolean get() = chain != null
+
+    /**
+     * [on], for the screens to follow (W9, the threat model's fixes, M2): while a wipe's frozen copy runs, every network
+     * screen shows only that the VPN keeps the earlier settings in memory until it stops, and the switch that stops it.
+     */
+    val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     /**
      * Copies the chain, the apps left out and the routes as the stores hold them now, before a wipe deletes them, while
@@ -76,6 +87,7 @@ internal object Frozen {
         if (on) return
         val settings = ChainSettings.of(context)
         password = if (settings.on) settings.password() else null
+        user = if (settings.on) settings.name() else null
         frozenTool = settings.lastTool
         routes = try {
             TunnelStore.of(context).state()
@@ -102,6 +114,7 @@ internal object Frozen {
         throughProxy = MemoryPreferences(disk(Stores.NETWORK_PROXY).all)
         blocking = MemoryPreferences(disk(Stores.BLOCKING).all)
         chain = MemoryPreferences(disk(Stores.CHAIN).all)
+        shown.value = true
     }
 
     /**
@@ -127,6 +140,8 @@ internal object Frozen {
     /** The tunnel stopped: the stores speak again. */
     fun thaw() {
         chain = null
+        shown.value = false
+        user = null
         leftOut = null
         throughProxy = null
         blocking = null

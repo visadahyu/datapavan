@@ -124,11 +124,40 @@ class ChainSettings private constructor(
      * a new one in place of the one the user set in the tool (W9 parts 3 and 3b's review, S1).
      */
     fun password(): String? = if (frozen) Frozen.password else if (!opened()) null else try {
-        prefs.getString(PASSWORD, null)?.let(::decrypt) ?: generate().also { made -> prefs.edit { putString(PASSWORD, encrypt(made)) } }
+        prefs.getString(PASSWORD, null)?.let(::decrypt) ?: generate(PASSWORD_LENGTH).also { made ->
+            // The user name is made with it, and kept beside it (W9, the threat model's fixes, M11).
+            val name = generate(USER_LENGTH)
+            prefs.edit {
+                putString(PASSWORD, encrypt(made))
+                putString(USER_NAME, encrypt(name))
+            }
+        }
     } catch (e: GeneralSecurityException) {
         null
     } catch (e: IllegalArgumentException) {
         null
+    }
+
+    /**
+     * The user name the network part offers with its password for [tool]'s proxy (W9, the threat model's fixes, M11):
+     * made with the password, once, 12 letters and digits, and kept beside it, sealed the same way, so that the tool's own
+     * settings do not name Datapavan. A password made before this, with no name stored, keeps [USER], which the user typed
+     * in the tool; Hiddify allows only its own. In a wipe's frozen copy, the name opened before its key went; null while
+     * the sealed settings cannot be opened, as the password is, never made anew then (S1).
+     */
+    fun user(tool: String): String? = if (tool == HIDDIFY) HIDDIFY_USER else name()
+
+    /** The user name kept beside the password, or [USER] for a password made before it ([user]), whatever the tool. */
+    fun name(): String? {
+        if (frozen) return Frozen.user ?: USER
+        if (password() == null) return null
+        return try {
+            prefs.getString(USER_NAME, null)?.let(::decrypt) ?: USER
+        } catch (e: GeneralSecurityException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
     }
 
     /**
@@ -149,9 +178,9 @@ class ChainSettings private constructor(
         }
     }
 
-    private fun generate(): String {
+    private fun generate(length: Int): String {
         val random = SecureRandom()
-        return String(CharArray(PASSWORD_LENGTH) { ALPHABET[random.nextInt(ALPHABET.length)] })
+        return String(CharArray(length) { ALPHABET[random.nextInt(ALPHABET.length)] })
     }
 
     private fun key(): SecretKey {
@@ -181,9 +210,15 @@ class ChainSettings private constructor(
     }
 
     companion object {
-        /** The user name the network part offers with its password; Hiddify's is fixed (data/tools). */
+        /**
+         * The user name the network part offered with its password before M11 (W9, the threat model's fixes): kept for a
+         * password made then, which the user typed in the tool with it. A password made since has a random name beside it.
+         */
         const val USER = "datapavan"
         private const val HIDDIFY = "app.hiddify.com"
+
+        /** Hiddify's user name, which it fixes (data/tools). */
+        private const val HIDDIFY_USER = "hiddify"
 
         private const val ON = "on"
         private const val ALL_APPS = "all_apps"
@@ -195,12 +230,14 @@ class ChainSettings private constructor(
         private const val UDP = "udp"
         private const val UDP_CHOSEN = "udp_chosen"
         private const val PASSWORD = "password"
+        private const val USER_NAME = "user"
         private const val KEYSTORE = "AndroidKeyStore"
         private val KEY_ALIAS = Stores.CHAIN_KEY.name
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val TAG_BITS = 128
         private const val IV_BYTES = 12
         private const val PASSWORD_LENGTH = 20
+        private const val USER_LENGTH = 12
         private const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
 
         /**
@@ -219,9 +256,6 @@ class ChainSettings private constructor(
             }
             Frozen.tool = null
         }
-
-        /** The user name for [tool]: Hiddify allows only its own. */
-        fun userFor(tool: String): String = if (tool == HIDDIFY) "hiddify" else USER
 
         /**
          * The chain's settings: after a wipe while the tunnel runs, the copy [Frozen] took, until it stops; else their

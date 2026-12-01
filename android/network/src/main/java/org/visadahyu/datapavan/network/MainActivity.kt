@@ -539,7 +539,7 @@ class MainActivity : ComponentActivity() {
                     search = search,
                     key = key,
                     counted = counted,
-                    user = password?.let { ChainSettings.userFor(found.tool.packageName) },
+                    user = password?.let { settings.user(found.tool.packageName) },
                     password = password,
                     chainedName = chainedName,
                     guides = guides,
