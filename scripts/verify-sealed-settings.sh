@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # W9, part 3b's emulator check (ADR 0047's threat 3, a file-system extraction of a phone after its first unlock; the
-# audit's major 9): the network part's six small settings (the chain's, the apps left out, blocking's, the choices for a
-# network's own proxy, the names' and the apps chosen one by one) live in one file sealed under key A
+# audit's major 9): the network part's seven small settings (the chain's, the apps left out, blocking's, the choices for a
+# network's own proxy, the names' and the apps chosen one by one, and since W9's threat model's fixes, m2, Android's VPN
+# settings as last read with the slot taken and the tiles) live in one file sealed under key A
 # (`network.SealedSettings`), never in a plain file. In the profile shard, with the switch off, as a user who answered
 # "No" has it. Nothing names a real app or server: every value planted carries the word "sealedcheck", the server and its
 # sentinel are the test server on this computer (scripts/host-ports.sh), and the app whose traffic is watched is adb's
 # shell.
-#   1. the migration: the six plain preference files an earlier build wrote, put in place while no process of the app
+#   1. the migration: the seven plain preference files an earlier build wrote, put in place while no process of the app
 #      runs, are read into their sections at the network process's start, sealed, and deleted; the sealed file's bytes,
 #      and every file of the app, hold none of the values planted; the dump reads each back, from memory and from the
 #      file opened again (`settings-state`, a debug build's);
@@ -34,7 +35,7 @@ TRACKER=$WORD-tracker.example
 PROXY_KEY="1 $WORD-proxy.home.arpa 3128"
 RESOLVER="doh https://$WORD.example/dns-query 192.0.2.53"
 LINE="future	$CHAT	1000"
-SECTIONS="chain left_out blocking network_proxy network-dns logged_proxies"
+SECTIONS="chain left_out blocking network_proxy network-dns logged_proxies network_state"
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 
@@ -143,6 +144,8 @@ xml "<boolean name=\"browsers\" value=\"true\" />" "<set name=\"entries_allowed\
 xml "<set name=\"through\">" "<string>$PROXY_KEY</string>" "</set>" "<long name=\"seen $PROXY_KEY\" value=\"$today\" />" >"$WORK/network_proxy.xml"
 xml "<string name=\"choice\">$RESOLVER</string>" "<boolean name=\"strict\" value=\"false\" />" >"$WORK/network-dns.xml"
 xml "<set name=\"lines\">" "<string>future&#9;$CHAT&#9;1000</string>" "</set>" >"$WORK/logged_proxies.xml"
+# The network part's state (m2): a tile added and the slot taken from an earlier run, which the user's own start clears.
+xml "<boolean name=\"tile_network\" value=\"true\" />" "<boolean name=\"slot_taken\" value=\"true\" />" >"$WORK/network_state.xml"
 for section in $SECTIONS; do
     adb exec-in "run-as $PKG sh -c 'mkdir -p /data/data/$PKG/shared_prefs && cat > /data/data/$PKG/shared_prefs/$section.xml'" <"$WORK/$section.xml"
     # adb's exec-in can return before the device's side has written the file whole.
@@ -167,8 +170,12 @@ expected=$(printf '%s\n' \
     "network-dns choice $RESOLVER" "network-dns strict false" \
     "logged_proxies lines $LINE" | sort)
 for where in memory disk; do
-    found=$(sed -n "s/^settings-$where //p" <<<"$state" | sort)
+    # The network part's state is written again at each start (always-on, lockdown, the boot), so only what was planted
+    # is compared: the tile kept, the slot taken cleared by the user's own start.
+    found=$(sed -n "s/^settings-$where //p" <<<"$state" | grep -v '^network_state ' | sort)
     [ "$found" = "$expected" ] || fail "the settings in $where after the migration differ: $(diff <(echo "$expected") <(echo "$found") | tr '\n' ' ')"
+    grep -qx "settings-$where network_state tile_network true" <<<"$state" || fail "the tile's state was not migrated into $where"
+    ! grep -q "^settings-$where network_state slot_taken " <<<"$state" || fail "the user's own start left the slot taken in $where"
 done
 adb exec-out run-as "$PKG" cat no_backup/network-settings </dev/null >"$WORK/sealed.bin"
 [ "$(head -c 1 "$WORK/sealed.bin")" = a ] || fail "the sealed file does not begin with key A's mark"
@@ -184,7 +191,7 @@ for word in "$WORD" "$PROXY_KEY" "$RESOLVER"; do
     found=$(files_holding "$word")
     [ -z "$found" ] || fail "a file of the app's shows a value planted in the settings ($word): $found"
 done
-ok "the six plain files were read into the sealed store and deleted; no file of the app's shows a value of theirs"
+ok "the seven plain files were read into the sealed store and deleted; no file of the app's shows a value of theirs"
 
 echo "== 2. the settings survive the network process's end"
 before=$(sed -n 's/^settings-memory //p' <<<"$state")
@@ -207,8 +214,10 @@ within 20 vpn_up || fail "the tunnel did not come up with key A gone"
 within 20 running || fail "the network part's service does not answer with key A gone: the process did not live"
 state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"
-grep -qx "settings-file absent" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
-! grep -q '^settings-memory ' <<<"$state" || fail "a setting outlived its key: $(grep '^settings-memory ' <<<"$state" | tr '\n' ' ')"
+# The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's.
+grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
+! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot) ' ||
+    fail "a setting outlived its key: $(grep -E '^settings-(memory|disk) ' <<<"$state" | tr '\n' ' ')"
 has_file no_backup/network-settings.lost || fail "the loss was not marked"
 within 10 settings_held true || fail "the tunnel does not hold the apps after the loss"
 within 10 notice_shown || fail "no notification says that Datapavan holds the apps"

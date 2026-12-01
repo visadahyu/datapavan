@@ -48,6 +48,17 @@ class TileModelTest {
         assertFalse(TunnelState.offSinceRestart(ranIn = -1, now = 5, alwaysOn = false))
     }
 
+    /**
+     * W9, the threat model's fixes (m2; its audit's J10): the slot taken is kept in the sealed settings, and reads as taken
+     * while they cannot be opened, so that the tile opens the screen rather than take a slot another VPN may hold.
+     */
+    @Test
+    fun the_slot_reads_as_taken_while_the_sealed_settings_cannot_be_opened() {
+        assertTrue(TunnelState.slotTaken(open = false, stored = false))
+        assertTrue(TunnelState.slotTaken(open = true, stored = true))
+        assertFalse(TunnelState.slotTaken(open = true, stored = false))
+    }
+
     @Test
     fun the_pause_tile_counts_its_minutes_down() {
         assertEquals(TileModel.View(TileModel.UNAVAILABLE, TileModel.Subtitle.BlockingOff), TileModel.pause(facts(blockingOn = false)))
