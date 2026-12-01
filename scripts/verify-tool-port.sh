@@ -115,7 +115,10 @@ accepted=$(grep -c '^accepted ' <<<"$log" || true)
 [ "$accepted" -ge 2 ] || fail "the stranger accepted $accepted connections, not the shell's TCP and the relay's"
 received=$(grep -E '^bytes [0-9]+ [1-9]' <<<"$log" || true)
 [ -z "$received" ] || fail "the stranger received bytes: $received"
-grep -qF "$PASSWORD" <<<"$( (adb logcat -d </dev/null; dump) 2>/dev/null | tr -d '\r')" && fail "the password is in the log or the dump"
+# adbd's own lines, which Android 17 writes for each shell command, quote the debug command that handed the password:
+# the check's own words, not the app's.
+seen=$( (adb logcat -d </dev/null | grep -v ' adbd *: '; dump) 2>/dev/null | tr -d '\r')
+grep -qF "$PASSWORD" <<<"$seen" && fail "the password is in the log or the dump"
 refused=$(( $(counter "$STRANGER_PLACE") - before ))
 [ "$refused" -ge 2 ] || fail "the engine counted $refused sessions refused for another owner, not the TCP's and the relay's"
 grep -q "pong\|hello" <<<"$answer" && fail "the shell's connection was answered: $answer"
