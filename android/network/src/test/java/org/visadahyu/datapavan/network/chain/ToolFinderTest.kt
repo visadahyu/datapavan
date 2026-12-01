@@ -21,6 +21,9 @@ class ToolFinderTest {
     /** Whether the greeter answered a greeting, after which a proxy that asks for a password has closed. */
     @Volatile private var answered = false
 
+    /** The bytes the greeter read: none for a port the search passed over before its greeting (C1). */
+    @Volatile private var received = 0
+
     init {
         thread(isDaemon = true) {
             while (true) {
@@ -32,7 +35,7 @@ class ToolFinderTest {
                 thread(isDaemon = true) {
                     client.use {
                         val input = it.getInputStream()
-                        repeat(3) { input.read() }
+                        repeat(3) { if (input.read() >= 0) received++ }
                         it.getOutputStream().apply {
                             write(byteArrayOf(5, method.toByte()))
                             flush()
@@ -60,7 +63,10 @@ class ToolFinderTest {
     )
 
     /** Searches with Android's owner lookup answering [owners] in turn, and returns what it found and was asked. */
-    private fun search(vararg owners: Int?): Pair<ToolSearch, List<InetSocketAddress>> {
+    private fun search(vararg owners: Int?): Pair<ToolSearch, List<InetSocketAddress>> = searchWith(false, *owners)
+
+    /** The same with the network part's VPN up or not ([ToolFinder]'s `requireOwner`, C1). */
+    private fun searchWith(vpnUp: Boolean, vararg owners: Int?): Pair<ToolSearch, List<InetSocketAddress>> {
         val asked = mutableListOf<InetSocketAddress>()
         var next = 0
         val finder = ToolFinder(
@@ -69,8 +75,32 @@ class ToolFinderTest {
             ownerOf = { local, _ -> asked += local; owners[minOf(next++, owners.size - 1)] },
             pause = {},
             userId = 0,
+            requireOwner = vpnUp,
         )
         return finder.search() to asked
+    }
+
+    /**
+     * C1 (W9, the threat model's fixes; its audit's J3 and m-d): with the VPN up, a port held by another app, or one whose
+     * owner Android does not name, is passed over before its greeting: nothing is written to it, and nothing is found.
+     */
+    @Test
+    fun withTheVpnUpNothingGoesToAPortNotTheTools() {
+        for (owners in listOf(arrayOf<Int?>(OTHER), arrayOf<Int?>(null), arrayOf<Int?>(0))) {
+            received = 0
+            val (found, _) = searchWith(true, *owners)
+            assertTrue("${owners.toList()}: not found", found is ToolSearch.NotAnswering)
+            Thread.sleep(50)
+            assertEquals("${owners.toList()}: no greeting", 0, received)
+        }
+    }
+
+    /** With the VPN up the tool, named, is found confirmed, and greeted only once named. */
+    @Test
+    fun withTheVpnUpTheToolNamedIsFoundConfirmed() {
+        val (found, _) = searchWith(true, 0, UID)
+        assertEquals(true, found.owner())
+        assertEquals(null, searchWith(false, null, null).first.owner())
     }
 
     private fun ToolSearch.owner(): Boolean? = (this as ToolSearch.Answering).found.ownerConfirmed

@@ -93,6 +93,12 @@ class Exchanger(
          * may answer now, so the engine's holds on them go ([Engine.nativeDnsWaysChanged]). Any thread.
          */
         fun proxyWayOpened() {}
+
+        /**
+         * Android's owner of the TCP connection from [local] to [remote] (`getConnectionOwnerUid`), or null when it
+         * cannot say: the tool's proxy port's end is asked before any byte goes to it (W9, the threat model's fixes, C1).
+         */
+        fun ownerOf(local: InetSocketAddress, remote: InetSocketAddress): Int? = null
     }
 
     /** Whether the network beneath lets the resolver connect directly, for the global proxy ([DirectReach]). */
@@ -154,11 +160,13 @@ class Exchanger(
         user: ByteArray,
         password: ByteArray,
         body: ByteArray,
+        /** The tool's UID, whom Android must name as the proxy port's owner ([ToolSocket]); -1 with no tool. */
+        tool: Int = -1,
     ): Boolean {
         if (carry !in CARRY_ODOH..CARRY_FETCH) return false
         work.execute {
             try {
-                val through = proxy.takeIf { it.isNotEmpty() }?.let { parseAddress(it) }?.let { Through(it, user, password) }
+                val through = proxy.takeIf { it.isNotEmpty() }?.let { parseAddress(it) }?.let { Through(it, user, password, tool) }
                 val known = addresses.split(',').filter { it.isNotBlank() }.mapNotNull(::numeric)
                 val wanted = pins.split(',').filter { it.startsWith("sha256/") }
                 when (carry) {
@@ -257,8 +265,8 @@ class Exchanger(
     internal fun dotConnections(): Pair<Int, Int> = dot.counts()
 
     /** A tool, for an exchange through it. */
-    data class Through(val proxy: InetSocketAddress, val user: ByteArray, val password: ByteArray) {
-        override fun equals(other: Any?) = other is Through && proxy == other.proxy &&
+    data class Through(val proxy: InetSocketAddress, val user: ByteArray, val password: ByteArray, val tool: Int) {
+        override fun equals(other: Any?) = other is Through && proxy == other.proxy && tool == other.tool &&
             user.contentEquals(other.user) && password.contentEquals(other.password)
 
         override fun hashCode() = proxy.hashCode()
@@ -473,8 +481,8 @@ class Exchanger(
             val socket = when {
                 through == null && via != null -> ProxySocket(via, PROXY_MS)
                 through == null -> DirectSocket(generation, server)
-                through.proxy.address.isLoopbackAddress -> return ToolSocket(through.proxy, through.user, through.password)
-                else -> ToolSocket(through.proxy, through.user, through.password)
+                through.proxy.address.isLoopbackAddress -> return ToolSocket(through.proxy, through.user, through.password, through.tool, host::ownerOf)
+                else -> ToolSocket(through.proxy, through.user, through.password, through.tool, host::ownerOf)
             }
             // A Socket makes its descriptor only when first used: reading an option makes it now, so that it can be
             // protected (as Network.bindSocket does for itself).

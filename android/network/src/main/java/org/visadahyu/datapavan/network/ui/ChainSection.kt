@@ -101,6 +101,11 @@ internal fun ChainSection(
     logSwitch: BringIntoViewRequester? = null,
     /** How many apps the user chose to log one by one (the proxy record's unit C), for the switch's note. */
     chosen: Int = 0,
+    /**
+     * Whether the chain's tool was left out of the VPN before the network screen stopped allowing it (C1, the audit's
+     * J2): the chain holds its apps, and this section says to take the tool back in.
+     */
+    toolLeftOut: Boolean = false,
 ) {
     val bidi = BidiFormatter.getInstance()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,6 +114,14 @@ internal fun ChainSection(
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() },
         )
+        if (view.on && toolLeftOut) {
+            Text(
+                stringResource(R.string.chain_tool_left_out, bidi.unicodeWrap(view.chainedName ?: "")),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
         when (val search = view.search) {
             null -> Text(stringResource(R.string.chain_searching), style = MaterialTheme.typography.bodyMedium)
             ToolSearch.NoneInstalled -> {

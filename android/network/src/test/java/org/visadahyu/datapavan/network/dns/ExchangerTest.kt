@@ -322,7 +322,7 @@ class ExchangerTest {
             } catch (_: Exception) {
             }
         }.apply { isDaemon = true; start() }
-        val socket = ToolSocket(InetSocketAddress(InetAddress.getLoopbackAddress(), proxy.localPort), "u".toByteArray(), "pw".toByteArray())
+        val socket = ToolSocket(InetSocketAddress(InetAddress.getLoopbackAddress(), proxy.localPort), "u".toByteArray(), "pw".toByteArray(), 10_200, { local, _ -> if (local.port == proxy.localPort) 10_200 else null })
         socket.connect(InetSocketAddress(InetAddress.getByName("192.0.2.9"), 443), 5_000)
         assertArrayEquals(byteArrayOf(5, 2, 0, 2), seen.poll(5, TimeUnit.SECONDS))
         assertArrayEquals("u".toByteArray() + byteArrayOf(0) + "pw".toByteArray(), seen.poll(5, TimeUnit.SECONDS))
@@ -466,10 +466,10 @@ class ExchangerTest {
             replies = { _, _, _ -> },
             given = SystemTrust.manager(listOf(certificate("ca"))),
         )
-        val lan = exchanger.socketFor(Exchanger.Through(InetSocketAddress(InetAddress.getByName("192.0.2.1"), 1080), ByteArray(0), ByteArray(0)))
+        val lan = exchanger.socketFor(Exchanger.Through(InetSocketAddress(InetAddress.getByName("192.0.2.1"), 1080), ByteArray(0), ByteArray(0), 10_200))
         assertTrue(lan is ToolSocket)
         assertEquals(listOf(lan), protectedSockets)
-        exchanger.socketFor(Exchanger.Through(InetSocketAddress(InetAddress.getLoopbackAddress(), 1080), ByteArray(0), ByteArray(0)))
+        exchanger.socketFor(Exchanger.Through(InetSocketAddress(InetAddress.getLoopbackAddress(), 1080), ByteArray(0), ByteArray(0), 10_200))
         assertEquals(1, protectedSockets.size)
         exchanger.socketFor(null)
         assertEquals(2, protectedSockets.size)

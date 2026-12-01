@@ -101,6 +101,8 @@ internal fun NetworkScreen(
     onSettingsSeen: () -> Unit = {},
     /** Whether the sealed settings cannot be opened now, which holds every app until they open (W9, part 3b). */
     settingsClosed: Boolean = false,
+    /** The chain's tool while the chain is on, which is never left out of the VPN (C1, the audit's J2). */
+    chainTool: String? = null,
 ) {
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
@@ -209,7 +211,10 @@ internal fun NetworkScreen(
                 // for a removed configuration is said to wait, never to go through one (fix round, screens review m1).
                 val (through, waiting) = org.visadahyu.datapavan.network.tunnel.Routes.split(tunnels.routes, tunnels.configurations.map { it.slot }, leftOut)
                 val tunnelled = through.mapValues { (_, slot) -> tunnels.names[slot] ?: stringResource(R.string.tunnel_closed_name) }
-                ChainSection(chain, privateDns, chainActions, tunnelled, waiting.keys, logSwitch = at(LogSwitch.Place.CHAIN), chosen = logSwitch.chosen)
+                ChainSection(
+                    chain, privateDns, chainActions, tunnelled, waiting.keys, logSwitch = at(LogSwitch.Place.CHAIN), chosen = logSwitch.chosen,
+                    toolLeftOut = chainTool != null && chainTool in leftOut,
+                )
                 // One setting, shown alike in every place: the chain's, which every place's change goes through.
                 TunnelsSection(
                     tunnels.copy(logDestinations = chain.logDestinations), tunnelActions, leftOut, logSwitch = at(LogSwitch.Place.TUNNELS),
@@ -223,7 +228,7 @@ internal fun NetworkScreen(
                     choices = choices,
                     actions = tunnelActions,
                 )
-                LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut)
+                LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut, chainTool)
             }
             LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
                 if (LogSwitch.Place.ALONE in places && !settingsClosed) {
@@ -368,7 +373,13 @@ private fun ScreenshotSetting() {
  * lets the user leave out an app that does not work with the network part. The list of apps opens on request.
  */
 @Composable
-private fun LeftOutSection(leftOut: Set<String>, choices: List<AppChoice>, onLoadApps: () -> Unit, onLeaveOut: (String, Boolean) -> Unit) {
+private fun LeftOutSection(
+    leftOut: Set<String>,
+    choices: List<AppChoice>,
+    onLoadApps: () -> Unit,
+    onLeaveOut: (String, Boolean) -> Unit,
+    chainTool: String? = null,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -395,17 +406,21 @@ private fun LeftOutSection(leftOut: Set<String>, choices: List<AppChoice>, onLoa
         ) { Text(stringResource(if (open) R.string.left_out_done else R.string.left_out_choose)) }
         if (open) {
             for (app in choices) {
+                val out = app.packageName in leftOut
+                // The chain's tool cannot be left out (C1, the audit's J2); one left out before can be taken back in.
+                val kept = !out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(app.packageName, chainTool != null, chainTool)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleable(value = app.packageName in leftOut, role = Role.Checkbox) { onLeaveOut(app.packageName, it) }
+                        .toggleable(value = out, enabled = !kept, role = Role.Checkbox) { onLeaveOut(app.packageName, it) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // The row is the control; the box only shows the choice.
-                    Checkbox(checked = app.packageName in leftOut, onCheckedChange = null)
+                    Checkbox(checked = out, onCheckedChange = null, enabled = !kept)
                     Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                 }
+                if (kept) Text(stringResource(R.string.left_out_tool_kept), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

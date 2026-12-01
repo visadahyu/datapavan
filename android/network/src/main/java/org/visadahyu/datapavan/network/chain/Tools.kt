@@ -50,9 +50,15 @@ object Tools {
     /**
      * Searches for the user's tool once. [from] names the part of the network part that asks (the screen, the
      * service), for the debug log: only a debuggable build writes the search's steps to Android's log,
-     * under the tag [TAG]. A release build writes nothing there, since the lines name the user's tool.
+     * under the tag [TAG]. A release build writes nothing there, since the lines name the user's tool. While the network
+     * part's VPN runs in this process ([requireOwner]), only a port whose owner Android names as the tool is greeted
+     * (W9, the threat model's fixes, C1).
      */
-    fun search(context: Context, from: String): ToolSearch {
+    fun search(
+        context: Context,
+        from: String,
+        requireOwner: Boolean = org.visadahyu.datapavan.network.NetworkVpnService.running.value,
+    ): ToolSearch {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         return ToolFinder(
@@ -62,6 +68,7 @@ object Tools {
             userId = Process.myUid() / PER_USER_RANGE,
             note = if (debuggable) { line -> Log.i(TAG, "$from: $line") } else { _ -> },
             retryRefused = setOfNotNull(ChainSettings.of(context).lastTool?.packageName),
+            requireOwner = requireOwner,
         ).search()
     }
 

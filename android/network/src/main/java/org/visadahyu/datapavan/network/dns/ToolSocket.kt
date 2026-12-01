@@ -8,19 +8,40 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketAddress
 import java.net.SocketException
+import org.visadahyu.datapavan.network.chain.PortOwner
 
 /**
  * A socket that reaches its destination through the user's tool's SOCKS5 proxy (RFC 1928, with RFC 1929's password
  * where the tool asks for one): ODoH through the tool, and a chained app's question of another type than A and AAAA
  * (W8, part 1; ADR 0038). OkHttp and the DoT client connect it as any socket; [connect] speaks to the proxy first,
  * then asks it for the destination by its address, so that no name goes to the tool to resolve.
+ *
+ * Before its first byte, [connect] asks Android who owns the proxy port's end ([owner], the tool's end as `local`, its
+ * own as `remote`, [PortOwner.settled]): only the tool's UID ([tool]) gets the greeting, the password and the
+ * destination; another app that took the port while the tool was not listening, or an owner Android cannot name, gets
+ * nothing, and the connection is closed (W9, the threat model's fixes, C1; its audit's K2), as the engine's own sessions
+ * do.
  */
-class ToolSocket(private val proxy: InetSocketAddress, private val user: ByteArray?, private val password: ByteArray?) : Socket() {
+class ToolSocket(
+    private val proxy: InetSocketAddress,
+    private val user: ByteArray?,
+    private val password: ByteArray?,
+    private val tool: Int,
+    private val owner: (local: InetSocketAddress, remote: InetSocketAddress) -> Int?,
+    private val pause: (Long) -> Unit = { Thread.sleep(it) },
+) : Socket() {
     private var destination: InetSocketAddress? = null
 
     override fun connect(endpoint: SocketAddress?, timeout: Int) {
         val target = endpoint as? InetSocketAddress ?: throw SocketException("not an address")
         super.connect(proxy, timeout)
+        val toolEnd = InetSocketAddress(super.getInetAddress(), super.getPort())
+        val own = localSocketAddress as? InetSocketAddress
+        val named = own?.let { PortOwner.settled({ owner(toolEnd, it) }, pause) }
+        if (named == null || named != tool) {
+            close()
+            throw SocketException("the tool's port is not the tool's")
+        }
         soTimeout = timeout
         handshake(super.getInputStream(), super.getOutputStream(), target)
         soTimeout = 0
