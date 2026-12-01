@@ -25,19 +25,31 @@ object HostReaders {
     /**
      * The APK files mapped into the process, from its `/proc/<pid>/maps`, that are not this app's own ([own]: its base
      * and split APKs, the shared libraries it uses and the WebView provider's files, as Android reports them), not of
-     * an installed package that carries no code or is a resource overlay ([codeless]), and not of the system's
+     * an installed package that cannot be a host ([notHosts], as [notHosts] picks them), and not of the system's
      * partitions, APEX, or the folders Android keeps overlays and their maps in: what an app cloner that runs
      * Datapavan's code inside itself maps beside it, its own APK first. Each once, in the order of the map.
-     *
-     * A runtime resource overlay that targets `android`, a maker's theme or icon style updated on `/data`, is mapped
-     * into every app; so is a package of resources alone (review O J2). Neither runs code, so neither is a host. An APK
-     * of a package with code, or one inside another app's data folder, still counts.
      */
-    fun foreignApks(maps: String, own: Collection<String>, codeless: Collection<String> = emptyList()): List<String> =
+    fun foreignApks(maps: String, own: Collection<String>, notHosts: Collection<String> = emptyList()): List<String> =
         mapped(maps)
-            .filter { it.endsWith(".apk") && it !in own && it !in codeless && NOT_A_HOST.none(it::startsWith) }
+            .filter { it.endsWith(".apk") && it !in own && it !in notHosts && NOT_A_HOST.none(it::startsWith) }
             .distinct()
             .toList()
+
+    /** An installed package as [notHosts] reads it: its UID, whether it is an overlay or has code, and its APKs. */
+    data class Installed(val uid: Int, val overlay: Boolean, val hasCode: Boolean, val apks: List<String>)
+
+    /**
+     * The APKs of the installed packages [installed] that cannot be the host of a process of UID [uid]: a cloner runs
+     * Datapavan's code under its own UID, so its package, and any package that shares that UID, has the process's UID.
+     * Another UID's package is mapped for what it lends: Datapavan's audit reads each app's name and icon from its APK,
+     * which maps it into the process for a moment (Chrome's, on the Android 15 emulator, when the page was read while
+     * the audit ran: the fix round's private-space check); a runtime resource overlay that targets `android`, a maker's
+     * theme or icon style updated on `/data`, is mapped into every app, and so is a package of resources alone (review O
+     * J2). Neither an overlay nor a package without code is a host, whatever its UID. An APK of the process's own UID
+     * with code, or one that is no installed package's (inside another app's data folder), still counts.
+     */
+    fun notHosts(installed: Collection<Installed>, uid: Int): Set<String> =
+        installed.filter { it.uid != uid || it.overlay || !it.hasCode }.flatMap { it.apks }.toSet()
 
     /**
      * Where the system's own APKs live: its partitions, and APEX modules, whose files sit under /apex; and where Android

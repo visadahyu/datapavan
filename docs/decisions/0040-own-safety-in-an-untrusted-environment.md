@@ -456,11 +456,14 @@ the files.
 - **An app cloner** (decision 4's "inside an app cloner": an app that runs Datapavan's code in its own process, under
   its own UID): APKs mapped into the process (`/proc/self/maps`) that are neither the app's own (its `sourceDir`, its
   splits, the shared libraries it uses, the WebView provider's files) nor the system's (its partitions and APEX), nor
-  of an installed package that is a resource overlay or carries no code (`ApplicationInfo.isResourceOverlay`, no
-  `FLAG_HAS_CODE`), nor in the folders where Android keeps overlays and their maps (`/data/overlays/`,
-  `/data/resource-cache/`): a maker's theme or icon overlay of `android` updated on `/data` is mapped into every app and
-  runs no code (the fix round's review, O J2), while an APK of a package with code, or one in another app's data folder,
-  still counts; processes of the app's UID named otherwise than the app, its own included (Android hides other UIDs'
+  of an installed package that cannot host the process, nor in the folders where Android keeps overlays and their maps
+  (`/data/overlays/`, `/data/resource-cache/`). A cloner runs Datapavan's code under its own UID, so only a package of
+  the process's UID with code can host it (`HostReaders.notHosts`): another UID's APK is mapped for what it lends, as
+  the audit maps each app's APK for a moment to read its name and icon (Chrome's showed as a host on the Android 15
+  emulator when the page was read while the audit ran, the fix round's private-space check), and a resource overlay or
+  a package without code (`ApplicationInfo.isResourceOverlay`, no `FLAG_HAS_CODE`) runs none, as a maker's theme or icon
+  overlay of `android` updated on `/data`, mapped into every app (the fix round's review, O J2). An APK of a package of
+  the process's UID with code, or one that is no installed package's (inside another app's data folder), still counts; processes of the app's UID named otherwise than the app, its own included (Android hides other UIDs'
   processes from an app's view of `/proc`), each under one name in two readings 300 ms apart and never under a name a
   process carries for a moment (the zygote's and `<pre-initialized>` before Android binds it to the app, the crash
   dumper's; the fix round's review, O m1); the packages `getPackagesForUid` names for the UID; the files' folder, which must be one
@@ -510,7 +513,8 @@ the files.
   stops; in Advanced, the network part's own debugger shown under the network part while the audit's part stays clear,
   and a screenshot of the network screen counted under the network part, not as the audit's. The private-space check
   (`scripts/verify-private-space.sh`) shows the plain fact on the space's page, and that the space's own reading finds
-  no signal (O m2). Of these steps only the screenshot step was first shown failing on its defect, with the callbacks
+  no signal (O m2): its first run found Chrome's APK, which the audit had mapped, read as a host, the same in the main
+  profile whenever the page opened while the audit ran. Of these steps only the screenshot step was first shown failing on its defect, with the callbacks
   not registered (O m5), and the network part's screenshot with the count not carried. On the lab's Galaxy A40
   (Android 11), Basic's page found none, with and without AOSP's icon shape and accent colour overlays. Not shown on a
   device: an app cloner and a hooking framework, which are apps and tools this project did not build (lane 2); their

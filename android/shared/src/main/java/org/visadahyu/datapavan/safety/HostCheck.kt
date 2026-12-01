@@ -70,7 +70,7 @@ object HostCheck {
             addAll(webViewFiles())
         }
         val cloner = buildList {
-            addAll(HostReaders.foreignApks(maps, own, codelessApks(context)))
+            addAll(HostReaders.foreignApks(maps, own, notHostApks(context)))
             addAll(HostReaders.strangers(HostReaders.steadyNames(processes, processesAgain), packageName))
             addAll(HostReaders.uidStrangers(context.packageManager.getPackagesForUid(Process.myUid())?.toList(), packageName).map { "UID ${Process.myUid()}: $it" })
             val files = try { context.filesDir.canonicalPath } catch (e: java.io.IOException) { context.filesDir.path }
@@ -211,13 +211,13 @@ object HostCheck {
     }
 
     /**
-     * The APKs of the installed packages that are resource overlays or carry no code (review O J2): Android maps an
-     * overlay of `android`, or a package of resources an app uses, into apps that run no code of it. Both editions hold
+     * The APKs of the installed packages that cannot host this process ([HostReaders.notHosts]): another UID's, an
+     * overlay's, or one without code (review O J2, and the fix round's private-space check). Both editions hold
      * QUERY_ALL_PACKAGES, so every package is seen; none is named if the list cannot be read.
      */
     // Both editions' manifests hold QUERY_ALL_PACKAGES (app/src/main/AndroidManifest.xml); this library's does not.
     @android.annotation.SuppressLint("QueryPermissionsNeeded")
-    private fun codelessApks(context: Context): Set<String> = try {
+    private fun notHostApks(context: Context): Set<String> = try {
         val packages = context.packageManager
         val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             packages.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
@@ -225,9 +225,17 @@ object HostCheck {
             @Suppress("DEPRECATION")
             packages.getInstalledApplications(0)
         }
-        installed.filter { it.isResourceOverlay || it.flags and ApplicationInfo.FLAG_HAS_CODE == 0 }
-            .flatMap { listOfNotNull(it.sourceDir) + it.splitSourceDirs.orEmpty() }
-            .toSet()
+        HostReaders.notHosts(
+            installed.map {
+                HostReaders.Installed(
+                    it.uid,
+                    overlay = it.isResourceOverlay,
+                    hasCode = it.flags and ApplicationInfo.FLAG_HAS_CODE != 0,
+                    apks = listOfNotNull(it.sourceDir) + it.splitSourceDirs.orEmpty(),
+                )
+            },
+            Process.myUid(),
+        )
     } catch (e: Exception) {
         emptySet()
     }

@@ -88,7 +88,27 @@ class HostReadersTest {
         val maps = fixture("maps-own.txt") + listOf(theme, icons, locale, idmap, host, copied).joinToString("") {
             "7a1c3e400000-7a1c3e600000 r--p 00000000 fe:0c 81234 $it\n"
         }
-        assertEquals(listOf(host, copied), HostReaders.foreignApks(maps, listOf(ownApk), codeless = setOf(theme, icons)))
+        assertEquals(listOf(host, copied), HostReaders.foreignApks(maps, listOf(ownApk), notHosts = setOf(theme, icons)))
+    }
+
+    /**
+     * A cloner runs Datapavan's code under its own UID: only a package of the process's UID can host it. Another UID's
+     * APK is mapped for what it lends, as Chrome's was on the Android 15 emulator while the audit read apps' names and
+     * icons and the page read the process (the fix round's private-space check, which showed "This copy seems to run
+     * inside another app" with Chrome's APK); an overlay or a package without code is no host whatever its UID.
+     */
+    @Test
+    fun `only a package of the process's UID with code can host it`() {
+        val uid = 10_190
+        val chrome = HostReaders.Installed(10_123, overlay = false, hasCode = true, apks = listOf("/data/app/~~c==/com.android.chrome-d==/Chrome.apk"))
+        val theme = HostReaders.Installed(10_124, overlay = true, hasCode = false, apks = listOf("/data/app/~~t==/com.example.theme-u==/base.apk"))
+        val host = HostReaders.Installed(uid, overlay = false, hasCode = true, apks = listOf("/data/app/~~a==/com.lbe.parallel.intl-b==/base.apk", "/data/app/~~a==/com.lbe.parallel.intl-b==/split_arm64.apk"))
+        val sharedResources = HostReaders.Installed(uid, overlay = false, hasCode = false, apks = listOf("/data/app/~~r==/com.lbe.parallel.res-s==/base.apk"))
+        val notHosts = HostReaders.notHosts(listOf(chrome, theme, host, sharedResources), uid)
+        assertEquals(chrome.apks.toSet() + theme.apks + sharedResources.apks, notHosts)
+        val copied = "/data/user/0/com.lbe.parallel.intl/parallel_intl/0/org.visadahyu.datapavan/base.apk"
+        val maps = (chrome.apks + theme.apks + host.apks + sharedResources.apks + copied).joinToString("") { "7a00-7b00 r--p 00000000 fe:0c 1 $it\n" }
+        assertEquals(host.apks + copied, HostReaders.foreignApks(maps, listOf(ownApk), notHosts))
     }
 
     /**
