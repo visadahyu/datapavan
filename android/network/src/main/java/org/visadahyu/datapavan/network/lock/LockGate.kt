@@ -248,14 +248,50 @@ object LockGate {
  * becomes guarded while the lock is open (onboarding, as its question's answer is stored) keeps its state. For "Now"
  * ([now]), at every composition, also only while this screen-on's clear has run ([LockGate.screenCleared]; review N6),
  * not only at its first open.
+ *
+ * While a wipe's frozen copy runs the tunnel ([Frozen.shown]), every screen behind this shows only that the VPN keeps its
+ * earlier settings in memory until it stops, and the button that stops it (W9, the threat model's fixes, M2; its audit's
+ * J7): a code set after "Forgot the code" opens nothing of the chain, its password, the apps or "Now".
  */
 @Composable
 fun Guarded(guarded: Boolean = true, now: Boolean = false, content: @Composable () -> Unit) {
     val gate by AppLock.gate.collectAsState()
     val screen by NetworkProcess.screen.collectAsState()
+    val frozen by org.visadahyu.datapavan.network.Frozen.shown.collectAsState()
     val context = LocalContext.current
     val open = !guarded || (gate == AppLock.Gate.OPEN && (!now || LockGate.screenCleared(context, screen)))
-    if (open) content() else GateScreens(gate)
+    when {
+        !open -> GateScreens(gate)
+        frozen -> FrozenScreen()
+        else -> content()
+    }
+}
+
+/** What every network screen shows while a wipe's frozen copy runs the tunnel ([Guarded]): one line and the stop. */
+@Composable
+private fun FrozenScreen() {
+    val context = LocalContext.current
+    val running by org.visadahyu.datapavan.network.NetworkVpnService.running.collectAsState()
+    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp).testTag("frozen"),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.frozen_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            Text(stringResource(R.string.frozen_body), style = MaterialTheme.typography.bodyMedium)
+            if (running) {
+                OutlinedButton(
+                    onClick = {
+                        context.startService(
+                            android.content.Intent(context, org.visadahyu.datapavan.network.NetworkVpnService::class.java)
+                                .setAction(org.visadahyu.datapavan.network.NetworkVpnService.ACTION_STOP),
+                        )
+                    },
+                    modifier = Modifier.testTag("frozen-stop"),
+                ) { Text(stringResource(R.string.turn_off)) }
+            }
+        }
+    }
 }
 
 @Composable
