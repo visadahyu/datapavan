@@ -320,8 +320,8 @@ phones that may be searched, `site/content/phone-search/`, says them in English 
   4's signals, which name only app cloners that run Datapavan inside another app (W9's threat model's fixes, M8; the
   audit's J12).
 
-Two more limits of W9's threat model's fixes are stated in DESIGN §8 and in decision 3's table, not on these screens
-(the claims review's m-6):
+Two more limits of W9's threat model's fixes are stated in DESIGN §8 (the first also in decision 3's table), not on
+these screens (the claims review's m-6):
 - **Your tool keeps the name and password Advanced made.** The user name and password Advanced generated for the
   tool's proxy stay in the tool's own settings, which no Datapavan wipe reaches; where the password was made before
   0.2.0, before the user name was, the name is `datapavan`, which names Datapavan there (M11; §8, A8).
