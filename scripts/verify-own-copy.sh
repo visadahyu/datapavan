@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# End-to-end check of ADR 0040 decision 4's calm signals on the page about Datapavan's own copy (W9's threat model's
+# fixes, M8; the audit's m-f and m-g), on an emulator, with Basic's and Advanced's debug builds:
+#
+# - Basic finds none at first; a Java debugger attached over JDWP (scripts/jdwp-attach.py) shows "A debugger is
+#   attached", seen as JDWP, and none once it left; a native tracer (strace, as root on the emulator's userdebug image)
+#   shows it by the process's TracerPid;
+# - from Android 14, a screenshot taken with the phone's screenshot key (KEYCODE_SYSRQ) is counted on the page, which
+#   ScreenProtection.attach's callback hears; `adb shell screencap` reaches no callback, so it cannot stand in;
+# - from Android 15, a recording by the project's MediaProjection fixture (scripts/recording-fixture), which the check
+#   lets record without Android's question, shows "being recorded now", and the line goes when it stops;
+# - Advanced's network part reads its own process when the page asks (each process reads its own /proc/self): none at
+#   first, then its own debugger, while the audit's part stays clear.
+#
+# What no emulator shows here: an app cloner and a hooking framework, which are apps and tools this project did not
+# build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator's Android
+# version cannot take says NOT RUN, and the check fails on it where OWN_COPY_REQUIRED=1 (CI's Android 15).
+#
+# Run scripts/smoke.sh first, which installs Basic's debug APK.
+#
+#   scripts/verify-own-copy.sh [path/to/advanced-debug.apk]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+PKG=org.visadahyu.datapavan
+ADVANCED=org.visadahyu.datapavan.advanced
+ADVANCED_APK="${1:-$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk}"
+FIXTURE=org.visadahyu.datapavan.recordingfixture
+JDWP_PORT=${JDWP_PORT:-8761}
+# shellcheck source=scripts/adb-ui.sh
+. "$ROOT/scripts/adb-ui.sh"
+
+holder=""
+tracer=""
+rooted=""
+SESSION_LOG=$(mktemp)
+cleanup() {
+    rm -f "$SESSION_LOG"
+    [ -z "$holder" ] || kill "$holder" 2>/dev/null || true
+    adb forward --remove "tcp:$JDWP_PORT" >/dev/null 2>&1 || true
+    [ -z "$tracer" ] || adb shell kill "$tracer" </dev/null >/dev/null 2>&1 || true
+    if [ -n "$rooted" ]; then
+        adb unroot >/dev/null 2>&1 || true
+        adb wait-for-device >/dev/null 2>&1 || true
+    fi
+    adb uninstall "$FIXTURE" >/dev/null 2>&1 || true
+    adb uninstall "$ADVANCED" >/dev/null 2>&1 || true
+    adb shell rm -f "$DUMP" >/dev/null 2>&1 || true
+}
+check_evidence_on cleanup
+
+fail() {
+    check_failed "$*"
+    echo "VERIFY FAILED: $*" >&2
+    exit 1
+}
+
+not_run() {
+    [ "${OWN_COPY_REQUIRED:-}" != 1 ] || fail "$1, and OWN_COPY_REQUIRED=1"
+    echo "NOT RUN: $1"
+}
+
+# The texts of the dumped elements inside the element tagged $1, one per line, from a fresh dump.
+texts_under() {
+    dump_screen || return 1
+    adb shell cat "$DUMP" </dev/null | python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+root = ET.fromstring(sys.stdin.read())
+for node in root.iter("node"):
+    if node.get("resource-id") == sys.argv[1]:
+        for inner in node.iter("node"):
+            if inner.get("text"):
+                print(inner.get("text"))
+        break
+' "$1"
+}
+
+# Waits up to $3 s for a line of the texts under the element tagged $1 that matches the extended pattern $2, scrolled to
+# once: the section stays in its place while the page reads again.
+section_has() {
+    local tag=$1 pattern=$2 seconds=${3:-15}
+    scroll_to_id "$tag" >/dev/null 2>&1 || true
+    for _ in $(seq 1 "$seconds"); do
+        texts_under "$tag" | grep -qE -- "$pattern" && return 0
+        sleep 1
+    done
+    return 1
+}
+
+# The page about this copy of $1, opened from the audit's Settings.
+open_own_copy() {
+    start_audit "$1" || fail "the audit of $1 did not start"
+    tap_id settings || fail "no settings button"
+    sleep 1
+    tap_text "Is this copy genuine?" || fail "no way to the page about this copy"
+    within 10 screen_has "Is this copy genuine" || fail "the page about this copy did not open"
+}
+
+network_runs() { [ -n "$(adb shell pidof "$ADVANCED:network" </dev/null | tr -d '\r')" ]; }
+
+# Reads the page again ("Look again") and waits for the audit's part to read.
+look_again() {
+    tap_whole_id own-host-again || fail "no \"Look again\""
+    sleep 1
+    section_has own-host-audit . || fail "the page read nothing after \"Look again\""
+}
+
+# A JDWP session held on the process $1 of the app ($2 names it in messages), as a debugger's.
+attach_debugger() {
+    local pid
+    pid=$(adb shell pidof "$1" </dev/null | tr -d '\r')
+    [ -n "$pid" ] || fail "$2 does not run"
+    adb forward "tcp:$JDWP_PORT" "jdwp:$pid" >/dev/null || fail "adb cannot reach $2's JDWP"
+    python3 -I "$ROOT/scripts/jdwp-attach.py" "$JDWP_PORT" 300 >"$SESSION_LOG" 2>&1 &
+    holder=$!
+    for _ in $(seq 1 20); do
+        grep -q attached "$SESSION_LOG" 2>/dev/null && return 0
+        sleep 0.5
+    done
+    fail "no JDWP session with $2: $(cat "$SESSION_LOG")"
+}
+
+detach_debugger() {
+    kill "$holder" 2>/dev/null || true
+    wait "$holder" 2>/dev/null || true
+    holder=""
+    adb forward --remove "tcp:$JDWP_PORT" >/dev/null 2>&1 || true
+}
+
+sdk=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
+echo "== The page about this copy on Android $(adb shell getprop ro.build.version.release </dev/null | tr -d '\r') (API $sdk)"
+
+# Basic: nothing found at first.
+open_own_copy "$PKG"
+section_has own-host-audit "^None found" || fail "Basic's page did not say that it found nothing"
+# The main profile's copy is told no plain fact of a space of its own (scripts/verify-private-space.sh checks the
+# space's copy, which is).
+! texts_under own-host | grep -q "runs in a space of its own" || fail "the main profile's page says that it runs in a space of its own"
+echo "ok: nothing found in Basic's own process"
+
+# A Java debugger, and none once it has left.
+attach_debugger "$PKG" "Basic"
+look_again
+section_has own-host-audit "^A debugger is attached" 5 || fail "a debugger attached over JDWP is not on the page"
+section_has own-host-audit "^Seen: .*JDWP" 5 || fail "the page does not say that JDWP showed the debugger"
+detach_debugger
+look_again
+section_has own-host-audit "^None found" 10 || fail "the debugger is still on the page after it left"
+echo "ok: a Java debugger is shown while it is attached, and only then"
+
+# A native tracer, as root: only the emulator's userdebug image lets adb trace an app.
+if adb root >/dev/null 2>&1 && sleep 2 && adb wait-for-device && [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; then
+    rooted=1
+    pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r')
+    adb shell "setsid strace -e trace=none -p $pid >/dev/null 2>&1 </dev/null &" </dev/null
+    for _ in $(seq 1 10); do
+        tracer=$(adb shell pidof strace </dev/null | tr -d '\r')
+        [ -n "$tracer" ] && break
+        sleep 0.5
+    done
+    [ -n "$tracer" ] || fail "strace did not start"
+    look_again
+    section_has own-host-audit "^Seen: .*TracerPid $tracer" 5 || fail "a native tracer (strace, $tracer) is not on the page"
+    adb shell kill "$tracer" </dev/null
+    tracer=""
+    adb unroot >/dev/null 2>&1 || true
+    adb wait-for-device
+    rooted=""
+    look_again
+    section_has own-host-audit "^None found" 10 || fail "the tracer is still on the page after it left"
+    echo "ok: a native tracer is shown by its TracerPid while it traces"
+else
+    not_run "a native tracer: adb cannot run as root on this image"
+fi
+
+# A screenshot with the phone's screenshot key, from Android 14.
+if [ "$sdk" -ge 34 ]; then
+    adb shell input keyevent KEYCODE_SYSRQ </dev/null
+    section_has own-host "^Android said a screenshot was taken while Datapavan was on screen, once since" 20 ||
+        fail "a screenshot with the screenshot key is not on the page"
+    echo "ok: a screenshot taken with the screenshot key is noticed"
+else
+    not_run "a screenshot: Android tells apps of screenshots from Android 14"
+fi
+
+# A recording through MediaProjection, from Android 15.
+if [ "$sdk" -ge 35 ]; then
+    "$ROOT/scripts/recording-fixture/build.sh" >/dev/null
+    adb install -r --no-incremental "$ROOT/build/recording-fixture/recording-fixture.apk" >/dev/null
+    adb shell appops set "$FIXTURE" PROJECT_MEDIA allow </dev/null
+    adb shell am start -n "$FIXTURE/.Start" </dev/null >/dev/null
+    section_has own-host "^Android says this screen is being recorded now" 20 || fail "a recording through MediaProjection is not on the page"
+    adb shell am force-stop "$FIXTURE" </dev/null
+    for _ in $(seq 1 15); do
+        texts_under own-host | grep -q "being recorded now" || break
+        sleep 1
+    done
+    ! texts_under own-host | grep -q "being recorded now" || fail "the page still says the screen is recorded after the recording stopped"
+    adb uninstall "$FIXTURE" >/dev/null
+    echo "ok: a recording through MediaProjection is shown while it runs"
+else
+    not_run "a recording: Android tells apps of recordings from Android 15"
+fi
+
+# Advanced: its network part answers for itself, while it runs.
+[ -f "$ADVANCED_APK" ] || fail "no Advanced debug APK at $ADVANCED_APK"
+adb install -r --no-incremental "$ADVANCED_APK" >/dev/null
+profile_off "$ADVANCED"
+open_own_copy "$ADVANCED"
+section_has own-host-network "^The network part is not running now" 10 || fail "Advanced's page did not say that its network part does not run"
+# The network screen, opened on the audit's task, starts the network process; Back returns to the page, which asks it.
+adb shell am start -n "$ADVANCED/org.visadahyu.datapavan.network.MainActivity" </dev/null >/dev/null
+within 30 network_runs || fail "Advanced's network part did not start"
+sleep 2
+adb shell input keyevent KEYCODE_BACK </dev/null
+within 10 screen_has "Is this copy genuine" || fail "Back from the network screen did not return to the page about this copy"
+look_again
+section_has own-host-network "^None found" 20 || fail "Advanced's network part did not answer that it found nothing"
+attach_debugger "$ADVANCED:network" "Advanced's network part"
+look_again
+section_has own-host-network "^Seen: .*JDWP" 20 || fail "a debugger on the network part is not on the page"
+section_has own-host-audit "^None found" 5 || fail "a debugger on the network part was shown as the audit's"
+detach_debugger
+echo "ok: Advanced's network part reads itself and answers the page"
+
+echo "== the page about this copy passed"

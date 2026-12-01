@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    W9's threat model's fixes, M8 (ADR 0040, decisions 1 and 4; the audit's m-g): an app of this project's own that
+    records the screen through Android's MediaProjection, as a screen recorder or a screen-sharing app does, so that
+    scripts/verify-own-copy.sh can show Android 15's recording callback reaching Datapavan. `adb shell screenrecord`
+    does not reach it. The check lets it record without Android's question (appops PROJECT_MEDIA allow); it mirrors the
+    screen into a surface it never reads, and stops when its service is stopped. No network, no storage. Emulators only;
+    never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.datapavan.recordingfixture">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+
+    <application android:label="Datapavan recording fixture" android:hasCode="true">
+        <!-- Started by adb: asks for the projection, hands it to the service, and ends. -->
+        <activity
+            android:name="org.visadahyu.datapavan.recordingfixture.Start"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name="org.visadahyu.datapavan.recordingfixture.Record"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+    </application>
+</manifest>

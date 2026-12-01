@@ -55,8 +55,11 @@ checks_of() {
         # (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard where
         # LABELS_REQUIRED=1, as on CI. Then the phone's identity against the identity lab's probe (ADR 0056).
         audit) echo smoke.sh verify-audit.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-labels.sh verify-identity.sh ;;
-        # Basic's screens in every language with the accessibility check.
-        screens) echo screenshots.sh ;;
+        # Basic's screens in every language with the accessibility check. Then ADR 0040 decision 4's signals on the page
+        # about Datapavan's own copy (W9's threat model's fixes, M8): a debugger, a tracer, a screenshot, a recording and
+        # Advanced's network part reading itself, a few minutes, here rather than in the audit shard, which takes about
+        # 34 of CI's 35; each step that does not run fails the shard where OWN_COPY_REQUIRED=1, as on CI.
+        screens) echo screenshots.sh verify-own-copy.sh ;;
         # The network part's WireGuard upstream against the lab's peers of the kernel's WireGuard, and the import of its
         # configurations through Android's own documents screen, photo picker and camera (W7; a shard of their own
         # since part 3a, which CI runs where the WireGuard code or its checks changed, and every week): each skipped,

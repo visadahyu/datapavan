@@ -5,7 +5,8 @@
 # Android makes a private space from Android 15 on; adb's shell makes one with `pm create-user` and its user type
 # android.os.usertype.profile.PRIVATE, as Settings does. The project's own panic fixtures stand in for apps: .a in the
 # main profile alone, .b in the space alone. Each Basic opens an app's page by its debug extra (screen_for_tests
-# app:PACKAGE): the page of an app it can see, its summary for one it cannot. The space, the fixtures and Basic's data are
+# app:PACKAGE): the page of an app it can see, its summary for one it cannot. The space's Basic also says so, as a plain
+# fact, on the page about its own copy (W9's threat model's fixes, M8). The space, the fixtures and Basic's data are
 # removed after. Before Android 15, or where Android refuses the space, it says NOT RUN and why; with
 # PRIVATE_SPACE_REQUIRED=1, as on CI's profile shard, a refusal from Android 15 on fails instead (W9 parts 3 and 3b's
 # review, the claims review's minor 4), so that the check never passes there unrun.
@@ -105,5 +106,13 @@ ok "Basic in the private space checks the space's apps ($B) and not the main pro
 sees 0 "$A" || fail "the main profile's Basic does not see $A"
 sees 0 "$B" && fail "the main profile's Basic sees $B, installed only in the private space"
 ok "the main profile's Basic does not see the private space's apps"
+# The page about Basic's own copy says so as a plain fact in the space, never as a signal (W9's threat model's fixes, M8;
+# the audit's J12; ADR 0047, decision 8): scripts/verify-own-copy.sh checks that the main profile's page does not.
+adb shell am force-stop --user "$SPACE" "$BASIC" </dev/null
+timeout -k 5 60 adb shell am start -W --user "$SPACE" -n "$BASIC/org.visadahyu.datapavan.MainActivity" \
+    --es screen_for_tests settings:own_copy </dev/null >/dev/null
+within 60 screen_has "Is this copy genuine" || fail "Basic in the private space did not open the page about its copy"
+scroll_to "This copy runs in a space of its own" || fail "Basic's page in the private space does not say that it runs in a space of its own"
+ok "Basic's page about its copy says, in the private space, that it sees only the space's apps"
 adb shell input keyevent KEYCODE_HOME </dev/null
 echo "== the private space check passed"
