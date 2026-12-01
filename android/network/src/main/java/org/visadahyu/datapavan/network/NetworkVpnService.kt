@@ -189,6 +189,14 @@ class NetworkVpnService : VpnService() {
 
             override fun protect(socket: java.net.DatagramSocket): Boolean = this@NetworkVpnService.protect(socket)
 
+            override fun ownerOf(local: InetSocketAddress, remote: InetSocketAddress): Int? = try {
+                connectivity.getConnectionOwnerUid(android.system.OsConstants.IPPROTO_TCP, local, remote).takeIf { it >= 0 }
+            } catch (e: SecurityException) {
+                null
+            } catch (e: IllegalArgumentException) {
+                null
+            }
+
             override val network: Network? get() = current
 
             override val generation: Int get() = networkGeneration
@@ -366,6 +374,12 @@ class NetworkVpnService : VpnService() {
      * what Android does with the lookups of every app in the tunnel.
      */
     private val ownNetwork = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            // The tunnel is this process's default network: Android names connections' owners to the VPN's own app from
+            // now on (it needs the VPN connected), so the start's search for the tool runs now (C1, the audit's J3).
+            main.post { if (active && !toolConfirmed) refreshChain() }
+        }
+
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
             val was = dnsState.value
             dnsState.value = PrivateDns.of(properties)
@@ -1135,15 +1149,22 @@ class NetworkVpnService : VpnService() {
             Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinationsInEffect)
             return
         }
-        if (settings.on && remembered == null) {
+        // C1 (W9, the threat model's fixes; its audit's J2 and J3): the remembered tool is handed only once a search in
+        // this run confirmed that Android names it as its port's owner, and never while it is left out of the VPN, where
+        // Android names no owner and the network screen says to take it back in ([ChainStart.handed]).
+        val leftOut = remembered?.packageName?.let { it in LeftOut.of(this).apps } == true
+        val handed = org.visadahyu.datapavan.network.chain.ChainStart.handed(settings.on, remembered != null, toolConfirmed, leftOut)
+        if (handed == org.visadahyu.datapavan.network.chain.ChainStart.Handed.HELD) {
             // Under ADR 0047's profile the tool is not kept, and is found again at each start (W9, part 1, the audit's
             // critical 1): until it is, the chosen apps are held, handed with a tool that has no UID and a port nothing
-            // of the tool's answers on, so that none goes directly.
+            // of the tool's answers on, so that none goes directly. A remembered tool not confirmed yet waits the same,
+            // and a search is asked for.
             val held = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
             Engine.nativeChain(HELD_PROXY, HELD_PORT, null, null, NO_UID, held, udp = false, logDestinations = settings.logDestinationsInEffect)
+            if (remembered != null && !leftOut) main.post { if (active && !toolConfirmed) refreshChain() }
             return
         }
-        if (!settings.on || remembered == null) {
+        if (handed == org.visadahyu.datapavan.network.chain.ChainStart.Handed.OFF || remembered == null) {
             Engine.nativeChain("", 0, null, null, 0, null, udp = false, logDestinations = false)
             return
         }
@@ -1507,23 +1528,65 @@ class NetworkVpnService : VpnService() {
      */
     private fun refreshChain() {
         if (!org.visadahyu.datapavan.network.chain.ChainSettings.of(this).on) return
-        if (!chainSearching.compareAndSet(false, true)) return
+        if (!chainSearching.compareAndSet(false, true)) {
+            // One runs: it searches once more when it ends, for what changed meanwhile (the VPN connected, C1).
+            chainAgain.set(true)
+            return
+        }
         Thread {
             try {
-                val search = org.visadahyu.datapavan.network.chain.Tools.search(this, "service")
-                val found = (search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering)?.found
+                // The service searches only while its VPN runs: only a tool whose port's owner Android named is used (C1,
+                // the audit's J3), and nothing is written to a port held by another app, or by none Android can name.
+                val search = org.visadahyu.datapavan.network.chain.Tools.search(this, "service", requireOwner = true)
+                val found = org.visadahyu.datapavan.network.chain.ChainStart.usable(
+                    (search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering)?.found,
+                    vpnUp = true,
+                )
                 val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
                 if (found != null) {
                     val before = settings.lastTool
                     settings.remember(found)
-                    // On the main thread, behind any change the screen sent, the tunnels' routes first (M2).
-                    if (settings.lastTool != before) main.post { if (active) applyRoutes() }
+                    // On the main thread, behind any change the screen sent, the tunnels' routes first (M2). The first
+                    // confirmation of this run hands the tool the start held back.
+                    main.post {
+                        if (!active) return@post
+                        val first = !toolConfirmed
+                        toolConfirmed = true
+                        if (settings.lastTool != before) applyRoutes() else if (first) applyChain()
+                    }
                 }
-                main.post { if (active) searchChainLater(held = settings.on && settings.lastTool == null) }
+                main.post { if (active) searchChainLater(held = settings.on && (settings.lastTool == null || !toolConfirmed)) }
             } finally {
                 chainSearching.set(false)
+                if (chainAgain.getAndSet(false)) main.post { if (active) refreshChain() }
             }
         }.apply { name = "network-chain" }.start()
+    }
+
+    /**
+     * Whether a search in this run confirmed that Android names the remembered tool as its port's owner (C1): until then
+     * the chain is held ([applyChain]). Main thread; false at each start.
+     */
+    private var toolConfirmed = false
+
+    /** When the engine's last refusal of the tool's port woke a search ([toolRefused]), on the boot clock. Main thread. */
+    private var refusedSearchAt = 0L
+
+    /**
+     * Called by the engine, from its thread, when it closed a connection to the tool's proxy before its first byte because
+     * Android did not name the tool as the port's owner (C1): another app took the port, or the tool left the VPN. The
+     * chained apps wait, each session refused; a search, at most one each [REFUSED_SEARCH_MS], finds the tool where it
+     * listens now. Returns at once.
+     */
+    @Suppress("unused")
+    fun toolRefused() {
+        main.post {
+            if (!active) return@post
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (refusedSearchAt != 0L && now - refusedSearchAt < REFUSED_SEARCH_MS) return@post
+            refusedSearchAt = now
+            refreshChain()
+        }
     }
 
     /** Main thread: the next search while the chosen apps are held, with back-off; none once the tool answers. */
@@ -1550,10 +1613,14 @@ class NetworkVpnService : VpnService() {
     private val chainSearch = Any()
     private var chainTries = 0
     private val chainSearching = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val chainAgain = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun start(intent: Intent?) {
         if (active) return
-        onlyApps = intent?.getStringExtra(EXTRA_ONLY_APPS)?.takeIf { debuggable }?.split(',')?.filter { it.isNotBlank() }
+        // C1: no tool is handed at a start before a search of this run confirmed its port's owner.
+        toolConfirmed = false
+        refusedSearchAt = 0L
+        onlyApps =intent?.getStringExtra(EXTRA_ONLY_APPS)?.takeIf { debuggable }?.split(',')?.filter { it.isNotBlank() }
         // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): a start the user did not make before
         // onboarding is done, as Android's always-on VPN after a wipe, holds every app, decided before anything is handed
         // to the engine or the tunnel is established, so that no formerly chained app's first packet goes out directly.
@@ -1992,9 +2059,11 @@ class NetworkVpnService : VpnService() {
      */
     @Suppress("unused")
     fun exchange(ticket: Long, carry: Int, texts: String, user: ByteArray, password: ByteArray, body: ByteArray): Boolean {
-        // The URL, the host, the addresses, the pins and the proxy, by line breaks, as the bridge packs them.
-        val (url, host, addresses, pins, proxy) = (texts.split('\n', limit = 5) + List(5) { "" }).take(5)
-        return exchanger.exchange(ticket, carry, url, host, addresses, pins, proxy, user, password, body)
+        // The URL, the host, the addresses, the pins, the proxy and the tool's UID, by line breaks, as the bridge packs them.
+        val texts6 = (texts.split('\n', limit = 6) + List(6) { "" }).take(6)
+        val (url, host, addresses, pins, proxy) = texts6
+        val tool = texts6[5].toIntOrNull() ?: -1
+        return exchanger.exchange(ticket, carry, url, host, addresses, pins, proxy, user, password, body, tool)
     }
 
     /**
@@ -3322,6 +3391,9 @@ class NetworkVpnService : VpnService() {
 
         /** When the tool is looked for again while the chosen apps are held for it: then every two minutes. */
         private val CHAIN_RETRIES_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L, 60_000L, 120_000L)
+
+        /** The least time between two searches the engine's refusals of the tool's port wake ([toolRefused], C1). */
+        private const val REFUSED_SEARCH_MS = 3_000L
 
         /** The tunnel no configuration has, that every app is held to while the store's state cannot be opened. */
         private const val HOLD_TUNNEL = Int.MAX_VALUE

@@ -18,6 +18,8 @@ data class FoundTool(
     /**
      * Whether Android named the tool as the owner of the port: true, false (another app listens there,
      * so it is not this tool), or null when Android could not say, as when the network part is not the active VPN.
+     * While the VPN is up a search finds only a tool whose owner is confirmed ([ToolFinder]'s `requireOwner`), and
+     * nothing uses a tool found otherwise there (W9, the threat model's fixes, C1; its audit's J3).
      */
     val ownerConfirmed: Boolean?,
 )
@@ -61,6 +63,13 @@ class ToolFinder(
     private val retryRefused: Set<String> = emptySet(),
     /** Waits before ports that refused are tried again; a test passes its own. */
     private val pause: (millis: Long) -> Unit = { Thread.sleep(it) },
+    /**
+     * Whether the network part's VPN is up, so that Android can name the port's owner (W9, the threat model's fixes,
+     * C1; its audit's J3 and m-d): then a port whose owner is not the tool's UID, or none, is passed over before its
+     * greeting, so that nothing at all goes to an app that took a tool's port. Without the VPN Android names no owner,
+     * and the greeting, which carries no password, goes as before, the tool found unconfirmed.
+     */
+    private val requireOwner: Boolean = false,
 ) {
     /**
      * Searches once. A search has been refused by a tool that listened, and found it again a moment later
@@ -113,11 +122,17 @@ class ToolFinder(
         for (listener in tool.socksListeners) {
             for (port in listOf(listener.port, listener.port + userId).distinct().filter { it in 1..65535 }) {
                 if (only != null && (listener.host to port) !in only) continue
-                val answer = greet(listener.host, port, refused) ?: continue
+                val answer = greet(listener.host, port, uid, refused) ?: continue
                 val owner = answer.owner
                 // Another app holds the port: it is not this tool's proxy.
                 if (owner != null && owner != uid) {
                     note("${tool.packageName} ${listener.host}:$port: held by UID $owner, not the tool's $uid")
+                    continue
+                }
+                // The VPN is up and Android names no owner: a tool left out of the VPN, or another app that is, never
+                // greeted, never found.
+                if (owner == null && requireOwner) {
+                    note("${tool.packageName} ${listener.host}:$port: no owner named while the VPN is up")
                     continue
                 }
                 return FoundTool(
@@ -145,10 +160,10 @@ class ToolFinder(
      * (ECONNREFUSED): it is also a connection the network rules stop (EPERM, EACCES) or no route
      * (ENETUNREACH); the note names which, and a wrong guess costs one pause, never a wrong result.
      */
-    private fun greet(host: String, port: Int, refused: MutableSet<Pair<String, Int>>? = null): Greeting? {
+    private fun greet(host: String, port: Int, uid: Int, refused: MutableSet<Pair<String, Int>>? = null): Greeting? {
         repeat(ATTEMPTS - 1) { attempt ->
             try {
-                return greetOnce(host, port)
+                return greetOnce(host, port, uid)
             } catch (e: SocketTimeoutException) {
                 // Slow, not absent: once more.
                 note("$host:$port: timed out, attempt ${attempt + 1}")
@@ -162,7 +177,7 @@ class ToolFinder(
             }
         }
         return try {
-            greetOnce(host, port)
+            greetOnce(host, port, uid)
         } catch (e: ConnectException) {
             note("$host:$port: ConnectException ${errno(e)}, attempt $ATTEMPTS")
             refused?.add(host to port)
@@ -173,7 +188,7 @@ class ToolFinder(
         }
     }
 
-    private fun greetOnce(host: String, port: Int): Greeting? =
+    private fun greetOnce(host: String, port: Int, uid: Int): Greeting? =
         Socket().use { socket ->
             socket.connect(InetSocketAddress(host, port), CONNECT_MS)
             val tool = socket.remoteSocketAddress as InetSocketAddress
@@ -183,12 +198,11 @@ class ToolFinder(
             // the tool's end may still be half-open, which the lookup names root: asked again a moment
             // apart before the greeting, for a proxy that asks for a password answers it by closing, and
             // asked after it would name none (unit D's chain shard, 2026-11-26, twice in a row).
-            var early = ownerOf(tool, own)
-            var tries = 0
-            while (early == ROOT && tries < EARLY_TRIES) {
-                pause(EARLY_PAUSE_MS)
-                tries++
-                early = ownerOf(tool, own)
+            val early = PortOwner.settled({ ownerOf(tool, own) }, pause)
+            // Another app's port, or none named while the VPN is up: no byte is written, not even the greeting, which
+            // carries no password (C1, the audit's m-d).
+            if ((early != null && early != uid) || (early == null && requireOwner)) {
+                return Greeting(owner = early, needsPassword = false)
             }
             socket.soTimeout = READ_MS
             socket.getOutputStream().apply {
@@ -205,8 +219,8 @@ class ToolFinder(
             // Just after connect() returns, the tool's end may still be half-open in the kernel, and a
             // half-open or closing end names no owner: Android then says root (CI, 2026-11-12: "held by
             // UID 0" for the test tool). Once the tool has answered, its end is surely its own: asked again.
-            val owner = known(early) ?: known(ownerOf(tool, own)).also {
-                if (early == ROOT) note("$host:$port: no owner at once (UID 0), then ${it ?: "none"}")
+            val owner = early ?: known(ownerOf(tool, own)).also {
+                note("$host:$port: no owner before the greeting, then ${it ?: "none"}")
             }
             Greeting(owner = owner, needsPassword = method == 0xff)
         }
@@ -219,12 +233,8 @@ class ToolFinder(
         /** Long enough for a tool to open its proxy again after a change of settings; paid only when none answered. */
         const val REFUSED_PAUSE_MS = 1_000L
 
-        /** How often, and how far apart, a tool's end named root just after connect() is asked about again. */
-        const val EARLY_TRIES = 5
-        const val EARLY_PAUSE_MS = 20L
-
         /** The UID the kernel's socket lookup (inet_diag) gives a half-open or TIME_WAIT end: root's. */
-        const val ROOT = 0
+        const val ROOT = PortOwner.ROOT
 
         /**
          * An owner Android named, or null when it could not say. Root is not an owner: no app runs as

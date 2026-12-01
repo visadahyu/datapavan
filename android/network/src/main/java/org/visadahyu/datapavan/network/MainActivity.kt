@@ -127,6 +127,9 @@ class MainActivity : ComponentActivity() {
     /** The apps the user left out of the tunnel (ADR 0041). */
     private val leftOut = mutableStateOf(emptySet<String>())
 
+    /** The chain's tool while the chain is on, never left out of the tunnel (C1, the audit's J2). */
+    private val chainTool = mutableStateOf<String?>(null)
+
     /** Whether the sealed settings were lost and the user has not read so yet (W9, part 3b; [SealedSettings.lost]). */
     private val settingsLost = mutableStateOf(false)
 
@@ -373,6 +376,7 @@ class MainActivity : ComponentActivity() {
                     settingsLost = settingsLost.value,
                     onSettingsSeen = ::settingsSeen,
                     settingsClosed = settingsClosed.value,
+                    chainTool = chainTool.value,
                 )
                 if (otherVpnAsk.value) {
                     org.visadahyu.datapavan.network.setup.OtherVpnDialog(
@@ -511,7 +515,9 @@ class MainActivity : ComponentActivity() {
         Thread {
             val search = Tools.search(this, "screen")
             val settings = ChainSettings.of(this)
-            val found = (search as? ToolSearch.Answering)?.found
+            // While the tunnel runs, only a tool whose port's owner Android named is found, and remembered (C1, the
+            // audit's J3); without it, one found is remembered unconfirmed, and the next start confirms it first.
+            val found = org.visadahyu.datapavan.network.chain.ChainStart.usable((search as? ToolSearch.Answering)?.found, NetworkVpnService.running.value)
             found?.let(settings::remember)
             // A tool that takes a password gets the network part's; one that cannot is not offered one.
             val password = found?.takeIf { it.tool.auth != "none" }?.let { settings.password() }
@@ -547,6 +553,7 @@ class MainActivity : ComponentActivity() {
     /** Shows the chain's settings as stored. */
     private fun showSettings() {
         val settings = ChainSettings.of(this)
+        chainTool.value = settings.lastTool?.packageName?.takeIf { settings.on }
         chain.value = chain.value.copy(
             on = settings.on,
             allApps = settings.allApps,
@@ -562,6 +569,9 @@ class MainActivity : ComponentActivity() {
      * since it no longer passes through the network part. A tunnel that is up is set up again for the change.
      */
     private fun leaveOut(packageName: String, out: Boolean) {
+        // The chain's tool stays in: Android names its port's owner only inside the VPN (C1, the audit's J2).
+        val settings = ChainSettings.of(this)
+        if (out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(packageName, settings.on, settings.lastTool?.packageName)) return
         val store = LeftOut.of(this)
         store.apps = if (out) store.apps + packageName else store.apps - packageName
         leftOut.value = store.apps

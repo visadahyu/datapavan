@@ -583,4 +583,14 @@
          apps left out, the log switch) are not shown meanwhile, and a change of them is refused (W9 parts 3 and 3b's
          review, S1). -->
     <string name="settings_closed">Datapavan cannot open its VPN settings right now, so it holds every app and nothing goes out. It tries again on its own. Until then its settings are not shown here and cannot be changed.</string>
+    <!-- W9, the threat model's fixes (C1): the chain's tool is never left out of the VPN, since Android names the owner of
+         a port only for apps inside it, and Datapavan sends nothing to the tool's port before Android names the tool. A
+         tool left out before this rule holds the chain until it is taken back in. -->
+    <string name="chain_tool_left_out">%1$s is left out of the VPN. Android tells Datapavan which app holds a port only for apps inside the VPN, so Datapavan cannot check that the port is really %1$s\'s. The apps you chose wait. Take %1$s back in under Apps and the VPN.</string>
+    <string name="left_out_tool_kept">Your circumvention tool stays in the VPN while it carries your apps. Datapavan checks that its port is really the tool\'s, and Android tells it so only for apps inside the VPN.</string>
+    <!-- W9, the threat model's fixes (M2): while a wipe's copy of the settings runs the VPN, every network screen shows only
+         this and the button that turns the VPN off, whatever code was set after the wipe: no live activity, no chain, no
+         password. -->
+    <string name="frozen_title">Datapavan\'s VPN</string>
+    <string name="frozen_body">The VPN keeps its earlier settings in memory until you turn it off. Until then, nothing else shows here.</string>
 </resources>
