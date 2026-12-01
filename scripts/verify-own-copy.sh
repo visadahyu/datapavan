@@ -159,7 +159,8 @@ if adb root >/dev/null 2>&1 && sleep 2 && adb wait-for-device && [ "$(adb shell 
     pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r')
     adb shell "setsid strace -e trace=none -p $pid >/dev/null 2>&1 </dev/null &" </dev/null
     for _ in $(seq 1 10); do
-        tracer=$(adb shell pidof strace </dev/null | tr -d '\r')
+        # pidof fails while strace has not started yet, which pipefail would make the check's own stop.
+        tracer=$(adb shell pidof strace </dev/null | tr -d '\r' || true)
         [ -n "$tracer" ] && break
         sleep 0.5
     done
