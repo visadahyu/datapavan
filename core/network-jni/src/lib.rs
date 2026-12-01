@@ -629,10 +629,16 @@ impl Platform for Service {
                 )
             },
         );
-        // One string for the five texts (none holds a line break: the URL's path, the host and the pins are of
+        // The tool's UID, whom Android must name as the proxy port's owner before Kotlin writes to it (W9, the threat
+        // model's fixes, C1); empty with no tool.
+        let tool = request
+            .through
+            .as_ref()
+            .map_or_else(String::new, |t| t.tool.to_string());
+        // One string for the six texts (none holds a line break: the URL's path, the host and the pins are of
         // plain characters, W8's fix round), so that the bridge converts one: the native library's size counts.
         let texts = format!(
-            "{}\n{}\n{addresses}\n{pins}\n{proxy}",
+            "{}\n{}\n{addresses}\n{pins}\n{proxy}\n{tool}",
             request.url, request.host
         );
         let mut taken = false;
@@ -680,6 +686,39 @@ impl Platform for Service {
                 jni_sig!("()V"),
                 &[],
             )?;
+            Ok(())
+        });
+    }
+
+    /// `NetworkVpnService.localAllowed(uid)`: 1 where the app holds `ACCESS_LOCAL_NETWORK` itself, 0 where it does not,
+    /// -1 where the network part cannot tell (W9, the threat model's fixes, M1). Called off the event loop.
+    fn local_allowed(&self, uid: u32) -> Option<bool> {
+        let uid = i32::try_from(uid).ok()?;
+        let mut answer = -1;
+        self.attached(&mut |env| {
+            answer = env
+                .call_method(
+                    &self.service,
+                    jni_str!("localAllowed"),
+                    jni_sig!("(I)I"),
+                    &[JValue::Int(uid)],
+                )?
+                .i()?;
+            Ok(())
+        })
+        .ok()?;
+        match answer {
+            1 => Some(true),
+            0 => Some(false),
+            _ => None,
+        }
+    }
+
+    /// `NetworkVpnService.toolRefused()`, which posts a search for the tool to its main thread, at most one at a time
+    /// and a few seconds apart, and returns at once (W9, the threat model's fixes, C1).
+    fn tool_refused(&self) {
+        let _ = self.attached(&mut |env| {
+            env.call_method(&self.service, jni_str!("toolRefused"), jni_sig!("()V"), &[])?;
             Ok(())
         });
     }

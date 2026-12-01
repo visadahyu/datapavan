@@ -9,6 +9,7 @@
 use super::lookups::RESOLVERS;
 use super::upstream::protect;
 use super::{Shared, lock};
+use crate::packet::TCP;
 use crate::socks5::{self, Command, Credentials, Target};
 use crate::standins::is_stand_in;
 use std::collections::HashSet;
@@ -329,14 +330,22 @@ impl Shared {
     }
 }
 
-/// A TCP connection to the tool's proxy. One on the phone's loopback, which Android never routes into
-/// a VPN, needs no protection; one elsewhere (on the local network) does, or it would loop back into
-/// the tunnel. A proxy that does not answer means the tool stopped: the app is told its destination
-/// cannot be reached, not that it refused.
-pub(super) async fn connect_proxy(
-    shared: &Arc<Shared>,
-    proxy: SocketAddr,
-) -> io::Result<TcpStream> {
+/// How often the owner of the tool's end that Android names root just after the connection opened is asked again, and
+/// how far apart (W9, the threat model's fixes, C1; its audit's J1): the tool's search waits the same
+/// (`ToolFinder`'s `EARLY_TRIES` and `EARLY_PAUSE_MS`). Just after `connect` returns, the tool's end may still be a
+/// half-open request in the kernel, which the socket lookup names root's.
+pub(super) const OWNER_TRIES: u32 = 5;
+const OWNER_PAUSE: Duration = Duration::from_millis(20);
+
+/// A TCP connection to the tool's proxy, handed on only once Android names the chain's tool as the owner of the port's
+/// end (W9, the threat model's fixes, C1): every SOCKS5 session, an app's connection, a chained app's lookups and a
+/// UDP relay's control connection alike, so that no handshake, password or destination goes to another app that took
+/// the port while the tool was not listening. One on the phone's loopback, which Android never routes into a VPN,
+/// needs no protection; one elsewhere would, or it would loop back into the tunnel, though Android names no owner of
+/// an end that is not on the phone, so it is refused. A proxy that does not answer means the tool stopped: the app is
+/// told its destination cannot be reached, not that it refused.
+pub(super) async fn connect_proxy(shared: &Arc<Shared>, chain: &Chain) -> io::Result<TcpStream> {
+    let proxy = chain.proxy;
     let socket = if proxy.is_ipv4() {
         TcpSocket::new_v4()?
     } else {
@@ -345,10 +354,50 @@ pub(super) async fn connect_proxy(
     if !proxy.ip().is_loopback() {
         protect(shared, socket.as_fd()).await?;
     }
-    socket
+    let stream = socket
         .connect(proxy)
         .await
-        .map_err(|e| io::Error::new(io::ErrorKind::HostUnreachable, e))
+        .map_err(|e| io::Error::new(io::ErrorKind::HostUnreachable, e))?;
+    tool_owns(shared, chain, &stream).await?;
+    Ok(stream)
+}
+
+/// Whether Android names the chain's tool as the owner of the other end of `stream`, asked before any byte is written:
+/// the tool's end (the stream's peer) as the connection's `local`, the engine's own as its `remote`, both read from the
+/// socket, never from the chain's address, which may be an unspecified one. One lookup per session, no cache: a port
+/// another app takes while the tool restarts is seen at the next session (the audit's K1). Root's 0 is not an owner:
+/// asked again [`OWNER_TRIES`] times, [`OWNER_PAUSE`] apart. Another app's UID, or none (a tool left out of the VPN, a
+/// proxy not on the phone, the VPN not up yet), closes the connection with nothing sent, each counted apart, and tells
+/// the network part, whose search may find the tool again ([`super::Platform::tool_refused`]). The chained apps' flows
+/// meanwhile fail as when the tool stops: that is the hold, with no state of its own to lift.
+async fn tool_owns(shared: &Arc<Shared>, chain: &Chain, stream: &TcpStream) -> io::Result<()> {
+    let ends = stream
+        .peer_addr()
+        .and_then(|tool| Ok((tool, stream.local_addr()?)));
+    let mut tries = 0;
+    let owner = loop {
+        let Ok((tool, own)) = ends else { break None };
+        let platform = Arc::clone(&shared.platform);
+        let owner = super::on_pool(move || platform.owner(TCP, tool, own))
+            .await
+            .flatten();
+        if owner != Some(0) || tries == OWNER_TRIES {
+            break owner;
+        }
+        tries += 1;
+        tokio::time::sleep(OWNER_PAUSE).await;
+    };
+    let refused = match owner {
+        Some(uid) if uid == chain.tool && uid != 0 => return Ok(()),
+        Some(uid) if uid != 0 => &shared.counters.beneath.tool_port_stranger,
+        _ => &shared.counters.beneath.tool_port_unknown,
+    };
+    super::Counters::add(refused, 1);
+    shared.platform.tool_refused();
+    Err(io::Error::new(
+        io::ErrorKind::HostUnreachable,
+        "the tool's port is not the tool's",
+    ))
 }
 
 /// A TCP connection to `destination` through the tool.
@@ -361,7 +410,7 @@ pub(super) async fn connect_through(
         .tool_target(destination)
         .ok_or(io::ErrorKind::ConnectionRefused)?;
     let handshake = async {
-        let mut stream = connect_proxy(shared, chain.proxy).await?;
+        let mut stream = connect_proxy(shared, chain).await?;
         socks5::handshake(
             &mut stream,
             chain.credentials.as_ref(),
@@ -386,6 +435,152 @@ pub(super) fn io_error(error: socks5::Error) -> io::Error {
         io::ErrorKind::ConnectionRefused.into()
     } else {
         io::Error::new(io::ErrorKind::HostUnreachable, error)
+    }
+}
+
+/// C1's fakes (W9, the threat model's fixes), for the tests of each path that opens a SOCKS5 session: here, the lookups
+/// through the tool (`kept`) and the UDP relay's control connection (`udp`).
+#[cfg(test)]
+pub(super) mod port {
+    use super::super::tests::shared_with;
+    use super::super::{Platform, Shared};
+    use super::Chain;
+    use crate::socks5::Credentials;
+    use std::collections::VecDeque;
+    use std::net::SocketAddr;
+    use std::os::fd::RawFd;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// The tool's UID in these tests, and another app's.
+    pub const TOOL: u32 = 10_200;
+    pub const STRANGER: u32 = 10_666;
+
+    /// Android's answers for the port's end, by direction: it names an owner only for the end of the port asked as
+    /// `local`, with the engine's own end as `remote`, so that a lookup made the wrong way round finds none (the audit's
+    /// m-b). Each answer is taken in turn, the last one kept.
+    pub struct PortOwner {
+        port: SocketAddr,
+        answers: Mutex<VecDeque<Option<u32>>>,
+        pub asked: AtomicUsize,
+        pub refused: AtomicUsize,
+    }
+
+    impl Platform for PortOwner {
+        fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            if protocol != crate::packet::TCP
+                || local != self.port
+                || remote.port() == self.port.port()
+            {
+                return None;
+            }
+            let mut answers = super::super::lock(&self.answers);
+            if answers.len() > 1 {
+                answers.pop_front().flatten()
+            } else {
+                answers.front().copied().flatten()
+            }
+        }
+
+        fn protect(&self, _: RawFd) -> bool {
+            true
+        }
+
+        fn log(&self, _: &[u8]) {}
+
+        fn tool_refused(&self) {
+            self.refused.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    /// A listener on the phone's loopback that holds the tool's port: it counts every byte it reads, and with `answers`
+    /// speaks as a SOCKS5 proxy with no password would (each greeting, then each request, answered as granted).
+    pub struct Port {
+        pub address: SocketAddr,
+        pub bytes: Arc<AtomicUsize>,
+        pub accepted: Arc<AtomicUsize>,
+    }
+
+    pub async fn port(answers: bool) -> Port {
+        let Ok(listener) = TcpListener::bind("127.0.0.1:0").await else {
+            unreachable!("a listener on the loopback")
+        };
+        let Ok(address) = listener.local_addr() else {
+            unreachable!("its address")
+        };
+        let bytes = Arc::new(AtomicUsize::new(0));
+        let accepted = Arc::new(AtomicUsize::new(0));
+        let (b, a) = (Arc::clone(&bytes), Arc::clone(&accepted));
+        tokio::spawn(async move {
+            while let Ok((mut stream, _)) = listener.accept().await {
+                a.fetch_add(1, Ordering::SeqCst);
+                let b = Arc::clone(&b);
+                tokio::spawn(async move {
+                    let mut buffer = [0u8; 512];
+                    let mut greeted = false;
+                    while let Ok(n) = stream.read(&mut buffer).await {
+                        if n == 0 {
+                            break;
+                        }
+                        b.fetch_add(n, Ordering::SeqCst);
+                        if !answers {
+                            continue;
+                        }
+                        let reply: &[u8] = if greeted {
+                            &[5, 0, 0, 1, 127, 0, 0, 1, 0, 9]
+                        } else {
+                            &[5, 0]
+                        };
+                        greeted = true;
+                        if stream.write_all(reply).await.is_err() {
+                            break;
+                        }
+                    }
+                });
+            }
+        });
+        Port {
+            address,
+            bytes,
+            accepted,
+        }
+    }
+
+    /// The engine's shared state with Android answering `answers` for `port`'s end, and the chain to it, with a password.
+    pub fn chained(port: &Port, answers: &[Option<u32>]) -> (Arc<Shared>, Arc<PortOwner>, Chain) {
+        let owner = Arc::new(PortOwner {
+            port: port.address,
+            answers: Mutex::new(answers.iter().copied().collect()),
+            asked: AtomicUsize::new(0),
+            refused: AtomicUsize::new(0),
+        });
+        let shared = Arc::new(shared_with(Arc::clone(&owner) as Arc<dyn Platform>));
+        let chain = Chain {
+            proxy: port.address,
+            credentials: Credentials::new(b"datapavan", b"secret-password"),
+            tool: TOOL,
+            apps: None,
+            udp: true,
+            log_destinations: false,
+        };
+        (shared, owner, chain)
+    }
+
+    /// The counters of C1: another owner, and none.
+    pub fn refusals(shared: &Shared) -> (u64, u64) {
+        let counters = shared.counters.snapshot();
+        (
+            counters[super::super::TOOL_PORT_STRANGER],
+            counters[super::super::TOOL_PORT_STRANGER + 1],
+        )
+    }
+
+    /// Lets the port's reader take what was sent.
+    pub async fn settle() {
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     }
 }
 
@@ -1240,6 +1435,115 @@ mod tests {
             }
             assert!(tied(&shared, 1), "still tied past the bound");
             assert_eq!(logged(&shared, &[1]), vec![Some(false)]);
+        }
+    }
+
+    /// C1 (W9, the threat model's fixes): the owner of the tool's port, asked before each SOCKS5 session's first byte.
+    mod owner {
+        use super::super::port::{STRANGER, TOOL, chained, port, refusals, settle};
+        use super::super::{OWNER_TRIES, connect_through};
+        use std::net::SocketAddr;
+        use std::sync::atomic::Ordering;
+
+        fn server() -> SocketAddr {
+            SocketAddr::from(([93, 184, 216, 34], 443))
+        }
+
+        /// Another app took the tool's port: the TCP connection opens, and nothing is written to it, no handshake, no
+        /// password, no destination; the chained flow fails as when the tool stops, which holds it, and the network part
+        /// is told so that a search may find the tool.
+        #[tokio::test]
+        async fn a_stranger_on_the_tools_port_gets_no_byte() {
+            let port = port(true).await;
+            let (shared, android, chain) = chained(&port, &[Some(STRANGER)]);
+            let session = connect_through(&shared, &chain, server()).await;
+            settle().await;
+            assert!(session.is_err(), "the session is refused");
+            assert_eq!(
+                port.accepted.load(Ordering::SeqCst),
+                1,
+                "the connection itself opens"
+            );
+            assert_eq!(
+                port.bytes.load(Ordering::SeqCst),
+                0,
+                "no byte reaches the stranger"
+            );
+            assert_eq!(refusals(&shared), (1, 0), "counted as another owner");
+            assert_eq!(
+                android.refused.load(Ordering::SeqCst),
+                1,
+                "the network part is told"
+            );
+        }
+
+        /// Android names no owner (a tool left out of the VPN, a port not on the phone): the same, counted apart.
+        #[tokio::test]
+        async fn an_owner_android_cannot_name_gets_no_byte() {
+            let port = port(true).await;
+            let (shared, android, chain) = chained(&port, &[None]);
+            assert!(connect_through(&shared, &chain, server()).await.is_err());
+            settle().await;
+            assert_eq!(port.bytes.load(Ordering::SeqCst), 0);
+            assert_eq!(refusals(&shared), (0, 1), "counted as no owner");
+            assert_eq!(
+                android.asked.load(Ordering::SeqCst),
+                1,
+                "none is not asked again"
+            );
+        }
+
+        /// Root's 0, a half-open end, is asked again within the bound, then refused as no owner.
+        #[tokio::test]
+        async fn root_is_asked_again_then_refused() {
+            let port = port(true).await;
+            let (shared, android, chain) = chained(&port, &[Some(0)]);
+            assert!(connect_through(&shared, &chain, server()).await.is_err());
+            settle().await;
+            assert_eq!(port.bytes.load(Ordering::SeqCst), 0);
+            assert_eq!(refusals(&shared), (0, 1));
+            assert_eq!(
+                android.asked.load(Ordering::SeqCst),
+                OWNER_TRIES as usize + 1
+            );
+        }
+
+        /// Root's 0, then the tool's UID: the session runs. The fake answers only a lookup made the right way round, the
+        /// port's end as `local`, so a reversed one would fail here.
+        #[tokio::test]
+        async fn root_then_the_tool_runs_the_session() {
+            let port = port(true).await;
+            let (shared, _, chain) = chained(&port, &[Some(0), Some(0), Some(TOOL)]);
+            assert!(connect_through(&shared, &chain, server()).await.is_ok());
+            settle().await;
+            assert!(port.bytes.load(Ordering::SeqCst) > 0, "the handshake went");
+            assert_eq!(refusals(&shared), (0, 0));
+        }
+
+        /// One lookup per session, no cache (the audit's K1): the tool's sessions run, each asked, and the next session
+        /// after a stranger took the port is refused at once.
+        #[tokio::test]
+        async fn each_session_is_asked_and_none_is_cached() {
+            let port = port(true).await;
+            let (shared, android, chain) =
+                chained(&port, &[Some(TOOL), Some(TOOL), Some(STRANGER)]);
+            assert!(connect_through(&shared, &chain, server()).await.is_ok());
+            assert!(connect_through(&shared, &chain, server()).await.is_ok());
+            assert_eq!(
+                android.asked.load(Ordering::SeqCst),
+                2,
+                "one lookup per session"
+            );
+            settle().await;
+            let before = port.bytes.load(Ordering::SeqCst);
+            assert!(connect_through(&shared, &chain, server()).await.is_err());
+            settle().await;
+            assert_eq!(
+                port.bytes.load(Ordering::SeqCst),
+                before,
+                "nothing more written"
+            );
+            assert_eq!(refusals(&shared), (1, 0));
         }
     }
 }

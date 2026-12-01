@@ -4423,15 +4423,17 @@ async fn mapped_socket(shared: &Arc<Shared>, destination: SocketAddr) -> io::Res
 }
 
 /// A UDP relay of the tool for a mapping: a socket connected to the relay, and the request's
-/// connection, which must stay open. The relay is on the phone ([`on_the_phone`]) or at the proxy's own
-/// address on the local network; one not on the loopback gets a protected socket, so that its datagrams
-/// do not loop back into the tunnel. A relay anywhere else would take the app's datagrams, each with a
+/// connection, which must stay open, and which [`connect_proxy`] hands on only once Android named the tool as
+/// the owner of the proxy's port (W9, the threat model's fixes, C1), so that the proxy is on the phone: a proxy
+/// elsewhere, on the local network, has no owner Android can name and is refused. The relay is on the phone
+/// ([`on_the_phone`]) or at the proxy's own address; one not on the loopback gets a protected socket, so that its
+/// datagrams do not loop back into the tunnel. A relay anywhere else would take the app's datagrams, each with a
 /// header naming its destination, across the network beneath, outside the tool: such a tool's UDP is
 /// refused, as a tool's without UDP, and counted. Whether the tool sends every destination's datagrams
 /// from one socket of its own is the tool's choice (ADR 0044, decision 2).
 async fn associate(shared: &Arc<Shared>, chain: &Chain) -> io::Result<(UdpSocket, TcpStream)> {
     let opening = async {
-        let mut control = connect_proxy(shared, chain.proxy).await?;
+        let mut control = connect_proxy(shared, chain).await?;
         // The address the network part will send from is not known yet: zeros, as RFC 1928 allows.
         let any = Target::Address(packet::unspecified_like(&chain.proxy));
         let bound = socks5::handshake(
@@ -5389,6 +5391,26 @@ mod tests {
     use super::super::errors::Told;
     use super::super::tests::shared;
     use super::*;
+
+    /// C1 (W9, the threat model's fixes): the control connection of a UDP relay asks the tool's port's owner first, and
+    /// writes nothing to a stranger, nor to a port whose owner Android cannot name.
+    #[tokio::test]
+    async fn a_relay_is_asked_of_no_stranger() {
+        use super::super::chain::port::{STRANGER, chained, port, refusals, settle};
+        use std::sync::atomic::Ordering;
+        for (answer, counted) in [(Some(STRANGER), (1, 0)), (None, (0, 1))] {
+            let stranger = port(true).await;
+            let (shared, _, chain) = chained(&stranger, &[answer]);
+            assert!(associate(&shared, &chain).await.is_err());
+            settle().await;
+            assert_eq!(
+                stranger.bytes.load(Ordering::SeqCst),
+                0,
+                "no byte, no password"
+            );
+            assert_eq!(refusals(&shared), counted);
+        }
+    }
 
     /// Review-D-engine minor 4: a UDP peer through the tool notes what it asks the tool for (`PeerWay::toward`, through
     /// `Shared::tool_target`), so that the chained tool's direct flow there is tied (R10); one on the direct path notes

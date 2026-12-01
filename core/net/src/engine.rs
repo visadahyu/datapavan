@@ -435,6 +435,21 @@ pub trait Platform: Send + Sync + 'static {
     /// or failing in the strict setting ([`Engine::dns_status`]). Returns at once; the network screen and its
     /// notice read the state when they want it.
     fn dns_changed(&self) {}
+
+    /// A connection to the user's tool's proxy was closed before its first byte, because Android did not name the
+    /// tool as the owner of the port (W9, the threat model's fixes, C1): the chained apps wait, as each of their
+    /// sessions is refused, until a search finds the tool again. Returns at once; the network part's Kotlin side
+    /// searches when its own rules allow, off the engine's thread.
+    fn tool_refused(&self) {}
+
+    /// Whether the app `uid` may reach Android 17's local network (W9, the threat model's fixes, M1; ADR 0034, point
+    /// 5): it holds `ACCESS_LOCAL_NETWORK` itself, by any of its packages, as Android's own check would read it. Called
+    /// off the event loop, at a flow to the local network while the rule holds, which waits for it at most
+    /// [`tunnels::ASK_BOUND`]; `None`, or no answer in time, refuses the flow. The network part keeps the answers a few
+    /// seconds, and forgets them when an app is installed, replaced or removed.
+    fn local_allowed(&self, _uid: u32) -> Option<bool> {
+        None
+    }
 }
 
 /// What Android's resolver said of a host name ([`Platform::resolve`]).
@@ -643,7 +658,11 @@ pub struct Config {
 }
 
 /// How many counters [`Counters::snapshot`] gives.
-pub const COUNTERS: usize = 86;
+pub const COUNTERS: usize = 89;
+
+/// The first of the threat model's counters (W9, C1): the connections to the tool's proxy closed because another app
+/// held its port, then those closed because no owner was named, then (M1) the local-network flows refused.
+pub const TOOL_PORT_STRANGER: usize = 86;
 
 /// The first of the counters that tell a kind of app behaviour, in [`Counters::snapshot`]'s order: the proxy requests
 /// the apps' bytes declared (W8, part 2a, ADR 0052), and every counter after it, tracker blocking's
@@ -769,6 +788,15 @@ struct BeneathCounters {
     first_wait: AtomicU64,
     /// and flows sent to the forwarder at once, by a refusal of their port remembered.
     remembered: AtomicU64,
+    /// The threat model's fixes (W9, C1), appended here, behind the same pointer, for the layout's reason above: the
+    /// connections to the user's tool's proxy closed before their first byte because Android named another app as the
+    /// owner of the port's end;
+    tool_port_stranger: AtomicU64,
+    /// those closed because Android named no owner of it, or root's still after [`chain::OWNER_TRIES`];
+    tool_port_unknown: AtomicU64,
+    /// and (M1) the flows to Android 17's local network refused because their app does not hold
+    /// `ACCESS_LOCAL_NETWORK`, or no answer came in time.
+    local_refused: AtomicU64,
 }
 
 impl Counters {
@@ -969,6 +997,9 @@ impl Counters {
             &self.beneath.forward_reset,
             &self.beneath.first_wait,
             &self.beneath.remembered,
+            &self.beneath.tool_port_stranger,
+            &self.beneath.tool_port_unknown,
+            &self.beneath.local_refused,
         ]
     }
 }

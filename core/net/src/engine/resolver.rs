@@ -86,6 +86,9 @@ pub struct Through {
     pub proxy: SocketAddr,
     /// The username and password it asks for, if any.
     pub credentials: Option<Credentials>,
+    /// The tool's UID: the network part's Kotlin side writes nothing to the proxy's port until Android names it as the
+    /// port's owner, as the engine's own sessions do (W9, the threat model's fixes, C1; the audit's K2).
+    pub tool: u32,
 }
 
 /// One exchange for the network part's Kotlin side to carry.
@@ -817,6 +820,7 @@ async fn resolve(
     let through = tool.map(|chain| Through {
         proxy: chain.proxy,
         credentials: chain.credentials.clone(),
+        tool: chain.tool,
     });
     let deadline = tokio::time::sleep(if tool.is_some() {
         TOOL_DEADLINE
@@ -1085,6 +1089,7 @@ fn tool_of(shared: &Shared) -> Option<Through> {
     shared.chain().map(|chain| Through {
         proxy: chain.proxy,
         credentials: chain.credentials.clone(),
+        tool: chain.tool,
     })
 }
 
