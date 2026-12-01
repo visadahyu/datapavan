@@ -590,7 +590,7 @@
     <string name="left_out_tool_kept">Your circumvention tool stays in the VPN while it carries your apps. Datapavan checks that its port is really the tool\'s, and Android tells it so only for apps inside the VPN.</string>
     <!-- W9, the threat model's fixes (M2): while a wipe's copy of the settings runs the VPN, every network screen shows only
          this and the button that turns the VPN off, whatever code was set after the wipe: no live activity, no chain, no
-         password. -->
+         password. Neutral words (K J-2): nothing says that settings were erased, or that any are kept. -->
     <string name="frozen_title">Datapavan\'s VPN</string>
-    <string name="frozen_body">The VPN keeps its earlier settings in memory until you turn it off. Until then, nothing else shows here.</string>
+    <string name="frozen_body">Turn the VPN off to see its settings.</string>
 </resources>

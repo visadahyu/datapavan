@@ -249,9 +249,10 @@ object LockGate {
  * ([now]), at every composition, also only while this screen-on's clear has run ([LockGate.screenCleared]; review N6),
  * not only at its first open.
  *
- * While a wipe's frozen copy runs the tunnel ([Frozen.shown]), every screen behind this shows only that the VPN keeps its
- * earlier settings in memory until it stops, and the button that stops it (W9, the threat model's fixes, M2; its audit's
- * J7): a code set after "Forgot the code" opens nothing of the chain, its password, the apps or "Now".
+ * While a wipe's frozen copy runs the tunnel ([Frozen.shown]), every screen behind this shows only one neutral line, to
+ * turn the VPN off to see its settings, which says nothing of a wipe (K J-2), and the button that stops it (W9, the threat
+ * model's fixes, M2; its audit's J7): a code set after "Forgot the code" opens nothing of the chain, its password, the apps
+ * or "Now".
  */
 @Composable
 fun Guarded(guarded: Boolean = true, now: Boolean = false, content: @Composable () -> Unit) {

@@ -75,7 +75,8 @@ internal object Frozen {
 
     /**
      * [on], for the screens to follow (W9, the threat model's fixes, M2): while a wipe's frozen copy runs, every network
-     * screen shows only that the VPN keeps the earlier settings in memory until it stops, and the switch that stops it.
+     * screen shows only one neutral line, to turn the VPN off to see its settings, which says nothing of a wipe (K J-2),
+     * and the switch that stops it.
      */
     val shown = kotlinx.coroutines.flow.MutableStateFlow(false)
 
