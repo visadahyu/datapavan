@@ -69,8 +69,11 @@ checks_of() {
         dns) echo verify-dns.sh ;;
         # Apps' built-in proxies named (W8, part 2a, ADR 0052): the proxy lab's own check, then the project's proxy
         # fixture through the lab's SOCKS5, HTTP and MTProto proxies on this computer, skipped, and saying so, where
-        # Docker cannot start the lab, unless PROXYLAB_REQUIRED=1, as on CI.
-        proxies) echo verify-proxies.sh ;;
+        # Docker cannot start the lab, unless PROXYLAB_REQUIRED=1, as on CI. Then the tool's port held by another app
+        # (W9, the threat model's fixes, C1): the project's port stranger receives no byte of the chain's sessions. Then
+        # Android 17's local-network rule kept through the VPN per app (M1), NOT RUN below Android 17, so on CI's image:
+        # the lab's dp-api37-16k runs it.
+        proxies) echo verify-proxies.sh verify-tool-port.sh verify-local-network.sh ;;
         # Tracker blocking and its undo (W8, part 3a, ADR 0053): the project's blocking fixture against the blocking lab
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
         # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too.
