@@ -75,12 +75,28 @@ vpn_up() {
     [ -n "$uid" ] && grep -q "OwnerUid: $uid " <<<"$vpns"
 }
 
-# The network part's counters (Counters::snapshot in core/net/src/engine.rs), and its log's status line.
-counters() {
-    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" | tr -d '\r' | sed -n 's/^ *counters //p'
+# The network part's own lines in its service dump, which a release build keeps to whether the tunnel runs (W9, the
+# threat model's fixes, m3): what the service wrote, after Android's own header.
+service_lines() {
+    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' |
+        awk '/^ *Client:/ { client = 1; next } client && NF { sub(/^ */, ""); print }'
 }
-log_line() {
-    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" | tr -d '\r' | sed -n 's/^ *log retention //p'
+# Whether the choice labelled $1 is the one selected on the screen: its node, or one around it, selected or checked. The
+# log's retention is read on the network screen, as a user reads it: the release build's dump no longer says it.
+chosen() {
+    dump_screen || return 1
+    adb shell cat "$DUMP" >"$WORK/chosen.xml" 2>/dev/null || return 1
+    python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+root = ET.parse(sys.argv[1]).getroot()
+parents = {child: parent for parent in root.iter() for child in parent}
+for node in root.iter("node"):
+    if node.get("text") == sys.argv[2]:
+        while node is not None:
+            if "true" in (node.get("selected"), node.get("checked")):
+                sys.exit(0)
+            node = parents.get(node)
+sys.exit(1)' "$WORK/chosen.xml" "$1"
 }
 
 # The network part's memory, PSS in KB.
@@ -130,11 +146,15 @@ echo "ok: the release build's tunnel is up, turned on from its screen"
 
 # The log keeps nothing until the user chooses (ADR 0040); the user then chooses 30 days on the screen,
 # before any traffic, so that the records below are kept.
-log_line | grep -qE '^0 days ' || fail "the release build's log keeps records before the user chose: $(log_line)"
+scroll_to "Don't keep any" || fail "no choice of the log's retention on the network screen"
+chosen "Don't keep any" || fail "the release build's log keeps records before the user chose"
 tap_text "30 days" || fail "no choice of 30 days for the log on the network screen"
-for _ in $(seq 1 10); do log_line | grep -qE '^30 days ' && break; sleep 1; done
-log_line | grep -qE '^30 days ' || fail "choosing 30 days on the screen did not set the log's retention: $(log_line)"
+within 10 chosen "30 days" || fail "choosing 30 days on the screen did not set the log's retention"
 echo "ok: the release build's log keeps nothing until the user chooses, and keeps 30 days once chosen"
+# m3: the release build's dump says whether the tunnel runs, and nothing else: no counter, setting, tile or log.
+lines=$(service_lines)
+[ "$lines" = "running true" ] || fail "the release build's dump says more than whether the tunnel runs: $(tr '\n' ';' <<<"$lines" | cut -c1-300)"
+echo "ok: the release build's dump says only that the tunnel runs"
 
 answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP through the release build"
@@ -142,21 +162,23 @@ answer=$(timeout 8 adb shell "echo probe-release | nc -u -q 2 $HOST $((PORT + 1)
 grep -q '^probe-release$' <<<"$answer" || fail "no UDP echo through the release build"
 echo "ok: TCP and UDP pass the release build's tunnel"
 
-# Flows whose app Android did not name: a few may be the system's own (one of eight on CI); the release
-# build of 2026-11-09, whose engine could not ask, named none of 242.
-read -r tcp udp _ _ unknown _ <<<"$(counters)"
-[ $((unknown * 2)) -le $((tcp + udp)) ] || fail "Android named no app for $unknown of $((tcp + udp)) flows"
-echo "ok: Android names the app of the release build's flows ($unknown of $((tcp + udp)) without one)"
-
-# The engine hands the log its records about 30 s after a flow ends.
-records=0
-for _ in $(seq 1 30); do
-    records=$(log_line | sed -n 's/.* records \([0-9]*\) .*/\1/p')
-    [ "${records:-0}" -gt 0 ] && break
-    sleep 3
-done
-[ "${records:-0}" -gt 0 ] || fail "the release build's log got no records: $(log_line)"
-echo "ok: the release build's log gets records ($records)"
+# Android names the app of the release build's flows (the owner lookup, which R8 renamed until 2026-11-10): "Now" shows
+# the shell's row, by its package; and the log gets its records about 30 s after the flow ends (the log's call): the
+# shell's history holds the test server. Both read on the screens, as a user reads them, since the release build's dump
+# says neither (m3).
+tap_text "See what apps send now" || fail "no way to \"Now\" on the release build's network screen"
+within 20 screen_has_holding com.android.shell || fail "\"Now\" does not show the shell's row: Android named no app"
+echo "ok: Android names the app of the release build's flows"
+recorded() {
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    sleep 1
+    tap_holding com.android.shell || return 1
+    sleep 2
+    screen_has_holding "$HOST"
+}
+within 60 recorded || fail "the release build's log got no record of the shell's connection to $HOST"
+adb shell input keyevent KEYCODE_BACK </dev/null
+echo "ok: the release build's log gets records"
 
 # The debug builds' ways in are not in a release build (W7's fix round, and part 2's store, key and picture
 # commands): its dump takes no tunnel, route or chain and prints no tunnel's state and no flow's route. The file named does not exist; a build that read the

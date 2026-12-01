@@ -2183,6 +2183,11 @@ class NetworkVpnService : VpnService() {
             writer.println("log-raw records ${days(records)} keys ${days(keys)}")
             return
         }
+        // A release build says only whether the tunnel runs (W9, the threat model's fixes, m3): nothing past Advanced's code.
+        ServiceDump.releaseLines(debuggable, state.value)?.let { lines ->
+            lines.forEach(writer::println)
+            return
+        }
         writer.println("running ${state.value}")
         val dns = when (val mode = dnsState.value) {
             null -> "-"
