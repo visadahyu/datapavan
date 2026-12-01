@@ -48,6 +48,10 @@ struct ByPort;
 
 impl Platform for ByPort {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(TOOL);
+        }
         match local.port() {
             CHAINED_PORT => Some(CHAINED),
             DIRECT_PORT => Some(DIRECT),
@@ -1248,6 +1252,10 @@ struct SlowProtect;
 
 impl Platform for SlowProtect {
     fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(TOOL);
+        }
         ByPort.owner(protocol, local, remote)
     }
 
@@ -1611,6 +1619,10 @@ impl Owners {
 
 impl Platform for Owners {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(TOOL);
+        }
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -2911,7 +2923,11 @@ impl Counting {
 }
 
 impl Platform for Counting {
-    fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+    fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(TOOL);
+        }
         self.0.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         Some(DIRECT)
     }
@@ -3231,6 +3247,10 @@ impl SlowOwners {
 
 impl Platform for SlowOwners {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(TOOL);
+        }
         self.1
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -3803,6 +3823,10 @@ impl Staged {
 
 impl Platform for Staged {
     fn owner(&self, _: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+        // The test proxy on the loopback is the tool's (W9, the threat model's fixes, C1).
+        if local.ip().is_loopback() {
+            return Some(TOOL);
+        }
         self.asked
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
