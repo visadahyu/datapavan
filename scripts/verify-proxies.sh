@@ -234,7 +234,9 @@ fixture() {
     local package=$1 action=$2 expected=$3
     shift 3
     adb logcat -c
-    adb shell am start -W -n "$package/$FIXTURE.ProxyActivity" --es action "$action" "$@" >/dev/null
+    # A task of its own each time: the fixture logs "done" before its activity finishes, and a start that comes while the
+    # last one of the same package is still finishing is handed to it, and lost (docs/ci-flakes.md, 2026-12-01).
+    adb shell am start -W --activity-clear-task -n "$package/$FIXTURE.ProxyActivity" --es action "$action" "$@" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(fixture_log)" && break
         sleep 1

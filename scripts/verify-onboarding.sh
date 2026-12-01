@@ -682,7 +682,10 @@ reboot_and_unlock
 sleep 10
 stopped || fail "the tunnel came back after a restart without always-on"
 panel
-grep -q 'subtitle Off until you turn it on' <<<"$(last_tile network)" || fail "the tile after a restart without always-on: $(last_tile network)"
+# The tile's service draws it a few seconds after the panel opens following a boot, Android 15's SystemUI showing it
+# "Unavailable" meanwhile (docs/ci-flakes.md, 2026-11-30 and 2026-12-01): its line is waited for, not read once.
+tile_off() { grep -q 'subtitle Off until you turn it on' <<<"$(last_tile network)"; }
+within 20 tile_off || fail "the tile after a restart without always-on: $(last_tile network)"
 adb shell cmd statusbar collapse >/dev/null
 adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 within 20 has_id setup-open || fail "the network screen did not open after the restart"
