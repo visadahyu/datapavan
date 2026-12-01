@@ -90,11 +90,10 @@ object HostCheck {
      */
     fun inOtherSpace(context: Context): Boolean {
         val users = context.getSystemService(UserManager::class.java) ?: return false
-        val sdk = Build.VERSION.SDK_INT
         return HostReaders.otherSpace(
-            profile = if (sdk >= Build.VERSION_CODES.TIRAMISU) users.isProfile else null,
+            profile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) users.isProfile else null,
             systemUser = users.isSystemUser,
-            headless = if (sdk >= Build.VERSION_CODES.S) UserManager.isHeadlessSystemUserMode() else null,
+            headless = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) UserManager.isHeadlessSystemUserMode() else null,
         )
     }
 
@@ -216,6 +215,8 @@ object HostCheck {
      * overlay of `android`, or a package of resources an app uses, into apps that run no code of it. Both editions hold
      * QUERY_ALL_PACKAGES, so every package is seen; none is named if the list cannot be read.
      */
+    // Both editions' manifests hold QUERY_ALL_PACKAGES (app/src/main/AndroidManifest.xml); this library's does not.
+    @android.annotation.SuppressLint("QueryPermissionsNeeded")
     private fun codelessApks(context: Context): Set<String> = try {
         val packages = context.packageManager
         val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
