@@ -96,6 +96,25 @@ class SealedSettingsTest {
 
     private fun SealedSettings.chain() = section(Stores.CHAIN)
 
+    /**
+     * The review's E5 (W9, the threat model's fixes, m2): a change of the network part's state asked before the store
+     * opened, on the main thread as a tile's `onTileAdded` is in a process the tile's binding just started, is made once
+     * the writer's thread opened the store, sealed, and not dropped as a change of a store not open is.
+     */
+    @Test
+    fun a_change_asked_before_the_store_opens_is_made_once_it_opens() {
+        val kept = mutableListOf<() -> Unit>()
+        val settings = store(later = { _, task -> kept += task }, onMain = { true })
+        assertEquals(SealedSettings.State.UNREAD, settings.state)
+        settings.afterOpen { settings.section(Stores.NETWORK_STATE).edit().putBoolean("tile_network", true).apply() }
+        while (kept.isNotEmpty()) kept.removeAt(0)()
+        assertEquals(SealedSettings.State.OPEN, settings.state)
+        assertTrue("the change was dropped", settings.section(Stores.NETWORK_STATE).getBoolean("tile_network", false))
+        val next = store()
+        assertEquals(SealedSettings.State.OPEN, next.open())
+        assertTrue("the change was not sealed", next.section(Stores.NETWORK_STATE).getBoolean("tile_network", false))
+    }
+
     @Test
     fun every_section_is_sealed_and_opens_again_in_a_new_process() {
         val first = store()

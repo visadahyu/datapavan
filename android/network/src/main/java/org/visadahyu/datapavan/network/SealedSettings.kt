@@ -179,6 +179,29 @@ internal class SealedSettings(
         }
     }
 
+    /** The changes [afterOpen] queued on the writer's thread and not made yet. */
+    private val afterOpenQueued = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * Makes [change] once the store is open (the review's E5): at once where it is open and no change waits before it;
+     * else on the writer's thread, in order, after a try to open it. A change asked before the store opened is otherwise
+     * refused, and on the main thread a read only asks the writer's thread to open it: the network part's state written
+     * from a tile's `onTileAdded` in a process its binding just started was lost. Where the store still cannot be opened,
+     * the change is refused, as every change then is.
+     */
+    fun afterOpen(change: () -> Unit) {
+        if (state == State.OPEN && afterOpenQueued.get() == 0) return change()
+        afterOpenQueued.incrementAndGet()
+        later(0) {
+            try {
+                open()
+                change()
+            } finally {
+                afterOpenQueued.decrementAndGet()
+            }
+        }
+    }
+
     /** Opens the store, once per process and again while it is closed, and says how it stands. Never on the main thread. */
     fun open(): State {
         val before: Pair<State, Boolean>

@@ -32,6 +32,16 @@ internal object TunnelState {
 
     private fun prefs(context: Context) = SealedSettings.of(context).section(Stores.NETWORK_STATE)
 
+    /**
+     * Makes [change] of the section once the sealed settings are open ([SealedSettings.afterOpen], the review's E5): a
+     * write asked before they opened, as a tile's in a process its binding just started, on the main thread, is made on
+     * the store's writer's thread after it opened them, in order with the others, not lost.
+     */
+    private fun write(context: Context, change: (android.content.SharedPreferences) -> Unit) {
+        val sealed = SealedSettings.of(context)
+        sealed.afterOpen { change(sealed.section(Stores.NETWORK_STATE)) }
+    }
+
     /** The phone's boot count (`Settings.Global.BOOT_COUNT`, a public setting), or -1 where it gives none. */
     fun boot(context: Context): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
 
@@ -42,11 +52,14 @@ internal object TunnelState {
     fun ran(context: Context, alwaysOn: Boolean, lockdown: Boolean) {
         alwaysOnFlow.value = alwaysOn
         lockdownFlow.value = lockdown
-        prefs(context).edit {
-            putBoolean(ALWAYS_ON, alwaysOn)
-            putBoolean(LOCKDOWN, lockdown)
-            putInt(BOOT, boot(context))
-            remove(SLOT_TAKEN)
+        val boot = boot(context)
+        write(context) { prefs ->
+            prefs.edit {
+                putBoolean(ALWAYS_ON, alwaysOn)
+                putBoolean(LOCKDOWN, lockdown)
+                putInt(BOOT, boot)
+                remove(SLOT_TAKEN)
+            }
         }
     }
 
@@ -55,8 +68,7 @@ internal object TunnelState {
      * restart: the next boot shows plain "Off". The readings stay, for the checklist's "when it last ran". The user's own
      * stop frees the slot: nothing took it from the network part.
      */
-    fun stopped(context: Context, byUser: Boolean = false) {
-        val prefs = prefs(context)
+    fun stopped(context: Context, byUser: Boolean = false) = write(context) { prefs ->
         if (prefs.contains(BOOT) || (byUser && prefs.contains(SLOT_TAKEN))) {
             prefs.edit {
                 remove(BOOT)
@@ -73,8 +85,8 @@ internal object TunnelState {
      * until the user's own start or stop, the tile does not start the network part but opens its screen, which says so
      * and starts only on a second tap (W9 part 2's review T2).
      */
-    fun revoked(context: Context) {
-        prefs(context).edit {
+    fun revoked(context: Context) = write(context) { prefs ->
+        prefs.edit {
             remove(BOOT)
             putBoolean(SLOT_TAKEN, true)
         }
@@ -134,7 +146,7 @@ internal object TunnelState {
     fun offSinceRestart(ranIn: Int, now: Int, alwaysOn: Boolean): Boolean = ranIn >= 0 && now >= 0 && ranIn != now && !alwaysOn
 
     /** A tile was added to Quick Settings or removed (`TileService.onTileAdded`, `onTileRemoved`). */
-    fun tile(context: Context, name: String, added: Boolean) = prefs(context).edit { putBoolean(TILE + name, added) }
+    fun tile(context: Context, name: String, added: Boolean) = write(context) { prefs -> prefs.edit { putBoolean(TILE + name, added) } }
 
     fun tileAdded(context: Context, name: String): Boolean = prefs(context).getBoolean(TILE + name, false)
 

@@ -31,6 +31,7 @@ import org.visadahyu.datapavan.safety.Profile
 class NetworkTile : TileService() {
     private var listening = false
     private val scope = kotlinx.coroutines.MainScope()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     /**
      * While the panel shows the tile, the tunnel's start or stop and the screen's turning off or on draw it again: a
@@ -75,6 +76,14 @@ class NetworkTile : TileService() {
      * the unlock nothing is asked of Android that could take another VPN's slot.
      */
     override fun onClick() {
+        // In a process the tile's binding just started, the sealed settings may not be read yet, and an unread store
+        // reads as the slot taken, which would open the screen in place of a start (the review's E5): the tap is decided
+        // once a try to open them ended, open or not, on the main thread again.
+        val sealed = org.visadahyu.datapavan.network.SealedSettings.of(this)
+        if (sealed.state == org.visadahyu.datapavan.network.SealedSettings.State.UNREAD) {
+            sealed.afterOpen { main.post { if (sealed.state != org.visadahyu.datapavan.network.SealedSettings.State.UNREAD) onClick() } }
+            return
+        }
         val tap = tap()
         Tiles.lab(this, "tile network click $tap locked $isLocked secure $isSecure")
         when (tap) {
