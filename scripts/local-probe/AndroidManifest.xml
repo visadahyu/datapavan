@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    M1's local-network probe (W9, the threat model's fixes; scripts/verify-local-network.sh): an app of this project's own
+    that tries the local network as an app would, TCP and UDP to a list of destinations, and logs how each went, under
+    the tag DatapavanLocalProbe. It declares ACCESS_LOCAL_NETWORK, so that the check can grant or deny it; the check builds
+    it under several package names, each an app of its own, targeting API 37 or 36. Emulators only; never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.datapavan.localprobe">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <application android:label="Datapavan local probe" android:hasCode="true">
+        <service
+            android:name="org.visadahyu.datapavan.localprobe.ProbeService"
+            android:exported="true"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="test" />
+        </service>
+    </application>
+</manifest>
