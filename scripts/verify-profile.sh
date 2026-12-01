@@ -570,7 +570,8 @@ sleep 3
 open_network
 within 30 has_id lock-set-code || fail "after \"Forgot the code\", no new code was asked for"
 [ "$(state_of profile-frozen)" = true ] || fail "the forgotten-code wipe ended the frozen copy while the tunnel runs"
-NEW_CODE=24680
+# At least six digits, as the gate asks.
+NEW_CODE=246802
 tap_id lock-set-code
 adb shell input text "$NEW_CODE"
 tap_id lock-set-again
