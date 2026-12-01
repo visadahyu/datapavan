@@ -83,11 +83,18 @@ not checked.
 5. **`ACCESS_LOCAL_NETWORK`** (Android 17, API 37; runtime, protection level "dangerous", in the
    `NEARBY_DEVICES` group, so a grant of another permission of that group covers it [doc]; defined
    behind a feature flag in `android-17.0.0_r1` [code]). For apps that target 37, Android 17 blocks
-   traffic to and from local-network addresses: on Wi-Fi or Ethernet, 10/8, 172.16/12, 192.168/16,
-   100.64/10, 169.254/16, IPv6 link-local and on-link prefixes, multicast and broadcast; on cellular and
-   VPN interfaces, only the subnets of their own addresses, multicast and broadcast [doc, code]. Loopback is not gated [device].
-   The network's DNS server at port 53 is exempt, and so is DNS sent by Android's own resolver [doc,
-   code]. Without the grant, a TCP connect times out and UDP fails with `EPERM` [doc].
+   traffic to and from local-network addresses. Corrected by W9's threat model's fixes (the audit's J6, read from
+   `android-17.0.0_r1`'s `ConnectivityService`, `shouldApplyLnp`, `getEffectiveLocalPrefixes`, `isPrefixLocal`; M1):
+   the local network is the on-link prefixes of the network's own addresses, IPv4 only within a private, CGNAT or
+   link-local range and IPv6 any (a global /64 included), its local-only routes, IPv6 link-local, every multicast address
+   and broadcast; another private subnet that is not on-link is not local, nor is IPv4 link-local off the network's own
+   prefixes [code; device: on `dp-api37-16k` on 2026-12-01, an app without the grant got `EPERM` for an on-link UDP port,
+   multicast, the limited and the directed broadcast and a TCP timeout for an on-link host, and sent freely to
+   192.168.77.1 and 169.254.1.1]. Loopback is not gated [device]. The network's DNS servers at port 53 are exempt, and so
+   is DNS sent by Android's own resolver [doc, code, device]. Nothing is gated on a network with an HTTP proxy or under a
+   global proxy [code]. The flag `access_local_network_permission_enabled` gates the permission's definition, its split
+   grant and the enforcement alike: where it is off, the permission does not resolve. Without the grant, a TCP connect
+   times out and UDP fails with `EPERM` [doc, device].
    - **Why the network part needs it.** Every app's LAN traffic (printer, TV, NAS, the router's page) leaves the
      phone from the network part's protected sockets, and Android checks the socket's UID, which is Advanced's
      [code]. Without the grant, every LAN destination fails for every app while the tunnel runs, except DNS
@@ -96,9 +103,21 @@ not checked.
      address subnets are local, so an app's packets to 192.168.1.10 enter the tunnel unchecked [code; to test]. If the
      network part forwarded them under its own grant, any app could reach the LAN, which Android 17 closed. So, on
      Android 17, the network part forwards a flow to a local-network address only for an app that holds
-     `ACCESS_LOCAL_NETWORK` itself (apps that target 36 or lower hold it implicitly [doc]), and records the refused
-     attempt, so the audit can show which apps tried to reach the local network. This keeps the phone as it was without
-     Advanced, as W3 asks for DNS.
+     `ACCESS_LOCAL_NETWORK` itself, and records the refused attempt, so the audit can show which apps tried to reach the
+     local network. This keeps the phone as it was without Advanced, as W3 asks for DNS. As built in W9's threat model's
+     fixes (M1; the audit's J4 to J6, m-l): only where the permission resolves; by the permission, never by the app's
+     target: apps that target 36 or lower and hold `INTERNET` get it as a split grant [code], which the user can revoke,
+     and Android then blocks them too [device, 2026-12-01], so the grant is read with `PackageManager.checkPermission`
+     for each package of the UID (Advanced sees every package, `QUERY_ALL_PACKAGES`); an SDK Runtime UID is always
+     refused, as Android refuses it, and never mapped to its app; a UID with no package, or no answer within the engine's
+     bound, is refused. No public API tells another app's grant changed, so an answer is kept 5 seconds at most and
+     forgotten when an app is installed, replaced or removed (`network/LocalGrants.kt`). The engine checks the set above
+     (`core/net/src/local.rs`, `android_local`) wherever a flow leaves through its own socket, on every route ("Local
+     network directly" of a tunnelled app included; an ICMP echo, whose app Android cannot name, is refused there), and
+     skips it under a proxy of Android's setting as Android does (`engine/upstream.rs`, `local_refused`). A refused TCP
+     connection gets a reset and a UDP flow an ICMP "unreachable", which tell the app at once where Android lets a TCP
+     connect time out; each refusal is counted, and the refused flow is recorded under its app, so "Now" shows the app's
+     attempt (`scripts/verify-local-network.sh`, on `dp-api37-16k` in the lab: CI's image is Android 15).
    - **The network part's own path must not depend on it.** The system-stack engine passes each TCP connection
      through a listener on the tunnel's address, from a second, rewritten address. In the spike both
      sit in 10.111.0.0/24 and fd00:111::/64, which Android 17 counts as local on the tunnel's interface
@@ -355,14 +374,16 @@ amendment.
   permissions (one only on Android 10 and 11, one only on 17) plus AndroidX's internal one, and say
   that the network part can see the apps that
   have an icon, to name the user's tool and the apps the user picks, and keeps no list of them beyond
-  the chain's own settings: the tool it last went through and the apps the user picked. ADR
+  the chain's own settings: the tool it last went through and the apps the user picked. Since W9's threat model's
+  fixes it also reads, for Android 17's local-network rule, the grant of each package of an app that reaches the local
+  network, which it sees through `QUERY_ALL_PACKAGES` whether or not the app has an icon. ADR
   0045's sentence (decision 4) stays true as written.
 - **Requirements this ADR puts on the engine (W2, W3):** call `establish()` at once; give the tunnel a
   /32 and a /128 address with the rewritten address and the in-tunnel DNS address outside them; send
   the queries for the network's resolver (the fallback and local names, ADR 0042) through `DnsResolver` on
   the network under the tunnel; forward local-network flows only for apps that hold their own grant, and
   record refusals. The last is a release gate of 0.2.0 ([ADR 0041](0041-visibility-and-coexistence.md),
-  decision 4); until it is built, the network part forwards local-network flows for every app.
+  decision 4), built in W9's threat model's fixes (M1, point 5 above).
 - **Onboarding (W9)** asks for the local-network permission on Android 17 and says that each app still
   needs its own; asks for notifications in context; recommends always-on with "Block connections
   without VPN"; opens the battery settings and the vendor guides. As built in W9's part 2, onboarding asks the questions
