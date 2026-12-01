@@ -4336,6 +4336,10 @@ mod tests {
             &counters.proxy_associations,
             &counters.beneath.tries,
             &counters.beneath.remembered,
+            // W9, the threat model's fixes (C1, M1): appended after the network's own proxy's.
+            &counters.beneath.tool_port_stranger,
+            &counters.beneath.tool_port_unknown,
+            &counters.beneath.local_refused,
         ]) {
             counter.store(n, Ordering::Relaxed);
         }
@@ -4347,9 +4351,12 @@ mod tests {
                 seen[BLOCKED_LOOKUPS],
                 seen[PROXY_ASSOCIATIONS],
                 seen[BENEATH_TRIES],
+                seen[TOOL_PORT_STRANGER - 1],
+                seen[TOOL_PORT_STRANGER],
+                seen[TOOL_PORT_STRANGER + 1],
                 seen[COUNTERS - 1],
             ],
-            [1, 2, 3, 4, 5, 6]
+            [1, 2, 3, 4, 5, 6, 7, 8, 9]
         );
     }
 
