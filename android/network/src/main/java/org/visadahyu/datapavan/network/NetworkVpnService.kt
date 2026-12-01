@@ -848,8 +848,11 @@ class NetworkVpnService : VpnService() {
         val properties = connectivity.getLinkProperties(network) ?: return "" to transport
         val line = { address: InetAddress, length: Int -> "${address.hostAddress?.substringBefore('%')} $length" }
         val addresses = properties.linkAddresses.filter { it.prefixLength > 0 }.map { line(it.address, it.prefixLength) }
-        val routes = properties.routes.filter { it.type == RouteInfo.RTN_UNICAST && !it.hasGateway() && it.destination.prefixLength > 0 }
-            .map { line(it.destination.address, it.destination.prefixLength) + " route" }
+        // A route's type is public from Android 13; below it every route with no gateway is taken, as the record took them.
+        val routes = properties.routes.filter { route ->
+            !route.hasGateway() && route.destination.prefixLength > 0 &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || route.type == RouteInfo.RTN_UNICAST)
+        }.map { line(it.destination.address, it.destination.prefixLength) + " route" }
         return (addresses + routes).distinct().joinToString("\n") to transport
     }
 
