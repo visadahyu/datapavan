@@ -133,6 +133,9 @@ class MainActivity : ComponentActivity() {
     /** Whether the sealed settings cannot be opened now (W9, part 3b; [SealedSettings.State.CLOSED]). */
     private val settingsClosed = mutableStateOf(false)
 
+    /** Whether the sealed settings were open at this screen's last read of them; on the main thread only. */
+    private var storesOpen = false
+
     /** Tracker blocking's settings and its global pause (W8, part 3a; ADR 0053), read again each second while shown. */
     private val blocking = mutableStateOf(org.visadahyu.datapavan.network.ui.BlockingSettingsView())
 
@@ -261,6 +264,8 @@ class MainActivity : ComponentActivity() {
         readAtEachStart()
         val log = ConnectionLog.of(this)
         retention.intValue = log.retentionDays
+        // Before the stores' first read here: where they are not open yet, the loop below reads them again once they are.
+        storesOpen = SealedSettings.of(this).state == SealedSettings.State.OPEN
         leftOut.value = LeftOut.of(this).apps
         readBlocking()
         // The switch as stored, before the tool's search shows the rest of the chain: every place draws this one.
@@ -298,6 +303,12 @@ class MainActivity : ComponentActivity() {
                     val sealed = SealedSettings.of(this@MainActivity)
                     settingsLost.value = sealed.lost
                     settingsClosed.value = sealed.state == SealedSettings.State.CLOSED
+                    // What this screen read while the stores were not open is their empty view, not the user's settings
+                    // (a late open, or a first read here on the main thread, which only asks the writer's thread to
+                    // open them): read again once they open.
+                    val open = sealed.state == SealedSettings.State.OPEN
+                    if (open && !storesOpen) readStores()
+                    storesOpen = open
                     delay(STATES_EVERY_MS)
                 }
             }
@@ -692,14 +703,20 @@ class MainActivity : ComponentActivity() {
             SealedSettings.of(this).seen()
             runOnUiThread {
                 settingsLost.value = false
-                leftOut.value = LeftOut.of(this).apps
-                chain.value = chain.value.copy(logDestinations = ChainSettings.of(this).logDestinationsInEffect)
-                searchTool()
-                countChosen()
-                readBlocking()
-                readDns()
+                readStores()
             }
         }
+    }
+
+    /** The six sealed stores read again into the screen: once their loss was read, and once they open late. */
+    private fun readStores() {
+        leftOut.value = LeftOut.of(this).apps
+        chain.value = chain.value.copy(logDestinations = ChainSettings.of(this).logDestinationsInEffect)
+        searchTool()
+        countChosen()
+        refreshTunnels()
+        readBlocking()
+        readDns()
     }
 
     /** Reads the configurations and their names off the main thread, and shows them. */
