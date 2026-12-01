@@ -21,6 +21,49 @@ impl Shared {
         }
         Some(destination)
     }
+
+    /// Whether a flow to `destination` is to Android 17's local network while the rule holds (W9, the threat model's
+    /// fixes, M1; [`crate::local::android_local`]): one load where it does not, as below Android 17.
+    pub(super) fn to_local_network(&self, destination: SocketAddr) -> bool {
+        if !self.local_rule.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
+        let proxies = lock(&self.proxies);
+        let setting = proxies.setting();
+        setting.local_rule
+            && crate::local::android_local(&setting.on_link, destination, &setting.local_dns)
+    }
+}
+
+/// Whether Android 17's local-network rule refuses the flow of the app `uid` to `destination`, which goes out through
+/// the engine's own socket (W9, the threat model's fixes, M1; ADR 0034, point 5): only to the local network while the
+/// rule holds, and then unless the network part says, within [`ASK_BOUND`], that the app holds `ACCESS_LOCAL_NETWORK`
+/// itself; an app Android did not name, or no answer, is refused. Counted, and the flow goes on as refused: a TCP
+/// connection gets a reset and a UDP datagram an ICMP "unreachable", which tell the app at once where Android itself
+/// lets a TCP connect time out and fails a UDP send with `EPERM`. Asked off the event loop.
+pub(super) async fn local_refused(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    destination: SocketAddr,
+) -> bool {
+    if !shared.to_local_network(destination) {
+        return false;
+    }
+    let allowed = match uid {
+        None => false,
+        Some(uid) => {
+            let platform = Arc::clone(&shared.platform);
+            let asked = super::on_pool(move || platform.local_allowed(uid));
+            matches!(
+                tokio::time::timeout(ASK_BOUND, asked).await,
+                Ok(Some(Some(true)))
+            )
+        }
+    };
+    if !allowed {
+        super::Counters::add(&shared.counters.beneath.local_refused, 1);
+    }
+    !allowed
 }
 
 /// Asks Android whose a flow is, off the event loop: the answer comes over Binder. An app the network part did not name
@@ -124,4 +167,111 @@ pub(super) async fn connect_udp(shared: &Arc<Shared>, target: SocketAddr) -> io:
     protect(shared, socket.as_fd()).await?;
     socket.connect(target).await?;
     Ok(socket)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::shared_with;
+    use super::super::{Platform, ProxySetting};
+    use super::*;
+    use crate::local::{OnLink, Transport};
+    use std::net::IpAddr;
+    use std::os::fd::RawFd;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Android's answer for each app's grant, and how often it was asked.
+    struct Grants {
+        allowed: Option<bool>,
+        asked: AtomicUsize,
+    }
+
+    impl Platform for Grants {
+        fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+            None
+        }
+
+        fn protect(&self, _: RawFd) -> bool {
+            true
+        }
+
+        fn log(&self, _: &[u8]) {}
+
+        fn local_allowed(&self, _: u32) -> Option<bool> {
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            self.allowed
+        }
+    }
+
+    fn engine(allowed: Option<bool>, rule: bool) -> (Arc<Shared>, Arc<Grants>) {
+        let grants = Arc::new(Grants {
+            allowed,
+            asked: AtomicUsize::new(0),
+        });
+        let shared = Arc::new(shared_with(Arc::clone(&grants) as Arc<dyn Platform>));
+        shared.apply_proxies(ProxySetting {
+            on_link: OnLink::new([(IpAddr::from([10, 0, 2, 0]), 24)], Transport::Wifi),
+            local_rule: rule,
+            local_dns: vec![IpAddr::from([10, 0, 2, 3])],
+            ..ProxySetting::default()
+        });
+        (shared, grants)
+    }
+
+    fn refusals(shared: &Shared) -> u64 {
+        shared.counters.snapshot()[super::super::TOOL_PORT_STRANGER + 2]
+    }
+
+    const APP: Option<u32> = Some(10_500);
+
+    /// M1 (W9, the threat model's fixes; ADR 0034, point 5): on Android 17, a flow to the local network leaves through
+    /// the engine's socket only for an app that holds the grant itself; one without it, one Android did not name, and
+    /// one whose answer did not come are refused and counted. Elsewhere nothing is asked.
+    #[tokio::test]
+    async fn the_local_network_only_for_an_app_with_its_own_grant() {
+        let printer = SocketAddr::from(([10, 0, 2, 2], 631));
+        let (shared, grants) = engine(Some(false), true);
+        assert!(
+            local_refused(&shared, APP, printer).await,
+            "an app without the grant"
+        );
+        assert!(
+            local_refused(&shared, None, printer).await,
+            "an app Android did not name"
+        );
+        assert!(
+            local_refused(&shared, APP, SocketAddr::from(([224, 0, 0, 251], 5353))).await,
+            "multicast"
+        );
+        assert!(
+            !local_refused(&shared, APP, SocketAddr::from(([10, 0, 2, 3], 53))).await,
+            "the network's DNS at 53"
+        );
+        assert!(
+            !local_refused(&shared, APP, SocketAddr::from(([192, 168, 77, 1], 9))).await,
+            "another private subnet"
+        );
+        assert_eq!(refusals(&shared), 3);
+        assert_eq!(
+            grants.asked.load(Ordering::SeqCst),
+            2,
+            "asked only for a named app's local flows"
+        );
+        let (shared, _) = engine(Some(true), true);
+        assert!(
+            !local_refused(&shared, APP, printer).await,
+            "an app with the grant"
+        );
+        let (shared, _) = engine(None, true);
+        assert!(
+            local_refused(&shared, APP, printer).await,
+            "no answer is a refusal"
+        );
+        let (shared, grants) = engine(Some(false), false);
+        assert!(
+            !local_refused(&shared, APP, printer).await,
+            "below Android 17, or under a proxy of Android's setting"
+        );
+        assert_eq!(grants.asked.load(Ordering::SeqCst), 0);
+        assert_eq!(refusals(&shared), 0);
+    }
 }

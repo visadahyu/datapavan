@@ -151,6 +151,13 @@ pub struct ProxySetting {
     pub pac_handler: Option<u32>,
     /// The tools whose own connections the user chose to log, by UID, as the network part hands them (R10, unit D).
     pub logged_tools: Vec<u32>,
+    /// Whether Android 17's local-network rule holds on this phone and network (W9, the threat model's fixes, M1; ADR
+    /// 0034, point 5): `ACCESS_LOCAL_NETWORK` resolves, and no proxy of Android's setting is in force, the network's or
+    /// the global one, which Android 17 skips the rule for. The engine then asks for each app's grant before a flow to
+    /// the local network ([`crate::local::android_local`]) leaves through its own socket.
+    pub local_rule: bool,
+    /// The network beneath's DNS servers, whose port 53 the rule exempts.
+    pub local_dns: Vec<IpAddr>,
 }
 
 /// The most apps whose own proxies the user can choose to log (R3): the live view's bound on apps.
@@ -1064,6 +1071,8 @@ impl Shared {
             state
                 .families
                 .extend(setting.messengers.iter().map(|&(f, uid)| (uid, f)));
+            self.local_rule
+                .store(setting.local_rule, std::sync::atomic::Ordering::Release);
             state.setting = setting;
         }
         let before = std::mem::replace(&mut *lock(&self.kept_apps), Arc::clone(&logged));
@@ -3310,6 +3319,8 @@ mod tests {
             tools: Vec::new(),
             pac_handler: None,
             logged_tools: Vec::new(),
+            local_rule: false,
+            local_dns: Vec::new(),
         });
         let (own, bytes) = open(&shared, UID, at([203, 0, 113, 6], 3128));
         relay(
@@ -3544,6 +3555,8 @@ mod tests {
             tools: Vec::new(),
             pac_handler: None,
             logged_tools: Vec::new(),
+            local_rule: false,
+            local_dns: Vec::new(),
         });
     }
 
@@ -3715,6 +3728,8 @@ mod tests {
             tools: Vec::new(),
             pac_handler: None,
             logged_tools: Vec::new(),
+            local_rule: false,
+            local_dns: Vec::new(),
         });
     }
 
@@ -3810,6 +3825,8 @@ mod tests {
             tools: Vec::new(),
             pac_handler: None,
             logged_tools: Vec::new(),
+            local_rule: false,
+            local_dns: Vec::new(),
         });
     }
 

@@ -16,7 +16,7 @@ use super::errors::{Queued, Tally, Told};
 use super::logbook::FlowBytes;
 use super::lookups;
 use super::naming::Begun;
-use super::upstream::{connect_udp, owner, protect};
+use super::upstream::{connect_udp, local_refused, owner, protect};
 use super::whose::{Named, Record, Settled, Step, Verdict, Waiter};
 use super::{
     BATCH, Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, errors, hops,
@@ -3616,6 +3616,14 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
         if let Route::Tunnel(t) = route {
             return into_tunnel(key, uid, t, context).await;
         }
+        // Android 17's local network (W9, the threat model's fixes, M1): a direct datagram there leaves only for an app
+        // that holds the grant itself, "Local network directly" included; else it goes nowhere, as refused.
+        let route =
+            if matches!(route, Route::Direct) && local_refused(shared, uid, destination).await {
+                Route::Refused
+            } else {
+                route
+            };
         let Some(exit) = Exit::of(route) else {
             // A flow whose app Android cannot name while a chain is on, a stand-in outside the chain,
             // or a chained app's UDP through a tool without UDP (VPN.md).

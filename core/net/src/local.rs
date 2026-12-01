@@ -138,6 +138,34 @@ impl OnLink {
     }
 }
 
+/// Whether a flow to `destination` is to Android 17's local network, which an app reaches only while it holds
+/// `ACCESS_LOCAL_NETWORK` (W9, the threat model's fixes, M1; ADR 0034, point 5; the audit's J6, read from
+/// `android-17.0.0_r1`'s `ConnectivityService`): an address within one of the network beneath's on-link prefixes
+/// ([`OnLink::on_link`]), IPv4 only within a private, CGNAT or link-local range, IPv6 any; IPv6 link-local;
+/// every multicast address and IPv4's broadcast. Not the network's own DNS servers ([`dns`]) at port 53, which Android
+/// exempts, nor loopback or the unspecified addresses. Another private subnet is not local here, as on Android 17. The
+/// network part hands no rule (and the engine asks nothing) below Android 17, where the permission does not resolve,
+/// or while Android's setting names a proxy, the network's own or the global one, which Android 17 also skips.
+#[must_use]
+pub fn android_local(on_link: &OnLink, destination: std::net::SocketAddr, dns: &[IpAddr]) -> bool {
+    let address = destination.ip().to_canonical();
+    if address.is_unspecified() || address.is_loopback() {
+        return false;
+    }
+    if destination.port() == 53 && dns.iter().any(|server| server.to_canonical() == address) {
+        return false;
+    }
+    match address {
+        IpAddr::V4(a) => {
+            let cgnat = u32::from(a) & 0xffc0_0000 == 0x6440_0000;
+            a.is_multicast()
+                || a.is_broadcast()
+                || (on_link.on_link(address) && (a.is_private() || cgnat || a.is_link_local()))
+        }
+        IpAddr::V6(a) => a.is_multicast() || a.is_unicast_link_local() || on_link.on_link(address),
+    }
+}
+
 /// Whether `address` is within `prefix`/`length`, both of one family.
 fn within(address: IpAddr, prefix: IpAddr, length: u8) -> bool {
     match (address, prefix) {
@@ -156,6 +184,70 @@ fn within(address: IpAddr, prefix: IpAddr, length: u8) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M1: Android 17's local network, as the audit's J6 reads `android-17.0.0_r1`, on the emulator's Wi-Fi of
+    /// 10.0.2.0/24 with its DNS server at 10.0.2.3.
+    #[test]
+    fn android_17s_local_network_is_its_own_set() {
+        let wifi = OnLink::new(
+            [
+                (IpAddr::from([10, 0, 2, 0]), 24),
+                (IpAddr::from([0x2001, 0xdb8, 1, 2, 0, 0, 0, 0]), 64),
+            ],
+            Transport::Wifi,
+        );
+        let dns = [IpAddr::from([10, 0, 2, 3])];
+        let local = |address: &str, port: u16| {
+            android_local(
+                &wifi,
+                std::net::SocketAddr::new(
+                    address
+                        .parse()
+                        .unwrap_or_else(|_| unreachable!("{address}")),
+                    port,
+                ),
+                &dns,
+            )
+        };
+        for (address, port) in [
+            ("10.0.2.2", 80),
+            ("10.0.2.255", 9),
+            ("10.0.2.3", 853),
+            ("224.0.0.251", 5353),
+            ("239.255.255.250", 1900),
+            ("255.255.255.255", 67),
+            ("fe80::1", 9),
+            ("ff02::fb", 5353),
+            ("2001:db8:1:2::9", 443),
+            ("::ffff:10.0.2.2", 80),
+        ] {
+            assert!(local(address, port), "{address}:{port} is local");
+        }
+        for (address, port) in [
+            ("10.0.2.3", 53),
+            ("192.168.77.1", 9),
+            // IPv4 link-local off the network's own prefixes: Android 17 sends it (dp-api37-16k, 2026-12-01).
+            ("169.254.1.1", 9),
+            ("172.16.0.1", 9),
+            ("93.184.216.34", 443),
+            ("2001:db8:9::1", 443),
+            ("127.0.0.1", 9),
+            ("0.0.0.0", 9),
+        ] {
+            assert!(!local(address, port), "{address}:{port} is not local");
+        }
+        // A public prefix on-link counts for IPv6, never for IPv4; CGNAT on-link does.
+        let public = OnLink::new(
+            [
+                (IpAddr::from([93, 184, 216, 0]), 24),
+                (IpAddr::from([100, 64, 7, 0]), 24),
+            ],
+            Transport::Wifi,
+        );
+        let at = |address: [u8; 4]| std::net::SocketAddr::from((address, 443));
+        assert!(!android_local(&public, at([93, 184, 216, 34]), &[]));
+        assert!(android_local(&public, at([100, 64, 7, 9]), &[]));
+    }
 
     /// The table both sides hold (`core/net/testdata/local-addresses.tsv`): the address, the prefixes as
     /// `address/length` by commas or `-` for none, the transport, and whether it is local.
