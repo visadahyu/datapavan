@@ -78,7 +78,7 @@ vpn_up() {
 # The network part's own lines in its service dump, which a release build keeps to whether the tunnel runs (W9, the
 # threat model's fixes, m3): what the service wrote, after Android's own header.
 service_lines() {
-    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' |
+    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" </dev/null | tr -d '\r' |
         awk '/^ *Client:/ { client = 1; next } client && NF { sub(/^ */, ""); print }'
 }
 # Whether the choice labelled $1 is the one selected on the screen: its node, or one around it, selected or checked. The
@@ -99,9 +99,15 @@ for node in root.iter("node"):
 sys.exit(1)' "$WORK/chosen.xml" "$1"
 }
 
-# The network part's memory, PSS in KB.
+# The network part's memory, PSS in KB; and the parts of `dumpsys meminfo`'s App Summary, in KB, written to the file
+# $1, so that a CI run's memory reads against main's part by part (W9, the threat model's fixes: the release memory).
 pss() {
-    adb shell dumpsys meminfo "$PKG:network" | tr -d '\r' | sed -n 's/^ *TOTAL PSS: *\([0-9]*\).*/\1/p' | head -1
+    local info
+    info=$(adb shell dumpsys meminfo "$PKG:network" | tr -d '\r')
+    awk '/App Summary/ { on = 1 } on && /(Java Heap|Native Heap|Code|Stack|Graphics|Private Other|System):/ {
+            sub(/^ */, ""); split($0, p, ":"); gsub(/ /, "", p[1]); split(p[2], v, " "); printf "%s %s ", p[1], v[1] }
+        END { print "" }' <<<"$info" >"$1"
+    sed -n 's/^ *TOTAL PSS: *\([0-9]*\).*/\1/p' <<<"$info" | head -1
 }
 
 echo "== Datapavan Advanced's release build, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
@@ -164,11 +170,13 @@ echo "ok: TCP and UDP pass the release build's tunnel"
 
 # The network part's memory, with its screen open and with the service alone, measured before "Now" and the history
 # below load their own screens into the same process (the budget is the network screen's and the service's).
-open_kb=$(pss)
+open_kb=$(pss "$WORK/open.parts")
 adb shell input keyevent KEYCODE_BACK
 sleep 15
-alone_kb=$(pss)
+alone_kb=$(pss "$WORK/alone.parts")
 echo "  memory: $((open_kb / 1024)) MB with the screen open, $((alone_kb / 1024)) MB with the service alone (budget $BUDGET_MB MB)"
+echo "  memory's parts in KB, the screen open: $(cat "$WORK/open.parts")"
+echo "  memory's parts in KB, the service alone: $(cat "$WORK/alone.parts")"
 [ "$open_kb" -le $((BUDGET_MB * 1024)) ] && [ "$alone_kb" -le $((BUDGET_MB * 1024)) ] ||
     fail "the network part's memory is over its budget of $BUDGET_MB MB"
 echo "ok: the network part's memory is within its budget"
@@ -216,24 +224,23 @@ echo "ok: the release build's log gets records"
 # The debug builds' ways in are not in a release build (W7's fix round, and part 2's store, key and picture
 # commands): its dump takes no tunnel, route or chain and prints no tunnel's state and no flow's route. The file named does not exist; a build that read the
 # commands would say so.
-gate=$(adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" \
-    tunnel-add 1 none.conf tunnel-route 2000 1 tunnel-remove 1 tunnel-store tunnel-key-time tunnel-key-probe open \
-    qr-decode none.png | tr -d '\r')
-if grep -qE '^ *(tunnel|tunnel-[a-z-]+|flow-route|flow|chain|qr-[a-z]+) ' <<<"$gate"; then
-    fail "the release build's dump answered a debug command: $(grep -E '^ *(tunnel|flow|chain|qr-)' <<<"$gate" | head -3 | tr '\n' ' ')"
-fi
-echo "ok: the release build's dump takes no tunnel, no store, key or picture command, and shows no tunnel or flow"
+# The dump of a release build, asked with the debug commands, says only whether the tunnel runs (m3): since m3 a check
+# that only looked for a debug command's answer passed whatever the build did (the review's E10), so each now asks
+# for that one line and nothing else, after each command is given.
+only_running() {
+    local lines
+    lines=$(service_lines "$@")
+    [ "$lines" = "running true" ] || { echo "$lines" | head -3 | tr '\n' ' '; return 1; }
+}
+said=$(only_running tunnel-add 1 none.conf tunnel-route 2000 1 tunnel-remove 1 tunnel-store tunnel-key-time \
+    tunnel-key-probe open qr-decode none.png chain 127.0.0.1 10870 2000 udp all unchain chain-stored on chain-tool) ||
+    fail "the release build's dump answered a debug command: $said"
+echo "ok: the release build's dump takes no tunnel, store, key, picture or chain command, and shows no tunnel or flow"
 
-# Nor the encrypted resolver's (W8, part 1): no setting, no lab tables, no validation from the check; and its state
-# names the kind of way alone, never which resolver.
-gate=$(adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" \
-    dns-apply dns-strict on dns-choice odoh dns-validated off dns-pairs default | tr -d '\r')
-if grep -qE '^ *dns-(applied|validated-set) ' <<<"$gate"; then
-    fail "the release build's dump answered a DNS debug command: $(grep -E '^ *dns-(applied|validated-set)' <<<"$gate" | head -2 | tr '\n' ' ')"
-fi
-way=$(sed -n 's/^ *dns-way //p' <<<"$gate")
-[ "$(wc -w <<<"$way")" -le 1 ] || fail "the release build's dump names the resolver: dns-way $way"
-echo "ok: the release build's dump takes no DNS command, and its way names only its kind (${way:-none})"
+# Nor the encrypted resolver's (W8, part 1): no setting, no lab tables, no validation from the check, and no way named.
+said=$(only_running dns-apply dns-strict on dns-choice odoh dns-validated off dns-pairs default) ||
+    fail "the release build's dump answered a DNS debug command: $said"
+echo "ok: the release build's dump takes no DNS command"
 
 if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
     fail "the network part crashed"

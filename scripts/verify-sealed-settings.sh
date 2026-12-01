@@ -207,6 +207,12 @@ grep -q pong <<<"$(ping_from_shell)" || fail "adb's shell did not reach the serv
 ok "after the network process's end every setting reads as before, and nothing is held"
 
 echo "== 3. key A lost for good: the settings go, the process lives, the user is told, and every app is held"
+# The sealed file's bytes before the key goes, to tell the file that cannot be opened from the one written anew after.
+sealed_sum() {
+    adb shell "run-as $PKG sha256sum no_backup/network-settings 2>/dev/null" </dev/null | tr -d '\r' | grep -oE '^[0-9a-f]{64}' || true
+}
+old_sum=$(sealed_sum)
+[ -n "$old_sum" ] || fail "no sealed file before the key's loss: the step proves nothing"
 grep -qE "^ *tunnel-key-deleted a$" <<<"$(dump tunnel-key-delete a)" || fail "key A could not be deleted"
 kill_network
 start_tunnel
@@ -214,8 +220,10 @@ within 20 vpn_up || fail "the tunnel did not come up with key A gone"
 within 20 running || fail "the network part's service does not answer with key A gone: the process did not live"
 state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"
-# The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's.
+# The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's,
+# told apart by its bytes (the review's E10: "sealed" alone said it of either).
 grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
+[ "$(sealed_sum)" != "$old_sum" ] || fail "the file that cannot be opened stayed: its bytes are the same"
 ! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot) ' ||
     fail "a setting outlived its key: $(grep -E '^settings-(memory|disk) ' <<<"$state" | tr '\n' ' ')"
 has_file no_backup/network-settings.lost || fail "the loss was not marked"
