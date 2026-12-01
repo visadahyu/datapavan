@@ -620,7 +620,8 @@ echo "measure: the network part's own key opens a configuration in ${opened:-?} 
 # 8. Key A lost for good (the maintainer's word of 2026-11-20), deleted through the debug dump as a Keystore reset
 # would: the marker says the store held routes (step 6 left the app waiting), so the network part started again holds
 # every app, sends nothing directly, and shows one notification, naming no configuration, that opens its screen; there
-# the user lets the apps go their way, which forgets the store, and the app goes directly again.
+# the user lets the apps go their way, which forgets the store, and the app goes directly again. Since W9's threat
+# model's fixes (m2) the sealed settings are lost with key A too, and say so first: their card, then the configurations'.
 grep -qE "^ *tunnel-key-deleted a$" <<<"$(dump tunnel-key-delete a)" || fail "key A could not be deleted"
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
@@ -630,13 +631,28 @@ adb shell am start -S -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone"
 lost_state() { grep -qE "^ *tunnel-state lost$" <<<"$(dump tunnel-store)"; }
 lost_notice() { [ "$(sed -n 's/^ *tunnel-lost notice //p' <<<"$(dump tunnel-store)")" = "$1" ]; }
+# A notification of the network part's, by its id, as the notification service holds it: 7202 the configurations' loss
+# (Notices.Kind.LOST), 7204 the sealed settings' (SETTINGS_LOST).
+notice_record() {
+    adb shell dumpsys notification --noredact </dev/null | tr -d '\r' |
+        awk -v pkg="$PKG" -v id="id=$1" '/NotificationRecord/ { inside = ($0 ~ ("pkg=" pkg) && index($0, id)) } inside'
+}
+notice_shown() { [ -n "$(notice_record "$1")" ]; }
+# Each notification says the apps are held and names no configuration or server.
+notice_says_held() {
+    local record
+    record=$(notice_record "$1")
+    grep -qF "Datapavan is holding your apps" <<<"$record" || fail "the notification $1 does not say the network part holds the apps"
+    for word in wg-import "WireGuard" "$HOST" 10.77.0; do
+        ! grep -qF -- "$word" <<<"$record" || fail "the notification $1 names a configuration or a server ($word)"
+    done
+}
 within 10 lost_state || fail "with key A gone the store's state is not lost: $(dump tunnel-store | grep -E 'tunnel-(state|slot)' | tr '\n' ' ')"
-within 10 lost_notice shown || fail "no notification says the network part holds the apps"
-record=$(adb shell dumpsys notification --noredact | tr -d '\r' | grep -A30 "NotificationRecord.*pkg=$PKG.*id=7202" || true)
-grep -qF "Datapavan is holding your apps" <<<"$record" || fail "the notification does not say the network part holds the apps"
-for word in wg-import "WireGuard" "$HOST" 10.77.0; do
-    ! grep -qF -- "$word" <<<"$record" || fail "the notification names a configuration or a server ($word)"
-done
+# Since W9's threat model's fixes (m2) the network part's own state is one of the settings sealed under key A, written at
+# every start, so the key's loss loses those settings too: their own card and notification come first and hold every
+# app, and the configurations' card comes once the user read that loss, as the card's note says (W9, part 3b).
+within 10 notice_shown 7204 || fail "no notification says the network part holds the apps"
+notice_says_held 7204
 SENTINEL_MARK=$(wc -l <"$WORK/sentinel.log")
 direct_before=$(flows_of "$WORKLOAD_UID" direct)
 workload --es tcp "$HOST:$((PORT + 3))" --es udp "$HOST:$((PORT + 3))"
@@ -645,6 +661,12 @@ sleep 3
 [ "$(flows_of "$WORKLOAD_UID" direct)" = "$direct_before" ] || fail "with key A gone, the app has flows that went directly"
 grep -qx done <<<"$(workload_log)" || fail "the workload app did not run: the step above proves nothing"
 network_screen
+tap_tag settings-lost-seen || fail "the network screen does not say that its settings were lost"
+notice_gone() { ! notice_shown "$1"; }
+within 10 notice_gone 7204 || fail "the settings' notification stayed after the user read of their loss"
+within 10 lost_notice shown || fail "once the settings' loss was read, no notification says the configurations' loss holds the apps"
+notice_says_held 7202
+network_screen
 tap_tag tunnel-lost-let-go || fail "the network screen does not offer to let the apps go their way"
 within 10 lost_notice none || fail "the notification stayed after the choice"
 lost_state && fail "the store was not forgotten after the choice"
@@ -652,6 +674,6 @@ SENTINEL_MARK=$(wc -l <"$WORK/sentinel.log")
 workload --es tcp "$HOST:$((PORT + 3))"
 sentinel_saw_tcp() { grep -q '^tcp$' <<<"$(sentinel_since)"; }
 within 10 sentinel_saw_tcp || fail "after the choice the app did not go its way: nothing reached the sentinel directly"
-echo "ok: with key A gone and the marker present, the network part held every app with one notification naming no configuration; let go on its screen, the app went its way"
+echo "ok: with key A gone and the marker present, the network part held every app with one notification at a time naming no configuration, the settings' then the configurations'; let go on its screen, the app went its way"
 
 echo "== WireGuard import checked on the emulator"
