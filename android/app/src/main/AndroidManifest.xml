@@ -29,6 +29,15 @@
         connection and nothing outside this app's own windows.
     -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!--
+        Android 14 and 15: Android tells the app when its screen was in a screenshot, or is visible in a screen
+        recording, and the app says so calmly (ADR 0040, decisions 1 and 4; ScreenWatch.kt; W9's threat model's fixes,
+        M8). Normal permissions that allow no connection and read nothing of the screenshot or the recording; once the
+        app registers, Android's own screenshot preview says that Datapavan detected it. Every edition's allowlist
+        holds them (app/build.gradle.kts).
+    -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
 
     <application
         android:allowBackup="false"

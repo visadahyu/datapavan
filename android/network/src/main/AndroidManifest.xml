@@ -215,6 +215,19 @@
             android:exported="false"
             android:process=":network" />
 
+        <!--
+            ADR 0040 decision 4's signals (W9's threat model's fixes, M8; the audit's m-f): each process reads its own
+            /proc/self, so the network process reads itself when the audit's page about this copy asks, only while it
+            runs, and answers the main process. Only this app's own explicit intents reach either (HostCheck.kt).
+        -->
+        <receiver
+            android:name="org.visadahyu.datapavan.safety.HostAsk"
+            android:exported="false"
+            android:process=":network" />
+        <receiver
+            android:name="org.visadahyu.datapavan.safety.HostAnswer"
+            android:exported="false" />
+
         <!-- Only Android may bind to it (BIND_VPN_SERVICE). -->
         <service
             android:name=".NetworkVpnService"

@@ -62,8 +62,13 @@ object ScreenProtection {
                 Profile.state.collect { on -> excludeFromRecents(activity, on) }
             }
         }
+        // ADR 0040 decision 1: screenshots (Android 14) and screen recording (Android 15) noticed on every screen of both
+        // processes, while it is started, and said calmly (ScreenWatch; the threat model's fixes, M8).
+        val watchers = ScreenWatch.watchers(activity)
         activity.lifecycle.addObserver(
             object : DefaultLifecycleObserver {
+                override fun onStart(owner: LifecycleOwner) = ScreenWatch.start(activity, watchers)
+
                 // The window on screen is the one the setting acts on: a process with two screens, as the network
                 // part's with "Now", takes back the first's when it comes back (review c1 of W5's third part, screens,
                 // m1: the second's end left the setting acting on no window).
@@ -79,7 +84,10 @@ object ScreenProtection {
                 // recent apps' thumbnail, and also when the app comes back before it was stopped.
                 override fun onPause(owner: LifecycleOwner) = protect()
 
-                override fun onStop(owner: LifecycleOwner) = protect()
+                override fun onStop(owner: LifecycleOwner) {
+                    protect()
+                    ScreenWatch.stop(activity, watchers)
+                }
 
                 override fun onDestroy(owner: LifecycleOwner) {
                     if (window === activity.window) window = null

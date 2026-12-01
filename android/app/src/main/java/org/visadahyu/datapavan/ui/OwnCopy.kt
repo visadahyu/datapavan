@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,9 +13,18 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -25,6 +35,12 @@ import org.visadahyu.datapavan.BuildConfig
 import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.AppSigning
 import org.visadahyu.datapavan.audit.SignatureVerdict
+import org.visadahyu.datapavan.safety.HostCheck
+import org.visadahyu.datapavan.safety.HostReading
+import org.visadahyu.datapavan.safety.ScreenWatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 /**
@@ -93,10 +109,92 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        item { HostSection() }
         item { Note(stringResource(R.string.own_updates)) }
         item { Note(stringResource(R.string.own_limit)) }
     }
 }
+
+/**
+ * ADR 0040 decision 4's calm signals about where this copy runs (W9's threat model's fixes, M8): a debugger, an app
+ * cloner that runs it inside itself, hooking frameworks' traces, and the screen recorded or in a screenshot, each in
+ * words as a sign, never as proof, with what it means for what the app shows; and, as a plain fact, an Android profile
+ * or user other than the phone's first, in which the audit sees only that space's apps (the audit's J12; ADR 0047,
+ * decision 8). Each process reads its own: in Advanced the network part answers for itself while it runs. Read again
+ * each time the page opens, or at "Look again"; nothing locks and nothing is kept or sent.
+ */
+@Composable
+private fun HostSection() {
+    val context = LocalContext.current
+    var round by remember { mutableIntStateOf(0) }
+    val reading by produceState<HostReading?>(null, round) {
+        value = null
+        value = withContext(Dispatchers.IO) { HostCheck.read(context.applicationContext) }
+    }
+    var waited by remember(round) { mutableStateOf(false) }
+    LaunchedEffect(round) {
+        if (BuildConfig.ADVANCED) {
+            HostCheck.askNetwork(context.applicationContext)
+            delay(NETWORK_ANSWER_MS)
+            waited = true
+        }
+    }
+    val network by HostCheck.network.collectAsState()
+    val recording by ScreenWatch.recording.collectAsState()
+    val screenshots by ScreenWatch.screenshots.collectAsState()
+    Column(Modifier.testTag("own-host"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(R.string.own_host_title)
+        Text(stringResource(R.string.own_host_intro), style = MaterialTheme.typography.bodyMedium)
+        if (remember { HostCheck.inOtherSpace(context) }) Text(stringResource(R.string.own_host_profile), style = MaterialTheme.typography.bodyMedium)
+        reading?.let { Signals(it, "own-host-audit") }
+        if (recording) Text(stringResource(R.string.own_host_recording), style = MaterialTheme.typography.bodyMedium)
+        if (screenshots > 0) {
+            Text(pluralStringResource(R.plurals.own_host_screenshots, screenshots, screenshots), style = MaterialTheme.typography.bodyMedium)
+        }
+        if (BuildConfig.ADVANCED) {
+            Column(Modifier.testTag("own-host-network"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.own_host_network), style = MaterialTheme.typography.titleSmall)
+                when (val part = network) {
+                    is HostCheck.Network.Read -> Signals(part.reading, "own-host-network-read")
+                    HostCheck.Network.NotRunning -> Text(stringResource(R.string.own_host_network_off), style = MaterialTheme.typography.bodyMedium)
+                    is HostCheck.Network.Asked, HostCheck.Network.Unknown -> Text(
+                        stringResource(if (waited) R.string.own_host_network_silent else R.string.own_host_network_waiting),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        }
+        TextButton(onClick = { round += 1 }, modifier = Modifier.testTag("own-host-again")) { Text(stringResource(R.string.own_host_again)) }
+    }
+}
+
+/** What each signal says, with the list of what showed it. */
+private fun signalTexts(reading: HostReading): List<Pair<List<String>, Int>> = listOf(
+    reading.debugger to R.string.own_host_debugger,
+    reading.cloner to R.string.own_host_cloner,
+    reading.hooks to R.string.own_host_hooks,
+)
+
+/** One process's signals, each with what showed it, or that none was found. */
+@Composable
+private fun Signals(reading: HostReading, tag: String) {
+    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (reading.clear) Text(stringResource(R.string.own_host_none), style = MaterialTheme.typography.bodyMedium)
+        for (signal in signalTexts(reading)) {
+            if (signal.first.isEmpty()) continue
+            Text(stringResource(signal.second), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            SelectionContainer {
+                TextAsIs(
+                    stringResource(R.string.own_host_seen, signal.first.joinToString("; ")),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+                )
+            }
+        }
+    }
+}
+
+/** How long the page waits for the network part's answer before it says that none came. */
+private const val NETWORK_ANSWER_MS = 3_000L
 
 /**
  * A certificate's SHA-256 as AppVerifier shows it, upper case in pairs separated by colons, with eight

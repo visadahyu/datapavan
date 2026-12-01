@@ -52,6 +52,10 @@ val basicPermissions = mapOf(
     "android.permission.ACCESS_NETWORK_STATE" to "",
     // Hides other apps' overlays from Datapavan's windows, Android 12 and later (ADR 0040).
     "android.permission.HIDE_OVERLAY_WINDOWS" to "",
+    // Android 14 and 15 tell the app of a screenshot of its screen or a recording of it, which it says calmly (ADR 0040,
+    // decisions 1 and 4; W9's threat model's fixes, M8). Normal; neither reads the picture.
+    "android.permission.DETECT_SCREEN_CAPTURE" to "",
+    "android.permission.DETECT_SCREEN_RECORDING" to "",
     // androidx.core defines it, app-internal, for its non-exported receivers.
     "$editionApplicationId.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" to "",
 )

@@ -113,4 +113,12 @@
     <string name="panic_disconnect_title">Disconnect %1$s?</string>
     <string name="panic_disconnect_body_advanced">Its signal will then only lock Datapavan Advanced, as any other app\'s does.</string>
     <string name="panic_disconnect_body_basic">Its signal will then do nothing, as any other app\'s does.</string>
+
+    <!-- W9, the threat model's fixes, M8 (ADR 0040, decisions 1 and 4): short messages on any screen of either edition
+         when Android says a screenshot was taken of it (Android 14 and later) or that it is visible in a screen
+         recording (Android 15 and later). Calm words: the person taking it is most often the phone's owner. In English
+         until part 4's translation round. -->
+    <string name="screen_screenshot_protected">Android says a screenshot was taken. Datapavan\'s screen is protected, so it shows black in the picture.</string>
+    <string name="screen_screenshot_lifted">Android says a screenshot was taken while you allowed them. It shows what Datapavan showed, so keep it where only you can see it.</string>
+    <string name="screen_recording_noticed">Android says this screen is being recorded. While Datapavan\'s screens are protected, they show black in the recording.</string>
 </resources>
