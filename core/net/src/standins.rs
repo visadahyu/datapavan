@@ -43,6 +43,8 @@ pub struct StandIns {
     by_use: BTreeMap<u64, u32>,
     clock: u64,
     cursor: u32,
+    /// The use clock at the last [`StandIns::forget_unused`]: names not used since are dropped at the next.
+    cleared_at: u64,
 }
 
 impl Default for StandIns {
@@ -62,6 +64,7 @@ impl StandIns {
             by_use: BTreeMap::new(),
             clock: 0,
             cursor: 0,
+            cleared_at: 0,
         }
     }
 
@@ -100,6 +103,27 @@ impl StandIns {
         let name = self.by_offset.get(&offset)?.0.clone();
         self.touch(offset);
         Some(name)
+    }
+
+    /// Drops every name not used since the last call, but those whose stand-in [`keep`] holds (the flows still open),
+    /// under ADR 0047's profile at each clear of the live view (W9, the threat model's fixes, M5): the map is the list
+    /// of names the user opened through the tool. A chained app that kept a dropped stand-in in a cache of its own meets
+    /// a refusal for it, and looks the name up again; the range is taken in turn, so the address is not given to another
+    /// name before 131,070 others.
+    pub fn forget_unused(&mut self, keep: impl Fn(Ipv4Addr) -> bool) {
+        let unused: Vec<(u64, u32)> = self
+            .by_use
+            .range(..=self.cleared_at)
+            .map(|(&used, &offset)| (used, offset))
+            .filter(|&(_, offset)| !keep(Self::at(offset)))
+            .collect();
+        for (used, offset) in unused {
+            self.by_use.remove(&used);
+            if let Some((name, _)) = self.by_offset.remove(&offset) {
+                self.by_name.remove(&name);
+            }
+        }
+        self.cleared_at = self.clock;
     }
 
     /// How many names are held.
@@ -145,6 +169,38 @@ impl StandIns {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// W9, the threat model's fixes (M5): a clear drops the names not used since the clear before, but those of the flows
+    /// still open; a name used since stays, and the next new name takes another address.
+    #[test]
+    fn a_clear_drops_the_names_unused_since_the_last_but_the_open_ones() {
+        let mut map = StandIns::default();
+        let (old, open, used) = (
+            map.address("old.example"),
+            map.address("open.example"),
+            map.address("used.example"),
+        );
+        map.forget_unused(|_| false);
+        assert_eq!(
+            map.len(),
+            3,
+            "the first clear keeps what was used since the start"
+        );
+        assert!(map.name(IpAddr::V4(used)).is_some());
+        map.forget_unused(|address| address == open);
+        assert_eq!(map.name(IpAddr::V4(old)), None);
+        assert_eq!(
+            map.name(IpAddr::V4(open)).as_deref(),
+            Some("open.example"),
+            "an open flow's stays"
+        );
+        assert_eq!(map.name(IpAddr::V4(used)).as_deref(), Some("used.example"));
+        assert_ne!(
+            map.address("old.example"),
+            old,
+            "a dropped name is given another address"
+        );
+    }
 
     #[test]
     fn gives_each_name_one_address_and_names_it_back() {

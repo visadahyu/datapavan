@@ -57,7 +57,7 @@ use crate::organisations::Organisations;
 use crate::owners::{NetworkKind, Owners};
 use crate::packet::{self, Skip, TCP};
 use crate::resolvers::Resolvers;
-use crate::standins::StandIns;
+use crate::standins::{StandIns, is_stand_in};
 #[cfg(test)]
 use crate::tls::Hello;
 use crate::tun::Tun;
@@ -1255,6 +1255,28 @@ impl Shared {
         lock(&self.activity).counts.clear(now);
         self.clear_blocked();
         self.counters.forget_kinds();
+        self.forget_names();
+    }
+
+    /// The names the engine holds for the answers it gave, forgotten at each clear of the live view under ADR 0047's
+    /// profile (W9, the threat model's fixes, M5; its audit's J8): the two caches of answers (the direct apps' and the
+    /// chained apps' through the tool), the encrypted resolver's answers and what it renews ([`resolver::Resolver`]'s
+    /// own, its ladder and the targets' keys kept), and the stand-ins no flow used since the clear before, those of the
+    /// flows still open kept. Each lock alone, the live flows' read before the stand-ins'. The cost: one lookup per name
+    /// after each clear, and RFC 8767's stale answers of up to a day are lost, which matters under "strict". What stays,
+    /// a stated limit: the names given to addresses ([`Names`], at least an hour each), which the network's proxy's rule
+    /// by name, the guard of names ECH hides and the messengers' facts decide by, as tracker blocking's ties of its own,
+    /// so that a flow to an address learned before the clear is decided as before; and the substitution's memory.
+    fn forget_names(&self) {
+        lock(&self.direct_answers).clear();
+        lock(&self.tool_answers).clear();
+        self.resolver.forget_answers();
+        let open: Vec<IpAddr> = lock(&self.live)
+            .values()
+            .map(|live| live.flow.destination.ip())
+            .filter(|ip| is_stand_in(*ip))
+            .collect();
+        lock(&self.stand_ins).forget_unused(|address| open.contains(&IpAddr::V4(address)));
     }
 
     fn keep(&self, flow: Flow) {
@@ -4387,5 +4409,86 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// W9, the threat model's fixes (M5; its audit's J8): the profile's clear of the live view forgets the names the
+    /// engine answered: the direct apps' and the tool's caches, the encrypted resolver's answers and renewals, and the
+    /// stand-ins no flow used since the clear before; a stand-in used since is kept, so the tool is still asked for its
+    /// name, and a name given to an address before the clear still names a flow to it, which the network's proxy's rule
+    /// by name and the guard of ECH names decide by, so that such a flow is decided as before.
+    #[test]
+    fn the_profiles_clear_forgets_the_names_the_engine_answered() {
+        let shared = shared();
+        let query = |id: u8| {
+            let mut q = vec![id, id, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
+            q.extend_from_slice(b"\x07example\x03com\x00\x00\x01\x00\x01");
+            q
+        };
+        let mut answer = query(1);
+        answer[2] = 0x81;
+        answer[3] = 0x80;
+        answer[7] = 1;
+        answer.extend_from_slice(&[
+            0xc0, 12, 0, 1, 0, 1, 0, 0, 0x0e, 0x10, 0, 4, 93, 184, 216, 34,
+        ]);
+        let now = Duration::from_hours(1);
+        lock(&shared.direct_answers).insert(&answer, now);
+        lock(&shared.tool_answers).insert(&answer, now);
+        shared.resolver.keep_for_tests(&answer, now);
+        assert!(
+            lock(&shared.direct_answers)
+                .answer(&query(2), now)
+                .is_some(),
+            "an answer kept before the clear"
+        );
+        let (old, used) = {
+            let mut stand_ins = lock(&shared.stand_ins);
+            (
+                stand_ins.address("old.example"),
+                stand_ins.address("used.example"),
+            )
+        };
+        let server = IpAddr::from([203, 0, 113, 7]);
+        let when = (Instant::now(), shared.clock.since_boot());
+        lock(&shared.names).insert(server, None, "direct.example", 60, when);
+
+        shared.clear_activity();
+        assert!(
+            lock(&shared.direct_answers).is_empty(),
+            "the direct apps' answers stay"
+        );
+        assert!(
+            lock(&shared.tool_answers).is_empty(),
+            "the tool's answers stay"
+        );
+        assert_eq!(
+            shared.resolver.kept_for_tests(),
+            (0, 0),
+            "the resolver's answers stay"
+        );
+        // Both were given since the engine began: one clear keeps them.
+        assert_eq!(lock(&shared.stand_ins).len(), 2);
+        // One is used after the clear; the other not, and goes at the next.
+        let target = SocketAddr::new(IpAddr::V4(used), 443);
+        assert!(
+            matches!(shared.tool_target(target), Some(crate::socks5::Target::Name(ref n, 443)) if n == "used.example")
+        );
+        shared.clear_activity();
+        let mut stand_ins = lock(&shared.stand_ins);
+        assert_eq!(
+            stand_ins.name(IpAddr::V4(old)),
+            None,
+            "a stand-in unused since the last clear stays"
+        );
+        assert_eq!(
+            stand_ins.name(IpAddr::V4(used)).as_deref(),
+            Some("used.example")
+        );
+        drop(stand_ins);
+        assert_eq!(
+            lock(&shared.names).get(server, None, Instant::now()),
+            Some("direct.example"),
+            "a flow to an address learned before the clear is not named, nor decided, otherwise"
+        );
     }
 }
