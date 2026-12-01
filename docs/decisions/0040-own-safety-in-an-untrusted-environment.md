@@ -444,15 +444,23 @@ Built on `w9-threat-b`, 2026-12-01, from the review of DESIGN §8 (its M8: decis
 needs it, [ADR 0039](0039-release-gates.md)) and the audit of that unit's plan (J11, J12, m-f, m-g). The page "Is this
 copy genuine?" of both editions has a section "Where this copy runs" (`ui/OwnCopy.kt`), read again each time the page
 opens and at "Look again". The readers are pure functions (`safety/HostReaders.kt`), tested over the maps of
-Datapavan's own process captured on the Android 15 emulator and over what a cloner and a hooking framework add
-(`HostReadersTest`); `safety/HostCheck.kt` reads the files.
+Datapavan's own process captured on the Android 15 emulator and on the lab's Galaxy A40 (Android 11, One UI 3.1, with
+AOSP's icon shape and accent colour overlays of `android` on, the styles it applies without an account; its high
+contrast themes ask to accept Galaxy Themes' terms first), over the names of every library, APK and JAR of the A40's
+system partitions, and over what a cloner and a hooking framework add (`HostReadersTest`); `safety/HostCheck.kt` reads
+the files.
 
 - **A debugger:** `Debug.isDebuggerConnected` (a Java debugger over JDWP, which only a debuggable build or a changed
   system allows) and `TracerPid` in `/proc/self/status`, read twice 300 ms apart, so that Android's crash dumper, which
   attaches for a moment when a thread crashes, and a profiler's single sample are passed over.
 - **An app cloner** (decision 4's "inside an app cloner": an app that runs Datapavan's code in its own process, under
   its own UID): APKs mapped into the process (`/proc/self/maps`) that are neither the app's own (its `sourceDir`, its
-  splits, the shared libraries it uses, the WebView provider's files) nor the system's (its partitions and APEX);
+  splits, the shared libraries it uses, the WebView provider's files) nor the system's (its partitions and APEX), nor
+  of an installed package that is a resource overlay or carries no code (`ApplicationInfo.isResourceOverlay`, no
+  `FLAG_HAS_CODE`), nor in the folders where Android keeps overlays and their maps (`/data/overlays/`,
+  `/data/resource-cache/`): a maker's theme or icon overlay of `android` updated on `/data` is mapped into every app and
+  runs no code (the fix round's review, O J2), while an APK of a package with code, or one in another app's data folder,
+  still counts;
   processes of the app's UID named otherwise than the app, its own included (Android hides other UIDs' processes from
   an app's view of `/proc`); the packages `getPackagesForUid` names for the UID; the files' folder, which must be one
   Android keeps for the app for one of its users; and the UID Android reports for the package.
@@ -461,8 +469,9 @@ Datapavan's own process captured on the Android 15 emulator and over what a clon
   decision 8 suggests private space for Basic. The page says it as a plain fact, never as a signal, in decision 8's
   words: Android keeps each space's apps apart, so Datapavan sees and checks only the apps in its space
   (`UserManager.isSystemUser` false).
-- **Hooks:** known frameworks' traces in the process: mapped files' names (Frida's agent and gadget, Xposed, LSPosed,
-  EdXposed, Riru, Zygisk, Substrate, SandHook, Whale), threads' names (`gum-js-loop`, `pool-frida`, and GLib's `gmain`
+- **Hooks:** known frameworks' traces in the process: mapped files' names (Frida's agent and its gadget as `libgadget`,
+  since a bare "gadget" matched the A40's USB gadget HAL, Xposed, LSPosed, EdXposed, Riru, Zygisk, Substrate, SandHook,
+  Whale), threads' names (`gum-js-loop`, `pool-frida`, and GLib's `gmain`
   and `gdbus`, which Frida brings and Datapavan never runs) and Xposed's bridge class where a class loader finds it.
 - **The screen in a screenshot or a recording** (decision 1): `Activity.registerScreenCaptureCallback` from Android 14
   (`DETECT_SCREEN_CAPTURE`) and `WindowManager.addScreenRecordingCallback` from Android 15 (`DETECT_SCREEN_RECORDING`),

@@ -71,6 +71,46 @@ class HostReadersTest {
         assertEquals(listOf("/data/app/~~e==/evil.systemlookalike-1==/system/base.apk"), HostReaders.foreignApks(maps, emptyList()))
     }
 
+    /**
+     * Overlays and packages of resources alone are mapped into apps that run none of their code (review O J2): a
+     * maker's theme or icon style that targets `android`, updated on `/data`, an overlay Android keeps in
+     * `/data/overlays/`, and an overlay's map in `/data/resource-cache/`. An APK of a package with code, and one in
+     * another app's data folder, still count.
+     */
+    @Test
+    fun `overlays and packages without code are not hosts`() {
+        val theme = "/data/app/~~t1==/com.samsung.android.themecenter.overlay-k2==/base.apk"
+        val icons = "/data/app/~~i1==/com.example.iconpack.resources-q9==/base.apk"
+        val locale = "/data/overlays/current_locale_apks/files/SamsungLocaleOverlay.apk"
+        val idmap = "/data/resource-cache/data@app@~~t1==@com.samsung.android.themecenter.overlay-k2==@base.apk"
+        val host = "/data/app/~~a1b2==/com.lbe.parallel.intl-c3d4==/base.apk"
+        val copied = "/data/user/0/com.lbe.parallel.intl/files/theme/base.apk"
+        val maps = fixture("maps-own.txt") + listOf(theme, icons, locale, idmap, host, copied).joinToString("") {
+            "7a1c3e400000-7a1c3e600000 r--p 00000000 fe:0c 81234 $it\n"
+        }
+        assertEquals(listOf(host, copied), HostReaders.foreignApks(maps, listOf(ownApk), codeless = setOf(theme, icons)))
+    }
+
+    /**
+     * Basic's debug build on the lab's Galaxy A40 (Android 11, One UI 3.1), 2026-12-01, with AOSP's icon shape and accent
+     * colour overlays of `android` turned on, the two styles it applies without an account (`host/maps-a40.txt`; its
+     * high contrast themes ask to accept Galaxy Themes' terms first, so they were not tried): the page said "None found",
+     * and its maps show no signal. The names of every library, APK and JAR of its system partitions and APEX
+     * (`host/libraries-a40.txt`) hold no hooking framework's trace: the USB gadget HAL's libraries are not Frida's gadget.
+     */
+    @Test
+    fun `a Samsung phone's own process and libraries show no signal`() {
+        val maps = fixture("maps-a40.txt")
+        assertTrue("the fixture maps the app's own APK", A40_APK in maps)
+        assertTrue("the fixture maps the overlays", "/vendor/overlay/IconShapePebble/IconShapePebbleOverlay.apk" in maps)
+        assertEquals(emptyList<String>(), HostReaders.foreignApks(maps, listOf(A40_APK)))
+        assertEquals(emptyList<String>(), HostReaders.hookTraces(maps, A40_THREADS) { false })
+        val libraries = fixture("libraries-a40.txt").lines().filter(String::isNotBlank)
+        assertTrue(libraries.size > 1800)
+        val mapped = libraries.joinToString("") { "7a00-7b00 r-xp 00000000 00:01 9 /system/lib64/$it\n" }
+        assertEquals(emptyList<String>(), HostReaders.hookTraces(mapped, emptyList()) { false })
+    }
+
     @Test
     fun `processes of the app's UID with another name`() {
         val pkg = "org.visadahyu.datapavan.advanced"
@@ -119,6 +159,16 @@ class HostReadersTest {
     }
 
     private companion object {
+        const val A40_APK = "/data/app/~~Tsmi3vOHE5YbzfTJ9wJcMw==/org.visadahyu.datapavan-g1iHaLJZ0kI2bPVX2jmLWQ==/base.apk"
+
+        /** The same process's threads on the A40, as above. */
+        val A40_THREADS = listOf(
+            "dahyu.datapavan", "Signal Catcher", "perfetto_hprof_", "ADB-JDWP Connec", "Jit thread pool", "HeapTaskDaemon",
+            "ReferenceQueueD", "FinalizerDaemon", "FinalizerWatchd", "Binder:19247_1", "Binder:19247_2", "Binder:19247_3",
+            "Profile Saver", "RenderThread", "mali-mem-purge", "mali-utility-wo", "mali-cmar-backe", "DefaultDispatch",
+            "Binder:19247_4",
+        )
+
         /**
          * Thread names of Datapavan Basic's own process on the Android 15 emulator (dp-api35-ci, 2026-12-01), as
          * /proc/<pid>/task/<tid>/comm gives them, cut at 15 characters.

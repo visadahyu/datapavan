@@ -4,6 +4,9 @@ import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
@@ -56,7 +59,7 @@ object HostCheck {
             addAll(webViewFiles())
         }
         val cloner = buildList {
-            addAll(HostReaders.foreignApks(maps, own))
+            addAll(HostReaders.foreignApks(maps, own, codelessApks(context)))
             addAll(HostReaders.strangers(ownUidProcesses(), packageName))
             addAll(HostReaders.uidStrangers(context.packageManager.getPackagesForUid(Process.myUid())?.toList(), packageName).map { "UID ${Process.myUid()}: $it" })
             val files = try { context.filesDir.canonicalPath } catch (e: java.io.IOException) { context.filesDir.path }
@@ -152,6 +155,26 @@ object HostCheck {
             val real = status.lineSequence().firstOrNull { it.startsWith("Uid:") }?.substringAfter(':')?.trim()?.split(Regex("\\s+"))?.firstOrNull()
             if (real != uid) null else processName(dir.name.toInt()).orEmpty()
         }
+    }
+
+    /**
+     * The APKs of the installed packages that are resource overlays or carry no code (review O J2): Android maps an
+     * overlay of `android`, or a package of resources an app uses, into apps that run no code of it. Both editions hold
+     * QUERY_ALL_PACKAGES, so every package is seen; none is named if the list cannot be read.
+     */
+    private fun codelessApks(context: Context): Set<String> = try {
+        val packages = context.packageManager
+        val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packages.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            packages.getInstalledApplications(0)
+        }
+        installed.filter { it.isResourceOverlay || it.flags and ApplicationInfo.FLAG_HAS_CODE == 0 }
+            .flatMap { listOfNotNull(it.sourceDir) + it.splitSourceDirs.orEmpty() }
+            .toSet()
+    } catch (e: Exception) {
+        emptySet()
     }
 
     /** The WebView provider's APKs and libraries, which a process maps once it shows a web page. */
