@@ -85,11 +85,14 @@ not checked.
    behind a feature flag in `android-17.0.0_r1` [code]). For apps that target 37, Android 17 blocks
    traffic to and from local-network addresses. Corrected by W9's threat model's fixes (the audit's J6, read from
    `android-17.0.0_r1`'s `ConnectivityService`, `shouldApplyLnp`, `getEffectiveLocalPrefixes`, `isPrefixLocal`; M1):
-   the local network is the on-link prefixes of the network's own addresses, IPv4 only within a private, CGNAT or
-   link-local range and IPv6 any (a global /64 included), its local-only routes, IPv6 link-local, every multicast address
-   and broadcast; another private subnet that is not on-link is not local, nor is IPv4 link-local off the network's own
-   prefixes [code; device: on `dp-api37-16k` on 2026-12-01, an app without the grant got `EPERM` for an on-link UDP port,
-   multicast, the limited and the directed broadcast and a TCP timeout for an on-link host, and sent freely to
+   the local network is the on-link prefixes of the network's own addresses and its directly connected routes (unicast,
+   with no gateway), on every transport, a cellular one's too, each IPv4 prefix only as a whole within a private, CGNAT
+   or link-local range and IPv6 any (a global /64 included), with no floor of length, so that a Wi-Fi network of
+   `10.0.0.0/8` is local whole (the fix round's E2 and K J-4: the record's own floors of `/16` and `/48` are not this
+   set's); IPv6 link-local, every multicast address and broadcast; another private subnet that is not on-link is not
+   local, nor is IPv4 link-local off the network's own prefixes [code; device: on `dp-api37-16k` on 2026-12-01, an app
+   without the grant got `EPERM` for an on-link UDP port, multicast, the limited and the directed broadcast and a TCP
+   timeout for an on-link host, and sent freely to
    192.168.77.1 and 169.254.1.1]. Loopback is not gated [device]. The network's DNS servers at port 53 are exempt, and so
    is DNS sent by Android's own resolver [doc, code, device]. Nothing is gated on a network with an HTTP proxy or under a
    global proxy [code]. The flag `access_local_network_permission_enabled` gates the permission's definition, its split
@@ -114,7 +117,14 @@ not checked.
      forgotten when an app is installed, replaced or removed (`network/LocalGrants.kt`). The engine checks the set above
      (`core/net/src/local.rs`, `android_local`) wherever a flow leaves through its own socket, on every route ("Local
      network directly" of a tunnelled app included; an ICMP echo, whose app Android cannot name, is refused there), and
-     skips it under a proxy of Android's setting as Android does (`engine/upstream.rs`, `local_refused`). A refused TCP
+     for a chained app before its flow is handed to the tool, which would reach the local network under its own grant
+     (the fix round's E7), and skips it under a proxy of Android's setting as Android does (`engine/upstream.rs`,
+     `local_refused`). Until the network beneath has been told (at a start, the network part hands the active network
+     before its tunnel is up; after a network is lost), every private, CGNAT and link-local IPv4 address and every unique
+     local IPv6 address counts as local, failing closed for that moment (E6). The engine asks the network part through two
+     callbacks (`localAllowed`, and `toolRefused` for C1), which release builds keep: `verifyApkRelease` reads every
+     callback's name and signature from `core/network-jni/src/lib.rs` and looks for each in the APK's code (the fix
+     round's K-1, where R8 had removed both and every local flow was refused). A refused TCP
      connection gets a reset and a UDP flow an ICMP "unreachable", which tell the app at once where Android lets a TCP
      connect time out; each refusal is counted, and the refused flow is recorded under its app, so "Now" shows the app's
      attempt (`scripts/verify-local-network.sh`, on `dp-api37-16k` in the lab: CI's image is Android 15).

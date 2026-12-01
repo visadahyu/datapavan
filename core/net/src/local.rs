@@ -15,6 +15,8 @@
 //! 5. with no network told yet, rules 1 and 3, as if on Wi-Fi.
 //!
 //! An IPv4-mapped IPv6 address is read as its IPv4 address. The unspecified addresses are never local.
+//!
+//! Android 17's local network ([`android_local`], W9's threat model's fixes, M1) is a set of its own, with no floor.
 use std::net::IpAddr;
 
 /// The most on-link prefixes kept of one network.
@@ -68,18 +70,53 @@ impl Transport {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnLink {
     prefixes: Vec<(IpAddr, u8)>,
+    /// Android 17's local prefixes ([`android_local`]), apart from the record's floors ([`OnLink::with_routes`]).
+    local: Vec<(IpAddr, u8)>,
     transport: Transport,
 }
 
 impl OnLink {
-    /// The prefixes kept of `prefixes`, at most [`MAX_PREFIXES`]: each of a length its family allows, none of length 0
-    /// and none wider than [`MIN_V4`] or [`MIN_V6`]. On a cellular network the network part hands only its link
-    /// addresses' own prefixes (rule 2).
+    /// [`OnLink::with_routes`] with every prefix handed as a link address's: the record's rule keeps them within its
+    /// floors, Android 17's set by its own rule.
     #[must_use]
     pub fn new(prefixes: impl IntoIterator<Item = (IpAddr, u8)>, transport: Transport) -> Self {
-        let prefixes = prefixes
+        Self::with_routes(prefixes, [], transport)
+    }
+
+    /// The network beneath's prefixes: its link addresses' own (`addresses`) and its directly connected routes
+    /// (`routes`: unicast, with no gateway), as the network part reads them from its `LinkProperties`.
+    ///
+    /// The record's set ([`OnLink::on_link`], rule 2 above) keeps the addresses' prefixes, and the routes on Wi-Fi and
+    /// Ethernet only (a data call is point to point, and a modem may report its default route with no gateway), at
+    /// most [`MAX_PREFIXES`], none of length 0 and none wider than [`MIN_V4`] ([`MIN_V4_CELLULAR`] on a cellular
+    /// network) or [`MIN_V6`].
+    ///
+    /// Android 17's local set ([`android_local`]; W9, the threat model's fixes, E2 and K J-4) is `android-17.0.0_r1`'s:
+    /// the addresses' prefixes and the directly connected routes on every transport, each by `isPrefixLocal`'s rule
+    /// ([`prefix_local`]), with no floor, at most [`MAX_PREFIXES`]: a Wi-Fi network of `10.0.0.0/8` is local whole, as
+    /// Android 17 takes it, where the record's floor would leave all of it out.
+    #[must_use]
+    pub fn with_routes(
+        addresses: impl IntoIterator<Item = (IpAddr, u8)>,
+        routes: impl IntoIterator<Item = (IpAddr, u8)>,
+        transport: Transport,
+    ) -> Self {
+        let canonical = |(address, length): (IpAddr, u8)| (address.to_canonical(), length);
+        let addresses: Vec<(IpAddr, u8)> = addresses
             .into_iter()
-            .map(|(address, length)| (address.to_canonical(), length))
+            .map(canonical)
+            .take(4 * MAX_PREFIXES)
+            .collect();
+        let routes: Vec<(IpAddr, u8)> = routes
+            .into_iter()
+            .map(canonical)
+            .take(4 * MAX_PREFIXES)
+            .collect();
+        let takes_routes = matches!(transport, Transport::Wifi | Transport::Ethernet);
+        let prefixes = addresses
+            .iter()
+            .chain(routes.iter().filter(|_| takes_routes))
+            .copied()
             .filter(|&(address, length)| match address {
                 IpAddr::V4(_) if transport == Transport::Cellular => {
                     (MIN_V4_CELLULAR..=32).contains(&length)
@@ -89,8 +126,16 @@ impl OnLink {
             })
             .take(MAX_PREFIXES)
             .collect();
+        let local = addresses
+            .iter()
+            .chain(routes.iter())
+            .copied()
+            .filter(|&(address, length)| prefix_local(address, length))
+            .take(MAX_PREFIXES)
+            .collect();
         Self {
             prefixes,
+            local,
             transport,
         }
     }
@@ -99,6 +144,12 @@ impl OnLink {
     #[must_use]
     pub fn prefixes(&self) -> &[(IpAddr, u8)] {
         &self.prefixes
+    }
+
+    /// Android 17's local prefixes kept ([`OnLink::with_routes`]), for the debug dump.
+    #[must_use]
+    pub fn local_prefixes(&self) -> &[(IpAddr, u8)] {
+        &self.local
     }
 
     /// The transport told.
@@ -114,6 +165,12 @@ impl OnLink {
     pub fn on_link(&self, address: IpAddr) -> bool {
         let address = address.to_canonical();
         self.prefixes.iter().any(|&(p, l)| within(address, p, l))
+    }
+
+    /// Whether `address` is within one of Android 17's local prefixes ([`OnLink::with_routes`]).
+    fn in_local(&self, address: IpAddr) -> bool {
+        let address = address.to_canonical();
+        self.local.iter().any(|&(p, l)| within(address, p, l))
     }
 
     /// Whether `address` is on the user's own network, by the rule above.
@@ -140,12 +197,18 @@ impl OnLink {
 
 /// Whether a flow to `destination` is to Android 17's local network, which an app reaches only while it holds
 /// `ACCESS_LOCAL_NETWORK` (W9, the threat model's fixes, M1; ADR 0034, point 5; the audit's J6, read from
-/// `android-17.0.0_r1`'s `ConnectivityService`): an address within one of the network beneath's on-link prefixes
-/// ([`OnLink::on_link`]), IPv4 only within a private, CGNAT or link-local range, IPv6 any; IPv6 link-local;
-/// every multicast address and IPv4's broadcast. Not the network's own DNS servers ([`dns`]) at port 53, which Android
-/// exempts, nor loopback or the unspecified addresses. Another private subnet is not local here, as on Android 17. The
-/// network part hands no rule (and the engine asks nothing) below Android 17, where the permission does not resolve,
-/// or while Android's setting names a proxy, the network's own or the global one, which Android 17 also skips.
+/// `android-17.0.0_r1`'s `ConnectivityService`): an address within one of the network beneath's local prefixes
+/// ([`OnLink::with_routes`]: its link addresses' and its directly connected routes', IPv4 only within a private, CGNAT
+/// or link-local range, IPv6 any, with no floor); IPv6 link-local; every multicast address and IPv4's broadcast. Not the
+/// network's own DNS servers ([`dns`]) at port 53, which Android exempts, nor loopback or the unspecified addresses.
+/// Another private subnet is not local here, as on Android 17. The network part hands no rule (and the engine asks
+/// nothing) below Android 17, where the permission does not resolve, or while Android's setting names a proxy, the
+/// network's own or the global one, which Android 17 also skips.
+///
+/// While no network beneath has been told ([`Transport::Unknown`]: at a start before the network part read it, or after
+/// the network was lost), the set is not known, and every private, CGNAT and link-local IPv4 address and every unique
+/// local IPv6 address counts as local, so that no flow there leaves for an app without its grant meanwhile (the review's
+/// E6): failing closed, for a moment.
 #[must_use]
 pub fn android_local(on_link: &OnLink, destination: std::net::SocketAddr, dns: &[IpAddr]) -> bool {
     let address = destination.ip().to_canonical();
@@ -155,14 +218,45 @@ pub fn android_local(on_link: &OnLink, destination: std::net::SocketAddr, dns: &
     if destination.port() == 53 && dns.iter().any(|server| server.to_canonical() == address) {
         return false;
     }
+    let unknown = on_link.transport == Transport::Unknown;
     match address {
         IpAddr::V4(a) => {
-            let cgnat = u32::from(a) & 0xffc0_0000 == 0x6440_0000;
             a.is_multicast()
                 || a.is_broadcast()
-                || (on_link.on_link(address) && (a.is_private() || cgnat || a.is_link_local()))
+                || on_link.in_local(address)
+                || (unknown && prefix_local(address, 32))
         }
-        IpAddr::V6(a) => a.is_multicast() || a.is_unicast_link_local() || on_link.on_link(address),
+        IpAddr::V6(a) => {
+            a.is_multicast()
+                || a.is_unicast_link_local()
+                || on_link.in_local(address)
+                || (unknown && a.is_unique_local())
+        }
+    }
+}
+
+/// The IPv4 ranges whose prefixes Android 17 counts as local, by `isPrefixLocal`'s rule: private (RFC 1918), CGNAT (RFC
+/// 6598) and link-local, each as its first address and its length.
+const LOCAL_V4: [([u8; 4], u8); 5] = [
+    ([10, 0, 0, 0], 8),
+    ([172, 16, 0, 0], 12),
+    ([192, 168, 0, 0], 16),
+    ([100, 64, 0, 0], 10),
+    ([169, 254, 0, 0], 16),
+];
+
+/// Whether Android 17 counts the prefix `address`/`length` as local (`android-17.0.0_r1`'s `isPrefixLocal`, as the
+/// audit's J6 reads it): an IPv4 prefix only as a whole within one of [`LOCAL_V4`]'s ranges, an IPv6 prefix of any
+/// length; never one of length 0 or longer than its family's addresses.
+fn prefix_local(address: IpAddr, length: u8) -> bool {
+    match address {
+        IpAddr::V4(_) => {
+            (1..=32).contains(&length)
+                && LOCAL_V4.iter().any(|&(range, bits)| {
+                    length >= bits && within(address, IpAddr::from(range), bits)
+                })
+        }
+        IpAddr::V6(_) => (1..=128).contains(&length),
     }
 }
 
@@ -247,6 +341,30 @@ mod tests {
         let at = |address: [u8; 4]| std::net::SocketAddr::from((address, 443));
         assert!(!android_local(&public, at([93, 184, 216, 34]), &[]));
         assert!(android_local(&public, at([100, 64, 7, 9]), &[]));
+        // A Wi-Fi network of 10.0.0.0/8 (the review's E2): Android 17 takes its whole prefix, which unit B's floor of
+        // /16 for the record's rule must not narrow here; a /12 of 172.16 likewise, and IPv6 wider than /48.
+        let wide = OnLink::new(
+            [
+                (IpAddr::from([10, 1, 2, 3]), 8),
+                (IpAddr::from([172, 16, 0, 9]), 12),
+                (IpAddr::from([0xfd00, 0, 0, 0, 0, 0, 0, 1]), 40),
+            ],
+            Transport::Wifi,
+        );
+        assert!(
+            android_local(&wide, at([10, 200, 7, 9]), &[]),
+            "a /8 Wi-Fi's host"
+        );
+        assert!(
+            android_local(&wide, at([172, 31, 1, 1]), &[]),
+            "a /12 Wi-Fi's host"
+        );
+        let v6 = std::net::SocketAddr::new(IpAddr::from([0xfd00, 0, 0x99, 0, 0, 0, 0, 1]), 443);
+        assert!(android_local(&wide, v6, &[]), "a /40 IPv6 prefix's host");
+        assert!(
+            !android_local(&wide, at([192, 168, 1, 1]), &[]),
+            "another private subnet"
+        );
     }
 
     /// The table both sides hold (`core/net/testdata/local-addresses.tsv`): the address, the prefixes as
@@ -290,6 +408,85 @@ mod tests {
             rows += 1;
         }
         assert!(rows >= 20, "the table has {rows} rows");
+    }
+
+    /// K J-4: Android 17's set takes the directly connected routes on every transport, a cellular one's too, which the
+    /// record's rule leaves out there; a route's IPv4 prefix counts only as a whole within a local range.
+    #[test]
+    fn android_17s_set_takes_the_directly_connected_routes() {
+        let cellular = OnLink::with_routes(
+            [(IpAddr::from([10, 20, 30, 40]), 32)],
+            [
+                (IpAddr::from([10, 20, 0, 0]), 16),
+                (IpAddr::from([11, 0, 0, 0]), 8),
+                (IpAddr::from([10, 0, 0, 0]), 7),
+            ],
+            Transport::Cellular,
+        );
+        let at = |address: [u8; 4]| std::net::SocketAddr::from((address, 443));
+        assert!(
+            android_local(&cellular, at([10, 20, 9, 9]), &[]),
+            "a host of the cellular network's route"
+        );
+        assert!(
+            !cellular.on_link(IpAddr::from([10, 20, 9, 9])),
+            "the record's rule takes no cellular route"
+        );
+        assert!(
+            !android_local(&cellular, at([11, 1, 1, 1]), &[]),
+            "a public route is not local"
+        );
+        assert!(
+            !android_local(&cellular, at([10, 99, 1, 1]), &[]),
+            "a /7 is not within 10/8 whole"
+        );
+        let wifi = OnLink::with_routes([], [(IpAddr::from([192, 168, 4, 0]), 22)], Transport::Wifi);
+        assert!(
+            wifi.on_link(IpAddr::from([192, 168, 6, 1])),
+            "on Wi-Fi the record takes the route"
+        );
+        assert!(android_local(&wifi, at([192, 168, 6, 1]), &[]));
+    }
+
+    /// E6: before any network was told, every private, CGNAT and link-local IPv4 address and every unique local IPv6
+    /// address is local, so that nothing there leaves for an app without its grant until the set comes; public ones are
+    /// not.
+    #[test]
+    fn with_no_network_told_the_local_ranges_are_local() {
+        let none = OnLink::default();
+        let at = |address: IpAddr| std::net::SocketAddr::new(address, 80);
+        for address in [
+            [10, 0, 0, 5],
+            [172, 20, 1, 1],
+            [192, 168, 1, 1],
+            [100, 64, 0, 9],
+            [169, 254, 3, 3],
+        ] {
+            assert!(
+                android_local(&none, at(IpAddr::from(address)), &[]),
+                "{address:?}"
+            );
+        }
+        assert!(android_local(
+            &none,
+            at(IpAddr::from([0xfd00, 0, 0, 0, 0, 0, 0, 1])),
+            &[]
+        ));
+        assert!(!android_local(
+            &none,
+            at(IpAddr::from([93, 184, 216, 34])),
+            &[]
+        ));
+        assert!(!android_local(
+            &none,
+            at(IpAddr::from([0x2001, 0xdb8, 0, 0, 0, 0, 0, 1])),
+            &[]
+        ));
+        let told = OnLink::new([(IpAddr::from([10, 0, 2, 0]), 24)], Transport::Wifi);
+        assert!(
+            !android_local(&told, at(IpAddr::from([192, 168, 1, 1])), &[]),
+            "once told, the set alone"
+        );
     }
 
     /// Rule 2 alone, for the network's own proxy (S2): a private address on another subnet and link-local are not on

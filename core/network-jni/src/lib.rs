@@ -1777,7 +1777,8 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeFlowRou
 /// messengers' apps, each UID of `uids` of the family at the same place in `families` (0 Telegram, 1 `WhatsApp`, 2
 /// Signal), the proxies Android's setting names, one `host port` a line in `android` (W8, part 2a; ADR 0052), whether
 /// Private DNS is strict on the network part's network, and the network beneath's on-link prefixes, one `address
-/// length` a line in `onLink`, with its transport (0 unknown, 1 Wi-Fi, 2 Ethernet, 3 cellular, 4 other), for the
+/// length` a line in `onLink` for a link address's and `address length route` for a directly connected route
+/// ([`on_link_of`]), with its transport (0 unknown, 1 Wi-Fi, 2 Ethernet, 3 cellular, 4 other), for the
 /// "local" fact (the proxy record's unit B); and (unit C) the apps whose own proxies the user chose to log, the tools,
 /// and Android's PAC handler's UID, or -1 for none; and (unit D) the tools whose own connections the user chose to log;
 /// and (W9, the threat model's fixes, M1) whether Android 17's local-network rule holds, with the network beneath's DNS
@@ -1887,18 +1888,35 @@ fn uids_of(values: &[i32], most: usize, applications: bool) -> Vec<u32> {
         .collect()
 }
 
-/// The network beneath's on-link prefixes of `nativeProxies`: lines that do not parse are left out, and
-/// [`datapavan_net::local::OnLink::new`] keeps at most its bound, none of length 0 or wider than it allows.
+/// The network beneath's prefixes of `nativeProxies`, one `address length` a line for a link address's own prefix and
+/// `address length route` for a directly connected route (W9, the threat model's fixes, K J-4): lines that do not parse,
+/// or carry another mark, are left out, and [`datapavan_net::local::OnLink::with_routes`] keeps at most its bound of
+/// each set, by each set's rule.
 fn on_link_of(lines: &str, transport: jint) -> datapavan_net::local::OnLink {
-    let prefixes = lines
+    let parsed: Vec<(std::net::IpAddr, u8, bool)> = lines
         .lines()
         .take(4 * datapavan_net::local::MAX_PREFIXES)
         .filter_map(|line| {
-            let (address, length) = line.trim().split_once(' ')?;
-            Some((address.trim().parse().ok()?, length.trim().number().ok()?))
-        });
-    datapavan_net::local::OnLink::new(
-        prefixes,
+            let mut words = line.split_whitespace();
+            let address = words.next()?.parse().ok()?;
+            let length = words.next()?.number().ok()?;
+            let route = match words.next() {
+                None => false,
+                Some("route") => true,
+                Some(_) => return None,
+            };
+            words.next().is_none().then_some((address, length, route))
+        })
+        .collect();
+    let of = |routes: bool| {
+        parsed
+            .iter()
+            .filter(move |&&(_, _, route)| route == routes)
+            .map(|&(address, length, _)| (address, length))
+    };
+    datapavan_net::local::OnLink::with_routes(
+        of(false),
+        of(true),
         datapavan_net::local::Transport::from_code(transport),
     )
 }
@@ -2115,6 +2133,27 @@ mod tests {
 
     fn process() -> MutexGuard<'static, ()> {
         PROCESS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// K J-4: a line marked `route` is one of the network's directly connected routes: Android 17's set takes it on a
+    /// cellular network too, where the record's rule does not; an unmarked line is a link address's own prefix.
+    #[test]
+    fn a_route_line_reaches_android_17s_set_on_every_transport() {
+        let cellular = on_link_of("10.20.30.40 32\n10.20.0.0 16 route\n", 3);
+        let host = SocketAddr::from(([10, 20, 9, 9], 443));
+        assert!(datapavan_net::local::android_local(&cellular, host, &[]));
+        assert!(
+            !cellular.on_link(host.ip()),
+            "the record takes no cellular route"
+        );
+        let wifi = on_link_of("192.168.4.0 22 route\n", 1);
+        assert!(wifi.on_link(std::net::IpAddr::from([192, 168, 6, 1])));
+        assert!(
+            on_link_of("10.0.0.0 8 gateway\n", 1)
+                .local_prefixes()
+                .is_empty(),
+            "an unknown mark"
+        );
     }
 
     struct NoPlatform;

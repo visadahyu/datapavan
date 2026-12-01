@@ -8,6 +8,7 @@ import android.net.LinkProperties
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.RouteInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -655,7 +656,8 @@ class NetworkVpnService : VpnService() {
         // same encrypted way (the proxy record's unit B, M5); outside strict it never does, so no proxy's name goes out
         // in plain DNS.
         val strict = dnsState.value is PrivateDns.Strict
-        val (onLink, transport) = onLinkOf(current)
+        val beneathNetwork = beneathForFacts()
+        val (onLink, transport) = onLinkOf(beneathNetwork)
         val pacHandler = org.visadahyu.datapavan.network.proxy.PacHandler.uid(packageManager)
         // The tools whose own connections follow R10 (unit D, audit-D M3), the chain's tool at once: those the engine
         // counts as tools, and that no app's choice covers.
@@ -686,7 +688,7 @@ class NetworkVpnService : VpnService() {
         // Android 17's local-network rule (W9, the threat model's fixes, M1; ADR 0034, point 5): where the permission
         // resolves, and while no proxy of Android's setting is in force, the network beneath's or the global one, as
         // Android 17 itself skips it then; with that network's DNS servers, whose port 53 it exempts.
-        val beneath = current?.let { connectivity.getLinkProperties(it) }
+        val beneath = beneathNetwork?.let { connectivity.getLinkProperties(it) }
         val localRule = localGrants.ruleOn() && connectivity.defaultProxy == null && beneath?.httpProxy == null
         val localDns = beneath?.dnsServers.orEmpty().joinToString("\n") { it.hostAddress.orEmpty().substringBefore('%') }
         val hand = { lines: List<String> ->
@@ -832,29 +834,54 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * The on-link prefixes of [network], the network beneath, one `address length` a line, and its transport's code (0 none,
-     * 1 Wi-Fi, 2 Ethernet, 3 cellular, 4 other), for the engine's "local" fact (the proxy record's unit B, R4): its link
-     * addresses' own prefixes, and on Wi-Fi and Ethernet its routes without a gateway too. Never a route of length 0, and
-     * none on a cellular network, where a data call is point to point and a modem may report its default route with no
-     * gateway (audit-B 1); the engine bounds the lengths again.
+     * The prefixes of [network], the network beneath, and its transport's code (0 none, 1 Wi-Fi, 2 Ethernet, 3 cellular, 4
+     * other), for the engine's "local" fact (the proxy record's unit B, R4) and Android 17's local set (W9, the threat
+     * model's fixes, M1, E2 and K J-4): its link addresses' own prefixes, one `address length` a line, and its directly
+     * connected routes (unicast, with no gateway), on every transport, one `address length route` a line. Never one of
+     * length 0. The engine decides what each set takes: the record's leaves out a cellular network's routes, where a data
+     * call is point to point and a modem may report its default route with no gateway (audit-B 1), and bounds the lengths;
+     * Android 17's takes them as `android-17.0.0_r1` does, with no bound of length (core/net/src/local.rs).
      */
     private fun onLinkOf(network: Network?): Pair<String, Int> {
-        val (prefixes, transport) = prefixesOf(network)
-        return prefixes.map { (address, length) -> "${address.hostAddress?.substringBefore('%')} $length" }.distinct()
-            .joinToString("\n") to transport
+        network ?: return "" to 0
+        val transport = transportOf(network)
+        val properties = connectivity.getLinkProperties(network) ?: return "" to transport
+        val line = { address: InetAddress, length: Int -> "${address.hostAddress?.substringBefore('%')} $length" }
+        val addresses = properties.linkAddresses.filter { it.prefixLength > 0 }.map { line(it.address, it.prefixLength) }
+        val routes = properties.routes.filter { it.type == RouteInfo.RTN_UNICAST && !it.hasGateway() && it.destination.prefixLength > 0 }
+            .map { line(it.destination.address, it.destination.prefixLength) + " route" }
+        return (addresses + routes).distinct().joinToString("\n") to transport
     }
 
-    /** [onLinkOf]'s prefixes as addresses and lengths, with the transport's code. */
-    private fun prefixesOf(network: Network?): Pair<List<Pair<InetAddress, Int>>, Int> {
-        network ?: return emptyList<Pair<InetAddress, Int>>() to 0
+    /**
+     * The network beneath for the engine's local facts: the one followed ([current]), else, at a start before the network
+     * callback's first answer, the active network while it is not a VPN, as it is before the tunnel is established (the
+     * review's E6), so that the first hand carries the network's own prefixes; else none, which the engine reads as no
+     * network told.
+     */
+    private fun beneathForFacts(): Network? = current ?: connectivity.activeNetwork?.takeIf { network ->
+        connectivity.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) == true
+    }
+
+    /** The transport's code of [network]: 0 none known, 1 Wi-Fi, 2 Ethernet, 3 cellular, 4 other. */
+    private fun transportOf(network: Network): Int {
         val capabilities = connectivity.getNetworkCapabilities(network)
-        val transport = when {
+        return when {
             capabilities == null -> 0
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> 1
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> 2
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> 3
             else -> 4
         }
+    }
+
+    /**
+     * The record's on-link prefixes of [network] as addresses and lengths, with the transport's code, for the network's
+     * own proxy (S2): its link addresses' own prefixes, and on Wi-Fi and Ethernet its routes without a gateway too.
+     */
+    private fun prefixesOf(network: Network?): Pair<List<Pair<InetAddress, Int>>, Int> {
+        network ?: return emptyList<Pair<InetAddress, Int>>() to 0
+        val transport = transportOf(network)
         val properties = connectivity.getLinkProperties(network) ?: return emptyList<Pair<InetAddress, Int>>() to transport
         val prefixes = properties.linkAddresses.map { it.address to it.prefixLength } +
             if (transport == 1 || transport == 2) {

@@ -583,6 +583,7 @@ fn rewritten(
 /// carry tries directly first as before, beside Android, and Android's answer is awaited only before the proxy's
 /// steps, which need the app (audit m6): a direct way that answers costs nothing more than one load of the setting.
 /// The last value says whether the flow went through that proxy.
+#[allow(clippy::too_many_lines)]
 async fn upstream(
     shared: &Arc<Shared>,
     app: SocketAddr,
@@ -640,8 +641,17 @@ async fn upstream(
             ));
         }
         let (upstream, via, proxied) = match shared.route(uid, destination) {
-            Route::Direct if local && local_refused(shared, uid, destination).await => {
-                (Err(io::ErrorKind::ConnectionRefused.into()), None, false)
+            // Android 17's local network (M1), directly or through the tool, which would reach it under its own grant
+            // (E7): an app without its own grant is refused before anything leaves.
+            route @ (Route::Direct | Route::Tool(_))
+                if local && local_refused(shared, uid, destination).await =>
+            {
+                let via = if let Route::Tool(chain) = route {
+                    Some(chain)
+                } else {
+                    None
+                };
+                (Err(io::ErrorKind::ConnectionRefused.into()), via, false)
             }
             Route::Direct => {
                 let (upstream, proxied) =
@@ -1655,5 +1665,86 @@ mod tests {
                 generation: 2
             }
         );
+    }
+
+    /// A platform that names the tool's port as the tool's and every other end as the chained app's, and answers the
+    /// app's own local-network grant.
+    struct LocalChain {
+        tool_port: u16,
+        allowed: Option<bool>,
+    }
+
+    const CHAINED: u32 = 10_300;
+    const TOOL: u32 = 10_200;
+
+    impl super::super::Platform for LocalChain {
+        fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+            Some(
+                if local.ip().is_loopback() && local.port() == self.tool_port {
+                    TOOL
+                } else {
+                    CHAINED
+                },
+            )
+        }
+
+        fn protect(&self, _: std::os::fd::RawFd) -> bool {
+            true
+        }
+
+        fn log(&self, _: &[u8]) {}
+
+        fn local_allowed(&self, _: u32) -> Option<bool> {
+            self.allowed
+        }
+    }
+
+    /// E7 (W9, the threat model's fixes; ADR 0034, point 5): on Android 17, a chained app's flow to the local network is
+    /// refused for an app without its own grant before the tool is asked, as Android refuses it directly: the tool would
+    /// reach the local network under its own grant. Counted with the local network's refusals.
+    #[tokio::test]
+    async fn a_chained_apps_local_flow_needs_its_own_grant() -> io::Result<()> {
+        let tool = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let platform = LocalChain {
+            tool_port: tool.local_addr()?.port(),
+            allowed: Some(false),
+        };
+        let shared = Arc::new(super::super::tests::shared_with(Arc::new(platform)));
+        shared.apply_proxies(super::super::ProxySetting {
+            on_link: crate::local::OnLink::new(
+                [(IpAddr::from([10, 0, 2, 0]), 24)],
+                crate::local::Transport::Wifi,
+            ),
+            local_rule: true,
+            local_dns: vec![IpAddr::from([10, 0, 2, 3])],
+            ..super::super::ProxySetting::default()
+        });
+        *lock(&shared.chain) = Some(Arc::new(super::super::Chain {
+            proxy: tool.local_addr()?,
+            credentials: None,
+            tool: TOOL,
+            apps: Some([CHAINED].into_iter().collect()),
+            udp: true,
+            log_destinations: false,
+        }));
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        let printer = SocketAddr::from(([10, 0, 2, 2], 631));
+        let (went, asked) = tokio::join!(
+            tokio::time::timeout(Duration::from_secs(2), upstream(&shared, app, printer)),
+            tokio::time::timeout(Duration::from_millis(500), tool.accept()),
+        );
+        assert!(
+            asked.is_err(),
+            "the tool was asked for the app's local flow"
+        );
+        assert!(
+            matches!(went, Ok(Some((Some(CHAINED), Err(ref e), ..))) if e.kind() == io::ErrorKind::ConnectionRefused),
+            "the chained app's local flow was not refused"
+        );
+        assert_eq!(
+            shared.counters.snapshot()[super::super::TOOL_PORT_STRANGER + 2],
+            1
+        );
+        Ok(())
     }
 }
