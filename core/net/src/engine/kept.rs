@@ -209,7 +209,7 @@ async fn run(
 
 /// A connection to `resolver` through `chain`'s tool.
 async fn open(shared: &Arc<Shared>, chain: &Chain, resolver: SocketAddr) -> io::Result<TcpStream> {
-    let mut stream = connect_proxy(shared, chain.proxy).await?;
+    let mut stream = connect_proxy(shared, chain).await?;
     socks5::handshake(
         &mut stream,
         chain.credentials.as_ref(),
@@ -273,6 +273,28 @@ fn repeats(answer: &[u8], question: &(String, u16, u16)) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// C1 (W9, the threat model's fixes): a chained app's lookups through the tool open no session with a stranger that
+    /// took the tool's port, and with the tool they do.
+    #[tokio::test]
+    async fn lookups_through_the_tool_write_nothing_to_a_stranger() {
+        use super::super::chain::port::{STRANGER, TOOL, chained, port, refusals, settle};
+        use std::sync::atomic::Ordering;
+        let resolver = SocketAddr::from(([9, 9, 9, 9], 53));
+        let stranger = port(true).await;
+        let (shared, _, chain) = chained(&stranger, &[Some(STRANGER)]);
+        assert!(open(&shared, &chain, resolver).await.is_err());
+        settle().await;
+        assert_eq!(
+            stranger.bytes.load(Ordering::SeqCst),
+            0,
+            "no byte, no password"
+        );
+        assert_eq!(refusals(&shared), (1, 0));
+        let tool = port(true).await;
+        let (shared, _, chain) = chained(&tool, &[Some(TOOL)]);
+        assert!(open(&shared, &chain, resolver).await.is_ok());
+    }
 
     fn query(id: [u8; 2], name: &[u8]) -> Vec<u8> {
         let mut q = vec![id[0], id[1], 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
