@@ -191,8 +191,10 @@ private fun TrustWarning(candidate: Pending, onTake: () -> Unit, onKeep: () -> U
 @StringRes
 internal fun trustChangeText(change: TrustChange): Int = when (change) {
     TrustChange.ODOH -> R.string.data_trust_odoh
+    TrustChange.DNS_PRESETS -> R.string.data_trust_dns
     TrustChange.ROOTS -> R.string.data_trust_roots
     TrustChange.REVOCATIONS_REMOVED -> R.string.data_trust_revocations
+    TrustChange.SYSTEM_KEYS_REMOVED -> R.string.data_trust_system_keys
     TrustChange.SIGNING_KEY -> R.string.data_trust_key
 }
 

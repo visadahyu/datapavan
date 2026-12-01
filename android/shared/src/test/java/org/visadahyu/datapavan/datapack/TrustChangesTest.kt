@@ -28,6 +28,9 @@ class TrustChangesTest {
         "odoh/relays.tsv" to "relay\tNuma\n",
         "odoh/targets.tsv" to "target\tcrypto.sx\n",
         "odoh/pairs.tsv" to "relay\ttarget\n",
+        "dns-presets/presets.tsv" to "quad9-doh\tQuad9\tQuad9\tCH\tdoh\thttps://dns.quad9.net/dns-query\t9.9.9.9\t2620:fe::fe\n",
+        "dns-presets/SOURCE" to "retrieved: 2026-11-20\n",
+        TrustChanges.SYSTEM_KEYS_PATH to "# keys\n$LEAKED\tleaked\tapvi-1\n$TEST_KEY\taosp-test\tplatform\n",
         "exodus/trackers.tsv" to "1\tOne\n",
     )
     private val bundled = pack(1, files)
@@ -54,6 +57,43 @@ class TrustChangesTest {
         val installed = pack(2, files + ("odoh/extra.tsv" to "x\n"))
         assertEquals(listOf(TrustChange.ODOH), changes(pack(3, files), installed))
         assertEquals(emptyList<TrustChange>(), changes(pack(3, files + ("odoh/extra.tsv" to "x\n")), installed))
+    }
+
+    /**
+     * A preset's endpoint, bootstrap addresses and pins decide where the user's names go, with their address (review
+     * O J1): any change of `dns-presets/` is told, in Advanced only, as `odoh/` is.
+     */
+    @Test
+    fun `any change in dns-presets is told, in Advanced only`() {
+        val row = files.getValue("dns-presets/presets.tsv")
+        val moved = mapOf(
+            "endpoint" to row.replace("https://dns.quad9.net/dns-query", "https://dns.example/dns-query"),
+            "ipv4" to row.replace("9.9.9.9", "203.0.113.9"),
+            "ipv6" to row.replace("2620:fe::fe", "2001:db8::9"),
+            "pins" to row.trimEnd() + "\t-\t-\t-\t-\tsha256/AAAA\n",
+            "a row added" to row + row.replace("quad9-doh", "other-doh"),
+            "a file added" to row,
+        ).mapValues { (name, presets) ->
+            val extra = if (name == "a file added") mapOf("dns-presets/more.tsv" to "x\n") else emptyMap()
+            pack(2, files + ("dns-presets/presets.tsv" to presets) + extra)
+        }
+        assertEquals(emptyMap<String, List<TrustChange>>(), moved.mapValues { changes(it.value) }.filterValues { it != listOf(TrustChange.DNS_PRESETS) })
+        assertEquals(emptyList<TrustChange>(), changes(moved.getValue("endpoint"), network = false))
+    }
+
+    /**
+     * A key taken off `system-keys/keys.tsv` no longer marks the apps it signs (review O J1): the same kind of change as
+     * a revocation removed, told in both editions; a key added, or a row's comment, is not.
+     */
+    @Test
+    fun `untrusted system keys removed are told, keys added are not`() {
+        val path = TrustChanges.SYSTEM_KEYS_PATH
+        val list = files.getValue(path)
+        assertEquals(listOf(TrustChange.SYSTEM_KEYS_REMOVED), changes(pack(2, files + (path to list.lines().filterNot { "leaked" in it }.joinToString("\n")))))
+        assertEquals(listOf(TrustChange.SYSTEM_KEYS_REMOVED), changes(pack(2, files + (path to list.replace("aosp-test", "unknown-kind"))), network = false))
+        assertEquals(listOf(TrustChange.SYSTEM_KEYS_REMOVED), changes(pack(2, files + (path to "# none\n"))))
+        assertEquals(emptyList<TrustChange>(), changes(pack(2, files + (path to "$list${"c".repeat(64)}\tleaked\tapvi-3\n"))))
+        assertEquals(emptyList<TrustChange>(), changes(pack(2, files + (path to "# reordered\n" + list.lines().reversed().joinToString("\n")))))
     }
 
     @Test
@@ -118,7 +158,13 @@ class TrustChangesTest {
     fun `every change is told together, in one order`() {
         val all = pack(
             2,
-            files + mapOf(TrustChanges.ROOTS_PATH to pem(ROOT_C), TrustChanges.REVOKED_PATH to "", "odoh/pairs.tsv" to ""),
+            files + mapOf(
+                TrustChanges.ROOTS_PATH to pem(ROOT_C),
+                TrustChanges.REVOKED_PATH to "",
+                "odoh/pairs.tsv" to "",
+                "dns-presets/presets.tsv" to "",
+                TrustChanges.SYSTEM_KEYS_PATH to "",
+            ),
             keys = listOf(OLD_KEY, NEW_KEY),
         )
         assertEquals(TrustChange.entries.toList(), changes(all))
@@ -127,6 +173,8 @@ class TrustChangesTest {
     private companion object {
         const val OLD_KEY = "RWSoldkey"
         const val NEW_KEY = "RWSnewkey"
+        const val LEAKED = "2464ddfefa071f268ea7667123df05ead2293272ff2a64d9cee021c38b46c6af"
+        const val TEST_KEY = "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8"
 
         /** A file of the test resources' `attestation/`, written by its `generate.sh`. */
         fun resource(name: String): String = TrustChangesTest::class.java.getResource("/attestation/$name")!!.readText()

@@ -35,8 +35,10 @@ class DataSourcesTest {
     fun `each change of trust is told in its own words`() {
         val expected = mapOf(
             TrustChange.ODOH to R.string.data_trust_odoh,
+            TrustChange.DNS_PRESETS to R.string.data_trust_dns,
             TrustChange.ROOTS to R.string.data_trust_roots,
             TrustChange.REVOCATIONS_REMOVED to R.string.data_trust_revocations,
+            TrustChange.SYSTEM_KEYS_REMOVED to R.string.data_trust_system_keys,
             TrustChange.SIGNING_KEY to R.string.data_trust_key,
         )
         assertEquals(TrustChange.entries.toSet(), expected.keys)

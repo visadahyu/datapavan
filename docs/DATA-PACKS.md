@@ -97,19 +97,32 @@ the data in use (`datapack/TrustChanges.kt`), and before it is taken the *Data s
 words, whether it:
 - changes any file of `odoh/` (the relays, the targets, their keys, and the operator, person, jurisdiction and
   network facts the pair rule reads), in Datapavan Advanced only, since Basic never resolves a name;
-- changes the attestation roots (`attestation/google-roots.pem`), compared as the set of certificates, so that their
-  order and line ends do not count;
+- changes any file of `dns-presets/` (each DoH and DoT service's endpoint, bootstrap addresses and pins, and what the
+  network screen says of it), in Datapavan Advanced only: a preset the user chose sees their address and every name
+  their apps look up through it (the threat model's fixes, review O J1);
+- changes the attestation roots (`attestation/google-roots.pem`), compared as the set of the keys the hardware check
+  trusts, so that their order, line ends and a root reissued with the same key do not count. The check and the
+  warning read the file one way (`datapack/AttestationRoots.kt`): plain `CERTIFICATE` blocks with white space between,
+  each block one certificate; a file in any other form (a PKCS#7 bag, an `X509 CERTIFICATE` or `TRUSTED CERTIFICATE`
+  block, text outside the blocks), which Android's certificate factory would read otherwise, is a change, and the check
+  trusts no root from it (review O-C1);
 - takes serials off the attestation revocation list (`attestation/revoked-serials.txt`), read as the hardware check
   reads it; adding serials is not a change of trust;
+- takes keys off the system signing keys that cannot be trusted (`system-keys/keys.tsv`: makers' leaked keys, AOSP's
+  test keys, Google's development keys), read as the audit reads them (`datapack/SystemKeyRows.kt`), so that the apps
+  they sign would no longer be named; adding keys is not a change of trust;
 - makes a data-signing key trusted that was not before: a new key announced, or one the pack in use revoked and this
   one does not.
 
 The user may take the pack ("Use this pack") or keep the data in use. Taking it checks it again against the data in
 use then, and a pack that would change more than the user was shown is shown again. The project's own packs make
 these changes too, now and then (a new list of revoked keys, a rotation, a new relay), so the warning says to take
-such a pack only from the project's release page or from someone the user trusts. Other datasets (the official
-signers of tools, the blocking grades, the tools' ports) change without a warning: a key holder can still change
-them, which DESIGN §8 states as a limit (A10).
+such a pack only from the project's release page or from someone the user trusts. Every other dataset changes without
+a warning: the official signers of apps and tools (`app-signers/`), the tools' facts, ports and guides (`tools/`), the
+blocking grades and lists (`blocking/`), the trackers and SDKs the audit names (`exodus/`, `sdks/`, `sdk-needs/`), who
+owns what (`owners/`), the public suffix list the names' rules read (`public-suffix/`), the apps the plan never
+touches (`remediation/`), the battery managers' steps (`battery/`) and Android's labels (`android-labels/`); and in Basic, which
+uses neither, `odoh/` and `dns-presets/`. A key holder can still change them, which DESIGN §8 states as a limit (A10).
 
 **Old data.** The app cannot know whether a newer pack exists, or whether someone keeps it from the
 user. When the pack in use is more than six months old, the overview says so and links to the *Data

@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.audit
 
+import org.visadahyu.datapavan.datapack.SystemKeyRows
+
 /** Why a system signing key cannot be trusted (`data/system-keys`, ADR 0023). */
 enum class KeyKind {
     /** One of AOSP's test keys, whose private halves are public. */
@@ -66,10 +68,9 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
     }
 
     companion object {
-        const val PATH = "system-keys/keys.tsv"
+        const val PATH = SystemKeyRows.PATH
         const val SYSTEM_UID = 1000
         private const val PLAY_STORE = "com.android.vending"
-        private val SHA256 = Regex("[0-9a-f]{64}")
         private val KINDS = mapOf("aosp-test" to KeyKind.AOSP_TEST, "google-dev" to KeyKind.GOOGLE_DEV, "leaked" to KeyKind.LEAKED)
 
         /**
@@ -89,13 +90,10 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
             "vivo" to setOf("com.bbk.appstore"),
         )
 
-        /** Reads `keys.tsv` as `data/system-keys` holds it. Malformed lines are skipped. */
-        fun parse(tsv: String): SystemKeys = SystemKeys(
-            tsv.lineSequence()
-                .filter { it.isNotBlank() && !it.startsWith("#") }
-                .map { it.split('\t') }
-                .filter { it.size >= 2 && SHA256.matches(it[0]) && it[1] in KINDS }
-                .associate { it[0] to KINDS.getValue(it[1]) },
-        )
+        /**
+         * Reads `keys.tsv` as `data/system-keys` holds it, through the reader the trust warning uses too
+         * ([SystemKeyRows]). Malformed lines are skipped.
+         */
+        fun parse(tsv: String): SystemKeys = SystemKeys(SystemKeyRows.parse(tsv).mapValues { KINDS.getValue(it.value) })
     }
 }
