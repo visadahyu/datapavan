@@ -562,7 +562,8 @@ ok "the wipe cleared the clipboard of the value copied from Datapavan before it"
 open_network
 within 10 locked_screen || fail "after the wipe, the network screen showed before Advanced's code"
 tap_id lock-forgot || fail "no \"Forgot the code\" on the lock screen"
-within 10 tap_id lock-forgot-confirm || fail "\"Forgot the code\" asked for no confirmation"
+# The confirmation is a dialog, a window of its own, whose test tags are not resource ids: its button by its words.
+within 10 tap_text "Delete and open" || fail "\"Forgot the code\" asked for no confirmation"
 within 30 has_id lock-set-code || fail "after \"Forgot the code\", no new code was asked for"
 [ "$(state_of profile-frozen)" = true ] || fail "the forgotten-code wipe ended the frozen copy while the tunnel runs"
 NEW_CODE=24680
