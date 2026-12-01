@@ -374,10 +374,12 @@ jobs:
   #   scripts/smoke-network.sh) and its engine end to end (TCP, UDP, DNS, refused and unreachable
   #   destinations, each flow's owner, a network switch, scripts/verify-network.sh), its chaining through a
   #   test tool's SOCKS5 proxy on the phone (the tool found, TCP, UDP and lookups through it, a wrong
-  #   password refused, nothing direct once it stops, scripts/verify-chain.sh), its connection log (flows
-  #   with their bytes, no destination in the clear or in logcat, an earlier day shut while the screen is
-  #   locked, the wipe, scripts/verify-log.sh), and its release build as users get it (traffic through it,
-  #   each flow's app, the log, its memory budget, scripts/verify-network-release.sh);
+  #   password refused, nothing direct once it stops, scripts/verify-chain.sh);
+  # - activity: the network part's live counters by the apps' states (scripts/verify-activity.sh), its connection log
+  #   (flows with their bytes, no destination in the clear or in logcat, an earlier day shut while the screen is
+  #   locked, the wipe, scripts/verify-log.sh), and its release build as users get it (traffic through it, each flow's
+  #   app, the log, its memory budget, scripts/verify-network-release.sh), out of the network shard so that each fits
+  #   the emulator step's 35 minutes;
   # - audit: the audit app's smoke test (overview shown, no INTERNET permission, no crash), then the audit
   #   verification, which gives a test fixture app risky access and checks that the audit reports it, the
   #   remediation plan's hand-off, journal and undo with the same fixture, the launcher shortcuts as

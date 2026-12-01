@@ -38,14 +38,18 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SHARDS="network audit screens dns proxies blocking profile onboarding wireguard"
+SHARDS="network activity audit screens dns proxies blocking profile onboarding wireguard"
 
 # The checks of shard $1, in order.
 checks_of() {
     case $1 in
-        # The network part in Datapavan Advanced: its smoke test, its engine end to end, its chaining through a test
-        # tool, the live counters by the apps' states, its connection log, and its release build as users get it.
-        network) echo smoke-network.sh verify-network.sh verify-chain.sh verify-activity.sh verify-log.sh verify-network-release.sh ;;
+        # The network part in Datapavan Advanced: its smoke test, its engine end to end, and its chaining through a test
+        # tool.
+        network) echo smoke-network.sh verify-network.sh verify-chain.sh ;;
+        # The network part's live counters by the apps' states, its connection log, and its release build as users get
+        # it: out of the network shard since W9 parts 3 and 3b, whose CI run (46591677927) reached the emulator step's 35
+        # minutes in it with every check passing (the chain's check alone takes 18).
+        activity) echo verify-activity.sh verify-log.sh verify-network-release.sh ;;
         # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan,
         # the launcher shortcuts, the data pack import, and Android's own labels with the screens that quote them
         # (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard where

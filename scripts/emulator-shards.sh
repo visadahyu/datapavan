@@ -15,9 +15,9 @@
 #   scripts/emulator-shards.sh [--alone] [--avd NAME] [shard[:check[,check...]]...]
 #
 # With no shard named, every shard runs; a shard named with checks after a colon runs only those, on an emulator of
-# their own, as network:verify-activity.sh (scripts/emulator-shard.sh), which is how one check is measured alone,
+# their own, as activity:verify-activity.sh (scripts/emulator-shard.sh), which is how one check is measured alone,
 # each run on a freshly booted emulator. --alone runs them one after another, for timing-sensitive work
-# on a busy machine (the network shard holds the chain and release checks). The AVD defaults to CI's image,
+# on a busy machine (the network shard holds the chain check, the activity shard the release check). The AVD defaults to CI's image,
 # dp-api35-ci, which is brought to CI's phone size (1080 x 2400 at 420 dpi) with animations off, as CI's
 # runner does. Build the APKs first:
 #
@@ -190,7 +190,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
-# The log of the shard $1 (with any checks named after it, as network:verify-activity.sh).
+# The log of the shard $1 (with any checks named after it, as activity:verify-activity.sh).
 log_of() { echo "$OUT/${1//[:,]/-}.log"; }
 
 # The first even port from FIRST_PORT on whose pair no emulator, no listener and no other slot of this run holds.
