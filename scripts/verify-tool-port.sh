@@ -198,7 +198,11 @@ within 10 tool_asked || fail "the tool on its second port was not asked for the 
 received=$(grep -E '^bytes [0-9]+ [1-9]' <<<"$(stranger_log)" || true)
 [ -z "$received" ] || fail "the stranger on the tool's first port received bytes: $received"
 echo "ok: with the stranger on the tool's first port, the refusal woke a search that found the tool on its second port within ${woke} s, and the shell went through it; the stranger received no byte"
-# E9: the chain section says, in one calm line, that another app held the tool's port.
+# E9: the chain section says, in one calm line, that another app held the tool's port. The screen, in front since the
+# start, read the chain's setting before `chain-stored` changed it: it is left and opened again, as it reads its
+# settings at each start.
+adb shell input keyevent KEYCODE_HOME </dev/null
+sleep 1
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
 echo "ok: the chain section says that another app held the tool's port"
