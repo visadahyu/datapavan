@@ -9,7 +9,7 @@ use super::logbook::FlowBytes;
 use super::naming::Begun;
 use super::proxied::{Handshake, Sniff};
 use super::resolver::{TcpLookups, connect_lookups};
-use super::upstream::{connect_tcp, owner};
+use super::upstream::{connect_tcp, local_refused, owner};
 use super::{Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, is_unreachable, lock};
 use crate::nat::{Listener, Lookup, Nat};
 use crate::packet;
@@ -613,12 +613,16 @@ async fn upstream(
     // decided for its app (W8, part 3a; ADR 0053, decision 4): nothing leaves before Android named the app.
     let blocking =
         shared.blocking_on() && (lookups || shared.address_tie(destination.ip()).is_some());
+    // Android 17's local network (W9, the threat model's fixes, M1): nothing leaves before Android named the app and the
+    // app's own grant was read.
+    let local = shared.to_local_network(destination);
     if shared.chain().is_some()
         || shared.tunnels.any()
         || shared.tunnels.asks()
         || is_stand_in(destination.ip())
         || crowded
         || blocking
+        || local
     {
         // The route waits for the app's name: a chained or tunnelled app's connection must not start
         // directly, nor one its app's share may refuse, nor one of an app the network part did not name, which may be
@@ -636,6 +640,9 @@ async fn upstream(
             ));
         }
         let (upstream, via, proxied) = match shared.route(uid, destination) {
+            Route::Direct if local && local_refused(shared, uid, destination).await => {
+                (Err(io::ErrorKind::ConnectionRefused.into()), None, false)
+            }
             Route::Direct => {
                 let (upstream, proxied) =
                     beneath::finish(shared, direct(uid).await, uid, (app, destination)).await;

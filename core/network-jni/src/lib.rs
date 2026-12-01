@@ -1779,11 +1779,12 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeFlowRou
 /// Private DNS is strict on the network part's network, and the network beneath's on-link prefixes, one `address
 /// length` a line in `onLink`, with its transport (0 unknown, 1 Wi-Fi, 2 Ethernet, 3 cellular, 4 other), for the
 /// "local" fact (the proxy record's unit B); and (unit C) the apps whose own proxies the user chose to log, the tools,
-/// and Android's PAC handler's UID, or -1 for none; and (unit D) the tools whose own connections the user chose to log.
-/// Kept for the engines to come, as the chain is.
+/// and Android's PAC handler's UID, or -1 for none; and (unit D) the tools whose own connections the user chose to log;
+/// and (W9, the threat model's fixes, M1) whether Android 17's local-network rule holds, with the network beneath's DNS
+/// servers, one address a line. Kept for the engines to come, as the chain is.
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeProxies(families: IntArray, uids:
 // IntArray, android: String, strictDns: Boolean, onLink: String, transport: Int, logged: IntArray, tools: IntArray,
-// pacHandler: Int, loggedTools: IntArray)`.
+// pacHandler: Int, loggedTools: IntArray, localRule: Boolean, localDns: String)`.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeProxies<'caller>(
@@ -1799,6 +1800,8 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeProxies
     tools: JIntArray<'caller>,
     pac_handler: jint,
     logged_tools: JIntArray<'caller>,
+    local_rule: jboolean,
+    local_dns: JString<'caller>,
 ) {
     entry(unowned_env, &mut |env| -> Result<_, Error> {
         let read = |array: &JIntArray<'_>, env: &mut jni::Env<'_>| -> Result<Vec<i32>, Error> {
@@ -1811,7 +1814,14 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeProxies
         let logged_tools = read(&logged_tools, env)?;
         let android = android.try_to_string(env)?;
         let on_link = on_link.try_to_string(env)?;
+        let local_dns = local_dns.try_to_string(env)?;
         let read = ProxySetting {
+            local_rule,
+            local_dns: local_dns
+                .lines()
+                .filter_map(|line| line.trim().parse().ok())
+                .take(8)
+                .collect(),
             strict_dns,
             on_link: on_link_of(&on_link, transport),
             logged: uids_of(&logged, 512, true),
@@ -1860,6 +1870,8 @@ fn proxy_setting(families: &[i32], uids: &[i32], android: &str) -> ProxySetting 
         tools: Vec::new(),
         pac_handler: None,
         logged_tools: Vec::new(),
+        local_rule: false,
+        local_dns: Vec::new(),
     }
 }
 

@@ -236,7 +236,10 @@ internal object Engine {
      * for the "local" fact (the proxy record's unit B); and (unit C) the apps whose own proxies the user chose to log,
      * by UID ([logged]), the circumvention tools by UID ([tools]), and Android's PAC handler's UID, or -1 for none
      * ([pacHandler]), which the engine never counts among the chosen; and (unit D) the tools whose own connections the
-     * user chose to log, by UID ([loggedTools]). Kept for the engines to come, as the chain is.
+     * user chose to log, by UID ([loggedTools]); and (W9, the threat model's fixes, M1) whether Android 17's local-network
+     * rule holds ([localRule]: the permission resolves and no proxy of Android's setting is in force), with the network
+     * beneath's DNS servers, one address a line ([localDns]), whose port 53 it exempts. Kept for the engines to come, as
+     * the chain is.
      */
     external fun nativeProxies(
         families: IntArray,
@@ -249,6 +252,8 @@ internal object Engine {
         tools: IntArray,
         pacHandler: Int,
         loggedTools: IntArray,
+        localRule: Boolean,
+        localDns: String,
     )
 
     /**

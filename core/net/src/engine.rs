@@ -882,7 +882,9 @@ impl Counters {
     /// the engine sent the network's own proxy, those it answered with a `2xx`, those it refused (any other answer but
     /// `407` and `5xx`), those that asked for a password (`407`), and those it could not carry (`5xx`); the requests
     /// among them that named the destination by its name, and the sockets to the proxy that the network part would not
-    /// bind, the network having changed. None
+    /// bind, the network having changed; then (W9, the threat model's fixes, C1) the connections to the user's tool's
+    /// proxy closed before their first byte because Android named another app as the owner of the port, and those
+    /// closed because it named none, and (M1) the flows to Android 17's local network refused for their app. None
     /// names a destination: they can be read on any phone. New
     /// counters are only ever appended, so that scripts reading a column by its place keep reading the same one.
     #[must_use]
@@ -1157,6 +1159,9 @@ struct Shared {
     /// Whether the answers of the network part's own DNS address go to the apps with a time to live of 0
     /// ([`crate::dns::uncache`]), so that Android's resolver keeps none of them.
     uncached_answers: AtomicBool,
+    /// Whether Android 17's local-network rule holds ([`ProxySetting::local_rule`], M1): read before any lock, so that a
+    /// phone below Android 17 pays one load per flow for it.
+    local_rule: AtomicBool,
     /// The user's tool and the apps sent through it, while a chain is on (W6).
     chain: Mutex<Option<Arc<Chain>>>,
     /// What the chain asked the tool for in the last ten seconds, to tell what the tool opens directly for a chained
@@ -1418,6 +1423,7 @@ impl Engine {
             flushes: Mutex::default(),
             flush_wanted: Notify::new(),
             uncached_answers: AtomicBool::new(uncached_answers),
+            local_rule: AtomicBool::new(false),
             chain: Mutex::new(chain),
             carried: Mutex::default(),
             chains: AtomicU64::new(0),
@@ -2313,6 +2319,7 @@ mod tests {
             flushes: Mutex::default(),
             flush_wanted: Notify::new(),
             uncached_answers: AtomicBool::new(false),
+            local_rule: AtomicBool::new(false),
             chain: Mutex::new(None),
             carried: Mutex::default(),
             chains: AtomicU64::new(0),

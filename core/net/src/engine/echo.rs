@@ -447,7 +447,14 @@ impl Loop {
         // A stand-in address is reached only through the tool, which carries no echo: from an app
         // that goes directly, it can only be one left over from a chain that ended. A ping to a
         // multicast or broadcast address is refused without an answer, which no error may give.
-        if self.shared.chains_any_app() || is_stand_in(request.destination) {
+        // Android 17's local network (W9, the threat model's fixes, M1): an echo's app cannot be named, so while the
+        // rule holds none to the local network leaves through the engine's own ping socket, under Advanced's grant.
+        if self.shared.chains_any_app()
+            || is_stand_in(request.destination)
+            || self
+                .shared
+                .to_local_network(std::net::SocketAddr::new(request.destination, 0))
+        {
             Counters::add(&counters.echo_refused, 1);
             if let Some(error) = packet::echo_refused(packet, request) {
                 self.send(&error).await;

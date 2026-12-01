@@ -683,6 +683,12 @@ class NetworkVpnService : VpnService() {
         toolsLoggedHanded = loggedTools
         toolsHanded = tools.sorted().toIntArray()
         proxiesHanded++
+        // Android 17's local-network rule (W9, the threat model's fixes, M1; ADR 0034, point 5): where the permission
+        // resolves, and while no proxy of Android's setting is in force, the network beneath's or the global one, as
+        // Android 17 itself skips it then; with that network's DNS servers, whose port 53 it exempts.
+        val beneath = current?.let { connectivity.getLinkProperties(it) }
+        val localRule = localGrants.ruleOn() && connectivity.defaultProxy == null && beneath?.httpProxy == null
+        val localDns = beneath?.dnsServers.orEmpty().joinToString("\n") { it.hostAddress.orEmpty().substringBefore('%') }
         val hand = { lines: List<String> ->
             Engine.nativeProxies(
                 messengers.map { it.first }.toIntArray(),
@@ -695,6 +701,8 @@ class NetworkVpnService : VpnService() {
                 tools.toIntArray(),
                 pacHandler ?: -1,
                 loggedTools,
+                localRule,
+                localDns,
             )
         }
         hand(android + known.orEmpty())
@@ -1061,6 +1069,8 @@ class NetworkVpnService : VpnService() {
         if (packages != null || packagesOff) return
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: android.content.Context, intent: Intent) {
+                // Android 17's local-network grants are read again for the apps as they are now (M1).
+                localGrants.forget()
                 if (!active) return
                 applyRoutes()
                 if (debuggable) intent.data?.schemeSpecificPart?.let { debugPackagesHanded.merge(it, 1, Int::plus) }
@@ -1984,6 +1994,21 @@ class NetworkVpnService : VpnService() {
         blocking.shutdown()
         synchronized(labWorkers) { labWorkers.values.forEach { it.shutdown() } }
         super.onDestroy()
+    }
+
+    /** Android 17's local-network grants by UID (M1), kept seconds, forgotten at a change of the apps. */
+    private val localGrants by lazy { LocalGrants(packageManager) }
+
+    /**
+     * Called by the engine, off its event loop, at a flow to Android 17's local network while the rule holds (M1): 1 where
+     * the app [uid] holds `ACCESS_LOCAL_NETWORK` itself, 0 where it does not, -1 where it cannot be told, which the engine
+     * refuses as it does 0.
+     */
+    @Suppress("unused")
+    fun localAllowed(uid: Int): Int = when (localGrants.allowed(uid)) {
+        true -> 1
+        false -> 0
+        null -> -1
     }
 
     /** Called by the engine for each new flow: the app's UID, or -1 when Android does not know. */
