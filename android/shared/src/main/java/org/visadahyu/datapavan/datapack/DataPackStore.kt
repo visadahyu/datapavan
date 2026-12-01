@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.datapack
 
+import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.Stores
 import android.content.ContentResolver
 import android.content.Context
@@ -29,6 +30,8 @@ class DataPackStore private constructor(
      * pack the audit is writing that moment (review c1 of W5's third part, engine, m5).
      */
     private val cleans: Boolean,
+    /** Whether this edition uses `odoh/` (Advanced), so that a change of it is told at import ([TrustChanges.between]). */
+    private val network: Boolean,
 ) {
     /** The pack in the APK. A build that cannot read its own data is broken, so this fails loudly. */
     val bundled: DataPack by lazy {
@@ -59,37 +62,63 @@ class DataPackStore private constructor(
 
     fun text(path: String): String? = file(path)?.toString(Charsets.UTF_8)
 
-    /** Imports the pack the user picked, if it is signed by a trusted key and newer than [active]. */
-    fun import(uri: Uri): ImportResult {
+    /**
+     * Reads the pack the user picked and checks it as [verify] does; nothing is written yet. An import is three steps
+     * (the threat model's fixes, M10; the audit's J13): verify, then warn where [Pending.changes] is not empty, then
+     * [write].
+     */
+    fun verify(uri: Uri): Verification {
         val bytes = try {
             resolver.openInputStream(uri)?.use { readAtMost(it, MAX_PACK_BYTES) }
         } catch (_: IOException) {
             null
         } catch (_: SecurityException) {
             null
-        } ?: return ImportResult.Refused(PackRefusal.UNREADABLE)
-        return import(bytes)
+        } ?: return Verification.Refused(PackRefusal.UNREADABLE)
+        return verify(bytes)
     }
 
+    /**
+     * Checks [bytes] as an import: signed by a trusted key, newer than [active], each dated dataset dated
+     * ([DataPackRules.refusal]); and what the pack would change of what the app trusts ([TrustChanges.between]),
+     * compared with the files in use now. Nothing is written.
+     */
     @Synchronized
-    fun import(bytes: ByteArray): ImportResult {
-        if (bytes.size > MAX_PACK_BYTES) return ImportResult.Refused(PackRefusal.TOO_LARGE)
+    fun verify(bytes: ByteArray): Verification {
+        if (bytes.size > MAX_PACK_BYTES) return Verification.Refused(PackRefusal.TOO_LARGE)
         val trusted = trustedKeys
-        if (trusted.isEmpty()) return ImportResult.Refused(PackRefusal.NO_TRUSTED_KEYS)
+        if (trusted.isEmpty()) return Verification.Refused(PackRefusal.NO_TRUSTED_KEYS)
         val reading = when (val read = PackReader.signed(native, bytes, trusted)) {
-            is PackReading.Refused -> return ImportResult.Refused(read.reason)
+            is PackReading.Refused -> return Verification.Refused(read.reason)
             is PackReading.Read -> read
         }
-        DataPackRules.refusal(reading.pack, active)?.let { return ImportResult.Refused(it) }
-        val chain = DataPackRules.chainAfter(bundled, installedPack()?.chain.orEmpty(), trusted[reading.signer])
+        DataPackRules.refusal(reading.pack, active)?.let { return Verification.Refused(it) }
+        val current = installedPack()
+        val chain = DataPackRules.chainAfter(bundled, current?.chain.orEmpty(), trusted[reading.signer])
+        val changes = TrustChanges.between(bundled, current?.pack, reading.pack, network)
+        return Verification.Ready(Pending(reading.pack, bytes, chain, changes))
+    }
+
+    /**
+     * Takes a pack [verify] read, once the user has seen what it changes. It is checked again against the data in use
+     * now, which another import may have changed meanwhile, and written only if it changes nothing of trust beyond
+     * [Pending.changes]; otherwise the new check comes back ([ImportResult.Unconfirmed]), to be shown in turn.
+     */
+    @Synchronized
+    fun write(pending: Pending): ImportResult {
+        val again = when (val check = verify(pending.bytes)) {
+            is Verification.Refused -> return ImportResult.Refused(check.reason)
+            is Verification.Ready -> check.pending
+        }
+        if (!pending.changes.containsAll(again.changes)) return ImportResult.Unconfirmed(again)
         try {
-            write(chainFile, chain.joinToString("\n", postfix = "\n").toByteArray(Charsets.US_ASCII))
-            write(packFile, bytes)
+            write(chainFile, again.chain.joinToString("\n", postfix = "\n").toByteArray(Charsets.US_ASCII))
+            write(packFile, again.bytes)
         } catch (_: IOException) {
             return ImportResult.Refused(PackRefusal.UNREADABLE)
         }
-        installed = Installed(reading.pack, chain)
-        return ImportResult.Imported(reading.pack)
+        installed = Installed(again.pack, again.chain)
+        return ImportResult.Imported(again.pack)
     }
 
     @Synchronized
@@ -127,7 +156,7 @@ class DataPackStore private constructor(
 
         /** The process's store, read through [native], kept for the process's life (the audit's). */
         fun get(context: Context, native: PackNative): DataPackStore = instance ?: synchronized(this) {
-            instance ?: DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = true)
+            instance ?: DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = true, network = Profile.advanced(context))
                 .also { instance = it }
         }
 
@@ -136,7 +165,7 @@ class DataPackStore private constructor(
          * which needs one file of the pack now and then and keeps no copy of the pack in its memory.
          */
         fun read(context: Context, native: PackNative): DataPackStore =
-            DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = false)
+            DataPackStore(context.assets, context.contentResolver, File(context.noBackupFilesDir, Stores.DATAPACK.name), native, cleans = false, network = Profile.advanced(context))
 
         /**
          * The imported pack in [directory], checked again with [native] against the chain it was imported with
@@ -177,8 +206,26 @@ class DataPackStore private constructor(
     }
 }
 
-/** The outcome of an import. */
+/** A pack [DataPackStore.verify] read and checked, not yet written, with what it changes of trust. */
+class Pending internal constructor(
+    val pack: DataPack,
+    internal val bytes: ByteArray,
+    internal val chain: List<String>,
+    /** What taking it changes of what the app trusts; empty for a pack that changes none of it. */
+    val changes: List<TrustChange>,
+)
+
+/** The outcome of [DataPackStore.verify]. */
+sealed interface Verification {
+    data class Ready(val pending: Pending) : Verification
+    data class Refused(val reason: PackRefusal) : Verification
+}
+
+/** The outcome of [DataPackStore.write]. */
 sealed interface ImportResult {
     data class Imported(val pack: DataPack) : ImportResult
     data class Refused(val reason: PackRefusal) : ImportResult
+
+    /** Checked again, the pack changes more of trust than the user was shown: [pending] is to be shown in turn. */
+    data class Unconfirmed(val pending: Pending) : ImportResult
 }

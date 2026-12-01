@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.datapack.PackRefusal
+import org.visadahyu.datapavan.datapack.TrustChange
 
 /** What the data sources screen says of each refused pack. */
 class DataSourcesTest {
@@ -27,5 +28,18 @@ class DataSourcesTest {
         )
         assertEquals(PackRefusal.entries.toSet(), expected.keys)
         assertEquals(expected, PackRefusal.entries.associateWith(::refusalText))
+    }
+
+    /** Each change of trust an imported pack can make has words of its own (the threat model's fixes, M10). */
+    @Test
+    fun `each change of trust is told in its own words`() {
+        val expected = mapOf(
+            TrustChange.ODOH to R.string.data_trust_odoh,
+            TrustChange.ROOTS to R.string.data_trust_roots,
+            TrustChange.REVOCATIONS_REMOVED to R.string.data_trust_revocations,
+            TrustChange.SIGNING_KEY to R.string.data_trust_key,
+        )
+        assertEquals(TrustChange.entries.toSet(), expected.keys)
+        assertEquals(expected, TrustChange.entries.associateWith(::trustChangeText))
     }
 }

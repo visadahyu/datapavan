@@ -6,7 +6,9 @@
 # restart. The newer pack carries an old date, so the overview must warn that the data is old, and
 # the data sources screen must show the fingerprint that sha256sum gives; its datasets' retrieved:
 # dates are moved back to that date (scripts/datapack-test.py), since the app refuses a pack whose
-# list of revoked keys is dated after the pack (ADR 0040). The packs and the imported data are
+# list of revoked keys is dated after the pack (ADR 0040). The newer pack also takes one key off that
+# list, so the app must say so before it takes the pack (the threat model's fixes, M10; the audit's J13):
+# kept back once, with the data in use unchanged, then taken. The packs and the imported data are
 # removed afterwards.
 #
 # Checked on emulators. On a Galaxy A40 (Android 11), a file pushed over adb stays "pending" in the
@@ -94,7 +96,7 @@ sequence=$(sed -n 's/^sequence \([0-9]*\)$/\1/p' "$WORK/payload" | head -1)
 [ -n "$sequence" ] || fail "the APK has no data pack payload"
 newer=$((sequence + 1))
 "$ROOT/scripts/datapack-test.py" "$WORK/payload" "$WORK/datapavan-test-damaged.pack" --sequence "$((sequence + 2))" --corrupt
-"$ROOT/scripts/datapack-test.py" "$WORK/payload" "$WORK/datapavan-test-newer.pack" --sequence "$newer" --date 2025-01-01
+"$ROOT/scripts/datapack-test.py" "$WORK/payload" "$WORK/datapavan-test-newer.pack" --sequence "$newer" --date 2025-01-01 --unrevoke
 fingerprint=$(tail -n +3 "$WORK/datapavan-test-newer.pack" | sha256sum | cut -c1-64)
 adb shell run-as "$PKG" rm -rf no_backup/datapack >/dev/null 2>&1 || true
 for pack in "$WORK"/*.pack; do
@@ -107,7 +109,16 @@ expect "Data pack $sequence of "
 
 import_pack datapavan-test-damaged.pack
 expect "The signature does not match"
+# A pack that changes what the app trusts waits for the user's word: kept back first, then taken.
 import_pack datapavan-test-newer.pack
+expect "Data pack $newer changes what Datapavan trusts"
+expect "It takes keys off Google"
+tap_text "Keep the data in use" || fail "the warning has no way to keep the data in use"
+expect "The pack was not imported. The data in use stays."
+expect "Data pack $sequence of "
+import_pack datapavan-test-newer.pack
+expect "Data pack $newer changes what Datapavan trusts"
+tap_text "Use this pack" || fail "the warning has no way to take the pack"
 expect "Data pack $newer is now in use."
 import_pack datapavan-test-newer.pack
 expect "This pack is not newer than the one in use."

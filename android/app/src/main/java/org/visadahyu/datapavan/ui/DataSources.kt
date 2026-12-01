@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +44,9 @@ import org.visadahyu.datapavan.core.NativePacks
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.datapack.ImportResult
 import org.visadahyu.datapavan.datapack.PackRefusal
+import org.visadahyu.datapavan.datapack.Pending
+import org.visadahyu.datapavan.datapack.TrustChange
+import org.visadahyu.datapavan.datapack.Verification
 import org.visadahyu.datapavan.datapack.reflow
 
 /**
@@ -57,16 +61,31 @@ internal fun DataSources(insets: PaddingValues, onBack: () -> Unit, onImported: 
     var pack by remember { mutableStateOf(store.active) }
     var imported by remember { mutableStateOf(store.isImported) }
     var outcome by remember { mutableStateOf<ImportResult?>(null) }
+    // A pack that changes what Datapavan trusts, shown before it is taken (the threat model's fixes, M10).
+    var pending by remember { mutableStateOf<Pending?>(null) }
+    var declined by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    fun take(candidate: Pending) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { store.write(candidate) }
+            pending = (result as? ImportResult.Unconfirmed)?.pending
+            outcome = result.takeUnless { it is ImportResult.Unconfirmed }
+            if (result is ImportResult.Imported) {
+                pack = result.pack
+                imported = true
+                onImported()
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             scope.launch {
-                val result = withContext(Dispatchers.IO) { store.import(uri) }
-                outcome = result
-                if (result is ImportResult.Imported) {
-                    pack = result.pack
-                    imported = true
-                    onImported()
+                outcome = null
+                pending = null
+                declined = false
+                when (val checked = withContext(Dispatchers.IO) { store.verify(uri) }) {
+                    is Verification.Refused -> outcome = ImportResult.Refused(checked.reason)
+                    is Verification.Ready -> if (checked.pending.changes.isEmpty()) take(checked.pending) else pending = checked.pending
                 }
             }
         }
@@ -119,6 +138,17 @@ internal fun DataSources(insets: PaddingValues, onBack: () -> Unit, onImported: 
             } else {
                 Text(stringResource(R.string.data_import_unavailable), style = MaterialTheme.typography.bodyMedium)
             }
+            pending?.let { candidate ->
+                TrustWarning(
+                    candidate,
+                    onTake = { take(candidate) },
+                    onKeep = {
+                        pending = null
+                        declined = true
+                    },
+                )
+            }
+            if (declined) Text(stringResource(R.string.data_trust_kept), style = MaterialTheme.typography.bodyMedium)
             when (val result = outcome) {
                 is ImportResult.Imported -> Text(
                     stringResource(R.string.data_import_done, result.pack.sequence),
@@ -129,10 +159,41 @@ internal fun DataSources(insets: PaddingValues, onBack: () -> Unit, onImported: 
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                null -> {}
+                is ImportResult.Unconfirmed, null -> {}
             }
         }
     }
+}
+
+/**
+ * A pack that changes what Datapavan trusts (the threat model's fixes, M10; the audit's J13): each change in words, and
+ * the choice to take the pack or keep the data in use. Its signature is the project's key's, as for every pack; whether
+ * the file came from the project, or from whoever else holds that key, only the user can tell from where they got it.
+ */
+@Composable
+private fun TrustWarning(candidate: Pending, onTake: () -> Unit, onKeep: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth().testTag("data-trust-warning")) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.data_trust_title, candidate.pack.sequence),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            for (change in candidate.changes) Text(stringResource(trustChangeText(change)), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.data_trust_where), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = onTake) { Text(stringResource(R.string.data_trust_take)) }
+            TextButton(onClick = onKeep) { Text(stringResource(R.string.data_trust_keep)) }
+        }
+    }
+}
+
+/** What the warning says of each change of trust (tested: DataSourcesTest). */
+@StringRes
+internal fun trustChangeText(change: TrustChange): Int = when (change) {
+    TrustChange.ODOH -> R.string.data_trust_odoh
+    TrustChange.ROOTS -> R.string.data_trust_roots
+    TrustChange.REVOCATIONS_REMOVED -> R.string.data_trust_revocations
+    TrustChange.SIGNING_KEY -> R.string.data_trust_key
 }
 
 /** On the overview, when the data is more than six months old: the date and the way to newer data. */

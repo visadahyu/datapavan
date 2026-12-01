@@ -6,14 +6,16 @@ Debug builds trust the test key and release builds never do (docs/DATA-PACKS.md)
 embedded-signature format of signify, and Ed25519 signatures are deterministic, so OpenSSL makes the
 same bytes as `signify -S -e` would; CI has OpenSSL but not signify.
 
-    scripts/datapack-test.py PAYLOAD PACK [--sequence N] [--date YYYY-MM-DD] [--corrupt]
+    scripts/datapack-test.py PAYLOAD PACK [--sequence N] [--date YYYY-MM-DD] [--unrevoke] [--corrupt]
 
 --sequence replaces the payload's sequence number, so that a test can make a pack newer than the
 app's own, and --date its date, for example to make the data look old. Since no pack can hold data
 fetched after it was made, and the app refuses one whose attestation list says so (ADR 0040), --date
 also moves back to that day every dataset's SOURCE whose retrieved: date is later, in place and at the
-same length, so that the files keep their sizes. --corrupt changes the last byte after signing, so that
-the signature no longer matches.
+same length, so that the files keep their sizes. --unrevoke takes the first serial number off the
+attestation revocation list, by changing its last digit, also at the same length, so that the app warns
+before it takes the pack (the threat model's fixes, M10). --corrupt changes the last byte after signing,
+so that the signature no longer matches.
 """
 import argparse
 import base64
@@ -69,12 +71,30 @@ def backdate(header, files, date):
     return bytes(files)
 
 
+def unrevoke(header, files):
+    """The files after the header, with the revocation list's first serial changed in its last digit."""
+    files = bytearray(files)
+    at = 0
+    for name, size in re.findall(rb"^file (\S+) ([0-9]+)$", header, flags=re.M):
+        size = int(size)
+        if name == b"attestation/revoked-serials.txt":
+            line = re.search(rb"^([0-9a-f]+)$", bytes(files[at:at + size]), flags=re.M)
+            if not line:
+                sys.exit("the revocation list has no serial number")
+            last = at + line.end(1) - 1
+            files[last] = ord("1") if files[last] == ord("0") else ord("0")
+            return bytes(files)
+        at += size
+    sys.exit("the payload has no attestation/revoked-serials.txt")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("payload", type=pathlib.Path)
     parser.add_argument("pack", type=pathlib.Path)
     parser.add_argument("--sequence", type=int)
     parser.add_argument("--date")
+    parser.add_argument("--unrevoke", action="store_true")
     parser.add_argument("--corrupt", action="store_true")
     args = parser.parse_args()
 
@@ -90,6 +110,8 @@ def main():
                 sys.exit(f"{args.payload}: no {field} line")
     if args.date is not None:
         rest = backdate(header, rest, args.date.encode())
+    if args.unrevoke:
+        rest = unrevoke(header, rest)
     payload = header + end + rest
     number, seed = secret_key()
     signature = sign(payload, seed)
