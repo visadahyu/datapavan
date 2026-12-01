@@ -487,6 +487,28 @@ impl Resolver {
         lock(&self.search).clear();
     }
 
+    /// ADR 0047's profile cleared the live view (W9, the threat model's fixes, M5): the answers kept, the targets whose
+    /// key was asked for again and the questions being renewed go, which hold names; the ladder and the targets' keys
+    /// stay, which hold none (a key fetched anew would be a marker of its own on the network, the review's M3).
+    pub(super) fn forget_answers(&self) {
+        lock(&self.cache).clear();
+        lock(&self.refreshing).clear();
+        lock(&self.renewing).clear();
+    }
+
+    /// The tests' way in: keeps `answer` as an encrypted way's, and a question as being renewed.
+    #[cfg(test)]
+    pub(super) fn keep_for_tests(&self, answer: &[u8], now: Duration) {
+        lock(&self.cache).insert(answer, now);
+        lock(&self.renewing).push(answer.to_vec());
+    }
+
+    /// How many answers are kept, and how many questions are being renewed.
+    #[cfg(test)]
+    pub(super) fn kept_for_tests(&self) -> (usize, usize) {
+        (lock(&self.cache).len(), lock(&self.renewing).len())
+    }
+
     /// A way through the resolver's proxy opened ([`super::Engine::dns_ways_changed`]): the holds and what was learned
     /// go, as on a change of network; the keys and answers kept stay.
     pub(super) fn ways_changed(&self) {
