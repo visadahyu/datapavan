@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    C1's stranger (W9, the threat model's fixes; scripts/verify-tool-port.sh): an app of this project's own that takes a
+    circumvention tool's port on the phone's loopback while the tool is not listening, as a hostile app would, and only
+    counts what reaches it: each connection accepted, and the bytes read from it until the other end closes or five
+    seconds pass. It answers nothing and sends nothing. Emulators and the lab only; never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.datapavan.stranger">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
+    <application android:label="Datapavan port stranger" android:hasCode="true">
+        <service android:name=".StrangerService" android:exported="true" />
+    </application>
+</manifest>

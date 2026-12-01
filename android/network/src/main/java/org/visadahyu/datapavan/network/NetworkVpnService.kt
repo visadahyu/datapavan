@@ -2165,6 +2165,22 @@ class NetworkVpnService : VpnService() {
             debugDns(args.orEmpty().toList(), writer)
             debugChain(args.orEmpty().toList(), writer)
             debugTunnels(args.orEmpty().toList(), writer)
+            // C1's step 1 (W9, the threat model's fixes): who Android names behind a port of the phone (OwnerProbe).
+            OwnerProbe.dump(connectivity, args.orEmpty().toList(), writer)
+            // An app left out of the tunnel, or taken back, past the screen's rule that keeps the chain's tool in (C1,
+            // audit J2): `left-out-set PACKAGE on|off`, for the checks of a tool left out before that rule.
+            val leaving = args.orEmpty().indexOf("left-out-set").takeIf { it >= 0 }
+            val leavingApp = leaving?.let { args?.getOrNull(it + 1) }
+            val leavingOut = leaving?.let { args?.getOrNull(it + 2) }
+            if (leavingApp != null && (leavingOut == "on" || leavingOut == "off")) {
+                val store = LeftOut.of(this)
+                store.apps = if (leavingOut == "on") store.apps + leavingApp else store.apps - leavingApp
+                main.post {
+                    if (active) applyRoutes()
+                    setUpAgain()
+                }
+                writer.println("left-out-set $leavingApp $leavingOut")
+            }
             if ("find-tool" in args.orEmpty()) {
                 // Android runs dump on the main thread, where sockets are not allowed: the search runs
                 // on a thread of its own, and this debug command waits for it.
