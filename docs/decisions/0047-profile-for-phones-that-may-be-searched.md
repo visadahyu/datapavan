@@ -263,15 +263,18 @@ own that the call cannot reach: it drops its snapshot, its trackers and an opene
   share in the network part takes that step back before any store goes (W9 parts 3 and 3b's review, E2): the forgotten
   code without the profile included, whose wipe neither sweeps nor deletes onboarding's file, and a whole wipe cut short
   before its sweep, which deletes the file after. A fresh install has no always-on VPN unless the user set one, so no
-  marker of a wipe is written anywhere: the absent or unfinished file is the only sign, and a new user's phone has it
-  too. "Set up again" replays the steps apart from those passed, so that onboarding stays done and holds nothing. Held
+  marker of a wipe is written anywhere: on disk the absent or unfinished file is the only sign, and a new user's phone
+  has it too. "Set up again" replays the steps apart from those passed, so that onboarding stays done and holds nothing. Held
   is the chain's held way, the one the profile's start uses while its tool is not found (no tool's UID, a port nothing
   answers on), over every installed app; no WireGuard configuration's route is handed meanwhile, so that a tunnelled
   app falls to it too, an app installed meanwhile is answered the same way, and no app is left out of the tunnel, so
   that every flow is refused and none goes directly. The user's own start, from onboarding's start step, the network
   screen's switch or the tile after the phone's unlock, goes the normal way, with nothing chained after a wipe until
   the user chooses again. While the process that ran the wipe still runs its tunnel, its frozen copy keeps working and
-  nothing changes. Onboarding's start step, by "Start" or "Not now", releases the hold: the routes are handed from the
+  nothing changes. Meanwhile every network screen says only "Turn the VPN off to see its settings." beside the switch
+  that stops it (`Frozen`): neutral words, yet a network screen that shows nothing else is itself a sign, to someone
+  who knows Advanced, that something was erased while the VPN ran (a wipe, or "Forgot the code"), until the VPN stops.
+  A stated limit (DESIGN §8, A2; W9's threat model's fixes, the claims review's J-2). Onboarding's start step, by "Start" or "Not now", releases the hold: the routes are handed from the
   stores as at a normal start, and the apps left out are left out again. The network screen and onboarding say so in
   their first line, behind the code, with the way to release it; the ongoing notification stays as it is, under the
   profile the neutral "On". The other choice, a start with nothing chained, kept every app working and sent the
@@ -316,6 +319,14 @@ phones that may be searched, `site/content/phone-search/`, says them in English 
   It is Android's own separation, never one of [ADR 0040](0040-own-safety-in-an-untrusted-environment.md) decision
   4's signals, which name only app cloners that run Datapavan inside another app (W9's threat model's fixes, M8; the
   audit's J12).
+
+Two more limits of W9's threat model's fixes are stated in DESIGN §8 and in decision 3's table, not on these screens
+(the claims review's m-6):
+- **Your tool keeps the name and password Advanced made.** The user name and password Advanced generated for the
+  tool's proxy stay in the tool's own settings, which no Datapavan wipe reaches; where the password was made before
+  0.2.0, before the user name was, the name is `datapavan`, which names Datapavan there (M11; §8, A8).
+- **A tile you added shows on the lock screen.** The Quick Settings tile "Datapavan" shows its name and whether its
+  VPN is on, also while the phone is locked (m4; §8, A1).
 
 ### 9. No disguised icon or name
 
