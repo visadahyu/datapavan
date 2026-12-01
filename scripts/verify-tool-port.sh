@@ -126,7 +126,13 @@ grep -qF "$PASSWORD" <<<"$seen" && fail "the password is in the log or the dump"
 refused=$(( $(counter "$STRANGER_PLACE") - before ))
 [ "$refused" -ge 2 ] || fail "the engine counted $refused sessions refused for another owner, not the TCP's and the relay's"
 grep -q "pong\|hello" <<<"$answer" && fail "the shell's connection was answered: $answer"
-case $found in "tool answering"*) fail "the search found the stranger's port as the tool: $found" ;; esac
+# The search ends with the tool installed and not answering: a search still running when the command stopped waiting
+# ("tool searching") shows nothing, and fails, as the stranger's port taken as the tool's does (the claims review, m-4).
+case $found in
+    "tool answering"*) fail "the search found the stranger's port as the tool: $found" ;;
+    "tool installed "*"$TOOL"*" not-answering") ;;
+    *) fail "the search did not end with the tool not answering: ${found:-nothing}" ;;
+esac
 echo "ok: the stranger accepted $accepted connections and received no byte; $refused sessions refused for another owner (UID $STRANGER_UID); the search did not take its port ($found)"
 
 # The tool comes back on its port: the same chain carries the shell, with nothing to lift.
