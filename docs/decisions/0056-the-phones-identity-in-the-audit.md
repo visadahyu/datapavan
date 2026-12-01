@@ -148,8 +148,8 @@
   reads it. It names no actor and no country, and stays as the maintainer approved it. ADR 0047's profile is not
   built in Basic yet; when it is, whether the profile leaves that sentence to the identity page alone is a decision
   of its own (the review's n7).
-- **The emulator's check** (`scripts/verify-identity.sh`, in the audit shard). Beside the lab record's grammar, it
-  reads the app's whole log for the run, every line of each of its processes under any tag, since the framework's
+- **The emulator's check** (`scripts/verify-identity.sh`, in the audit-data shard since W9's threat model's fixes).
+  Beside the lab record's grammar, it reads the app's whole log for the run, every line of each of its processes under any tag, since the framework's
   code runs in the app's process: none may hold what Android 17's keystore echoes in its exception's message (its
   parameters' names, `CANNOT_ATTEST_IDS`, "Unable to attest", an ID the system sent as Android 14 and later sends
   it, `ro.product.<id>_for_attestation`, else the vendor partition's, as text or as the keystore's decimal bytes, or
