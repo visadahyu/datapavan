@@ -102,6 +102,24 @@ class SystemKeysTest {
     }
 
     @Test
+    fun takesTheMakersOwnInstallersAsItsStore() {
+        // Read on the Galaxy A56 (Android 16) on 2026-12-01: Bixby and its voice wake-up updated over the system image,
+        // Calendar and Clock installed after it, all signed with the leaked platform key, by Samsung's update center;
+        // Samsung Kids by Samsung's OMC agent. Basic 0.1.3-ct1 called each "different from the official app".
+        val leakedPlatform = AppSigning(listOf(leaked), emptyList(), debug = false)
+        fun findings(app: AppFacts, manufacturer: String = "samsung") =
+            Rules.forApp(app, keys = keys.facts(app, leakedPlatform, manufacturer))
+        for (installer in listOf("com.samsung.android.app.updatecenter", "com.samsung.android.app.omcagent")) {
+            val updated = app(signers = listOf(leaked), isSystem = true, updated = true, installer = installer)
+            val later = app(signers = listOf(leaked), installer = installer)
+            assertEquals(installer, listOf(FindingKind.LEAKED_KEY_FROM_STORE), findings(updated))
+            assertEquals(installer, listOf(FindingKind.LEAKED_KEY_FROM_STORE), findings(later))
+            // Samsung's installers are Samsung's only: on another maker's phone they are a source like any other.
+            assertTrue(installer, FindingKind.UNTRUSTED_SYSTEM_KEY in findings(later, manufacturer = "xiaomi"))
+        }
+    }
+
+    @Test
     fun namesThePhonesOwnKeyAsAPhoneWideFinding() {
         val device = DeviceFacts(usbDebugging = false, wirelessDebugging = false, userCertificateAuthorities = emptyList(), vpnActive = false, integrity = null)
         assertEquals(listOf(FindingKind.SYSTEM_KEY_PUBLIC), Rules.forDevice(device, 202_610, KeyKind.AOSP_TEST))
