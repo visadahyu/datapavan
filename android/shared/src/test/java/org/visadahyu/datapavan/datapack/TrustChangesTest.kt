@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.datapack
 
 import java.io.ByteArrayOutputStream
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -64,6 +65,31 @@ class TrustChangesTest {
         assertEquals(emptyList<TrustChange>(), changes(pack(2, files + (TrustChanges.ROOTS_PATH to reordered))))
     }
 
+    /**
+     * Android's certificate factory reads more than `CERTIFICATE` blocks, and the hardware check trusts what it reads:
+     * each way a pack could add a root of its own beside Google's unchanged blocks is a change (review O-C1), whatever
+     * the check would make of it, since both read the roots through one reader ([AttestationRoots]).
+     */
+    @Test
+    fun `a root added in any form the factory reads is told`() {
+        val google = pem(ROOT_A, ROOT_B)
+        val forms = mapOf(
+            // A PKCS#7 bag first: the factory reads the bag alone, the pack's own root in it.
+            "PKCS#7 bag first" to resource("own-root-bag.pem") + google,
+            // A block of the older label, which BoringSSL still reads as a certificate.
+            "X509 CERTIFICATE" to google + resource("own-root.pem").replace(" CERTIFICATE-----", " X509 CERTIFICATE-----"),
+            // OpenSSL's certificate with trust settings after it.
+            "TRUSTED CERTIFICATE" to google + resource("own-root-trusted.pem"),
+            "another block between" to pem(ROOT_A) + resource("own-root.pem").replace(" CERTIFICATE-----", " CERTIFICATE REQUEST-----") + pem(ROOT_B),
+            "text outside the blocks" to "# Google's roots\n$google",
+            "half a certificate" to google + pem(ROOT_C.take(ROOT_C.length / 2)),
+            "two certificates in one block" to pem(ROOT_A + ROOT_C, ROOT_B),
+            "a plain block added" to google + resource("own-root.pem"),
+        )
+        val untold = forms.filterValues { changes(pack(2, files + (TrustChanges.ROOTS_PATH to it))) != listOf(TrustChange.ROOTS) }
+        assertEquals(emptySet<String>(), untold.keys)
+    }
+
     @Test
     fun `revocations removed are told, revocations added are not`() {
         val list = TrustChanges.REVOKED_PATH
@@ -101,11 +127,23 @@ class TrustChangesTest {
     private companion object {
         const val OLD_KEY = "RWSoldkey"
         const val NEW_KEY = "RWSnewkey"
-        const val ROOT_A = "MIIBroot+A/aaaa\nAAAA"
-        const val ROOT_B = "MIIBroot+B/bbbb\nBBBB"
-        const val ROOT_C = "MIIBroot+C/cccc\nCCCC"
 
-        fun pem(vararg bodies: String) =
-            bodies.joinToString("") { "-----BEGIN CERTIFICATE-----\n$it\n-----END CERTIFICATE-----\n" }
+        /** A file of the test resources' `attestation/`, written by its `generate.sh`. */
+        fun resource(name: String): String = TrustChangesTest::class.java.getResource("/attestation/$name")!!.readText()
+
+        /** The base64 of each certificate of [text], without its lines' ends. */
+        fun bodies(text: String): List<String> =
+            Regex("-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", RegexOption.DOT_MATCHES_ALL)
+                .findAll(text).map { it.groupValues[1].filterNot(Char::isWhitespace) }.toList()
+
+        // Unit tests run in the module's directory: Google's two attestation roots, and a root of a pack's own.
+        val GOOGLE = bodies(File("../../data/attestation/google-roots.pem").readText())
+        val ROOT_A = GOOGLE[0]
+        val ROOT_B = GOOGLE[1]
+        val ROOT_C = bodies(resource("own-root.pem")).single()
+
+        fun pem(vararg bodies: String) = bodies.joinToString("") { body ->
+            "-----BEGIN CERTIFICATE-----\n${body.chunked(64).joinToString("\n")}\n-----END CERTIFICATE-----\n"
+        }
     }
 }

@@ -1,10 +1,12 @@
 package org.visadahyu.datapavan.audit
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.datapack.DataPack
 import java.io.File
+import java.io.IOException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.time.Instant
@@ -323,6 +325,38 @@ class AttestationChainTest {
             ),
             roots.map { AttestationChain.keyFingerprint(it.publicKey) }.toSet(),
         )
+    }
+
+    /**
+     * The roots are read as the trust warning reads them (AttestationRoots; the threat model's fixes, review O-C1): a
+     * file the factory would read otherwise, with a root of the pack's own beside Google's unchanged blocks, is refused,
+     * and the check then trusts no root at all. The pack's own root and its forms come from the shared module's test
+     * resources (`attestation/generate.sh` there).
+     */
+    @Test
+    fun `roots in any form but plain certificate blocks are refused`() {
+        val google = File(DATA, "google-roots.pem").readText()
+        fun own(name: String) = File("../shared/src/test/resources/attestation/$name").readText()
+        fun refused(roots: String) = try {
+            AttestationChain.load(roots.byteInputStream(), "".byteInputStream())
+            false
+        } catch (_: Exception) {
+            true
+        }
+        val (first, second) = google.split("-----END CERTIFICATE-----\n").filter { it.isNotBlank() }.map { "$it-----END CERTIFICATE-----\n" }
+        val forms = mapOf(
+            "PKCS#7 bag first" to own("own-root-bag.pem") + google,
+            "X509 CERTIFICATE" to google + own("own-root.pem").replace(" CERTIFICATE-----", " X509 CERTIFICATE-----"),
+            "TRUSTED CERTIFICATE" to google + own("own-root-trusted.pem"),
+            "another block between" to first + own("own-root.pem").replace(" CERTIFICATE-----", " CERTIFICATE REQUEST-----") + second,
+        )
+        assertEquals(emptySet<String>(), forms.filterValues { !refused(it) }.keys)
+        // Google's own, and a plain block added, are read: the warning tells the second.
+        assertEquals(false, refused(google))
+        assertEquals(false, refused(google + own("own-root.pem")))
+        assertThrows(IOException::class.java) {
+            AttestationChain.load(pack(mapOf(AttestationChain.ROOTS_PATH to own("own-root-bag.pem"), AttestationChain.REVOKED_PATH to "")))
+        }
     }
 
     @Test

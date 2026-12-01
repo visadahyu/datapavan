@@ -11,7 +11,10 @@ enum class TrustChange {
     /** Any file of `odoh/`: the relays, the targets, their keys, and the facts the pair rule reads. Advanced only. */
     ODOH,
 
-    /** The attestation roots (`attestation/google-roots.pem`): the certificates the hardware check trusts. */
+    /**
+     * The attestation roots (`attestation/google-roots.pem`): the keys the hardware check trusts, or a file it would
+     * refuse ([AttestationRoots]).
+     */
     ROOTS,
 
     /** Serial numbers taken off the attestation revocation list (`attestation/revoked-serials.txt`). */
@@ -41,7 +44,7 @@ object TrustChanges {
                 val paths = (now.paths + bundled.paths + candidate.paths).filter { it.startsWith(ODOH_DATASET) }.toSet()
                 if (paths.any { !before(it).contentEqualsOrBothNull(after(it)) }) add(TrustChange.ODOH)
             }
-            if (certificates(before(ROOTS_PATH)) != certificates(after(ROOTS_PATH))) add(TrustChange.ROOTS)
+            if (rootsChanged(before(ROOTS_PATH), after(ROOTS_PATH))) add(TrustChange.ROOTS)
             if (!serials(after(REVOKED_PATH)).containsAll(serials(before(REVOKED_PATH)))) add(TrustChange.REVOCATIONS_REMOVED)
             val trusted = DataPackRules.trustedKeys(bundled, installed).toSet()
             if (DataPackRules.trustedKeys(bundled, candidate).any { it !in trusted }) add(TrustChange.SIGNING_KEY)
@@ -49,13 +52,14 @@ object TrustChanges {
     }
 
     /**
-     * The certificates of a PEM file, each as its base64 without white space, so that line endings or the order of
-     * the roots change nothing; a file with no certificate block is read whole, so that any change of it counts.
+     * Whether the roots the hardware check trusts change: the keys of [before]'s roots against [after]'s, each read as
+     * the check reads them ([AttestationRoots.keys]), so that line endings, the order of the roots or a root reissued
+     * with the same key change nothing; a file the check would refuse, on either side, is a change (review O-C1).
      */
-    internal fun certificates(pem: ByteArray?): Set<String> {
-        val text = pem?.toString(Charsets.US_ASCII) ?: return emptySet()
-        val blocks = BLOCK.findAll(text).map { it.groupValues[1].filterNot(Char::isWhitespace) }.toSet()
-        return blocks.ifEmpty { setOf(text) }
+    private fun rootsChanged(before: ByteArray?, after: ByteArray?): Boolean {
+        val was = AttestationRoots.keys(before) ?: return true
+        val will = AttestationRoots.keys(after) ?: return true
+        return was != will
     }
 
     /**
@@ -67,8 +71,6 @@ object TrustChanges {
             .map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toSet()
-
-    private val BLOCK = Regex("-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", RegexOption.DOT_MATCHES_ALL)
 
     private fun ByteArray?.contentEqualsOrBothNull(other: ByteArray?): Boolean =
         if (this == null || other == null) this == null && other == null else contentEquals(other)

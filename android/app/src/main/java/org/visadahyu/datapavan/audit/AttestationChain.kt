@@ -1,20 +1,18 @@
 package org.visadahyu.datapavan.audit
 
+import org.visadahyu.datapavan.datapack.AttestationRoots
 import org.visadahyu.datapavan.datapack.DataPack
 import org.visadahyu.datapavan.datapack.DataPackRules
 import java.io.IOException
 import java.io.InputStream
 import java.math.BigInteger
 import java.security.GeneralSecurityException
-import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.cert.CertificateExpiredException
-import java.security.cert.CertificateFactory
 import java.security.cert.CertificateNotYetValidException
 import java.security.cert.X509Certificate
 import java.time.LocalDate
 import java.util.Date
-import java.util.Locale
 import javax.security.auth.x500.X500Principal
 
 /**
@@ -146,8 +144,8 @@ class AttestationChain(
         fun verdict(chainTrust: AttestationTrust, attestedChallenge: ByteArray, challenge: ByteArray): AttestationTrust =
             if (attestedChallenge.contentEquals(challenge)) chainTrust else AttestationTrust.FORGED
 
-        fun keyFingerprint(key: PublicKey): String =
-            MessageDigest.getInstance("SHA-256").digest(key.encoded).joinToString("") { "%02x".format(Locale.ROOT, it) }
+        /** SHA-256 of [key]'s SubjectPublicKeyInfo, in lowercase hex, as the roots are read ([AttestationRoots.keyFingerprint]). */
+        fun keyFingerprint(key: PublicKey): String = AttestationRoots.keyFingerprint(key)
 
         private fun serial(number: BigInteger): String = number.toString(16)
 
@@ -229,11 +227,12 @@ class AttestationChain(
 
         /**
          * Reads the data pack's files: PEM certificates, one serial per line with `#` comments, and the dataset's
-         * SOURCE, whose `retrieved:` line dates the revocation list.
+         * SOURCE, whose `retrieved:` line dates the revocation list. The roots are read as the trust warning reads
+         * them, plain `CERTIFICATE` blocks and nothing else ([AttestationRoots]); a file of any other form is refused,
+         * and no root is trusted (the threat model's fixes, review O-C1).
          */
         fun load(roots: InputStream, revoked: InputStream, source: InputStream? = null): AttestationChain {
-            val certificates = CertificateFactory.getInstance("X.509").generateCertificates(roots)
-            val keys = certificates.map { keyFingerprint(it.publicKey) }.toSet()
+            val keys = AttestationRoots.keys(roots.readBytes()) ?: throw IOException("$ROOTS_PATH: not only certificate blocks")
             val serials = revoked.bufferedReader().useLines { lines ->
                 lines.map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
             }
