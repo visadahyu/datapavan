@@ -63,15 +63,26 @@ if [ "${1:-}" = --copy ]; then
     mkdir -p "$out/jars"
     for jar in "${classpath[@]}"; do cp "$jar" "$out/jars/"; done
     (cd "$out/jars" && sha256sum -- *.jar >SHA256SUMS)
-    cat >"$out/bundletool.sh" <<'RUNNER'
-#!/usr/bin/env bash
-# bundletool 1.18.3 from the jars beside it, checked against SHA256SUMS first (copied by the product repository's
-# scripts/bundletool.sh --copy, ADR 0057).
-set -euo pipefail
+    # The runner names each jar, and loads those alone, after SHA256SUMS lists exactly them and each matches: a jar
+    # added beside them is never loaded (the review of 2026-12-02, K-10).
+    {
+        echo '#!/usr/bin/env bash'
+        echo "# bundletool 1.18.3 from the jars beside it, each named here and checked against SHA256SUMS first (copied by"
+        echo "# the product repository's scripts/bundletool.sh --copy, ADR 0057)."
+        echo 'set -euo pipefail'
+        printf 'JARS=('
+        for jar in "${classpath[@]}"; do printf ' %s' "$(basename "$jar")"; done
+        printf ' )\n'
+        cat <<'RUNNER'
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-(cd "$here/jars" && sha256sum --quiet -c SHA256SUMS) || { echo "the bundletool jars differ from SHA256SUMS" >&2; exit 1; }
-exec java -cp "$here/jars/*" com.android.tools.build.bundletool.BundleToolMain "$@"
+listed=$(sed -n 's/^[0-9a-f]\{64\}  //p' "$here/jars/SHA256SUMS" | sort)
+[ "$listed" = "$(printf '%s\n' "${JARS[@]}" | sort)" ] || { echo "SHA256SUMS does not list exactly the runner's jars" >&2; exit 1; }
+(cd "$here/jars" && sha256sum --quiet --strict -c SHA256SUMS) || { echo "the bundletool jars differ from SHA256SUMS" >&2; exit 1; }
+classpath=""
+for jar in "${JARS[@]}"; do classpath+="$here/jars/$jar:"; done
+exec java -cp "${classpath%:}" com.android.tools.build.bundletool.BundleToolMain "$@"
 RUNNER
+    } >"$out/bundletool.sh"
     chmod +x "$out/bundletool.sh"
     echo "bundletool 1.18.3 and its ${#classpath[@]} jars copied to $out, with SHA256SUMS"
     exit 0

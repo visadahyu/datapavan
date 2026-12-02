@@ -106,7 +106,7 @@ case $command in
         # The APKs a phone gets, made as Play makes them from the bundle (Google re-signs them with its own key; the
         # throwaway upload key stands in for it here), for a phone like the emulators.
         printf '{"supportedAbis":["x86_64","arm64-v8a"],"supportedLocales":["en"],"screenDensity":420,"sdkVersion":35}\n' >"$work/device.json"
-        sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
+        sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}
         aapt2="$sdk/build-tools/$(ls "$sdk/build-tools" | sort -V | tail -1)/aapt2"
         bundletool build-apks --bundle="$work/signed.aab" --output="$work/all.apks" --aapt2="$aapt2" \
             --ks="$work/upload.p12" --ks-key-alias=datapavan-play-upload --ks-pass="pass:$pass" >/dev/null
