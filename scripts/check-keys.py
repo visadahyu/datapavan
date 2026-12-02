@@ -14,7 +14,7 @@ website's source (site/hugo.toml) and its built pages in every language (docs/si
 recipe (AllowedAPKSigningKeys), and data/app-signers (apps.tsv, signers.tsv and sources.tsv). Until
 Datapavan Advanced's certificate is in keys/, no place may carry a fingerprint for it, so that nothing is
 published that the check cannot compare. The compromised marks in signers.tsv's last column must be the
-ones compromised.tsv lists (ADR 0049, decision 3). Once keys/datapavan-play-transparency.pem exists, the
+ones compromised.tsv lists (ADR 0049, decision 3), each on every row that holds its certificate. Once keys/datapavan-play-transparency.pem exists, the
 README and keys/README.md show its fingerprint (ADR 0057). --root runs the check on another copy of these
 files, which scripts/check-keys-test.py uses.
 """
@@ -122,15 +122,25 @@ def check_unpublished(name, package, recipe):
 
 
 def check_marks():
-    """signers.tsv's last column holds what compromised.tsv lists, and nothing else (ADR 0049, decision 3)."""
-    listed = {(r[0], r[1]): r[2] for r in rows("data/app-signers/compromised.tsv")}
-    marked = {}
+    """signers.tsv's last column holds what compromised.tsv lists, and nothing else (ADR 0049, decision 3). A leak
+    belongs to a key, so a certificate's mark is the same on every row that holds it, whatever the package."""
+    listed = {}
+    for r in rows("data/app-signers/compromised.tsv"):
+        if r[1] in listed:
+            problems.append(f"data/app-signers/compromised.tsv lists {r[1]} twice")
+        listed[r[1]] = r[2]
+    by_digest = {}
     for r in rows("data/app-signers/signers.tsv"):
         mark = r[8] if len(r) == 9 else None
         if mark is None or not (mark == "-" or re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", mark)):
             problems.append(f"data/app-signers/signers.tsv: {r[0]} {r[1]} has no compromised column (a date or -) last")
-        elif mark != "-":
-            marked[(r[0], r[1])] = mark
+        else:
+            by_digest.setdefault(r[1], set()).add(mark)
+    for digest, marks in sorted(by_digest.items()):
+        if len(marks) > 1:
+            problems.append(f"data/app-signers/signers.tsv marks {digest} on some of its rows and not on others: "
+                            "a leak belongs to the key, on every package it signs")
+    marked = {d: m.pop() for d, m in by_digest.items() if len(m) == 1 and m != {"-"}}
     if marked != listed:
         problems.append("data/app-signers/signers.tsv's compromised marks are not compromised.tsv's: "
                         "run data/app-signers/update.py --marks-only")

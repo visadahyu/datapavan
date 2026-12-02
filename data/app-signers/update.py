@@ -6,8 +6,9 @@
     data/app-signers/update.py --read-play DIR --api LEVEL
     data/app-signers/update.py --marks-only
 
-A certificate listed in compromised.tsv gets its date in signers.tsv's last column, the ninth, and every other
-certificate `-` (ADR 0049, decision 3). The column is last because the app reads the columns by position and
+A certificate listed in compromised.tsv gets its date in signers.tsv's last column, the ninth, on every row that
+holds it, whatever the package, since a leak belongs to a key; every other certificate gets `-` (ADR 0049,
+decision 3). The column is last because the app reads the columns by position and
 releases up to 0.1.2 read only the first six. --marks-only rewrites that column from compromised.tsv and changes
 nothing else, with no network: after a key leaks, the mark must not wait for every source to be fetched again.
 
@@ -258,7 +259,8 @@ DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
 def compromised_marks():
-    """(package, sha256) -> the day from which the key is held to have leaked, from compromised.tsv."""
+    """sha256 -> (the package whose developer reported it, the day from which the key is held to have leaked), from
+    compromised.tsv. A certificate is listed once: the mark belongs to it, on every package it signs (the review's K-2)."""
     marks = {}
     path = HERE / "compromised.tsv"
     for number, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
@@ -268,9 +270,9 @@ def compromised_marks():
         if len(columns) != 4 or not re.fullmatch(r"[0-9a-f]{64}", columns[1]) or not DATE.fullmatch(columns[2]) \
                 or not columns[3].startswith("https://"):
             raise Problem(f"compromised.tsv line {number}: package, SHA-256, YYYY-MM-DD and the notice's https URL")
-        if (columns[0], columns[1]) in marks:
-            raise Problem(f"compromised.tsv line {number}: {columns[0]} {columns[1]} is listed twice")
-        marks[(columns[0], columns[1])] = columns[2]
+        if columns[1] in marks:
+            raise Problem(f"compromised.tsv line {number}: {columns[1]} is listed twice")
+        marks[columns[1]] = (columns[0], columns[2])
     return marks
 
 
@@ -280,13 +282,14 @@ def write_marks():
     rows = [line.split("\t") for line in (HERE / "signers.tsv").read_text().splitlines()
             if line and not line.startswith("#")]
     known = {(r[0], r[1]) for r in rows}
-    missing = sorted(set(marks) - known)
+    missing = sorted((p, d) for d, (p, _) in marks.items() if (p, d) not in known)
     if missing:
-        raise Problem("compromised.tsv lists certificates that signers.tsv does not hold: "
+        raise Problem("compromised.tsv lists certificates that signers.tsv does not hold for that package: "
                       + ", ".join(f"{p} {d}" for p, d in missing))
-    lines = SIGNERS_HEADER + ["\t".join(r[:8] + [marks.get((r[0], r[1]), "-")]) for r in rows]
+    lines = SIGNERS_HEADER + ["\t".join(r[:8] + [marks[r[1]][1] if r[1] in marks else "-"]) for r in rows]
     (HERE / "signers.tsv").write_text("\n".join(lines) + "\n")
-    print(f"signers.tsv: {len(marks)} of {len(rows)} certificates marked compromised")
+    print(f"signers.tsv: {len(marks)} certificates marked compromised, on "
+          f"{sum(r[1] in marks for r in rows)} of {len(rows)} rows")
 
 
 def allowed_keys(url, cache):
@@ -431,14 +434,15 @@ def main():
     except Problem as error:
         problems.append(str(error))
         marks = {}
-    for key in sorted(set(marks) - set(found)):
-        problems.append(f"compromised.tsv lists {key[0]} {key[1]}, which no source records")
+    for digest, (package, _) in sorted(marks.items()):
+        if (package, digest) not in found:
+            problems.append(f"compromised.tsv lists {package} {digest}, which no source records for that package")
     lines = list(SIGNERS_HEADER)
     for (package, digest), entry in sorted(found.items()):
         lines.append("\t".join([
             package, digest, str(min(entry["grades"])), ",".join(sorted(entry["controllers"])),
             ",".join(sorted(entry["channels"])), "yes" if entry["debug"] else "no", checked.get((package, digest), today),
-            " ".join(sorted(entry["sources"])), marks.get((package, digest), "-"),
+            " ".join(sorted(entry["sources"])), marks[digest][1] if digest in marks else "-",
         ]))
     (HERE / "signers.tsv").write_text("\n".join(lines) + "\n")
     grades = [min(e["grades"]) for e in found.values()]

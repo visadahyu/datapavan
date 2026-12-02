@@ -212,7 +212,8 @@ Four things need deciding before that release:
 - **The transition.** A Basic whose data predates the new row shows a rotated Advanced as "genuine, only an older
   key matched" until its data or the app is updated.
 - **A compromised certificate gets a mark** in `signers.tsv`. The build decides its format: a column, or a value
-  with the date. Then:
+  with the date. A leak belongs to a key, so the mark is on every row that holds the certificate, whatever the
+  package (the review of 2026-12-02, K-2). Then:
   - **A copy whose current signer is that certificate** is no longer shown as genuine: "signed with a key that
     leaked on <date>; this copy cannot be confirmed; update, or reinstall from a checked source". It is not shown
     in red as modified, since genuine earlier releases carry the same key.

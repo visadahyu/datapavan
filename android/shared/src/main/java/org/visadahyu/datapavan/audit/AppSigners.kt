@@ -20,7 +20,7 @@ data class SignerRecord(
     val debug: Boolean,
     /**
      * The day from which this certificate's key is held to have leaked, or null (ADR 0049, decision 3): the last column
-     * of `signers.tsv`, which 0.1.2 and earlier do not read.
+     * of `signers.tsv`, which 0.1.2 and earlier do not read, on any row that holds the certificate.
      */
     val compromised: String? = null,
 )
@@ -77,7 +77,11 @@ sealed interface PinnedChange {
 class AppSigners(apps: List<KnownApp>) {
     private val byPackage = apps.associateBy { it.packageName }
 
-    /** Developer keys, for recognising a known app under another name. Keys held by F-Droid or Google identify one build only. */
+    /**
+     * Developer keys, for recognising a known app under another name. Keys held by F-Droid or Google identify one build
+     * only. A key that signs several packages keeps the last one's record; its compromised mark is the same on all of
+     * them ([parse]).
+     */
     private val byDeveloperKey: Map<String, Pair<KnownApp, SignerRecord>> = apps
         .flatMap { app -> app.records.filter { it.controller == "developer" && !it.debug }.map { it.sha256 to (app to it) } }
         .toMap()
@@ -163,12 +167,19 @@ class AppSigners(apps: List<KnownApp>) {
          * so that copies that read only the first six read the file as before (ADR 0049, decision 3).
          */
         fun parse(apps: String, signers: String): AppSigners {
-            val records = rows(signers).mapNotNull { columns ->
+            val read = rows(signers).mapNotNull { columns ->
                 val grade = columns.getOrNull(2)?.toIntOrNull() ?: return@mapNotNull null
                 if (columns.size < 6 || !SHA256.matches(columns[1])) return@mapNotNull null
                 val compromised = columns.getOrNull(COMPROMISED_COLUMN)?.takeIf(DATE::matches)
                 columns[0] to SignerRecord(columns[1], grade, columns[3].split(',').first(), columns[5] == "yes", compromised)
-            }.groupBy({ it.first }, { it.second })
+            }
+            // A leak belongs to a key, not to a package (the review's K-2): a certificate marked on any row is marked on
+            // every row that holds it, from the earliest day given.
+            val leaked = read.mapNotNull { (_, record) -> record.compromised?.let { record.sha256 to it } }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, days) -> days.min() }
+            val records = read.map { (packageName, record) -> packageName to record.copy(compromised = leaked[record.sha256]) }
+                .groupBy({ it.first }, { it.second })
             val known = rows(apps).mapNotNull { columns ->
                 if (columns.size < 3) return@mapNotNull null
                 KnownApp(columns[0], columns[1], columns[2] == "yes", records[columns[0]].orEmpty())

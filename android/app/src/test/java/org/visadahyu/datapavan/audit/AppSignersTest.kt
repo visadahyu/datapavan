@@ -180,6 +180,32 @@ class AppSignersTest {
     }
 
     @Test
+    fun `a leak belongs to the key, on every package it signs`() {
+        // The review's K-2: one certificate for two packages, as v2rayNG and its F-Droid flavour have; one row marked.
+        val shared = AppSigners.parse(
+            "org.example.one\tOne\tyes\norg.example.two\tTwo\tyes\n",
+            "org.example.one\t$keyA\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t$leaked\n" +
+                "org.example.two\t$keyA\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t-\n" +
+                "org.example.two\t$keyB\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t-\n",
+        )
+        for (name in listOf("org.example.one", "org.example.two")) {
+            val app = if (name.endsWith("one")) "One" else "Two"
+            assertEquals(SignatureVerdict.Compromised(app, keyA, leaked), shared.judge(name, signing(keyA), fresh = true))
+        }
+        // A lineage through it makes nothing genuine under the package whose row was not marked either.
+        assertEquals(SignatureVerdict.Modified("Two", keyX, debugKey = false), shared.judge("org.example.two", signing(keyX, history = listOf(keyA, keyX)), fresh = true))
+        // Under a third name, the verdict no longer depends on which row came last.
+        assertEquals(SignatureVerdict.Compromised("Two", keyA, leaked), shared.judge("com.random.name", signing(keyA), fresh = true))
+        // Two days for one certificate: the earliest.
+        val twoDays = AppSigners.parse(
+            "org.example.one\tOne\tyes\norg.example.two\tTwo\tyes\n",
+            "org.example.one\t$keyA\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t2026-12-05\n" +
+                "org.example.two\t$keyA\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t$leaked\n",
+        )
+        assertEquals(SignatureVerdict.Compromised("One", keyA, leaked), twoDays.judge("org.example.one", signing(keyA), fresh = true))
+    }
+
+    @Test
     fun `a pinned certificate changes only to its recorded successor`() {
         val pin = edition()
         assertEquals(PinnedChange.Same, pin.pinnedChange("org.example.edition", keyA, signing(keyA)))

@@ -105,6 +105,67 @@ def edit(root, path, old, new):
     (root / path).write_text(text.replace(old, new), encoding="utf-8")
 
 
+def mark_row(root, package, digest, date):
+    """Sets the compromised column of signers.tsv's row for package and digest to date."""
+    path = root / "data/app-signers/signers.tsv"
+    lines = path.read_text(encoding="utf-8").splitlines()
+    hits = [i for i, line in enumerate(lines) if line.startswith(f"{package}\t{digest}\t")]
+    if len(hits) != 1:
+        failures.append(f"the test's own plant failed: {len(hits)} rows for {package} {digest}")
+        return
+    lines[hits[0]] = lines[hits[0]].rsplit("\t", 1)[0] + f"\t{date}"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def marks_only(root):
+    """Runs the copy's data/app-signers/update.py --marks-only, which reads and writes the copy's files only."""
+    return subprocess.run([sys.executable, "-I", str(root / "data/app-signers/update.py"), "--marks-only"],
+                          capture_output=True, text=True)
+
+
+def shared_marks(base):
+    """A leak belongs to a key (the review's K-2): a certificate that signs two packages is marked on both rows."""
+    signers = [line.split("\t") for line in (base / "data/app-signers/signers.tsv").read_text(encoding="utf-8").splitlines()
+               if line and not line.startswith("#")]
+    digest = "b7dc883e7678d6c618569e48a1c8c267a134a75f8bcb763510c8bffb3b90b077"
+    holders = sorted(r[0] for r in signers if r[1] == digest)
+    if holders != ["com.v2ray.ang", "com.v2ray.ang.fdroid"]:
+        failures.append(f"the test's own plant failed: v2rayNG's certificate is held by {holders}")
+        return
+    notice = f"com.v2ray.ang\t{digest}\t2026-12-01\thttps://example.org/notice\n"
+
+    def listed(root):
+        with open(root / "data/app-signers/compromised.tsv", "a", encoding="utf-8") as out:
+            out.write(notice)
+
+    planted(base, "a shared certificate marked on one package's row only", lambda r: (
+        listed(r), mark_row(r, "com.v2ray.ang", digest, "2026-12-01")))
+    planted(base, "a shared certificate listed twice in compromised.tsv", lambda r: (
+        listed(r), open(r / "data/app-signers/compromised.tsv", "a").write(notice.replace("com.v2ray.ang\t", "com.v2ray.ang.fdroid\t")),
+        mark_row(r, "com.v2ray.ang", digest, "2026-12-01"), mark_row(r, "com.v2ray.ang.fdroid", digest, "2026-12-01")))
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp) / "r"
+        shutil.copytree(base, root)
+        listed(root)
+        result = marks_only(root)
+        rows = [line.split("\t") for line in (root / "data/app-signers/signers.tsv").read_text(encoding="utf-8").splitlines()
+                if line and not line.startswith("#")]
+        marked = sorted(r[0] for r in rows if r[8] == "2026-12-01")
+        if result.returncode != 0 or marked != holders:
+            failures.append(f"update.py --marks-only marked {marked}, not both holders of the certificate:\n{result.stderr}")
+        else:
+            print("ok: update.py --marks-only marks a shared certificate on both packages' rows")
+        expect("a shared certificate marked by update.py --marks-only", root, passes=True)
+        # A notice under a package that does not hold the certificate is refused, and nothing is written.
+        before = (root / "data/app-signers/signers.tsv").read_bytes()
+        with open(root / "data/app-signers/compromised.tsv", "a", encoding="utf-8") as out:
+            out.write(f"org.example.none\t{'e' * 64}\t2026-12-01\thttps://example.org/notice\n")
+        if marks_only(root).returncode == 0 or (root / "data/app-signers/signers.tsv").read_bytes() != before:
+            failures.append("update.py --marks-only took a notice for a certificate its package does not hold")
+        else:
+            print("ok: update.py --marks-only refuses a notice for a certificate its package does not hold")
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
@@ -147,6 +208,7 @@ def main():
             r / "data/app-signers/compromised.tsv", "a").write(f"{ADVANCED}\t{digest}\t2026-12-01\thttps://example.org/notice\n"))
         planted(after, "a signers.tsv row without the compromised column", lambda r: edit(
             r, "data/app-signers/signers.tsv", f"https://example.org\t-\n", "https://example.org\n"))
+        shared_marks(after)
 
         # Basic's code transparency certificate on Google Play (ADR 0057): once in keys/, the READMEs show it.
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", str(tmp / "t.key"),
