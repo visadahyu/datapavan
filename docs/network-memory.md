@@ -133,3 +133,10 @@ App Summary gives 29.3 MB to Graphics (the GPU's buffers, which the emulator's s
 one run of the release check.** Footprint, the median of five cycles: `open` 33.1 MB, `alone` 29.6, `load` 34.9,
 `after` 34.6, `trim` 30.6; PSS 45.2, 42.7, 48.7, 47.1 and 40.9. About 4 to 5 MB over Android 15's, as 16 KB pages
 predict for resident memory. Its image differs from the baseline's, so it reads "baseline stale", as it should.
+
+**2026-12-02, the relative gate, tried on itself.** `scripts/network-memory.sh --compare` on `dp-api35-ci`: main
+703e9aca's unsigned release signed with one throwaway key (A) against the same release signed apart with another, v2
+and v3 only (B), A B B A, two cycles a block. It passed: the footprint's rank-sum |z| was 1.44 at most (open 27.9
+against 28.0 MB, alone 25.0 against 24.9, load 28.7 against 30.5, after 26.9 against 26.5). PSS read B higher at
+`alone` and `after` (z +2.02 and +2.31, about 3 MB): the two copies' files are laid out apart, and PSS counts the
+mapped APK's pages, one more reason it is reported and not gated.
