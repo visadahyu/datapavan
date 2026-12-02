@@ -27,7 +27,7 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
    read-only, compare every file, and sign something with the copy on it. A check of a copy in memory passes with no media at
    all, which is how the first set of keys was lost on 2026-11-05, before anything was signed with them. The key's certificate is what users and other apps
    compare, so it must outlive the project's releases: 18,250 days is 50 years. If the key is ever lost,
-   no update can reach an installed copy (ADR 0024, point 1), unless two of its shares remain (step 7 below), from
+   no update can reach an installed copy (ADR 0024, point 1), unless two of its shares remain (step 8 below), from
    which "Restoring a key stick" rebuilds it; if it leaks, it is rotated as "Rotating a key" says, and the project
    says so publicly.
 2. **The data-signing key**, as [DATA-PACKS.md](DATA-PACKS.md#keys) describes, and **a key for
@@ -71,7 +71,7 @@ the maintainer in person and the offline system, in the strategy repository's st
    ```
 
    Its certificate (`keytool -exportcert -rfc`) becomes `keys/datapavan-play-transparency.pem`. The code transparency
-   key is never the upload key. Like every key on Basic's backup stick, it is backed up in Basic's shares (step 7).
+   key is never the upload key. Like every key on Basic's backup stick, it is backed up in Basic's shares (step 8).
 6. **The shares, rehearsed first.** With throwaway keys in the shape of Basic's stick (three keystores, two signify
    keys), the whole round trip on the live system: the bundle (every file of the key stick, as its own `SHA256SUMS`
    lists them, that `SHA256SUMS`, each key's passphrase and a short text on how to restore) made in memory, split with
@@ -79,7 +79,9 @@ the maintainer in person and the offline system, in the strategy repository's st
    each medium closed and opened again read-only, each pair combined from the media
    (`node key-shares.mjs combine <share> <share> --out <bundle>`, which checks the bundle's SHA-256 from the shares'
    headers), and a test file signed with each recovered keystore and its certificate compared. `key-shares.mjs`
-   refuses a bundle, or a combined bundle's folder, that is not in memory (tmpfs or ramfs).
+   refuses a bundle, or a combined bundle's folder, that is not in memory (tmpfs or ramfs). The rehearsal writes its
+   throwaway certificates' pins beside `sign.sh` (`rehearsal-pins.txt`) and checks them before it splits, as a real
+   split checks `sign.sh`'s; the restore drill checks them too.
 7. **Datapavan Advanced's key**, on its own new encrypted stick with its own passphrase, on its own paper, never
    Basic's, as ADR 0049's decision 1 says:
 
@@ -88,22 +90,30 @@ the maintainer in person and the offline system, in the strategy repository's st
        -keyalg RSA -keysize 4096 -validity 18250 -dname "CN=Datapavan Advanced, O=Visadahyu"
    ```
 
-   The copy is proven as step 1 says: the stick closed, opened again read-only, and something signed with the copy on
-   it. Then each key stick is split 2-of-3 as step 6 rehearsed, in a boot with only that stick attached, to three
-   media in three places. Basic's bundle carries all five keys of Basic's backup stick with their passphrases (the
-   APK key, the data-signing and release notes keys, Play's upload key and the code transparency key); Advanced's
-   carries its APK key. `shares.sh` asks each passphrase from the paper and opens each key with it before any medium
-   is written. The media: two USB sticks of two different makers and, where a share's size allows, one on paper
-   (printed QR codes of its text), each kept apart. Once a year each share is read (`node key-shares.mjs check <share>`, which compares its bytes
-   with its header) and its medium replaced if it fails, by splitting again.
-8. **The certificates published**, in one commit before the release: `keys/datapavan-advanced-release.pem` and
+   `ceremony.sh --advanced` makes it. Since it can erase a stick, `ceremony.sh` goes onto stick A only on the day
+   it runs (`stage-tools.sh --ceremony-day`, which takes it only as committed and prints the commit) and removes
+   itself after a success. The copy is proven as step 1 says: the stick closed, opened again read-only, and something
+   signed with the copy on it.
+8. **The pins, then the splits.** As soon as the keys exist, back on the main system, all four fingerprints are
+   written in `sign.sh` on stick A from the ceremonies' reports: `PUBLISHED_FP_ADVANCED`, `PUBLISHED_FP_UPLOAD` and
+   `PUBLISHED_FP_TRANSPARENCY` beside Basic's `PUBLISHED_FP`. `shares.sh` refuses to split a stick whose certificates
+   are not these pins, so they come before any split; `ceremony.sh --restore` refuses an empty one before any share is
+   read, and `shares.sh --check` compares the record with them each year. Then each key stick is split 2-of-3 as step 6
+   rehearsed, in a boot with only that stick attached, to three media in three places. Basic's bundle carries all five
+   keys of Basic's backup stick with their passphrases (the APK key, the data-signing and release notes keys, Play's
+   upload key and the code transparency key); Advanced's carries its APK key. `shares.sh` asks each passphrase from the
+   paper, takes only printable ASCII, opens each key with it and signs a test file with each keystore before any medium
+   is written. The media: two USB sticks of two different makers and, where a share's size allows, one on paper (printed
+   QR codes of its text), each kept apart. Once a year each share is read (`node key-shares.mjs check <share>`, which
+   compares its bytes with its header) and its medium replaced if it fails, by splitting again.
+9. **The certificates published**, in one commit before the release: `keys/datapavan-advanced-release.pem` and
    `keys/datapavan-play-transparency.pem`; Advanced's rows in `data/app-signers` (`apps.tsv`: "Datapavan Advanced",
    closed; `signers.tsv`: grade 1, developer; `sources.tsv`: the published fingerprint); both fingerprints in the
    README's "Checking a copy", `keys/README.md`, this file, `site/hugo.toml` and the built pages; Advanced's
    `AllowedAPKSigningKeys`. `scripts/check-keys.py` compares every place with the files.
-9. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
-   `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13 emulators
-   and the newest one. Its result and date go into "The rotation rehearsal" below.
+10. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
+    `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13
+    emulators and the newest one. Its result and date go into "The rotation rehearsal" below.
 
 ## Every release
 
@@ -250,29 +260,43 @@ sudo bash ceremony.sh --restore --advanced    # Datapavan Advanced's stick
    passphrase may be known (a paper lost, seen, photographed or kept with it, or a passphrase typed anywhere but the
    offline system), or at any sign of a compromise ("Rotating a key"). Then `--rotate` is added. A dead stick that
    never left custody, or a lost one whose papers stayed safe, is no leak.
-2. **Before the boot:** both share media, each from its tamper-evident bag whose serial matches the paper; a new
-   stick in its sealed pack; a new passphrase rolled with dice on new paper; the ceremony paper with the fingerprint.
-3. **The shares:** only a USB device that is mass storage alone is let in. Each medium is set read-only, checked
-   against its `SHA256SUMS`, its share's header and stick A's `shares-record.txt`, and taken out again at once. The
-   key is chosen by number from the shares' headers.
+2. **Before the boot:** stick A with `ceremony.sh` put on it that day (`stage-tools.sh --ceremony-day`); both
+   share media, each from its tamper-evident bag whose serial matches the paper; a new stick in its sealed pack; a new
+   passphrase rolled with dice on new paper, and with `--rotate` a second new paper and dice words for the new key;
+   the ceremony paper with the fingerprint; no USB hub, every stick straight into the computer. `sign.sh` on stick A
+   must carry the pins: Basic's APK, upload and code transparency fingerprints, or Advanced's. They are written as
+   soon as the keys exist ("Once, before 0.2.0", step 8). If one is empty, the run stops before any share is read.
+3. **The shares:** only a USB device that is mass storage alone is let in, and a device already in at the start
+   that is not a plain stick is shown for the maintainer to confirm. Each medium is set read-only, mounted as FAT,
+   and taken out again at once. The key is chosen by number from the first medium's shares; then only that key's
+   share decides: it is checked against its line in the medium's `SHA256SUMS`, its header and stick A's
+   `shares-record.txt`. A damaged share of another key on the same medium is reported, for `shares.sh --again` after
+   the restore.
 4. **The bundle,** in a tmpfs of its own: combined, its members listed and only the expected plain files extracted;
-   every key opens with its passphrase from the bundle and signs. The APK key's certificate must be the fingerprint
-   written in `sign.sh` (an empty one stops the run first) and the record's; the maintainer compares its groups with
-   the ceremony paper and types `SAME`.
+   every key opens with its passphrase from the bundle and signs. The APK key's certificate, and for Basic the upload
+   and code transparency certificates, must be the pins in `sign.sh`, the APK key's also the record's; the maintainer
+   compares its groups with the ceremony paper and types `SAME`.
 5. **The new stick:** shown, then erased after `ERASE`, with the same LUKS and filesystem labels, file names and
    `SHA256SUMS` as the lost one, under the new passphrase. It is closed, opened read-only with the passphrase typed
-   again from the paper, compared file by file, and every key on it signs a test file. The keys' own passphrases can
-   be shown once, after `SHOW`, on the screen only. After a power cut, `--restore --reformat` finishes the half-made
-   stick, which holds the real key: it must carry the same label and open with the new paper's passphrase.
+   again from the paper, compared file by file, and every key on it signs a test file. If the paper does not open it
+   three times, it holds the keys under a passphrase the paper does not give: after `DESTROY` its key slots and LUKS
+   header are erased while it is still plugged in, and the restore starts again on new paper. The keys' own
+   passphrases can be shown once, after `SHOW`, on the screen only. After a power cut, `--restore --reformat`
+   finishes the half-made stick, which holds the real key: it must carry the same label (none, for Basic's) and open
+   with the new paper's passphrase.
 6. **With `--rotate`:** after the restored stick is proven, the new key (`<key>-2`) and the lineage of step 2 below
-   are made on it, proven, and their certificate and lineage written to stick A's `public/`. The rest of "Rotating a
-   key" follows outside that boot: the new key's shares (`shares.sh --again`) before anything is signed with it, the
-   publication, and the rotated release, for which `sign.sh` needs its own change. For Basic, the stick's other keys
-   leaked too, and each is replaced.
+   are made, the new key's passphrase is typed again from its own paper, and both are written on the stick, proven,
+   and their certificate and lineage written to stick A's `public/`. The rest of "Rotating a key" follows outside
+   that boot: the new key's shares (`shares.sh --again`) before anything is signed with it, the publication, and the
+   rotated release. Rotated signing is a change of its own, not built yet: until it is, `sign.sh` refuses a stick
+   that holds a lineage, and `shares.sh` one whose new key's certificate no pin names, so the new key stays on the
+   restored stick alone. For Basic, the stick's other keys leaked too, and each is replaced.
 7. **After:** the share media go back to their places the same day, in new bags with their serials on the paper; a
    share medium lost with the stick is replaced by `shares.sh --again` from the restored stick; a lost stick found
-   again is destroyed, never plugged in. The whole restore is drilled on real hardware with the rehearsal's shares,
-   once, then yearly with the shares' yearly check.
+   again is destroyed, never plugged in. Once a share has been read, every end of the run, a failure too, powers the
+   computer off. The whole restore is drilled on real hardware with the rehearsal's shares, once, then yearly with
+   the shares' yearly check: `shares.sh --rehearse` writes the rehearsal's own pins beside `sign.sh`, which the drill
+   checks as a restore checks `sign.sh`'s, and the drill needs `sign.sh`'s pins too.
 
 ## Rotating a key
 
@@ -293,7 +317,7 @@ or the algorithm's age. `<edition>` is `basic` (key `datapavan-release.p12`) or 
    ```
 
    It holds certificates and signatures, no secret, and is published in `keys/` beside the new certificate.
-3. **The new certificate recorded** in `data/app-signers` and everywhere step 8 above lists, in the release commit.
+3. **The new certificate recorded** in `data/app-signers` and everywhere step 9 above lists, in the release commit.
    The old certificate keeps its row, and its `.pem` stays in `keys/` under a name of its own: `check-keys.py`
    takes an edition's earlier row only for a certificate kept there, and refuses any fingerprint a published place
    shows that is no certificate in `keys/`.
