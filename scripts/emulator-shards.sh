@@ -17,9 +17,11 @@
 # With no shard named, every shard runs; a shard named with checks after a colon runs only those, on an emulator of
 # their own, as activity:verify-activity.sh (scripts/emulator-shard.sh), which is how one check is measured alone,
 # each run on a freshly booted emulator. --alone runs them one after another, for timing-sensitive work
-# on a busy machine (the network shard holds the chain check, the activity shard the release check). The AVD defaults to CI's image,
-# dp-api35-ci, which is brought to CI's phone size (1080 x 2400 at 420 dpi) with animations off, as CI's
-# runner does. Build the APKs first:
+# on a busy machine (the network shard holds the chain check, the activity shard the release check and its memory). The
+# AVD defaults to CI's image, dp-api35-ci, which has CI's hardware since 2026-12-02 (W9 part 4, the network part's
+# memory): the pixel_7 profile (1080 x 2400 at 420 dpi, a Java heap of 228 MB), 4096 MB of memory and four cores, as
+# ci.yml's emulator step makes its AVD. An emulator is resized (1080 x 2400 at 420 dpi) only where its AVD's own display
+# is not that, as CI's never is; animations are off, as CI's runner leaves them. Build the APKs first:
 #
 #   (cd android && ./gradlew assembleDebug && ./gradlew -Pdatapavan.edition=advanced \
 #       --project-cache-dir .gradle-advanced :app:assembleDebug :app:assembleRelease)
@@ -45,8 +47,8 @@ THREADS_EACH=4
 MAX_THREADS=$(($(getconf _NPROCESSORS_ONLN) - 4))
 MAX_EMULATORS=$((MAX_THREADS / THREADS_EACH))
 FREE_FLOOR_KB=$((14 * 1024 * 1024))
-# What one emulator with a 2 GB guest takes of the host's memory, about.
-EMULATOR_KB=$((5 * 1024 * 1024))
+# What one emulator with CI's 4 GB guest takes of the host's memory, about.
+EMULATOR_KB=$((7 * 1024 * 1024))
 SHARD_TIMEOUT=${SHARD_TIMEOUT:-45m}
 # The first console port tried; each emulator takes the first free even port from it on, with the next one for adb, so
 # that another runner's emulator on 5600 is left alone and does not fail this run. The emulator takes 5554 to 5682.
@@ -89,6 +91,12 @@ for apk in android/app/build/outputs/apk/debug/app-debug.apk android/app/build-a
 done
 [ -x "$EMULATOR" ] || { echo "no emulator at $EMULATOR" >&2; exit 2; }
 "$EMULATOR" -list-avds | grep -qx "$AVD" || { echo "no AVD named $AVD" >&2; exit 2; }
+# Whether the AVD's own display is CI's (the pixel_7 profile's 1080 x 2400 at 420 dpi): then nothing resizes it.
+AVD_CONFIG="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$AVD.avd/config.ini"
+CI_DISPLAY=""
+if [ "$(sed -n 's/^hw\.lcd\.\(width\|height\|density\)=//p' "$AVD_CONFIG" 2>/dev/null | sort | paste -sd ' ' -)" = "1080 2400 420" ]; then
+    CI_DISPLAY=1
+fi
 
 # The CPUs of a list such as "0-3,8,10-11", one per line.
 expand_cpus() {
@@ -220,10 +228,12 @@ boot_slot() {
         echo "port $port is in use, by an emulator this script did not start: not touching it" >&2
         return 1
     fi
-    # The screen of CI's pixel_7 profile from the start: on dp-api35-ci's 320 x 640 display, "wm size 1080x2400" below is
-    # held to the display's own shape and gives 1080 x 1920 (seen 2026-11-22).
+    # The screen of CI's pixel_7 profile from the start, where the AVD's own display is smaller: "wm size 1080x2400"
+    # below is held to the display's own shape, and gave 1080 x 1920 on a 320 x 640 one (seen 2026-11-22).
+    local skin=()
+    [ -n "$CI_DISPLAY" ] || skin=(-skin 1080x2400)
     taskset -c "${SLOT_CPUS[$i]}" "$EMULATOR" -avd "$AVD" -read-only -port "$port" -no-window -gpu swiftshader_indirect \
-        -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics -skin 1080x2400 -timezone "$zone" \
+        -noaudio -no-boot-anim -camera-back none -no-snapshot -no-metrics "${skin[@]}" -timezone "$zone" \
         >"$OUT/emulator-$port.log" 2>&1 &
     pid=$!
     SLOT_PID[$i]=$pid
@@ -234,9 +244,12 @@ boot_slot() {
         sleep 2
     done
     [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || return 1
-    # As CI's runner leaves its emulator: a phone's size (the pixel_7 profile) and no animations.
-    adb -s "$serial" shell wm size 1080x2400
-    adb -s "$serial" shell wm density 420
+    # As CI's runner leaves its emulator: a phone's size (the pixel_7 profile), set only where the AVD's display is not
+    # already that, and no animations.
+    if [ -z "$CI_DISPLAY" ]; then
+        adb -s "$serial" shell wm size 1080x2400
+        adb -s "$serial" shell wm density 420
+    fi
     for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
         adb -s "$serial" shell settings put global "$setting" 0.0
     done

@@ -432,7 +432,7 @@ jobs:
     needs: [scope, build]
     if: needs.scope.outputs.passed != 'true' && needs.scope.outputs.shards != '[]' && needs.scope.outputs.shards != ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -600,14 +600,20 @@ jobs:
         run: echo "zone=$(scripts/emulator-shard.sh zone)" >>"$GITHUB_OUTPUT"
 
       # Bounded, so that an emulator that does not shut down once every check passed cannot hold the job to its
-      # limit (docs/ci-flakes.md, 2026-11-19).
+      # limit (docs/ci-flakes.md, 2026-11-19). The activity shard's release check measures the network part's memory
+      # over five cycles of about three minutes (W9 part 4), so the bound is 50 minutes, the job's 55.
       - name: Emulator checks
-        timeout-minutes: 35
+        timeout-minutes: 50
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
+          # The emulator's own build, pinned, so that the network part's memory reads against its baseline on one
+          # machine image (W9 part 4, scripts/testdata/network-memory-baseline.tsv): Android Emulator 37.3.10, the
+          # build the local dp-api35-ci runs. The system image is the SDK's newest of its line; its fingerprint is kept
+          # with the baseline, and a changed one reads "baseline stale", not a regression.
+          emulator-build: 16970787
           # A phone-sized screen; without a profile the emulator is 320 x 640, smaller than any phone.
           profile: pixel_7
           disable-animations: true
@@ -670,6 +676,17 @@ jobs:
           path: build/proxylab/
           if-no-files-found: ignore
           retention-days: 7
+
+      # The network part's memory, every run of the activity shard, kept as a series (W9 part 4): the cycles' values,
+      # their medians and parts, the verdicts, and the dumps; the summary also goes to the job's summary page.
+      - name: Keep the network part's memory
+        if: always() && matrix.shard == 'activity'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: network-memory
+          path: build/network-memory/
+          if-no-files-found: ignore
+          retention-days: 90
 
       - name: Keep the screenshots
         if: always()
