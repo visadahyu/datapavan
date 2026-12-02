@@ -13,7 +13,8 @@ import android.os.Build
  * 2026-11-30): for protected system broadcasts only, which no app can send, and without AndroidX's
  * `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, which the editions no longer define. A permission the app defines is one
  * its old signing key would have to keep through a key rotation (the rehearsal of 2026-11-30: Android refuses the
- * update otherwise), so with none, a rotation takes every capability from a key that leaked. From Android 13 the
+ * update otherwise), so with none, a rotation takes from a key that leaked every capability but installed data, on
+ * each phone that installs the rotated release. From Android 13 the
  * receiver is registered not exported, or exported where the system's sender is another process (SystemUI's
  * USER_PRESENT); below 13, with no permission, which is safe only because every action here is protected.
  * `scripts/check-receivers.py` (part of `scripts/check.sh`) holds [PROTECTED] to AOSP's list and keeps every other

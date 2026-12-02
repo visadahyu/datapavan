@@ -4,10 +4,10 @@
 
     python3 -I scripts/check-receivers.py [--self-test] [--apk APK ...]
 
-The editions define no permission of their own, so that a key rotation can take every capability from a key that
-leaked (the maintainer, 2026-11-30); androidx.core's DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION is removed from both
-manifests. Below Android 13 a receiver registered without it is open to any app, which is safe only for broadcasts
-that only the system can send. So, in the Kotlin and Java sources of android/ (tests aside):
+The editions define no permission of their own, so that a key rotation can take from a key that leaked every
+capability but installed data, on each phone that installs the rotated release (the maintainer, 2026-11-30);
+androidx.core's DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION is removed from both manifests. Below Android 13 a receiver
+registered without it is open to any app, which is safe only for broadcasts that only the system can send. So, in the Kotlin and Java sources of android/ (tests aside):
 - registerReceiver, and any method whose name begins so, is named only in SystemBroadcasts.kt, the one way to
   register: a call, a method reference (`ctx::registerReceiver`) and a name for reflection alike;
 - every IntentFilter(...) and addAction(...) names an action of SystemBroadcasts.PROTECTED;

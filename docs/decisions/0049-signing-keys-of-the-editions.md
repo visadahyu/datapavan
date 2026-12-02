@@ -140,8 +140,9 @@ Four things need deciding before that release:
 - **No permission of the editions' own** (the maintainer, 2026-11-30, «بله، راه ب», after the rehearsal's finding in
   the record below). Android lets an update redefine a permission the app defines only if the old key keeps the
   permission capability, so an app that defines one cannot take that capability from a key that leaked. The editions
-  therefore define none, and a rotation revokes every capability of the old key but installed data on the day it
-  leaks:
+  therefore define none, and a rotation revokes every capability of the old key but installed data, on each phone
+  that installs the rotated release; a phone not yet updated still trusts the old key in full (the race, step 4 of
+  the rehearsal below):
   - androidx.core's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is removed from both editions' manifests, and
     `allowedPermissionDefinitions` in the build is empty, so that a library cannot bring a permission back unnoticed;
   - every receiver registered at run time goes through `SystemBroadcasts.register` and takes only protected system
@@ -499,8 +500,9 @@ emulators; Android 13's image was not on the computer, and 14 stood in for it. I
   capability in decision 3, with a build check that the editions define no other permission; or (b) stop defining
   the permission (register those receivers without AndroidX's permission, since their broadcasts are protected) and
   rehearse again with the flags as decided; or (c) another way.
-- **Decided the same day: (b)** («بله، راه ب»), so that a rotation revokes every capability of a key that leaked on
-  the day it leaks; decision 3 now says how ("No permission of the editions' own"). The rehearsal requires every step
+- **Decided the same day: (b)** («بله، راه ب»), so that a rotation revokes every capability of a key that leaked but
+  installed data, on each phone that installs the rotated release (worded so by the review of 2026-12-02, C-9);
+  decision 3 now says how ("No permission of the editions' own"). The rehearsal requires every step
   with the decided flags again, the default targeting included, and its new record is in RELEASE.md.
 
 ## Sources

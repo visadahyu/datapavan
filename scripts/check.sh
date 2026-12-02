@@ -322,9 +322,10 @@ android_gates() {
     # Compose's (a selection's or a text field's Copy) in ProtectedContent.kt alone, which hands every screen one that
     # copies through SensitiveCopy (review C3 and K9). Kotlin and Java, the build folders aside by name. Read from a
     # file list, not a pipe that grep could close early.
-    # No permission of the editions' own, so that a key rotation takes every capability from a key that leaked (ADR
-    # 0049, decision 3, as decided on 2026-11-30): receivers registered at run time take only protected system
-    # broadcasts, through SystemBroadcasts.kt alone; the release APKs are checked below.
+    # No permission of the editions' own, so that a key rotation takes from a key that leaked every capability but
+    # installed data, on each phone that installs the rotated release (ADR 0049, decision 3, as decided on
+    # 2026-11-30): receivers registered at run time take only protected system broadcasts, through
+    # SystemBroadcasts.kt alone; the release APKs are checked below.
     echo "== Android: receivers registered at run time take only protected system broadcasts (scripts/check-receivers.py)"
     python3 -I "$ROOT/scripts/check-receivers.py"
     python3 -I "$ROOT/scripts/check-receivers.py" --self-test
