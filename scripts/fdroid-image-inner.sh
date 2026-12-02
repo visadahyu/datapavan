@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # The half of scripts/fdroid-image-build.sh that runs inside F-Droid's build-server image. Not run by hand: the
-# outer script mounts it read-only with the commit's source (/in/source, a clone), the two recipes (/in/metadata),
+# outer script mounts it read-only, as the commit holds it, with the commit's source (/in/source, a clone), the two
+# recipes made from the commit's own (/in/metadata),
 # fdroid's config (/in/config.yml), the results folder (/out) and, if given, the NDK's zip (/in/ndk.zip, read-only), and
 # gives it the environment below. It takes the NDK's zip from /in/ndk.zip, the cache folder or NDK_URL and checks it
 # against NDK_SHA256 before it unpacks it, takes fdroidserver from /in/fdroidserver (read-only, if given) or clones it,
 # at FDROIDSERVER_COMMIT either way, then builds one edition (APP at APP_CODE) with `fdroid build --on-server` and
-# copies its unsigned APK to /out/APK_NAME. The outer script runs one container per edition.
+# copies its unsigned APK to /out/APK_NAME. It writes the inputs it fetched or found (the srclib's SHA-256,
+# fdroidserver's commit, the image's Python) to /out/INPUTS, which the outer script puts into BUILDINFO. The outer
+# script runs one container per edition.
 #
-# Environment: COMMIT, NDK_URL, NDK_SHA256, NDK_VERSION, FDROIDSERVER_URL, FDROIDSERVER_COMMIT, APP, APP_CODE, APK_NAME.
+# Environment: COMMIT, NDK_URL, NDK_SHA256, NDK_VERSION, FDROIDSERVER_URL, FDROIDSERVER_COMMIT, APP, APP_CODE, APK_NAME,
+# and INPUTS (a file name in /out; optional).
 set -euo pipefail
 
 : "${COMMIT:?}" "${NDK_URL:?}" "${NDK_SHA256:?}" "${NDK_VERSION:?}" "${FDROIDSERVER_URL:?}" "${FDROIDSERVER_COMMIT:?}"
@@ -69,6 +73,14 @@ chmod 600 /work/fdroid/config.yml
 curl -fL --retry 5 --retry-all-errors -o /work/fdroid/srclibs/rustup.yml \
     https://gitlab.com/fdroid/fdroiddata/-/raw/master/srclibs/rustup.yml
 echo "== srclibs/rustup.yml sha256 $(sha256sum /work/fdroid/srclibs/rustup.yml | cut -d' ' -f1)"
+if [ -n "${INPUTS:-}" ]; then
+    {
+        echo "srclib srclibs/rustup.yml from fdroiddata master sha256 $(sha256sum /work/fdroid/srclibs/rustup.yml | cut -d' ' -f1)"
+        echo "fdroidserver-checked-out $(git -C /work/fdroidserver rev-parse HEAD)"
+        echo "python $(python3 --version 2>&1)"
+    } >"/out/$INPUTS"
+    [ -z "${HOST_OWNER:-}" ] || chown "$HOST_OWNER" "/out/$INPUTS"
+fi
 
 # 5. The one edition, as F-Droid builds each.
 cd /work/fdroid

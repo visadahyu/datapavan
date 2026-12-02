@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
 # Builds both editions' unsigned release APKs of a commit in F-Droid's build-server image, as docs/CHANNELS.md's
 # "How to repeat it" does, for the third builder of the hash check before signing (ADR 0043, decision 1; ADR 0039,
-# gate 2): CI's, scripts/reproducible.sh's on the development computer, and this. It is the one builder that shares
-# nothing with the development computer, so it mounts none of this computer's toolchains: the container gets the
-# commit's source as a clone of the repository (read-only), its inner script (read-only), the recipes it builds from, and a folder
-# for its results. The Android NDK, the one native toolchain the recipe asks the build server for, is the release's zip
+# gate 2): CI's, scripts/reproducible.sh's on the development computer, and this. It runs on the development
+# computer's Docker, as root in the container, on that computer's daemon and kernel: it is independent of the
+# development computer's toolchains, not of the computer itself, and CI is the one builder that does not run here. It
+# mounts none of this computer's toolchains: the container gets the commit's source as a clone of the repository
+# (read-only), the commit's own inner script (read-only), each edition's own recipe from the commit, and a folder for
+# its results. The Android NDK, the one native toolchain the recipe asks the build server for, is the release's zip
 # from Google, checked against NDK_SHA256 below before a byte of it is unpacked: the container fetches it itself, or
 # takes a copy already fetched and checked (--ndk-zip, mounted read-only), which is the zip and nothing unpacked from
 # this computer. Everything else, as in F-Droid's build, the container fetches fresh: the Rust toolchain (rustup, from
 # F-Droid's source library), cargo-ndk, the organisation table's data repository (the submodule data/asn-table, from
-# GitHub, at the commit's pin), Gradle's distribution and every library, each checked as the build checks them
-# (rust-toolchain.toml, the Gradle wrapper's and verification-metadata.xml's hashes, data/dbip-asn/SOURCE's).
+# GitHub, at the commit's pin, for Advanced), Gradle's distribution and every library, each checked as the build checks
+# them (rust-toolchain.toml, the Gradle wrapper's and verification-metadata.xml's hashes, data/dbip-asn/SOURCE's).
 #
 #   scripts/fdroid-image-build.sh COMMIT [--out DIRECTORY] [--ndk-zip FILE | --ndk-cache DIRECTORY] [--fdroidserver DIRECTORY]
 #   scripts/fdroid-image-build.sh --ndk-hashes FILE
 #
-#   --out DIRECTORY        where the APKs and SHA256SUMS go (a missing or empty directory; default build/fdroid-image/<commit>)
+#   --out DIRECTORY        where the APKs, SHA256SUMS, BUILDINFO and the recipes as built go (a missing or empty
+#                          directory; default build/fdroid-image/<commit>)
 #   --ndk-zip FILE         android-ndk-r30-linux.zip as fetched from NDK_URL: checked against NDK_SHA256 here and again in
 #                          the container before it is unpacked, mounted read-only; nothing is fetched for the NDK
 #   --ndk-cache DIRECTORY  a new, empty directory that only this container mounts: the NDK's zip is fetched into it once,
@@ -28,12 +31,17 @@
 # Without --ndk-zip or --ndk-cache the container fetches the NDK from NDK_URL on every run and checks it the same way.
 #
 # DOWNLOADS. The image is never pulled by this script (a newer image is a download that waits for the maintainer);
-# it stops if the image is not on this computer. Fetching the NDK is a download of about 704 MB from dl.google.com,
-# which waits for the maintainer's word every time it is first done on a computer; the script asks nothing and
-# fetches only in a run of the build itself. The image holds F-Droid's build server, not fdroidserver itself (found
-# on 2026-11-30: no `fdroid` in it): fdroidserver is F-Droid's own tool, fetched at FDROIDSERVER_COMMIT, a pinned
-# commit, as docs/CHANNELS.md's "How to repeat it" clones it; its first fetch on a computer waits for the
-# maintainer's word as the NDK's does.
+# it stops if the image is not on this computer. It is used by digest (IMAGE), never by its mutable tag, and checked
+# with docker image inspect before each run: the digest is the one `docker image inspect` gave on 2026-12-02 for the
+# local registry.gitlab.com/fdroid/fdroidserver:buildserver (image created 2026-10-21), learned offline, not checked
+# against the registry. A newer image is pinned the same way, in a commit. Fetching the NDK is a download of about
+# 704 MB from dl.google.com, which waits for the maintainer's word every time it is first done on a computer; the
+# script asks nothing and fetches only in a run of the build itself. The image holds F-Droid's build server, not
+# fdroidserver itself (found on 2026-11-30: no `fdroid` in it): fdroidserver is F-Droid's own tool, fetched at
+# FDROIDSERVER_COMMIT, a pinned commit, as docs/CHANNELS.md's "How to repeat it" clones it; its first fetch on a
+# computer waits for the maintainer's word as the NDK's does. Its Python libraries are the image's. F-Droid's rustup
+# source library (srclibs/rustup.yml) is fetched from fdroiddata's master in each run, not pinned; BUILDINFO records
+# its SHA-256.
 #
 # Each edition builds in a container of its own, as F-Droid builds each app in a fresh build server: in a build with
 # sudo lines, `fdroid build --on-server` locks the build server down afterwards (it removes sudo), so a second build in
@@ -47,21 +55,26 @@
 # pinned the same way: fetch the zip into an empty directory (curl -fLO "$NDK_URL"), compare its SHA-1 with the index,
 # and write its SHA-256 here in a commit.
 #
-# What the image's build makes: docs/fdroid/org.visadahyu.datapavan.yml, with its commit and version set to this
-# commit's, builds Basic as F-Droid does; the same recipe with Advanced's package, its edition property and its output
-# directory builds Advanced (ADR 0045: F-Droid gets a recipe per edition). The files come out as
-# datapavan-<edition>-<version>-unsigned.apk, with SHA256SUMS in sha256sum's format for scripts/compare-hashes.py.
+# What the image's build makes: each edition from its own recipe as the commit holds it (docs/fdroid/
+# org.visadahyu.datapavan.yml for Basic, org.visadahyu.datapavan.advanced.yml for Advanced; ADR 0045: F-Droid gets a
+# recipe per edition), its newest build item set to this commit, version and NDK, without the lines that compare with a
+# published APK. The files come out as datapavan-<edition>-<version>-unsigned.apk, with SHA256SUMS in sha256sum's
+# format for scripts/compare-hashes.py, BUILDINFO naming the run's inputs (the commit, the image's digest and ID,
+# fdroidserver's commit, the NDK's zip, the srclib's SHA-256, each recipe's SHA-256), and the recipes as built.
 #
-# RUN on 2026-11-30 at 130bd39 (image created 2026-10-21, the pinned NDK's zip with --ndk-zip, fdroidserver at the pin):
-# Basic 89630df8c89b2acdf5dd7b0ef3f318b9ab5229f0eeffa0c2f18743a37c2448b5 and Advanced
+# RUN on 2026-11-30, before the rebase onto 6004490f, at 130bd39, a commit that was never published and is on no
+# branch now (to run again on the release commit). That version of this script made Advanced's recipe from Basic's
+# (gradleprops, the project cache directory in gradle.properties, the output), the form Advanced's own recipe now
+# has. Image created 2026-10-21, the pinned NDK's zip with --ndk-zip, fdroidserver at the pin: Basic
+# 89630df8c89b2acdf5dd7b0ef3f318b9ab5229f0eeffa0c2f18743a37c2448b5 and Advanced
 # 3878f09cda55405e9d2f05517ae4c07759432950ead7563ea870bac5abad22ad, the same as scripts/reproducible.sh's two builds
-# and scripts/release-build.sh's in a clean clone with the submodule (scripts/compare-hashes.py: MATCH). The Advanced
-# recipe's gradleprops, project cache directory and output worked as written; the scanner passed the table
-# (scanignore) and removed the fuzzing seeds and the test DEX file (scandelete).
+# and scripts/release-build.sh's in a clean clone with the submodule (scripts/compare-hashes.py: MATCH); the scanner
+# passed the table (scanignore) and removed the fuzzing seeds and the test DEX file (scandelete).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE=registry.gitlab.com/fdroid/fdroidserver:buildserver
+# registry.gitlab.com/fdroid/fdroidserver:buildserver as this computer holds it (the header says how it was learned).
+IMAGE=registry.gitlab.com/fdroid/fdroidserver@sha256:1ea8bef1820bff06c2974e31b4fc4c79c364cd24231b86e71fa4b926797e0dac
 NDK_URL=https://dl.google.com/android/repository/android-ndk-r30-linux.zip
 # fdroidserver's master on 2026-11-30, as F-Droid's build servers run it: the last release (2.4.6) has no
 # `fdroid fetch_srclibs`, which the build server's procedure (docs/CHANNELS.md, "How to repeat it") runs first.
@@ -126,6 +139,13 @@ advanced_code=$(sed -n 's/^ *if (advanced) { versionCode = \([0-9]*\); versionNa
 command -v docker >/dev/null || fail "docker is not installed"
 docker image inspect "$IMAGE" >/dev/null 2>&1 ||
     fail "$IMAGE is not on this computer; pulling it is a download that waits for the maintainer's word"
+image_digests=$(docker image inspect --format '{{join .RepoDigests " "}}' "$IMAGE")
+case " $image_digests " in
+    *" $IMAGE "*) ;;
+    *) fail "the image found for $IMAGE has the digests $image_digests, not the pinned one" ;;
+esac
+image_id=$(docker image inspect --format '{{.Id}}' "$IMAGE")
+image_created=$(docker image inspect --format '{{.Created}}' "$IMAGE")
 
 OUT=${OUT:-$ROOT/build/fdroid-image/$COMMIT}
 mkdir -p "$OUT"
@@ -149,57 +169,44 @@ trap cleanup EXIT
 git clone -q --no-local "$ROOT" "$WORK/source" || fail "could not clone the repository"
 git -C "$WORK/source" checkout -q "$COMMIT" || fail "$COMMIT is on no branch or tag of this repository"
 
-# The recipes: the repository's, with the commit and version set; Advanced's from the same, as ADR 0045 asks.
-recipe=$ROOT/docs/fdroid/org.visadahyu.datapavan.yml
+# The recipes and the inner script, from the commit itself: each edition's own recipe, its newest build item set to
+# this commit and version.
+inner="$WORK/source/scripts/fdroid-image-inner.sh"
+[ -f "$inner" ] || fail "the commit has no scripts/fdroid-image-inner.sh"
+for app in org.visadahyu.datapavan org.visadahyu.datapavan.advanced; do
+    [ -f "$WORK/source/docs/fdroid/$app.yml" ] || fail "the commit has no docs/fdroid/$app.yml"
+done
 mkdir -p "$WORK/metadata"
-python3 -I - "$recipe" "$WORK/metadata" "$COMMIT" "$version" "$code" "$advanced_version" "$advanced_code" "$NDK_VERSION" <<'PY'
+python3 -I - "$WORK/source/docs/fdroid" "$WORK/metadata" "$COMMIT" "$NDK_VERSION" \
+    org.visadahyu.datapavan "$version" "$code" org.visadahyu.datapavan.advanced "$advanced_version" "$advanced_code" <<'PY'
 import re
 import sys
 
-recipe, out, commit, version, code, adv_version, adv_code, ndk = sys.argv[1:]
-lines = open(recipe, encoding="utf-8").read().splitlines()
-start = lines.index("Builds:")
-end = next(i for i in range(start + 1, len(lines)) if lines[i] and not lines[i].startswith(" "))
-head, build, tail = lines[:start], lines[start + 1:end], lines[end:]
-# One build item: the recipe's 0.1.2 build, set to this commit. F-Droid's comparison with a published APK (Binaries
-# and the item's binary line) cannot be made before the release, and the repository is the container's clone of the commit.
-head = [re.sub(r"^Repo: .*", "Repo: /work/repo", l) for l in head if not l.startswith("Binaries:")]
-build = [l for l in build if not l.strip().startswith("binary:")]
-tail = [l for l in tail if not l.startswith(("AllowedAPKSigningKeys:", "AutoUpdateMode:", "UpdateCheckMode:", "CurrentVersion"))]
-
-
-def item(version, code, extra_after_gradle=(), extra_prebuild=()):
-    result = []
+source, out, commit, ndk = sys.argv[1:5]
+editions = sys.argv[5:]
+for app, version, code in zip(editions[0::3], editions[1::3], editions[2::3]):
+    lines = open(f"{source}/{app}.yml", encoding="utf-8").read().splitlines()
+    start = lines.index("Builds:")
+    end = next(i for i in range(start + 1, len(lines)) if lines[i] and not lines[i].startswith(" "))
+    head, builds, tail = lines[:start], lines[start + 1:end], lines[end:]
+    # The newest build item, set to this commit. F-Droid's comparison with a published APK (Binaries and the item's
+    # binary line) cannot be made before the release, and the repository is the container's clone of the commit.
+    items = [i for i, l in enumerate(builds) if l.startswith("  - ")]
+    if not items:
+        sys.exit(f"{app}.yml has no build item")
+    build = [l for l in builds[items[-1]:] if l.strip()]
+    head = [re.sub(r"^Repo: .*", "Repo: /work/repo", l) for l in head if not l.startswith("Binaries:")]
+    tail = [l for l in tail if not l.startswith(("AllowedAPKSigningKeys:", "AutoUpdateMode:", "UpdateCheckMode:", "CurrentVersion"))]
+    item = []
     for l in build:
+        if l.strip().startswith("binary:"):
+            continue
         l = re.sub(r"(versionName:) .*", rf"\1 {version}", l)
         l = re.sub(r"(versionCode:) .*", rf"\1 {code}", l)
         l = re.sub(r"(commit:) .*", rf"\1 {commit}", l)
         l = re.sub(r"(ndk:) .*", rf"\1 {ndk}", l)
-        result.append(l)
-        if l.strip() == "- yes" and extra_after_gradle:
-            result.extend(extra_after_gradle)
-        if l.strip() == "prebuild:":
-            result.extend(extra_prebuild)
-    return result
-
-
-def write(name, auto_name, items):
-    body = [("AutoName: " + auto_name) if l.startswith("AutoName:") else l for l in head] + ["Builds:"] + items + tail
-    open(f"{out}/{name}.yml", "w", encoding="utf-8").write("\n".join(body) + "\n")
-
-
-write("org.visadahyu.datapavan", "Datapavan", item(version, code))
-# Advanced builds in android/app/build-advanced with a task history of its own (android/app/build.gradle.kts): its
-# property, the project cache directory (which Gradle reads from gradle.properties), and where its APK is.
-write(
-    "org.visadahyu.datapavan.advanced", "Datapavan Advanced",
-    item(
-        adv_version, adv_code,
-        extra_after_gradle=["    gradleprops:", "      - datapavan.edition=advanced",
-                            "    output: build-advanced/outputs/apk/release/app-release-unsigned.apk"],
-        extra_prebuild=["      - echo org.gradle.projectcachedir=.gradle-advanced >> ../gradle.properties"],
-    ),
-)
+        item.append(l)
+    open(f"{out}/{app}.yml", "w", encoding="utf-8").write("\n".join(head + ["Builds:"] + item + [""] + tail) + "\n")
 PY
 
 cat >"$WORK/config.yml" <<EOF
@@ -213,7 +220,7 @@ mounts=(
     -v "$WORK/source:/in/source:ro"
     -v "$WORK/metadata:/in/metadata:ro"
     -v "$WORK/config.yml:/in/config.yml:ro"
-    -v "$ROOT/scripts/fdroid-image-inner.sh:/in/inner.sh:ro"
+    -v "$inner:/in/inner.sh:ro"
     -v "$OUT:/out"
 )
 [ -z "$CACHE" ] || mounts+=(-v "$CACHE:/ndk-cache")
@@ -223,13 +230,36 @@ mounts=(
 # One container per edition (the header says why), each removed when it ends.
 for edition in basic:org.visadahyu.datapavan:"$code":"$version" advanced:org.visadahyu.datapavan.advanced:"$advanced_code":"$advanced_version"; do
     IFS=: read -r name app app_code app_version <<<"$edition"
-    echo "== Building $COMMIT's $name edition in $IMAGE (nothing of this computer's toolchains mounted)"
+    echo "== Building $COMMIT's $name edition in $IMAGE, on this computer's Docker (none of its toolchains mounted)"
     docker run --rm --name "$NAME" --user root "${mounts[@]}" \
         -e HOST_OWNER="$(id -u):$(id -g)" -e COMMIT="$COMMIT" -e NDK_URL="$NDK_URL" -e NDK_SHA256="$NDK_SHA256" \
         -e NDK_VERSION="$NDK_VERSION" -e FDROIDSERVER_URL="$FDROIDSERVER_URL" -e FDROIDSERVER_COMMIT="$FDROIDSERVER_COMMIT" \
-        -e APP="$app" -e APP_CODE="$app_code" -e APK_NAME="datapavan-$name-$app_version-unsigned.apk" \
+        -e APP="$app" -e APP_CODE="$app_code" -e APK_NAME="datapavan-$name-$app_version-unsigned.apk" -e INPUTS=".inputs-$name" \
         "$IMAGE" bash /in/inner.sh
     [ -s "$OUT/datapavan-$name-$app_version-unsigned.apk" ] || fail "the $name container left no APK"
 done
 
+# What the run took, beside its results: the inner script writes a file of inputs for each edition.
+mkdir "$OUT/metadata"
+cp "$WORK/metadata/"*.yml "$OUT/metadata/"
+{
+    echo "commit $COMMIT"
+    echo "image $IMAGE"
+    echo "image-id $image_id"
+    echo "image-created $image_created"
+    echo "fdroidserver $FDROIDSERVER_URL $FDROIDSERVER_COMMIT"
+    echo "ndk $NDK_VERSION $NDK_URL sha256 $NDK_SHA256"
+    for app in org.visadahyu.datapavan org.visadahyu.datapavan.advanced; do
+        echo "recipe $app sha256 $(sha256sum "$OUT/metadata/$app.yml" | cut -d' ' -f1)"
+    done
+    for name in basic advanced; do
+        if [ -f "$OUT/.inputs-$name" ]; then
+            sed "s/^/$name /" "$OUT/.inputs-$name"
+        else
+            echo "$name (the commit's inner script records no inputs)"
+        fi
+        rm -f "$OUT/.inputs-$name"
+    done
+} >"$OUT/BUILDINFO"
+cat "$OUT/BUILDINFO"
 (cd "$OUT" && sha256sum -- datapavan-*-unsigned.apk >SHA256SUMS && cat SHA256SUMS)
