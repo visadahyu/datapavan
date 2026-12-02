@@ -6,7 +6,8 @@
 - Builds on: ADRs [0018](0018-app-signing-certificates.md), [0024](0024-fake-copies-of-datapavan.md),
   [0031](0031-datapavan-basic-on-google-play.md), [0039](0039-release-gates.md),
   [0043](0043-release-integrity-and-repository-controls.md) and [0045](0045-three-editions-of-one-app.md).
-- See also: [docs/RELEASE.md](../RELEASE.md), whose first steps and steps 4 to 7 hold the procedures below; the
+- See also: [docs/RELEASE.md](../RELEASE.md), whose first steps, "Once, before 0.2.0", "Restoring a key stick" and
+  "Rotating a key" hold the procedures below; the
   README's "Checking a copy", which says that each edition has a key of its own, shows Basic's fingerprint, and
   will show Advanced's with 0.2.0 (the website still says one key: its words change with its translations); ADR
   0018's matching of a signing history (decision 5).
@@ -269,9 +270,9 @@ The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
 
 ### 4. A split backup
 
-- **Each APK signing key is split 2-of-3** with Shamir's secret sharing, on the offline system. There are three
-  shares in three separate places, never online. One share alone reveals nothing of the key. Basic's key is split
-  in the session in which Advanced's key is made.
+- **Each APK signing key's medium is split 2-of-3**, with every key on it ("What is split", below), with Shamir's
+  secret sharing, on the offline system. There are three shares in three separate places, never online. One share
+  alone reveals nothing of the keys. Basic's medium is split in the session in which Advanced's key is made.
 - **The tool.** Privy's `shamir-secret-sharing`: TypeScript, Apache-2.0, with no runtime dependencies.
   - **Audits:** Cure53 audited it in February 2023 and found one high-severity flaw (the polynomial's degree could
     fall below *t*−1), which release 0.0.1 changed; 0.0.4 reverts that change, on purpose (see the Record,
@@ -331,26 +332,38 @@ The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
   - only a USB device that is mass storage alone is let in; the share media are set read-only before they are
     read, and each share is checked against its medium's `SHA256SUMS`, its header and stick A's record;
   - the bundle is recovered in a tmpfs of its own, its members checked before extraction, and every key in it must
-    open with its passphrase and sign; the APK key's certificate must be the fingerprint written in `sign.sh` and
-    the record's, and the maintainer compares its groups with the ceremony paper;
+    open with its passphrase and sign; the APK key's certificate, and for Basic the upload and code transparency
+    certificates, must be the fingerprints pinned in `sign.sh`, the APK key's also the record's, and the maintainer
+    compares its groups with the ceremony paper;
+  - **the pins:** `sign.sh` on stick A must carry them: Basic's APK, upload and code transparency fingerprints, or
+    Advanced's. They are written as soon as the keys exist (RELEASE.md, "Once, before 0.2.0", step 8). If one is
+    empty, the run stops before any share is read. `shares.sh` splits only a medium whose every certificate matches
+    its pin, so that no split makes shares the restore would refuse, and its yearly check compares the record with
+    them. The drill restores the rehearsal's throwaway keys against pins of their own, which `shares.sh --rehearse`
+    writes beside `sign.sh`, so that it runs the same checks, Basic's file set included;
   - a new medium gets the same labels, files and `SHA256SUMS`, under a new medium passphrase from dice and new
     paper, typed again from the paper to open it read-only before success; each key on it then signs a test file;
-  - after a power cut, `--restore --reformat` finishes the half-made medium: one with the same label that opens
-    with the new paper's passphrase. A half-made medium holds the real key.
+  - after a power cut, `--restore --reformat` finishes the half-made medium: one with the same label (none, for
+    Basic's) that opens with the new paper's passphrase. A half-made medium holds the real key;
+  - if the passphrase typed from the paper does not open the new medium three times, the medium holds every key
+    under a passphrase the paper does not give, perhaps one slip from it: after a typed `DESTROY` its key slots and
+    header are erased while it is still attached, and the restore starts again on new paper.
 
   **Always restore first.** The leak rule decides only whether a rotation follows at once:
   - **leaked:** the medium left custody and either passphrase may be known (a paper lost, seen, photographed or kept
     with it, or a passphrase typed anywhere but the offline system), or any sign of decision 3's compromise. Then
     `--restore --rotate` restores, proves the medium, and makes on it the new key (`<key>-2`) and the lineage the
-    old key signs, with decision 3's flags. What needs the main system or a release (the new key's shares, the
-    publication, the mark, the rotated release) follows as RELEASE.md says;
+    old key signs, with decision 3's flags, the new key's passphrase typed again from its own paper. What needs the
+    main system or a release (the new key's shares, the publication, the mark, the rotated release) follows as
+    RELEASE.md says. Rotated signing is not built yet: until it is, `sign.sh` and `shares.sh` refuse a rotated
+    medium (the Record, 2026-12-02);
   - **not leaked:** a dead medium that never left custody (destroyed after the restore, never sent for data
     recovery), or a lost medium whose papers stayed safe (recorded);
   - a medium found again is never plugged in: it is destroyed. A share medium lost with it is replaced by splitting
     again from the restored medium. Two lost media take two restores.
 
-  The share media are kept in tamper-evident bags whose serials are written on the paper. The whole restore is
-  drilled on real hardware with the rehearsal's shares, once, then yearly.
+  The share media are to be kept in tamper-evident bags whose serials are written on the paper. The whole restore
+  is drilled on real hardware with the rehearsal's shares, once, then yearly.
 - **The second key holder** of ADR 0039 can be handed a share without being handed a key. Who holds which share is
   decided at 1.0.
 
@@ -554,6 +567,25 @@ could not make a release, since its other keys existed once only, on that medium
 («تایید شد») that Basic's bundle carries every key on Basic's medium with its passphrase, before Basic's first real
 split. `shares.sh`, `ceremony.sh --restore` and their QEMU harness cases are in the strategy repository. Later, each
 with its own ADR and the maintainer's word: a second holder or witness for one share, and keys on hardware tokens.
+
+What stays open:
+- `--restore --rotate` stops once the new key and its lineage are proven on the restored medium. The new key's
+  shares, the publication, the mark and the rotated release follow outside that boot, and `sign.sh` cannot yet sign
+  a rotated release: rotated signing is a change of its own, open. Until it is built, `sign.sh` refuses a medium
+  that holds a lineage, and `shares.sh` one that holds a certificate no pin names, as the new key's is, so the new key
+  stays on the restored medium alone and nothing is signed with it.
+- **The pins after a rotation:** until rotated signing is built, `sign.sh`'s pin stays the certificate of the key as
+  first made (`<key>.pem`), and the restore compares the bundle's `<key>.pem` with it, a rotated bundle's too.
+  Rotated signing pins the new key, and decides with it how the restore and `shares.sh` check a rotated medium.
+- The tamper-evident bags, which are spending, and the first drill on real hardware are the maintainer's, still to
+  do.
+
+The review round of the same day (the scripts: 3 major, 7 minor; the documents and the harness: 2 major, 9 minor)
+changed what is built: the pins above are checked at the split and at the yearly check, not only on the day; the
+drill checks the rehearsal's own pins; only the restored key's share decides whether a share medium is taken, and a
+damaged share of another key is only reported; a new medium that the paper does not open is erased after `DESTROY`;
+the rotated key's passphrase is typed again from its paper; a failure anywhere says so and, once a share was read,
+powers the computer off.
 
 ## Sources
 
