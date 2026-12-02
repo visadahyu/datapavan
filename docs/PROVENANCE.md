@@ -22,11 +22,12 @@ Three builders must agree on each APK before anything is signed, and a differenc
 | Builder | Command | Shares with the others |
 | --- | --- | --- |
 | CI | the workflow above | nothing of the development computer |
-| the development computer | `scripts/reproducible.sh <commit> ... <SHA256SUMS file>` | the source |
+| the development computer | `scripts/reproducible.sh <commit> <Basic> <Advanced> <bundle> <SHA256SUMS file>` | the source |
 | F-Droid's build-server image | `scripts/fdroid-image-build.sh <commit>` | the source; it fetches its own toolchains, the NDK checked against a pinned SHA-256 |
 
 CI is the one builder independent of the development computer; the image build is a second independent one where it has run.
-The bundle is built by CI alone: F-Droid builds none, and Google re-signs the APKs it derives from it.
+The bundle is built by CI and by the development computer (`scripts/reproducible.sh` when asked for it, as
+`scripts/prepare-signing.sh` does), not by F-Droid; Google re-signs the APKs it derives from it.
 
 ## What the attestation covers
 

@@ -11,8 +11,9 @@
 #   DIRECTORY/datapavan-basic-play-<version>-unsigned.aab
 #   DIRECTORY/SHA256SUMS                   sha256sum's format, the three files
 #
-# The Play bundle is built here only: scripts/reproducible.sh and F-Droid's image build make the two APKs, and F-Droid
-# does not publish a bundle (scripts/compare-hashes.py compares the APKs and lists the bundle where one source has it).
+# F-Droid's image build makes the two APKs only, since F-Droid publishes no bundle; scripts/reproducible.sh makes the
+# bundle too when asked, as scripts/prepare-signing.sh asks (scripts/compare-hashes.py compares the APKs, and the bundle
+# where two sources have it).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

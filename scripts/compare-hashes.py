@@ -8,14 +8,14 @@ before anything is signed).
 
 Each FILE is in sha256sum's format, one "hash  name" line per file:
   ci     SHA256SUMS of CI's release job (scripts/release-build.sh), read on the phone from the job's summary;
-  local  the development computer's scripts/reproducible.sh (its fourth argument writes this file);
+  local  the development computer's scripts/reproducible.sh (its fifth argument writes this file);
   image  scripts/fdroid-image-build.sh's SHA256SUMS.
 Any builders may be named (name=FILE, two or more); these three are the release's. A file is told by its name:
 "advanced" is Datapavan Advanced's APK, an ".aab" the Play bundle of Basic, any other ".apk" Basic's.
 
 Fails when a builder lacks an APK, when two builders' hashes of one file differ, and when a file name repeats in
-one list. The Play bundle is built by CI alone (F-Droid builds no bundle): where only one builder has it, it is
-listed as not compared, which is not a failure; where two have it, they must agree.
+one list. The Play bundle is built by CI and by reproducible.sh when asked, never by F-Droid: where only one builder
+has it, it is listed as not compared, which is not a failure; where two have it, they must agree.
 """
 
 import re
