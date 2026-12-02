@@ -33,7 +33,8 @@ hidden holds the state.
 
 `end` keeps, and prints and appends as one line: the window, the date, the start and end hour, the hours on battery and with the screen off,
 the start and end level, the discharge in mAh (total, screen on, screen off), the battery's capacity, Advanced's own estimated mAh
-(`-` where it is not installed, `0` where it has no row) and whether Advanced's VPN network was still up (`-` where not installed). The
+(`-` where it is not installed, `0` where it has no row and did not run; where it ran, in window 2 or 3 or with its VPN up, a
+missing row stops the script) and whether Advanced's VPN network was still up (`-` where not installed). The
 raw dumps stay in the script's memory and are written nowhere; the only package looked up is Advanced's, by its exact name, and no other
 app's name is read out, printed or kept. A field missing from this Android's dump stops the script with its name and writes nothing.
 `scripts/battery-window.sh --self-test` checks the parsing on made-up dumps in the forms of Android 11 and 17, and `scripts/check.sh data` runs it.
@@ -66,9 +67,9 @@ Read before Advanced's attributed mAh is relied on. Files: `ConnectivityService.
   **understates** what running Advanced costs the phone: the tunnelled apps' radio time sits in their rows, and extra work in the system's processes
   or a radio kept awake by the apps' longer paths is nobody's row but the device's total.
 - **Consequence for the pass rule:** the whole-device pairs (window 2 against 1, window 3 against 4) are the measure of cost; Advanced's attributed share
-  is the steadier number for noticing a regression of Advanced's own code (a spinning loop, a wake lock) and for the "under 3 %" side-check in the brief.
-  The notes and the threat-model text say "estimated by Android" for it, never "measured".
+  is the steadier number for noticing a regression of Advanced's own code (a spinning loop, a wake lock). Wherever it is reported, it is
+  called "estimated by Android", never "measured".
 - **Limits of this reading.** It is of `main` as of today, not of Android 11's or 17's tags, and of source, not of a run with real VPN traffic on a
   real radio: the emulator showed the rows' formats and nothing of real attribution. Samsung's One UI may add its own accounting in its battery screen; this
   script reads AOSP's `dumpsys batterystats` only. One phone, one window per arm: day-to-day spread can exceed 3 points, which is why a pair that
-  differs by more is repeated once (decision D6) and why the notes say it is one phone.
+  differs by more is repeated once and why a result is reported as one phone's.

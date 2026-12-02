@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The A56 battery windows (docs/battery-windows.md; the brief of W9, part 4, "The A56 battery windows"; ADR 0046, test 8;
+"""The A56 battery windows (docs/battery-windows.md; ADR 0046, test 8;
 ADR 0034, open question 2). Run through scripts/battery-window.sh, from the development computer, with the phone on USB:
 
     scripts/battery-window.sh start <1|2|3|4>
@@ -128,7 +128,7 @@ def advanced_uid(packages_text):
 
 
 def estimate_of(block, uid):
-    """Advanced's row of 'Estimated power use (mAh)': its number, or 0.0 when the installed package has no row.
+    """Advanced's row of 'Estimated power use (mAh)': its number, or None when the installed package has no row.
 
     Android 11's row is "    Uid u0a145: 31.5 ( cpu=... )", counted while the phone is on battery. Android 17's is
     "  UID u0a145: 31.5 fg: ... bg: ..." with sub-rows, whose total also counts the time on the charger; where it has
@@ -153,7 +153,7 @@ def estimate_of(block, uid):
         if not on_battery:
             return float(found.group(2))
         return sum(float(v) for sub in on_battery for k, v in re.findall(r"(?<![:\w])([A-Za-z_]+)=([0-9]+(?:\.[0-9]+)?)", sub))
-    return 0.0
+    return None
 
 
 def vpn_up(connectivity, uid):
@@ -194,8 +194,16 @@ def fields_of_window(stats, battery_text, packages_text, connectivity_text, star
         row["advanced_mah"] = "-"
         row["advanced_vpn_up"] = "-"
     else:
-        row["advanced_mah"] = f"{estimate_of(stats, uid):.3f}"
-        row["advanced_vpn_up"] = "yes" if vpn_up(connectivity_text, uid) else "no"
+        estimate = estimate_of(stats, uid)
+        up = vpn_up(connectivity_text, uid)
+        # No row is a true 0 only for an Advanced that did not run: where it ran (its VPN up, or a window with Advanced
+        # on), a missing row is a dump this script does not read, and the script stops rather than writing 0.
+        if estimate is None and (up or start["window"] in ("2", "3")):
+            raise Stop(f"Advanced ({uid_name(uid)}) has no row in \"Estimated power use (mAh)\", though "
+                       + ("its VPN is up" if up else f"window {start['window']} runs it")
+                       + ": this dump's form is one the script does not read; nothing was written")
+        row["advanced_mah"] = f"{estimate or 0.0:.3f}"
+        row["advanced_vpn_up"] = "yes" if up else "no"
     return row
 
 
@@ -338,8 +346,17 @@ def self_test():
     # Advanced not installed, or installed with no row, or with its VPN down.
     row = fields_of_window(sample_stats("11"), SAMPLE_BATTERY, "", "", begun, "14:05", "d", "11")
     assert row["advanced_mah"] == "-" and row["advanced_vpn_up"] == "-"
-    row = fields_of_window(sample_stats("11", uid_row=""), SAMPLE_BATTERY, packages, "ni{[type: WIFI[]]} OwnerUid: 10145 ", begun, "14:05", "d", "11")
+    idle = dict(begun, window="1")
+    row = fields_of_window(sample_stats("11", uid_row=""), SAMPLE_BATTERY, packages, "ni{[type: WIFI[]]} OwnerUid: 10145 ", idle, "14:05", "d", "11")
     assert row["advanced_mah"] == "0.000" and row["advanced_vpn_up"] == "no", row
+    # Installed with no row, where it ran: its VPN up, or window 2 or 3. The script stops rather than writing 0.
+    for start, connectivity in ((idle, tail["vpn"]), (begun, ""), (dict(begun, window="3"), "")):
+        try:
+            fields_of_window(sample_stats("11", uid_row=""), SAMPLE_BATTERY, packages, connectivity, start, "14:05", "d", "11")
+        except Stop as stop:
+            assert "no row" in str(stop), stop
+        else:
+            raise AssertionError(f"no row for Advanced in window {start['window']} was written as 0")
     # A package that merely contains Advanced's name is not Advanced's.
     assert advanced_uid(f"package:{ADVANCED}.other uid:10999\n") is None
     # uid names, with a second user.
