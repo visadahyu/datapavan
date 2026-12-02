@@ -79,7 +79,10 @@ def check_dex(where, data, context):
     with tempfile.NamedTemporaryFile(suffix=".dex") as tmp:
         tmp.write(data)
         tmp.flush()
-        result = subprocess.run([context["dexdump"], "-h", tmp.name], capture_output=True, text=True)
+        # A dex keeps its strings in Modified UTF-8 (a character outside the BMP as two encoded surrogates), which
+        # dexdump prints as it is and Python's strict UTF-8 refuses: such bytes are kept, not decoded.
+        result = subprocess.run([context["dexdump"], "-h", tmp.name], capture_output=True, encoding="utf-8",
+                                errors="surrogateescape")
     classes = re.findall(r"Class descriptor\s*:\s*'L([^;]*);'", result.stdout)
     if result.returncode != 0 or not classes:
         problems.append(f"{where}: dexdump cannot read this dex: {(result.stderr or result.stdout).strip()[:200]}")
