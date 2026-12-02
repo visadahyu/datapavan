@@ -26,14 +26,17 @@ keys (scripts/release-rehearsal.sh): what it checks is then a rehearsal, never a
     python3 -I scripts/verify-signed.py --self-test
 
 checks the lineage's reading on apksigner's own output, kept below as apksigner 0.9 (build-tools 37.0.0) printed
-it for throwaway keys, with no apksigner and no file. Part of scripts/check.sh.
+it for throwaway keys, with no apksigner, and the reading of SHA256SUMS on files in a temporary folder. Part of
+scripts/check.sh.
 
 Needs openssl and apksigner (the newest build-tools under ANDROID_HOME), not signify, which the main system
 lacks: signify's signatures are Ed25519, which openssl checks.
 """
 
 import base64
+import contextlib
 import hashlib
+import io
 import os
 import pathlib
 import re
@@ -242,15 +245,27 @@ def check_apk(out, edition, block, payload, label, commit):
     return apk
 
 
+def read_sums(sums):
+    """SHA256SUMS as sha256sum writes it: each line 64 lowercase hex digits, a space, a space or `*`, and a file name,
+    each name once. A repeated name or any other line is refused (the review's K-7): `sha256sum -c` would check
+    every line, while a dictionary would keep only the last of two."""
+    listed = {}
+    for number, line in enumerate(sums.read_text().splitlines(), 1):
+        match = re.fullmatch(r"([0-9a-f]{64}) [ *]([^/]+)", line)
+        if not match:
+            fail(f"SHA256SUMS line {number} is not a SHA-256 and a file name")
+        if match.group(2) in listed:
+            fail(f"SHA256SUMS lists {match.group(2)} twice")
+        listed[match.group(2)] = match.group(1)
+    return listed
+
+
 def check_sums(out, expected):
     """The tag's SHA256SUMS (decision 6): every file of the tag but itself, with the hashes the notes give."""
     sums = out / "SHA256SUMS"
     if not sums.is_file():
         fail("no SHA256SUMS: the tag lists every file it holds")
-    listed = {}
-    for line in sums.read_text().splitlines():
-        digest, name = line.split(maxsplit=1)
-        listed[name.lstrip("*")] = digest
+    listed = read_sums(sums)
     if set(listed) != set(expected):
         fail(f"SHA256SUMS lists {sorted(listed)}, not the tag's files {sorted(expected)}")
     for name, digest in listed.items():
@@ -317,9 +332,34 @@ def self_test():
     expect("the notes rotating from another certificate", SAMPLE_LINEAGE, False, old="0" * 64)
     expect("a lineage of the signer alone", SAMPLE_LINEAGE[first:].replace("Signer #2", "Signer #1"), False)
     expect("signers out of order", SAMPLE_LINEAGE.replace("Signer #2", "Signer #3"), False)
+    # The tag's SHA256SUMS: a wrong line followed by a right one for the same name, and malformed lines.
+    with tempfile.TemporaryDirectory() as tmp:
+        out = pathlib.Path(tmp)
+        (out / "a.apk").write_bytes(b"a")
+        right = hashlib.sha256(b"a").hexdigest()
+        for name, text, passes in (
+            ("a SHA256SUMS as sha256sum writes it", f"{right}  a.apk\n", True),
+            ("a SHA256SUMS in binary mode", f"{right} *a.apk\n", True),
+            ("a wrong line, then a right one for the same name", f"{'0' * 64}  a.apk\n{right}  a.apk\n", False),
+            ("a line that is not a SHA-256 and a name", f"{right}  a.apk\nnot a line\n", False),
+            ("a short hash", f"{right[:63]}  a.apk\n", False),
+            ("an uppercase hash", f"{right.upper()}  a.apk\n", False),
+            ("a name with a folder", f"{right}  ../a.apk\n", False),
+        ):
+            (out / "SHA256SUMS").write_text(text)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    check_sums(out, {"a.apk": right})
+                refused = False
+            except SystemExit:
+                refused = True
+            if refused == passes:
+                failures.append(f"{name}: {'refused' if refused else 'passed'}")
+            else:
+                print(f"ok: {name}")
     if failures:
         sys.exit("\n".join(["VERIFY-SIGNED SELF-TEST FAILED:"] + failures))
-    print("verify-signed self-test: every planted lineage fault was refused")
+    print("verify-signed self-test: every planted lineage and SHA256SUMS fault was refused")
 
 
 def main():
@@ -441,9 +481,7 @@ def legacy(out, text, commit, version, only):
     check_apk(out, "basic", block, payload, "the notes", commit)
     sums = out / "SHA256SUMS"
     if sums.is_file():
-        for line in sums.read_text().splitlines():
-            digest, name = line.split(maxsplit=1)
-            name = name.lstrip("*")
+        for name, digest in read_sums(sums).items():
             if (out / name).is_file() and sha256_file(out / name) != digest:
                 fail(f"SHA256SUMS: {name} differs")
         ok("SHA256SUMS agrees with the files it names that are here")
