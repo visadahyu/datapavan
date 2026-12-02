@@ -385,17 +385,21 @@ echo "ok: a shorter retention deletes at once, and none leaves no file and no ke
 # The log's model test (LogModel): random sequences of writes, reads, clock and time-zone changes,
 # restarts, locking, retention changes, wipes, the expiry job, a full database and a failing Keystore,
 # each checked against a model of what the log must and must not give back.
-seed=${LOG_MODEL_SEED:-$(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}
+# A seed that once found a defect runs first, as a fixed case, then one drawn now; LOG_MODEL_SEED runs that one alone.
+# 3273579274 (docs/ci-flakes.md, 2026-12-02): the Keystore failing as retention went to 0 left the log's key.
 steps=${LOG_MODEL_STEPS:-300}
-network_dump log-model "$seed" "$steps" | grep -q "^log-model started seed $seed steps $steps$" || fail "the model test did not start"
-result=""
-for _ in $(seq 1 360); do
-    result=$(network_dump log-model-result | grep '^log-model ' || true)
-    case "$result" in "log-model running"*) sleep 5 ;; *) break ;; esac
+for seed in ${LOG_MODEL_SEED:-3273579274 $(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}; do
+    network_dump log-model "$seed" "$steps" | grep -q "^log-model started seed $seed steps $steps$" ||
+        fail "the model test did not start"
+    result=""
+    for _ in $(seq 1 360); do
+        result=$(network_dump log-model-result | grep '^log-model ' || true)
+        case "$result" in "log-model running"*) sleep 5 ;; *) break ;; esac
+    done
+    echo "  $result"
+    grep -q '^log-model passed ' <<<"$result" || fail "the log's model test did not pass (repeat it with LOG_MODEL_SEED=$seed)"
+    echo "ok: the log's model test passed $steps steps of seed $seed"
 done
-echo "  $result"
-grep -q '^log-model passed ' <<<"$result" || fail "the log's model test did not pass (repeat it with LOG_MODEL_SEED=$seed)"
-echo "ok: the log's model test passed $steps steps"
 
 if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
     fail "the network part crashed"

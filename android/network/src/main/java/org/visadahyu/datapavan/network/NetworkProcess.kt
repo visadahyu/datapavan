@@ -247,11 +247,15 @@ object NetworkProcess {
 
     /**
      * The log's share of [apply]: with the profile on, retention 0 stored and what is left gone, and the retention to
-     * be asked again once it is turned off (W9, part 2; ADR 0047, decision 4); with it off, nothing. ADR 0037's model
-     * runs this same sequence on its own log (W9, part 3, review K10).
+     * be asked again once it is turned off (W9, part 2; ADR 0047, decision 4); with it off, nothing restored, and what
+     * an earlier deletion could not remove (a failing Keystore) deleted now by expiry. ADR 0037's model runs this same
+     * sequence on its own log (W9, part 3, review K10).
      */
     internal fun logFollows(log: ConnectionLog, on: Boolean) {
-        if (!on) return
+        if (!on) {
+            log.expire()
+            return
+        }
         if (log.storedRetentionDays != 0) log.retentionDays = 0 else log.expire()
         log.forgetAsked()
     }

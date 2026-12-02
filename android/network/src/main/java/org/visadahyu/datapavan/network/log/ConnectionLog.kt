@@ -373,8 +373,15 @@ class ConnectionLog internal constructor(
         val gone = !hasFile && !wrap.exists()
         if (!gone) failure("The wipe left something")
         if (retentionDays == 0) {
-            expiryJob(false)
-            jobAsked = false
+            if (gone) {
+                expiryJob(false)
+                jobAsked = false
+            } else if (!jobAsked) {
+                // What the Keystore or the disk would not let go of is tried again by the expiry job, rather than left
+                // until the process starts again (the model's seed 3273579274, 2026-12-02).
+                expiryJob(true)
+                jobAsked = true
+            }
         }
         return gone
     }
