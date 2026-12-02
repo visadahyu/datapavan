@@ -1,19 +1,26 @@
-# The release build (ADR 0043, decisions 1 and 3; ADR 0039, gate 2; docs/PROVENANCE.md). On a tag, and on demand for any
-# commit (workflow_dispatch with the commit), it builds what a release signs, from a clean checkout and with no cache of
-# any kind: the unsigned release APKs of Datapavan Basic and Datapavan Advanced and the unsigned Play bundle of Basic, as
-# scripts/reproducible.sh builds them (scripts/release-build.sh). It prints their SHA-256 in the run's summary, where the
-# maintainer reads them on the phone while signing, and keeps the files as an artifact. CI is the one builder
-# independent of the development computer; scripts/compare-hashes.py sets its hashes beside the development computer's
-# and F-Droid's image's, and a difference stops the release.
+# The release build (ADR 0043, decisions 1 and 3; ADR 0039, gates 2 and 5; docs/PROVENANCE.md). On the release tag, and
+# on demand for a commit (workflow_dispatch with its full SHA), it builds what a release signs, from a clean checkout
+# and with no cache of any kind: the unsigned release APKs of Datapavan Basic and Datapavan Advanced and the unsigned
+# Play bundle of Basic, as scripts/reproducible.sh builds them, and each edition's software bill of materials
+# (scripts/release-build.sh). It prints their SHA-256 in the run's summary and keeps the files as an artifact.
 #
-# On a tag the files are also attested (actions/attest-build-provenance): a signed statement of the commit, the workflow
-# and the runner that made them, which `gh attestation verify` checks. It covers CI's unsigned files only: the signed APK
-# a user gets is another file, and docs/PROVENANCE.md says how to check it against them. A run started by hand attests
-# only when asked to ("attest"), as a dry run of the tag's path. An attestation of a public repository is a public
-# record in Sigstore's log that names the repository and the workflow, and no person (ADR 0043, consequences).
+# The tag is pushed before signing (docs/RELEASE.md, step 5), so the tag's run is the one whose SHA256SUMS
+# scripts/prepare-signing.sh and scripts/compare-hashes.py --release set beside the development computer's and F-Droid's
+# image's, and the one whose files are attested: what is compared is what is attested. CI is the one builder of the
+# three that does not run on the development computer.
 #
-# Actions are pinned by full commit SHA, as in ci.yml: tags can be moved. The build job can only read the repository; the
-# permissions that make an attestation are given to the job that does nothing but attest.
+# Only a run on a tag push attests (actions/attest-build-provenance for the three files, actions/attest-sbom for each
+# file's bill): a signed statement of the repository, the workflow, the tag and its commit, which `gh attestation
+# verify` checks. The attest job checks that the commit built is the tag's own (github.sha), which the provenance names.
+# A run started by hand is a dry run: it builds a 40-character commit and attests nothing, since its provenance would
+# name the ref it was started from, not the commit built. An attestation covers CI's unsigned files only: the signed
+# APK a user gets is another file, and docs/PROVENANCE.md says how to check it against them. An attestation of a public
+# repository is a public record in Sigstore's log that names the repository and the workflow, and no person (ADR 0043,
+# consequences).
+#
+# Actions are pinned by full commit SHA, as in ci.yml: tags can be moved. The JDK is pinned to one exact release. The
+# build job can only read the repository; the permissions that make an attestation are given to the job that does
+# nothing but attest.
 name: Release build
 
 on:
@@ -22,14 +29,9 @@ on:
   workflow_dispatch:
     inputs:
       commit:
-        description: "The commit to build (a full or abbreviated SHA)"
+        description: "The commit to build, as a full 40-character SHA (a dry run: nothing is attested)"
         required: true
         type: string
-      attest:
-        description: "Attest the files too, as a tag's run does (a dry run of the provenance)"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -52,10 +54,13 @@ jobs:
         id: commit
         run: |
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
-            [[ "$REQUESTED_COMMIT" =~ ^[0-9a-f]{7,40}$ ]] || { echo "::error::the commit is a hexadecimal SHA of 7 to 40 characters"; exit 1; }
+            # A full SHA only: checkout could read a shorter one as the name of a branch or tag.
+            [[ "$REQUESTED_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::the commit is a full SHA of 40 hexadecimal characters"; exit 1; }
             echo "ref=$REQUESTED_COMMIT" >>"$GITHUB_OUTPUT"
-          else
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "ref=$GITHUB_SHA" >>"$GITHUB_OUTPUT"
+          else
+            echo "::error::a release build runs on a tag push or by hand, not on $GITHUB_EVENT_NAME $GITHUB_REF"; exit 1
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,7 +71,12 @@ jobs:
           ref: ${{ steps.commit.outputs.ref }}
 
       - name: The full SHA built
-        run: echo "commit=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+        env:
+          REF: ${{ steps.commit.outputs.ref }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          [ "$commit" = "$REF" ] || { echo "::error::checked out $commit, not $REF"; exit 1; }
+          echo "commit=$commit" >>"$GITHUB_OUTPUT"
         id: head
 
       - name: Validate the Gradle wrapper jar against the official checksum
@@ -78,7 +88,12 @@ jobs:
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "21.0.13+9"
+
+      - name: The JDK is the one pinned
+        run: |
+          java -version 2>&1 | tee "$RUNNER_TEMP/java-version"
+          grep -q 'build 21\.0\.13+9' "$RUNNER_TEMP/java-version" || { echo "::error::not Temurin 21.0.13+9"; exit 1; }
 
       - name: Android SDK packages
         run: |
@@ -105,7 +120,7 @@ jobs:
         timeout-minutes: 15
         run: scripts/check.sh resolve
 
-      - name: Build the unsigned APKs and the Play bundle
+      - name: Build the unsigned APKs, the Play bundle and their bills of materials
         run: scripts/release-build.sh "$RUNNER_TEMP/release"
 
       - name: The SHA-256 of each file, in the run's summary
@@ -117,7 +132,11 @@ jobs:
             echo
             echo "Commit \`$COMMIT\`, workflow run $GITHUB_RUN_ID, event \`$GITHUB_EVENT_NAME\`."
             echo
-            echo "Compare each hash with the one the signing script prints before it asks for a password."
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "The release tag's run: its SHA256SUMS is the one scripts/prepare-signing.sh and compare-hashes.py --release take."
+            else
+              echo "A dry run, started by hand: nothing is attested, and a release compares the tag's run, not this one."
+            fi
             echo
             echo '```'
             cat "$RUNNER_TEMP/release/SHA256SUMS"
@@ -132,11 +151,12 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  # Does nothing but attest what the build job kept. The files are checked against the SHA256SUMS the build job printed
-  # before they are attested, so that the statement names exactly those.
+  # Does nothing but attest what the build job kept, and only on a tag push: the provenance names the tag and
+  # github.sha, so the job first checks that the build job built github.sha. The files are checked against the
+  # SHA256SUMS the build job printed before they are attested, so that the statements name exactly those.
   attest:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/') || inputs.attest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -144,16 +164,44 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - name: The commit built is the tag's
+        env:
+          BUILT: ${{ needs.build.outputs.commit }}
+        run: |
+          [ "$BUILT" = "$GITHUB_SHA" ] || { echo "::error::built $BUILT, but the provenance would name $GITHUB_SHA"; exit 1; }
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-files
           path: release
 
       - name: The files are the ones whose hashes were printed
+        id: files
         working-directory: release
         run: |
           sha256sum -c SHA256SUMS
           [ "$(ls datapavan-*-unsigned.* | wc -l)" = 3 ]
+          [ "$(ls datapavan-*.cdx.json | wc -l)" = 3 ]
+          # Each file and its bill, by name; a Basic name has a digit after "basic-", the Play edition's "play".
+          one() {
+            set -- $1
+            if [ $# != 1 ] || [ ! -f "$1" ]; then echo "not exactly one file: $*" >&2; return 1; fi
+            echo "release/$1"
+          }
+          basic=$(one 'datapavan-basic-[0-9]*-unsigned.apk')
+          basic_sbom=$(one 'datapavan-basic-[0-9]*.cdx.json')
+          advanced=$(one 'datapavan-advanced-*-unsigned.apk')
+          advanced_sbom=$(one 'datapavan-advanced-*.cdx.json')
+          play=$(one 'datapavan-basic-play-*-unsigned.aab')
+          play_sbom=$(one 'datapavan-basic-play-*.cdx.json')
+          {
+            echo "basic=$basic"
+            echo "basic_sbom=$basic_sbom"
+            echo "advanced=$advanced"
+            echo "advanced_sbom=$advanced_sbom"
+            echo "play=$play"
+            echo "play_sbom=$play_sbom"
+          } >>"$GITHUB_OUTPUT"
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -161,11 +209,36 @@ jobs:
             release/datapavan-*-unsigned.apk
             release/datapavan-*-unsigned.aab
 
+      # PLACEHOLDER, NOT PINNED: actions/attest-sbom is new to this repository, and its commit SHA could not be learned
+      # offline. Pin a reviewed release by its full commit SHA here and in the two steps below before the first tag;
+      # until then scripts/check.sh data refuses this workflow.
+      - uses: actions/attest-sbom@PIN-ME-BY-FULL-COMMIT-SHA # PLACEHOLDER
+        with:
+          subject-path: ${{ steps.files.outputs.basic }}
+          sbom-path: ${{ steps.files.outputs.basic_sbom }}
+
+      - uses: actions/attest-sbom@PIN-ME-BY-FULL-COMMIT-SHA # PLACEHOLDER
+        with:
+          subject-path: ${{ steps.files.outputs.advanced }}
+          sbom-path: ${{ steps.files.outputs.advanced_sbom }}
+
+      - uses: actions/attest-sbom@PIN-ME-BY-FULL-COMMIT-SHA # PLACEHOLDER
+        with:
+          subject-path: ${{ steps.files.outputs.play }}
+          sbom-path: ${{ steps.files.outputs.play_sbom }}
+
       - name: What was attested
+        env:
+          REF: ${{ github.ref }}
         run: |
           {
             echo "## Attested"
             echo
-            echo "Provenance for the three files above (commit \`${{ needs.build.outputs.commit }}\`). Check a copy with"
-            echo '`gh attestation verify datapavan-...-unsigned.apk --repo visadahyu/datapavan`.'
+            echo "Provenance for the three files above, and each file's SBOM (tag \`$REF\`, commit \`$GITHUB_SHA\`). Check a copy with"
+            echo
+            echo '```'
+            echo "gh attestation verify <file> --repo visadahyu/datapavan \\"
+            echo "    --signer-workflow visadahyu/datapavan/.github/workflows/release-build.yml \\"
+            echo "    --source-ref $REF --source-digest $GITHUB_SHA --deny-self-hosted-runners"
+            echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
