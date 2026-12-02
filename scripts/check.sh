@@ -82,6 +82,15 @@ data_gates() {
         done
     done
     asn_table || failed=1
+    # .gitmodules gives each submodule its path and url and nothing else: an "ignore" line would hide a move of the
+    # pin from git diff and so from the scope rule (scripts/ci-scope.sh), and "update", "branch" or "shallow" would
+    # change what a checkout takes.
+    local extra
+    extra=$(git config -f "$ROOT/.gitmodules" --name-only --list | grep -vE '^submodule\..+\.(path|url)$' || true)
+    if [ -n "$extra" ]; then
+        echo ".gitmodules may give a submodule only its path and url, not: $(echo $extra)" >&2
+        failed=1
+    fi
     # The data pack's header (docs/DATA-PACKS.md); the Gradle build checks its values.
     if ! grep -q 'SPDX-License-Identifier:' "$ROOT/data/PACK" 2>/dev/null ||
         ! grep -qE '^sequence [1-9][0-9]*$' "$ROOT/data/PACK" || ! grep -qE '^date [0-9]{4}-[0-9]{2}-[0-9]{2}$' "$ROOT/data/PACK"; then

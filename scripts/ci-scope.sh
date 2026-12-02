@@ -21,7 +21,9 @@
 # needs everything, and so does a change to the rule or to CI itself. A tree that holds a symbolic link or
 # a submodule needs everything too: a path the rule lets off could then be read under another name. The one
 # exception is the organisation table's data repository, pinned as the submodule data/asn-table (ADR 0036): its
-# path is the only name it has, and a move of its pin needs everything.
+# path is the only name it has, and a move of its pin needs the emulator checks. Every diff here asks git for
+# submodules always (--ignore-submodules=none), so an "ignore" line in .gitmodules cannot hide a move of the pin, and
+# scripts/check.sh data holds .gitmodules to each submodule's path and url alone.
 #
 #   scripts/ci-scope.sh tier <path>...   each path's tier
 #   scripts/ci-scope.sh test             the rule against its table of paths, and the choice of the
@@ -101,7 +103,7 @@ diff_wireguard() {
             echo true
             return
         fi
-    done < <(git -C "$3" diff --no-renames --name-only "$1" "$2" --)
+    done < <(git -C "$3" diff --no-renames --ignore-submodules=none --name-only "$1" "$2" --)
     echo false
 }
 
@@ -126,7 +128,7 @@ diff_tier() {
         t=$(tier "$path")
         [ "$(rank "$t")" -le "$(rank "$highest")" ] || highest=$t
         [ "$highest" != emulator ] || break
-    done < <(git -C "$3" diff --no-renames --name-only "$1" "$2" --)
+    done < <(git -C "$3" diff --no-renames --ignore-submodules=none --name-only "$1" "$2" --)
     echo "$highest"
 }
 
@@ -376,7 +378,7 @@ TABLE
         git -C "$work" rev-parse HEAD
     }
     local full app docs lab moved again failing fixed legacy legacy_docs build_only none_proved half unproved symlink submodule
-    local table table_docs
+    local table table_docs ignored ignore_moved
     full=$(commit "a full pass" android/app/Main.kt=1 docs/a.md=1 lab/x=1 data/exodus/trackers.tsv=1)
     docs=$(commit "documents" docs/a.md=2 README.md=2 site/hugo.toml=2)
     lab=$(commit "the lab and unbundled data" lab/x=2 data/exodus/update.py=2)
@@ -407,6 +409,13 @@ TABLE
     git -C "$work" update-index --add --cacheinfo "160000,$full,data/asn-table"
     table=$(commit "the organisation table's submodule" data/exodus/trackers.tsv=2)
     table_docs=$(commit "documents after it" docs/a.md=6)
+    # ignore = all for the table's submodule, in a commit that runs everything and passes, then a move of the pin
+    # beside a document: plain git diff leaves such a move out, so the rule asks it for submodules always.
+    printf '[submodule "data/asn-table"]\n\tpath = data/asn-table\n\turl = https://example.invalid/asn\n\tignore = all\n' \
+        >"$work/.gitmodules"
+    ignored=$(commit "ignore = all for the table's submodule")
+    git -C "$work" update-index --cacheinfo "160000,$docs,data/asn-table"
+    ignore_moved=$(commit "the table's pin moved under ignore = all" docs/a.md=8)
     git -C "$work" checkout -q "$full"
     rm -rf "$work/data/asn-table"
     half=$(commit "an app change passed in two halves" android/app/Main.kt=6)
@@ -440,12 +449,16 @@ TABLE
         for shard in $listed; do echo "$half emulator $shard $([ "$shard" = network ] && echo failure || echo success)"; done
         echo "$table build success"
         for shard in $listed; do echo "$table emulator $shard success"; done
+        echo "$ignored build success"
+        for shard in $listed; do echo "$ignored emulator $shard success"; done
         echo "$wg_failed build success"
         for shard in $listed; do echo "$wg_failed emulator $shard $([ "$shard" = wireguard ] && echo failure || echo success)"; done
     } >"$work/jobs"
     local case_head expected_out out
     while read -r case_head expected_out; do
         [ -n "$case_head" ] || continue
+        # As in CI, the working tree is at the commit decided on: its .gitmodules is the one git reads.
+        git -C "$work" checkout -q "${!case_head}"
         out=$(CI_SCOPE_JOBS="$work/jobs" decide_for "${!case_head}" "$work" | grep -E '^(build|emulator|wireguard|shards)=' | paste -sd' ')
         if [ "$out" = "$expected_out" ]; then
             echo "ok: $case_head: $out"
@@ -468,6 +481,7 @@ half           build=true emulator=true wireguard=false shards=["network","activ
 symlink        build=true emulator=true wireguard=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"]
 submodule      build=true emulator=true wireguard=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"]
 table_docs     build=false emulator=false wireguard=false shards=[]
+ignore_moved   build=true emulator=true wireguard=false shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding"]
 unproved       build=true emulator=true wireguard=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"]
 legacy         build=true emulator=false wireguard=true shards=["wireguard"]
 legacy_docs    build=true emulator=false wireguard=true shards=["wireguard"]
