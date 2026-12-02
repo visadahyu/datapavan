@@ -256,14 +256,20 @@ abstract class ToolTable : DefaultTask() {
 }
 
 /**
- * Copies the table from address to organisation into the assets, when there is one: the one the submodule
- * data/asn-table pins, which must be the table data/dbip-asn/SOURCE names by its SHA-256 (ADR 0036). A checkout
- * without the submodule has an empty data/asn-table and builds Advanced without the table.
+ * Copies the table from address to organisation into the assets: the one the submodule data/asn-table pins, which
+ * must be the table data/dbip-asn/SOURCE names by its SHA-256 (ADR 0036). A checkout without the submodule has an
+ * empty data/asn-table: a debug build goes on without the table, but a release build of a tree that pins the
+ * submodule stops, since its APK would differ from the release's with no reason given, unless
+ * -Pdatapavan.withoutOrganisationTable=true says to build without it, as no release does.
  */
 abstract class OrganisationTable : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val table: ConfigurableFileCollection
+
+    /** Whether a missing table stops the build. */
+    @get:Input
+    abstract val required: Property<Boolean>
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
@@ -277,7 +283,18 @@ abstract class OrganisationTable : DefaultTask() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
-        val file = table.files.singleOrNull()?.takeIf { it.isFile } ?: return
+        val file = table.files.singleOrNull()?.takeIf { it.isFile }
+        if (file == null) {
+            if (required.get()) {
+                throw GradleException(
+                    "data/asn-table/asn.bin is missing, but this tree pins data/asn-table as a submodule, and a release of " +
+                        "Datapavan Advanced carries its organisation table (ADR 0036): git submodule update --init data/asn-table " +
+                        "(or clone with --recurse-submodules). -Pdatapavan.withoutOrganisationTable=true builds without it, " +
+                        "into an APK that is not the release's.",
+                )
+            }
+            return
+        }
         val pinned = source.get().asFile.readLines().firstOrNull { it.startsWith("table-sha256: ") }?.substringAfter(": ")?.trim()
         val actual = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
         if (actual != pinned) {
@@ -296,6 +313,12 @@ var shippedAbis: List<String> = emptyList()
 // JNI entry, for a debug variant alone; the lab's APK is Advanced's debug variant, built with
 // -Pdatapavan.rustRelease=true too so that the engine runs as it ships. A release variant's Rust task refuses it.
 val labTrace = providers.gradleProperty("datapavan.labTrace").orNull == "true"
+
+// Whether this tree pins the organisation table as the submodule data/asn-table (.gitmodules), and whether the build
+// was told to go on without it (OrganisationTable).
+val tablePinned = providers.fileContents(repositoryRoot.file(".gitmodules")).asText.orElse("").get()
+    .lines().any { it.replace(" ", "").replace("\t", "") == "path=data/asn-table" }
+val withoutTable = providers.gradleProperty("datapavan.withoutOrganisationTable").orNull == "true"
 
 androidComponents {
     finalizeDsl { extension ->
@@ -343,6 +366,7 @@ androidComponents {
         val tableTask = tasks.register<OrganisationTable>("organisationTable$suffix") {
             table.from(repositoryRoot.file("data/asn-table/asn.bin"))
             source.set(repositoryRoot.file("data/dbip-asn/SOURCE"))
+            required.set(variant.buildType == "release" && tablePinned && !withoutTable)
         }
         variant.sources.assets?.addGeneratedSourceDirectory(tableTask, OrganisationTable::outputDir)
 
