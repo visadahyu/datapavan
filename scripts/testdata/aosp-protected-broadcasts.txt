@@ -4,6 +4,13 @@
 # https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/res/AndroidManifest.xml
 # Only the system can send a protected broadcast. scripts/check-receivers.py holds SystemBroadcasts.PROTECTED to these
 # lines; an action added there needs its line here, read again from AOSP.
+# The risk is below Android 13, where the receivers are registered with no flag, so the record is pinned to the tags
+# of Android 10 and 12 (the review of 2026-12-02, K-5):
+#   https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-10.0.0_r1/core/res/AndroidManifest.xml
+#   https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-12.0.0_r1/core/res/AndroidManifest.xml
+# NOT YET CHECKED AT THESE TAGS: on 2026-12-02 nothing could be downloaded, and no copy of either manifest was on the
+# computer (the Android 10 and 12 emulator images hold it inside a dynamic partition this computer cannot open
+# offline). Each line below must be read at both tags before Datapavan 0.2.0, and this note replaced by the date read.
 <protected-broadcast android:name="android.intent.action.SCREEN_ON" />
 <protected-broadcast android:name="android.intent.action.SCREEN_OFF" />
 <protected-broadcast android:name="android.intent.action.USER_PRESENT" />
