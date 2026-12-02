@@ -10,7 +10,12 @@
 #   to-sign-play/       Basic's Google Play bundle, for the upload key in Basic's boot (ADR 0031)
 #
 # The APKs and the bundle are kept only once two builds of each from clean checkouts agree (scripts/reproducible.sh),
-# the bundle by the method of the closed test's bundle of 2026-11-29. The notes keep @@BASIC_APK_SHA256@@,
+# the bundle by the method of the closed test's bundle of 2026-11-29, and each kept file has the hash that CI's release
+# job gave the same file name in its run on the release tag (ADR 0043, decision 1): the tag v<version> is pushed before
+# signing, names this commit, and its run's SHA256SUMS is the second argument. A kept file that differs from CI's, or
+# that CI's file does not list, is removed and the run fails. reproducible.sh's own SHA256SUMS is kept beside the
+# folders as SHA256SUMS.local, and CI's as SHA256SUMS.ci, for scripts/compare-hashes.py --release with the F-Droid
+# image's (docs/RELEASE.md, step 5). The notes keep @@BASIC_APK_SHA256@@,
 # @@BASIC_FINGERPRINT@@, @@ADVANCED_APK_SHA256@@ and @@ADVANCED_FINGERPRINT@@ for the offline boots to fill in, since
 # a signed APK's hash exists only there. After a rotation (ADR 0049, decision 3) the offline step adds the block's
 # "Rotated from:" line.
@@ -20,25 +25,31 @@
 # docs/CHANNELS.md): its changelog is docs/changelogs/advanced/<versionCode>.txt, which goes into the notes and the
 # GitHub release only.
 #
-#   scripts/prepare-signing.sh DIRECTORY             a release: both editions and the Play bundle
-#   scripts/prepare-signing.sh DIRECTORY EDITION     a rehearsal of one edition, basic or advanced, without the bundle:
-#                                                    to-sign/ with that edition's block alone, and its APK in its own
-#                                                    folder
+#   scripts/prepare-signing.sh DIRECTORY CI_SUMS             a release: both editions and the Play bundle; CI_SUMS is
+#                                                            the SHA256SUMS of release-build.yml's run on the tag
+#   scripts/prepare-signing.sh DIRECTORY EDITION [CI_SUMS]   a rehearsal of one edition, basic or advanced, without the
+#                                                            bundle: to-sign/ with that edition's block alone, and its
+#                                                            APK in its own folder; held to CI_SUMS when given
 #
 # DIRECTORY is missing or empty.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT=${1:?usage: scripts/prepare-signing.sh DIRECTORY [basic|advanced]}
-ONLY=${2:-}
+usage="usage: scripts/prepare-signing.sh DIRECTORY CI_SUMS, or DIRECTORY basic|advanced [CI_SUMS]"
+OUT=${1:?$usage}
+ONLY="" CI_SUMS=""
 
 fail() { echo "PREPARE FAILED: $*" >&2; exit 1; }
 
-case $ONLY in
-    "") editions="basic advanced" ;;
-    basic | advanced) editions=$ONLY ;;
-    *) fail "the edition is basic or advanced, not \"$ONLY\"" ;;
+case ${2:-} in
+    basic | advanced) ONLY=$2; CI_SUMS=${3:-}; editions=$ONLY ;;
+    "") fail "a release needs the SHA256SUMS of CI's run on its tag ($usage)" ;;
+    *) [ $# -eq 2 ] || fail "$usage"; CI_SUMS=$2; editions="basic advanced" ;;
 esac
+if [ -n "$CI_SUMS" ]; then
+    [ -f "$CI_SUMS" ] || fail "no file $CI_SUMS"
+    CI_SUMS="$(cd "$(dirname "$CI_SUMS")" && pwd)/$(basename "$CI_SUMS")"
+fi
 name_of() { case $1 in basic) echo "Datapavan Basic" ;; advanced) echo "Datapavan Advanced" ;; esac; }
 
 [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail "the working tree is not clean"
@@ -84,6 +95,12 @@ for edition in $editions; do
     [ -f "$changes" ] || fail "no changelog for $(name_of "$edition") at ${changes#"$ROOT/"}"
     [ "$(wc -m <"$changes")" -le 500 ] || fail "${changes#"$ROOT/"} is longer than a store's 500 characters"
 done
+# A release is signed from its tag's commit, whose run in CI made CI_SUMS (docs/RELEASE.md, step 5).
+if [ -z "$ONLY" ]; then
+    tagged=$(git -C "$ROOT" rev-parse -q --verify "refs/tags/v$version^{commit}") ||
+        fail "no tag v$version here: the tag is pushed before signing, and CI's run on it gives CI_SUMS"
+    [ "$tagged" = "$commit" ] || fail "the tag v$version names $tagged, not this commit $commit"
+fi
 sequence=$(sed -n 's/^sequence //p' "$ROOT/data/PACK")
 [ -n "$sequence" ] || fail "data/PACK has no sequence"
 
@@ -97,11 +114,34 @@ keep_basic="" keep_advanced="" keep_play=""
 case " $editions " in *" basic "*) keep_basic="$OUT/to-sign/$basic_apk-unsigned.apk" ;; esac
 case " $editions " in *" advanced "*) mkdir "$OUT/to-sign-advanced"; keep_advanced="$OUT/to-sign-advanced/$advanced_apk-unsigned.apk" ;; esac
 [ -n "$ONLY" ] || { mkdir "$OUT/to-sign-play"; keep_play="$OUT/to-sign-play/$play_bundle"; }
-# reproducible.sh builds both editions (and the bundle when asked) twice and keeps each where it is told.
-"$ROOT/scripts/reproducible.sh" "$commit" "$keep_basic" "$keep_advanced" "$keep_play"
+# reproducible.sh builds both editions (and the bundle when asked) twice, keeps each where it is told, and writes the
+# hashes under the release's file names (its fifth argument).
+"$ROOT/scripts/reproducible.sh" "$commit" "$keep_basic" "$keep_advanced" "$keep_play" "$OUT/SHA256SUMS.local"
 for kept in "$keep_basic" "$keep_advanced" "$keep_play"; do
     [ -z "$kept" ] || [ -f "$kept" ] || fail "no ${kept#"$OUT/"}"
 done
+# Each kept file must be the file CI built from the same commit, under the same name (ADR 0043, decision 1).
+if [ -n "$CI_SUMS" ]; then
+    cp "$CI_SUMS" "$OUT/SHA256SUMS.ci"
+    differ=0
+    for kept in "$keep_basic" "$keep_advanced" "$keep_play"; do
+        [ -n "$kept" ] || continue
+        name=$(basename "$kept")
+        ci=$(awk -v n="$name" 'length($1) == 64 && $1 ~ /^[0-9a-f]+$/ && ($2 == n || $2 == "*" n) { print $1 }' "$OUT/SHA256SUMS.ci")
+        here=$(sha256sum "$kept" | cut -d' ' -f1)
+        if [ "$(printf '%s\n' "$ci" | grep -c .)" != 1 ] || [ "$ci" != "$here" ]; then
+            echo "$name: built here $here, CI's ${ci:-(not listed)}" >&2
+            differ=1
+        fi
+    done
+    if [ "$differ" = 1 ]; then
+        for kept in "$keep_basic" "$keep_advanced" "$keep_play"; do
+            [ -z "$kept" ] || rm -f -- "$kept"
+        done
+        fail "a kept file is not CI's (above): every kept file was removed, and nothing here is to be signed"
+    fi
+    echo "== each kept file is the one CI's run listed under its name"
+fi
 
 (cd "$ROOT/android" && ./gradlew --quiet --no-daemon :app:dataPayload)
 cp "$ROOT/android/app/build/datapack/data/bundled.payload" "$OUT/to-sign/datapavan-data-$sequence.payload"
