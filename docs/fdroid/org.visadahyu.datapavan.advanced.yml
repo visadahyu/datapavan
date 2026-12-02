@@ -18,25 +18,30 @@ Builds:
     versionCode: 1
     commit: v0.2.0
     subdir: android/app
+    submodules: true
     sudo:
       - apt-get update
       - apt-get install -y build-essential
+    gradle:
+      - yes
     output: build-advanced/outputs/apk/release/app-release-unsigned.apk
     binary: https://github.com/visadahyu/datapavan/releases/download/v0.2.0/datapavan-advanced-0.2.0.apk
     srclibs:
       - rustup@1.28.2
     prebuild:
+      - echo org.gradle.projectcachedir=.gradle-advanced >> ../gradle.properties
       - $$rustup$$/rustup-init.sh -y --default-toolchain none --profile minimal
       - source $HOME/.cargo/env
       - pushd ../.. && rustup toolchain install && popd
       - cargo install cargo-ndk --version 4.1.2 --locked
+    scanignore:
+      - data/asn-table/asn.bin
     scandelete:
       - core/fuzz/seeds
       - core/engine/testdata
-    build:
-      - source $HOME/.cargo/env
-      - gradle -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleRelease
     ndk: 30.0.16248370
+    gradleprops:
+      - datapavan.edition=advanced
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$

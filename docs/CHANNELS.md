@@ -51,21 +51,26 @@ requests from GitLab to Codeberg.
     one in `rust-toolchain.toml`. cargo-ndk is pinned as in CI.
   - **`scandelete`:** F-Droid's scanner refuses binary files in the source: the fuzzing seeds and a
     test DEX file. Neither is needed to build the app, so they are deleted from the build tree.
-  - **`submodules` and `scanignore`:** Advanced's organisation table comes from its own data repository,
-    pinned as the submodule `data/asn-table` (ADR 0036); the build holds it to the SHA-256 in
-    `data/dbip-asn/SOURCE`. The table is binary data, not code, made by `data/dbip-asn/update.py` from
-    DB-IP's public file, so the scanner is told to pass it rather than delete it: Advanced needs it.
   - **`Binaries` and `AllowedAPKSigningKeys`:** F-Droid publishes the project's own signed APK when
     its build matches the one on GitHub Releases, so both channels carry the same key (ADR 0024).
     `Binaries` names `datapavan-basic-%v.apk`; the 0.1.2 build's `binary` line names the file published
     before the editions. Advanced gets a recipe of its own (ADR 0045).
+  - **No submodule:** Basic does not carry the organisation table, so its recipe does not take the submodule
+    `data/asn-table`; Advanced's does.
 - **Advanced's recipe:** [fdroid/org.visadahyu.datapavan.advanced.yml](fdroid/org.visadahyu.datapavan.advanced.yml)
-  (ADR 0049), from the same tag, in the same form. Used for now only to build Advanced in F-Droid's image beside CI's
-  and the local builds (ADR 0043); filed from 2027-01-28, with Basic's.
-  - **`build` and `output`, not `gradle`:** Advanced keeps a Gradle task history of its own, which only
-    `--project-cache-dir` sets, and `android/app/build.gradle.kts` refuses an Advanced build without it. A build with
-    `output` and no `gradle` runs its own command, so the recipe gives the command and names the APK, which Advanced
-    writes under `build-advanced/`. The image build checks this form before the recipe is filed.
+  (ADR 0049), from the same tag. Before it is filed, `scripts/fdroid-image-build.sh` builds Advanced from it, as the
+  commit holds it, in F-Droid's image beside CI's and the local builds (ADR 0043); filed from 2027-01-28, with Basic's.
+  - **`submodules` and `scanignore`:** Advanced's organisation table comes from its own data repository,
+    pinned as the submodule `data/asn-table` (ADR 0036); the build holds it to the SHA-256 in
+    `data/dbip-asn/SOURCE`, and a release build without it stops. The table is binary data, not code, made by
+    `data/dbip-asn/update.py` from DB-IP's public file, so the scanner is told to pass it rather than delete it:
+    Advanced needs it.
+  - **`gradle`, `gradleprops` and `output`:** Advanced keeps a Gradle task history of its own in `.gradle-advanced`,
+    and `android/app/build.gradle.kts` refuses an Advanced build whose project cache directory is another. The first
+    `prebuild` line sets it in `android/gradle.properties` (`org.gradle.projectcachedir`, which Gradle reads as it
+    reads `--project-cache-dir`), `gradleprops` gives the edition, and `output` names the APK, which Advanced writes
+    under `build-advanced/`. This form built Advanced in F-Droid's image on 2026-11-30 (below), from a recipe the image
+    build then made from Basic's. Advanced's own recipe now has the same lines, and has not yet been built as filed.
   - **`AllowedAPKSigningKeys`:** Advanced's own certificate (ADR 0049, decision 1), added in the commit that
     publishes it; `scripts/check-keys.py` refuses a key here before `keys/datapavan-advanced-release.pem` exists.
   - **Its store texts:** none in `fastlane/` for 0.2.0. Its changelog is `docs/changelogs/advanced/<versionCode>.txt`,
@@ -77,11 +82,14 @@ requests from GitLab to Codeberg.
   development computer, SHA-256 `88470c1e47359056a180143a76df6bfd7b751cd5561f321ba2a942a125f0a163`.
   The NDK, the same revision, was mounted from the development computer, and everything else was
   fetched fresh. `fdroid lint` raised nothing that applies outside the test setup.
-- **Checked on 2026-11-30:** `130bd39`, both editions, with `scripts/fdroid-image-build.sh` in the same
-  image (created 2026-10-21), fdroidserver at a pinned commit and the pinned NDK r30 zip, each edition in a
-  container of its own, nothing of the development computer's toolchains mounted. Basic `89630df8…` and
+- **Checked on 2026-11-30, before the rebase onto `6004490f`:** `130bd39`, a commit never published and on no
+  branch now, both editions, with that day's `scripts/fdroid-image-build.sh` in the same image (created
+  2026-10-21), fdroidserver at a pinned commit and the pinned NDK r30 zip, each edition in a container of its own,
+  none of the development computer's toolchains mounted, on the development computer's Docker. Basic `89630df8…` and
   Advanced `3878f09c…`, with its organisation table, were identical to `scripts/reproducible.sh`'s builds and to
-  `scripts/release-build.sh`'s in a clean clone with the submodule (`scripts/compare-hashes.py`).
+  `scripts/release-build.sh`'s in a clean clone with the submodule (`scripts/compare-hashes.py`). To run again on the
+  release commit, where the script now uses the image by its digest, reads each edition's recipe from the commit
+  (Basic's without the submodule), and writes BUILDINFO.
 - **How to repeat it:** clone `fdroidserver`, put the recipe (with `Repo:` pointing at a checkout and
   a real `commit:`) and fdroiddata's `srclibs/rustup.yml` in a directory with `config.yml`, and run in
   the image: `fdroid fetch_srclibs <appid>:<code>`, then `fdroid build --on-server --no-tarball
