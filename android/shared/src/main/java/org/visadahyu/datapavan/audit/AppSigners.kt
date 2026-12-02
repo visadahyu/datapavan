@@ -39,7 +39,10 @@ sealed interface SignatureVerdict {
     /** The name of the known app. */
     val app: String
 
-    /** Signed with a key recorded for this app. [pastKeyOnly]: only an older key in its lineage matched. */
+    /**
+     * Signed with a key recorded for this app. [pastKeyOnly]: only an older key in its lineage matched, the newest
+     * recorded one, which did not leak.
+     */
     data class Genuine(override val app: String, val controller: String, val pastKeyOnly: Boolean) : SignatureVerdict
 
     /** A listed app with a key not recorded for it. Not a warning: most such copies come from a store whose key is not known yet. */
@@ -109,10 +112,13 @@ class AppSigners(apps: List<KnownApp>) {
                 return it.compromised?.let { since -> SignatureVerdict.Compromised(known.name, current, since) }
                     ?: SignatureVerdict.Genuine(known.name, it.controller, pastKeyOnly = false)
             }
-            // A lineage vouches for a newer key only through an older key that did not leak: whoever holds a leaked key
-            // can make a lineage from it to a key of their own (ADR 0049, decision 3, which changes ADR 0018's decision 5).
-            signing.history.firstOrNull { recorded[it]?.let { record -> record.compromised == null } == true }?.let {
-                return SignatureVerdict.Genuine(known.name, recorded.getValue(it).controller, pastKeyOnly = true)
+            // The newest recorded key of the lineage decides, walking back from the current key and passing over keys
+            // the list does not hold (ADR 0049, decision 3, which changes ADR 0018's decision 5). Whoever holds a key
+            // that leaked can extend any lineage through it to a key of their own, so a recorded key that leaked
+            // makes nothing after it genuine, however sound the keys before it are.
+            val newest = signing.history.asReversed().firstNotNullOfOrNull { recorded[it] }
+            if (newest != null && newest.compromised == null) {
+                return SignatureVerdict.Genuine(known.name, newest.controller, pastKeyOnly = true)
             }
         }
         val fingerprint = signing.current.joinToString(" ")

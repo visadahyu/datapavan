@@ -67,6 +67,28 @@ class ToolsTest {
         }
     }
 
+    /**
+     * A copy over a lineage through a recorded key that leaked is no tool (ADR 0049, decision 3; the review's K-1), even
+     * when a sound key comes before it: whoever holds the leaked key can extend the lineage to a key of their own. Here
+     * v2rayNG's key is marked, and a sound key the list records for v2rayNG comes first in the forged lineage.
+     */
+    @Test
+    fun aLineageThroughALeakedKeyIsNoTool() {
+        val v2ray = recorded("com.v2ray.ang").current.single()
+        val sound = "5".repeat(64)
+        val tsv = File("../../data/app-signers/signers.tsv").readLines().joinToString("\n") { line ->
+            if (line.startsWith("com.v2ray.ang\t$v2ray\t")) line.substringBeforeLast('\t') + "\t2026-12-01" else line
+        } + "\ncom.v2ray.ang\t$sound\t1\tdeveloper\tgithub\tno\t2026-11-01\thttps://example.org\t-\n"
+        val marked = AppSigners.parse(File("../../data/app-signers/apps.tsv").readText(), tsv)
+        val forged = AppSigning(listOf("0".repeat(64)), listOf(sound, v2ray, "0".repeat(64)), false)
+        // v2rayNG's key set is not closed, so the copy is of an unknown key, never genuine.
+        assertTrue(marked.judge("com.v2ray.ang", forged, fresh = true) is SignatureVerdict.UnknownKey)
+        val tools = Tools.uids(table, null, { if (it == "com.v2ray.ang") marked.judge(it, forged, fresh = true) else null }, installed::get)
+        assertEquals(emptyMap<Int, String>(), tools)
+        // Without the mark, the same lineage is a tool's: the race the notice and the data pack shorten.
+        assertTrue(signers.judge("com.v2ray.ang", forged, fresh = true) is SignatureVerdict.Genuine)
+    }
+
     /** A `none` row is no tool, genuine or not: Telegram, Signal, Datapavan Basic and a plugin. */
     @Test
     fun aNoneRowIsNotATool() {

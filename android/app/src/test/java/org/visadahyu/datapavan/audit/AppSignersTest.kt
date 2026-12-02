@@ -123,6 +123,34 @@ class AppSignersTest {
         assertEquals(SignatureVerdict.Genuine("Edition", "developer", pastKeyOnly = true), edition().judge("org.example.edition", forged, fresh = true))
     }
 
+    // The review's K-1: A rotated to B as planned, B leaked later, and whoever holds B extends the published lineage to a
+    // key X of their own. The newest recorded key decides, so A's sound record vouches for nothing after B.
+    private val keyX = "4".repeat(64)
+
+    private fun lineage(a: String = "-", b: String = "-"): AppSigners = AppSigners.parse(
+        "org.example.edition\tEdition\tyes\n",
+        "org.example.edition\t$keyA\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t$a\n" +
+            "org.example.edition\t$keyB\t1\tdeveloper\tgithub\tno\t2026-12-02\thttps://example.org\t$b\n",
+    )
+
+    @Test
+    fun `the newest recorded key of the lineage decides`() {
+        // [A, B(leaked), X]: B decides, and it leaked.
+        val throughB = signing(keyX, history = listOf(keyA, keyB, keyX))
+        assertEquals(SignatureVerdict.Modified("Edition", keyX, debugKey = false), lineage(b = leaked).judge("org.example.edition", throughB, fresh = true))
+        assertEquals(SignatureVerdict.UnknownKey("Edition", keyX), lineage(b = leaked).judge("org.example.edition", throughB, fresh = false))
+        // [A(leaked), B, C]: B, rotated to a key the list does not hold yet, did not leak.
+        val afterB = signing(keyC, history = listOf(keyA, keyB, keyC))
+        assertEquals(SignatureVerdict.Genuine("Edition", "developer", pastKeyOnly = true), lineage(a = leaked).judge("org.example.edition", afterB, fresh = true))
+        // A key the list does not hold, between: passed over, so the recorded key before it decides.
+        val unrecordedBetween = signing(keyC, history = listOf(keyA, keyB, keyX, keyC))
+        assertEquals(SignatureVerdict.Modified("Edition", keyC, debugKey = false), lineage(b = leaked).judge("org.example.edition", unrecordedBetween, fresh = true))
+        assertEquals(SignatureVerdict.Genuine("Edition", "developer", pastKeyOnly = true), lineage(a = leaked).judge("org.example.edition", unrecordedBetween, fresh = true))
+        assertEquals(SignatureVerdict.Genuine("Edition", "developer", pastKeyOnly = true), lineage().judge("org.example.edition", unrecordedBetween, fresh = true))
+        // [A, X, C] with A sound and X unknown: A decides.
+        assertEquals(SignatureVerdict.Genuine("Edition", "developer", pastKeyOnly = true), lineage(b = leaked).judge("org.example.edition", signing(keyC, history = listOf(keyA, keyX, keyC)), fresh = true))
+    }
+
     @Test
     fun `the release after the rotation stays genuine when the old key leaked`() {
         val rotated = signing(keyB, history = listOf(keyA, keyB))

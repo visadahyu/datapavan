@@ -217,8 +217,12 @@ Four things need deciding before that release:
     leaked on <date>; this copy cannot be confirmed; update, or reinstall from a checked source". It is not shown
     in red as modified, since genuine earlier releases carry the same key.
   - **A copy whose current signer is unknown** is never made genuine by a compromised certificate in its history.
-    Whoever holds the old key can make a lineage to a key of their own. The match on history skips compromised
-    certificates; this is the change to ADR 0018 named above.
+    Whoever holds the old key can make a lineage to a key of their own, and can extend any published lineage
+    through it. So the newest recorded certificate of the history decides, found by walking back from the current
+    signer and passing over certificates the list does not hold: if it is compromised, the copy is not genuine,
+    whatever sound certificates come before it; if not, the copy is genuine, "only an older key matched". This is
+    the change to ADR 0018 named above (the review of 2026-12-02, K-1, found that an earlier, unleaked certificate
+    first in the history was enough).
   - The self-check reads the same rows.
 - **The Verifier** ([ADR 0040](0040-own-safety-in-an-untrusted-environment.md); a mode of Basic) applies the same
   rules wherever it compares an edition's signing certificate. It pins a certificate between checks. When that
