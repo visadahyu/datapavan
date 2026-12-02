@@ -41,8 +41,8 @@ and the verdicts to the job's summary and keeps the folder as the artifact `netw
 
 1. **The budget:** the footprint at `open` and at `alone` within `NETWORK_FOOTPRINT_BUDGET_MB` (48 until the
    maintainer sets it).
-2. **The return after the load:** 60 s after it, the footprint no more than 10 % over its value before it (the median of
-   each cycle's `after` minus its `alone`).
+2. **The return after the load:** 60 s after it, the footprint no more than 15 % over its value before it (the median of
+   each cycle's `after` minus its `alone`; ten runs of main read 1.8 to 8.3 %).
 3. **The baseline** (`scripts/testdata/network-memory-baseline.tsv`): the footprint at each of the four unforced points
    fails when its median rises over the baseline by more than max(10 %, 3 × MAD), the MAD (unscaled) taken from the
    runs that set the baseline. A median as far below it says to lower the baseline, in a commit that says why (the
@@ -88,3 +88,48 @@ check read the network process at four points: no leak. The 4.7 MB of "Private O
 closed were Java heap and `.art` pages the collector had made clean; between 15 and 60 s the native heap gave back
 5 MB. At 60 s PSS was 38.7 MB (CI read 39) and the footprint 19.4 MB, against 29.7 MB with the screen open; the forced
 trim changed nothing.
+
+## The record
+
+**2026-12-02, main 703e9aca, Advanced's unsigned release (the baseline).** Ten runs of `verify-network-release.sh`
+(`scripts/emulator-shards.sh --alone activity:verify-network-release.sh`) on `dp-api35-ci` with CI's hardware, image
+`AE3A.240806.043` (revision 9), Android Emulator 37.3.10 (build 16970787), one emulator at a time; another project's
+database containers ran beside them (load 5 to 12). Each run took 1,094 to 1,116 s, of which the five cycles took
+about 15 minutes. The median across runs of each run's median over its five cycles, in MB, with the range across runs
+and their MAD:
+
+| Point | Footprint | Range | MAD | PSS | Range |
+|---|---|---|---|---|---|
+| `open` | 28.2 | 27.1 to 28.8 | 0.54 | 40.1 | 39.2 to 41.3 |
+| `alone` (60 s) | 25.8 | 25.0 to 26.6 | 0.40 | 43.4 | 38.2 to 44.9 |
+| `load` | 31.1 | 28.6 to 32.6 | 1.48 | 49.2 | 43.6 to 55.6 |
+| `after` (60 s) | 27.2 | 26.8 to 27.5 | 0.19 | 46.7 | 41.4 to 47.3 |
+| `trim` (forced, apart) | 21.5 | 21.2 to 22.8 | 0.10 | 38.5 | 33.1 to 38.9 |
+
+- **Within a run** the cycles' MAD was 0.2 to 0.9 MB (medians across runs). With the screen open, 6 of the 50 cycles
+  read about 60 MB: 30 MB more of Java heap pages, freed by the collector but not yet given back while the screen is in
+  front (the heap itself about 12 MB). The median of five is not moved by them; what allocates that burst at the
+  screen's start is open.
+- **PSS** moves with Private Clean, 1.4 or 7 MB at `alone` from run to run, the Java heap and `.art` pages the
+  collector has or has not yet made clean: PSS at `alone` ranged 38.2 to 44.9 MB, the footprint 25.0 to 26.6. The
+  former gate of 48 MB on PSS 15 s after the screen closed sat at that edge.
+- **The return after the load:** 60 s after it the footprint stayed 1.8 to 8.3 % over its value before (the medians of
+  each run), mostly Java heap that no collection has needed to reclaim.
+- **The forced trim** is not a no-op on this hardware: `RUNNING_LOW` gives back about 5 MB of native heap, the
+  renderer's caches of the network screen, by all appearances. Within 60 s Android sent the process no trim of its own:
+  with 4 GB there is no memory pressure, and a process that a foreground service holds is probably never sent
+  `TRIM_MEMORY_UI_HIDDEN` (as AOSP's process states read; not checked in a dump). On the former 2 GB AVD the same 5 MB
+  went between 15 and 60 s.
+- **The thresholds** (max(10 %, 3 × MAD)): 2.8 MB at `open`, 2.6 at `alone`, 4.4 at `load` (its MAD) and 2.7 at
+  `after`. An eleventh run, the check with the baseline in place, passed: 28.6, 26.7, 32.9 and 27.2 MB.
+
+**2026-12-02, the A40 (SM-A405FN, Android 11, a user build), the same APK signed with a throwaway key,
+`scripts/network-memory.sh`, five cycles.** The phone did not reach this computer's test server (the firewall was not
+open for 8790), so the load points were left out. Footprint: `open` 76.6 MB (60.4 to 77.5 across cycles), where the
+App Summary gives 29.3 MB to Graphics (the GPU's buffers, which the emulator's software renderer does not have) and
+27.9 MB to the Java heap; `alone` 25.5 MB (25.0 to 27.7); `trim` 24.7 MB. PSS: 100.8, 57.4 and 52.2 MB. The trim gives back little here.
+
+**2026-12-02, `dp-api37-16k` (Android 17 with 16 KB pages, image `CE2A.260420.051.A2`, a user build), main 703e9aca,
+one run of the release check.** Footprint, the median of five cycles: `open` 33.1 MB, `alone` 29.6, `load` 34.9,
+`after` 34.6, `trim` 30.6; PSS 45.2, 42.7, 48.7, 47.1 and 40.9. About 4 to 5 MB over Android 15's, as 16 KB pages
+predict for resident memory. Its image differs from the baseline's, so it reads "baseline stale", as it should.

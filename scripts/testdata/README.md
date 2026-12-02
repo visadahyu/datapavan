@@ -18,3 +18,9 @@ that `data/android-labels/labels.tsv` names, at the last tag of each release fro
 eight languages, as `scripts/android-labels.py --fetch` read it from android.googlesource.com on 2026-11-22. The data
 check holds the `android_label_*` fallback strings to it, and `scripts/verify-labels.sh` the labels an emulator gives
 (ADR 0054).
+
+`network-memory-baseline.tsv` is the **network part's memory baseline** (W9 part 4, [docs/network-memory.md](../../docs/network-memory.md)):
+for each point of `scripts/verify-network-release.sh`'s memory cycles, the footprint and PSS that ten runs of main
+measured on `dp-api35-ci` with CI's hardware, with the MAD of the runs, the commit, the image's fingerprint, the
+emulator's build and the device. The release check fails on a rise over it by max(10 %, 3 × MAD), and reads it as stale
+on another image. It moves only in a commit that says why.

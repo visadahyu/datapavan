@@ -53,8 +53,8 @@ NM_LOAD_MB=64
 # (docs/network-memory.md).
 NETWORK_FOOTPRINT_BUDGET_MB=${NETWORK_FOOTPRINT_BUDGET_MB:-48}
 # How far over its value before the load the footprint may stay 60 s after it: the median of the cycles' differences,
-# in percent of the median before.
-NM_LOAD_SLACK_PCT=10
+# in percent of the median before. Ten runs of main read 1.8 to 8.3 % (docs/network-memory.md), so 15.
+NM_LOAD_SLACK_PCT=15
 NM_BASELINE="$ROOT/scripts/testdata/network-memory-baseline.tsv"
 NM_PHONE=""
 # Whether the cycles take the load and after-load points: left out only on a phone that cannot reach this computer's

@@ -471,7 +471,7 @@ def main(args):
     if len(args) >= 2 and args[0] == "gate":
         options = dict(zip(args[2::2], args[3::2]))
         lines, failed = gate(args[1], options.get("--baseline"), float(options["--budget-mb"]),
-                             float(options.get("--load-slack-pct", 10)))
+                             float(options.get("--load-slack-pct", 15)))
         print("\n".join(lines))
         return 1 if failed else 0
     if len(args) == 3 and args[0] == "compare":

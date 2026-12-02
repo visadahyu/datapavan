@@ -156,8 +156,18 @@ data_gates() {
     "$ROOT/scripts/battery-window.sh" --self-test || failed=1
     # The network part's memory (W9 part 4): reading `dumpsys meminfo` in the forms of Android 11 and 15, the medians,
     # the baseline's rule (a rise, a stale image, the ratchet), the return after the load and the rank-sum test, on
-    # made-up runs.
+    # made-up runs; and the baseline beside the scripts readable.
     python3 -I "$ROOT/scripts/network-memory.py" --self-test || failed=1
+    python3 -I - "$ROOT/scripts/testdata/network-memory-baseline.tsv" <<'PY' || failed=1
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("network_memory", sys.argv[1].rsplit("/testdata/", 1)[0] + "/network-memory.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+rows = module.read_baseline(sys.argv[1])
+missing = [p for p in module.GATED_POINTS if (p, "footprint") not in rows]
+if missing:
+    sys.exit(f"the network part's memory baseline has no footprint at {missing}")
+PY
     local script
     for script in release-build.sh fdroid-image-build.sh fdroid-image-inner.sh battery-window.sh reproducible.sh \
         network-memory.sh verify-network-release.sh verify-signed-release.sh; do
