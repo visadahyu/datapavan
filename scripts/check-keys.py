@@ -13,7 +13,10 @@ fingerprints are published: the README's "Checking a copy", keys/ and keys/READM
 website's source (site/hugo.toml) and its built pages in every language (docs/site/), the edition's F-Droid
 recipe (AllowedAPKSigningKeys), and data/app-signers (apps.tsv, signers.tsv and sources.tsv). Until
 Datapavan Advanced's certificate is in keys/, no place may carry a fingerprint for it, so that nothing is
-published that the check cannot compare. The compromised marks in signers.tsv's last column must be the
+published that the check cannot compare. More generally, every fingerprint these places show must be a certificate
+kept in keys/ (the review's K-4): the documents' and pages' fingerprints of 32 colon-separated pairs, the website's,
+the recipes' AllowedAPKSigningKeys, and every row of data/app-signers for an edition's package. An edition's row
+other than its current certificate's must be an earlier certificate kept in keys/, not another key of the project. The compromised marks in signers.tsv's last column must be the
 ones compromised.tsv lists (ADR 0049, decision 3), each on every row that holds its certificate. Once keys/datapavan-play-transparency.pem exists, the
 README and keys/README.md show its fingerprint (ADR 0057). --root runs the check on another copy of these
 files, which scripts/check-keys-test.py uses.
@@ -38,6 +41,8 @@ DOCUMENTS = ("README.md", "keys/README.md", "docs/RELEASE.md")
 # Basic's code transparency certificate on Google Play (ADR 0057), made offline with Play's upload key.
 TRANSPARENCY = "keys/datapavan-play-transparency.pem"
 GROUP = re.compile(r'"((?:[0-9A-F]{2}:){7}[0-9A-F]{2})"')
+# A run of colon-separated pairs, once a line or a <br> that ends in a colon is joined to the next.
+PAIRS = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}:)+[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
 
 problems = []
 
@@ -82,8 +87,48 @@ def hugo_fingerprints():
     return found
 
 
-def check_edition(name, package, pem, recipe, listed):
-    """The checks for an edition whose certificate is in keys/. Returns its digest."""
+def kept_certificates():
+    """Every certificate kept in keys/, as its SHA-256 -> its file."""
+    return {certificate_digest(p.relative_to(ROOT).as_posix()): p.name for p in sorted((ROOT / "keys").glob("*.pem"))}
+
+
+def shown_fingerprints(content):
+    """The fingerprints a document or page shows: runs of 32 colon-separated pairs. A run of 33 may be a word's last
+    two letters before a colon ("code:FA:6A:…"), so either end of it counts; a longer run is returned whole."""
+    joined = re.sub(r":(?:\s|<br>)+", ":", content)
+    for run in PAIRS.findall(joined):
+        pairs = run.lower().split(":")
+        if len(pairs) >= 32:
+            yield ["".join(pairs[i:i + 32]) for i in range(len(pairs) - 31)] if len(pairs) <= 33 else ["".join(pairs)]
+
+
+def check_shown(kept):
+    """Every fingerprint the published places show is a certificate kept in keys/ (the review's K-4)."""
+    for path in DOCUMENTS + tuple(site_pages()):
+        for candidates in shown_fingerprints(text(path)):
+            if not set(candidates) & set(kept):
+                problems.append(f"{path} shows the fingerprint {candidates[0]}, which is no certificate in keys/")
+    for pairs in sorted(hugo_fingerprints()):
+        if pairs.replace(":", "").lower() not in kept:
+            problems.append(f"site/hugo.toml gives the fingerprint {pairs}, which is no certificate in keys/")
+    for _, _, _, recipe, _ in EDITIONS:
+        if (ROOT / recipe).is_file():
+            block = re.search(r"^AllowedAPKSigningKeys:(.*(?:\n\s+-.*)*)", text(recipe), re.M)
+            for digest in re.findall(r"[0-9a-fA-F]{64}", block.group(1) if block else ""):
+                if digest.lower() not in kept:
+                    problems.append(f"{recipe}: AllowedAPKSigningKeys names {digest}, which is no certificate in keys/")
+    packages = {package for _, package, _, _, _ in EDITIONS}
+    for r in rows("data/app-signers/signers.tsv"):
+        if r[0] in packages and r[1] not in kept:
+            problems.append(f"data/app-signers/signers.tsv: {r[0]} {r[1]} is no certificate in keys/")
+    for r in rows("data/app-signers/sources.tsv"):
+        if r[0] in packages and len(r) > 5 and r[5].replace(":", "").lower() not in kept:
+            problems.append(f"data/app-signers/sources.tsv: {r[0]} names {r[5]}, which is no certificate in keys/")
+
+
+def check_edition(name, package, pem, recipe, listed, earlier):
+    """The checks for an edition whose certificate is in keys/. Returns its digest. earlier: the certificates kept in
+    keys/ that are no edition's current one and not the code transparency key's, which may be an earlier key's."""
     digest = certificate_digest(pem)
     pairs = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
     for path in DOCUMENTS + tuple(site_pages()):
@@ -102,10 +147,12 @@ def check_edition(name, package, pem, recipe, listed):
     if [(r[2], r[3], r[5], r[8] if len(r) > 8 else "") for r in current] != [("1", "developer", "no", "-")]:
         problems.append(f"data/app-signers/signers.tsv needs one grade 1 developer row for {package} with {digest}, "
                         "not marked compromised")
-    # After a rotation, the older certificates of the lineage keep their rows (ADR 0049, decision 3).
+    # After a rotation, the older certificates of the lineage keep their rows (ADR 0049, decision 3), and their
+    # certificates stay in keys/: a row with no certificate to compare is no proof of an earlier key (K-4).
     for r in signers:
-        if r[1] != digest and (r[2], r[3], r[5]) != ("1", "developer", "no"):
-            problems.append(f"data/app-signers/signers.tsv: {package} {r[1]} is not an earlier developer key")
+        if r[1] != digest and ((r[2], r[3], r[5]) != ("1", "developer", "no") or r[1] not in earlier):
+            problems.append(f"data/app-signers/signers.tsv: {package} {r[1]} is not an earlier developer key "
+                            "whose certificate is kept in keys/")
     if [(r[1], r[2]) for r in rows("data/app-signers/apps.tsv") if r[0] == package] != [(listed, "yes")]:
         problems.append(f"data/app-signers/apps.tsv needs {package} named \"{listed}\" with a closed key set")
     return digest
@@ -152,10 +199,15 @@ def main():
     parser.add_argument("--root", type=pathlib.Path, default=ROOT)
     ROOT = parser.parse_args().root.resolve()
 
+    kept = kept_certificates()
+    current = {certificate_digest(pem) for _, _, pem, _, _ in EDITIONS if (ROOT / pem).is_file()}
+    if (ROOT / TRANSPARENCY).is_file():
+        current.add(certificate_digest(TRANSPARENCY))
+    earlier = set(kept) - current
     digests = []
     for name, package, pem, recipe, listed in EDITIONS:
         if (ROOT / pem).is_file():
-            digests.append((name, check_edition(name, package, pem, recipe, listed)))
+            digests.append((name, check_edition(name, package, pem, recipe, listed, earlier)))
         elif package == EDITIONS[0][1]:
             sys.exit(f"{pem} is missing")
         else:
@@ -172,6 +224,7 @@ def main():
     if len({d for _, d in digests}) != len(digests):
         problems.append("two of Datapavan's keys in keys/ share one certificate")
     check_marks()
+    check_shown(kept)
 
     data_key = public_key("keys/datapavan-data-1.pub")
     notes_key = public_key("keys/datapavan-notes-1.pub")

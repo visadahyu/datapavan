@@ -228,7 +228,9 @@ or the algorithm's age. `<edition>` is `basic` (key `datapavan-release.p12`) or 
 
    It holds certificates and signatures, no secret, and is published in `keys/` beside the new certificate.
 3. **The new certificate recorded** in `data/app-signers` and everywhere step 8 above lists, in the release commit.
-   The old certificate keeps its row.
+   The old certificate keeps its row, and its `.pem` stays in `keys/` under a name of its own: `check-keys.py`
+   takes an edition's earlier row only for a certificate kept there, and refuses any fingerprint a published place
+   shows that is no certificate in `keys/`.
 4. **The rotated release,** for every supported version, with no v2 from then on, so that the old key signs nothing:
 
    ```sh

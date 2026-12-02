@@ -210,6 +210,36 @@ def main():
             r, "data/app-signers/signers.tsv", f"https://example.org\t-\n", "https://example.org\n"))
         shared_marks(after)
 
+        # The review's K-4: every fingerprint shown is a certificate kept in keys/, and an edition's earlier row has
+        # its certificate there too.
+        block = "\n```\n" + ":\n".join(":".join(pairs.split(":")[i:i + 8]) for i in range(0, 32, 8)) + "\n```\n"
+        for path in ("README.md", "docs/RELEASE.md"):
+            planted(before, f"Advanced's fingerprint in {path} before its certificate is in keys/", lambda r, p=path: open(
+                r / p, "a", encoding="utf-8").write(block))
+        planted(after, "a fingerprint in keys/README.md that is no certificate in keys/", lambda r: open(
+            r / "keys/README.md", "a", encoding="utf-8").write(f"\nOld: `{flipped(pairs)}`\n"))
+        pages = sorted(p.relative_to(after).as_posix() for p in (after / "docs/site").glob("**/index.html"))
+        planted(after, "a site page with a fingerprint that is no certificate in keys/", lambda r: edit(
+            r, pages[0], f"{pairs}</p>", f"{pairs}</p><p>code:{flipped(pairs)}</p>"))
+        basic = "org.visadahyu.datapavan"
+        planted(after, "an earlier Basic row whose certificate is not in keys/", lambda r: open(
+            r / "data/app-signers/signers.tsv", "a").write(f"{basic}\t{flipped(digest)}\t1\tdeveloper\tgithub\tno\t2026-11-30\thttps://example.org\t-\n"))
+        basic_digest = [line.split("\t")[1] for line in (after / "data/app-signers/signers.tsv").read_text().splitlines()
+                        if line.startswith(f"{basic}\t")][0]
+        planted(after, "Basic's certificate as an earlier row of Advanced", lambda r: open(
+            r / "data/app-signers/signers.tsv", "a").write(f"{ADVANCED}\t{basic_digest}\t1\tdeveloper\tgithub\tno\t2026-11-30\thttps://example.org\t-\n"))
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(tmp / "old.key"),
+                        "-out", str(tmp / "old.pem"), "-days", "1", "-subj", "/CN=Datapavan Advanced earlier test"],
+                       check=True, capture_output=True)
+        old_der = subprocess.run(["openssl", "x509", "-in", str(tmp / "old.pem"), "-outform", "DER"], capture_output=True, check=True).stdout
+        old_digest = hashlib.sha256(old_der).hexdigest()
+        earlier = tmp / "earlier"
+        shutil.copytree(after, earlier)
+        shutil.copy2(tmp / "old.pem", earlier / "keys/datapavan-advanced-release-1.pem")
+        with open(earlier / "data/app-signers/signers.tsv", "a", encoding="utf-8") as out:
+            out.write(f"{ADVANCED}\t{old_digest}\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t-\n")
+        expect("an earlier Advanced row whose certificate is kept in keys/", earlier, passes=True)
+
         # Basic's code transparency certificate on Google Play (ADR 0057): once in keys/, the READMEs show it.
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", str(tmp / "t.key"),
                         "-out", str(tmp / "t.pem"), "-days", "1", "-subj", "/CN=Datapavan Play code transparency test"],
