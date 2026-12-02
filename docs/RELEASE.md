@@ -76,7 +76,8 @@ the maintainer in person and the offline system, in the strategy repository's st
    `node key-shares.mjs split <bundle> --key <name> --out <folder>`, the three share files written to three media,
    each medium closed and opened again read-only, each pair combined from the media
    (`node key-shares.mjs combine <share> <share> --out <bundle>`, which checks the bundle's SHA-256 from the shares'
-   headers), and a test file signed with each recovered keystore and its certificate compared.
+   headers), and a test file signed with each recovered keystore and its certificate compared. `key-shares.mjs`
+   refuses a bundle, or a combined bundle's folder, that is not in memory (tmpfs or ramfs).
 7. **Datapavan Advanced's key**, on its own new encrypted stick with its own passphrase, on its own paper, never
    Basic's, as ADR 0049's decision 1 says:
 

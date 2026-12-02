@@ -312,31 +312,37 @@ notes_check() {
 
 # Step 7: a throwaway keystore's bundle split and recovered from each pair of shares, and its key signs.
 shares_check() {
-    local dir="$WORK/shares" bundle
+    # The bundle and what is recovered from the shares stay in memory, as key-shares.mjs requires (decision 4, K-9);
+    # the shares go to three folders on the disk, as to three media.
+    local dir="$WORK/shares" memory bundle
     rm -rf "$dir"
-    mkdir -p "$dir/bundle" "$dir/one" "$dir/two" "$dir/three"
-    make_key "$dir/bundle/datapavan-rehearsal.p12" "shares"
-    echo "$PASS" >"$dir/bundle/passphrase.txt"
-    echo "Restore: keytool -list -keystore datapavan-rehearsal.p12" >"$dir/bundle/RESTORE.txt"
-    bundle="$dir/bundle.tar"
-    tar -C "$dir/bundle" -cf "$bundle" .
+    mkdir -p "$dir/one" "$dir/two" "$dir/three"
+    memory=$(mktemp -d /dev/shm/dp-rotation-shares.XXXXXX)
+    mkdir -p "$memory/bundle"
+    make_key "$memory/bundle/datapavan-rehearsal.p12" "shares"
+    echo "$PASS" >"$memory/bundle/passphrase.txt"
+    echo "Restore: keytool -list -keystore datapavan-rehearsal.p12" >"$memory/bundle/RESTORE.txt"
+    bundle="$memory/bundle.tar"
+    tar -C "$memory/bundle" -cf "$bundle" .
     node "$ROOT/scripts/key-shares.mjs" split "$bundle" --key datapavan-rehearsal --out "$dir/one" >/dev/null
     mv "$dir/one/datapavan-rehearsal-share-2-of-3.txt" "$dir/two/"
     mv "$dir/one/datapavan-rehearsal-share-3-of-3.txt" "$dir/three/"
     local shares=("$dir/one/datapavan-rehearsal-share-1-of-3.txt" "$dir/two/datapavan-rehearsal-share-2-of-3.txt" "$dir/three/datapavan-rehearsal-share-3-of-3.txt")
     for pair in 0:1 0:2 1:2; do
-        local out="$dir/recovered-${pair/:/-}"
+        local out="$memory/recovered-${pair/:/-}"
         node "$ROOT/scripts/key-shares.mjs" combine "${shares[${pair%:*}]}" "${shares[${pair#*:}]}" --out "$out.tar" >/dev/null
         mkdir -p "$out"
         tar -C "$out" -xf "$out.tar"
         # shellcheck disable=SC2046
         apksigner sign --ks "$out/datapavan-rehearsal.p12" --ks-key-alias key --ks-pass "pass:$(cat "$out/passphrase.txt")" \
             --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
-            --out "$out.apk" "$WORK/unsigned/basic-n-d1.apk"
+            --out "$dir/recovered-${pair/:/-}.apk" "$WORK/unsigned/basic-n-d1.apk"
         local printed
-        printed=$(apksigner verify --print-certs "$out.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)
-        [ "$printed" = "$(digest_of "$dir/bundle/datapavan-rehearsal.pem")" ] || fail "the key recovered from shares $pair signs with another certificate"
+        printed=$(apksigner verify --print-certs "$dir/recovered-${pair/:/-}.apk" | sed -n 's/^.*Signer.*certificate SHA-256 digest: //p' | sort -u)
+        [ "$printed" = "$(digest_of "$memory/bundle/datapavan-rehearsal.pem")" ] ||
+            { rm -rf "$memory"; fail "the key recovered from shares $pair signs with another certificate"; }
     done
+    rm -rf "$memory"
     say "ok: step 7: a throwaway keystore split 2-of-3 with key-shares.mjs; each pair recovers it, and it signs with its certificate"
 }
 

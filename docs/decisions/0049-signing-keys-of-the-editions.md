@@ -458,7 +458,11 @@ maintainer's word of the same day):
   random be encrypted first and its key split. With uniform coefficients, one share says nothing of any secret,
   uniform or not, so the bundle is split as decision 4 says, with no encryption of its own.
 - **The share files** carry the header decision 4 lists, plus the share's own SHA-256 and length for the yearly
-  check, and the share's bytes in base64, so that a share can also be printed. `scripts/key-shares-test.mjs`, part
+  check, and the share's bytes in base64, so that a share can also be printed. The bundle's SHA-256 in the header
+  has a cost: whoever holds one share, or reads its header, can test a guess of the whole bundle offline, so one
+  share's secrecy rests on SHA-256 and on a bundle beyond guessing, which an RSA 4096 private key is: computational,
+  not information-theoretic (the review of 2026-12-02, K-9). `key-shares.mjs` refuses a bundle, or a combined
+  bundle's folder, that `/proc/self/mounts` does not place on tmpfs or ramfs. `scripts/key-shares-test.mjs`, part
   of `scripts/check.sh`, holds fixed vectors made with this version, which every pair must recover through the
   library and through the test's own interpolation, and round trips through files. A share is the bundle's size plus
   one byte, a third more in base64: the rehearsal's bundle, an uncompressed tar of an RSA 4096 keystore, its

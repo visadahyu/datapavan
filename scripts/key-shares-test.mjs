@@ -13,13 +13,17 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, statSync, readdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-    loadLibrary, splitBundle, parseShare, combineParsed, formatShare, sha256, ShareError, SHARES, THRESHOLD,
+    loadLibrary, splitBundle, parseShare, combineParsed, formatShare, sha256, ShareError, SHARES, THRESHOLD, mountType,
+    requireMemory,
 } from './key-shares.mjs';
+
+// The bundle is handled in memory only (decision 4; the review's K-9): the round trips through files run in /dev/shm,
+// which is tmpfs on Linux, CI's runners included.
+const MEMORY = '/dev/shm';
 
 const SCRIPT = fileURLToPath(new URL('./key-shares.mjs', import.meta.url));
 const VECTORS = [
@@ -186,8 +190,77 @@ await test('malformed headers, names and dates are refused', async () => {
     await assert.rejects(splitBundle(Buffer.alloc(0), { key: 'x', date: '2026-11-30' }), /empty/);
 });
 
+await test('a broken random source would show: shares are not the bundle, and two splits of one bundle differ', async () => {
+    // With coefficients that were all zero, every share would be the bundle; with one coefficient for every byte, a
+    // share of a bundle of zeros would repeat one value. The bounds are many standard deviations from the mean.
+    const zeros = Buffer.alloc(4096);
+    const first = (await splitBundle(zeros, { key: 'datapavan-rehearsal', date: '2026-11-30' })).texts.map((t) => parseShare(t).share);
+    const second = (await splitBundle(zeros, { key: 'datapavan-rehearsal', date: '2026-11-30' })).texts.map((t) => parseShare(t).share);
+    for (const share of [...first, ...second]) {
+        const bytes = share.subarray(0, zeros.length);
+        assert.ok(bytes.filter((b) => b === 0).length < 64, 'a share holds the bundle\'s bytes');
+        assert.ok(new Set(bytes).size > 200, 'a share\'s bytes are not spread over the field');
+    }
+    for (let i = 0; i < SHARES; i++) {
+        for (let j = 0; j < SHARES; j++) {
+            assert.ok(!Buffer.from(first[i]).equals(Buffer.from(second[j])), 'two splits of one bundle gave the same share');
+        }
+    }
+    // A random bundle too: no share's bytes are the bundle's, and few bytes agree by chance.
+    const bundle = randomBytes(4096);
+    for (const text of (await splitBundle(bundle, { key: 'datapavan-rehearsal', date: '2026-11-30' })).texts) {
+        const bytes = parseShare(text).share.subarray(0, bundle.length);
+        assert.ok(bytes.filter((b, i) => b === bundle[i]).length < 64, 'a share agrees with the bundle byte for byte');
+    }
+});
+
+await test('the bundle must be in memory: mounts are read as the kernel writes them', () => {
+    const mounts = [
+        'proc /proc proc rw 0 0',
+        '/dev/sda1 / ext4 rw 0 0',
+        'tmpfs /dev/shm tmpfs rw 0 0',
+        '/dev/sdb1 /dev/shm/stick vfat rw 0 0',
+        'tmpfs /media/a\\040b tmpfs rw 0 0',
+        '/dev/sdc1 /run ext4 rw 0 0',
+        'tmpfs /run tmpfs rw 0 0',
+    ].join('\n');
+    assert.equal(mountType('/dev/shm/bundle.tar', mounts), 'tmpfs');
+    assert.equal(mountType('/dev/shm/stick/bundle.tar', mounts), 'vfat');
+    assert.equal(mountType('/dev/shmx/bundle.tar', mounts), 'ext4');
+    assert.equal(mountType('/home/bundle.tar', mounts), 'ext4');
+    assert.equal(mountType('/media/a b/bundle.tar', mounts), 'tmpfs');
+    assert.equal(mountType('/run/bundle.tar', mounts), 'tmpfs');
+    assert.throws(() => requireMemory(SCRIPT, 'the bundle', mounts), /not in memory/);
+    assert.throws(() => requireMemory('/no/such/bundle', 'the bundle', mounts), /does not exist/);
+});
+
+await test('the command line refuses a bundle, or a combined bundle\'s folder, that is not in memory', () => {
+    // This script's own folder is the repository's, on a disk wherever the check runs.
+    const here = dirname(SCRIPT);
+    const work = mkdtempSync(join(MEMORY, 'key-shares-test-'));
+    try {
+        const node = (...args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+        let run = node('split', SCRIPT, '--key', 'datapavan-rehearsal', '--out', work, '--date', '2026-11-30');
+        assert.notEqual(run.status, 0, 'a bundle on a disk must be refused');
+        assert.match(run.stderr, /not in memory/);
+        assert.deepEqual(readdirSync(work), [], 'nothing may be written for a refused bundle');
+        const bundle = join(work, 'bundle.tar');
+        writeFileSync(bundle, randomBytes(100), { mode: 0o600 });
+        run = node('split', bundle, '--key', 'datapavan-rehearsal', '--out', work, '--date', '2026-11-30');
+        assert.equal(run.status, 0, run.stderr);
+        const shares = readdirSync(work).filter((f) => f.endsWith('.txt')).sort().map((f) => join(work, f));
+        const out = join(here, 'key-shares-test-combined.tar');
+        run = node('combine', shares[0], shares[1], '--out', out);
+        assert.notEqual(run.status, 0, 'a combined bundle on a disk must be refused');
+        assert.match(run.stderr, /not in memory/);
+        assert.throws(() => statSync(out), 'nothing may be written for a refused folder');
+    } finally {
+        rmSync(work, { recursive: true, force: true });
+    }
+});
+
 await test('the command line splits a throwaway bundle, checks each file and combines every pair', () => {
-    const work = mkdtempSync(join(tmpdir(), 'key-shares-test-'));
+    const work = mkdtempSync(join(MEMORY, 'key-shares-test-'));
     try {
         const bundle = join(work, 'bundle.tar');
         writeFileSync(bundle, randomBytes(9000), { mode: 0o600 });

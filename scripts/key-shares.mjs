@@ -7,10 +7,15 @@
 //   node scripts/key-shares.mjs split BUNDLE --key NAME --out DIRECTORY [--date YYYY-MM-DD]
 //       writes DIRECTORY/NAME-share-1-of-3.txt, -2-of-3.txt and -3-of-3.txt, after combining each of the three pairs
 //       in memory and comparing the result's SHA-256 with the bundle's. NAME is the key's name, such as
-//       datapavan-advanced; the date is today's (UTC) unless given.
+//       datapavan-advanced; the date is today's (UTC) unless given. BUNDLE must be in memory (tmpfs).
 //   node scripts/key-shares.mjs combine SHARE SHARE [SHARE] --out FILE
 //       writes the bundle to FILE, a new file only its owner can read, once the shares agree on their key, date and
 //       bundle, each share's bytes match its header's hash, and the result's SHA-256 is the bundle's in the headers.
+//       FILE's folder must be in memory (tmpfs).
+//
+// The bundle is never read from or written to a medium (decision 4): a BUNDLE, or a FILE's folder, that
+// /proc/self/mounts does not place on tmpfs or ramfs is refused before anything is read or written (the review of
+// 2026-12-02, K-9).
 //   node scripts/key-shares.mjs check SHARE...
 //       the yearly check: reads each share and compares its bytes with its header's hash. Needs no other share.
 //
@@ -38,11 +43,18 @@
 //   (an empty line, then the share's bytes in base64, 76 characters to a line)
 //
 // The share's bytes are the library's: the bundle's length plus one byte, its last byte the share's x coordinate.
+//
+// What bundle-sha256 costs. Shamir's scheme alone makes one share say nothing of the bundle, whatever an attacker's
+// computing power. The header's SHA-256, in every share, lets whoever holds one share, or only reads its header,
+// check a guess of the whole bundle offline, so one share's secrecy then rests on SHA-256 and on the bundle being
+// beyond guessing: computational, not information-theoretic. The bundle holds an RSA 4096 private key, which no one
+// can guess, so this costs nothing in practice; it is the price of a combine that can tell a damaged or forged
+// share from the right bundle, which the library does not.
 
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SHARES = 3;
@@ -175,6 +187,37 @@ export async function splitBundle(bundle, { key, date }) {
     return { texts, bundleSha256 };
 }
 
+/** The filesystem type of the mount that holds the resolved path real, from the text of /proc/self/mounts. */
+export function mountType(real, mounts) {
+    let best;
+    for (const line of mounts.split('\n')) {
+        const [, point, type] = line.split(' ');
+        if (!point || !type) continue;
+        // The kernel writes a space, a tab, a newline and a backslash in a mount point as octal escapes.
+        const mount = point.replace(/\\(040|011|012|134)/g, (_, code) => String.fromCharCode(parseInt(code, 8)));
+        const inside = real === mount || real.startsWith(mount.endsWith('/') ? mount : `${mount}/`);
+        // A later mount on the same point, or a deeper one, hides the earlier.
+        if (inside && (!best || mount.length >= best.length)) best = { length: mount.length, type };
+    }
+    return best?.type;
+}
+
+/** Refuses path unless it is in memory: on tmpfs or ramfs, as /proc/self/mounts says. */
+export function requireMemory(path, what, mounts) {
+    let text = mounts;
+    try {
+        text ??= readFileSync('/proc/self/mounts', 'utf8');
+    } catch {
+        throw new ShareError(`cannot read /proc/self/mounts to see whether ${what} is in memory`);
+    }
+    if (!existsSync(path)) throw new ShareError(`${path} does not exist`);
+    const type = mountType(realpathSync(path), text);
+    if (type !== 'tmpfs' && type !== 'ramfs') {
+        throw new ShareError(`${what} ${path} is on ${type ?? 'an unknown filesystem'}, not in memory (tmpfs): `
+            + 'ADR 0049, decision 4, never puts the bundle unencrypted on a medium');
+    }
+}
+
 function today() {
     return new Date().toISOString().slice(0, 10);
 }
@@ -198,6 +241,7 @@ async function main(argv) {
         const files = [1, 2, 3].map((n) => join(out, `${key}-share-${n}-of-${SHARES}.txt`));
         if (!existsSync(out)) throw new ShareError(`${out} does not exist`);
         for (const file of files) if (existsSync(file)) throw new ShareError(`${file} exists already`);
+        requireMemory(args[0], 'the bundle');
         const bundle = readFileSync(args[0]);
         const { texts, bundleSha256 } = await splitBundle(bundle, { key, date });
         bundle.fill(0);
@@ -207,6 +251,7 @@ async function main(argv) {
     } else if (command === 'combine') {
         const out = option(args, '--out');
         if (args.length < THRESHOLD || args.length > SHARES || !out) throw new ShareError('usage: key-shares.mjs combine SHARE SHARE [SHARE] --out FILE');
+        requireMemory(dirname(resolve(out)), "the bundle's folder");
         const parsed = args.map((file) => parseShare(readFileSync(file, 'utf8'), file));
         const bundle = await combineParsed(parsed);
         writeFileSync(out, bundle, { flag: 'wx', mode: 0o600 });
