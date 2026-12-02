@@ -100,6 +100,10 @@ echo "ok: signed with schemes v2 and v3; the certificate's SHA-256 is the key's"
 badging=$("$TOOLS/aapt2" dump badging "$signed")
 grep -q "versionCode='$code' versionName='$version'" <<<"$badging" || fail "the APK's version is not $version ($code)"
 grep -q "application-debuggable" <<<"$badging" && fail "the release APK is debuggable"
+# Nor profileable: a diagnostic variant for heapprofd may be, never a release (W9 part 4, the network part's memory).
+manifest=$("$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$signed")
+grep -q 'application' <<<"$manifest" || fail "aapt2 read no manifest from the signed APK"
+grep -qi 'profileable' <<<"$manifest" && fail "the release APK is profileable"
 # The edition's allowlist (ADR 0045, decision 9), checked again on the signed APK, apart from the build's
 # own check (app/build.gradle.kts, basicPermissions and networkPermissions), so that a change to one is
 # caught by the other; and, by name, what the edition never requests (ADR 0045, decisions 1 and 3).

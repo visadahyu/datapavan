@@ -366,6 +366,28 @@ licence_texts() {
     echo "  $(basename "$apk"): $*"
 }
 
+# Fails when a release APK or bundle among $@ declares <profileable>: on a user build a profiler could then attach to
+# the release on any phone. A diagnostic variant for heapprofd may be profileable; it never reaches a release, and its
+# numbers are not the release's (W9 part 4, the network part's memory; audit finding 7). An APK's manifest is read
+# with aapt2; a bundle's is a protocol buffer whose element names are plain strings.
+not_profileable() {
+    local tools file manifest
+    tools=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+    for file in "$@"; do
+        case $file in
+            *.apk) manifest=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$file") ;;
+            *.aab) manifest=$(unzip -p "$file" base/manifest/AndroidManifest.xml | tr -c '[:print:]' '\n') ;;
+            *) echo "not_profileable: $file is neither an APK nor a bundle" >&2; exit 1 ;;
+        esac
+        grep -q 'application' <<<"$manifest" || { echo "no manifest could be read from $file" >&2; exit 1; }
+        if grep -qi 'profileable' <<<"$manifest"; then
+            echo "$file is profileable: a release never is (W9 part 4)" >&2
+            exit 1
+        fi
+        echo "  ${file#"$ROOT/"}: not profileable"
+    done
+}
+
 android_gates() {
     echo "== Android: plain English strings (scripts/plain-language.py)"
     python3 -I "$ROOT/scripts/plain-language.py" "$ROOT/android/app/src/main/res/values/strings.xml"
@@ -421,6 +443,11 @@ android_gates() {
     python3 -I "$ROOT/scripts/check-receivers.py" --apk \
         "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
         "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
+    echo "== Android: no release APK or bundle is profileable (W9 part 4, the network part's memory)"
+    not_profileable "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
+        "$ROOT/android/app/build/outputs/bundle/release/app-release.aab" \
+        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk" \
+        "$ROOT/android/app/build-advanced/outputs/bundle/release/app-release.aab"
     echo "== Android: no release APK or bundle holds a class or a package of the lab (ADR 0048)"
     local out
     out="$ROOT/android/app"
