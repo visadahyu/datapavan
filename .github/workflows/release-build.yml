@@ -209,20 +209,19 @@ jobs:
             release/datapavan-*-unsigned.apk
             release/datapavan-*-unsigned.aab
 
-      # PLACEHOLDER, NOT PINNED: actions/attest-sbom is new to this repository, and its commit SHA could not be learned
-      # offline. Pin a reviewed release by its full commit SHA here and in the two steps below before the first tag;
-      # until then scripts/check.sh data refuses this workflow.
-      - uses: actions/attest-sbom@PIN-ME-BY-FULL-COMMIT-SHA # PLACEHOLDER
+      # Each edition's SBOM attested to its file (ADR 0039, gate 5), by actions/attest-sbom v4.1.0 (2026-03-18), pinned
+      # by its commit as every action here is.
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.files.outputs.basic }}
           sbom-path: ${{ steps.files.outputs.basic_sbom }}
 
-      - uses: actions/attest-sbom@PIN-ME-BY-FULL-COMMIT-SHA # PLACEHOLDER
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.files.outputs.advanced }}
           sbom-path: ${{ steps.files.outputs.advanced_sbom }}
 
-      - uses: actions/attest-sbom@PIN-ME-BY-FULL-COMMIT-SHA # PLACEHOLDER
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: ${{ steps.files.outputs.play }}
           sbom-path: ${{ steps.files.outputs.play_sbom }}
