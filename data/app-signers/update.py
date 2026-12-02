@@ -31,7 +31,8 @@ recorded, with its lineage. Google Play copies cannot be downloaded: from-play.s
 test device and copies their APKs, and --read-play records what they carry in play.tsv, which every
 run then reads as the Play channel. Copies read on devices with two Android levels count as two
 fetches. A conflict, such as a published fingerprint that no APK carries, is printed
-and makes the script fail, so that a person looks at it before the data is committed.
+and makes the script fail with nothing written, so that a person looks at it before the data changes: a run
+with problems must never leave a signers.tsv whose compromised marks were dropped (the review's K-8).
 """
 import argparse
 import datetime
@@ -437,6 +438,9 @@ def main():
     for digest, (package, _) in sorted(marks.items()):
         if (package, digest) not in found:
             problems.append(f"compromised.tsv lists {package} {digest}, which no source records for that package")
+    if problems:
+        print("\n".join(["Problems to look at, so nothing was written:"] + problems), file=sys.stderr)
+        sys.exit(1)
     lines = list(SIGNERS_HEADER)
     for (package, digest), entry in sorted(found.items()):
         lines.append("\t".join([
@@ -457,9 +461,6 @@ def main():
         "method: data/app-signers/update.py, from the sources in sources.tsv and the Play readings in play.tsv",
     ]) + "\n")
     print(f"wrote {len(found)} certificates for {len({p for p, _ in found})} packages")
-    if problems:
-        print("\n".join(["Problems to look at:"] + problems), file=sys.stderr)
-        sys.exit(1)
 
 
 if __name__ == "__main__":

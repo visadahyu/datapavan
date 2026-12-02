@@ -164,13 +164,15 @@ class AppSigners(apps: List<KnownApp>) {
         /**
          * Reads `apps.tsv` and `signers.tsv` as `data/app-signers/update.py` writes them. Malformed lines are skipped.
          * `signers.tsv`'s columns are read by position. The compromised mark, a date or `-`, is the last one, the ninth,
-         * so that copies that read only the first six read the file as before (ADR 0049, decision 3).
+         * so that copies that read only the first six read the file as before (ADR 0049, decision 3). Any other value
+         * there marks the key too, shown as it is written, so that a malformed mark never reads as no mark.
          */
         fun parse(apps: String, signers: String): AppSigners {
             val read = rows(signers).mapNotNull { columns ->
                 val grade = columns.getOrNull(2)?.toIntOrNull() ?: return@mapNotNull null
                 if (columns.size < 6 || !SHA256.matches(columns[1])) return@mapNotNull null
-                val compromised = columns.getOrNull(COMPROMISED_COLUMN)?.takeIf(DATE::matches)
+                // Fails closed (the review's K-8): any value but `-` or nothing marks the key, a malformed one too.
+                val compromised = columns.getOrNull(COMPROMISED_COLUMN)?.takeIf { it.isNotEmpty() && it != "-" }
                 columns[0] to SignerRecord(columns[1], grade, columns[3].split(',').first(), columns[5] == "yes", compromised)
             }
             // A leak belongs to a key, not to a package (the review's K-2): a certificate marked on any row is marked on
@@ -196,6 +198,5 @@ class AppSigners(apps: List<KnownApp>) {
 
         /** `signers.tsv`'s last column: the day from which a key is held to have leaked, or `-`. */
         private const val COMPROMISED_COLUMN = 8
-        private val DATE = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
     }
 }

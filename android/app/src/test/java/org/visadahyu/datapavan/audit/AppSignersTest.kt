@@ -97,12 +97,15 @@ class AppSignersTest {
     )
 
     @Test
-    fun `the compromised mark is the last column, and a date or nothing`() {
+    fun `the compromised mark is the last column, and anything but - or nothing marks the key`() {
         fun mark(line: String) = AppSigners.parse("org.example.x\tX\tyes\n", line).judge("org.example.x", signing(keyA), fresh = true)
         val row = "org.example.x\t$keyA\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org"
         assertEquals(SignatureVerdict.Compromised("X", keyA, leaked), mark("$row\t$leaked"))
-        // `-`, a missing column (the rows 0.1.2 wrote) and anything that is not a date mark nothing.
-        for (line in listOf("$row\t-", row, "$row\tsoon", "$row\t\t$leaked")) {
+        // The review's K-8: a malformed mark fails closed, shown as it is written.
+        assertEquals(SignatureVerdict.Compromised("X", keyA, "soon"), mark("$row\tsoon"))
+        assertEquals(SignatureVerdict.Compromised("X", keyA, "2026-12"), mark("$row\t2026-12"))
+        // `-`, a missing column (the rows 0.1.2 wrote) and an empty one mark nothing.
+        for (line in listOf("$row\t-", row, "$row\t", "$row\t\t$leaked")) {
             assertEquals(line, SignatureVerdict.Genuine("X", "developer", pastKeyOnly = false), mark(line))
         }
     }
