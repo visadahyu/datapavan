@@ -205,7 +205,7 @@ Four things need deciding before that release:
 6. **After a compromise, also:**
    - a public notice in the README, on the website and in the notes: which key, since when, and what to do;
    - a data pack that marks the old certificate. It is signed with the data key, which the leaked APK key cannot
-     forge, so it reaches Basic without an app update ([DATA-PACKS.md](../DATA-PACKS.md)).
+     forge, so it reaches Basic without an app update, once the user imports it ([DATA-PACKS.md](../DATA-PACKS.md)).
 
 **How `data/app-signers` and the Verifier treat a lineage:**
 - **One row per certificate.** A package keeps a row for every certificate in its lineage, as Signal's two rows do

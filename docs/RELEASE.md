@@ -252,7 +252,8 @@ or the algorithm's age. `<edition>` is `basic` (key `datapavan-release.p12`) or 
 6. **After a compromise, also:** a public notice in the README, on the website and in the notes (which key, since
    when, what to do); the old certificate's row in `data/app-signers/compromised.tsv` with the date and the notice,
    `data/app-signers/update.py --marks-only` to write the mark into `signers.tsv`'s last column, and a data pack
-   signed with the data key, which reaches Basic without an app update. A copy signed with a marked key is then
+   signed with the data key, which reaches Basic without an app update, once the user imports it. A copy signed with
+   a marked key is then
    shown as one that cannot be confirmed, and a lineage through it makes no other key genuine. Releases up to 0.1.2
    read only the first six columns and ignore the mark.
 
