@@ -75,6 +75,9 @@ if [ "$EDITION" = basic ]; then
     "$ROOT/scripts/verify-shortcuts.sh" | tail -1
 else
     adb install "$apk" >/dev/null || fail "Android does not install $apk_name"
+    # Advanced's first start opens onboarding (W9, part 2), answered by taps as a user who answers "No" does, the
+    # switch then read off, as scripts/verify-network-release.sh does for a release build.
+    profile_off_by_taps "$PKG" || fail "Advanced's onboarding and switch could not be answered by taps"
 fi
 start_audit "$PKG" || fail "no overview"
 tap_id settings || fail "no settings button"
