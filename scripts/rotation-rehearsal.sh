@@ -377,7 +377,7 @@ boot() {
     done
     [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || fail "$avd did not boot"
     # As scripts/emulator-shards.sh leaves its emulators, and CI's: a phone's size, so that the checks' screens fit
-    # (dp-api35-ci's own display is 320 x 640).
+    # (the AVDs without CI's pixel_7 profile; on dp-api35-ci, which has it since 2026-12-02, this changes nothing).
     adb shell wm size 1080x2400
     adb shell wm density 420
     adb shell settings put global window_animation_scale 0 >/dev/null
@@ -561,7 +561,11 @@ signed_check() {
     local avd=$1
     boot "$avd"
     for edition in ${EDITIONS//,/ }; do
-        "$WORK/src/scripts/verify-signed-release.sh" "$WORK/release-n-d1" "$edition" >"$WORK/signed-check-$edition.log" 2>&1 ||
+        # Advanced's memory is compared with the unsigned APK its signed N was made from (W9 part 4).
+        unsigned=()
+        [ "$edition" != advanced ] || unsigned=("$WORK/unsigned/advanced-n-d1.apk")
+        "$WORK/src/scripts/verify-signed-release.sh" "$WORK/release-n-d1" "$edition" "${unsigned[@]}" \
+            >"$WORK/signed-check-$edition.log" 2>&1 ||
             { tail -30 "$WORK/signed-check-$edition.log" >&2; fail "verify-signed-release.sh $edition on $avd"; }
         say "ok: $edition on $avd: verify-signed-release.sh passes on the rehearsal's signed N ($(tail -1 "$WORK/signed-check-$edition.log"))"
     done

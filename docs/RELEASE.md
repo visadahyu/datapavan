@@ -221,10 +221,18 @@ the maintainer in person and the offline system, in the strategy repository's st
    and that `SHA256SUMS` lists exactly the tag's files with the hashes the notes give. `scripts/play-transparency.sh
    check-bundle signed-play/datapavan-basic-play-<version>.aab` checks the Play bundle's code transparency file
    against `keys/datapavan-play-transparency.pem`. Then on CI's emulator image,
-   `scripts/verify-signed-release.sh <directory> basic` and `scripts/verify-signed-release.sh <directory> advanced`:
-   each edition must know itself genuine and refuse a damaged copy of the pack, and Advanced's network part runs as
-   users get it (`verify-network-release.sh --signed`). On `dp-api30`, put Basic's signed APK through
-   `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and `verify-shortcuts.sh`.
+   `scripts/verify-signed-release.sh <directory> basic` and `scripts/verify-signed-release.sh <directory> advanced
+   [<to-sign-advanced/datapavan-advanced-<version>-unsigned.apk>]`: each edition must know itself genuine and refuse a
+   damaged copy of the pack, and Advanced's network part runs as users get it (`verify-network-release.sh --signed`).
+   Last, Advanced's memory is gated relatively ([network-memory.md](network-memory.md)): the signed APK against the
+   same commit's unsigned release from `to-sign-advanced/` (found beside `<directory>`, or given), which must hold the
+   same files, measured in turn on the same emulator, A B B A (`scripts/network-memory.sh --compare`); it fails when the
+   signed release's footprint is higher by ADR 0053's rank-sum test. Absolute numbers hold only on CI's pinned image,
+   which the check's own baseline gates. Then, on the A40, `ANDROID_SERIAL=<its serial> NETWORK_TEST_HOST=<this
+   computer> scripts/network-memory.sh --signed <apk>`, and once per release the release check on `dp-api37-16k`
+   (`scripts/emulator-shards.sh --avd dp-api37-16k activity:verify-network-release.sh`), whose figures go into the
+   release's record. On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
+   `verify-shortcuts.sh`.
 8. **Publish.** First, on the main system, the tag run's attestations: for each of its three unsigned files,
    `gh attestation verify <file> --repo visadahyu/datapavan --signer-workflow
    visadahyu/datapavan/.github/workflows/release-build.yml --source-ref refs/tags/v<version> --source-digest <commit>

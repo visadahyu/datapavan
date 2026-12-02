@@ -10,7 +10,12 @@
 #              profile off does (profile_off_by_taps, as scripts/verify-network-release.sh does); then the same
 #              checks of the copy and the pack, then the network part's release check
 #              (scripts/verify-network-release.sh --signed) on the same signed APK: the tunnel turned on from its
-#              screen, its traffic, its log and its memory.
+#              screen, its traffic, its log and its memory; last, the signed APK's memory against the same commit's
+#              unsigned release on the same emulator, in turn, A B B A, by ADR 0053's rank-sum test
+#              (scripts/network-memory.sh --compare, W9 part 4): absolute numbers hold only on CI's pinned image, so
+#              the local signed check is gated relatively. The unsigned APK is UNSIGNED_APK, or the release
+#              directory's to-sign-advanced/datapavan-advanced-<version>-unsigned.apk (scripts/prepare-signing.sh),
+#              looked for in DIRECTORY and beside it; it must hold the signed APK's files, its signature aside.
 #
 # Only for emulators: it uninstalls the edition before and after. Use CI's image (dp-api35-ci): on the Android 11
 # emulator the file picker would not pick a file that adb put in Downloads.
@@ -19,7 +24,7 @@
 # (ADR 0049, decision 6): a line "Datapavan Basic" or "Datapavan Advanced", then its "APK:" line. Notes of 0.1.2 and
 # earlier have no blocks and name datapavan-<version>.apk.
 #
-#   scripts/verify-signed-release.sh DIRECTORY [EDITION]    EDITION: basic, the default, or advanced
+#   scripts/verify-signed-release.sh DIRECTORY [EDITION [UNSIGNED_APK]]    EDITION: basic, the default, or advanced
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -139,5 +144,19 @@ else
     # The network part as users get it, on the same signed APK; it uninstalls Advanced before and after.
     adb uninstall "$PKG" >/dev/null
     "$ROOT/scripts/verify-network-release.sh" --signed "$apk"
+    # Its memory against the same commit's unsigned release (W9 part 4): the same files, the signature aside.
+    unsigned=${3:-}
+    if [ -z "$unsigned" ]; then
+        for dir in "$OUT/to-sign-advanced" "$OUT/../to-sign-advanced"; do
+            [ ! -f "$dir/${apk_name%.apk}-unsigned.apk" ] || { unsigned="$dir/${apk_name%.apk}-unsigned.apk"; break; }
+        done
+    fi
+    [ -n "$unsigned" ] && [ -f "$unsigned" ] ||
+        fail "no unsigned APK of the release beside it: give to-sign-advanced/${apk_name%.apk}-unsigned.apk as the third argument"
+    entries() { unzip -v "$1" | awk '$NF !~ /^META-INF\// && $7 ~ /^[0-9a-f]{8}$/ { print $7, $NF }' | sort; }
+    [ "$(entries "$unsigned")" = "$(entries "$apk")" ] ||
+        fail "$(basename "$unsigned") does not hold the files of $apk_name: not the same build"
+    "$ROOT/scripts/network-memory.sh" --compare "$unsigned" "$apk" ||
+        fail "the signed release's memory is higher than the same commit's unsigned release's"
 fi
 echo "== the signed release of $NAME passed on the emulator"
