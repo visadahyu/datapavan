@@ -7,8 +7,9 @@
   [0031](0031-datapavan-basic-on-google-play.md), [0039](0039-release-gates.md),
   [0043](0043-release-integrity-and-repository-controls.md) and [0045](0045-three-editions-of-one-app.md).
 - See also: [docs/RELEASE.md](../RELEASE.md), whose first steps and steps 4 to 7 hold the procedures below; the
-  README's "Checking a copy", which says one key for each edition; ADR 0018's matching of a signing history
-  (decision 5).
+  README's "Checking a copy", which says that each edition has a key of its own, shows Basic's fingerprint, and
+  will show Advanced's with 0.2.0 (the website still says one key: its words change with its translations); ADR
+  0018's matching of a signing history (decision 5).
 
 ## Context
 

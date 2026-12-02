@@ -13,7 +13,8 @@ Until then, the certificate below is Datapavan Basic's.
 ## The APK signing certificate
 
 [datapavan-release.pem](datapavan-release.pem): RSA 4096, `CN=Datapavan, O=Visadahyu`, valid until 2076.
-Every genuine copy of Datapavan is signed with this key. The SHA-256 fingerprint of the certificate is:
+Every genuine copy of Datapavan Basic outside Google Play is signed with this key (Basic on Google Play, once there, is
+signed by Google, ADR 0031). The SHA-256 fingerprint of the certificate is:
 
 ```
 FA:6A:24:04:2A:BC:AC:8B:

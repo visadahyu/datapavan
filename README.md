@@ -160,8 +160,10 @@ obfuscated or loaded later is missed. Finding nothing is not proof that nothing 
 
 Datapavan Basic 0.1.2 is on [GitHub Releases](https://github.com/visadahyu/datapavan/releases/tag/v0.1.2) and
 [the website](https://datapavan.org/download/datapavan-0.1.2.apk). F-Droid is asked in early 2027, after the
-three months of development its policy asks for. [Obtainium](https://github.com/ImranR98/Obtainium) can follow this repository's URL. Every genuine copy,
-on every channel, is signed with one key. The SHA-256 fingerprint of its certificate is:
+three months of development its policy asks for. [Obtainium](https://github.com/ImranR98/Obtainium) can follow this repository's URL. Each edition
+has a signing key of its own (ADR 0049): Datapavan Advanced's fingerprint is published here with its first release,
+0.2.0. Basic on Google Play, once there, is signed by Google (ADR 0031). Every other genuine copy of Datapavan Basic
+is signed with one key, and the SHA-256 fingerprint of its certificate is:
 
 ```
 FA:6A:24:04:2A:BC:AC:8B:
