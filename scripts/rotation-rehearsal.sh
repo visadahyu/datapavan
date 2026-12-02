@@ -23,7 +23,8 @@
 #   3. N+2 signed with A alone: refused;
 #   4. N+2 over the lineage A to C: refused over N+1, accepted over N (the race after a compromise, shown on purpose);
 #   5. the self-check on N+1: with A and B in the data, genuine; with A alone, genuine, "only an older key"; with A
-#      marked, N not confirmed and C's copy modified;
+#      marked, N not confirmed and C's copy not genuine by its own check; and for Advanced, Basic with A marked (the
+#      data D3) judges C's copy of Advanced modified, as another app sees it during the race;
 #   6. the default targeting: it installs over N too, and what Android reports as the signer is recorded.
 # Every step must pass. On 2026-11-30 Android refused step 2 and the default targeting on every emulator while the
 # editions defined a permission of their own (INSTALL_FAILED_DUPLICATE_PERMISSION), which decision 3's flags take from
@@ -502,6 +503,25 @@ device_steps() {
     [[ $(signers_on_device "$pkg") == "$(java_hash "$WORK/keys/$e-C.pem")|$a:"* ]] || fail "$where: C's copy is not signed by C over A"
     own_copy_says "$pkg" "It does not match Datapavan"
     say "ok: $where: 5. with A marked compromised, N is not confirmed (\"leaked on $LEAKED\") and C's copy is not genuine"
+    if [ "$e" = advanced ]; then
+        # C's copy judging itself is the attacker's code. What counts in the race is another app's view: Basic, with
+        # the data D3, must judge Advanced's copy over the lineage A to C modified, not of an unknown key (K-6).
+        local basic
+        basic=$(package_of basic)
+        adb uninstall "$basic" >/dev/null 2>&1 || true
+        installs "$WORK/signed/basic-n-d3-A.apk" || fail "$where: Basic with data D3 does not install"
+        first_start "$basic" || fail "$where: Basic's first start could not be answered by taps"
+        start_audit "$basic" || fail "$where: Basic shows no overview"
+        open_tab apps || fail "$where: Basic has no apps destination"
+        tap_text "Datapavan Advanced" || fail "$where: Basic does not list Datapavan Advanced"
+        within 15 screen_has "In plain words" || fail "$where: Advanced's page in Basic did not open within 15 s"
+        open_sections
+        scroll_to "This copy of Datapavan Advanced is not signed by its developer." ||
+            fail "$where: Basic with A marked does not judge C's copy of Advanced modified"
+        scroll_to "Modified copy" || fail "$where: Basic with A marked shows no \"Modified copy\" finding for C's copy of Advanced"
+        say "ok: $where: 5. Basic with A marked judges Advanced's copy over the lineage A, C modified (\"Modified copy\")"
+        adb uninstall "$basic" >/dev/null
+    fi
 
     # 6. The default targeting must install too; what Android then reports as the signer is recorded: A through v3.0
     # below Android 13, B through v3.1 from 13 on.
