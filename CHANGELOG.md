@@ -111,7 +111,8 @@ All notable changes to this project are documented here. The format follows
 - Signing keys that leak (ADR 0049, decision 3), in both editions: the data can mark an app's signing key as leaked
   from a date, in a last column of `data/app-signers/signers.tsv` that 0.1.2 ignores. A copy signed with a marked key
   is no longer shown as genuine, nor as modified, since genuine earlier copies carry the same key: "signed with a key
-  of its developer that leaked on DATE; this copy cannot be confirmed" (a medium finding). In a copy's lineage the
+  its developer reported as leaked from DATE; this copy cannot be confirmed" (a medium finding), with words of its
+  own for an app under another package name. In a copy's lineage the
   newest recorded key decides, so a marked key makes no later key genuine, whatever keys come before it. Datapavan's
   own "Is this copy genuine?" reads the same rows, and says when only an earlier key of Datapavan matched.
 - One signing key for each edition, ready to rotate and backed up in shares (ADR 0049): the release scripts prepare and

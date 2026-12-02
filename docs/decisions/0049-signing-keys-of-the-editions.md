@@ -215,8 +215,10 @@ Four things need deciding before that release:
 - **A compromised certificate gets a mark** in `signers.tsv`. The build decides its format: a column, or a value
   with the date. A leak belongs to a key, so the mark is on every row that holds the certificate, whatever the
   package (the review of 2026-12-02, K-2). Then:
-  - **A copy whose current signer is that certificate** is no longer shown as genuine: "signed with a key that
-    leaked on <date>; this copy cannot be confirmed; update, or reinstall from a checked source". It is not shown
+  - **A copy whose current signer is that certificate** is no longer shown as genuine: "signed with a key its
+    developer reported as leaked from <date>; this copy cannot be confirmed; update, or reinstall from a checked
+    source". An app under another package name signed with it may be a build under another name or anything
+    whoever holds the key made, and is told so in words of its own (the review of 2026-12-02, C-8). It is not shown
     in red as modified, since genuine earlier releases carry the same key.
   - **A copy whose current signer is unknown** is never made genuine by a compromised certificate in its history.
     Whoever holds the old key can make a lineage to a key of their own, and can extend any published lineage

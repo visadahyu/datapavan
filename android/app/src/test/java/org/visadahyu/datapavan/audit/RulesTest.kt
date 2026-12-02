@@ -46,6 +46,10 @@ class RulesTest {
         val findings = Rules.forApp(app(), signature = compromised)
         assertEquals(listOf(FindingKind.SIGNER_COMPROMISED), findings)
         assertEquals(Severity.MEDIUM, FindingKind.SIGNER_COMPROMISED.severity)
+        // Under another package name, a finding with words of its own (the review's C-8).
+        val otherName = compromised.copy(otherName = true)
+        assertEquals(listOf(FindingKind.SIGNER_COMPROMISED_OTHER_NAME), Rules.forApp(app(), signature = otherName))
+        assertEquals(Severity.MEDIUM, FindingKind.SIGNER_COMPROMISED_OTHER_NAME.severity)
     }
 
     @Test

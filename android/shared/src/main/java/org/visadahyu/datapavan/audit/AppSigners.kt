@@ -55,10 +55,17 @@ sealed interface SignatureVerdict {
     data class Disguised(override val app: String) : SignatureVerdict
 
     /**
-     * Signed with a recorded key of the app that leaked on [since] (ADR 0049, decision 3). Genuine earlier releases
-     * carry the same key, so the copy is not shown as modified, and no longer as genuine either.
+     * Signed with a recorded key of the app that its developer reported as leaked from [since] (ADR 0049, decision 3).
+     * Genuine earlier releases carry the same key, so the copy is not shown as modified, and no longer as genuine
+     * either. [otherName]: the copy has another package name than the app's, so it may be a build of the app under
+     * another name, or anything whoever holds the key made (the review's C-8).
      */
-    data class Compromised(override val app: String, val fingerprint: String, val since: String) : SignatureVerdict
+    data class Compromised(
+        override val app: String,
+        val fingerprint: String,
+        val since: String,
+        val otherName: Boolean = false,
+    ) : SignatureVerdict
 }
 
 /** How a certificate pinned by an earlier check compares with an app's signing now (ADR 0049, decision 3: the Verifier). */
@@ -99,7 +106,8 @@ class AppSigners(apps: List<KnownApp>) {
             val single = signing.current.singleOrNull() ?: return null
             val (app, record) = byDeveloperKey[single] ?: return null
             // A key that leaked proves nothing of a build under another name (ADR 0049, decision 3).
-            return record.compromised?.let { SignatureVerdict.Compromised(app.name, single, it) } ?: SignatureVerdict.Disguised(app.name)
+            return record.compromised?.let { SignatureVerdict.Compromised(app.name, single, it, otherName = true) }
+                ?: SignatureVerdict.Disguised(app.name)
         }
         val recorded = known.records.associateBy { it.sha256 }
         if (signing.current.size > 1) {

@@ -48,7 +48,8 @@ internal fun SignatureSection(verdict: SignatureVerdict) {
             }
             // Not in red: genuine earlier releases carry the same key (ADR 0049, decision 3).
             is SignatureVerdict.Compromised -> {
-                Text(stringResource(R.string.signature_compromised, verdict.app, verdict.since), style = body)
+                val text = if (verdict.otherName) R.string.signature_compromised_other_name else R.string.signature_compromised
+                Text(stringResource(text, verdict.app, verdict.since), style = body)
                 Fingerprint(verdict.fingerprint)
             }
             is SignatureVerdict.Disguised -> {

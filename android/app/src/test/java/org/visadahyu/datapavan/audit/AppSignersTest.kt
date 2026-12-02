@@ -178,7 +178,7 @@ class AppSignersTest {
     fun `several signers with one that leaked, and a leaked key under another name, confirm nothing`() {
         val both = AppSigning(listOf(keyA, keyB), listOf(keyA, keyB), debug = false)
         assertEquals(SignatureVerdict.Compromised("Edition", keyA, leaked), edition(a = leaked).judge("org.example.edition", both, fresh = true))
-        assertEquals(SignatureVerdict.Compromised("Edition", keyA, leaked), edition(a = leaked).judge("com.random.name", signing(keyA), fresh = true))
+        assertEquals(SignatureVerdict.Compromised("Edition", keyA, leaked, otherName = true), edition(a = leaked).judge("com.random.name", signing(keyA), fresh = true))
         assertEquals(SignatureVerdict.Disguised("Edition"), edition(a = leaked).judge("com.random.name", signing(keyB), fresh = true))
     }
 
@@ -198,7 +198,7 @@ class AppSignersTest {
         // A lineage through it makes nothing genuine under the package whose row was not marked either.
         assertEquals(SignatureVerdict.Modified("Two", keyX, debugKey = false), shared.judge("org.example.two", signing(keyX, history = listOf(keyA, keyX)), fresh = true))
         // Under a third name, the verdict no longer depends on which row came last.
-        assertEquals(SignatureVerdict.Compromised("Two", keyA, leaked), shared.judge("com.random.name", signing(keyA), fresh = true))
+        assertEquals(SignatureVerdict.Compromised("Two", keyA, leaked, otherName = true), shared.judge("com.random.name", signing(keyA), fresh = true))
         // Two days for one certificate: the earliest.
         val twoDays = AppSigners.parse(
             "org.example.one\tOne\tyes\norg.example.two\tTwo\tyes\n",

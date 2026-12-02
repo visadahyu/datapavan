@@ -502,13 +502,13 @@ device_steps() {
     adb uninstall "$pkg" >/dev/null
     installs "$s-n-d3-A.apk" || fail "$where: N with data D3 does not install"
     first_start "$pkg" || fail "$where: N with D3's first start could not be answered by taps"
-    own_copy_says "$pkg" "It matches an official key of Datapavan that leaked on $LEAKED"
+    own_copy_says "$pkg" "It matches an official key of Datapavan, which Datapavan reported as leaked from $LEAKED"
     answer=$(install_apk -r "$s-n2-C.apk")
     [ "$answer" = Success ] || fail "$where: N+2 over A, C is refused over N: $answer"
     say "!! $where: 4. N+2 over a forged lineage A, C IS accepted over N, which has not updated: the race after a compromise"
     [[ $(signers_on_device "$pkg") == "$(java_hash "$WORK/keys/$e-C.pem")|$a:"* ]] || fail "$where: C's copy is not signed by C over A"
     own_copy_says "$pkg" "It does not match Datapavan"
-    say "ok: $where: 5. with A marked compromised, N is not confirmed (\"leaked on $LEAKED\") and C's copy is not genuine"
+    say "ok: $where: 5. with A marked compromised, N is not confirmed (\"reported as leaked from $LEAKED\") and C's copy is not genuine"
     if [ "$e" = advanced ]; then
         # C's copy judging itself is the attacker's code. What counts in the race is another app's view: Basic, with
         # the data D3, must judge Advanced's copy over the lineage A to C modified, not of an unknown key (K-6).
