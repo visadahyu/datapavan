@@ -71,10 +71,10 @@ built from the tag.
   RSA 4096 matches the APK keys.
 - **Never the upload key, never an APK key.** It has its own passphrase (six or more Diceware words, as ADR 0049's
   keys), read from the prompt, never `pass:` on a command line.
-- **Its backup** is that of the data-signing and release-notes keys (whole copies, proven by reopening read-only),
-  not ADR 0049's shares: its loss costs no installed copy anything. A lost or leaked key is replaced by a new one for
-  the next release, published with its date; there is no lineage to keep, since the check compares a certificate
-  that people read.
+- **Its backup** is Basic's bundle of ADR 0049's shares, which carries every key on Basic's backup stick with its
+  passphrase (decision 4, as the maintainer decided on 2026-12-02): two shares restore it with the rest of that
+  stick. A leaked key is replaced by a new one for the next release, published with its date; there is no lineage
+  to keep, since the check compares a certificate that people read.
 - **Published** like the APK certificates: `keys/datapavan-play-transparency.pem`, its SHA-256 fingerprint in the
   README's "Checking a copy", in `keys/README.md` and in each release's signed notes. `scripts/check-keys.py`
   compares them with the file once it exists.

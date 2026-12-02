@@ -155,9 +155,12 @@ Four things need deciding before that release:
     does not protect, and for a release APK that still names the permission or holds the code that builds it; a
     self-test plants each.
 - **What triggers a rotation:**
-  - **A suspected compromise.** Any sign that a private key or its passphrase left the offline media: a medium lost
-    or seen, an APK under the key that the project did not release (found in the transparency log, by a user or by
-    a channel), or a signing nobody remembers making. The rotation is started at once.
+  - **A suspected compromise.** Any sign that a private key or its passphrase left the offline media: a key medium
+    that left custody while either passphrase may be known (a paper lost, seen, photographed or kept with it, or a
+    passphrase typed anywhere but the offline system), a medium seen, an APK under the key that the project did not
+    release (found in the transparency log, by a user or by a channel), or a signing nobody remembers making. The
+    rotation is started at once. If the key's medium is gone, decision 4 restores it first and the rotation follows
+    from the restored medium, since a rotation is signed by the key it replaces.
   - **A change of key holder.** Someone who held a key, or two of its shares, leaves that role. A holder who joins
     needs no rotation.
   - **The algorithm's age.** Once a year, at the year's first release, the keys are checked against NIST's
@@ -165,7 +168,9 @@ Four things need deciding before that release:
     SHA-256 is deprecated for signatures, or no longer accepted by Android or by a store the edition ships through.
   - **Not a trigger:**
     - the loss of one share: the key is split again (decision 4);
-    - the loss of the working medium while two shares remain: the key is recovered.
+    - the loss of the working medium while two shares remain, when it does not count as a compromise (above): a
+      dead medium that never left custody, or a lost one whose papers stayed safe. The key is restored (decision 4,
+      "The restore").
 
     A key lost with fewer than two shares left cannot be rotated. Installed copies then get no update, and their
     users must install a new app, as RELEASE.md says today.
@@ -286,11 +291,15 @@ The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
 
   Privy's library is the only audited implementation found that splits arbitrary bytes. The price is Node on the
   stick.
-- **What is split.** For each key, one bundle (a tar file): the PKCS12 keystore, its passphrase, the certificate,
-  and a short text on how to restore. The bundle is made in the live system's memory (tmpfs) and never written
-  unencrypted to any medium. Each share is one file. It carries a plain header (the key's name, the share's number,
-  the date, the tool and its version, the bundle's SHA-256) and the share's bytes. The library does not verify what
-  it reconstructs, so the script compares the SHA-256 after combining.
+- **What is split.** For each key's medium, one bundle (a tar file): every file on the medium, as the medium's own
+  `SHA256SUMS` lists them, that `SHA256SUMS`, each private key's passphrase, and a short text on how to restore.
+  Basic's medium holds five keys, so Basic's bundle carries all five with their passphrases: the APK signing key,
+  the data-signing and release-notes keys, Play's upload key and the code transparency key (ADR 0057). Advanced's
+  bundle carries its APK key alone. (The maintainer, 2026-12-02, before Basic's first real split; until then those
+  four keys had one copy, on Basic's medium.) The bundle is made in the live system's memory (tmpfs) and never
+  written unencrypted to any medium. Each share is one file. It carries a plain header (the key's name, the share's
+  number, the date, the tool and its version, the bundle's SHA-256) and the share's bytes. The library does not
+  verify what it reconstructs, so the script compares the SHA-256 after combining.
 - **The passphrase:**
   - each keystore has its own: at least six words from the EFF's long Diceware list, rolled with physical dice
     (about 77 bits);
@@ -310,10 +319,38 @@ The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
 
   Once a year each share is read and its hash compared with its header. A share that fails is replaced by splitting
   again: new shares, and the old ones destroyed where they can be reached.
-- **Recovery is rehearsed once** with a throwaway key, end to end on the live system, before the real keys are
-  split: split, write to three media, combine each pair, sign. The rehearsal script repeats the round trip.
-- **The other keys.** The data-signing and release-notes keys keep their present backups. Their loss is repaired by
-  a new key and an app update (DATA-PACKS.md, "Rotation").
+- **Recovery is rehearsed once** with throwaway keys in Basic's shape, end to end on the live system, before the
+  real keys are split: split, write to three media, combine each pair, sign. The rehearsal script repeats the round
+  trip.
+- **The other keys** of Basic's medium come back with it, from Basic's bundle (above). A leaked one is still
+  replaced: the data-signing and release-notes keys by a new key and an app update (DATA-PACKS.md, "Rotation"),
+  Play's upload key through Play Console's reset, the code transparency key for the next release (ADR 0057).
+- **The restore.** When a key's working medium is lost or dead and two shares remain, `ceremony.sh --restore`
+  (`--advanced` for Advanced's) rebuilds it in one boot of the offline system, from the strategy repository's
+  `RESTORE-START-fa.md`:
+  - only a USB device that is mass storage alone is let in; the share media are set read-only before they are
+    read, and each share is checked against its medium's `SHA256SUMS`, its header and stick A's record;
+  - the bundle is recovered in a tmpfs of its own, its members checked before extraction, and every key in it must
+    open with its passphrase and sign; the APK key's certificate must be the fingerprint written in `sign.sh` and
+    the record's, and the maintainer compares its groups with the ceremony paper;
+  - a new medium gets the same labels, files and `SHA256SUMS`, under a new medium passphrase from dice and new
+    paper, typed again from the paper to open it read-only before success; each key on it then signs a test file;
+  - after a power cut, `--restore --reformat` finishes the half-made medium: one with the same label that opens
+    with the new paper's passphrase. A half-made medium holds the real key.
+
+  **Always restore first.** The leak rule decides only whether a rotation follows at once:
+  - **leaked:** the medium left custody and either passphrase may be known (a paper lost, seen, photographed or kept
+    with it, or a passphrase typed anywhere but the offline system), or any sign of decision 3's compromise. Then
+    `--restore --rotate` restores, proves the medium, and makes on it the new key (`<key>-2`) and the lineage the
+    old key signs, with decision 3's flags. What needs the main system or a release (the new key's shares, the
+    publication, the mark, the rotated release) follows as RELEASE.md says;
+  - **not leaked:** a dead medium that never left custody (destroyed after the restore, never sent for data
+    recovery), or a lost medium whose papers stayed safe (recorded);
+  - a medium found again is never plugged in: it is destroyed. A share medium lost with it is replaced by splitting
+    again from the restored medium. Two lost media take two restores.
+
+  The share media are kept in tamper-evident bags whose serials are written on the paper. The whole restore is
+  drilled on real hardware with the rehearsal's shares, once, then yearly.
 - **The second key holder** of ADR 0039 can be handed a share without being handed a key. Who holds which share is
   decided at 1.0.
 
@@ -507,6 +544,16 @@ emulators; Android 13's image was not on the computer, and 14 stood in for it. I
   installed data, on each phone that installs the rotated release (worded so by the review of 2026-12-02, C-9);
   decision 3 now says how ("No permission of the editions' own"). The rehearsal requires every step
   with the decided flags again, the default targeting included, and its new record is in RELEASE.md.
+
+**2026-12-02, the restore, and every key of Basic's medium into its bundle.** The plan to restore a key from two
+shares onto a new medium was audited (2 critical, 5 major, 4 minor). Two findings changed this ADR. A rotation cannot
+follow the loss of the only medium, since it is signed by the key it replaces, and decision 3 listed "a medium lost"
+as a trigger while saying that losing the working medium was not one: now the key is always restored first, and the
+leak rule decides only whether a rotation follows at once (decision 4, "The restore"). And a restored Basic medium
+could not make a release, since its other keys existed once only, on that medium: the maintainer decided the same day
+(«تایید شد») that Basic's bundle carries every key on Basic's medium with its passphrase, before Basic's first real
+split. `shares.sh`, `ceremony.sh --restore` and their QEMU harness cases are in the strategy repository. Later, each
+with its own ADR and the maintainer's word: a second holder or witness for one share, and keys on hardware tokens.
 
 ## Sources
 
