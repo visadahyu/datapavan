@@ -4,8 +4,11 @@
 # the pack again as not newer. Run scripts/verify-signed.py on the same directory first, which checks the files from
 # the published keys.
 #
-#   basic      the smoke test and the shortcut check first, and no INTERNET permission at the end;
-#   advanced   (ADR 0049) the same checks of the copy and the pack, then the network part's release check
+#   basic      the smoke test and the shortcut check first, and no INTERNET permission at the end; the smoke test
+#              answers the first start's question (ADR 0047) by taps when the release asks it;
+#   advanced   (ADR 0049) installed alone, its first start's onboarding answered by taps as a user who keeps the
+#              profile off does (profile_off_by_taps, as scripts/verify-network-release.sh does); then the same
+#              checks of the copy and the pack, then the network part's release check
 #              (scripts/verify-network-release.sh --signed) on the same signed APK: the tunnel turned on from its
 #              screen, its traffic, its log and its memory.
 #

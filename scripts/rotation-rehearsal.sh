@@ -16,7 +16,9 @@
 # certificate.
 #
 # Then, on each emulator in turn (booted read-only on a free port by this script, and stopped by it), for each
-# edition, decision 3's steps 1 to 6:
+# edition, decision 3's steps 1 to 6. Each fresh install the rehearsal opens is first answered by taps (first_start),
+# as a user who answers "No" does: Basic's first start asks ADR 0047's question and Advanced's runs its onboarding,
+# since the rebase onto main's first start. The updates keep the app's data, the answer included.
 #   1. N, signed with A, installed, with data of its own (an audit run);
 #   2. N+1 over it: `adb install -r` keeps the app (the same first install time) and its data, and Android reports B
 #      as the signer with A in its past signers, A holding the installed-data capability alone;
