@@ -11,7 +11,10 @@ From 0.2.0 one tag holds both editions with one notes file (ADR 0049, decision 6
 "Datapavan Basic and Datapavan Advanced <version>"; the commit, the data pack and its fingerprint follow once,
 then one block for each edition: its name ("Datapavan Basic"), "APK:", "APK SHA-256:", "Signing certificate
 SHA-256:" and, after a rotation (decision 3), "Rotated from:". Each block's APK is checked against the edition's
-certificate in keys/ (datapavan-release.pem, datapavan-advanced-release.pem). EDITION, basic or advanced,
+certificate in keys/ (datapavan-release.pem, datapavan-advanced-release.pem). After a rotation, the APK's lineage
+(`apksigner lineage --print-certs`) must end in the certificate the notes rotated from, then the signer; every
+earlier signer in it must hold the installed-data capability alone, as decision 3's flags set it, and must be a
+recorded row of the same edition's package in the release commit's data/app-signers/signers.tsv. EDITION, basic or advanced,
 checks that edition's block alone, as a rehearsal of one edition writes it ("Datapavan Advanced <version>",
 with one block). The tag's SHA256SUMS, written offline and not signed, must list exactly the tag's files, with
 the hashes the notes give for the APKs. Releases up to 0.1.2, before the editions, began "Datapavan <version>",
@@ -19,6 +22,11 @@ named datapavan-<version>.apk and had no blocks; they are checked as before.
 
 --keys reads the certificates and public keys from another folder than keys/, for a rehearsal with throwaway
 keys (scripts/release-rehearsal.sh): what it checks is then a rehearsal, never a release.
+
+    python3 -I scripts/verify-signed.py --self-test
+
+checks the lineage's reading on apksigner's own output, kept below as apksigner 0.9 (build-tools 37.0.0) printed
+it for throwaway keys, with no apksigner and no file. Part of scripts/check.sh.
 
 Needs openssl and apksigner (the newest build-tools under ANDROID_HOME), not signify, which the main system
 lacks: signify's signatures are Ed25519, which openssl checks.
@@ -38,6 +46,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 KEYS = ROOT / "keys"
 EDITIONS = {"basic": "Datapavan Basic", "advanced": "Datapavan Advanced"}
 CERTIFICATES = {"basic": "datapavan-release.pem", "advanced": "datapavan-advanced-release.pem"}
+PACKAGES = {"basic": "org.visadahyu.datapavan", "advanced": "org.visadahyu.datapavan.advanced"}
+# ADR 0049, decision 3: the old key keeps installed data and nothing else ("--set-installed-data true
+# --set-shared-uid false --set-permission false --set-rollback false --set-auth false").
+INSTALLED_DATA_ONLY = {"installed data": True, "shared UID": False, "permission": False, "rollback": False, "auth": False}
 BOTH = "Datapavan Basic and Datapavan Advanced"
 # The DER prefix of an Ed25519 public key (RFC 8410), followed by its 32 bytes.
 ED25519_DER_PREFIX = bytes.fromhex("302a300506032b6570032100")
@@ -124,7 +136,50 @@ def fields_of(lines, where):
     return fields
 
 
-def check_apk(out, edition, block, payload, label):
+def lineage_signers(report):
+    """The signers of `apksigner lineage --print-certs`, oldest first, each as (SHA-256, {capability: bool}). A
+    signer's capability lines follow its certificate's lines ("Has installed data capability: true")."""
+    signers = []
+    for line in report.splitlines():
+        digest = re.fullmatch(r"Signer #(\d+) in lineage certificate SHA-256 digest: ([0-9a-f]{64})", line)
+        capability = re.fullmatch(r"Has (.+?) capability\s*: (true|false)", line)
+        if digest:
+            if int(digest.group(1)) != len(signers) + 1:
+                return None
+            signers.append((digest.group(2), {}))
+        elif capability:
+            if not signers or capability.group(1) in signers[-1][1]:
+                return None
+            signers[-1][1][capability.group(1)] = capability.group(2) == "true"
+    return signers
+
+
+def check_lineage(report, certificate, old, recorded):
+    """None if the lineage rotates from old to certificate with decision 3's capabilities and recorded earlier
+    signers; otherwise what is wrong. recorded: the certificates signers.tsv holds for the edition's package."""
+    signers = lineage_signers(report)
+    if not signers or len(signers) < 2 or signers[-1][0] != certificate or signers[-2][0] != old:
+        return "its lineage does not end in the certificate the notes rotated from, then its signer"
+    for number, (digest, capabilities) in enumerate(signers[:-1], 1):
+        if capabilities != INSTALLED_DATA_ONLY:
+            held = ", ".join(f"{name} {'on' if on else 'off'}" for name, on in sorted(capabilities.items())) or "none read"
+            return (f"its lineage's signer #{number} ({digest[:16]}…) holds {held}, not installed data alone "
+                    "(ADR 0049, decision 3's flags)")
+        if digest not in recorded:
+            return (f"its lineage's signer #{number} ({digest[:16]}…) is not a recorded certificate of this edition's "
+                    "package in the release commit's data/app-signers/signers.tsv")
+    return None
+
+
+def recorded_certificates(commit, edition):
+    """The certificates that the release commit's signers.tsv records for the edition's package."""
+    tsv = subprocess.run(["git", "-C", ROOT, "show", f"{commit}:data/app-signers/signers.tsv"],
+                         capture_output=True, text=True, check=True).stdout
+    return {r[1] for r in (line.split("\t") for line in tsv.splitlines() if line and not line.startswith("#"))
+            if len(r) > 1 and r[0] == PACKAGES[edition]}
+
+
+def check_apk(out, edition, block, payload, label, commit):
     """One edition's block: the APK's hash, its signature schemes and its certificate, and the data it carries."""
     for name in ("APK", "APK SHA-256", "Signing certificate SHA-256"):
         if name not in block:
@@ -172,11 +227,13 @@ def check_apk(out, edition, block, payload, label):
     ok(f"{apk.name}'s certificate is {CERTIFICATES[edition]}, as the notes say")
     if rotated:
         lineage = subprocess.run([apksigner(), "lineage", "--in", apk, "--print-certs"], capture_output=True, text=True, check=False)
-        chain = re.findall(r"SHA-256 digest: ([0-9a-f]{64})", lineage.stdout)
         old = block["Rotated from"].replace(":", "").lower()
-        if lineage.returncode != 0 or len(chain) < 2 or chain[-1] != certificate or chain[-2] != old:
-            fail(f"{apk.name}'s lineage does not end in the certificate the notes rotated from, then its signer")
-        ok(f"{apk.name}'s lineage rotates from {old[:16]}… to its signer")
+        wrong = "apksigner cannot read its lineage" if lineage.returncode != 0 else \
+            check_lineage(lineage.stdout, certificate, old, recorded_certificates(commit, edition))
+        if wrong:
+            fail(f"{apk.name}: {wrong}")
+        ok(f"{apk.name}'s lineage rotates from {old[:16]}… to its signer; every earlier signer holds installed data "
+           f"alone and is recorded for {PACKAGES[edition]}")
 
     with zipfile.ZipFile(apk) as zipped:
         if zipped.read("assets/data/bundled.payload") != payload:
@@ -204,9 +261,73 @@ def check_sums(out, expected):
     ok("SHA256SUMS lists exactly the tag's files, with the hashes the notes give")
 
 
+# `apksigner lineage --print-certs` of a lineage A to B made with decision 3's flags, as apksigner 0.9 printed it for
+# two throwaway EC keys made for this purpose (2026-12-02); the self-test changes it to plant each fault.
+SAMPLE_A = "cdffebf52a2a6c64b61daab658d6de02fda5cfc5bc605a90c6f11730fd50d38e"
+SAMPLE_B = "42b83d44defc52e3f7e067045a4f343abc2d276dbbdaaff3940161519ed142c6"
+SAMPLE_LINEAGE = f"""Signer #1 in lineage certificate DN: CN=throwaway A
+Signer #1 in lineage certificate SHA-256 digest: {SAMPLE_A}
+Signer #1 in lineage certificate SHA-1 digest: 3b1e731e820f67d492a764ba45b7450576ea189a
+Signer #1 in lineage certificate MD5 digest: 74cebcc926b34ab3283bbca816826c7c
+Has installed data capability: true
+Has shared UID capability    : false
+Has permission capability    : false
+Has rollback capability      : false
+Has auth capability          : false
+Signer #2 in lineage certificate DN: CN=throwaway B
+Signer #2 in lineage certificate SHA-256 digest: {SAMPLE_B}
+Signer #2 in lineage certificate SHA-1 digest: df6fd8bd7cb3ed5b84ab08f54f94f1f635694585
+Signer #2 in lineage certificate MD5 digest: 274b00583967106cfe521fbb84db5101
+Has installed data capability: true
+Has shared UID capability    : true
+Has permission capability    : true
+Has rollback capability      : false
+Has auth capability          : true
+"""
+
+
+def self_test():
+    """The lineage's reading on apksigner's own output: the sample passes, and each planted fault is refused."""
+    failures = []
+
+    def expect(name, report, passes, old=SAMPLE_A, recorded=(SAMPLE_A, SAMPLE_B)):
+        wrong = check_lineage(report, SAMPLE_B, old, set(recorded))
+        if (wrong is None) != passes:
+            failures.append(f"{name}: {'refused' if wrong else 'passed'} ({wrong})")
+        else:
+            print(f"ok: {name}")
+
+    first = SAMPLE_LINEAGE.index("Signer #2")
+    expect("a lineage made with decision 3's flags", SAMPLE_LINEAGE, True)
+    # apksigner's defaults, as a lineage made without the flags carries them.
+    defaults = SAMPLE_LINEAGE[:first].replace("UID capability    : false", "UID capability    : true").replace(
+        "permission capability    : false", "permission capability    : true").replace(
+        "auth capability          : false", "auth capability          : true") + SAMPLE_LINEAGE[first:]
+    expect("apksigner's default capabilities for the old signer", defaults, False)
+    for name in ("shared UID", "permission", "rollback", "auth"):
+        line = next(l for l in SAMPLE_LINEAGE[:first].splitlines() if l.startswith(f"Has {name} capability"))
+        expect(f"the old signer keeps {name}", SAMPLE_LINEAGE.replace(line, line.replace("false", "true"), 1), False)
+    expect("the old signer without installed data", SAMPLE_LINEAGE.replace(
+        "Has installed data capability: true", "Has installed data capability: false", 1), False)
+    expect("a capability line missing", SAMPLE_LINEAGE.replace("Has auth capability          : false\n", "", 1), False)
+    expect("a capability read twice", SAMPLE_LINEAGE.replace(
+        "Has auth capability          : false\n", "Has auth capability          : false\nHas auth capability: false\n", 1), False)
+    expect("no capability lines at all", "\n".join(l for l in SAMPLE_LINEAGE.splitlines() if not l.startswith("Has ")), False)
+    expect("the old signer not recorded for the edition's package", SAMPLE_LINEAGE, False, recorded=(SAMPLE_B,))
+    expect("the notes rotating from another certificate", SAMPLE_LINEAGE, False, old="0" * 64)
+    expect("a lineage of the signer alone", SAMPLE_LINEAGE[first:].replace("Signer #2", "Signer #1"), False)
+    expect("signers out of order", SAMPLE_LINEAGE.replace("Signer #2", "Signer #3"), False)
+    if failures:
+        sys.exit("\n".join(["VERIFY-SIGNED SELF-TEST FAILED:"] + failures))
+    print("verify-signed self-test: every planted lineage fault was refused")
+
+
 def main():
     global KEYS
     args = sys.argv[1:]
+    if args == ["--self-test"]:
+        self_test()
+        return
     if "--keys" in args:
         at = args.index("--keys")
         if at + 1 >= len(args):
@@ -283,7 +404,7 @@ def main():
 
     checked = only and [only] or named
     for edition in checked:
-        check_apk(out, edition, blocks[edition], payload, f"{EDITIONS[edition]}'s block")
+        check_apk(out, edition, blocks[edition], payload, f"{EDITIONS[edition]}'s block", commit)
     if not only:
         tag = {blocks[e]["APK"]: blocks[e]["APK SHA-256"] for e in named}
         tag.update({pack.name: "", "notes.txt": "", "notes.txt.sig": ""})
@@ -317,7 +438,7 @@ def legacy(out, text, commit, version, only):
         fail(f"{pack.name}'s fingerprint is not the one in the notes")
     ok(f"{pack.name}'s fingerprint is the one in the notes")
     block = {k: fields[k] for k in ("APK", "APK SHA-256", "Signing certificate SHA-256")}
-    check_apk(out, "basic", block, payload, "the notes")
+    check_apk(out, "basic", block, payload, "the notes", commit)
     sums = out / "SHA256SUMS"
     if sums.is_file():
         for line in sums.read_text().splitlines():

@@ -60,6 +60,9 @@ data_gates() {
     # throwaway certificate for Advanced, whose real one is made offline.
     python3 -I "$ROOT/scripts/check-keys.py" || failed=1
     python3 -I "$ROOT/scripts/check-keys-test.py" || failed=1
+    # A rotated release's lineage as verify-signed.py reads it (ADR 0049, decision 3): apksigner's own output, each
+    # capability and the old signer's row checked, with each fault planted.
+    python3 -I "$ROOT/scripts/verify-signed.py" --self-test || failed=1
     # The split backup of the signing keys (ADR 0049, decision 4): fixed vectors and round trips of key-shares.mjs, with
     # the vendored library it pins. Node is the one the offline system carries too (Debian's nodejs).
     if command -v node >/dev/null; then

@@ -198,7 +198,8 @@ Four things need deciding before that release:
    `verify` must show the new certificate as the signer, with v3 true. `lineage` must show the old certificate,
    then the new one. The rehearsal settles the exact flags before any real use.
 5. **The notes** give the new certificate as "Signing certificate SHA-256" and add "Rotated from:" with the old
-   one.
+   one. `scripts/verify-signed.py` reads the APK's lineage: every earlier signer must hold installed data alone and
+   be recorded for the same edition's package in the release commit (the review of 2026-12-02, K-3).
 6. **After a compromise, also:**
    - a public notice in the README, on the website and in the notes: which key, since when, and what to do;
    - a data pack that marks the old certificate. It is signed with the data key, which the leaked APK key cannot

@@ -242,7 +242,10 @@ or the algorithm's age. `<edition>` is `basic` (key `datapavan-release.p12`) or 
    `verify` must show the new certificate, with v3 true; `lineage`, the old certificate, then the new one. These are
    the flags the rotation rehearsal checks on every emulator (below).
 5. **The notes** give the new certificate as the block's "Signing certificate SHA-256", and add "Rotated from:"
-   with the old one; `verify-signed.py` checks it against the APK's lineage.
+   with the old one. `verify-signed.py` checks it against the APK's lineage, which must end in the old certificate,
+   then the new one. Every earlier signer in it must hold installed data alone, and must be a recorded row of the
+   same edition's package in the release commit's `signers.tsv`, so a lineage made without step 2's flags, or from
+   the other edition's key, fails there.
 6. **After a compromise, also:** a public notice in the README, on the website and in the notes (which key, since
    when, what to do); the old certificate's row in `data/app-signers/compromised.tsv` with the date and the notice,
    `data/app-signers/update.py --marks-only` to write the mark into `signers.tsv`'s last column, and a data pack
