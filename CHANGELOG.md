@@ -118,8 +118,9 @@ All notable changes to this project are documented here. The format follows
 - One signing key for each edition, ready to rotate and backed up in shares (ADR 0049): the release scripts prepare and
   check both editions and the Play bundle under one tag with one notes file; a key's rotation is rehearsed for both
   editions on emulators (`scripts/release-rehearsal.sh --rotate`); `scripts/key-shares.mjs` splits a key 2-of-3 with
-  Privy's audited Shamir library, pinned; and Basic's bundle for Google Play carries a code transparency file that
-  anyone can check on a copy from Play (ADR 0057, proposed).
+  Privy's Shamir library, audited in 2023 (0.0.4 reverts one fix, on purpose; ADR 0049's record), pinned. Proposed,
+  not decided (ADR 0057): a code transparency file in Basic's bundle for Google Play that anyone could check on a copy
+  from Play; the scripts that make and check it are written.
 - RUSTSEC-2026-0620 (curve25519-dalek's AVX-512 backend, 2026-11-29): the copy that the engine's tests use moved to 5.1.0, which fixes it. The copy that ships, 4.1.3 under x25519-dalek 2.0.1, has no fix in its line and is not affected, on the advisory's own terms: its AVX-512 backend needs a nightly compiler and the build uses stable Rust, and X25519's x-only multiplication is unaffected. `core/deny.toml` records the exception and when it goes.
 
 ## [0.1.2] - 2026-11-08

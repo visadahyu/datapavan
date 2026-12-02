@@ -51,7 +51,8 @@ built from the tag.
 - **Not the source.** The file says what the project signed, not what it was built from; the reproducible bundle and
   the tag answer that.
 - **Not the APK's signer.** The APKs are signed with Google's key; `check-transparency` prints that certificate, and
-  `data/app-signers/play.tsv` records Play's certificate for Basic's package (ADR 0018).
+  `data/app-signers/play.tsv` will record Play's certificate for Basic's package, from the closed track's first copy
+  (ADR 0018); it holds no row for it yet.
 
 ### 3. The key
 

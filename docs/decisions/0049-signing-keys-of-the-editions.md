@@ -268,7 +268,8 @@ The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
   in the session in which Advanced's key is made.
 - **The tool.** Privy's `shamir-secret-sharing`: TypeScript, Apache-2.0, with no runtime dependencies.
   - **Audits:** Cure53 audited it in February 2023 and found one high-severity flaw (the polynomial's degree could
-    fall below *t*−1), which release 0.0.1 fixed. Zellic's audit is linked from its README. Release 0.0.3 adds
+    fall below *t*−1), which release 0.0.1 changed; 0.0.4 reverts that change, on purpose (see the Record,
+    2026-11-30). Zellic's audit is linked from its README. Release 0.0.3 adds
     "additional safety checks from second wave of audits".
   - **The version:** pinned exactly, with its npm integrity hash recorded. The diff between that version and the
     audited code is read before use. 0.0.4, of 2025-01-10, is the latest.
@@ -452,8 +453,9 @@ maintainer's word of the same day):
 - **What the revert means.** The commit gives no reason. Read here: Shamir's scheme keeps a share independent of the
   secret only if the coefficients are uniformly random. A top coefficient forced to be non-zero tells the holder of
   one share of a 2-of-3 split that each byte of the secret differs from that share's byte, a small leak in every
-  byte. So the revert restores the scheme, and the context above, "found one high-severity flaw …, which release
-  0.0.1 fixed", does not describe 0.0.4: its coefficients are drawn as in the code Cure53 read. Zellic's audit,
+  byte. So the revert restores the scheme, and decision 4's words then, "found one high-severity flaw …, which
+  release 0.0.1 fixed", did not describe 0.0.4: its coefficients are drawn as in the code Cure53 read (decision 4
+  says so since the review of 2026-12-02, C-7). Zellic's audit,
   linked from the README, was not read for this record. The bias of the shuffle changes which x coordinates the
   shares get, not what one share reveals.
 - **What the library leaves to its user.** It does not check what it reconstructs, so `key-shares.mjs` compares the
