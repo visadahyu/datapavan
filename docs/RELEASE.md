@@ -268,8 +268,16 @@ without main's first start (Basic's question, Advanced's onboarding). The commit
 and since the rebase they are on no branch: `c3e6d49c` below cannot be fetched or checked. Both are to run again on
 the release commit.
 
-<!-- The run of 2026-12-02 on the rebased code (adr-0049 after the rebase onto 6004490f) is recorded here, above the
-     runs of 2026-11-30, by whoever ran it, with its commit, its emulators and each step's result. -->
+- **2026-12-02, on the rebased code, before the review's fixes, to run again on the release commit; commit
+  `5fb177f9` of branch `adr-0049` (published); both editions, on the Android 10, 12, 14 (for 13) and 17 emulators,
+  one at a time, alone on the computer: PASS on steps 1 to 6 and on Basic's signed check; Advanced's signed check
+  failed its memory budget (open).** Steps 1 to 6 passed for both editions on every emulator, the first start (Basic's
+  question, Advanced's onboarding) answered by taps after each fresh install; step 4 showed the race as meant (N+2
+  over a forged lineage A, C refused over N+1, accepted over N). `verify-signed-release.sh` on `dp-api35-ci`: Basic
+  passed; Advanced passed every check but the network part's memory, 46 MB with its screen open and 50 MB with the
+  service alone against 48 MB, one reading each (main read 42 and 46 MB on the same computer on 2026-12-01, CI 43 and
+  39). The run came before the review's fixes, so it did not check the step added since (Basic's audit judging
+  Advanced's C copy) or the self-check's new words.
 
 - **2026-11-30, the second run, before the rebase onto 6004490f, to run again on the release commit; commit
   `c3e6d49c` of branch `adr-0049`, never published; both editions, on the Android 10, 12, 14 (for 13) and 17
