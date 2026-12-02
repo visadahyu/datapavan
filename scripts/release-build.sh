@@ -2,18 +2,22 @@
 # Builds what a release signs from the checkout it runs in, as CI's release job does (ADR 0043, decision 1; ADR 0039,
 # gate 2): the unsigned release APKs of Datapavan Basic and Datapavan Advanced and the unsigned Play bundle of Basic,
 # each edition in a Gradle run of its own with no build cache, as scripts/reproducible.sh and F-Droid build them. It
-# keeps them under the names the signing scripts expect and writes SHA256SUMS beside them.
+# keeps them under the names the signing scripts expect, writes each edition's software bill of materials beside them
+# (scripts/sbom.py, from the classpath each edition's own run recorded; ADR 0039, gate 5), and writes SHA256SUMS.
 #
 #   scripts/release-build.sh DIRECTORY     a directory that is missing or empty
 #
 #   DIRECTORY/datapavan-basic-<version>-unsigned.apk
 #   DIRECTORY/datapavan-advanced-<version>-unsigned.apk
 #   DIRECTORY/datapavan-basic-play-<version>-unsigned.aab
-#   DIRECTORY/SHA256SUMS                   sha256sum's format, the three files
+#   DIRECTORY/datapavan-basic-<version>.cdx.json, datapavan-advanced-<version>.cdx.json,
+#   DIRECTORY/datapavan-basic-play-<version>.cdx.json
+#                                          CycloneDX 1.6, each naming its file's SHA-256 and the commit
+#   DIRECTORY/SHA256SUMS                   sha256sum's format, the six files
 #
 # F-Droid's image build makes the two APKs only, since F-Droid publishes no bundle; scripts/reproducible.sh makes the
-# bundle too when asked, as scripts/prepare-signing.sh asks (scripts/compare-hashes.py compares the APKs, and the bundle
-# where two sources have it).
+# bundle too when asked, as scripts/prepare-signing.sh asks. scripts/compare-hashes.py --release compares the APKs of
+# all three builders and the bundle of CI and the development computer, and reads past the SBOMs' lines.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,19 +46,33 @@ fi
 
 gradle=(./gradlew -q --no-daemon --no-build-cache --no-configuration-cache)
 app="$ROOT/android/app"
+classpaths="$(mktemp -d)"
+trap 'rm -rf "$classpaths"' EXIT
 cd "$ROOT/android"
 
+# Each run's classpath report (checkJvmComponents) is copied with its file: Basic and the Play edition write theirs to
+# one path.
 echo "== Basic $version"
 "${gradle[@]}" -Pdatapavan.edition=basic :app:assembleRelease
 cp "$app/build/outputs/apk/release/app-release-unsigned.apk" "$OUT/datapavan-basic-$version-unsigned.apk"
+cp "$app/build/reports/jvm-components/release.txt" "$classpaths/basic.txt"
 
 echo "== Advanced $advanced_version"
 "${gradle[@]}" -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleRelease
 cp "$app/build-advanced/outputs/apk/release/app-release-unsigned.apk" "$OUT/datapavan-advanced-$advanced_version-unsigned.apk"
+cp "$app/build-advanced/reports/jvm-components/release.txt" "$classpaths/advanced.txt"
 
 # Basic and the Play edition share one build directory: the bundle comes last, and is copied at once.
 echo "== Basic for Google Play $play_version"
 "${gradle[@]}" -Pdatapavan.edition=play :app:bundleRelease
 cp "$app/build/outputs/bundle/release/app-release.aab" "$OUT/datapavan-basic-play-$play_version-unsigned.aab"
+cp "$app/build/reports/jvm-components/release.txt" "$classpaths/play.txt"
 
-(cd "$OUT" && sha256sum -- datapavan-*-unsigned.* >SHA256SUMS && cat SHA256SUMS)
+echo "== The software bills of materials"
+python3 -I "$ROOT/scripts/sbom.py" "$OUT" \
+    --classpath basic="$classpaths/basic.txt" --classpath advanced="$classpaths/advanced.txt" --classpath play="$classpaths/play.txt" \
+    --file basic="$OUT/datapavan-basic-$version-unsigned.apk" \
+    --file advanced="$OUT/datapavan-advanced-$advanced_version-unsigned.apk" \
+    --file play="$OUT/datapavan-basic-play-$play_version-unsigned.aab"
+
+(cd "$OUT" && sha256sum -- datapavan-*-unsigned.* datapavan-*.cdx.json >SHA256SUMS && cat SHA256SUMS)

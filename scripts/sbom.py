@@ -1,27 +1,45 @@
 #!/usr/bin/env python3
 """The software bill of materials of each edition, in CycloneDX 1.6 JSON (ADR 0039, gate 5: each release carries its
-software bill of materials; ADR 0043). One file per edition, from what the build already pins and no new dependency:
+software bill of materials; ADR 0043). One file per edition (Basic, Advanced, and Basic for Google Play), from what the
+build already pins and no new dependency:
 
-  - the Java and Kotlin libraries of the edition's release APK: the build's own record of its resolved runtime
-    classpath (android/app/build/reports/jvm-components/release.txt for Basic, build-advanced/... for Advanced,
-    which android/app/build.gradle.kts's checkJvmComponents writes with each module's version), each with the SHA-256
-    that android/gradle/verification-metadata.xml pins for its archive and the licence row of licences/jvm-components.tsv;
-  - the Rust crates inside the edition's native libraries (licences/native-core.txt in both editions, native-network.txt
-    in Advanced: the crates the build compiles in, from scripts/licences.py), each with the SHA-256 that
-    core/Cargo.lock pins for its package.
+  - the Java and Kotlin libraries of the edition's release build: the build's own record of its resolved runtime
+    classpath (android/app/build/reports/jvm-components/release.txt for Basic and for the Play edition, which shares
+    Basic's build directory, build-advanced/... for Advanced, which android/app/build.gradle.kts's checkJvmComponents
+    writes with each module's version), each with the SHA-256 that android/gradle/verification-metadata.xml pins for
+    its archive and the licence row of licences/jvm-components.tsv;
+  - the Rust crates inside the edition's native libraries (licences/native-core.txt in every edition,
+    native-network.txt in Advanced: the crates the build compiles in, from scripts/licences.py), each with the SHA-256
+    that core/Cargo.lock pins for its package;
+  - the toolchain parts linked into the native libraries: Rust's standard library (std, core, alloc,
+    compiler_builtins) at the version rust-toolchain.toml pins, and the Android NDK at the version
+    android/app/build.gradle.kts pins, whose libunwind Rust's std links in. Neither has a hash here: the pins are
+    version numbers;
+  - the data each edition bundles: every dataset of the data pack (each folder of data/ but dbip-asn, asn-table,
+    resolvers and messengers, with the files the build takes), and in Advanced the organisation table
+    (data/asn-table/asn.bin, at the commit the tree pins) and the files compiled into the network part's engine.
+    A dataset's hash is the SHA-256 of its sha256sum lines, sorted by path; a file's is its own.
 
-    scripts/sbom.py --check                 both editions' bills against the build's classpath; fails on any problem
+Written for a release (scripts/release-build.sh), a bill also names the commit (a vcs reference) and the unsigned file
+it describes, with that file's SHA-256 and the SHA-256 of each native library inside it, which signing leaves as they
+are.
+
+    scripts/sbom.py --check                 every edition's bill against the build's classpath; fails on any problem
                                             (--classpath EDITION=FILE reads that edition's classpath from another report)
-    scripts/sbom.py DIRECTORY               writes datapavan-basic-<version>.cdx.json and datapavan-advanced-<version>.cdx.json
+    scripts/sbom.py DIRECTORY --file EDITION=FILE ...
+                                            writes datapavan-basic-<version>.cdx.json, datapavan-advanced-<version>.cdx.json
+                                            and datapavan-basic-play-<version>.cdx.json, each describing its edition's
+                                            unsigned APK or bundle FILE (every edition's FILE is needed)
     scripts/sbom.py --self-test             the check's own test on made-up inputs: a library added to one edition fails
                                             until it is listed
 
 The check fails for a library on an edition's classpath that has no row of that edition in licences/jvm-components.tsv,
 that verification-metadata.xml pins no archive for, or whose version the report and the metadata do not share; for a
 row of an edition that covers no library of it; for a crate of a native library that Cargo.lock does not pin with a
-checksum; and for a bill that does not hold the structure CycloneDX 1.6 asks of it. It needs the classpath reports of
-a build (scripts/check.sh android runs it after the builds). A bill is the same on every run of one commit: its
-timestamp is the commit's own date (or SOURCE_DATE_EPOCH) and its serial number is derived from its content.
+checksum; for a missing organisation table; and for a bill that does not hold the structure CycloneDX 1.6 asks of it.
+It needs the classpath reports of a build (scripts/check.sh android runs it after the builds). A bill is the same on
+every run of one commit: its timestamp is the commit's own date (or SOURCE_DATE_EPOCH) and its serial number is derived
+from its content.
 """
 
 import hashlib
@@ -30,24 +48,42 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 import uuid
 import xml.etree.ElementTree as ET
+import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-EDITIONS = ("basic", "advanced")
+EDITIONS = ("basic", "advanced", "play")
 CLASSPATH = {
     "basic": "android/app/build/reports/jvm-components/release.txt",
     "advanced": "android/app/build-advanced/reports/jvm-components/release.txt",
+    "play": "android/app/build/reports/jvm-components/release.txt",
 }
-CRATE_FILES = {"basic": ["licences/native-core.txt"], "advanced": ["licences/native-core.txt", "licences/native-network.txt"]}
-NAMES = {"basic": "Datapavan Basic", "advanced": "Datapavan Advanced"}
-APP_IDS = {"basic": "org.visadahyu.datapavan", "advanced": "org.visadahyu.datapavan.advanced"}
+CRATE_FILES = {
+    "basic": ["licences/native-core.txt"],
+    "advanced": ["licences/native-core.txt", "licences/native-network.txt"],
+    "play": ["licences/native-core.txt"],
+}
+NAMES = {"basic": "Datapavan Basic", "advanced": "Datapavan Advanced", "play": "Datapavan Basic for Google Play"}
+APP_IDS = {"basic": "org.visadahyu.datapavan", "advanced": "org.visadahyu.datapavan.advanced", "play": "org.visadahyu.datapavan.lite"}
+FILE_NAMES = {"basic": "datapavan-basic", "advanced": "datapavan-advanced", "play": "datapavan-basic-play"}
+REPOSITORY = "https://github.com/visadahyu/datapavan"
 GRADLE_NS = {"v": "https://schema.gradle.org/dependency-verification"}
 SBOM_VERSION_LINE = {
     "basic": re.compile(r'^ *versionName = "(.*)"$', re.M),
     "advanced": re.compile(r'^ *if \(advanced\) \{ versionCode = [0-9]*; versionName = "(.*)" \}$', re.M),
+    "play": re.compile(r'^ *if \(play\) \{ versionCode = [0-9]*; versionName = "(.*)" \}$', re.M),
 }
+NDK_LINE = re.compile(r'^ *ndkVersion = "(.*)"$', re.M)
+# Datasets the data pack leaves out (android/app/build.gradle.kts, BundledDataTask): only the network part uses them.
+NOT_IN_PACK = ("dbip-asn", "asn-table", "resolvers", "messengers")
+# What Advanced's network part takes from data/ beside the pack (android/network/build.gradle.kts): the organisation
+# table into its assets, and the tables compiled into its engine.
+ADVANCED_FILES = ("data/resolvers/resolvers.tsv", "data/owners/asns.tsv", "data/owners/entities.tsv",
+                  "data/messengers/clients.tsv", "data/messengers/names.tsv", "data/messengers/telegram-cidr.txt")
+TABLE = "data/asn-table/asn.bin"
 
 
 def read_text(path):
@@ -141,7 +177,135 @@ def archive_of(artifacts, name, version):
     return None
 
 
-def bill(edition, version, modules, rows, pinned, native, locked, timestamp):
+def sha256_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def licence_of(root, folder):
+    """The SPDX expression of a dataset's LICENSE (data/<folder>/LICENSE), or None."""
+    try:
+        text = read_text(os.path.join(root, "data", folder, "LICENSE"))
+    except FileNotFoundError:
+        return None
+    match = re.search(r"SPDX-License-Identifier:\s*(\S.*)", text)
+    return match.group(1).strip() if match else None
+
+
+def pack_files(root):
+    """The data pack's datasets as the build takes them (BundledDataTask): {folder: [path under data/]}: every file
+    below data/'s own level but those whose name starts with a dot or ends in .py or .sh, outside NOT_IN_PACK."""
+    data = os.path.join(root, "data")
+    found = {}
+    for folder in sorted(os.listdir(data)):
+        if folder in NOT_IN_PACK or not os.path.isdir(os.path.join(data, folder)):
+            continue
+        files = []
+        for where, _, names in os.walk(os.path.join(data, folder)):
+            for name in names:
+                extension = name.rsplit(".", 1)[1] if "." in name else ""
+                if name.startswith(".") or extension in ("py", "sh"):
+                    continue
+                files.append(os.path.relpath(os.path.join(where, name), data).replace(os.sep, "/"))
+        if files:
+            found[folder] = sorted(files)
+    return found
+
+
+def data_component(ref, name, digest, licence, properties, version=None):
+    component = {"type": "data", "bom-ref": ref, "name": name, "hashes": [{"alg": "SHA-256", "content": digest}],
+                 "properties": [{"name": k, "value": v} for k, v in properties]}
+    if version:
+        component["version"] = version
+    if licence:
+        component["licenses"] = [{"expression": licence}]
+    return component
+
+
+def data_components(edition, root, sequence, table_commit):
+    """The data the edition bundles, as CycloneDX components, and the problems found."""
+    components, problems = [], []
+    data = os.path.join(root, "data")
+    for folder, files in pack_files(root).items():
+        lines = "".join(f"{sha256_file(os.path.join(data, f))}  {f}\n" for f in files)
+        components.append(data_component(
+            f"datapavan-data:{folder}", f"data/{folder}", sha256_bytes(lines.encode()), licence_of(root, folder),
+            [("datapavan:origin", "data pack"), ("datapavan:hash-of", "the dataset's sha256sum lines, sorted by path"),
+             ("datapavan:files", str(len(files)))],
+            version=f"pack {sequence}" if sequence else None))
+    if edition != "advanced":
+        return components, problems
+    table = os.path.join(root, TABLE)
+    if not os.path.isfile(table):
+        problems.append(f"advanced: {TABLE} is missing: git submodule update --init data/asn-table")
+    else:
+        components.append(data_component(
+            "datapavan-data:asn-table", TABLE, sha256_file(table), licence_of(root, "asn-table"),
+            [("datapavan:origin", "organisation table, the submodule data/asn-table"), ("datapavan:hash-of", "the file")],
+            version=table_commit))
+    for path in ADVANCED_FILES:
+        full = os.path.join(root, path)
+        if not os.path.isfile(full):
+            problems.append(f"advanced: {path} is missing")
+            continue
+        components.append(data_component(
+            f"datapavan-file:{path}", path, sha256_file(full), licence_of(root, path.split("/")[1]),
+            [("datapavan:origin", "compiled into the network part's engine"), ("datapavan:hash-of", "the file")]))
+    return components, problems
+
+
+def toolchain_components(rust_version, ndk_version):
+    """The toolchain parts linked into the native libraries. Their pins are versions, so they carry no hash."""
+    rust = f"pkg:generic/rust-std@{rust_version}"
+    ndk = f"pkg:generic/android-ndk@{ndk_version}"
+    return [
+        {"type": "library", "bom-ref": rust, "name": "rust-std", "version": rust_version, "purl": rust,
+         "scope": "required", "licenses": [{"expression": "MIT OR Apache-2.0"}],
+         "properties": [{"name": "datapavan:origin", "value": "toolchain"},
+                        {"name": "datapavan:pinned-by", "value": "rust-toolchain.toml"},
+                        {"name": "datapavan:holds", "value": "std, core, alloc and compiler_builtins, linked statically into each native library"}]},
+        {"type": "library", "bom-ref": ndk, "name": "android-ndk", "version": ndk_version, "purl": ndk,
+         "scope": "required",
+         "properties": [{"name": "datapavan:origin", "value": "toolchain"},
+                        {"name": "datapavan:pinned-by", "value": "android/app/build.gradle.kts (ndkVersion)"},
+                        {"name": "datapavan:holds", "value": "libunwind, which Rust's std links statically, and each shared library's start and end objects"}]},
+    ]
+
+
+def file_components(path):
+    """The release file's native libraries, each with its SHA-256 (signing leaves them as they are)."""
+    components = []
+    with zipfile.ZipFile(path) as archive:
+        for entry in sorted(archive.namelist()):
+            if re.match(r"^(base/)?lib/[^/]+/[^/]+\.so$", entry):
+                components.append({
+                    "type": "file", "bom-ref": f"datapavan-file:{entry}", "name": entry,
+                    "hashes": [{"alg": "SHA-256", "content": sha256_bytes(archive.read(entry))}],
+                    "properties": [{"name": "datapavan:origin", "value": "native library in the release file"}],
+                })
+    return components
+
+
+def subject_of(path, commit):
+    """metadata.component's hash of the release file and the commit it was built from."""
+    subject = {}
+    if path:
+        subject["hashes"] = [{"alg": "SHA-256", "content": sha256_file(path)}]
+        subject["properties"] = [{"name": "datapavan:hash-of",
+                                  "value": f"{os.path.basename(path)}, the unsigned file; the signed file a user gets differs"}]
+    if commit:
+        subject["externalReferences"] = [{"type": "vcs", "url": REPOSITORY, "comment": f"commit {commit}"}]
+    return subject
+
+
+def bill(edition, version, modules, rows, pinned, native, locked, timestamp, extra=(), subject=None):
     """The edition's CycloneDX document and the problems found building it."""
     problems = []
     rows = [r for r in rows if edition in r[3]]
@@ -203,13 +367,16 @@ def bill(edition, version, modules, rows, pinned, native, locked, timestamp):
         if expression:
             component["licenses"] = [{"expression": expression}]
         components.append(component)
+    components += list(extra)
     components.sort(key=lambda c: c["bom-ref"])
+    subject = subject or {}
     app_ref = f"pkg:generic/{APP_IDS[edition]}@{version}"
+    content = json.dumps([components, subject], sort_keys=True).encode()
     document = {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
         "serialNumber": "urn:uuid:" + str(uuid.uuid5(uuid.NAMESPACE_URL, f"datapavan-sbom:{edition}:{version}:" +
-                                                      hashlib.sha256(json.dumps(components, sort_keys=True).encode()).hexdigest())),
+                                                      hashlib.sha256(content).hexdigest())),
         "version": 1,
         "metadata": {
             "tools": {"components": [{"type": "application", "name": "scripts/sbom.py", "group": "org.visadahyu.datapavan"}]},
@@ -221,6 +388,7 @@ def bill(edition, version, modules, rows, pinned, native, locked, timestamp):
                 "purl": app_ref,
                 "licenses": [{"expression": "Apache-2.0"}],
                 "supplier": {"name": "Visadahyu", "url": ["https://datapavan.org"]},
+                **subject,
             },
         },
         "components": components,
@@ -240,14 +408,24 @@ def structure(document):
         problems.append("not a CycloneDX 1.6 document")
     if not re.match(r"^urn:uuid:[0-9a-f-]{36}$", document.get("serialNumber", "")):
         problems.append("the serial number is not a urn:uuid")
-    refs = [document["metadata"]["component"]["bom-ref"]]
+    subject = document["metadata"]["component"]
+    refs = [subject["bom-ref"]]
+    for digest in subject.get("hashes", []):
+        if not re.match(r"^[0-9a-f]{64}$", digest.get("content", "")):
+            problems.append("the release file's hash is not a SHA-256")
     for component in document["components"]:
-        for field in ("type", "bom-ref", "name", "version", "purl", "hashes"):
+        toolchain = {"name": "datapavan:origin", "value": "toolchain"} in component.get("properties", [])
+        fields = ["type", "bom-ref", "name"]
+        if component.get("type") in ("library", "application"):
+            fields += ["version", "purl"]
+        if not toolchain:
+            fields.append("hashes")
+        for field in fields:
             if not component.get(field):
                 problems.append(f"{component.get('bom-ref')}: no {field}")
-        if not re.match(r"^[0-9a-f]{64}$", (component.get("hashes") or [{}])[0].get("content", "")):
+        if not toolchain and not re.match(r"^[0-9a-f]{64}$", (component.get("hashes") or [{}])[0].get("content", "")):
             problems.append(f"{component.get('bom-ref')}: its hash is not a SHA-256")
-        refs.append(component["bom-ref"])
+        refs.append(component.get("bom-ref"))
     if len(refs) != len(set(refs)):
         problems.append("a bom-ref is used twice")
     for dependency in document["dependencies"]:
@@ -272,12 +450,25 @@ def timestamp():
     return done.stdout.strip() if done.returncode == 0 and done.stdout.strip() else None
 
 
-def build_all(read=read_text, root=ROOT, classpath_files=None):
-    """Both editions' documents from the files under root: {edition: (document, problems)}."""
+def git_out(*args):
+    done = subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def build_all(read=read_text, root=ROOT, classpath_files=None, release_files=None):
+    """Every edition's document from the files under root: {edition: (document, problems)}."""
     gradle_text = read(os.path.join(root, "android/app/build.gradle.kts"))
     pinned = verification_metadata(read(os.path.join(root, "android/gradle/verification-metadata.xml")))
     rows = table(read(os.path.join(root, "licences/jvm-components.tsv")))
     locked = lock(read(os.path.join(root, "core/Cargo.lock")))
+    rust_version = tomllib.loads(read(os.path.join(root, "rust-toolchain.toml")))["toolchain"]["channel"]
+    ndk = NDK_LINE.search(gradle_text)
+    if not ndk:
+        sys.exit("android/app/build.gradle.kts has no ndkVersion")
+    sequence = re.search(r"^sequence ([0-9]+)$", read(os.path.join(root, "data/PACK")), re.M)
+    table_commit = next((f.split()[1] for f in git_out("ls-files", "-s", "--", "data/asn-table").splitlines()
+                         if f.startswith("160000 ")), None)
+    commit = git_out("rev-parse", "HEAD") or None
     stamp = timestamp()
     result = {}
     for edition in EDITIONS:
@@ -287,7 +478,14 @@ def build_all(read=read_text, root=ROOT, classpath_files=None):
         except FileNotFoundError:
             sys.exit(f"{path} is missing: it is written by the build (scripts/check.sh android runs this after it)")
         native = crates([read(os.path.join(root, f)) for f in CRATE_FILES[edition]])
-        result[edition] = bill(edition, editions_version(gradle_text, edition), modules, rows, pinned, native, locked, stamp)
+        extra, problems = data_components(edition, root, sequence and sequence.group(1), table_commit)
+        extra += toolchain_components(rust_version, ndk.group(1))
+        release_file = (release_files or {}).get(edition)
+        if release_file:
+            extra += file_components(release_file)
+        document, more = bill(edition, editions_version(gradle_text, edition), modules, rows, pinned, native, locked, stamp,
+                              extra, subject_of(release_file, commit))
+        result[edition] = (document, problems + more)
     return result
 
 
@@ -333,9 +531,60 @@ def self_test():
     assert any("nosum" in p for p in problems), problems
     _, problems = run("basic", base, native={("missing", "9.9.9"): "MIT"})
     assert any("missing" in p for p in problems), problems
+    # The Play edition has a bill of its own, from Basic's classpath.
+    document, problems = run("play", base)
+    assert not problems and document["metadata"]["component"]["purl"] == "pkg:generic/org.visadahyu.datapavan.lite@0.2.0", problems
     # The structure's own check.
     document["components"][0]["hashes"][0]["content"] = "zz"
     assert structure(document), "a bad hash passed"
+    # The data each edition bundles, the toolchain and the release file, on a made-up tree and APK.
+    with tempfile.TemporaryDirectory() as root:
+        def put(path, content):
+            os.makedirs(os.path.dirname(os.path.join(root, path)), exist_ok=True)
+            with open(os.path.join(root, path), "wb") as f:
+                f.write(content if isinstance(content, bytes) else content.encode())
+
+        put("data/CORRECTIONS.md", "not a dataset")
+        put("data/blocking/LICENSE", "SPDX-License-Identifier: CC0-1.0\n")
+        put("data/blocking/hosts.tsv", "a\n")
+        put("data/blocking/sub/deep.tsv", "b\n")
+        put("data/blocking/update.py", "left out")
+        put("data/blocking/.hidden", "left out")
+        put("data/dbip-asn/SOURCE", "not in the pack")
+        put("data/asn-table/LICENSE", "SPDX-License-Identifier: CC-BY-4.0\n")
+        for path in ADVANCED_FILES:
+            put(path, path)
+        expected = "".join(f"{sha256_bytes(t.encode())}  {p}\n" for p, t in (
+            ("blocking/LICENSE", "SPDX-License-Identifier: CC0-1.0\n"), ("blocking/hosts.tsv", "a\n"), ("blocking/sub/deep.tsv", "b\n")))
+        found, problems = data_components("basic", root, "7", "f" * 40)
+        assert not problems and [c["name"] for c in found] == ["data/blocking", "data/owners"], (found, problems)
+        assert found[0]["hashes"][0]["content"] == sha256_bytes(expected.encode()), found[0]
+        assert found[0]["licenses"] == [{"expression": "CC0-1.0"}] and found[0]["version"] == "pack 7", found[0]
+        # Advanced without its table fails; with it, the table and the engine's files are listed.
+        _, problems = data_components("advanced", root, "7", "f" * 40)
+        assert any("asn-table/asn.bin is missing" in p for p in problems), problems
+        put(TABLE, b"\x00table")
+        found, problems = data_components("advanced", root, "7", "f" * 40)
+        names = {c["name"]: c for c in found}
+        assert not problems and TABLE in names and all(p in names for p in ADVANCED_FILES), (sorted(names), problems)
+        assert names[TABLE]["version"] == "f" * 40 and names[TABLE]["hashes"][0]["content"] == sha256_bytes(b"\x00table")
+        assert names[TABLE]["licenses"] == [{"expression": "CC-BY-4.0"}]
+        apk = os.path.join(root, "app.apk")
+        with zipfile.ZipFile(apk, "w") as archive:
+            archive.writestr("lib/arm64-v8a/libdatapavan.so", b"elf")
+            archive.writestr("classes.dex", b"dex")
+        files = file_components(apk)
+        assert [c["name"] for c in files] == ["lib/arm64-v8a/libdatapavan.so"] and files[0]["hashes"][0]["content"] == sha256_bytes(b"elf")
+        document, problems = bill("advanced", "0.2.0", base + extra, rows, pinned, native, locked, "2026-11-30T00:00:00Z",
+                                  found + toolchain_components("1.99.1", "30.0.1") + files, subject_of(apk, "c" * 40))
+        assert not problems, problems
+        subject = document["metadata"]["component"]
+        assert subject["hashes"][0]["content"] == sha256_file(apk), subject
+        assert subject["externalReferences"] == [{"type": "vcs", "url": REPOSITORY, "comment": "commit " + "c" * 40}], subject
+        # The toolchain carries no hash and passes; data without a hash fails.
+        assert any(c["name"] == "rust-std" and "hashes" not in c for c in document["components"])
+        del [c for c in document["components"] if c["name"] == TABLE][0]["hashes"]
+        assert any("asn-table" in p and "no hashes" in p for p in structure(document)), structure(document)
     print("sbom.py: self-test passed")
 
 
@@ -343,13 +592,21 @@ def main(args):
     if args == ["--self-test"]:
         self_test()
         return 0
-    files = {}
-    while "--classpath" in args:
-        at = args.index("--classpath")
-        edition, _, path = args[at + 1].partition("=")
-        files[edition] = path
-        del args[at:at + 2]
-    results = build_all(classpath_files=files)
+    options = {"--classpath": {}, "--file": {}}
+    for option, found in options.items():
+        while option in args:
+            at = args.index(option)
+            edition, _, path = args[at + 1].partition("=") if at + 1 < len(args) else ("", "", "")
+            if edition not in EDITIONS or not path or edition in found:
+                sys.exit(f"{option} takes EDITION=FILE, once per edition, with EDITION one of " + ", ".join(EDITIONS))
+            found[edition] = path
+            del args[at:at + 2]
+    files = options["--file"]
+    if args and args != ["--check"]:
+        if len(args) != 1 or sorted(files) != sorted(EDITIONS):
+            sys.exit("a bill to publish names the file it describes: scripts/sbom.py DIRECTORY --file basic=APK "
+                     "--file advanced=APK --file play=AAB")
+    results = build_all(classpath_files=options["--classpath"], release_files=files)
     failed = False
     for edition, (document, problems) in results.items():
         for problem in problems:
@@ -357,15 +614,16 @@ def main(args):
             failed = True
         print(f"{edition}: {len(document['components'])} components" + ("" if not problems else ", NOT ALL LISTED"))
     if failed:
-        print("The software bill of materials does not match the build's classpath: list the library in licences/jvm-components.tsv "
-              "(and pin it in android/gradle/verification-metadata.xml), then run the build again.", file=sys.stderr)
+        print("The software bill of materials does not match the build: list a library in licences/jvm-components.tsv "
+              "(and pin it in android/gradle/verification-metadata.xml), check out data/asn-table, then run the build again.",
+              file=sys.stderr)
         return 1
     if args and args != ["--check"]:
         out = args[0]
         os.makedirs(out, exist_ok=True)
         gradle_text = read_text(os.path.join(ROOT, "android/app/build.gradle.kts"))
         for edition, (document, _) in results.items():
-            path = os.path.join(out, f"datapavan-{edition}-{editions_version(gradle_text, edition)}.cdx.json")
+            path = os.path.join(out, f"{FILE_NAMES[edition]}-{editions_version(gradle_text, edition)}.cdx.json")
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(document, f, indent=2, sort_keys=True)
                 f.write("\n")
