@@ -420,6 +420,23 @@ own_copy_says() { # $1: package, $2: the text the self-check must show
     scroll_to "$2" || fail "$1: the self-check does not say \"$2\""
 }
 
+# A fresh install of a build from 0.2.0 on asks first (W9: ADR 0047's question in Basic, onboarding in Advanced): it is
+# answered by taps as a user who answers "No" does, as scripts/smoke.sh and scripts/verify-network-release.sh do.
+first_start() { # $1: package
+    if [ "$1" = "$(package_of advanced)" ]; then
+        profile_off_by_taps "$1"
+        return
+    fi
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null
+    adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+    adb shell cmd locale set-app-locales "$1" --locales en </dev/null >/dev/null 2>&1 || true
+    adb shell am start -n "$1/org.visadahyu.datapavan.MainActivity" </dev/null >/dev/null
+    within 30 has_id profile-question || return 1
+    choose_answer no || return 1
+    tap_last_id profile-question-continue || return 1
+    within 60 has_id nav-summary
+}
+
 device_steps() {
     local e=$1 avd=$2 pkg s="$WORK/signed/$1" api a b
     pkg=$(package_of "$e")
@@ -431,6 +448,7 @@ device_steps() {
 
     # 1. N with A, and data of its own.
     installs "$s-n-A.apk" || fail "$where: N does not install"
+    first_start "$pkg" || fail "$where: N's first start could not be answered by taps"
     start_audit "$pkg" || fail "$where: N shows no overview"
     local first files_before
     first=$(first_install "$pkg")
@@ -476,6 +494,7 @@ device_steps() {
     # A marked compromised: N (D3, signed with A) not confirmed; C's copy (over N) modified.
     adb uninstall "$pkg" >/dev/null
     installs "$s-n-d3-A.apk" || fail "$where: N with data D3 does not install"
+    first_start "$pkg" || fail "$where: N with D3's first start could not be answered by taps"
     own_copy_says "$pkg" "It matches an official key of Datapavan that leaked on $LEAKED"
     answer=$(install_apk -r "$s-n2-C.apk")
     [ "$answer" = Success ] || fail "$where: N+2 over A, C is refused over N: $answer"
