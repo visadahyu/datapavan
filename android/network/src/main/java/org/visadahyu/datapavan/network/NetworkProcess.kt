@@ -80,9 +80,9 @@ object NetworkProcess {
                 // System broadcasts only, which reach a receiver other apps cannot. One receiver per action (E1): Android
                 // cancels a waiting broadcast of the same delivery group only for the receivers the newer one also
                 // reaches (AOSP main's BroadcastQueueModernImpl), so that a screen-on no longer cancels the screen-off.
-                for (action in listOf(Intent.ACTION_SCREEN_OFF, Intent.ACTION_SCREEN_ON)) {
-                    SystemBroadcasts.register(app, ScreenWatch(), IntentFilter(action))
-                }
+                // Each action named where it is registered, as scripts/check-receivers.py reads them (ADR 0049).
+                SystemBroadcasts.register(app, ScreenWatch(), IntentFilter(Intent.ACTION_SCREEN_OFF))
+                SystemBroadcasts.register(app, ScreenWatch(), IntentFilter(Intent.ACTION_SCREEN_ON))
                 worker.execute {
                     try {
                         apply(app)
