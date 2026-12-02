@@ -1,0 +1,378 @@
+#!/usr/bin/env bash
+# The network part's memory (W9 part 4, docs/network-memory.md): Datapavan Advanced's release build measured as the best
+# projects measure memory, at settled points, over cycles, against a budget and a baseline.
+#
+# - The measure: the private footprint, Private Dirty + SwapPss Dirty of `dumpsys meminfo -d`'s TOTAL line, the memory
+#   that is the process's own and that no other process would free (the audit of 2026-12-02, finding 2). PSS, Private
+#   Clean, RSS and the App Summary's parts are reported beside it.
+# - The points, in each cycle: `open`, the network screen open, after its first frame and 5 s; `alone`, the service
+#   alone, 60 s after the screen closed, unforced (finding 4); `load`, right after a fixed workload (16 flows at once,
+#   64 MB in all, from the shell through the tunnel to the check's test server) with "Now" open; `after`, 60 s after
+#   it with "Now" and the network screen closed (finding 5); `trim`, 10 s after a forced `am send-trim-memory
+#   RUNNING_LOW`, reported apart with the command's output and never gated.
+# - The audit's state at `alone` and `after` is fixed: its screen in front and its process alive, read with pidof,
+#   and recorded in audit.tsv (finding 3).
+# - Five cycles, each from a force-stop; the medians across them and their spread (finding 6).
+#
+# Sourced by scripts/verify-network-release.sh, which runs the cycles on the emulator after its own checks and gates
+# them (CI's activity shard). Run by itself:
+#
+#   ANDROID_SERIAL=<serial> NETWORK_TEST_HOST=<this computer on the phone's Wi-Fi> scripts/network-memory.sh [APK]
+#   ANDROID_SERIAL=<serial> NETWORK_TEST_HOST=<...> scripts/network-memory.sh --signed datapavan-advanced-<version>.apk
+#       a phone: Advanced's release, signed here with a throwaway key (APK, by default Gradle's unsigned release) or
+#       as given, installed in place of the Advanced there, which is uninstalled before and after with its log; the
+#       same cycles and points. The results go to build/network-memory/<time>-<model>/; the verdicts are reported and
+#       not gated, since the budget and the baseline are the emulator's. It touches no other app: before every input
+#       it reads the call state (adb-ui.sh's call_idle) and sends nothing during a call. It reads `dumpsys meminfo -d`
+#       only: no showmap, which needs root (finding 10). The phone stays awake while charging ("Stay awake").
+#   ANDROID_SERIAL=emulator-NNNN scripts/network-memory.sh --compare UNSIGNED.apk SIGNED.apk
+#       an emulator only: the same commit's unsigned release (A, signed here with a throwaway key) and its signed
+#       release (B) in turn, A B B A, NETWORK_MEMORY_BLOCK_CYCLES cycles each (2), each block from a fresh install;
+#       fails when B's footprint is higher by ADR 0053's rank-sum test (z of 1.96 or more, B's median beyond A's
+#       range). scripts/verify-signed-release.sh advanced runs it: the local signed check is gated relatively, since
+#       absolute numbers hold only on CI's pinned image (finding 1).
+#
+# NETWORK_MEMORY_OUT names the results' folder; NETWORK_MEMORY_CYCLES the cycles (5); NETWORK_MEMORY_COMMIT the
+# commit recorded where git cannot say it.
+set -euo pipefail
+
+ROOT=${ROOT:-"$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"}
+NM_PKG=org.visadahyu.datapavan.advanced
+NM_AUDIT="$NM_PKG/org.visadahyu.datapavan.MainActivity"
+NM_NETWORK_SCREEN="$NM_PKG/org.visadahyu.datapavan.network.MainActivity"
+NM_NOW="$NM_PKG/org.visadahyu.datapavan.network.NowActivity"
+NM_CYCLES=${NETWORK_MEMORY_CYCLES:-5}
+NM_BLOCK_CYCLES=${NETWORK_MEMORY_BLOCK_CYCLES:-2}
+NM_SETTLE_S=60
+NM_OPEN_SETTLE_S=5
+NM_TRIM_SETTLE_S=10
+NM_LOAD_FLOWS=16
+NM_LOAD_MB=64
+# The budget, on the footprint's median at `open` and at `alone`, in MB. 48 is the number of the PSS budget it replaces
+# (twice the 23 MB of 2026-11-10), kept until the maintainer sets the footprint's own from the first series
+# (docs/network-memory.md).
+NETWORK_FOOTPRINT_BUDGET_MB=${NETWORK_FOOTPRINT_BUDGET_MB:-48}
+# How far over its value before the load the footprint may stay 60 s after it: the median of the cycles' differences,
+# in percent of the median before.
+NM_LOAD_SLACK_PCT=10
+NM_BASELINE="$ROOT/scripts/testdata/network-memory-baseline.tsv"
+NM_PHONE=""
+# Whether the cycles take the load and after-load points: left out only on a phone that cannot reach this computer's
+# test server (its firewall), and said so.
+NM_LOAD=1
+
+# shellcheck source=scripts/adb-ui.sh
+declare -F tap_text >/dev/null || . "$ROOT/scripts/adb-ui.sh"
+
+# The pid of the process named $1, or nothing.
+nm_pid() {
+    { adb shell pidof "$1" </dev/null 2>/dev/null || true; } | tr -d '\r' | awk '{ print $1 }'
+}
+
+# The window in front, as package/activity.
+nm_focus() {
+    { adb shell dumpsys window </dev/null 2>/dev/null || true; } | tr -d '\r' |
+        sed -n '/mCurrentFocus=Window{/ { s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^}]*\)}.*/\1/p; q; }'
+}
+nm_front_is() { [ "$(nm_focus)" = "$1" ]; }
+
+# Whether Android holds a VPN owned by the network part.
+vpn_up() {
+    local uid vpns
+    uid=$(adb shell cmd package list packages -U "$NM_PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$NM_PKG uid:\([0-9]*\)$/\1/p")
+    vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
+    [ -n "$uid" ] && grep -q "OwnerUid: $uid " <<<"$vpns"
+}
+
+# The network screen opened as users open it, from the audit's network page, and the tunnel turned on there, with a
+# second try if the first tap did nothing (CI, 2026-11-11). The screen stays open.
+nm_turn_on() {
+    local attempt
+    for attempt in 1 2; do
+        start_audit "$NM_PKG" || return 1
+        open_tab network || return 1
+        tap_id open-network || return 1
+        within 15 screen_has "Turn on" || true
+        tap_text "Turn on" || [ "$attempt" = 1 ] || return 1
+        within 20 vpn_up && return 0
+    done
+    return 1
+}
+
+# Sleeps until $2 seconds have passed since $1 (a value of SECONDS).
+nm_wait_from() {
+    local left=$(($2 - (SECONDS - $1)))
+    [ "$left" -le 0 ] || sleep "$left"
+}
+
+# The network process's memory at point $2 of cycle $1: the dump kept, its measures added to the run's cycles.tsv.
+nm_read() {
+    local pid dump
+    pid=$(nm_pid "$NM_PKG:network")
+    [ -n "$pid" ] || { echo "no network process at $2 of cycle $1" >&2; return 1; }
+    dump="$NM_OUT/dumps/cycle$1-$2.txt"
+    { adb shell dumpsys meminfo -d "$pid" </dev/null || true; } | tr -d '\r' >"$dump"
+    python3 -I "$ROOT/scripts/network-memory.py" read "$dump" >"$dump.kb" || return 1
+    awk -v c="$1" -v p="$2" '{ printf "%s\t%s\t%s\t%s\n", c, p, $1, $2 }' "$dump.kb" >>"$NM_OUT/cycles.tsv"
+    awk -v c="$1" -v p="$2" -v pid="$pid" '{ v[$1] = $2 } END {
+        printf "  cycle %s, %s: footprint %.1f MB, PSS %.1f MB, Private Clean %.1f MB, RSS %.1f MB (pid %s)\n",
+            c, p, v["footprint"] / 1024, v["pss"] / 1024, v["private_clean"] / 1024, v["rss"] / 1024, pid }' "$dump.kb"
+}
+
+# The audit's state at point $2 of cycle $1, fixed: its screen in front and its process alive (pidof), recorded.
+nm_audit_state() {
+    local main network focus
+    main=$(nm_pid "$NM_PKG")
+    network=$(nm_pid "$NM_PKG:network")
+    focus=$(nm_focus)
+    printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "${main:-none}" "${network:-none}" "${focus:-none}" >>"$NM_OUT/audit.tsv"
+    if [ -z "$main" ] || [ "$focus" != "$NM_AUDIT" ]; then
+        echo "the audit's state at $2 of cycle $1 is not the fixed one: its process ${main:-not running}, in front ${focus:-nothing}" >&2
+        return 1
+    fi
+}
+
+# The fixed workload: NM_LOAD_FLOWS connections at once from the shell, through the tunnel, to the test server's
+# /bytes, NM_LOAD_MB MB in all; fails unless every byte came.
+nm_workload() {
+    local each=$((NM_LOAD_MB * 1048576 / NM_LOAD_FLOWS)) got
+    got=$({ timeout 180 adb shell "i=0; while [ \$i -lt $NM_LOAD_FLOWS ]; do (printf 'GET /bytes/$each HTTP/1.0\r\n\r\n' | nc -w 15 $HOST $PORT | wc -c) & i=\$((i + 1)); done; wait" </dev/null || true; } |
+        tr -d '\r' | awk '{ s += $1 } END { print s + 0 }')
+    if [ "$got" -lt $((each * NM_LOAD_FLOWS)) ]; then
+        echo "the workload got $got bytes of $((each * NM_LOAD_FLOWS))" >&2
+        return 1
+    fi
+    echo "  the workload: $NM_LOAD_FLOWS flows at once, $got bytes with their headers"
+}
+
+# One cycle, numbered $1, from a force-stop: the five points.
+nm_cycle() {
+    local c=$1 closed
+    nm_turn_on || { echo "the tunnel did not come up in cycle $c" >&2; return 1; }
+    within 15 screen_has "Turn off" || { echo "the network screen did not show \"Turn off\" in cycle $c" >&2; return 1; }
+    sleep "$NM_OPEN_SETTLE_S"
+    nm_read "$c" open || return 1
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    closed=$SECONDS
+    within 10 nm_front_is "$NM_AUDIT" || { echo "the audit was not in front once the network screen closed (cycle $c)" >&2; return 1; }
+    nm_wait_from "$closed" "$NM_SETTLE_S"
+    nm_audit_state "$c" alone || return 1
+    nm_read "$c" alone || return 1
+    [ -n "$NM_LOAD" ] || { nm_trim "$c"; return; }
+    # The load, with "Now" open over the network screen.
+    tap_id open-network || { echo "no way back to the network screen in cycle $c" >&2; return 1; }
+    within 15 screen_has "Turn off" || { echo "the network screen did not open again in cycle $c" >&2; return 1; }
+    tap_text "See what apps send now" || { echo "no way to \"Now\" in cycle $c" >&2; return 1; }
+    within 15 nm_front_is "$NM_NOW" || { echo "\"Now\" did not open in cycle $c" >&2; return 1; }
+    nm_workload || return 1
+    sleep "$NM_OPEN_SETTLE_S"
+    nm_read "$c" load || return 1
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    within 10 nm_front_is "$NM_NETWORK_SCREEN" || { echo "the network screen was not in front once \"Now\" closed (cycle $c)" >&2; return 1; }
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    closed=$SECONDS
+    within 10 nm_front_is "$NM_AUDIT" || { echo "the audit was not in front after the load (cycle $c)" >&2; return 1; }
+    nm_wait_from "$closed" "$NM_SETTLE_S"
+    nm_audit_state "$c" after || return 1
+    nm_read "$c" after || return 1
+    nm_trim "$c"
+}
+
+# The forced trim in cycle $1, apart: its command's own words are kept, since it may do nothing (finding 4); then the
+# app stopped.
+nm_trim() {
+    local c=$1 pid said
+    pid=$(nm_pid "$NM_PKG:network")
+    said=$({ adb shell am send-trim-memory "$pid" RUNNING_LOW </dev/null 2>&1 || true; } | tr -d '\r' | tr '\n' ' ')
+    printf 'cycle %s: am send-trim-memory %s RUNNING_LOW: %s\n' "$c" "$pid" "${said:-(no output)}" >>"$NM_OUT/trim.txt"
+    sleep "$NM_TRIM_SETTLE_S"
+    nm_read "$c" trim || return 1
+    adb shell am force-stop "$NM_PKG" </dev/null
+}
+
+# Cycles $1 to $2, each from a force-stop.
+nm_cycles() {
+    local c
+    for ((c = $1; c <= $2; c++)); do
+        adb shell am force-stop "$NM_PKG" </dev/null
+        nm_cycle "$c" || return 1
+    done
+}
+
+# The emulator's version, read from the SDK's emulator, which runs it; "none" on a phone.
+nm_emulator_version() {
+    local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}} said
+    is_emulator </dev/null || { echo none; return; }
+    said=$({ "$sdk/emulator/emulator" -version 2>/dev/null || true; } |
+        sed -n '1s/^Android emulator version \([0-9.]*\) (build_id \([0-9]*\)).*/\1 (build_id \2)/p')
+    echo "${said:-unknown}"
+}
+
+# The run's folder $1 begun: what it was measured on, in env.tsv, kept when the folder already has it (a block of
+# --compare). $2 is the APK measured, as built: an unsigned release's hash, not that of its copy signed for the run.
+nm_begin() {
+    local commit mem size density
+    NM_OUT=$1
+    mkdir -p "$NM_OUT/dumps"
+    touch "$NM_OUT/cycles.tsv"
+    [ ! -s "$NM_OUT/env.tsv" ] || return 0
+    commit=${NETWORK_MEMORY_COMMIT:-$(git -C "$ROOT" rev-parse --short=8 HEAD 2>/dev/null || echo unknown)}
+    mem=$(adb shell cat /proc/meminfo </dev/null | tr -d '\r' | awk '/^MemTotal:/ { print int(($2 / 1024 + 511) / 512) * 512 }')
+    size=$(adb shell wm size </dev/null | tr -d '\r' | awk -F': ' '{ s = $2 } END { print s }')
+    density=$(adb shell wm density </dev/null | tr -d '\r' | awk -F': ' '{ d = $2 } END { print d }')
+    {
+        printf 'commit\t%s\n' "$commit"
+        printf 'apk\t%s %s\n' "$(basename "$2")" "$(sha256sum "$2" | cut -c1-16)"
+        printf 'fingerprint\t%s\n' "$(adb shell getprop ro.build.fingerprint </dev/null | tr -d '\r')"
+        printf 'emulator\t%s\n' "$(nm_emulator_version)"
+        printf 'device\t%s MB, %s, %s dpi\n' "$mem" "$size" "$density"
+        printf 'model\t%s, Android %s\n' "$(adb shell getprop ro.product.model </dev/null | tr -d '\r')" \
+            "$(adb shell getprop ro.build.version.release </dev/null | tr -d '\r')"
+        printf 'audit\tits screen in front and its process alive (pidof) at alone and after\n'
+        printf 'workload\t%s flows at once, %s MB\n' "$NM_LOAD_FLOWS" "$NM_LOAD_MB"
+    } >"$NM_OUT/env.tsv"
+}
+
+# The run's report (report.md) and verdicts (verdicts.txt), written to the job summary on CI; with $1 "gate", fails as
+# the verdicts do (the budget, the return after the load, the baseline), otherwise reports only.
+nm_finish() {
+    local status=0
+    python3 -I "$ROOT/scripts/network-memory.py" summary "$NM_OUT" >"$NM_OUT/summary.tsv"
+    python3 -I "$ROOT/scripts/network-memory.py" report "$NM_OUT" >"$NM_OUT/report.md"
+    python3 -I "$ROOT/scripts/network-memory.py" gate "$NM_OUT" --baseline "$NM_BASELINE" \
+        --budget-mb "$NETWORK_FOOTPRINT_BUDGET_MB" --load-slack-pct "$NM_LOAD_SLACK_PCT" >"$NM_OUT/verdicts.txt" || status=$?
+    [ ! -s "$NM_OUT/trim.txt" ] || { echo; echo "The forced trim, apart (never gated):"; sed 's/^/    /' "$NM_OUT/trim.txt"; } >>"$NM_OUT/verdicts.txt"
+    sed 's/^/  /' "$NM_OUT/verdicts.txt"
+    echo "  the results: ${NM_OUT#"$ROOT/"}/ (report.md, cycles.tsv, summary.tsv, audit.tsv, trim.txt, dumps/)"
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        { cat "$NM_OUT/report.md"; echo; echo '```'; cat "$NM_OUT/verdicts.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+    fi
+    [ "$status" -le 1 ] || return "$status"
+    [ "${1:-}" != gate ] || return "$status"
+}
+
+# A release APK $1 signed with a key made for this run and thrown away, never the project's, written to $2.
+nm_sign_throwaway() {
+    local tools work
+    tools=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+    work=$(mktemp -d)
+    keytool -genkeypair -keystore "$work/throwaway.jks" -storepass throwaway -keypass throwaway -alias throwaway \
+        -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Advanced release check" >/dev/null 2>&1
+    "$tools/zipalign" -f -p 16 "$1" "$work/aligned.apk"
+    "$tools/apksigner" sign --ks "$work/throwaway.jks" --ks-pass pass:throwaway --out "$2" "$work/aligned.apk" 2>/dev/null
+    rm -rf "$work"
+}
+
+# Advanced's APK $1 installed in place of the one there, its VPN consent given, its onboarding answered by taps as a
+# user who answers "No" does, the tunnel turned on and the log set to keep 30 days, as the release check does; then
+# stopped.
+nm_setup() {
+    adb uninstall "$NM_PKG" >/dev/null 2>&1 </dev/null || true
+    adb install "$1" >/dev/null </dev/null || { echo "Android did not install $1" >&2; return 1; }
+    allow_vpn "$NM_PKG" || { echo "Android did not take the VPN consent" >&2; return 1; }
+    profile_off_by_taps "$NM_PKG" || { echo "the onboarding and the switch could not be answered by taps" >&2; return 1; }
+    [ "$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')" -lt 37 ] ||
+        adb shell pm grant "$NM_PKG" android.permission.ACCESS_LOCAL_NETWORK </dev/null
+    nm_turn_on || { echo "the tunnel did not come up" >&2; return 1; }
+    scroll_to "30 days" && tap_text "30 days" || { echo "no choice of 30 days for the log" >&2; return 1; }
+    sleep 2
+    adb shell am force-stop "$NM_PKG" </dev/null
+}
+
+# On a phone, every input waits for the call check first (adb-ui.sh's call_idle): adb itself, wrapped, refuses an
+# input, an activity start or a stop while a line is in a call.
+nm_phone_guard() {
+    NM_PHONE=1
+    adb() {
+        case " $* " in
+            *" input "* | *" am start "* | *" am force-stop "* | *" install "* | *" uninstall "*)
+                call_idle || { echo "the phone is in a call, or its state could not be read: stopped" >&2; return 1; }
+                ;;
+        esac
+        command adb "$@"
+    }
+}
+
+nm_main() {
+    local signed="" apk unsigned built run answer status=0
+    case ${1:-} in
+        --compare) nm_compare "${2:?usage: scripts/network-memory.sh --compare UNSIGNED.apk SIGNED.apk}" "${3:?}"; return ;;
+        --signed) signed=${2:?usage: scripts/network-memory.sh --signed datapavan-advanced-<version>.apk}; shift 2 ;;
+    esac
+    unsigned=${1:-$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk}
+    [ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL: this script installs Advanced on the device it names" >&2; return 2; }
+    if ! is_emulator </dev/null; then
+        nm_phone_guard
+        HOST=${NETWORK_TEST_HOST:?set NETWORK_TEST_HOST to the address of this computer on the Wi-Fi of the phone}
+        HOST_PORTS_FIXED=1
+        [ "$(adb shell settings get global stay_on_while_plugged_in </dev/null | tr -d '\r')" != 0 ] ||
+            { echo "the phone's screen would sleep in the 60 s waits: turn on Stay awake in its developer options" >&2; return 2; }
+    else
+        HOST=10.0.2.2
+        adb shell svc power stayon true </dev/null
+    fi
+    # shellcheck source=scripts/host-ports.sh
+    . "$ROOT/scripts/host-ports.sh"
+    NM_WORK=$(mktemp -d)
+    SERVER=""
+    trap 'adb uninstall "$NM_PKG" >/dev/null 2>&1 </dev/null || true; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -rf "$NM_WORK"' EXIT
+    host_server || return 1
+    answer=pong
+    [ -z "$NM_PHONE" ] || answer=$({ timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" </dev/null 2>/dev/null || true; } | tr -d '\r')
+    if ! grep -qx pong <<<"$answer"; then
+        NM_LOAD=""
+        echo "!! the phone does not reach this computer's test server at $HOST:$PORT (its firewall, opened for 8790 and 8791?): the load and after-load points are left out" >&2
+    fi
+    if [ -n "$signed" ]; then apk=$signed; else
+        [ -f "$unsigned" ] || { echo "no release APK at $unsigned" >&2; return 1; }
+        apk="$NM_WORK/advanced.apk"
+        nm_sign_throwaway "$unsigned" "$apk"
+    fi
+    built=${signed:-$unsigned}
+    run=${NETWORK_MEMORY_OUT:-$ROOT/build/network-memory/$(date -u +%Y%m%dT%H%M%SZ)-$(adb shell getprop ro.product.model </dev/null | tr -d '\r' | tr -c 'A-Za-z0-9\n' '-')}
+    echo "== the network part's memory on $(adb shell getprop ro.product.model </dev/null | tr -d '\r'), Android $(adb shell getprop ro.build.version.release </dev/null | tr -d '\r'): $NM_CYCLES cycles"
+    nm_setup "$apk" || return 1
+    nm_begin "$run" "$built"
+    nm_cycles 1 "$NM_CYCLES" || return 1
+    nm_finish report || status=$?
+    cat "$NM_OUT/report.md"
+    [ -z "$NM_PHONE" ] || echo "  on a phone the verdicts are reported, not gated: the budget and the baseline are the emulator's"
+    return "$status"
+}
+
+# --compare: A (the unsigned release, signed here) and B (the signed release) in turn, A B B A.
+nm_compare() {
+    local unsigned=$1 signed=$2 base block apk dir from
+    is_emulator </dev/null || { echo "--compare runs on an emulator only: it installs and uninstalls Advanced" >&2; return 2; }
+    [ -f "$unsigned" ] && [ -f "$signed" ] || { echo "no APK at $unsigned or $signed" >&2; return 1; }
+    HOST=10.0.2.2
+    adb shell svc power stayon true </dev/null
+    # shellcheck source=scripts/host-ports.sh
+    . "$ROOT/scripts/host-ports.sh"
+    NM_WORK=$(mktemp -d)
+    SERVER=""
+    trap 'adb uninstall "$NM_PKG" >/dev/null 2>&1 </dev/null || true; [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true; rm -rf "$NM_WORK"' EXIT
+    host_server || return 1
+    nm_sign_throwaway "$unsigned" "$NM_WORK/unsigned.apk"
+    base=${NETWORK_MEMORY_OUT:-$ROOT/build/network-memory/$(date -u +%Y%m%dT%H%M%SZ)-compare}
+    echo "== the signed release's memory against the same commit's unsigned release, A B B A, $NM_BLOCK_CYCLES cycles each"
+    for block in A B B A; do
+        if [ "$block" = A ]; then apk="$NM_WORK/unsigned.apk" dir="$base/unsigned"; else apk=$signed dir="$base/signed"; fi
+        echo "  block $block: $(basename "$apk")"
+        nm_setup "$apk" || return 1
+        if [ "$block" = A ]; then nm_begin "$dir" "$unsigned"; else nm_begin "$dir" "$signed"; fi
+        from=$(awk -F'\t' 'BEGIN { m = 0 } $1 > m { m = $1 } END { print m + 1 }' "$dir/cycles.tsv")
+        nm_cycles "$from" $((from + NM_BLOCK_CYCLES - 1)) || return 1
+    done
+    for dir in "$base/unsigned" "$base/signed"; do
+        NM_OUT=$dir
+        python3 -I "$ROOT/scripts/network-memory.py" report "$dir" >"$dir/report.md"
+    done
+    python3 -I "$ROOT/scripts/network-memory.py" compare "$base/unsigned" "$base/signed" | tee "$base/verdicts.txt" | sed 's/^/  /'
+    grep -q '^FAIL' "$base/verdicts.txt" && { echo "the signed release's memory is higher than the unsigned's" >&2; return 1; }
+    echo "ok: the signed release's memory is the unsigned release's, by the rank-sum test (${base#"$ROOT/"}/)"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    nm_main "$@"
+fi

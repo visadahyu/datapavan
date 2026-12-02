@@ -4,8 +4,11 @@
 # entries; this one has none, so it turns the network part on from its screen. It checks that traffic passes the tunnel
 # (a TCP request and a UDP echo to the test server), that Android names each flow's app, that the log keeps nothing
 # until a retention is chosen on the screen (ADR 0040) and then gets records (the three calls the Rust
-# library makes into the network part's code, which R8 renamed until 2026-11-10), and that
-# the network part's memory stays within its budget, with its screen open and with the service alone.
+# library makes into the network part's code, which R8 renamed until 2026-11-10). Last, the network part's memory
+# (W9 part 4, scripts/network-memory.sh, docs/network-memory.md): five cycles from a force-stop, each read with its
+# screen open, with the service alone 60 s after it closed, under a fixed load and 60 s after it; the footprint's
+# medians are held to their budget and to the baseline in scripts/testdata/network-memory-baseline.tsv, and the values
+# and parts go to build/network-memory/ and, on CI, to the job summary.
 #
 # The release APK is signed here with a key made for this run and thrown away, never the project's. With --signed,
 # the APK given is installed as it is: a release's signed APK, from scripts/verify-signed-release.sh advanced
@@ -29,11 +32,11 @@ HOST=10.0.2.2
 # (scripts/host-ports.sh): NETWORK_TEST_PORT, or a base picked from 8790 up.
 # shellcheck source=scripts/host-ports.sh
 . "$ROOT/scripts/host-ports.sh"
-# The network part's memory budget, PSS in MB: about twice what it used on the Android 15 emulator on 2026-11-10
-# (23 MB, with the screen open and with the service alone).
-BUDGET_MB=${NETWORK_MEMORY_BUDGET_MB:-48}
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
+# The memory's cycles, points, budget and baseline, and vpn_up.
+# shellcheck source=scripts/network-memory.sh
+. "$ROOT/scripts/network-memory.sh"
 
 is_emulator || {
     echo "verify-network-release.sh runs on an emulator only: it uninstalls the network part and its log" >&2
@@ -75,14 +78,6 @@ fail() {
     exit 1
 }
 
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    local vpns
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && grep -q "OwnerUid: $uid " <<<"$vpns"
-}
-
 # The network part's own lines in its service dump, which a release build keeps to whether the tunnel runs (W9, the
 # threat model's fixes, m3): what the service wrote, after Android's own header.
 service_lines() {
@@ -107,29 +102,19 @@ for node in root.iter("node"):
 sys.exit(1)' "$WORK/chosen.xml" "$1"
 }
 
-# The network part's memory, PSS in KB; and the parts of `dumpsys meminfo`'s App Summary, in KB, written to the file
-# $1, so that a CI run's memory reads against main's part by part (W9, the threat model's fixes: the release memory).
-pss() {
-    local info
-    info=$(adb shell dumpsys meminfo "$PKG:network" | tr -d '\r')
-    awk '/App Summary/ { on = 1 } on && /(Java Heap|Native Heap|Code|Stack|Graphics|Private Other|System):/ {
-            sub(/^ */, ""); split($0, p, ":"); gsub(/ /, "", p[1]); split(p[2], v, " "); printf "%s %s ", p[1], v[1] }
-        END { print "" }' <<<"$info" >"$1"
-    sed -n 's/^ *TOTAL PSS: *\([0-9]*\).*/\1/p' <<<"$info" | head -1
-}
-
 echo "== Datapavan Advanced's release build, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 if [ -n "$SIGNED" ]; then
     [ -f "$SIGNED" ] || fail "no signed APK at $SIGNED"
     cp "$SIGNED" "$WORK/network-release.apk"
 else
     [ -f "$UNSIGNED" ] || fail "no release APK at $UNSIGNED (./gradlew -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleRelease)"
-    tools=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
-    keytool -genkeypair -keystore "$WORK/throwaway.jks" -storepass throwaway -keypass throwaway -alias throwaway \
-        -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Advanced release check" >/dev/null 2>&1
-    "$tools/zipalign" -f -p 16 "$UNSIGNED" "$WORK/aligned.apk"
-    "$tools/apksigner" sign --ks "$WORK/throwaway.jks" --ks-pass pass:throwaway --out "$WORK/network-release.apk" "$WORK/aligned.apk" 2>/dev/null
+    nm_sign_throwaway "$UNSIGNED" "$WORK/network-release.apk"
 fi
+# A profileable build is a diagnostic variant, never the release, and its numbers are not the release's (W9 part 4).
+tools=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+manifest=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$WORK/network-release.apk")
+grep -q 'application' <<<"$manifest" || fail "aapt2 read no manifest from the APK"
+grep -qi 'profileable' <<<"$manifest" && fail "the APK is profileable: a diagnostic variant, not the release"
 
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$WORK/network-release.apk" >/dev/null
@@ -181,18 +166,9 @@ answer=$(timeout 8 adb shell "echo probe-release | nc -u -q 2 $HOST $((PORT + 1)
 grep -q '^probe-release$' <<<"$answer" || fail "no UDP echo through the release build"
 echo "ok: TCP and UDP pass the release build's tunnel"
 
-# The network part's memory, with its screen open and with the service alone, measured before "Now" and the history
-# below load their own screens into the same process (the budget is the network screen's and the service's).
-open_kb=$(pss "$WORK/open.parts")
+# The network screen closed, the audit under it in front again.
 adb shell input keyevent KEYCODE_BACK
-sleep 15
-alone_kb=$(pss "$WORK/alone.parts")
-echo "  memory: $((open_kb / 1024)) MB with the screen open, $((alone_kb / 1024)) MB with the service alone (budget $BUDGET_MB MB)"
-echo "  memory's parts in KB, the screen open: $(cat "$WORK/open.parts")"
-echo "  memory's parts in KB, the service alone: $(cat "$WORK/alone.parts")"
-[ "$open_kb" -le $((BUDGET_MB * 1024)) ] && [ "$alone_kb" -le $((BUDGET_MB * 1024)) ] ||
-    fail "the network part's memory is over its budget of $BUDGET_MB MB"
-echo "ok: the network part's memory is within its budget"
+sleep 1
 # The network screen again, as users reach it, for "Now" (W9, the threat model's fixes, m3).
 # Not start_audit, whose force-stop would end the tunnel: the audit, still open under the network screen, is brought back.
 adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null </dev/null
@@ -254,6 +230,15 @@ echo "ok: the release build's dump takes no tunnel, store, key, picture or chain
 said=$(only_running dns-apply dns-strict on dns-choice odoh dns-validated off dns-pairs default) ||
     fail "the release build's dump answered a DNS debug command: $said"
 echo "ok: the release build's dump takes no DNS command"
+
+# The network part's memory, last, from a force-stop in each cycle (W9 part 4, scripts/network-memory.sh): the
+# screen kept awake through the 60 s waits.
+adb shell svc power stayon true
+nm_begin "${NETWORK_MEMORY_OUT:-$ROOT/build/network-memory/$(date -u +%Y%m%dT%H%M%SZ)-release${SIGNED:+-signed}}" "${SIGNED:-$UNSIGNED}"
+echo "  the network part's memory: $NM_CYCLES cycles, each from a force-stop"
+nm_cycles 1 "$NM_CYCLES" || fail "the network part's memory could not be measured (above)"
+nm_finish gate || fail "the network part's memory failed its gate (above)"
+echo "ok: the network part's memory is within its budget, returns after the load and holds to its baseline"
 
 if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
     fail "the network part crashed"
