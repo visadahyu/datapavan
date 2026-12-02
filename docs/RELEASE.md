@@ -144,8 +144,23 @@ the maintainer in person and the offline system, in the strategy repository's st
 4. **Data pack.** If `data/` changed, raise the sequence in `data/PACK`, set its date, and sign the
    pack offline ([DATA-PACKS.md](DATA-PACKS.md#publishing-a-pack)).
 5. **Signing, offline** (ADR 0049, decision 6: one tag, both editions, one notes file).
-   `scripts/prepare-signing.sh <directory>` gathers, from one clean commit on `origin/main`, once two builds of each
-   agree (`scripts/reproducible.sh`): `to-sign/` with Basic's unsigned APK, the data pack's payload and `notes.txt`;
+   **The tag first.** The release commit on `origin/main` is tagged `v<version>` and the tag is pushed before
+   anything is signed: `release-build.yml` runs on it, and that run is the one compared here and the one attested
+   ([PROVENANCE.md](PROVENANCE.md)). Its `SHA256SUMS` is downloaded from the run's artifact `release-files` and
+   compared with the run's summary, read on the phone. Then three builders, each of which must agree:
+   - **The development computer:** `scripts/prepare-signing.sh <directory> <CI's SHA256SUMS>` checks that the tag
+     `v<version>` names the checked-out commit, and runs `scripts/reproducible.sh <commit> <Basic> <Advanced>
+     <bundle> <directory>/SHA256SUMS.local`, which builds each file twice and fails unless both builds agree. It
+     keeps each file only if CI's `SHA256SUMS` gives the same hash under the same name, and keeps CI's file as
+     `<directory>/SHA256SUMS.ci`.
+   - **F-Droid's image:** `scripts/fdroid-image-build.sh <commit> --out <image directory>` builds both APKs in
+     F-Droid's build-server image, used by its pinned digest, from each edition's recipe as the commit holds it, and
+     writes `SHA256SUMS` and `BUILDINFO`. It runs on the development computer's Docker.
+   - **All three side by side:** `python3 -I scripts/compare-hashes.py --release ci=<directory>/SHA256SUMS.ci
+     local=<directory>/SHA256SUMS.local image=<image directory>/SHA256SUMS` must end in `HASHES MATCH` before
+     stick A is filled. A difference stops the release: no file is signed, and the cause is found first.
+
+   `prepare-signing.sh` gathers: `to-sign/` with Basic's unsigned APK, the data pack's payload and `notes.txt`;
    `to-sign-advanced/` with Advanced's unsigned APK; `to-sign-play/` with Basic's Google Play bundle,
    `datapavan-basic-play-<version>-unsigned.aab`; each folder with its `SHA256SUMS`. The notes begin "Datapavan
    Basic and Datapavan Advanced <version>", give the commit, the data pack and its fingerprint once, then a block for
@@ -154,7 +169,7 @@ the maintainer in person and the offline system, in the strategy repository's st
    changelog and the sentence to teach. `prepare-signing.sh <directory> basic` or `advanced` prepares one edition,
    for rehearsals. Stick A carries the three folders to two boots of the offline system, each with only one key's
    medium attached, Advanced's first. Before asking for the first password, each boot prints the SHA-256 of every
-   unsigned file it signs, which the maintainer compares with CI's job summary of the same commit, read on the phone.
+   unsigned file it signs, which the maintainer compares with the tag run's summary, read on the phone.
    - **Advanced's boot**, with Advanced's stick alone:
 
      ```sh
@@ -195,10 +210,16 @@ the maintainer in person and the offline system, in the strategy repository's st
    each edition must know itself genuine and refuse a damaged copy of the pack, and Advanced's network part runs as
    users get it (`verify-network-release.sh --signed`). On `dp-api30`, put Basic's signed APK through
    `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and `verify-shortcuts.sh`.
-8. **Publish** both signed APKs, the data pack, the notes, their signature and `SHA256SUMS` on GitHub Releases under
-   the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the current APKs, their
-   hashes, sizes, tag and `release_code`, whose store changelog the download section shows, and tag the commit.
-   The tag itself is not signed, since none of the offline keys can sign a Git tag. The
+8. **Publish.** First, on the main system, the tag run's attestations: for each of its three unsigned files,
+   `gh attestation verify <file> --repo visadahyu/datapavan --signer-workflow
+   visadahyu/datapavan/.github/workflows/release-build.yml --source-ref refs/tags/v<version> --source-digest <commit>
+   --deny-self-hosted-runners`, and the same with `--predicate-type https://cyclonedx.org/bom` for its SBOM's
+   attestation. A file that does not verify stops the publication, since the notes say the attestation exists. Then
+   both signed APKs, the data pack, the notes, their signature, `SHA256SUMS`, and the two editions' SBOMs from the
+   tag run (`datapavan-basic-<version>.cdx.json`, `datapavan-advanced-<version>.cdx.json`; ADR 0039, gate 5) on
+   GitHub Releases under the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the
+   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. The
+   tag was pushed in step 5. It is not signed, since none of the offline keys can sign a Git tag. The
    signed notes name the commit, so a tag moved later no longer matches them: compare with
    `git rev-parse v<version>^{commit}`. A key for tags can be added later, if `git verify-tag` should work too.
 9. **Google Play.** The bundle from `signed-play/` is uploaded (the maintainer, in Play's console). Once Play serves
@@ -330,7 +351,22 @@ the release commit.
 
 - The build fails if any component adds the INTERNET permission, and `verifyApkRelease` checks the
   native library and its JNI export.
-- `scripts/reproducible.sh` compares two builds of the same commit.
+- `scripts/reproducible.sh` compares two builds of the same commit. `scripts/compare-hashes.py --release` fails
+  unless both APKs come from CI, the development computer and F-Droid's image, and the Play bundle from CI and the
+  development computer, with one hash and one name each; its self-test, which `check.sh data` runs, plants each
+  difference. `scripts/prepare-signing.sh` keeps no file whose hash differs from CI's run on the tag.
+- `scripts/sbom.py --check`, after `check.sh android`'s builds, fails if a library on an edition's classpath is not
+  listed with its pinned hash and licence, or if the organisation table is missing; `--self-test` runs in
+  `check.sh data`.
+- `check.sh data` holds the submodule `data/asn-table` to the commit the tree pins and its `asn.bin` to the SHA-256
+  both `SOURCE` files give, and `.gitmodules` to each submodule's `path` and `url` alone. A release build of Advanced
+  without the table stops.
+- `scripts/check-receivers.py` fails if a receiver registered at run time takes anything but a protected system
+  broadcast, and, with `--apk` in `check.sh android`, if a release APK holds androidx.core's receiver permission, or
+  its dex calls a `registerReceiver` method (on `Context` or any other class) anywhere but inside
+  `SystemBroadcasts.register`, or a number of times other than `SystemBroadcasts.kt` makes.
+- `scripts/verify-signed.py --self-test`, in `check.sh data`, reads a rotated release's lineage as apksigner prints
+  it, each capability and the old signer's row checked, with each fault planted.
 - `scripts/check-keys.py` fails if either edition's fingerprint, the code transparency fingerprint or a key in
   the README, the website, an F-Droid recipe, `data/PACK` or `data/app-signers` differs from the files in `keys/`,
   if a place names a certificate for Advanced before `keys/` holds it, if the two editions share a certificate, or if
