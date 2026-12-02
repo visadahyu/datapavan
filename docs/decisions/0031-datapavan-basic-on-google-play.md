@@ -37,8 +37,8 @@ on the editions.
 
 **Where the upload key is** (recorded at W9's threat model's fixes, the claims review's m-5; DESIGN §8.1). Google
 holds the key that signs Basic on Google Play; the project holds the upload key, which tells Google that a bundle comes
-from the project. It lives only on the backup stick, beside the other offline keys
-([ADR 0049](0049-signing-keys-of-the-editions.md)), under a password of its own kept on paper. It was made once, on the
-offline computer started from its live system with no network; at each signing since, the stick is opened read-only
-there. It never touches an online computer, CI or an AI assistant. A lost upload key loses no app, since Google holds
-the app's key: Play's support can register a new upload key.
+from the project. It lives only on the backup stick, beside the other offline keys, and in Basic's shares
+([ADR 0049](0049-signing-keys-of-the-editions.md), decision 4), under a password of its own kept on paper. It was made
+once, on the offline computer started from its live system with no network; at each signing since, the stick is opened
+read-only there. It never touches an online computer, CI or an AI assistant. A lost upload key loses no app, since
+Google holds the app's key: Play's support can register a new upload key.
