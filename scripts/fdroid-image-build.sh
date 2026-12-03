@@ -70,6 +70,13 @@
 # 3878f09cda55405e9d2f05517ae4c07759432950ead7563ea870bac5abad22ad, the same as scripts/reproducible.sh's two builds
 # and scripts/release-build.sh's in a clean clone with the submodule (scripts/compare-hashes.py: MATCH); the scanner
 # passed the table (scanignore) and removed the fuzzing seeds and the test DEX file (scandelete).
+#
+# RUN on 2026-12-03 at 6d82226c (main 703e9aca with the recipes' scandelete of scripts/vendor; the same app code). The
+# run at 703e9aca itself had stopped at F-Droid's scanner: a package.json without a lock file in scripts/vendor. Image
+# created 2026-10-21 by the pinned digest, the pinned NDK's zip with --ndk-cache (fetched once, its SHA-256 checked),
+# fdroidserver at the pin with --fdroidserver: Basic 22941690aa8328551460565b9e0a3dc3d6a762ddf34ee1cf92328e5cf2c06f6d and
+# Advanced 9cb52c7962c5d7548f7d6e5afa6f504f758cae0da51900e9ac8625273e813bb7, the same as this computer's own Gradle
+# release builds of 703e9aca (Basic's :app:assembleRelease, Advanced's with -Pdatapavan.edition=advanced).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
