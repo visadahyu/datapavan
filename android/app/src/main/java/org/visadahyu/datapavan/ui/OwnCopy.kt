@@ -56,7 +56,7 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
     val context = LocalContext.current
     val requested = remember { requestedPermissions(context) }
     val refused = asksForWhatItNever(requested, neverRequested())
-    // Advanced also compares the whole list with its build's allowlist; Basic's page changes with 0.2.0.
+    // Advanced also compares the whole list with its build's allowlist; Basic keeps its own check line.
     val beyond = BuildConfig.ADVANCED && asksBeyond(requested, allowedPermissions())
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(insets),
@@ -69,7 +69,8 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
         }
         item {
             Text(
-                stringResource(if (BuildConfig.ADVANCED) R.string.own_teach_advanced else R.string.own_teach),
+                // ADR 0045 decision 4's sentence, in both editions from 0.2.0 (the maintainer, 2026-11-18).
+                stringResource(R.string.own_teach_advanced),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }

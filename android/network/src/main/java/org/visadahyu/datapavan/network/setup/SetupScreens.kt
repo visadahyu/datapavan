@@ -111,6 +111,8 @@ internal fun WhatScreen(onNext: () -> Unit) = Page("setup-what") {
     Body(stringResource(R.string.setup_what_leave_out))
     Body(stringResource(R.string.setup_what_cannot))
     Body(stringResource(R.string.setup_what_one_vpn))
+    // A preview until an independent review (the maintainer's decision D1 of 2026-11-30): said at the first run.
+    Body(stringResource(R.string.setup_what_preview))
     Button(onClick = onNext, modifier = Modifier.testTag("setup-next")) { Text(stringResource(R.string.setup_next)) }
 }
 

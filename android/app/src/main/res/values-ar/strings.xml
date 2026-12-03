@@ -535,7 +535,6 @@
 
     <!-- Whether this copy is genuine (ADR 0024). -->
     <string name="own_title">هل هذه النسخة أصلية؟</string>
-    <string name="own_teach">لا يملك Datapavan Basic الأصلي وصولًا إلى الإنترنت ولا يطلبه أبدًا. وأي نسخة من Basic تطلبه ليست أصلية.</string>
     <string name="own_teach_advanced">لا يملك Datapavan Basic الأصلي وصولًا إلى الإنترنت أبدًا. لا يستخدم Datapavan Advanced الأصلي الإنترنت إلا لحركة بيانات تطبيقاتك الخاصة وللخوادم التي تختارها. لا يطلب أبدًا الوصول إلى الكاميرا أو الميكروفون أو الموقع الجغرافي أو جهات الاتصال أو الرسائل أو سجل المكالمات. لا يطلب منك أي تطبيق من Datapavan مالًا أبدًا.</string>
     <string name="own_internet_none">لا تملك هذه النسخة وصولًا إلى الإنترنت.</string>
     <string name="own_internet_present">تطلب هذه النسخة الوصول إلى الإنترنت، لذا فهي ليست Datapavan Basic الأصلي. ألغِ تثبيتها وثبّت Datapavan من قناة تثق بها.</string>

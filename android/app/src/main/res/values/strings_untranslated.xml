@@ -145,4 +145,8 @@
     <string name="finding_signer_compromised_other_name_body">This app is signed with another app\'s key, which that app\'s developer reported as leaked. It may be a build of that app under another name, or an app made by whoever holds the key, so its key says nothing about who made it. Keep it only if you know where it came from.</string>
     <string name="own_compromised">It matches an official key of Datapavan, which Datapavan reported as leaked from %1$s, so this copy cannot be confirmed. Update Datapavan, or install it again from a channel you trust and compare its key.</string>
     <string name="own_past_key">Only an earlier key of Datapavan matched. This is expected for a while after Datapavan changes its key. If no new key is announced on the website, compare this copy\'s key with it.</string>
+
+    <!-- 0.2.0 (A.2; the maintainer's decision D1 of 2026-11-30): both editions are published as previews, and About says so
+         in every edition, below the editions' lines, until an independent review has been done (ADR 0039). -->
+    <string name="about_preview">This version is a preview. No one outside the project has reviewed its code or its security yet.</string>
 </resources>

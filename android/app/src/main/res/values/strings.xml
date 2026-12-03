@@ -543,8 +543,9 @@
 
     <!-- Whether this copy is genuine (ADR 0024). -->
     <string name="own_title">Is this copy genuine?</string>
-    <string name="own_teach">Genuine Datapavan Basic has no internet access and never asks for it. A copy of Basic that asks for it is not genuine.</string>
-    <!-- Datapavan Advanced's, picked by BuildConfig.ADVANCED: ADR 0045, decision 4's sentence, and the check of what it never asks for. -->
+    <!-- Both editions' (0.2.0; ADR 0045, decision 4, as the maintainer decided on 2026-11-18): the decision's sentence, its
+         second sentence split in two here, since joined as the ADR writes it, it reads at grade 10.2, over the plain-language
+         gate's 10 (scripts/plain-language.py). Basic's check line below it, own_internet_none, does not change. -->
     <string name="own_teach_advanced">Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own apps\' traffic and the servers you choose. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.</string>
     <string name="own_internet_none">This copy has no internet access.</string>
     <string name="own_internet_present">This copy asks for internet access, so it is not genuine Datapavan Basic. Uninstall it and install Datapavan from a channel you trust.</string>
@@ -579,8 +580,8 @@
     <string name="privacy_no_network">This version has no permission to use the internet, so Android itself keeps it from sending anything.</string>
     <!-- Datapavan Advanced's privacy summary, picked by BuildConfig.ADVANCED, from PRIVACY.md's lines for Advanced. -->
     <string name="privacy_no_network_advanced">Datapavan Advanced uses the internet only to pass your apps\' traffic on to where they send it, and to look up the names they ask for. None of it goes to us.</string>
-    <string name="privacy_kept">On the phone it keeps only the plan\'s journal, your sensor review, the tracker scan\'s results and data packs you imported. They are never backed up or sent, and uninstalling deletes them.</string>
-    <string name="privacy_kept_advanced">On the phone it keeps only the plan\'s journal, your sensor review, the tracker scan\'s results and data packs you imported. Datapavan Advanced also keeps your circumvention tool\'s settings and the apps you left out of its firewall. It keeps the connection log if you choose to keep one, and in memory each app\'s recent traffic for “Now”. They are never backed up or sent, and uninstalling deletes them.</string>
+    <string name="privacy_kept">On the phone it keeps the plan\'s journal, your sensor review, the tracker scan\'s results, data packs you imported, your settings and the panic app you connected, if any. They are never backed up or sent, and uninstalling deletes them.</string>
+    <string name="privacy_kept_advanced">On the phone it keeps the plan\'s journal, your sensor review, the tracker scan\'s results, data packs you imported, your settings and the panic app you connected, if any. Datapavan Advanced also keeps your circumvention tool\'s settings, your WireGuard configurations and tracker blocking\'s settings. It keeps the apps you left out of its firewall, and, if you set one, a value that checks its own code. It keeps the connection log if you choose to keep one, and in memory each app\'s recent traffic for “Now”. They are never backed up or sent, and uninstalling deletes them.</string>
     <string name="privacy_usage">With usage access it reads only totals and the last time each app was used, never which app you opened when, and keeps none of it.</string>
     <string name="privacy_usage_advanced">With usage access it reads totals and the last time each app was used. Back to the phone\'s start, it also reads which app was on screen and when, and which apps ran a foreground service. It reads which ones you used in other ways, as by tapping their notification, and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for “Now”, and, if you keep a connection log, as the state of each record for the days you chose.</string>
     <string name="licences_title">Open-source licences</string>

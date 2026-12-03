@@ -293,6 +293,9 @@ internal fun AboutPage(engineVersion: String, insets: PaddingValues, onBack: () 
                 ),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            // Both editions are previews until an independent review (ADR 0039 as amended for 0.2.0; the maintainer's
+            // decision D1 of 2026-11-30), and say so in words.
+            Text(stringResource(R.string.about_preview), style = MaterialTheme.typography.bodyLarge)
         }
         item {
             // Google Play updates its build of Basic, so it says nothing of newer versions and links the main page.

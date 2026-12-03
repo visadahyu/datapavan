@@ -604,4 +604,8 @@
          string is for a package of another name than the tool's. -->
     <string name="signature_compromised">This copy of %1$s is signed with a key its developer reported as leaked from %2$s. So this copy cannot be confirmed. Update %1$s, or install it again from its official website or store.</string>
     <string name="signature_compromised_other_name">This app is not %1$s, but it is signed with a key of the developer of %1$s, which the developer reported as leaked from %2$s. It may be a build of %1$s under another name, or an app made by whoever holds the key, so its key says nothing about who made it.</string>
+
+    <!-- 0.2.0 (A.2; the maintainer's decision D1 of 2026-11-30): the first step of onboarding says that Advanced is a
+         preview, until an independent review has been done (ADR 0039). -->
+    <string name="setup_what_preview">Datapavan Advanced is a preview. No one outside the project has reviewed its code or its security yet.</string>
 </resources>
