@@ -7,8 +7,8 @@ Someone may look through your phone: at a border or a checkpoint, or someone in 
 employer. Datapavan has one setting for this, **Keep nothing on this phone**. This page says what it keeps and what it
 does not, what no app can hide, and what you can do before a search.
 
-It describes version 0.2.0 of Datapavan Basic and Datapavan Advanced, which is not released yet. This page is in
-English for now. If something here is wrong or unclear, [tell us](https://github.com/visadahyu/datapavan/issues).
+It describes version 0.2.0 of Datapavan Basic and Datapavan Advanced. If something here is wrong or unclear,
+[tell us](https://github.com/visadahyu/datapavan/issues).
 
 ## The question
 
@@ -81,7 +81,9 @@ from the phone at any time, so with this on it keeps no history of what you did 
   could have a bridge or a server blocked for everyone who uses it.
 
 It also costs a little: you can undo a change only until the screen turns off, each check of your apps reads every
-app again, and Datapavan Advanced asks for its code each time you come back to it.
+app again, and Datapavan Advanced asks for its code each time you come back to it. On a 2019 mid-range phone with about
+400 apps, each check took about 15 seconds, and up to about 20 seconds in the first starts after an install or update.
+More apps take longer.
 
 Datapavan offers no disguised icon or name. It would change only the launcher: Android's settings, the battery and
 data use screens, notifications and, for Datapavan Advanced, the VPN would still show the real name, and a disguise

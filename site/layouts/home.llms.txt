@@ -5,11 +5,11 @@ is kept (scripts/build-site.sh). It says nothing the main page and README do not
 
 > {{ $t.tagline }} {{ $t.lead }}
 
-Datapavan is a free, open-source privacy app for Android phones, under the Apache License 2.0. It comes as editions of one app: Datapavan Basic, the released app, which never has internet access; Datapavan Advanced, not yet released, which adds a log of every app's connections, tracker blocking and encrypted DNS; and Datapavan Enterprise, for organisations, later. Everything runs on the phone, with no account and no root. Download it from this site or the repository's releases. A copy from anywhere is fine once its signing key matches the fingerprint the main page gives, and the app's "Is this copy genuine?" check tells.
+Datapavan is a free, open-source privacy app for Android phones, under the Apache License 2.0. It comes as editions of one app: Datapavan Basic, which never has internet access; Datapavan Advanced, which adds a VPN that runs on the phone and shows where each app connects, with tracker blocking and encrypted DNS; and Datapavan Enterprise, for organisations, later. Both released editions are previews: no one outside the project has reviewed their code yet. Everything runs on the phone, with no account and no root. Download them from this site or the repository's releases. A copy from anywhere is fine once its signing key matches its edition's fingerprint on the main page, and the app's "Is this copy genuine?" check tells.
 
 ## The site
 
-- [Main page]({{ site.Home.Permalink }}): what Datapavan checks, what it cannot see, what you can do, questions, and the download with its signing fingerprint
+- [Main page]({{ site.Home.Permalink }}): what Datapavan checks, what it cannot see, what you can do, Datapavan Advanced and what it cannot hide, questions, and the downloads with their signing fingerprints
 {{- range site.Home.Sections }}{{ if eq .Section "guides" }}
 - [{{ .Title }}]({{ .Permalink }}): how each circumvention tool can run beside Datapavan, read from the tool's own code
 {{- range .Pages }}{{ if ne .Params.steps false }}

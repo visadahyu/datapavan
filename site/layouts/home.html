@@ -4,6 +4,11 @@
 {{- $toSite := cond (eq site.Language.Lang "en") "" "../" -}}
 {{- $apk := printf "%sdownload/%s" $toSite site.Params.release_apk -}}
 {{- $github := printf "https://github.com/visadahyu/datapavan/releases/download/%s/%s" site.Params.release_tag site.Params.release_apk -}}
+{{- /* Datapavan Advanced's download, from its first release (0.2.0): shown once site/hugo.toml names its APK, from the
+same tag as Basic's (ADR 0049, decision 6). Until then the section offers Basic alone. */ -}}
+{{- $advanced := site.Params.advanced_apk -}}
+{{- $apkAdvanced := printf "%sdownload/%s" $toSite site.Params.advanced_apk -}}
+{{- $githubAdvanced := printf "https://github.com/visadahyu/datapavan/releases/download/%s/%s" site.Params.release_tag site.Params.advanced_apk -}}
 {{- $shots := slice (slice "summary" (index $t.shots 0)) (slice "app" (index $t.shots 1)) (slice "plan" (index $t.shots 2)) -}}
 <main id="main">
 {{- /* schema.org data for search engines, as microdata rather than JSON-LD, since the site has no script tag at all
@@ -58,16 +63,27 @@ search engines, fix 3). */}}
 <section id="plan" class="band"><div class="w"><h2>{{ $t.plan_title }}</h2><p class="sub" style="margin-bottom:0">{{ $t.plan_body }}</p><div class="lvls">
 {{- range $i, $l := $t.levels }}<div class="lvl"><div class="bars" aria-hidden="true">{{ range seq (add $i 1) }}<i></i>{{ end }}</div><h3>{{ index $l 0 }}</h3><p>{{ index $l 1 }}</p></div>{{ end -}}
 </div><div class="more">{{ range $t.plan_more }}<div><h3>{{ index . 0 }}</h3><p>{{ index . 1 }}</p></div>{{ end }}</div></div></section>
-<section class="own"><div class="w"><p class="own-q">{{ $t.never_q }}</p><p class="nothing">{{ $t.never_a }}</p><div class="wrap"><div><h2>{{ $t.never_title }}</h2><p>{{ $t.never_body }}</p></div>
+<section class="own"><div class="w"><p class="own-q">{{ $t.never_q }}</p><p class="nothing">{{ $t.never_a }}</p><div class="wrap"><div><h2>{{ $t.never_title }}</h2><p>{{ $t.never_body }}</p>{{ with $t.never_changed }}<p>{{ . }}</p>{{ end }}</div>
 <aside class="label" aria-label="{{ $t.never_title }}"><p class="l-title ltr-t">Datapavan Basic</p><div class="l-g" style="margin-top:.5rem"><dl style="padding-top:.2rem">{{ range $t.never_rows }}<div><dt>{{ index . 0 }}</dt><dd>{{ index . 1 }}</dd></div>{{ end }}</dl></div><p class="fine" style="margin-bottom:0">{{ $t.foot_licence }}</p></aside></div></div></section>
 <section><div class="w"><h2>{{ $t.compare_title }}</h2><p class="sub">{{ $t.compare_note }}</p><div class="scroll" tabindex="0" role="region" aria-label="{{ $t.compare_title }}"><table class="cmp"><thead><tr><td></td>
-{{- range $i, $c := $t.compare_cols }}<th scope="col"{{ if eq $i 0 }} class="us"{{ end }}>{{ $c }}</th>{{ end -}}
+{{- /* The first two columns are Datapavan's editions. */ -}}
+{{- range $i, $c := $t.compare_cols }}<th scope="col"{{ if lt $i 2 }} class="us"{{ end }}>{{ $c }}</th>{{ end -}}
 </tr></thead><tbody>
-{{- range $t.compare_rows }}<tr><th scope="row">{{ index . 0 }}</th>{{ range $i, $v := index . 1 }}<td{{ if eq $i 0 }} class="us"{{ end }}>{{ $v }}</td>{{ end }}</tr>{{ end -}}
+{{- range $t.compare_rows }}<tr><th scope="row">{{ index . 0 }}</th>{{ range $i, $v := index . 1 }}<td{{ if lt $i 2 }} class="us"{{ end }}>{{ $v }}</td>{{ end }}</tr>{{ end -}}
 </tbody></table></div></div></section>
+{{- /* Datapavan Advanced (ADR 0045), a preview, and what it cannot hide (ADR 0041). Each language has it once its
+translation lands (ADR 0030); until then a language without it leaves the section out. */ -}}
+{{- with $t.adv_title }}
+<section id="advanced"><div class="w"><h2><span class="ltr">{{ . }}</span></h2><p class="sub">{{ $t.adv_body }}</p><p class="sub">{{ $t.adv_preview }}</p><p class="sub" style="margin-bottom:0"><strong>{{ $t.adv_cannot_title }}</strong></p><div class="rows">
+{{- range $t.adv_cannot }}<div class="rw"><h3>{{ index . 0 }}</h3><p>{{ index . 1 }}</p></div>{{ end -}}
+</div></div></section>
+{{- end }}
 <section id="faq" class="band"><div class="w"><h2>{{ $t.faq_title }}</h2><div class="faq">{{ range $t.faq }}<details><summary>{{ index . 0 }}</summary><p>{{ index . 1 }}</p></details>{{ end }}</div></div></section>
-<section id="get"><div class="w get"><div><h2>{{ $t.get_title }}</h2><p class="sub" style="margin-bottom:1rem">{{ $t.get_body }}</p>{{ with index site.Data.changes site.Language.Lang }}<p class="note" style="margin-bottom:1rem"><strong>{{ $t.get_changes }}</strong>{{ if ne site.Language.Lang "zh" }} {{ end }}{{ . }}</p>{{ end }}<p class="cta"><a class="btn" href="{{ $apk | safeURL }}">{{ $t.get_button }}</a></p><p class="note"><span class="ltr">{{ site.Params.release_apk }}, {{ site.Params.release_size }}</span><br><span class="ltr" style="overflow-wrap:anywhere">SHA-256: {{ site.Params.release_sha256 }}</span></p><p class="note">{{ $t.get_install }}</p><p class="note">{{ $t.get_blocked }} <a href="{{ $github | safeURL }}">{{ $t.get_github }}</a></p><p class="note" style="margin-bottom:1.25rem"><a href="{{ site.Params.repo }}/releases">{{ $t.get_older }}</a></p><ul class="chan">{{ range $t.channels }}<li><strong class="cn">{{ if eq (index . 0) "Obtainium" }}<a href="{{ site.Params.obtainium | safeURL }}">{{ index . 0 }}</a>{{ else }}{{ index . 0 }}{{ end }}</strong> <span>{{ index . 1 }}</span></li>{{ end }}</ul></div>
-<aside class="label" id="verify"><p class="l-title" style="font-size:clamp(2.1rem,3.6vw,3.2rem)">{{ $t.verify_title }}</p><div class="l-g" style="margin-top:.5rem;padding-top:.5rem"><p>{{ $t.verify_body }}</p><p class="fp fpv">{{ range $i, $f := site.Params.fingerprint }}{{ if $i }}:<br>{{ end }}{{ $f }}{{ end }}</p></div><p class="fine">{{ $t.verify_how }}</p></aside></div></section>
+<section id="get"><div class="w get"><div><h2>{{ $t.get_title }}</h2><p class="sub" style="margin-bottom:1rem">{{ $t.get_body }}</p>{{ with index site.Data.changes site.Language.Lang }}<p class="note" style="margin-bottom:1rem"><strong>{{ $t.get_changes }}</strong>{{ if ne site.Language.Lang "zh" }} {{ end }}{{ . }}</p>{{ end }}{{- if $advanced }}<h3><span class="ltr">Datapavan Basic</span></h3>{{ end }}<p class="cta"><a class="btn" href="{{ $apk | safeURL }}">{{ $t.get_button }}</a></p><p class="note"><span class="ltr">{{ site.Params.release_apk }}, {{ site.Params.release_size }}</span><br><span class="ltr" style="overflow-wrap:anywhere">SHA-256: {{ site.Params.release_sha256 }}</span></p>
+{{- with $advanced }}<h3><span class="ltr">Datapavan Advanced</span></h3><p class="cta"><a class="btn" href="{{ $apkAdvanced | safeURL }}">{{ $t.get_button }}</a></p><p class="note"><span class="ltr">{{ . }}, {{ site.Params.advanced_size }}</span><br><span class="ltr" style="overflow-wrap:anywhere">SHA-256: {{ site.Params.advanced_sha256 }}</span></p>{{ end -}}
+<p class="note">{{ $t.get_install }}</p><p class="note">{{ $t.get_blocked }} <a href="{{ $github | safeURL }}">{{ $t.get_github }}</a>{{ with $advanced }} (<a href="{{ $githubAdvanced | safeURL }}"><span class="ltr">Datapavan Advanced</span></a>){{ end }}</p><p class="note" style="margin-bottom:1.25rem"><a href="{{ site.Params.repo }}/releases">{{ $t.get_older }}</a></p><ul class="chan">{{ range $t.channels }}<li><strong class="cn">{{ if eq (index . 0) "Obtainium" }}<a href="{{ site.Params.obtainium | safeURL }}">{{ index . 0 }}</a>{{ else }}{{ index . 0 }}{{ end }}</strong> <span>{{ index . 1 }}</span></li>{{ end }}</ul></div>
+<aside class="label" id="verify"><p class="l-title" style="font-size:clamp(2.1rem,3.6vw,3.2rem)">{{ $t.verify_title }}</p><div class="l-g" style="margin-top:.5rem;padding-top:.5rem"><p>{{ $t.verify_body }}</p>{{ if $advanced }}<p><strong class="ltr">Datapavan Basic</strong></p>{{ end }}<p class="fp fpv">{{ range $i, $f := site.Params.fingerprint }}{{ if $i }}:<br>{{ end }}{{ $f }}{{ end }}</p>
+{{- with site.Params.advanced_fingerprint }}<p><strong class="ltr">Datapavan Advanced</strong></p><p class="fp fpv">{{ range $i, $f := . }}{{ if $i }}:<br>{{ end }}{{ $f }}{{ end }}</p>{{ end }}</div><p class="fine">{{ $t.verify_how }}</p></aside></div></section>
 <section id="names" class="band"><div class="w"><h2>{{ $t.names_title }}</h2><p class="sub">{{ $t.names_lead }}</p><div class="names">
 {{- range $i, $n := $t.names }}<article>{{ if eq $i 0 }}{{ partial "mark.html" . }}{{ else }}{{ partial "mark-visadahyu.html" . }}{{ end }}<h3><span class="ltr">{{ index $n 0 }}</span>{{ with index $n 1 }} <span class="nat">{{ . }}</span>{{ end }}</h3><p class="say">{{ index $n 3 }} · {{ index $n 2 }}</p><p class="parts">{{ range $j, $p := index $n 4 }}{{ if $j }} + {{ end }}<i class="ltr">{{ index $p 0 }}</i> {{ index $p 1 }}{{ end }}</p><p class="mean">{{ index $n 5 }}</p><p>{{ index $n 6 }}</p></article>{{ end -}}
 </div><p class="note"><a href="{{ site.Params.repo }}/blob/main/docs/NAMES.md">{{ $t.names_more }}</a></p></div></section>
