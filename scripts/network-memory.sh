@@ -136,17 +136,54 @@ nm_audit_state() {
     fi
 }
 
-# The fixed workload: NM_LOAD_FLOWS connections at once from the shell, through the tunnel, to the test server's
-# /bytes, NM_LOAD_MB MB in all; fails unless every byte came.
+# The fixed workload of cycle $1: NM_LOAD_FLOWS connections at once from the shell, through the tunnel, to the test
+# server's /bytes, NM_LOAD_MB MB in all. Every flow must bring its whole answer, head and body, as many bytes as the
+# same request to the server from this computer; a short one is named with its bytes and time, and each flow's bytes
+# and seconds go to workload.tsv.
+#
+# Each nc's input stays open until its own flow has ended. Toybox 0.8.3's netcat (Android 11) half-closes once its input
+# ends, and when the server's close then comes with the flow's tail still unread, it reads 4 KB more and quits: on the A40
+# on 2026-12-03, `printf ... | nc` lost 1 to 46 KB at the end of 14 of 96 flows with the tunnel off and 1 of 96 with
+# it on, and none of 80 with the input held open, either way. nc's -W ends a flow that brings nothing for 60 s, never a
+# live one; the input is held 180 s at most, and the whole workload 240 s.
 nm_workload() {
-    local each=$((NM_LOAD_MB * 1048576 / NM_LOAD_FLOWS)) got
-    got=$({ timeout 180 adb shell "i=0; while [ \$i -lt $NM_LOAD_FLOWS ]; do (printf 'GET /bytes/$each HTTP/1.0\r\n\r\n' | nc -w 15 $HOST $PORT | wc -c) & i=\$((i + 1)); done; wait" </dev/null || true; } |
-        tr -d '\r' | awk '{ s += $1 } END { print s + 0 }')
-    if [ "$got" -lt $((each * NM_LOAD_FLOWS)) ]; then
-        echo "the workload got $got bytes of $((each * NM_LOAD_FLOWS))" >&2
-        return 1
-    fi
-    echo "  the workload: $NM_LOAD_FLOWS flows at once, $got bytes with their headers"
+    local each=$((NM_LOAD_MB * 1048576 / NM_LOAD_FLOWS)) whole said dir=/data/local/tmp/datapavan-workload
+    whole=$(python3 -I - "$PORT" "$each" <<'PY'
+import socket, sys
+s = socket.create_connection(("127.0.0.1", int(sys.argv[1])), timeout=30)
+s.sendall(f"GET /bytes/{sys.argv[2]} HTTP/1.0\r\n\r\n".encode())
+n = 0
+while True:
+    got = s.recv(1 << 20)
+    if not got:
+        break
+    n += len(got)
+print(n)
+PY
+    ) || { echo "the test server did not answer this computer's own request for /bytes/$each" >&2; return 1; }
+    said=$({ timeout 240 adb shell "D=$dir; rm -rf \$D; mkdir -p \$D; i=0
+        while [ \$i -lt $NM_LOAD_FLOWS ]; do
+            ( cut -d' ' -f1 /proc/uptime >\$D/\$i.start
+              ( printf 'GET /bytes/$each HTTP/1.0\r\n\r\n'; n=0
+                while [ ! -e \$D/\$i.end ] && [ \$n -lt 1800 ]; do sleep 0.1; n=\$((n + 1)); done ) |
+                { nc -w 15 -W 60 $HOST $PORT | wc -c >\$D/\$i.bytes; cut -d' ' -f1 /proc/uptime >\$D/\$i.end; } ) &
+            i=\$((i + 1))
+        done
+        wait
+        i=0
+        while [ \$i -lt $NM_LOAD_FLOWS ]; do echo flow \$i \$(cat \$D/\$i.bytes \$D/\$i.start \$D/\$i.end 2>/dev/null); i=\$((i + 1)); done
+        rm -rf \$D" </dev/null 2>&1 || true; } | tr -d '\r')
+    awk -v whole="$whole" -v flows="$NM_LOAD_FLOWS" -v c="$1" -v out="$NM_OUT/workload.tsv" '
+        $1 == "flow" && NF == 5 { n++; t = $5 - $4; printf "%s\t%s\t%s\t%.2f\n", c, $2, $3, t >>out
+            if (tmin == "" || t < tmin) tmin = t
+            if (t > tmax) tmax = t
+            if ($3 != whole) { bad++; printf "the workload'"'"'s flow %s brought %s of %s bytes in %.2f s\n", $2, $3, whole, t >"/dev/stderr" } }
+        $1 == "flow" && NF != 5 { bad++; printf "the workload'"'"'s flow %s left no count or time: %s\n", $2, $0 >"/dev/stderr" }
+        END {
+            if (n + bad < flows) { printf "the workload reported %d of its %d flows\n", n + bad, flows >"/dev/stderr"; exit 1 }
+            if (bad) exit 1
+            printf "  the workload: %d flows at once, each its whole %d bytes (the answer'"'"'s head too), in %.1f to %.1f s\n", n, whole, tmin, tmax }' <<<"$said" ||
+        { grep -v '^flow ' <<<"$said" | head -5 | sed 's/^/  adb said: /' >&2; return 1; }
 }
 
 # One cycle, numbered $1, from a force-stop: the five points.
@@ -168,7 +205,7 @@ nm_cycle() {
     within 15 screen_has "Turn off" || { echo "the network screen did not open again in cycle $c" >&2; return 1; }
     tap_text "See what apps send now" || { echo "no way to \"Now\" in cycle $c" >&2; return 1; }
     within 15 nm_front_is "$NM_NOW" || { echo "\"Now\" did not open in cycle $c" >&2; return 1; }
-    nm_workload || return 1
+    nm_workload "$c" || return 1
     sleep "$NM_OPEN_SETTLE_S"
     nm_read "$c" load || return 1
     adb shell input keyevent KEYCODE_BACK </dev/null
