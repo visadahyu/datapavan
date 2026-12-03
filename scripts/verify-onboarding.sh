@@ -207,7 +207,7 @@ panel_shows_tile() {
             [ "$state" = 1 ] || return 0
             sleep 1
         done
-        echo "  note: SystemUI shows the Datapavan tile Unavailable after the reboot (opening $round of the panel); it closes for 35 s" >&2
+        echo "  note: SystemUI shows the Datapavan tile Unavailable (opening $round of the panel); it closes for 35 s" >&2
         adb shell cmd statusbar collapse </dev/null >/dev/null
         sleep 35
     done
