@@ -324,7 +324,14 @@ summary_posted && fail "a summary was posted before the question"
 adb shell cmd statusbar add-tile "$TILE" </dev/null >/dev/null
 adb shell cmd statusbar add-tile "$PAUSE" </dev/null >/dev/null
 adb shell input keyevent KEYCODE_HOME
-click "$TILE"
+# The tile was added a moment ago, and SystemUI can show it "Unavailable" while it binds the tile's service: a tap then
+# lands on no click ("Launching activity before click"; CI run 46981266974, docs/ci-flakes.md, 2026-12-02). It is
+# tapped once SystemUI shows it as its service drew it, as after step 10's reboot.
+seen=0
+click_network_seen || seen=$?
+[ "$seen" != 2 ] ||
+    fail "SystemUI showed the Datapavan tile Unavailable at each of three openings of the panel before the question, 35 s apart"
+[ "$seen" = 0 ] || fail "the tile's service saw no tap before the question: $(tile_log | tail -2)"
 grep -q '^tile network click ONBOARDING' <<<"$(tile_log)" || fail "a tap before the question did not choose onboarding: $(tile_log | tail -2)"
 within 15 has_id setup-what || fail "a tap of the tile before the question did not open onboarding"
 grep -qE '^tile network state .* subtitle (Off|On)$' <<<"$(last_tile network)" || fail "the tile drew more than its state before the question: $(last_tile network)"
