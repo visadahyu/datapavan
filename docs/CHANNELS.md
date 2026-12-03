@@ -49,8 +49,10 @@ requests from GitLab to Codeberg.
   - **`srclibs` and `prebuild`:** rustup comes from F-Droid's pinned source library. rustup 1.28 no
     longer installs a project's toolchain on first use, so `rustup toolchain install` installs the
     one in `rust-toolchain.toml`. cargo-ndk is pinned as in CI.
-  - **`scandelete`:** F-Droid's scanner refuses binary files in the source: the fuzzing seeds and a
-    test DEX file. Neither is needed to build the app, so they are deleted from the build tree.
+  - **`scandelete`:** F-Droid's scanner refuses binary files in the source, the fuzzing seeds and a
+    test DEX file, and a `package.json` without a lock file: the Shamir library vendored for the offline
+    key ceremony (`scripts/vendor`, found by the image build on 2026-12-03). None is needed to build the
+    app, so they are deleted from the build tree.
   - **`Binaries` and `AllowedAPKSigningKeys`:** F-Droid publishes the project's own signed APK when
     its build matches the one on GitHub Releases, so both channels carry the same key (ADR 0024).
     `Binaries` names `datapavan-basic-%v.apk`; the 0.1.2 build's `binary` line names the file published

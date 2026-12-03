@@ -39,6 +39,7 @@ Builds:
     scandelete:
       - core/fuzz/seeds
       - core/engine/testdata
+      - scripts/vendor
     ndk: 30.0.16248370
     gradleprops:
       - datapavan.edition=advanced

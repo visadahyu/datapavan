@@ -34,6 +34,7 @@ Builds:
     scandelete:
       - core/fuzz/seeds
       - core/engine/testdata
+      - scripts/vendor
     ndk: 30.0.16248370
 
 AllowedAPKSigningKeys: fa6a24042abcac8bd0090110f704ffefe7dad3adf5db38fb073890ab4cb1fa84
