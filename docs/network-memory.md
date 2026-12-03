@@ -118,7 +118,8 @@ The relative gate (`scripts/network-memory.py compare`, the review of 2026-12-03
   the one seen, ties at mid-ranks.
 - The three p-values are adjusted by Holm's method, so that the chance of any false failure in the run stays within
   5 %. A point fails when its adjusted p is at most 0.05 and B's median is at least 5 % over A's: half the 10 % rise the
-  gate is built to catch, so that a block's own small offset (a fresh install, the emulator's state) never fails it.
+  gate is built to catch, so that an offset under 5 % of a block's own (a fresh install, the emulator's state) never
+  fails it.
 - At `open` each side's screen-open bursts are left out of the test, unless that would leave fewer than half its cycles:
   a rise that most cycles show is a rise, not a burst. The `--compare` blocks do not run a cycle again.
 - `load` is reported and not gated here. Its cycles spread too widely (an SD of about 2 MB within a run, against a 10 %
@@ -130,7 +131,7 @@ The relative gate (`scripts/network-memory.py compare`, the review of 2026-12-03
   least rise are this check's own.
 
 Its false failures and its power, resampled from the baseline's 50 cycles (below), set the five cycles a block: with
-four, a 10 % rise at `after` is caught in 89 to 92 runs of 100; with five, in 97 or more, and identical builds fail
+four, a 10 % rise at `after` is caught in 89 to 93 runs of 100; with five, in 97 or more, and identical builds fail
 about 1 run in 100 or fewer. A run takes about 75 minutes (the record).
 
 **`profileable`** is refused in every release gate: `check.sh android` reads Basic's and Advanced's release APKs and
@@ -160,12 +161,13 @@ the A40's address, TCP 8790 to 8791 and UDP 8791; the rule names the address, wh
 addr show wlan0`), and opening it again needs sudo, so it is the maintainer's.
 
 The workload runs from the phone's shell with toybox's `nc`. Toybox 0.8.3's netcat (Android 11) half-closes the
-connection once its input ends, and when the server's close then arrives with the flow's tail still unread, it reads
-one 4 KB block more and quits: the tail is lost. On the A40, `printf … | nc` lost 1,144 to 46,032 bytes at the end of
-14 of 96 flows with the tunnel off, and 1 of 96 with it on; with the input held open until the flow ended, none of 32
-with the tunnel off and none of 48 with it on (2026-12-03). So each flow's input stays open until its own flow has
-ended; `nc -W 60` ends a flow that brings nothing for 60 s, never a live one (toybox's `-w` bounds only the connect); a
-short flow is named with its bytes and time.
+connection once its input ends, and when the server's close then arrives with the flow's tail still unread, it can quit
+before it has read it all (its loop, as recalled and not read here, reads one more block and stops on the hang-up). On
+the A40, `printf … | nc` lost 1,144 to 46,032 bytes at the end of 14 of 96 flows with the tunnel off, and 1 of 96
+with it on; with the input held open until the flow ended, none of 32 with the tunnel off and none of 48 with it on
+(2026-12-03). So each flow's input stays open until its own flow has ended; `nc -W 60` ends a flow that brings nothing
+for 60 s, never a live one (toybox's `-w` bounds only the connect: flows of 17 s ran whole under `-w 15`); a short flow
+is named with its bytes and time.
 
 The A40 runs once per release, at RELEASE.md step 7, with the release's signed APK; `dp-api37-16k` (16 KB pages,
 which raise resident memory) runs the release check once per release. Their figures go into the record below, a
@@ -223,6 +225,17 @@ Summary gives 29.3 MB to Graphics (the GPU's buffers, which the emulator's softw
 to the Java heap; `alone` 25.5 MB (25.0 to 27.7); `trim` 24.7 MB. PSS: 100.8, 57.4 and 52.2 MB. The trim gives back
 little here.
 
+**2026-12-03, the A40 again, now with the load points.** The phone reached the test server this time. The coordinator's
+run on c22fc2fc failed in its first cycle, after `open` (69.9 MB) and `alone` (26.4 MB): "the workload got 67107368
+bytes of 67108864". The phone's netcat lost the tails, not the tunnel (the real phone, above). With the workload fixed,
+on branch commit b65917e3 (703e9aca's app code, the same APK signed with a throwaway key), five cycles: footprint `open`
+76.7 MB (60.6 to 77.0), `alone` 26.7 (25.4 to 27.2), `load` 60.4 (59.7 to 62.6), `after` 30.3 (29.0 to 33.3) and `trim`
+27.9; PSS 100.2, 56.8, 90.7, 61.5 and 53.1. With "Now" open at `load`, Graphics holds 29.3 MB, as the network screen's
+does at `open`, and the Java heap 14.9. 60 s after the load the footprint stayed 3.6 MB over `alone` (13.5 %; 7 to 30 %
+by cycle, against the emulator's 1.8 to 8.3 %). All 80 flows came whole, in 7.6 to 56.6 s each, where the emulator's
+take about 5 s. The verdicts are reported, not gated; the budget's line at `open` reads FAIL for the GPU's buffers, as
+on 2026-12-02.
+
 **2026-12-02, `dp-api37-16k` (Android 17 with 16 KB pages, image `CE2A.260420.051.A2`, a user build), main 703e9aca,
 one run of the release check.** Footprint, the median of five cycles: `open` 33.1 MB, `alone` 29.6, `load` 34.9,
 `after` 34.6, `trim` 30.6; PSS 45.2, 42.7, 48.7, 47.1 and 40.9. Over Android 15's baseline: +4.9 MB at `open`, +3.8 at
@@ -266,3 +279,9 @@ the baseline at `after` 0.3 %. `after` has outliers of its own (7 of the 50 cycl
 to 28.0), and drawn five at a time from one run with replacement they fail the baseline at `after` in 5 % and the
 return in 2 % of the draws; the eleven local runs passed both, and CI's run passed the return and read 26.7 MB at
 `after`, under that baseline's threshold. Left for a later look, as the bursts at `open` were.
+
+**2026-12-03, the release check with this round's fixes, on `dp-api35-ci`** (the activity shard alone, branch
+b65917e3, 703e9aca's app code). It passed in 1,269 s, the baseline compared at every point: footprint 28.3, 26.1, 30.0
+and 27.3 MB against the baseline's 28.2, 25.8, 31.1 and 27.2; the return after the load 1.2 MB. Cycle 5's `open` read a
+burst (57.9 MB, 2.2 times the run's median at `alone`) and ran again as cycle 6 (27.0 MB). Every flow of the workload
+came whole, 4.5 to 5.4 s each.
