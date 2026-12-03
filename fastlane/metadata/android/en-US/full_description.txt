@@ -17,7 +17,7 @@ A short plan, the changes that remove the most risk first. Each one opens the ri
 At its first start it asks whether someone else could look through this phone. With "Keep nothing on this phone" on, it keeps no record of what other apps did and no history of what you did. A panic app you connect, such as Ripple, can make it delete its records at once.
 
 <b>What it never does</b>
-No analytics, no crash reports, no servers, no accounts. Datapavan itself sends nothing anywhere. Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, and never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.
+No analytics, no crash reports, no servers, no accounts. Datapavan itself sends nothing anywhere. Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps' traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money. The privacy policy on datapavan.org lists each connection.
 
 This version is a preview: no one outside the project has reviewed its code or its security yet.
 

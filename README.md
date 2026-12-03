@@ -209,8 +209,9 @@ Compare it at the first install, with a tool other than Datapavan itself, since 
 text: for example [AppVerifier](https://github.com/soupslurpr/AppVerifier) on the phone, or
 `apksigner verify --print-certs` on a computer. After that, Android refuses updates signed with another
 key. **Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced, from 0.2.0, uses it only
-for your own apps' traffic and the servers you choose, and never asks for your camera, microphone, location,
-contacts, messages or call log. No Datapavan app ever asks you for money.** Until 0.1.2 the sentence said that
+for your apps' traffic and to look up names. It sends nothing to the project. It never asks for your camera,
+microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.** The privacy
+policy [lists each connection](PRIVACY.md#what-datapavan-advanced-connects-to). Until 0.1.2 the sentence said that
 genuine Datapavan has no internet access, which stays true of Basic.
 
 Data packs are signed with the key `RWSw7mCAus7/cGyV88xK46P7J51/oMhXNl/V6+25UHD888smCReEQdRB`, and release notes with

@@ -135,9 +135,10 @@ APK: datapavan-$EDITION-$version.apk
 APK SHA-256: $apk_sha
 Signing certificate SHA-256: $expected
 
-Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own
-apps' traffic and the servers you choose, and never asks for your camera, microphone, location, contacts,
-messages or call log. No Datapavan app ever asks you for money.
+Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps'
+traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location,
+contacts, messages or call log. No Datapavan app ever asks you for money. The privacy policy lists each connection:
+https://datapavan.org/privacy/#what-datapavan-advanced-connects-to
 NOTES
 # The same bytes as signify -G and signify -S -e: a key number, the raw Ed25519 public key, and a
 # signature over the whole message, which follows the signature line. The check after it is the one a

@@ -3,6 +3,8 @@
 - Status: Accepted (by the maintainer on 2026-11-13)
 - Date: 2026-11-13
 - Amended on 2026-11-23: decision 8's test with real users includes people who use assistive technology (the accessibility unit).
+- Amended on 2026-12-03: decision 4's sentence says "only for your apps' traffic and to look up names" and "It sends
+  nothing to the project", in place of "the servers you choose" (the maintainer; the reason is under decision 4).
 - Decisions 11 and 12 accepted by the maintainer on 2026-11-05; the app's words for the network part on 2026-11-22.
 
 ## Context
@@ -38,7 +40,7 @@ log in a separate app that the Google Play build could not read.
    | Edition | Package | What it holds | Internet |
    |---|---|---|---|
    | Datapavan Basic | `org.visadahyu.datapavan`, for good (Google Play: `org.visadahyu.datapavan.lite`, under Google's key, ADR 0031) | The audit, the check of the user's tools, every feature that needs no network, and the Verifier as a mode (it alone uses the camera) | Never |
-   | Datapavan Advanced | `org.visadahyu.datapavan.advanced` | All of Basic but the camera, plus what stage 1 adds: the network part, which is the local VPN, its connection log and the chain through the user's tool (v0.2), blocking (v0.3), reports (v0.4) and the expert tool | Only for the user's own apps' traffic and the servers the user chooses |
+   | Datapavan Advanced | `org.visadahyu.datapavan.advanced` | All of Basic but the camera, plus what stage 1 adds: the network part, which is the local VPN, its connection log and the chain through the user's tool (v0.2), blocking (v0.3), reports (v0.4) and the expert tool | Only for the user's apps' traffic and to look up names; nothing to the project |
    | Datapavan Enterprise | Decided when stage 2 begins | Stage 2's edition for organisations. Its path is reviewed afresh then; ADR 0033's first path would make it Basic in a managed mode | As that review decides |
 
 2. **Basic and Advanced may be installed together, and Basic checks Advanced from outside:**
@@ -51,9 +53,23 @@ log in a separate app that the Google Play build could not read.
    contacts a server of its own.** Lists and data packs come with updates or as files. Where Advanced needs the
    Verifier's challenge, it reads it through the camera app or as a typed code.
 4. **The sentence taught against fake copies** (ADR 0024, point 8) becomes: "Genuine Datapavan Basic never has
-   internet access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose,
-   and never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks
-   you for money."
+   internet access. Genuine Datapavan Advanced uses it only for your apps' traffic and to look up names. It sends
+   nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No
+   Datapavan app ever asks you for money." Where the text allows a link, it links the privacy policy's list of each
+   connection ([PRIVACY.md](../../PRIVACY.md#what-datapavan-advanced-connects-to)).
+   - *Amended by the maintainer on 2026-12-03.* The sentence said "uses it only for your own apps' traffic and the
+     servers you choose", which the code of 0.2.0 does not bear out:
+     - the default encrypted DNS servers, the Oblivious DoH relays and targets of the data pack, are not the user's
+       choice;
+     - when none of the encrypted ways answers and "Strict" is off, apps' lookups go to the network's resolver in plain
+       DNS, and the app says so while it lasts (`core/net/src/ladder.rs`; the string `dns_now_fallback`); names of the
+       network itself always go there;
+     - the network part makes lookups of its own: a WireGuard configuration's server name, by its own resolver once
+       that is set and by Android's resolver before (`core/net/src/engine/tunnels.rs`), and the host of a network's or
+       the phone's proxy, by Android's resolver (`NetworkVpnService.kt`); and it fetches the resolvers' keys;
+     - the release build sends nothing to the project's servers: the project's own Oblivious DoH relay is kept to
+       debug builds (`DnsSettings.forBuild`) until ADR 0055's gates pass, and the network part fetches no updates and
+       no data.
    - Stock Settings shows those runtime permissions, which spyware dressed as a VPN needs. DCHSpy, spread in Iran as
      "Earth VPN" and "Comodo VPN", took call logs, location, SMS, photos and audio
      ([Lookout](https://security.lookout.com/threat-intelligence/article/lookout-discovers-iranian-dchsy-surveillanceware)).

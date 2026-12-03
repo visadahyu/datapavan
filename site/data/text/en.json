@@ -293,8 +293,9 @@
    "Not needed"
   ]
  ],
- "never_body": "Android enforces this. An app without the internet permission cannot open a network connection. Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own apps’ traffic and the servers you choose, and never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.",
+ "never_body": "Android enforces this. An app without the internet permission cannot open a network connection. Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps’ traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.",
  "never_changed": "Until 0.1.2, this sentence said that genuine Datapavan has no internet access. That stays true of Datapavan Basic.",
+ "never_connections": "The privacy policy lists each connection.",
  "compare_title": "How it compares",
  "compare_note": "By kind of tool, since each does a different job. Datapavan Basic looks and guides; Datapavan Advanced also shows where each app connects and can block known trackers. Checked in November 2026 against εxodus, AppCensus, TrackerControl, RethinkDNS, NetGuard, DuckDuckGo App Tracking Protection, AdGuard, AFWall+ and Android 15 and 16.",
  "compare_cols": [

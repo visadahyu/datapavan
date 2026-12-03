@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-10-31
 - Decided by: mehdashti
+- Amended on 2026-12-03: point 8 quotes ADR 0045 decision 4's sentence as amended that day.
 
 ## Context
 Datapavan checks whether other apps are genuine (ADR 0018) and whether the phone's system key can be
@@ -38,9 +39,10 @@ The defence is layered, from the first public release:
 7. **Takedowns.** With the registered trademark, the project asks stores and channels to remove fakes,
    and watches for them.
 8. **One sentence to teach,** with a part for each edition ([ADR 0045](0045-three-editions-of-one-app.md),
-   decision 4): "Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for
-   your own apps' traffic and the servers you choose, and never asks for your camera, microphone, location,
-   contacts, messages or call log. No Datapavan app ever asks you for money." So a copy of Basic that asks for
+   decision 4, as amended on 2026-12-03): "Genuine Datapavan Basic never has internet access. Genuine Datapavan
+   Advanced uses it only for your apps' traffic and to look up names. It sends nothing to the project. It never asks
+   for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money."
+   So a copy of Basic that asks for
    internet access, or a copy of Advanced that asks for one of those permissions, is not genuine (ADR 0045,
    decision 4, and the build's check of each edition, ADR 0045, decision 9). Basic's page
    "Is this copy genuine?" takes this sentence with the release of Advanced's 0.2.0; until then it teaches

@@ -215,7 +215,8 @@ the maintainer in person and the offline system, in the strategy repository's st
 6. **Release notes, signed.** The notes name the version, the commit, the data pack and its fingerprint, each
    edition's APK, its SHA-256 and its certificate's fingerprint (and "Rotated from:" after a rotation), each
    edition's changelog and the sentence to teach (ADR 0045, decision 4: "Genuine Datapavan Basic never has internet
-   access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, …"), then
+   access. Genuine Datapavan Advanced uses it only for your apps' traffic and to look up names. …", with a link to
+   [PRIVACY.md's list of each connection](../PRIVACY.md#what-datapavan-advanced-connects-to)), then
    the release's statement (step 1) and the build's provenance. They
    are signed once, in Basic's boot, with the release notes key (`signify-openbsd -S -e -s datapavan-notes-1.sec -m
    notes.txt`), so that users and channel operators can check them with `signify -V -e` (ADR 0024, point 3).

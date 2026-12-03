@@ -543,10 +543,10 @@
 
     <!-- Whether this copy is genuine (ADR 0024). -->
     <string name="own_title">Is this copy genuine?</string>
-    <!-- Both editions' (0.2.0; ADR 0045, decision 4, as the maintainer decided on 2026-11-18): the decision's sentence, its
-         second sentence split in two here, since joined as the ADR writes it, it reads at grade 10.2, over the plain-language
-         gate's 10 (scripts/plain-language.py). Basic's check line below it, own_internet_none, does not change. -->
-    <string name="own_teach_advanced">Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own apps\' traffic and the servers you choose. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.</string>
+    <!-- Both editions' (0.2.0; ADR 0045, decision 4, as the maintainer decided on 2026-11-18 and amended on 2026-12-03): the
+         decision's sentence, in its sentences as the ADR writes them. Basic's check line below it, own_internet_none, does
+         not change. About links the privacy policy, which lists each connection of Advanced. -->
+    <string name="own_teach_advanced">Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps\' traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.</string>
     <string name="own_internet_none">This copy has no internet access.</string>
     <string name="own_internet_present">This copy asks for internet access, so it is not genuine Datapavan Basic. Uninstall it and install Datapavan from a channel you trust.</string>
     <string name="own_permissions_none_advanced">This copy asks for none of them.</string>
@@ -595,14 +595,14 @@
     <!-- Where newer versions are: the app has no internet access and cannot check. -->
     <string name="about_updates_title">Newer versions</string>
     <string name="about_updates">Datapavan cannot check for a newer version itself, because it has no internet access. The newest version and what changed are on its website. If the website does not open, the same files are on GitHub.</string>
-    <string name="about_updates_advanced">Datapavan Advanced does not check for a newer version itself: it uses the internet only for your own apps\' traffic and the servers you choose. The newest version and what changed are on its website. If the website does not open, the same files are on GitHub.</string>
+    <string name="about_updates_advanced">Datapavan Advanced does not check for a newer version itself: it uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project. The newest version and what changed are on its website. If the website does not open, the same files are on GitHub.</string>
     <string name="about_copy_hint">To open an address in another browser, such as Tor Browser, touch and hold it to copy it.</string>
     <string name="about_open_website">Open the website</string>
     <!-- The editions (ADR 0045), in a few calm lines, with no prompt: the one this is, and the others. Basic, from Google Play, is updated by Google Play. -->
     <string name="about_editions_title">Editions</string>
     <string name="about_editions_basic">This is Datapavan Basic, signed by its developer with one key kept offline. It never has internet access. On Google Play, Datapavan Basic has the same checks, and Google signs it. Datapavan Advanced adds a log of each app\'s connections, tracker blocking and encrypted DNS.</string>
     <string name="about_editions_play">This is Datapavan Basic, from Google Play, which keeps it up to date. Google signs it. It never has internet access. The website has Datapavan Basic signed by its developer with one key kept offline, and Datapavan Advanced. Advanced adds a log of each app\'s connections, tracker blocking and encrypted DNS.</string>
-    <string name="about_editions_advanced">This is Datapavan Advanced, signed by its developer with one key kept offline. It uses the internet only for your own apps\' traffic and the servers you choose. Datapavan Basic has the same checks without the connection log, tracker blocking or encrypted DNS. It never has internet access, so it can check this app from outside.</string>
+    <string name="about_editions_advanced">This is Datapavan Advanced, signed by its developer with one key kept offline. It uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project. Datapavan Basic has the same checks without the connection log, tracker blocking or encrypted DNS. It never has internet access, so it can check this app from outside.</string>
     <!-- On the overview, about four months after this version's release. %1$s is a date in the user's format. -->
     <string name="version_old">This version of Datapavan is from %1$s. A newer one may be out, and Datapavan cannot check for you.</string>
     <string name="version_old_button">Where to get it</string>
