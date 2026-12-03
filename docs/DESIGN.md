@@ -1312,8 +1312,9 @@ shard; the strings are in English until part 4's translations.
 Besides each milestone's "done when", Datapavan Advanced 0.2.0 passes the release gates of [ADR
 0039](decisions/0039-release-gates.md), among them what other apps see of Datapavan Advanced and the compatibility
 matrix ([ADR 0041](decisions/0041-visibility-and-coexistence.md)) and Datapavan's own safety ([ADR
-0040](decisions/0040-own-safety-in-an-untrusted-environment.md)). Before an independent review, a build of Datapavan
-Advanced goes only to identified testers.
+0040](decisions/0040-own-safety-in-an-untrusted-environment.md)). Before an independent review, Datapavan Advanced is
+published only as a preview that says so, as Basic is, and its notes name each gate not met (ADR 0039, as amended on
+2026-11-30).
 
 The order: W1 and W2 first. W3, W4 and W6 then run side by side, since each needs only the engine;
 W5 follows W4, W7 follows W6, and W8 follows W3 and W6. W9 comes last. Tests on the A40 use the

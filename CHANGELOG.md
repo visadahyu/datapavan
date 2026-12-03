@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - <RELEASE_DATE>
+
+Two editions from one commit, under one tag, each signed with a key of its own (ADR 0045, ADR 0049): **Datapavan
+Basic 0.2.0**, which never has internet access, and the first **Datapavan Advanced**, 0.2.0, which adds a VPN that
+runs on the phone and shows where each app connects. Both are published as previews: no one outside the project has
+reviewed their code or their security yet, and the release notes name each release gate of ADR 0039 that 0.2.0 does
+not meet.
+
+- **Datapavan Basic:** it asks first whether someone else could look through the phone, and "Keep nothing on this
+  phone" then keeps no record of what other apps did; a panic app can make it delete its records; its screens are
+  blocked from screenshots; the audit asks the phone's hardware to confirm its make and model; a signing key that a
+  developer reported as leaked no longer confirms a copy.
+- **Datapavan Advanced:** all of Basic's checks, and a VPN on the phone with "Now", a connection log you choose to
+  keep, chaining through your circumvention tool's proxy mode, WireGuard upstreams, encrypted DNS for the apps that go
+  directly, and tracker blocking that is off until you turn it on.
+- **The sentence taught against fake copies changed** (ADR 0045, decision 4): "Genuine Datapavan Basic never has
+  internet access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, and
+  never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for
+  money." Until 0.1.2 it said that genuine Datapavan has no internet access, which stays true of Basic.
+
 ### Added
 
 - Datapavan Basic asks first (milestone W9, part 3, ADR 0047): at its first open, the one for Google Play too, it asks whether someone else could look through this phone, with what "Keep nothing on this phone" changes, what it costs and what it cannot hide, before the answer, and checks nothing until you answer. "Yes" and "I'm not sure" turn it on, "No" leaves it off; Back leaves it unanswered until the next open. Where an earlier version kept the plan's history, a sensor review or the last check's results, turning it on says first what it deletes. Nothing reads your location, SIM or language for it.
@@ -78,6 +98,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Both editions say that they are previews (ADR 0039, amended on 2026-11-30): About, in every edition, and the first
+  step of Datapavan Advanced's onboarding say that no one outside the project has reviewed their code or their
+  security yet; so do the store text, the website and the release notes. "Is this copy genuine?" gives the two-edition
+  sentence above in Datapavan Basic too; Basic's own line, "This copy has no internet access", stays. "What it costs"
+  under "Keep nothing on this phone" says how long each check of your apps takes: about 15 seconds on a 2019 mid-range
+  phone with about 400 apps, up to about 20 in the first starts after an install or update. The privacy page in the
+  app lists everything each edition keeps, its settings, the panic app and Advanced's WireGuard configurations among
+  them.
+- The website shows both editions: Datapavan Advanced's section, with what it cannot hide (ADR 0041); a download, a
+  hash and a fingerprint for each edition once it is published; the questions answered for each edition; and the
+  comparison with a column for each.
 - The names and versions follow ADR 0045 and the maintainer's decision of 2026-11-14: the release out is "Datapavan Basic 0.1.2", and the README, the website in all eight languages and the store listing say so. Basic and Advanced share one version line, so Advanced's first release is Datapavan Advanced 0.2.0, built from the same commit as Datapavan Basic 0.2.0. From the next release, the APKs are `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`, and the release scripts take the edition, `basic` unless told otherwise; 0.1.2's published files keep their names.
 - Datapavan becomes three editions of one app (ADR 0045), built from one module with `-Pdatapavan.edition`:
   - **Datapavan Basic** keeps the released app's package and key, `org.visadahyu.datapavan`, and never has network access. The released "Datapavan" is called "Datapavan Basic" from its next version, and so is its Google Play build.

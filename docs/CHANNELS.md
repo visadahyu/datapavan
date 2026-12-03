@@ -1,13 +1,16 @@
 # Distribution channels
 
 Status: Datapavan Basic 0.1.2, the first release for everyone, is out on GitHub Releases and the website since 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked in early 2027; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
-release is made and signed; this file says where it goes and what each channel needs. Every channel
-carries the same APK, signed with the same offline key, so a user can move between them and every
-copy can be checked against the one published fingerprint (ADR 0024).
+release is made and signed; this file says where it goes and what each channel needs. From 0.2.0 a release holds two
+editions, Datapavan Basic and Datapavan Advanced, under one tag, each signed with an offline key of its own (ADR 0049).
+Every channel carries the same APK of an edition, signed with that edition's key, so a user can move between them and
+every copy can be checked against its edition's one published fingerprint (ADR 0024). Google Play carries Basic alone,
+signed by Google (ADR 0031). From 0.2.0 both editions are published as previews, with no GitHub pre-release flag, so
+that Obtainium's default still finds them (the maintainer, 2026-11-30).
 
-## Order for v0.1
+## Order
 
-1. **GitHub Releases**, the source of every other channel: the signed APK, its SHA-256, the release
+1. **GitHub Releases**, the source of every other channel: each edition's signed APK, `SHA256SUMS`, the release
    notes and their signify signature (RELEASE.md, steps 5 to 7).
 2. **The website**, `datapavan.org/download/`: the same signed files from a server that keeps no access log.
 3. **F-Droid**, which builds from source and needs a reviewed merge request. Its inclusion policy
@@ -23,9 +26,10 @@ of its own, `org.visadahyu.datapavan.lite`, signed by Google ([ADR 0031](decisio
 
 ## GitHub Releases
 
-- Tag `v<version>`, not signed: the signed `notes.txt` names its commit ([RELEASE.md](RELEASE.md)). The release
-  holds the APK, `notes.txt` and `notes.txt.sig`, and the README and website carry the certificate's
-  fingerprint.
+- Tag `v<version>`, not signed: the signed `notes.txt` names its commit ([RELEASE.md](RELEASE.md)). From 0.2.0 the
+  release holds both editions' APKs, the data pack, `notes.txt`, `notes.txt.sig`, `SHA256SUMS` and each edition's
+  SBOM, and the README and website carry each edition's certificate's fingerprint. Its text is the notes' text, with
+  the preview and the release gates not met named (ADR 0039).
 - The APK's file name carries the edition (ADR 0045; the maintainer, 2026-11-14): `datapavan-basic-<version>.apk`
   and, from 0.2.0, `datapavan-advanced-<version>.apk`, built from the same commit at the same version. The
   published 0.1.2 keeps `datapavan-0.1.2.apk`, which its signed notes and `SHA256SUMS` name.
@@ -96,14 +100,16 @@ requests from GitLab to Codeberg.
   a real `commit:`) and fdroiddata's `srclibs/rustup.yml` in a directory with `config.yml`, and run in
   the image: `fdroid fetch_srclibs <appid>:<code>`, then `fdroid build --on-server --no-tarball
   <appid>:<code>`.
-- **Anti-features:** none expected. The app has no network access, no tracking and no non-free
-  dependencies.
+- **Anti-features:** none expected for Basic, which has no network access, no tracking and no non-free
+  dependencies. Advanced's are read with its recipe before it is filed.
 
 ## Obtainium
 
 Nothing to submit. The README's section on checking a copy names the repository's URL and the
 fingerprint to compare after the first install, since Obtainium checks updates against the installed
-key.
+key. From 0.2.0 a release holds two APKs, so the README and the website give each edition's APK filter:
+`datapavan-basic-.*\.apk` for Basic and `datapavan-advanced-.*\.apk` for Advanced. What Obtainium does for someone who
+added the repository for 0.1.2, whose APK was `datapavan-0.1.2.apk`, has not been tried yet.
 
 ## The website
 

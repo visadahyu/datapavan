@@ -123,7 +123,11 @@ the maintainer in person and the offline system, in the strategy repository's st
    items under the new version, with the same date; write
    `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters at most) and its
    translations, and Advanced's changelog, `docs/changelogs/advanced/<its versionCode>.txt` (500 characters at most;
-   in the notes and the GitHub release only, until Advanced's F-Droid recipe gives it a store place). If the interface changed, take the store images again with `scripts/store-images.sh`
+   in the notes and the GitHub release only, until Advanced's F-Droid recipe gives it a store place); and the
+   release's own statement, `docs/changelogs/notes/<version>.txt`, which `scripts/prepare-signing.sh` puts in the
+   notes after the sentence to teach: what changed in that sentence, that the editions are previews until an
+   independent review, and each release gate of ADR 0039 the release has not met, by name, with its plan (ADR 0039:
+   "A gate that cannot be met yet is named in the release's notes"). If the interface changed, take the store images again with `scripts/store-images.sh`
    on an emulator with CI's image (`dp-api35-ci`) at a phone's size (`wm size 1080x2400; wm density 420`): the icon from the launcher
    icon's layers, and six screenshots per language in SystemUI's demo mode.
 2. **Strings.** No `strings_untranslated.xml` is left under `android/*/src/main/res/values/`: strings added in
@@ -211,7 +215,8 @@ the maintainer in person and the offline system, in the strategy repository's st
 6. **Release notes, signed.** The notes name the version, the commit, the data pack and its fingerprint, each
    edition's APK, its SHA-256 and its certificate's fingerprint (and "Rotated from:" after a rotation), each
    edition's changelog and the sentence to teach (ADR 0045, decision 4: "Genuine Datapavan Basic never has internet
-   access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, …"). They
+   access. Genuine Datapavan Advanced uses it only for your own apps' traffic and the servers you choose, …"), then
+   the release's statement (step 1) and the build's provenance. They
    are signed once, in Basic's boot, with the release notes key (`signify-openbsd -S -e -s datapavan-notes-1.sec -m
    notes.txt`), so that users and channel operators can check them with `signify -V -e` (ADR 0024, point 3).
 7. **Check what came back** on the main system, from the published keys only:

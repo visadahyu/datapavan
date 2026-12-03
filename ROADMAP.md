@@ -45,8 +45,9 @@ Datapavan Advanced 0.2.0 adds its own gates:
 - a compatibility matrix kept current;
 - a second way to get the apps.
 
-A build of Datapavan Advanced that has not had an independent security review goes only to identified testers. 1.0 is
-reached by the gates, not by a count of features.
+Until an independent security review, both editions are published as previews and say so in words; for 0.2.0 the
+maintainer decided this on 2026-11-30, in place of keeping Advanced to identified testers (ADR 0039, as amended), and
+its notes name each gate it does not meet. 1.0 is reached by the gates, not by a count of features.
 
 ### v0.1 "Audit", Datapavan Basic: no VPN, no INTERNET permission
 

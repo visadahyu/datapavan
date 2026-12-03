@@ -3,6 +3,8 @@
 - Status: Accepted (by the maintainer on 2026-11-12)
 - Date: 2026-11-12
 - Amended on 2026-11-23: gate 9 of 0.2.0, accessibility (the accessibility unit, approved by the maintainer).
+- Amended on 2026-11-30: 0.2.0 of both editions is published for everyone as a preview (the maintainer's decision,
+  below).
 
 ## Context
 
@@ -70,6 +72,15 @@ stated.
 - published compatibility and device matrices;
 - native review of every UI language;
 - a second holder of the signing keys.
+
+**0.2.0, a preview for everyone (the maintainer, 2026-11-30).** No free route to an independent review was found
+before 0.2.0. So both editions of 0.2.0 are published openly, on GitHub, the website and through Obtainium, each
+called a preview in words: Datapavan Advanced's first run and both editions' About page say that no one outside the
+project has reviewed their code yet, and so do the store texts, the website and the release notes. The release has no
+GitHub pre-release flag, so that Obtainium's default still finds it. The independent review is the project's first
+cost once funding comes. Every gate above that 0.2.0 does not meet is named in its notes
+(`docs/changelogs/notes/0.2.0.txt`). This takes the place, for 0.2.0, of the paragraph above that keeps an
+unreviewed build of Advanced to identified testers.
 
 ## Consequences
 

@@ -8,7 +8,9 @@ are separate, so that a leak of one cannot forge what the others sign.
 Before 0.2.0 two more are made the same way and published here: Datapavan Advanced's own APK signing
 certificate, `datapavan-advanced-release.pem` (ADR 0049: one key for each edition), and the code
 transparency certificate of Datapavan Basic on Google Play, `datapavan-play-transparency.pem` (ADR 0057).
-Until then, the certificate below is Datapavan Basic's.
+Until then, the certificate below is Datapavan Basic's. From 0.2.0 the two editions are released together: one tag
+holds both APKs, each signed with its own edition's key, and one notes file names each APK's SHA-256 and each
+edition's certificate.
 
 ## The APK signing certificate
 
@@ -44,8 +46,8 @@ signify-openbsd -V -e -p keys/datapavan-data-1.pub -x datapavan-data-N.pack -m /
 
 ## The release notes key
 
-[datapavan-notes-1.pub](datapavan-notes-1.pub) signs each release's notes, which name the commit, the
-APK's SHA-256 and the certificate's fingerprint:
+[datapavan-notes-1.pub](datapavan-notes-1.pub) signs each release's notes, which name the commit and, for each
+edition, its APK's SHA-256 and its certificate's fingerprint:
 
 ```
 RWQ/vFWwVJPevJW9d5d398A2Pp/MTT0TkpvR+7gsVitHUETHkb92YCvk

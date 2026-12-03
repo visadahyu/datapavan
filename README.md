@@ -3,13 +3,16 @@
 Website: <https://datapavan.org>
 
 **Datapavan shows what the apps on your Android phone can reach and how much they send, and guides you
-to the Android settings that limit it.** Who they send to, and blocking, are planned for v0.2 and v0.3. Everything runs on the device. It needs no root and no cloud service, and version
-0.1 does not even have permission to use the internet.
+to the Android settings that limit it.** Datapavan Advanced also shows where each app connects, and can block known
+trackers; fuller blocking is planned for v0.3. Everything runs on the device. It needs no root and no cloud service,
+and Datapavan Basic does not even have permission to use the internet.
 
 It comes as editions of one app ([ADR 0045](docs/decisions/0045-three-editions-of-one-app.md)): **Datapavan
-Basic**, the released app, which never has internet access, and **Datapavan Advanced**, whose first release,
-0.2.0, adds a local VPN that shows where each app connects, with tracker blocking and encrypted DNS. Both are free
-and share one version line. **Datapavan Enterprise** is the edition for organisations (stage 2).
+Basic**, which never has internet access, and **Datapavan Advanced**, whose first release, 0.2.0, adds a local VPN
+that shows where each app connects, with tracker blocking and encrypted DNS. Both are free and share one version
+line. From 0.2.0 both are published as **previews**: no one outside the project has reviewed their code or their
+security yet ([ADR 0039](docs/decisions/0039-release-gates.md)). **Datapavan Enterprise** is the edition for
+organisations (stage 2).
 
 > Status: **pre-alpha.** Milestones M1 (the build skeleton), M2 (the app and permission audit), M3
 > (the code scanner and its data) and M4 (network use per app) are complete. M5, the first release, is
@@ -32,8 +35,9 @@ see what left, where it went, and when.**
 
 ## What it does today
 
-Built in milestones M2 to M4. It is checked on every change on an Android 15 emulator in CI, and was
-checked on Android 11 and 17 emulators and on Galaxy A40 and A56 phones.
+Built in milestones M2 to M4, in both editions. It is checked on every change on an Android 15 emulator in CI, and was
+checked on Android 11 and 17 emulators and on Galaxy A40 and A56 phones. The device tests cover Samsung phones and the
+emulators only, until phones of other makers join the lab.
 
 - **App and permission audit.** Every installed app, with its install source, dates, dangerous
   permissions and special access (accessibility, notification listener, device admin, overlay, usage
@@ -117,31 +121,53 @@ checked on Android 11 and 17 emulators and on Galaxy A40 and A56 phones.
 - **Is this copy genuine?** The app shows its own signing key, checks it against its own list, and says
   plainly that the real check is to compare the key with the one published with each release (ADR
   0024). *Why:* a privacy tool is a tempting thing to fake.
+- **Keep nothing on this phone** (ADR 0047), in both editions, from 0.2.0. At its first start each edition asks
+  whether someone else could look through this phone; with the switch on, Datapavan keeps no record of what other apps
+  did and no history of what you did. A panic app you connect, such as Ripple, can make it delete its records. *Why:*
+  a phone can be searched at a border, at a checkpoint or at home, and what an app keeps is then found. The website's
+  [guide](https://datapavan.org/phone-search/) says what it keeps, what it does not, and what no app can hide.
+
+Datapavan Advanced adds, from 0.2.0:
+
+- **Where each app connects.** A VPN that runs on the phone, with no server of its own, notes each connection with its
+  app, name, address, network and bytes. "Now" shows the last minutes, and a connection log keeps days only if you
+  choose; it keeps nothing until you do (ADR 0040). *Why:* this is the question users actually ask, and only the
+  phone itself can answer it.
+- **Beside your circumvention tool** (ADR 0038). Advanced stays the phone's VPN and sends the apps you choose through
+  the tool's local proxy, so the tool becomes a pipe, not the owner of the network. It finds the tool by itself, from
+  the table of tools, and the website has a guide for each tool's proxy mode. *Why:* Android allows one VPN at a time,
+  and people under censorship should not have to choose between access and safety. See
+  [docs/RESTRICTED-REGIONS.md](docs/RESTRICTED-REGIONS.md).
+- **WireGuard** (ADR 0035). The apps you choose go through your own WireGuard servers, from configuration files you
+  add. *Why:* many VPN services hand out WireGuard files, and Advanced can carry them while it keeps its own view.
+- **Encrypted DNS** (ADR 0042). The names that apps going directly look up are sent by Oblivious DoH by default,
+  whenever an encrypted way answers, so the relay does not see the name and the resolver does not see the phone's
+  address. *Why:* a network can read plain
+  DNS, and change it.
+- **Tracker blocking** (ADR 0053), off until you turn it on: the hosts of Datapavan's own table of tracker SDKs, with
+  a one-tap undo. *Why:* the user can keep an app and still refuse its trackers' hosts.
+- **What it says it cannot hide** (ADR 0041). Android tells every app that a VPN runs, and Advanced says so; an app
+  that refuses a VPN can be left out of it. *Why:* for someone without a circumvention tool, the VPN itself can be the
+  signal.
 
 ## What comes next
 
 Each item is designed in [docs/DESIGN.md](docs/DESIGN.md) and [docs/VPN.md](docs/VPN.md), but not built
-yet. They land in Datapavan Advanced, from 0.2.0; what needs no network comes to Datapavan Basic as well.
+yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well.
 
-- **Connection log** (v0.2). A local VPN, with no server, records which domain and organisation each app
-  talks to. *Why:* this is the question users actually ask, and only the phone itself can answer it.
-- **Sensor activity log** (v0.2). When the microphone recorded or the camera was on, with an alert for
+- **Sensor activity log** (0.2.1). When the microphone recorded or the camera was on, with an alert for
   use while the screen is off. *Why:* Android does not tell other apps which app is recording, so without
   a record nobody can check this afterwards.
-- **Cross-checks** (v0.2). Datapavan's own records against Android's: sensor use, and Android's per-app
+- **Cross-checks** (0.2.1). Datapavan's own records against Android's: sensor use, and Android's per-app
   data accounting against what the VPN saw. *Why:* a contradiction between two records is evidence, for
   example of traffic that went around the VPN.
-- **Unusual behaviour** (v0.2). The shape of each app's traffic: a steady, audio-like upload, or large
+- **Unusual behaviour** (0.2.1). The shape of each app's traffic: a steady, audio-like upload, or large
   uploads while the user only scrolled. Datapavan never decrypts traffic. *Why:* content stays encrypted,
   but its shape does not. A baseline learned on the phone only detects change, so uploads are also split
   by destination and compared with the project's lab measurements.
-- **Chaining with circumvention tools** (v0.2). Datapavan Advanced stays the phone's VPN and sends traffic
-  through the tool's local proxy, so the tool becomes a pipe, not the owner of the network. *Why:* Android
-  allows one VPN at a time, and people under censorship should not have to choose between access and
-  safety. See [docs/RESTRICTED-REGIONS.md](docs/RESTRICTED-REGIONS.md).
-- **Blocking** (v0.3): network access per app, tracker domains, and "notifications yes, hidden uploads
-  no", which allows an app the network only while it is on screen. *Why:* notifications arrive through
-  the system's push service, so most apps need no connection of their own in the background.
+- **Fuller blocking** (v0.3): network access per app, and "notifications yes, hidden uploads no", which allows
+  an app the network only while it is on screen. *Why:* notifications arrive through the system's push service,
+  so most apps need no connection of their own in the background.
 - **Reports** (v0.4): a weekly report, a GDPR Article 15 data-access request for each company whose
   trackers were seen, and each app's declared data practices compared with what was observed. *Why:*
   every observation is a concrete reason to ask a company what it holds.
@@ -156,14 +182,21 @@ stage that addresses it, is listed in [docs/DESIGN.md](docs/DESIGN.md#2-what-we-
 The tracker scan looks for known names in an app's code, as εxodus does, so an SDK that is renamed,
 obfuscated or loaded later is missed. Finding nothing is not proof that nothing is there.
 
+Datapavan Advanced cannot hide that a VPN runs, and it changes no address: it is not a VPN service. It does not see
+the traffic of apps left out of it, of another VPN, or of a work profile, a private space or another user, and it
+never reads what apps send inside encrypted connections ([ADR 0041](docs/decisions/0041-visibility-and-coexistence.md)).
+
 ## Checking a copy
 
 Datapavan Basic 0.1.2 is on [GitHub Releases](https://github.com/visadahyu/datapavan/releases/tag/v0.1.2) and
 [the website](https://datapavan.org/download/datapavan-0.1.2.apk). F-Droid is asked in early 2027, after the
 three months of development its policy asks for. [Obtainium](https://github.com/ImranR98/Obtainium) can follow this repository's URL. Each edition
 has a signing key of its own (ADR 0049): Datapavan Advanced's fingerprint is published here with its first release,
-0.2.0. Basic on Google Play, once there, is signed by Google (ADR 0031). Every other genuine copy of Datapavan Basic
-is signed with one key, and the SHA-256 fingerprint of its certificate is:
+0.2.0. From 0.2.0 one tag holds both editions, `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`,
+with one signed notes file that names each APK's hash and each edition's certificate; in Obtainium, the APK filter
+`datapavan-basic-.*\.apk` or `datapavan-advanced-.*\.apk` picks the edition. Basic on Google Play, once there, is
+signed by Google (ADR 0031). Every other genuine copy of Datapavan Basic is signed with one key, and the SHA-256
+fingerprint of its certificate is:
 
 ```
 FA:6A:24:04:2A:BC:AC:8B:
@@ -177,7 +210,8 @@ text: for example [AppVerifier](https://github.com/soupslurpr/AppVerifier) on th
 `apksigner verify --print-certs` on a computer. After that, Android refuses updates signed with another
 key. **Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced, from 0.2.0, uses it only
 for your own apps' traffic and the servers you choose, and never asks for your camera, microphone, location,
-contacts, messages or call log. No Datapavan app ever asks you for money.**
+contacts, messages or call log. No Datapavan app ever asks you for money.** Until 0.1.2 the sentence said that
+genuine Datapavan has no internet access, which stays true of Basic.
 
 Data packs are signed with the key `RWSw7mCAus7/cGyV88xK46P7J51/oMhXNl/V6+25UHD888smCReEQdRB`, and release notes with
 `RWQ/vFWwVJPevJW9d5d398A2Pp/MTT0TkpvR+7gsVitHUETHkb92YCvk`. The files, and the commands that check with them, are in
@@ -201,7 +235,7 @@ Data packs are signed with the key `RWSw7mCAus7/cGyV88xK46P7J51/oMhXNl/V6+25UHD8
 - **No Google Play Services.** It does not depend on Google's services.
 - **Open source.** You can read the code behind these claims. `scripts/reproducible.sh` compares two release
   builds, [docs/CHANNELS.md](docs/CHANNELS.md) records F-Droid's build matching ours on one commit, and
-  releases will be signed with keys kept offline.
+  releases are signed with keys kept offline.
 - **Plain language.** Every finding is explained so that anyone can understand it.
 - **Hands off other apps.** Datapavan never modifies or injects into other apps. It works only at the system and network level.
 
