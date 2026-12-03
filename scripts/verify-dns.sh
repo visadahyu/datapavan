@@ -36,6 +36,11 @@
 #  10. a target's key rotated (review S-M1): its pair is held, the other carries the names, the key is fetched
 #      later at the target's own addresses, and the pair answers again.
 #
+# Once the tunnel is up, a step's result is said only while the network part runs: a step that finds its process gone,
+# or its service's dump with no way, fails at once and names it, rather than going on with no network part (CI run
+# 47075547223). The lookups clear only logcat's main buffer, so that a crash's stack stays in the crash buffer, which a
+# failure prints and its evidence keeps.
+#
 #   scripts/verify-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #
 #   DNSLAB_RELAY=caddy     the lab's relay is Datapavan's own as its server runs it (ADR 0055: Debian 13's Caddy with
@@ -85,11 +90,14 @@ dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.networ
 way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 held() { sed -n 's/^ *dns-held //p' <<<"$(dump)"; }
 workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
+# Clears what the workload app logged before: the main buffer alone. logcat -c with no buffer named clears the crash
+# buffer too, which took the stack of the network part's crash in CI run 47075547223 from its failure and its evidence.
+clear_workload_log() { adb logcat -b main -c; }
 # Looks $1 up in the workload app, through Android's resolver; prints the address, or "failed".
 lookup() {
     # A new process each time: Android's libcore keeps an answer for two seconds in the app's own memory.
     adb shell am force-stop "$WORKLOAD"
-    adb logcat -c
+    clear_workload_log
     adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es name "$1" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(workload_log)" && break
@@ -117,6 +125,7 @@ asked_target() {
 fail() {
     check_failed "$*"
     echo "DNS CHECK FAILED: $*" >&2
+    echo "the network part's process: $(network_pid | grep . || echo "not running")" >&2
     echo "the network part's DNS state:" >&2
     grep -E '^ *dns-' <<<"$(dump)" >&2 || true
     echo "The censor's counts:" >&2
@@ -129,8 +138,32 @@ vpn_up() {
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
     [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
 }
+# Set once the tunnel first came up: from then on a step's result is said only while the network part runs (running).
+STARTED=""
+# The network part's process ID, or nothing where it does not run.
+network_pid() { adb shell pidof "$PKG:network" | tr -d '\r' || true; }
+# Whether the network part runs: its process, and its service's dump, which always has a way ("off" where no engine
+# runs). A step that finds it not running fails at once, naming it, rather than going on without it: in CI run
+# 47075547223 its process crashed in step 6's "port 853 blocked", whose result then read "the next way answers ()", and
+# the check failed two steps later at something else. Each step's result comes here, through ok and expect.
+running() {
+    [ -n "$STARTED" ] || return 0
+    local pid now
+    pid=$(network_pid)
+    [ -n "$pid" ] || fail "$1: the network part is not running (no process $PKG:network)"
+    now=$(way)
+    # Read once more: a dump that dumpsys cut short at its timeout has no way either.
+    [ -n "$now" ] || { sleep 1; now=$(way); }
+    [ -n "$now" ] || fail "$1: the network part is not running (process $pid, whose service's dump has no way)"
+}
+# A step's result, said once the network part is found running.
+ok() {
+    running "$1"
+    echo "ok: $1"
+}
 expect() {
     # $1 what, $2 got, $3 wanted
+    running "$1"
     [ "$2" = "$3" ] || fail "$1: got '$2', wanted '$3'"
     echo "ok: $1 ($2)"
 }
@@ -164,7 +197,7 @@ command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || skip "no Doc
 "$LAB" up >"$WORK/fronts" || fail "the DNS lab did not start"
 . <(sed -n 's/^\([a-z-]*\)=\(.*\)$/FRONT_\1=\2/p' "$WORK/fronts" | tr '-' '_')
 "$LAB" data "$WORK/data" >/dev/null || fail "the lab's datasets were not written"
-echo "ok: the DNS lab runs; fronts $(tr '\n' ' ' <"$WORK/fronts")"
+ok "the DNS lab runs; fronts $(tr '\n' ' ' <"$WORK/fronts")"
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
 adb install -r "$APK" >/dev/null
@@ -176,9 +209,9 @@ adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 # Then a lookup that slipped past the network part would show in the lab's log as well; otherwise only the network
 # part's own exchanges do.
 if [ "$(lookup printer.home.arpa)" = 192.168.1.50 ]; then
-    echo "ok: the emulator's own resolver is the lab's too: a lookup past the network part would show in its log"
+    ok "the emulator's own resolver is the lab's too: a lookup past the network part would show in its log"
 else
-    echo "ok: the emulator's own resolver is not the lab's; the network part is pointed at the lab's resolver below"
+    ok "the emulator's own resolver is not the lab's; the network part is pointed at the lab's resolver below"
 fi
 
 # The lab's tables and root in the network part's files, in place of the pack's (debug builds only).
@@ -192,6 +225,7 @@ profile_off "$PKG"
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
+STARTED=1
 applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
 expect "the network part read the lab's tables (relays targets pairs presets)" "$applied" "1 2 2 2"
 # The network's resolver is the lab's from here on, through its censor's front on this computer's loopback, as the
@@ -208,10 +242,10 @@ for _ in $(seq 1 20); do
     sleep 1
 done
 if [ -n "$validated" ]; then
-    echo "ok: Android's own validation of the network reached the engine"
+    ok "Android's own validation of the network reached the engine"
 else
     dump dns-validated on >/dev/null
-    echo "ok: Android cannot validate the network here (its resolver knows only the lab's names): the engine is told it is"
+    ok "Android cannot validate the network here (its resolver knows only the lab's names): the engine is told it is"
 fi
 
 # 0. "Notify me" without Android's leave to notify (Android 13 and later): the switch asks; refused, it stays off
@@ -230,7 +264,7 @@ if all_steps && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 3
     sleep 1
     scroll_to "Android does not let Datapavan show notifications" || fail "refused, the screen does not say why"
     grep -q "dns-notify off" <<<"$(dump)" || fail "refused, \"Notify me\" did not stay off"
-    echo "ok: refused Android's leave to notify, \"Notify me\" stayed off and the screen said why"
+    ok "refused Android's leave to notify, \"Notify me\" stayed off and the screen said why"
     adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 fi
 
@@ -246,7 +280,7 @@ case "$probe" in
     10.53.2.2) target=target-b ;;
     *) fail "a direct app's name goes by ODoH to a lab target: got '$probe', wanted 10.53.1.1 or 10.53.2.2" ;;
 esac
-echo "ok: a direct app's name goes by ODoH ($target answered)"
+ok "a direct app's name goes by ODoH ($target answered)"
 expect "the network part's way" "$(way)" "odoh lab-relay lab-$target"
 name=$(fresh)
 target_mark=$(mark "$target")
@@ -255,7 +289,7 @@ asked "$target" "$name" "$target_mark" || fail "the target of the network part's
 asked resolver "$name" "$resolver_mark" && fail "the network's resolver saw $name"
 asked resolver "probe.dnslab.test" "$resolver_mark" && fail "the network's resolver saw probe.dnslab.test"
 asked resolver "dnslab.test" "$resolver_mark" && fail "the network's resolver saw a name of the lab's servers: the network part looked one up"
-echo "ok: the network's resolver saw none of these names, nor any of the lab's servers"
+ok "the network's resolver saw none of these names, nor any of the lab's servers"
 
 # 1b. The tunnel set up again (ADR 0044, unit 12b): the engine that takes it has the resolver before its first
 # packet, so no lookup slips to the network's resolver meanwhile.
@@ -270,7 +304,7 @@ done
 for name in $names; do
     asked resolver "$name" "$resolver_mark" && fail "after the tunnel was set up again, the network's resolver saw $name"
 done
-echo "ok: the tunnel set up again, and the network's resolver saw none of the lookups around it"
+ok "the tunnel set up again, and the network's resolver saw none of the lookups around it"
 
 # 2. Android's opportunistic DNS over TLS: port 853 at the network part's address refused, lookups on port 53.
 PRIVATE_MODE=$(adb shell settings get global private_dns_mode | tr -d '\r')
@@ -284,7 +318,7 @@ case "$probe" in
     *) fail "with Private DNS on automatic, a name did not go by ODoH to a lab target: got '$probe', wanted 10.53.1.1 or 10.53.2.2" ;;
 esac
 [[ "$(way)" == odoh* ]] || fail "with Private DNS on automatic, the network part's way is not ODoH: $(way)"
-echo "ok: with Private DNS on automatic, names still go by ODoH ($probe)"
+ok "with Private DNS on automatic, names still go by ODoH ($probe)"
 # The network part's DNS addresses, of the set the tunnel took (ADR 0041): Android may try either family.
 read -r dns4 dns6 < <(sed -n 's/^ *addresses [^ ]* [^ ]* \([^ ]*\) [^ ]* \([^ ]*\)$/\1 \2/p' <<<"$(dump)")
 refused=0
@@ -297,7 +331,7 @@ if [ "$refused" -lt 1 ]; then
     grep -E '^ *(addresses|flow tcp .*:853 )' <<<"$(dump)" >&2 || true
     fail "Android's DNS over TLS to the network part's addresses ($dns4, $dns6) at port 853 was never seen refused"
 fi
-echo "ok: flows to the network part's address at port 853 refused: $refused"
+ok "flows to the network part's address at port 853 refused: $refused"
 adb shell settings put global private_dns_mode "${PRIVATE_MODE/null/off}"
 PRIVATE_MODE=""
 
@@ -349,7 +383,7 @@ name=$(fresh)
 lookup "$name" >/dev/null
 asked dot "$name" "$dot_mark" || fail "after the change, the lab's DoT server was not asked $name ($(way))"
 [ "$(dot_open)" -ge 1 ] 2>/dev/null || fail "after the change, no new DoT connection: '$(dump dot-connections | grep dot-connections)'"
-echo "ok: the network beneath changed with a DoT connection open: the network part kept running, closed it, and opened a new one"
+ok "the network beneath changed with a DoT connection open: the network part kept running, closed it, and opened a new one"
 dump dns-only off >/dev/null
 dump dns-choice odoh >/dev/null
 
@@ -375,7 +409,7 @@ cpu() { adb shell cat "/proc/$network_pid/stat" | tr -d '\r' | awk '{print $14 +
 # prints how many of them it logged an answer or a failure for.
 lookups() {
     adb shell am force-stop "$WORKLOAD"
-    adb logcat -c
+    clear_workload_log
     adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es names "$1" >/dev/null
     for _ in $(seq 1 180); do
         grep -qx done <<<"$(workload_log)" && break
@@ -423,7 +457,7 @@ for choice in "odoh" "preset lab-doh" "preset lab-dot"; do
     [ "$plain_p50" -le "$BUDGET_PLAIN_P50_MS" ] && [ "$p50" -le $((plain_p50 + BUDGET_P50_ABOVE_MS)) ] &&
         [ "$p95" -le $((plain_p95 + BUDGET_P95_ABOVE_MS)) ] ||
         fail "$carry in the lab over the budget of ADR 0039 (the way's p50 at most $BUDGET_P50_ABOVE_MS ms above plain DNS's, its p95 at most $BUDGET_P95_ABOVE_MS ms above, plain DNS's p50 at most $BUDGET_PLAIN_P50_MS ms): $figures"
-    echo "ok: $carry in the lab, within the budget (ADR 0039): $figures; the network part's CPU per lookup $(( (after - before) * 10 / (2 * BUDGET_LOOKUPS) )) ms ($((2 * BUDGET_LOOKUPS)) lookups, half of them local)"
+    ok "$carry in the lab, within the budget (ADR 0039): $figures; the network part's CPU per lookup $(( (after - before) * 10 / (2 * BUDGET_LOOKUPS) )) ms ($((2 * BUDGET_LOOKUPS)) lookups, half of them local)"
 done
 dump dns-choice odoh >/dev/null
 
@@ -436,7 +470,7 @@ name=$(fresh)
 expect "strict, every way down: the app gets no address" "$(lookup "$name")" failed
 asked resolver "$name" "$resolver_mark" && fail "strict: the network's resolver saw $name"
 [[ "$(way)" == failing* ]] || fail "strict: the state does not say failing: $(way)"
-echo "ok: strict sent nothing to the network's resolver, and the network part's state says $(way)"
+ok "strict sent nothing to the network's resolver, and the network part's state says $(way)"
 expect "strict: a local name still goes to the network's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 
 # 5. Outside strict: the fallback, its notification, and its end.
@@ -448,7 +482,7 @@ asked resolver "$name" "$resolver_mark" || fail "outside strict the network's re
 [[ "$(way)" == fallback* ]] || fail "the state does not say fallback: $(way)"
 sleep 1
 grep -q "id=7203" <<<"$(adb shell dumpsys notification --noredact | tr -d '\r')" || fail "the fallback's notification is not shown"
-echo "ok: outside strict the network's resolver answered, the state says $(way), and the notification shows"
+ok "outside strict the network's resolver answered, the state says $(way), and the notification shows"
 all_pass
 # Target A's operator's own DoH answers as target A does: the way, not the address, says ODoH is back.
 climbed=""
@@ -459,10 +493,10 @@ for _ in $(seq 1 40); do
 done
 [ -n "$climbed" ] || fail "the names did not climb back to ODoH once the ways answered"
 [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] || fail "the network part's way once the ways came back is not ODoH through a lab pair: $(way)"
-echo "ok: the network part's way once the ways came back ($(way))"
+ok "the network part's way once the ways came back ($(way))"
 sleep 1
 grep -q "id=7203" <<<"$(adb shell dumpsys notification --noredact | tr -d '\r')" && fail "the notification stayed after the fallback ended"
-echo "ok: the fallback ended and its notification went"
+ok "the fallback ended and its notification went"
 
 # 6. The censor's methods one by one.
 # Step 5's drops held the rungs below ODoH for their back-off (up to ladder::BACKOFF_MOST, a minute), and ODoH
@@ -479,17 +513,17 @@ done
 name=$(fresh)
 lookup "$name" >/dev/null
 [[ "$(way)" == doh-target* || "$(way)" == preset* ]] || fail "a reset on the relay's name did not move to the next way: $(way)"
-echo "ok: a reset on the relay's server name: the next way answers ($(way)); held $(held)"
+ok "a reset on the relay's server name: the next way answers ($(way)); held $(held)"
 "$LAB" censor relay pass >/dev/null
 expect "ODoH stays held after a reset, though the relay answers again" "$(lookup probe.dnslab.test)" "$(lookup probe.dnslab.test)"
 [[ "$(way)" != odoh* ]] || fail "ODoH was not held after the reset"
-echo "ok: ODoH held after the reset ($(way))"
+ok "ODoH held after the reset ($(way))"
 dump dns-choice preset lab-dot >/dev/null
 "$LAB" censor dot block >/dev/null
 name=$(fresh)
 lookup "$name" >/dev/null
 [[ "$(way)" != choice ]] || fail "port 853 blocked: the DoT preset still answered"
-echo "ok: port 853 blocked: the next way answers ($(way))"
+ok "port 853 blocked: the next way answers ($(way))"
 # "Only this resolver" (review R-M1): nothing else is asked, the network's resolver included.
 dump dns-only on >/dev/null
 targets=$(target_marks)
@@ -498,7 +532,7 @@ name=$(fresh)
 expect "port 853 blocked, only this resolver: the app gets no address" "$(lookup "$name")" failed
 asked_target "$name" "$targets" && fail "only this resolver: a target was asked $name"
 asked resolver "$name" "$resolver_mark" && fail "only this resolver: the network's resolver saw $name"
-echo "ok: only this resolver: nothing else was asked ($(way))"
+ok "only this resolver: nothing else was asked ($(way))"
 dump dns-only off >/dev/null
 "$LAB" censor dot pass >/dev/null
 dump dns-choice odoh >/dev/null
@@ -508,7 +542,7 @@ dump dns-choice odoh >/dev/null
 # ODoH is still held from the reset above: whichever encrypted way answers, its own address, never the forged one.
 encrypted=$(lookup probe.dnslab.test)
 case $encrypted in
-    10.53.1.1 | 10.53.2.2 | 10.53.3.3 | 10.53.4.4) echo "ok: an injected answer never reaches a name that goes encrypted ($encrypted, $(way))" ;;
+    10.53.1.1 | 10.53.2.2 | 10.53.3.3 | 10.53.4.4) ok "an injected answer never reaches a name that goes encrypted ($encrypted, $(way))" ;;
     *) fail "with the network's resolver forging answers, a name that goes encrypted got '$encrypted'" ;;
 esac
 expect "an injected answer reaches a local name, which only the network's resolver answers" "$(lookup printer.home.arpa)" 10.53.6.6
@@ -530,7 +564,7 @@ before=$(held)
 for front in relay target-a target-b doh dot; do "$LAB" censor "$front" reset >/dev/null; done
 lookup "$(fresh)" >/dev/null
 [ "$(held)" -le "$before" ] || fail "behind a captive portal, failures held ways: $(held) held, $before before"
-echo "ok: behind a captive portal, failures held nothing new ($(held) held, $before before)"
+ok "behind a captive portal, failures held nothing new ($(held) held, $before before)"
 all_pass
 dump dns-validated on >/dev/null
 fi
@@ -565,7 +599,7 @@ done
 asked_target probe.dnslab.test "$targets" || fail "the endpoint's name did not go by ODoH"
 asked resolver probe.dnslab.test "$resolver_mark" && fail "the endpoint's name reached the network's resolver"
 state=$(sed -n 's/^ *tunnel 9 //p' <<<"$(dump)")
-echo "ok: the WireGuard endpoint's name went by ODoH, not to the network's resolver (tunnel state: $state)"
+ok "the WireGuard endpoint's name went by ODoH, not to the network's resolver (tunnel state: $state)"
 dump tunnel-remove 9 >/dev/null
 # The workload app back on its own way: a removed configuration's apps wait for it otherwise.
 dump tunnel-route "$uid" 0 >/dev/null
@@ -585,7 +619,7 @@ asked resolver nas.office.example "$resolver_mark" || fail "nas.office.example d
 leak="leak-$RANDOM.example.com"
 expect "a name under com, which the network set as its domain" "$(lookup "$leak")" failed
 asked resolver "$leak" "$resolver_mark" && fail "a name under com reached the network's resolver"
-echo "ok: com refused as a search domain; office.example's name reached the network only after the internet did not know it"
+ok "com refused as a search domain; office.example's name reached the network only after the internet did not know it"
 dump dns-search "" >/dev/null
 fi
 
@@ -600,7 +634,7 @@ name=$(fresh)
 lookup "$name" >/dev/null
 asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
 [ "$(held)" -ge 1 ] || fail "target-a's pair was not held after its 401"
-echo "ok: target-a's key rotated: the other pair carried the name ($(way)), held $(held)"
+ok "target-a's key rotated: the other pair carried the name ($(way)), held $(held)"
 # The fetch, a second or two later: the hold ends once the new key is in.
 released=""
 for _ in $(seq 1 20); do
@@ -617,7 +651,7 @@ lookup "$name" >/dev/null
 asked target-a "$name" "$target_mark" || fail "target-a's pair did not answer again after its new key"
 expect "the way after target-a's new key" "$(way)" "odoh lab-relay lab-target-a"
 dump dns-pairs default >/dev/null
-echo "ok: target-a's new key was fetched apart from the lookup, and its pair answers again"
+ok "target-a's new key was fetched apart from the lookup, and its pair answers again"
 
 if all_steps; then
     echo "== the DNS check passed"
