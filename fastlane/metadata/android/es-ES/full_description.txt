@@ -1,4 +1,4 @@
-Datapavan muestra a qué pueden acceder las apps de tu teléfono y cuánto envían, y te guía a los ajustes de Android que lo limitan. Todo se ejecuta en el teléfono. No necesita root ni cuenta, y no tiene ningún permiso para usar internet.
+Datapavan Basic muestra a qué pueden acceder las apps de tu teléfono y cuánto envían, y te guía a los ajustes de Android que lo limitan. Todo se ejecuta en el teléfono. No necesita root ni cuenta, y no tiene ningún permiso para usar internet.
 
 <b>Qué comprueba</b>
 <ul>
@@ -13,7 +13,12 @@ Datapavan muestra a qué pueden acceder las apps de tu teléfono y cuánto enví
 <b>Qué te ayuda a hacer</b>
 Un plan breve, primero los cambios que más riesgo eliminan. Cada uno abre la pantalla correcta de Android donde tú decides, y un registro en el teléfono guarda lo que cambiaste para que puedas deshacerlo. Deja fuera las apps que reconoce como esenciales.
 
+<b>Si alguien podría revisar tu teléfono</b>
+La primera vez que se inicia, pregunta si otra persona podría revisar este teléfono. Con «No guardar nada en este teléfono» activado, no guarda ningún registro de lo que hicieron otras apps ni ningún historial de lo que hiciste tú. No puede ocultar que está instalado: los ajustes de Android lo muestran, y Android guarda sus propios registros del tiempo de pantalla, la batería y el uso de datos. Una app de pánico que conectes, como Ripple, puede hacer que borre sus registros al instante.
+
 <b>Lo que nunca hace</b>
-Sin analítica, sin informes de errores, sin servidores, sin cuentas. Datapavan no envía nada a ningún sitio. El Datapavan auténtico no tiene acceso a internet y nunca lo pide: una copia que lo pida no es auténtica.
+Sin analítica, sin informes de errores, sin servidores, sin cuentas. Datapavan Basic en sí no envía nada a ningún sitio. El Datapavan Basic auténtico nunca tiene acceso a internet. El Datapavan Advanced auténtico lo usa solo para el tráfico de tus apps y para buscar nombres. No envía nada al proyecto. Nunca pide acceso a tu cámara, micrófono, ubicación, contactos, mensajes ni registro de llamadas. Ninguna app de Datapavan te pide dinero nunca. La política de privacidad en datapavan.org enumera cada conexión.
+
+Esta versión es preliminar: nadie ajeno al proyecto ha revisado todavía su código ni su seguridad.
 
 Idiomas: inglés, francés, alemán, español, ruso, chino, árabe y persa.

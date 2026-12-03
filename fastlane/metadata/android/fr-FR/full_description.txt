@@ -1,19 +1,24 @@
-Datapavan montre ce que les applis de votre téléphone peuvent atteindre et combien elles envoient, et vous guide vers les paramètres d'Android qui le limitent. Tout fonctionne sur le téléphone, sans root ni compte, et l'appli n'a même pas le droit d'utiliser Internet.
+Datapavan Basic montre ce que les applis de votre téléphone peuvent atteindre et combien elles envoient, et vous guide vers les paramètres d'Android qui le limitent. Tout fonctionne sur le téléphone. Il ne demande ni root ni compte et n'a aucune autorisation d'utiliser Internet.
 
 <b>Ce qu'il vérifie</b>
 <ul>
-<li>Chaque appli installée : sa provenance, ses autorisations sensibles et les accès spéciaux qui permettent de lire l'écran ou d'agir à votre place.</li>
-<li>Les traceurs et SDK dans le code de chaque appli, comparés sur le téléphone à la base εxodus et à la liste de Datapavan des SDK qui partagent votre connexion, donnent une assistance à distance ou enregistrent l'écran.</li>
+<li>Chaque appli installée : sa provenance, ses autorisations sensibles et les accès spéciaux qui permettent à une appli de lire l'écran ou d'agir à votre place.</li>
+<li>Les traceurs et SDK dans le code de chaque appli, comparés sur le téléphone à la base εxodus et à la liste de Datapavan des SDK qui partagent votre connexion, assurent une assistance à distance ou enregistrent l'écran.</li>
 <li>Les applis VPN, proxy et de contournement, comparées aux clés de signature officielles de leurs développeurs, pour qu'une copie modifiée se voie.</li>
-<li>Le téléphone lui-même : débogage USB et sans fil, autorités de certification ajoutées, correctif de sécurité, état du démarrage d'après l'attestation matérielle.</li>
+<li>Le téléphone lui-même : débogage USB et sans fil, autorités de certification installées par vous, correctif de sécurité et état du démarrage d'après l'attestation matérielle des clés.</li>
 <li>Les données reçues et envoyées par chaque appli en données mobiles et en Wi-Fi, et les applis non ouvertes depuis des mois qui gardent des accès.</li>
 <li>Une activité à la fois : relever les compteurs, utiliser une appli, relever encore, et voir combien elle a envoyé pendant que vous ne faisiez que regarder ou faire défiler.</li>
 </ul>
 
 <b>Ce qu'il vous aide à faire</b>
-Un plan court, en commençant par ce qui retire le plus de risque. Chaque étape ouvre l'écran d'Android où vous décidez, et un journal sur le téléphone garde ce que vous avez changé pour que vous puissiez l'annuler. Il laisse de côté les applis qu'il reconnaît comme essentielles.
+Un plan court : d'abord les changements qui retirent le plus de risque. Chacun ouvre le bon écran d'Android, où vous décidez, et un journal sur le téléphone garde ce que vous avez changé pour que vous puissiez l'annuler. Il laisse de côté les applis qu'il reconnaît comme essentielles.
+
+<b>Si quelqu'un peut parcourir votre téléphone</b>
+À son premier démarrage, il demande si quelqu'un d'autre pourrait parcourir ce téléphone. Avec « Ne rien garder sur ce téléphone » activé, il ne garde aucune trace de ce qu'ont fait les autres applis, ni historique de ce que vous avez fait. Il ne peut pas cacher qu'il est installé : il figure dans les paramètres d'Android, et Android garde ses propres traces du temps d'écran, de la batterie et de la consommation de données. Une appli de panique que vous connectez, comme Ripple, peut lui faire supprimer ses données aussitôt.
 
 <b>Ce qu'il ne fait jamais</b>
-Pas de mesure d'audience, pas de rapports de plantage, pas de serveurs, pas de comptes. Datapavan lui-même n'envoie rien. Datapavan authentique n'a pas accès à Internet et ne le demande jamais : une copie qui le demande n'est pas authentique.
+Pas de mesure d'audience, pas de rapports de plantage, pas de serveurs, pas de comptes. Datapavan Basic lui-même n'envoie rien. Datapavan Basic authentique n'a jamais accès à Internet. Datapavan Advanced authentique ne s'en sert que pour le trafic de vos applis et pour rechercher des noms. Il n'envoie rien au projet. Il ne demande jamais l'accès à l'appareil photo, au micro, à la position, aux contacts, aux messages ni au journal d'appels. Aucune appli Datapavan ne vous demande jamais d'argent. La politique de confidentialité sur datapavan.org énumère chaque connexion.
+
+Cette version est une préversion : personne en dehors du projet n'a encore examiné son code ni sa sécurité.
 
 Langues : anglais, français, allemand, espagnol, russe, chinois, arabe et persan.

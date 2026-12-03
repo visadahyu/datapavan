@@ -1,4 +1,4 @@
-Datapavan zeigt, worauf die Apps auf Ihrem Telefon zugreifen können und wie viel sie senden, und führt Sie zu den Android-Einstellungen, die das begrenzen. Alles läuft auf dem Telefon, ohne Root und ohne Konto, und die App darf das Internet überhaupt nicht nutzen.
+Datapavan Basic zeigt, worauf die Apps auf Ihrem Telefon zugreifen können und wie viel sie senden, und führt Sie zu den Android-Einstellungen, die das begrenzen. Alles läuft auf dem Telefon. Es braucht weder Root noch ein Konto und hat keinerlei Berechtigung, das Internet zu nutzen.
 
 <b>Was es prüft</b>
 <ul>
@@ -6,14 +6,19 @@ Datapavan zeigt, worauf die Apps auf Ihrem Telefon zugreifen können und wie vie
 <li>Tracker und SDKs im Code jeder App, auf dem Telefon abgeglichen mit der εxodus-Datenbank und der eigenen Liste von Datapavan mit SDKs, die Ihre Verbindung teilen, Fernwartung ermöglichen oder den Bildschirm aufzeichnen.</li>
 <li>VPN-, Proxy- und Umgehungs-Apps, geprüft gegen die offiziellen Signaturschlüssel ihrer Entwickler, damit eine veränderte Kopie auffällt.</li>
 <li>Das Telefon selbst: USB-Debugging und Debugging über WLAN, von Ihnen installierte Zertifizierungsstellen, der Sicherheitspatch und der Startzustand laut Hardware-Schlüsselattestierung.</li>
-<li>Wie viele Daten jede App über mobile Daten und WLAN empfangen und gesendet hat, und welche Apps seit Monaten nicht geöffnet wurden, aber noch Zugriffe haben.</li>
+<li>Wie viele Daten jede App über mobile Daten und WLAN empfangen und gesendet hat, und welche Apps Sie seit Monaten nicht geöffnet haben, die aber noch Zugriffe haben.</li>
 <li>Eine Aktivität nach der anderen: Zähler lesen, eine App nutzen, erneut lesen und sehen, wie viel sie gesendet hat, während Sie nur geschaut oder gescrollt haben.</li>
 </ul>
 
 <b>Wobei es Ihnen hilft</b>
 Ein kurzer Plan, zuerst die Änderungen, die das meiste Risiko entfernen. Jede öffnet den passenden Bildschirm von Android, auf dem Sie entscheiden, und ein Protokoll auf dem Telefon hält fest, was Sie geändert haben, damit Sie es rückgängig machen können. Es lässt die Apps aus, die es als unverzichtbar erkennt.
 
+<b>Wenn jemand Ihr Telefon durchsehen könnte</b>
+Beim ersten Start fragt es, ob jemand anderes dieses Telefon durchsehen könnte. Ist „Nichts auf diesem Telefon behalten“ eingeschaltet, behält es keine Aufzeichnungen darüber, was andere Apps getan haben, und keinen Verlauf dessen, was Sie getan haben. Es kann nicht verbergen, dass es installiert ist: Die Einstellungen von Android führen es auf, und Android führt eigene Aufzeichnungen über Bildschirmzeit, Akku und Datennutzung. Eine Panik-App, die Sie verbinden, etwa Ripple, kann es seine Aufzeichnungen sofort löschen lassen.
+
 <b>Was es nie tut</b>
-Keine Analyse, keine Absturzberichte, keine Server, keine Konten. Datapavan selbst sendet nichts. Echtes Datapavan hat keinen Internetzugriff und fragt nie danach: Eine Kopie, die danach fragt, ist nicht echt.
+Keine Analyse, keine Absturzberichte, keine Server, keine Konten. Datapavan Basic selbst sendet nichts irgendwohin. Echtes Datapavan Basic hat nie Internetzugriff. Echtes Datapavan Advanced nutzt ihn nur für den Datenverkehr Ihrer Apps und um Namen nachzuschlagen. Es sendet nichts an das Projekt. Es bittet nie um Zugriff auf Kamera, Mikrofon, Standort, Kontakte, Nachrichten oder Anrufliste. Keine App von Datapavan bittet Sie je um Geld. Die Datenschutzerklärung auf datapavan.org nennt jede Verbindung.
+
+Diese Version ist eine Vorschau: Niemand außerhalb des Projekts hat ihren Code oder ihre Sicherheit bisher geprüft.
 
 Sprachen: Englisch, Französisch, Deutsch, Spanisch, Russisch, Chinesisch, Arabisch und Persisch.
