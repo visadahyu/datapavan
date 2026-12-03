@@ -580,44 +580,63 @@ echo "ok: with the switch off, the log keeps the tool's connections and the pick
 # the tool for). The request by a name only the tool resolves, sent with no hello Datapavan can read, cannot be tied to
 # it, and is logged as the tool's own: the choice's confirmation says Datapavan cannot always tell them apart. "Now" then
 # shows the tool's place in full.
-# Taps the element tagged $1 ("Now" and the confirmation give their tags as resource ids), scrolling down to it, and
-# moved up first from the gesture bar when it lies there.
+# Taps the first element tagged $1 ("Now" and the confirmation give their tags as resource ids), scrolling down to it,
+# moved up first from the gesture bar when it lies there, and only once it is in the same place in two dumps a second
+# apart, at the part of it that its list shows (shown_part): a list still moving after a swipe, or a row that changed
+# between the dump and the tap, takes the tap elsewhere (CI run 47075547223, docs/ci-flakes.md). Says on stderr why it
+# gave up.
 tap_tag() {
-    local bounds height left top right bottom try
+    local bounds previous="" height left top right bottom moved=""
     for _ in $(seq 1 10); do
         has_id "$1" && break
         swipe_up
     done
     height=$(adb shell wm size | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
-    for try in 1 2; do
-        has_id "$1" || return 1
-        bounds=$(adb shell cat "$DUMP" | tr -d '\r' |
-            sed -n "s/.*resource-id=\"$1\"[^>]*bounds=\"\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]\".*/\1 \2 \3 \4/p" | sed -n 1p)
+    for _ in 1 2 3 4 5 6; do
+        has_id "$1" || { echo "tap_tag: no $1 on the screen" >&2; return 1; }
+        bounds=$(adb shell cat "$DUMP" | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ' | sed 's/ $//')
         [ -n "$bounds" ] || return 1
         read -r left top right bottom <<<"$bounds"
-        if [ "$try" = 1 ] && [ "$bottom" -gt $((height * 7 / 8)) ]; then
+        if [ -z "$moved" ] && [ "$bottom" -gt $((height * 7 / 8)) ]; then
+            moved=1
+            previous=""
             swipe_up
             continue
         fi
-        adb shell input tap $(( (left + right) / 2 )) $(( (top + bottom) / 2 ))
-        return 0
+        if [ "$bounds" = "$previous" ]; then
+            # shellcheck disable=SC2086 # the four numbers are shown_part's arguments
+            bounds=$(shown_part $bounds) || { echo "tap_tag: $1 lies outside its list" >&2; return 1; }
+            read -r left top right bottom <<<"$bounds"
+            adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2))
+            return 0
+        fi
+        previous=$bounds
+        sleep 1
     done
+    echo "tap_tag: $1 did not stay in one place over two dumps a second apart (at $bounds, before ${previous:-nowhere})" >&2
     return 1
 }
 tool_handed() { grep -qE "^proxy-logged-tools (.* )?$TOOL_UID( |$)" <<<"$(dump | sed 's/^ *//')"; }
 tool_not_handed() { grep -qE "^proxy-logged-tools -$" <<<"$(dump | sed 's/^ *//')"; }
-# The tool's row from its top, as network_now left it.
+# The tool's row from its top, as network_now left it. "Now" reads the engine every second, and the tool's row changes
+# with it: connections the tool makes add places, ordered by their bytes, each with its own link. On CI run 47075547223
+# the network part's own encrypted DNS through the tool added five resolvers' places above the test server's while the
+# link was looked for, and the tap, at the link's place in the dump before it, landed on the row, which opens the tool's
+# history (docs/ci-flakes.md). So "Now" is paused first, as a user would before tapping a line that moves.
 scroll_to_top
+tap_tag now-pause || fail "\"Now\" offers no pause of its updates"
+within 10 screen_has "Resume updates" || fail "\"Now\" did not pause its updates for the tap on the tool's link"
 tap_tag tool-log-link || fail "the tool's place in \"Now\" offers no link to log where the tool connects for itself"
 within 10 has_id tool-log-yes || fail "the link did not ask for its confirmation"
 tap_tag tool-log-yes || fail "the confirmation's yes could not be tapped"
 # Back only once the confirmation has gone, or it closes the dialog and leaves "Now" in front of the network screen,
-# which a later step then cannot bring back; and "Now" is checked gone.
+# which a later step then cannot bring back; and "Now" is checked gone, by its pause's tag, which it keeps paused.
 now_gone() {
     local screen
     dump_screen || return 1
     screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
-    ! grep -qF 'text="Pause updates"' <<<"$screen"
+    ! grep -qF 'resource-id="now-pause"' <<<"$screen"
 }
 within 10 gone_id tool-log-yes || fail "the confirmation did not close after its yes"
 adb shell input keyevent KEYCODE_BACK
