@@ -48,10 +48,9 @@ NM_OPEN_SETTLE_S=5
 NM_TRIM_SETTLE_S=10
 NM_LOAD_FLOWS=16
 NM_LOAD_MB=64
-# The budget, on the footprint's median at `open` and at `alone`, in MB. 48 is the number of the PSS budget it replaces
-# (twice the 23 MB of 2026-11-10), kept until the maintainer sets the footprint's own from the first series
-# (docs/network-memory.md).
-NETWORK_FOOTPRINT_BUDGET_MB=${NETWORK_FOOTPRINT_BUDGET_MB:-48}
+# The budget, on the footprint's median at `open` and at `alone`, in MB: 36, set by the maintainer on 2026-12-03 from
+# ten runs of main (28.2 at `open`, about 1.25 times it; Android 17 with 16 KB pages read 33.1) (docs/network-memory.md).
+NETWORK_FOOTPRINT_BUDGET_MB=${NETWORK_FOOTPRINT_BUDGET_MB:-36}
 # How far over its value before the load the footprint may stay 60 s after it: the median of the cycles' differences,
 # in percent of the median before. Ten runs of main read 1.8 to 8.3 % (docs/network-memory.md), so 15.
 NM_LOAD_SLACK_PCT=15

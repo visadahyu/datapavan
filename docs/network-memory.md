@@ -1,8 +1,8 @@
 # The network part's memory
 
 Status: built in W9 part 4 (2026-12-02), on the plan the maintainer approved and its audit's twelve findings. The
-budget's number is the maintainer's to set from the series below; until then the check keeps 48 MB, the number of the
-PSS budget it replaces.
+budget is 36 MB of footprint, set by the maintainer on 2026-12-03 from the series below: about 1.25 times the median
+with the screen open (28.2 MB), and over Android 17's 33.1 MB with 16 KB pages.
 
 ## What is measured
 
@@ -39,8 +39,8 @@ and the verdicts to the job's summary and keeps the folder as the artifact `netw
 
 `scripts/network-memory.py gate`, on the medians:
 
-1. **The budget:** the footprint at `open` and at `alone` within `NETWORK_FOOTPRINT_BUDGET_MB` (48 until the
-   maintainer sets it).
+1. **The budget:** the footprint at `open` and at `alone` within `NETWORK_FOOTPRINT_BUDGET_MB` (36, the
+   maintainer's number of 2026-12-03).
 2. **The return after the load:** 60 s after it, the footprint no more than 15 % over its value before it (the median of
    each cycle's `after` minus its `alone`; ten runs of main read 1.8 to 8.3 %).
 3. **The baseline** (`scripts/testdata/network-memory-baseline.tsv`): the footprint at each of the four unforced points
