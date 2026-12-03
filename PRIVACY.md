@@ -276,7 +276,7 @@ camera app takes the photo for it, or you pick a picture.
 | Detect screenshots and screen recording | From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android's screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection | Both editions, from 0.2.0 |
 | VPN (granted by you) | The **local** firewall. Traffic is filtered on the phone and never sent to us | Datapavan Advanced, from 0.2.0 |
 | Internet | Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it | Datapavan Advanced, from 0.2.0 |
-| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept for a phone that may be searched waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose; they name no provider and no configuration | Datapavan Advanced, from 0.2.0 |
+| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose; they name no provider and no configuration | Datapavan Advanced, from 0.2.0 |
 
 ## Optional updates of tracker lists (planned)
 
