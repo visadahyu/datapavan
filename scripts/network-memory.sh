@@ -319,8 +319,8 @@ nm_finish() {
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         {
             if [ -n "$NM_NOT_COMPARED" ]; then
-                echo "**The network part's memory was not compared with its baseline:** $NM_NOT_COMPARED. Set a new"
-                echo "baseline from ten local runs on this image before the next merge (docs/network-memory.md)."
+                echo "**The network part's memory was not compared with its baseline:** $NM_NOT_COMPARED. What it means"
+                echo "and what to do: docs/network-memory.md, \"A baseline not compared\"."
                 echo
             fi
             cat "$NM_OUT/report.md"; echo; echo '```'; cat "$NM_OUT/verdicts.txt"; echo '```'
