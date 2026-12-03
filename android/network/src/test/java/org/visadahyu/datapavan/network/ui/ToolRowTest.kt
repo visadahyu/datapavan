@@ -60,7 +60,7 @@ class ToolRowTest {
         // The engine's bit is its word: a tool not in the screen's set yet still says it.
         assertEquals(listOf(R.string.now_tool_left_out), toolCardLines(app(other, serversHidden = true), choices))
         val strings = java.io.File("src/main/res/values/strings.xml").readText()
-        assertFalse(strings.contains("now_tool_servers_off"))
+        assertFalse(strings.contains("name=\"now_tool_servers_off\""))
     }
 
     /**

@@ -193,7 +193,7 @@ class AndroidProxyTest {
      */
     @Test
     fun theLinesSayWhichSettingWithoutJudging() {
-        val strings = File("src/main/res/values/strings_untranslated.xml").readText()
+        val strings = File("src/main/res/values/strings.xml").readText()
         fun text(name: String) = checkNotNull(Regex("""<string name="$name">([^<]*)</string>""").find(strings)).groupValues[1]
         assertTrue(text("now_proxy_global").contains("for the whole phone in Android\\'s settings"))
         assertTrue(text("now_proxy_global").contains("Most apps go through it."))
@@ -227,12 +227,13 @@ class AndroidProxyTest {
             }
         }
         // B5: the PAC proxy connects for others, never "its own"; and the left-out list says the exception (audit-B 15),
-        // in this file alone until its translations come back.
+        // in every language since W9 part 4's round B.
         assertTrue(text("proxy_pac_handler").contains("connects for other apps, including apps you left out"))
         assertTrue(!Regex("\\bown\\b").containsMatchIn(text("proxy_pac_handler")))
         assertTrue(text("left_out_body").contains("One exception: where Android\\'s settings give a PAC file"))
         for (values in File("src/main/res").listFiles().orEmpty().filter { it.name.startsWith("values") }) {
-            assertTrue(values.name, File(values, "strings.xml").takeIf { it.isFile }?.readText()?.contains("\"left_out_body\"") != true)
+            val file = File(values, "strings.xml").takeIf { it.isFile } ?: continue
+            assertTrue(values.name, file.readText().contains("\"left_out_body\""))
         }
     }
 

@@ -117,7 +117,7 @@ class ChecklistTest {
         assertEquals(Checklist.State.OK, state(facts(lockdown = true, leftOut = 2), Checklist.Kind.ALWAYS_ON))
         assertEquals(Checklist.State.ATTENTION, state(facts(lockdown = false, leftOut = 0), Checklist.Kind.ALWAYS_ON))
         assertEquals(Checklist.State.ATTENTION, state(facts(alwaysOn = false, lockdown = false, leftOut = 2), Checklist.Kind.ALWAYS_ON))
-        val strings = File("src/main/res/values/strings_untranslated.xml").readText()
+        val strings = File("src/main/res/values/strings.xml").readText()
         val leftOut = Regex("""<plurals name="setup_always_on_left_out">(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL).find(strings)!!.groupValues[1]
         assertTrue(leftOut.contains("cannot reach the internet"))
         val how = Regex("""<string name="setup_always_on_how_quoted">(.*?)</string>""").find(strings)!!.groupValues[1]
@@ -140,7 +140,7 @@ class ChecklistTest {
 
     /** The network part's English strings, by their R ids. */
     private fun english(): Map<Int, String> {
-        val text = File("src/main/res/values/strings_untranslated.xml").readText() + File("src/main/res/values/strings.xml").readText()
+        val text = File("src/main/res/values/strings.xml").readText()
         val byName = Regex("""<string name="([a-z0-9_]+)">(.*?)</string>""").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
         return R.string::class.java.fields.mapNotNull { field -> byName[field.name]?.let { field.getInt(null) to it } }.toMap()
     }

@@ -1090,8 +1090,9 @@
     <string name="chain_port_stranger">Eine andere App hat auf dem Port Ihres Umgehungs-Tools gelauscht. Datapavan hat ihr nichts gesendet und erneut nach Ihrem Tool gesucht.</string>
     <string name="frozen_title">Das VPN von Datapavan</string>
     <string name="frozen_body">Schalten Sie das VPN aus, um seine Einstellungen zu sehen.</string>
-    <string name="signature_compromised">Diese Kopie von %1$s ist mit einem Schlüssel signiert, den ihr Entwickler als seit dem %2$s geleakt gemeldet hat. Daher lässt sich diese Kopie nicht bestätigen. Aktualisieren Sie %1$s oder installieren Sie es erneut von der offiziellen Website oder aus dem offiziellen Store.</string>
-    <string name="signature_compromised_other_name">Diese App ist nicht %1$s, aber sie ist mit einem Schlüssel des Entwicklers von %1$s signiert, den dieser als seit dem %2$s geleakt gemeldet hat. Sie kann ein Build von %1$s unter anderem Namen sein oder eine App von jemandem, der den Schlüssel besitzt; ihr Schlüssel sagt also nichts darüber, wer sie gemacht hat.</string>
+    <!-- "seit dem" before a date is right; lint's list of typos takes it for "seitdem" (round B, 2026-12-03). -->
+    <string name="signature_compromised" tools:ignore="Typos">Diese Kopie von %1$s ist mit einem Schlüssel signiert, den ihr Entwickler als seit dem %2$s geleakt gemeldet hat. Daher lässt sich diese Kopie nicht bestätigen. Aktualisieren Sie %1$s oder installieren Sie es erneut von der offiziellen Website oder aus dem offiziellen Store.</string>
+    <string name="signature_compromised_other_name" tools:ignore="Typos">Diese App ist nicht %1$s, aber sie ist mit einem Schlüssel des Entwicklers von %1$s signiert, den dieser als seit dem %2$s geleakt gemeldet hat. Sie kann ein Build von %1$s unter anderem Namen sein oder eine App von jemandem, der den Schlüssel besitzt; ihr Schlüssel sagt also nichts darüber, wer sie gemacht hat.</string>
     <string name="setup_what_preview">Datapavan Advanced ist eine Vorschau. Niemand außerhalb des Projekts hat seinen Code oder seine Sicherheit bisher geprüft.</string>
     <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
     <string name="android_label_private_dns">Privates DNS</string>

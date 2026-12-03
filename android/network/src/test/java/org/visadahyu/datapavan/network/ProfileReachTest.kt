@@ -104,7 +104,7 @@ class ProfileReachTest {
     @Test
     fun eachProfileFormIsPickedByTheSwitch() {
         val names = R.string::class.java.fields.associate { it.getInt(null) to it.name }
-        val strings = File("src/main/res/values/strings_untranslated.xml").readText()
+        val strings = File("src/main/res/values/strings.xml").readText()
         for ((plain, profile) in ProfileWords.FORMS) {
             assertEquals(names[plain] + "_profile", names[profile])
             assertTrue(names[profile], strings.contains("name=\"${names[profile]}\""))
@@ -114,11 +114,13 @@ class ProfileReachTest {
         // A string with no form is itself either way.
         assertEquals(R.string.log_switch, ProfileWords.pick(R.string.log_switch, profile = true))
         // Every `_profile` string of the choice is in the table, but the switch's note and the count's, which the note
-        // picks, and the lock's, onboarding's and the list's own, which are no choice's.
+        // picks, and the lock's, onboarding's and the list's own, which are no choice's; and guide_note_remote_profile, a
+        // tool guide's note on a tool's remote profile, whose name only ends the same way (translated earlier, so this
+        // test saw it once every string lived in strings.xml).
         val declared = Regex("name=\"([a-z_]+)_profile\"").findAll(strings).map { it.groupValues[1] }.toSet()
         val mapped = ProfileWords.FORMS.keys.mapNotNull(names::get).toSet()
         assertEquals(
-            setOf("log_switch_note", "log_switch_note_chosen", "lock_forgot_body", "setup_summary", "chosen_list"),
+            setOf("log_switch_note", "log_switch_note_chosen", "lock_forgot_body", "setup_summary", "chosen_list", "guide_note_remote"),
             declared - mapped,
         )
     }

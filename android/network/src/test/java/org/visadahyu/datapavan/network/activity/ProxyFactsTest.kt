@@ -161,7 +161,7 @@ class ProxyFactsTest {
      */
     @Test
     fun theProxyStringsUseNoWordThatJudges() {
-        val strings = listOf("strings_untranslated.xml", "strings.xml").map { File("src/main/res/values/$it") }.filter { it.isFile }
+        val strings = listOf("strings.xml").map { File("src/main/res/values/$it") }.filter { it.isFile }
             .joinToString("") { it.readText() }
         // Unit D: a circumvention tool's own row, its choice, and the chain section's lines of them.
         val names = "proxy_[a-z_]+|(?:now|history)_proxy_[a-z_]+|cannot_see_proxy|now_named_proxy|log_switch[a-z_]*|(?:now|history)_(?!network_off)[a-z_]+_off|" +

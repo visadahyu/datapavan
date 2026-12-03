@@ -35,10 +35,10 @@ class RefusalsTest {
         (R.string::class.java.fields + R.plurals::class.java.fields).firstOrNull { it.getInt(null) == id }?.name
 
     /**
-     * Every English strings file of the network part: strings.xml, and strings_untranslated.xml while strings wait for
-     * ADR 0030.
+     * Every English strings file of the network part: strings.xml, where every string has lived since W9 part 4's round B
+     * translated the last ones waiting (ADR 0030).
      */
-    private fun strings(): String = listOf("strings.xml", "strings_untranslated.xml")
+    private fun strings(): String = listOf("strings.xml")
         .map { File("src/main/res/values/$it") }.filter { it.isFile }
         .joinToString("\n") { it.readText() }
 

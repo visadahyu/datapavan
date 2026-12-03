@@ -95,7 +95,7 @@ class BatteryGuidesTest {
     /** Every string a step names is one of the network part's, with as many places as the step fills. */
     @Test
     fun every_step_string_exists_with_its_places() {
-        val strings = File("src/main/res/values/strings_untranslated.xml").readText()
+        val strings = File("src/main/res/values/strings.xml").readText()
         for ((name, places) in BatteryGuides.STRINGS) {
             val text = Regex("""<string name="$name">(.*?)</string>""").find(strings)?.groupValues?.get(1)
             assertTrue(name, text != null)

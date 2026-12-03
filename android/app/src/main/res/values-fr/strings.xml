@@ -767,7 +767,7 @@
     <string name="own_host_seen">Vu : %1$s</string>
     <string name="own_host_recording">Android indique que cet écran est en cours d\'enregistrement. Tant que les écrans de Datapavan sont protégés, ils n\'apparaissent pas dans l\'enregistrement.</string>
     <plurals name="own_host_screenshots">
-        <item quantity="one">Android a indiqué qu\'une capture d\'écran a été prise pendant que l\'audit de Datapavan était à l\'écran, une fois depuis son démarrage.</item>
+        <item quantity="one">Android a indiqué qu\'une capture d\'écran a été prise pendant que l\'audit de Datapavan était à l\'écran, %1$d fois depuis son démarrage.</item>
         <item quantity="many">Android a indiqué qu\'une capture d\'écran a été prise pendant que l\'audit de Datapavan était à l\'écran, %1$d fois depuis son démarrage.</item>
         <item quantity="other">Android a indiqué qu\'une capture d\'écran a été prise pendant que l\'audit de Datapavan était à l\'écran, %1$d fois depuis son démarrage.</item>
     </plurals>
@@ -778,7 +778,7 @@
     <string name="own_host_network_silent">La partie réseau n\'a pas répondu.</string>
     <string name="own_host_network_unread">La partie réseau n\'a pas pu s\'examiner elle-même cette fois-ci.</string>
     <plurals name="own_host_network_screenshots">
-        <item quantity="one">Android a indiqué qu\'une capture d\'écran a été prise pendant que la partie réseau était à l\'écran, une fois depuis son démarrage.</item>
+        <item quantity="one">Android a indiqué qu\'une capture d\'écran a été prise pendant que la partie réseau était à l\'écran, %1$d fois depuis son démarrage.</item>
         <item quantity="many">Android a indiqué qu\'une capture d\'écran a été prise pendant que la partie réseau était à l\'écran, %1$d fois depuis son démarrage.</item>
         <item quantity="other">Android a indiqué qu\'une capture d\'écran a été prise pendant que la partie réseau était à l\'écran, %1$d fois depuis son démarrage.</item>
     </plurals>
