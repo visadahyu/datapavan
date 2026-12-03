@@ -259,7 +259,9 @@ the one the configuration names, for the apps you send through it; their lookups
 server through it. While any app goes through a configuration, every app's ping, and traffic Android names no app
 for, also go through your default configuration, which Datapavan says, and wait while it cannot be opened. Where the configuration names its server by a host name, Datapavan looks it up by the same encrypted
 ways; only when none answers, and "Strict" is off, does your network's resolver, which can then see which
-provider you use, and Datapavan says so. Datapavan reads a QR code without the camera permission: the phone's own
+provider you use, and Datapavan says so. Before those ways are set up, as in the moments after the network part starts,
+it asks Android's own resolver instead, which uses your Private DNS where it is on, and where Android has no network
+to ask on, your network's resolver in plain DNS. Datapavan reads a QR code without the camera permission: the phone's own
 camera app takes the photo for it, or you pick a picture.
 
 ## Permissions and why they are needed

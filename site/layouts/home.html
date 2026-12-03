@@ -35,7 +35,7 @@ search engines, fix 9). */}}
 {{- range .Sites }}<meta itemprop="inLanguage" content="{{ .Language.Lang }}">{{ end }}
 {{- /* The offer sits inside the first column: a div of the hero's own would be a cell of its grid, an empty one that
 pushes the text and the label out of their places. */ -}}
-<div><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="0"><meta itemprop="priceCurrency" content="USD"></div><p class="status">{{ $t.status }}</p><h1>{{ $t.h1 }}</h1><p class="lead">{{ $t.tagline }}</p>
+<div><div itemprop="offers" itemscope itemtype="https://schema.org/Offer"><meta itemprop="price" content="0"><meta itemprop="priceCurrency" content="USD"></div>{{ with site.Params.withdrawn }}<p class="status"><a href="{{ $toSite }}withdrawn/" lang="en" hreflang="en">{{ . }}</a></p>{{ else }}<p class="status">{{ $t.status }}</p>{{ end }}<h1>{{ $t.h1 }}</h1><p class="lead">{{ $t.tagline }}</p>
 {{- /* What Datapavan is, in so many words, beside the slogan: what search engines and AI assistants quote (the site for
 search engines, fix 3). */}}
 <p class="lead2"><span itemprop="description">{{ $t.home_define }}</span>{{ if ne site.Language.Lang "zh" }} {{ end }}{{ $t.lead }}</p>

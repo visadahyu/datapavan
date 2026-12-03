@@ -109,3 +109,6 @@ advanced_apk = ""
 advanced_sha256 = ""
 advanced_size = ""
 advanced_fingerprint = []
+# A withdrawn release's notice (docs/RELEASE.md, "Withdrawing a release"): its title, in English, which every language's
+# main page then shows in place of its status line, linking the page site/content/withdrawn/. Empty: none.
+withdrawn = ""

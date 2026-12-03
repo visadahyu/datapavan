@@ -3,7 +3,7 @@
 Status: Datapavan Basic 0.1.2, the first release for everyone, is out on GitHub Releases and the website since 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked in early 2027; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
 release is made and signed; this file says where it goes and what each channel needs. From 0.2.0 a release holds two
 editions, Datapavan Basic and Datapavan Advanced, under one tag, each signed with an offline key of its own (ADR 0049).
-Every channel carries the same APK of an edition, signed with that edition's key, so a user can move between them and
+Every channel but Google Play carries the same APK of an edition, signed with that edition's key, so a user can move between them and
 every copy can be checked against its edition's one published fingerprint (ADR 0024). Google Play carries Basic alone,
 signed by Google (ADR 0031). From 0.2.0 both editions are published as previews, with no GitHub pre-release flag, so
 that Obtainium's default still finds them (the maintainer, 2026-11-30).

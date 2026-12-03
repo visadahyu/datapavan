@@ -96,6 +96,20 @@ prune() {
     rmdir "$1/en"
 }
 
+# /version.txt names the build, so that whoever rolls the site back can tell from the live site which commit's
+# docs/site it serves, from public sources alone (docs/RELEASE.md, "Withdrawing a release"). A commit cannot name
+# itself, and the commit that holds docs/site is made after the build, so the file gives a fingerprint of every other
+# file of the build, which the same sources always give, and the command that finds the commit that made it.
+stamp() {
+    local fingerprint
+    fingerprint=$(cd "$1" && find . -type f ! -path ./version.txt -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+    printf 'Datapavan website, built by scripts/build-site.sh
+build %s
+The commit that made this build is the oldest that git log --format=%%H -S%s -- docs/site/version.txt lists
+' \
+        "$fingerprint" "$fingerprint" >"$1/version.txt"
+}
+
 # The sitemap's lastmod comes from site/data/lastmod.json, the hash of each page's <main> and the date it last
 # changed (scripts/lastmod.py). A build updates it from what it built and builds again, so that the sitemap carries the
 # new dates; the check only reads it, so that it gives the same site on any day.
@@ -104,6 +118,7 @@ if [ "${1:-}" = --check ]; then
     trap 'rm -rf "$OUT"' EXIT
     "$HUGO" --source "$ROOT/site" --destination "$OUT" --logLevel error
     prune "$OUT"
+    stamp "$OUT"
     python3 -I "$ROOT/scripts/lastmod.py" --check "$OUT"
     diff -r "$OUT" "$ROOT/docs/site"
     python3 -I "$ROOT/scripts/check-site.py" "$OUT"
@@ -113,6 +128,7 @@ else
     python3 -I "$ROOT/scripts/lastmod.py" "$ROOT/docs/site"
     "$HUGO" --source "$ROOT/site" --destination "$ROOT/docs/site" --cleanDestinationDir --logLevel error
     prune "$ROOT/docs/site"
+    stamp "$ROOT/docs/site"
     python3 -I "$ROOT/scripts/lastmod.py" --check "$ROOT/docs/site"
     python3 -I "$ROOT/scripts/check-site.py"
 fi

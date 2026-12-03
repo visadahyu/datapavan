@@ -1,11 +1,11 @@
 {
  "/": {
   "date": "2026-12-03",
-  "sha256": "3c9466f22ecfcf7985315ff357eeefb2df93987049538f1fa2b378ec0eca92f8"
+  "sha256": "5c83347db55e0a81e8deff90de918691edb47c220a44193f528925df39c0b717"
  },
  "/accessibility/": {
-  "date": "2026-11-30",
-  "sha256": "0493a447080d4be3a77eefb20318c0be3c047c88a41d9c626b1c6eb0c5a8d1b1"
+  "date": "2026-12-03",
+  "sha256": "af4608c8a029746587046fc9d6157d2d2cc43536b91a9b65e5173e2fe60036a7"
  },
  "/ar/": {
   "date": "2026-12-03",
@@ -341,11 +341,11 @@
  },
  "/phone-search/": {
   "date": "2026-12-03",
-  "sha256": "23a5c84966f73b74576314854a12b1ff9f9dab03fac24b76ce52983e9bee901c"
+  "sha256": "bc9c4b856d22d02b7432876ae5bfcde3c83880258fe4a9bc29b1bd776e0f58d1"
  },
  "/privacy/": {
-  "date": "2026-12-01",
-  "sha256": "f876d5f4e4d44cc64500cfb20e2d9cc7c64856533526764eeb3b0d4cec538ac7"
+  "date": "2026-12-03",
+  "sha256": "ca0d16807405df56aff7b21a32d90c8273e2bbaa17156733f34949f96c4f748d"
  },
  "/ru/": {
   "date": "2026-12-03",

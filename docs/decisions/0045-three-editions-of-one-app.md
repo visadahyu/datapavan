@@ -40,7 +40,7 @@ log in a separate app that the Google Play build could not read.
    | Edition | Package | What it holds | Internet |
    |---|---|---|---|
    | Datapavan Basic | `org.visadahyu.datapavan`, for good (Google Play: `org.visadahyu.datapavan.lite`, under Google's key, ADR 0031) | The audit, the check of the user's tools, every feature that needs no network, and the Verifier as a mode (it alone uses the camera) | Never |
-   | Datapavan Advanced | `org.visadahyu.datapavan.advanced` | All of Basic but the camera, plus what stage 1 adds: the network part, which is the local VPN, its connection log and the chain through the user's tool (v0.2), blocking (v0.3), reports (v0.4) and the expert tool | Only for the user's apps' traffic and to look up names; nothing to the project |
+   | Datapavan Advanced | `org.visadahyu.datapavan.advanced` | All of Basic but the camera, plus what stage 1 adds: the network part, which is the local VPN, its connection log and the chain through the user's tool and tracker blocking (v0.2), fuller blocking (v0.3), reports (v0.4) and the expert tool | Only for the user's apps' traffic and to look up names; nothing to the project |
    | Datapavan Enterprise | Decided when stage 2 begins | Stage 2's edition for organisations. Its path is reviewed afresh then; ADR 0033's first path would make it Basic in a managed mode | As that review decides |
 
 2. **Basic and Advanced may be installed together, and Basic checks Advanced from outside:**
@@ -68,8 +68,8 @@ log in a separate app that the Google Play build could not read.
        that is set and by Android's resolver before (`core/net/src/engine/tunnels.rs`), and the host of a network's or
        the phone's proxy, by Android's resolver (`NetworkVpnService.kt`); and it fetches the resolvers' keys;
      - the release build sends nothing to the project's servers: the project's own Oblivious DoH relay is kept to
-       debug builds (`DnsSettings.forBuild`) until ADR 0055's gates pass, and the network part fetches no updates and
-       no data.
+       debug builds (`DnsSettings.forBuild`) until ADR 0055's gates pass, and the network part fetches no app updates and
+       no data packs.
    - Stock Settings shows those runtime permissions, which spyware dressed as a VPN needs. DCHSpy, spread in Iran as
      "Earth VPN" and "Comodo VPN", took call logs, location, SMS, photos and audio
      ([Lookout](https://security.lookout.com/threat-intelligence/article/lookout-discovers-iranian-dchsy-surveillanceware)).

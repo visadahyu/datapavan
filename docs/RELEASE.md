@@ -273,7 +273,9 @@ the maintainer in person and the offline system, in the strategy repository's st
    both signed APKs, the data pack, the notes, their signature, `SHA256SUMS`, and the two editions' SBOMs from the
    tag run (`datapavan-basic-<version>.cdx.json`, `datapavan-advanced-<version>.cdx.json`; ADR 0039, gate 5) on
    GitHub Releases under the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the
-   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. The
+   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. That
+   commit's message names the build it replaces, the `build` line of the live site's `/version.txt` read before the
+   deploy, so that a withdrawal can find it from public sources ("Withdrawing a release"). The
    tag was pushed in step 5. It is not signed, since none of the offline keys can sign a Git tag. The
    signed notes name the commit, so a tag moved later no longer matches them: compare with
    `git rev-parse v<version>^{commit}`. A key for tags can be added later, if `git verify-tag` should work too.
@@ -285,49 +287,78 @@ the maintainer in person and the offline system, in the strategy repository's st
     [fastlane/](../fastlane/) holds Basic's store texts, which F-Droid reads from the repository. Both editions are
     filed from 2027-01-28 ([CHANNELS.md](CHANNELS.md)).
 
+## The website between a release's English and its publication
+
+From the merge that writes a release's English (for 0.2.0, step A.2 of its plan) until step 8 publishes the release,
+`main`'s `docs/site` describes a release that is not out, so it is not deployed. A change the live site needs in that
+window, such as a news item or a fix, is built from the last published state:
+
+1. **Find the live build's commit.** `curl -s https://datapavan.org/version.txt` gives its `build` line;
+   `git log --format=%H -S<build> -- docs/site/version.txt` lists the commits that added or replaced it, and the oldest
+   of them made it. Builds deployed before `/version.txt` existed (before 2026-12-03) carry none; for those, the
+   maintainer's deploy record names the commit, until the next deploy carries the file.
+2. **Change and build there,** on a branch from that commit: the change, then `scripts/build-site.sh`, whose own
+   check (`check-site.py`) passes on it. The branch is not merged.
+3. **Deploy that branch's `docs/site`,** and make the same change on `main` too, so that the release's site carries it.
+
 ## Withdrawing a release
 
 When a published release does harm, such as a flaw that exposes its users or a build that breaks phones, it is
-withdrawn: no channel offers it any more, the site goes back to the release before it, and a notice says why and what
-to do. Android does not let an older version be installed over a newer one, so a withdrawal stops new installs and
-updates only; the users who have it get the fix as a new release with a higher `versionCode`, made as "Every release"
-says. A key that leaked is "Rotating a key", step 6, not this.
+withdrawn: no channel offers it any more, the site no longer offers it and shows a notice, and the notice says why and
+what to do. A withdrawal takes one edition or both: a flaw in Datapavan Advanced's network part withdraws Advanced
+alone, and Basic stays offered. Android does not let an older version be installed over a newer one, so a withdrawal
+stops new installs and updates only; the users who have it get the fix as a new release with a higher `versionCode`,
+made as "Every release" says. A key that leaked is "Rotating a key", step 6, not this.
 
-- **Who:** the maintainer decides to withdraw, and says which release and why. The coordinator then does the GitHub
-  and website steps; Google Play and F-Droid are the maintainer's own, as their accounts are.
+- **Who:** the maintainer decides to withdraw, and says which edition, which release and why. The GitHub and website
+  steps are done by the maintainer or by whoever the maintainer names for them; Google Play and F-Droid are the
+  maintainer's own, as their accounts are.
 - **The notice,** written in advance in [withdrawal-notice.md](withdrawal-notice.md): a copy filled in with the
-  version, the date, the reason in plain words and what to do, before any step below, so that every channel says the
-  same. It is not signed, since the notes key needs an offline boot and the notice must not wait for one; it names
-  the version, whose signed notes stay published.
-- **GitHub Releases:** the notice goes at the top of the release's text, the release is marked a pre-release so that
-  GitHub no longer calls it the latest, the release before it is marked the latest again, and both APKs are taken off
-  it; the signed notes, their signature and `SHA256SUMS` stay, so that an installed copy can still be checked:
+  edition, the version, the date, the reason in plain words and what to do, before any step below, so that every
+  channel says the same. For an edition with no earlier release, such as Datapavan Advanced 0.2.0, there is nothing to
+  go back to: the notice says to uninstall it, and what that deletes. It is not signed, since the notes key needs an
+  offline boot and the notice must not wait for one; it names the version, whose signed notes stay published.
+- **GitHub Releases:** the notice goes at the top of the release's text, and the withdrawn edition's APK is taken off
+  it; the signed notes, their signature and `SHA256SUMS` stay, so that an installed copy can still be checked. When
+  both editions are withdrawn, the release is also marked a pre-release, so that GitHub no longer calls it the latest,
+  and the release before it is marked the latest again:
 
   ```sh
-  gh release edit v<version> --prerelease --notes-file <the filled notice, then the release's text>
-  gh release edit v<previous> --latest
-  gh release delete-asset v<version> datapavan-basic-<version>.apk --yes
-  gh release delete-asset v<version> datapavan-advanced-<version>.apk --yes
+  gh release edit v<version> --notes-file <the filled notice, then the release's text>
+  gh release delete-asset v<version> datapavan-<edition>-<version>.apk --yes    # for each edition withdrawn
+  gh release edit v<version> --prerelease                                       # both editions only
+  gh release edit v<previous> --latest                                          # both editions only
   ```
 
   The tag stays: the signed notes name its commit. Obtainium leaves pre-releases out unless its user asked for them,
-  and finds no APK in this release any more, so it should offer the release before; this has not been tried. The
-  notice is also opened as an issue and pinned.
-- **The website:** the site goes back to the release before, by deploying again the `docs/site` of the commit it was
-  last deployed from before the withdrawn release's publication (step 8), which the deploy record names. The withdrawn
-  APKs are taken out of `download/` on the server, and the previous release's files stay there. Then
-  `scripts/indexnow.py`, as after any deploy. `main` keeps naming the withdrawn version until the fix is published:
-  `scripts/check-truth.py` takes the newest tag as the current release and has no notion of a withdrawn one, so a
-  commit that put the previous release back on `main` would fail it. The README's status line says, in a sentence of its own, that the
-  version is withdrawn, with a link to the notice: the check reads the first date after the version's name in its
-  sentence as the day it was published.
+  and finds no APK of a withdrawn edition in the release any more, so it should offer nothing new for it; this has
+  not been tried. The notice is also opened as an issue and pinned.
+- **The website:** the site stops offering the withdrawn edition and shows the notice, built from the live state as
+  "The website between a release's English and its publication" says, never by deploying `main`. On a branch from the
+  commit that made the live build (its `/version.txt`):
+  - one edition: its `site/hugo.toml` values set empty (`advanced_apk` and the others for Advanced), and the notice;
+  - both editions: a branch from the build the release's publication replaced, which the publication commit's message
+    names (step 8), and the notice;
+  - the notice, as the page `site/content/withdrawn/index.en.md` (the filled notice without its comment, with a
+    `title`), and its title in `withdrawn` in `site/hugo.toml`, which every language's main page then shows in place of
+    its status line, linking the page.
+
+  Then `scripts/build-site.sh` there, the deploy of that branch's `docs/site`, the withdrawn APKs out of `download/` on
+  the server, and `scripts/indexnow.py` as after any deploy. `main` keeps naming the withdrawn version until the fix
+  is published: `scripts/check-truth.py` takes the newest tag as the current release and has no notion of a withdrawn
+  one, so a commit that put the previous release back on `main` would fail it. The README's status line says, in a
+  sentence of its own, that the version is withdrawn, with a link to the notice: the check reads the first date after
+  the version's name in its sentence as the day it was published.
 - **F-Droid** (from 2027): the maintainer files a merge request to `fdroiddata` that adds `disable:` with the reason to
-  the withdrawn build in each edition's recipe, and points `CurrentVersion` and `CurrentVersionCode` back at the build before. F-Droid offers it
-  until its reviewers merge the request and its index is rebuilt.
-- **Google Play** (Datapavan Basic only): the maintainer halts the release in Play Console, where Play allows it (a
-  release still in a staged rollout can be halted), and sends a release with a higher `versionCode` as soon as there is
-  a fix. Play cannot give its users an older version, and Google's signature on Play's copy means only Play can serve
-  it. A release on the closed track is replaced there the same way.
+  the withdrawn build in the withdrawn edition's recipe, and points `CurrentVersion` and `CurrentVersionCode` back at
+  the build before. F-Droid offers it until its reviewers merge the request and its index is rebuilt. F-Droid's update
+  bot may later point `CurrentVersion` at the withdrawn version's tag again; `disable:` still keeps that build out,
+  and the fix's tag moves it on.
+- **Google Play** (Datapavan Basic only): the maintainer halts the release in Play Console where Play allows it, and
+  sends a release with a higher `versionCode` as soon as there is a fix. Google's help says that a release in a staged
+  rollout can be halted; whether one rolled out to everyone can be, confirm in Play Console at the time. Play cannot
+  give its users an older version, and Google's signature on Play's copy means only Play can serve it. A release on
+  the closed track is replaced there the same way.
 
 ## Restoring a key stick
 

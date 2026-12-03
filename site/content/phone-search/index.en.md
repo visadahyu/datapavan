@@ -82,7 +82,7 @@ from the phone at any time, so with this on it keeps no history of what you did 
 
 It also costs a little: you can undo a change only until the screen turns off, each check of your apps reads every
 app again, and Datapavan Advanced asks for its code each time you come back to it. On a 2019 mid-range phone with about
-400 apps, each check took about 15 seconds, and up to about 20 seconds in the first starts after an install or update.
+400 apps, counting Android's own, each check took about 15 seconds, and up to about 20 seconds in the first starts after an install or update.
 More apps take longer.
 
 Datapavan offers no disguised icon or name. It would change only the launcher: Android's settings, the battery and

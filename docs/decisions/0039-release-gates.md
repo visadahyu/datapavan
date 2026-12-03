@@ -1,10 +1,12 @@
-# 0039. Release gates, a preview for identified testers, and what 1.0 means
+# 0039. Release gates, previews before an independent review, and what 1.0 means
 
 - Status: Accepted (by the maintainer on 2026-11-12)
 - Date: 2026-11-12
 - Amended on 2026-11-23: gate 9 of 0.2.0, accessibility (the accessibility unit, approved by the maintainer).
 - Amended on 2026-11-30: 0.2.0 of both editions is published for everyone as a preview (the maintainer's decision,
   below).
+- Amended on 2026-12-03: each gate 0.2.0 does not meet is named in its notes with a plan and a target month (the
+  maintainer, below).
 
 ## Context
 
@@ -79,7 +81,11 @@ called a preview in words: Datapavan Advanced's first run and both editions' Abo
 project has reviewed their code yet, and so do the store texts, the website and the release notes. The release has no
 GitHub pre-release flag, so that Obtainium's default still finds it. The independent review is the project's first
 cost once funding comes. Every gate above that 0.2.0 does not meet is named in its notes
-(`docs/changelogs/notes/0.2.0.txt`). This takes the place, for 0.2.0, of the paragraph above that keeps an
+(`docs/changelogs/notes/0.2.0.txt`), each with its plan and a target month, which the maintainer approved on
+2026-12-03: gate 3's CI images, gate 9's walk of every screen and gate 7's way to flag a finding in January 2027; gate
+6's matrix in February 2027; gate 7's wording test and gate 9's test with real users in March 2027, which depend on
+finding the people; gate 4's native review in December 2026 for Persian and by June 2027 for the six other languages,
+which depends on volunteers. The test with real users is also a condition for Advanced to leave preview. This takes the place, for 0.2.0, of the paragraph above that keeps an
 unreviewed build of Advanced to identified testers.
 
 ## Consequences

@@ -4,7 +4,7 @@ Website: <https://datapavan.org>
 
 **Datapavan shows what the apps on your Android phone can reach and how much they send, and guides you
 to the Android settings that limit it.** Datapavan Advanced also shows where each app connects, and can block known
-trackers; fuller blocking is planned for v0.3. Everything runs on the device. It needs no root and no cloud service,
+trackers; fuller blocking is planned for v0.3. Everything runs on the device. It needs no root and no cloud service of the project's,
 and Datapavan Basic does not even have permission to use the internet.
 
 It comes as editions of one app ([ADR 0045](docs/decisions/0045-three-editions-of-one-app.md)): **Datapavan
@@ -35,7 +35,8 @@ see what left, where it went, and when.**
 
 ## What it does today
 
-Built in milestones M2 to M4, in both editions. It is checked on every change on an Android 15 emulator in CI, and was
+Built in milestones M2 to M4, in both editions, and what Datapavan Advanced adds in milestones W1 to W9 of 0.2.0
+([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools)). It is checked on every change on an Android 15 emulator in CI, and was
 checked on Android 11 and 17 emulators and on Galaxy A40 and A56 phones. The device tests cover Samsung phones and the
 emulators only, until phones of other makers join the lab.
 
@@ -135,10 +136,11 @@ Datapavan Advanced adds, from 0.2.0:
   phone itself can answer it.
 - **Beside your circumvention tool** (ADR 0038). Advanced stays the phone's VPN and sends the apps you choose through
   the tool's local proxy, so the tool becomes a pipe, not the owner of the network. It finds the tool by itself, from
-  the table of tools, and the website has a guide for each tool's proxy mode. *Why:* Android allows one VPN at a time,
+  the table of tools, and the website has a guide for each tool with a VPN or proxy mode, 21 of them with the steps of its
+  proxy mode. *Why:* Android allows one VPN at a time,
   and people under censorship should not have to choose between access and safety. See
   [docs/RESTRICTED-REGIONS.md](docs/RESTRICTED-REGIONS.md).
-- **WireGuard** (ADR 0035). The apps you choose go through your own WireGuard servers, from configuration files you
+- **WireGuard** (ADR 0035). The apps you choose go through WireGuard servers you add, such as your VPN provider's, from configuration files you
   add. *Why:* many VPN services hand out WireGuard files, and Advanced can carry them while it keeps its own view.
 - **Encrypted DNS** (ADR 0042). The names that apps going directly look up are sent by Oblivious DoH by default,
   whenever an encrypted way answers, so the relay does not see the name and the resolver does not see the phone's
@@ -162,7 +164,7 @@ yet. They land in Datapavan Advanced; what needs no network comes to Datapavan B
   data accounting against what the VPN saw. *Why:* a contradiction between two records is evidence, for
   example of traffic that went around the VPN.
 - **Unusual behaviour** (0.2.1). The shape of each app's traffic: a steady, audio-like upload, or large
-  uploads while the user only scrolled. Datapavan never decrypts traffic. *Why:* content stays encrypted,
+  uploads while the user only scrolled. Datapavan never decrypts what apps send. *Why:* content stays encrypted,
   but its shape does not. A baseline learned on the phone only detects change, so uploads are also split
   by destination and compared with the project's lab measurements.
 - **Fuller blocking** (v0.3): network access per app, and "notifications yes, hidden uploads no", which allows
@@ -174,8 +176,9 @@ yet. They land in Datapavan Advanced; what needs no network comes to Datapavan B
 
 ## What it cannot do
 
-On a stock phone Datapavan has the limits of an app. It cannot read encrypted content, and will never
-decrypt it. It cannot remove the maker's system apps without a computer, control firmware or the modem,
+On a stock phone Datapavan has the limits of an app. It never decrypts what apps send. Datapavan Advanced reads only
+the names that a connection's start shows any network, as in QUIC's first packets, whose keys are public, and
+unencrypted traffic passes through it as through any network. It cannot remove the maker's system apps without a computer, control firmware or the modem,
 or clean a phone that is already compromised; it finds the risk and guides the user. Each limit, and the
 stage that addresses it, is listed in [docs/DESIGN.md](docs/DESIGN.md#2-what-we-can-and-cannot-protect).
 
@@ -183,8 +186,8 @@ The tracker scan looks for known names in an app's code, as εxodus does, so an 
 obfuscated or loaded later is missed. Finding nothing is not proof that nothing is there.
 
 Datapavan Advanced cannot hide that a VPN runs, and it changes no address: it is not a VPN service. It does not see
-the traffic of apps left out of it, of another VPN, or of a work profile, a private space or another user, and it
-never reads what apps send inside encrypted connections ([ADR 0041](docs/decisions/0041-visibility-and-coexistence.md)).
+the traffic of apps left out of it, of another VPN, or of a work profile, a private space or another user. An app that
+can list installed apps sees that it is installed, and its VPN's DNS address and packet size are Datapavan's own ([ADR 0041](docs/decisions/0041-visibility-and-coexistence.md)).
 
 ## Checking a copy
 

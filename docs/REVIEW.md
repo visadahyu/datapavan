@@ -58,8 +58,8 @@ Then, by part:
 - **The signing:** one key for each edition, made and kept offline, ready to rotate and backed up in shares
   ([ADR 0024](decisions/0024-fake-copies-of-datapavan.md), [ADR 0049](decisions/0049-signing-keys-of-the-editions.md),
   [keys/](../keys/README.md)), and the app's own check of its copy (`android/app/.../ui/OwnCopy.kt`). Google Play's
-  Basic is signed by Google, with a code transparency file of the project's
-  ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)).
+  Basic is signed by Google; a code transparency file of the project's is proposed for it
+  ([ADR 0057](decisions/0057-code-transparency-on-google-play.md), not yet accepted, its key not yet made).
 - **The release:** [RELEASE.md](RELEASE.md) and [PROVENANCE.md](PROVENANCE.md): the builds that must match before
   anything is signed (CI's, the development computer's and F-Droid's image's), the attestation, the signed notes and
   `scripts/verify-signed.py`, which checks what the offline steps signed.
@@ -75,7 +75,7 @@ unless each pair is identical.
 ## How to check a released file
 
 [PROVENANCE.md, "Checking a released file"](PROVENANCE.md#checking-a-released-file): build the commit the notes name,
-or take CI's unsigned file, check GitHub's attestation for it, and compare it with the signed APK with
+or take CI's unsigned file (CI keeps it for 90 days), check GitHub's attestation for it, and compare it with the signed APK with
 `apksigcopier compare`. [keys/](../keys/README.md) has each edition's certificate and the key that signs the notes,
 with the commands that check them.
 

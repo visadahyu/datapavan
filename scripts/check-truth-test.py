@@ -108,6 +108,10 @@ expect("a SOURCE count one off",
        truth.check_datasets({**sources, "data/app-signers": (signers_source, {**signers_counts, "apps": signers_counts["apps"] + 1})}, readme, changelog_now), True)
 expect("the README's count of known apps one off",
        truth.check_datasets(sources, readme.replace(f"certificates of {signers_counts['apps']} apps", f"certificates of {signers_counts['apps'] - 1} apps"), changelog_now), True)
+site_words = read("site/data/text/en.json")
+expect("the website's count of known apps as it is", truth.check_datasets(sources, readme, changelog_now, site_words), False)
+expect("the website's count of known apps one off",
+       truth.check_datasets(sources, readme, changelog_now, site_words.replace(f"For {signers_counts['apps']} known apps", f"For {signers_counts['apps'] - 6} known apps")), True)
 tools_count = sources["data/tools"][1]["apps"]
 expect("the changelog's size of the table of tools one off",
        truth.check_datasets(sources, readme, swap(changelog_now, f"It holds {tools_count} apps", f"It holds {tools_count - 7} apps")), True)

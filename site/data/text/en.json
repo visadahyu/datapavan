@@ -21,7 +21,7 @@
  "desc_home": "Datapavan is a free, open-source privacy app for Android. See what your apps can reach and how much they send, then limit it. Datapavan Basic has no internet access and needs no account or root.",
  "lead": "On your own phone, with no account and no root. Datapavan Basic has no internet access at all.",
  "app_requires": "Android 10 or newer",
- "status": "Datapavan Basic and Datapavan Advanced are out, both as previews.",
+ "status": "Datapavan Basic and Datapavan Advanced 0.2.0 are out, both as previews.",
  "cta_get": "Download Datapavan Basic",
  "cta_how": "How to check a copy",
  "nav": [
@@ -222,7 +222,7 @@
   ],
   [
    "What is inside your traffic",
-   "It cannot read encrypted content or what you type inside an app, and it will never try to decrypt anything."
+   "It never decrypts what apps send, and cannot read what you type inside an app. Datapavan Advanced reads only the names that a connection’s start shows any network, as in QUIC’s first packets, whose keys are public. Unencrypted traffic passes through it as through any network."
   ],
   [
    "Firmware and the modem",
@@ -293,7 +293,7 @@
    "Not needed"
   ]
  ],
- "never_body": "Android enforces this. An app without the internet permission cannot open a network connection. Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps’ traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.",
+ "never_body": "For Datapavan Basic, Android enforces this: an app without the internet permission cannot open a network connection. Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps’ traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.",
  "never_changed": "Until 0.1.2, this sentence said that genuine Datapavan has no internet access. That stays true of Datapavan Basic.",
  "never_connections": "The privacy policy lists each connection.",
  "compare_title": "How it compares",
@@ -347,10 +347,10 @@
    ]
   ],
   [
-   "Checks a VPN app is the official one",
+   "Checks a VPN or messaging app is the official one",
    [
-    "For 45 known apps",
-    "For 45 known apps",
+    "For 51 known apps",
+    "For 51 known apps",
     "No",
     "No",
     "No"
@@ -370,7 +370,7 @@
    "Needs internet access itself",
    [
     "No",
-    "Only for your apps’ traffic",
+    "Only for your apps’ traffic and to look up names",
     "Yes",
     "Yes",
     "Part of Android"
@@ -378,7 +378,7 @@
   ]
  ],
  "adv_title": "Datapavan Advanced",
- "adv_body": "A second app, which adds a VPN that runs on your phone. It shows which app connects where, as it happens and, if you choose, in a log kept on the phone. It works beside your circumvention tool in its proxy mode, can send the apps you choose through your own WireGuard servers, encrypts the names that apps going directly look up whenever an encrypted way answers, and can block the hosts of known trackers. It has all of Datapavan Basic’s checks. Nothing it sees goes to the project.",
+ "adv_body": "A second app, which adds a VPN that runs on your phone. It shows which app connects where, as it happens and, if you choose, in a log kept on the phone. It works beside your circumvention tool in its proxy mode, can send the apps you choose through WireGuard servers you add, such as your VPN provider’s, encrypts the names that apps going directly look up whenever an encrypted way answers, and can block the hosts of known trackers. It has all of Datapavan Basic’s checks. Nothing it sees goes to the project.",
  "adv_preview": "It is a preview: no one outside the project has reviewed its code or its security yet. For a person at risk, the advice is Datapavan Basic alone, or Basic beside Advanced: Basic has no internet access, so it can check Advanced from outside.",
  "adv_cannot_title": "What it cannot hide",
  "adv_cannot": [
@@ -395,27 +395,31 @@
    "Android’s VPN settings, and its battery and data use screens, show Datapavan Advanced by name. Datapavan offers no disguised name or icon."
   ],
   [
+   "What else tells it apart",
+   "An app that can list installed apps sees that Datapavan Advanced is installed. The VPN’s DNS address and its packet size are Datapavan’s own, so an app can tell this VPN from others."
+  ],
+  [
    "Your address",
    "It is not a VPN service and changes no address. Unless you send apps through your own tool or WireGuard server, your network and the sites your apps reach see your connection as before."
   ],
   [
    "Content",
-   "It cannot read what apps send inside encrypted connections, and never tries to. It sees the size, the place and the time."
+   "It never decrypts what apps send. It reads only the names that a connection’s start shows any network, as in QUIC’s first packets, whose keys are public. Unencrypted traffic passes through it as through any network; of the rest it sees the size, the place and the time."
   ],
   [
    "Your tool’s port",
-   "A tool in proxy mode listens on the phone, where any app can find its port. If its proxy takes no password, any app on the phone can use it. Datapavan says so, and shows how to set one."
+   "A tool in proxy mode listens on the phone, where any app can find its port. If its proxy takes no password, any app on the phone can use it. Datapavan says so, and, for a tool that can take a password, how to set one."
   ],
   [
    "Traffic it never sees",
-   "Traffic while another VPN is on, from apps you left out, or from a work profile, a private space or another user. It sees none before the first unlock after a restart."
+   "Traffic while another VPN is on, from apps you left out, or from a work profile, a private space or another user; traffic that goes around the VPN; and traffic between apps on the phone. It sees none before the first unlock after a restart."
   ]
  ],
  "faq_title": "Questions",
  "faq": [
   [
    "Does it send anything anywhere?",
-   "No. Datapavan Basic has no permission to use the internet, so it cannot open a network connection. Datapavan Advanced passes your apps’ traffic on to where they send it and looks up the names they ask for; none of it goes to the project. What either finds stays on the phone unless you share it yourself."
+   "Nothing to the project. Datapavan Basic has no permission to use the internet, so it cannot open a network connection. Datapavan Advanced passes your apps’ traffic on to where they send it and looks up the names they ask for; none of it goes to the project. What either finds stays on the phone unless you share it yourself."
   ],
   [
    "Will it work next to my VPN?",
@@ -457,11 +461,11 @@
   ],
   [
    "F-Droid (not yet)",
-   "We will ask in early 2027, for both editions. Each edition has the same key on every channel."
+   "We will ask in early 2027, for both editions. Each edition has the same key on every channel but Google Play, where Google signs Datapavan Basic."
   ],
   [
    "Obtainium",
-   "Add github.com/visadahyu/datapavan. To pick an edition, set its APK filter: datapavan-basic-.*\\.apk for Basic, or datapavan-advanced-.*\\.apk for Advanced."
+   "Add github.com/visadahyu/datapavan. To pick an edition, set its APK filter. For Basic: datapavan-basic-.*\\.apk. For Advanced: datapavan-advanced-.*\\.apk."
   ]
  ],
  "verify_title": "Check your copy",

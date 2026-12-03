@@ -12,6 +12,7 @@ script checks the statements that a machine can read against their single source
   release documents, the app's version and build date, and the website's download button;
 - decisions: the ADR files, against the index in docs/decisions/README.md and DESIGN.md's table;
 - dated status lines: the roadmap's and DESIGN.md's dates, against the newest decision and release;
+- the website's count of apps whose official keys are known, against data/app-signers;
 - build facts: the minimum Android version and the UI languages, against the Gradle files and the
   translated resources;
 - datasets: the counts in each data/*/SOURCE, the README's count of known signing keys and the
@@ -226,8 +227,8 @@ def check_build(readme, adr_0003, contributing, gradles, languages):
     return problems
 
 
-def check_datasets(sources, readme, changelog):
-    """sources: {dataset: (SOURCE text, {count name: rows in its file})}."""
+def check_datasets(sources, readme, changelog, site=""):
+    """sources: {dataset: (SOURCE text, {count name: rows in its file})}. site: the website's English words."""
     problems = []
     for dataset, (source, counted) in sources.items():
         for name, actual in counted.items():
@@ -240,6 +241,10 @@ def check_datasets(sources, readme, changelog):
     said = re.search(r"official signing certificates of (\d+) apps", readme)
     if apps is not None and (not said or int(said.group(1)) != apps):
         problems.append(f"README.md does not say that the official signing certificates of {apps} apps are known")
+    # The website's comparison gives the same count, in each edition's column.
+    for count in re.findall(r"For (\d+) known apps", site):
+        if apps is not None and int(count) != apps:
+            problems.append(f"site/data/text/en.json says \"For {count} known apps\"; data/app-signers has {apps}")
     # The changelog's entry for the table of tools gives its size.
     tools = sources.get("data/tools", (None, {}))[1].get("apps")
     said = re.search(r"table of tools \(`data/tools/`\).*?It holds (\d+) apps", changelog, re.S)
@@ -326,7 +331,7 @@ def main():
         ),
         "datasets": check_datasets(
             {d: (read(f"{d}/SOURCE"), {n: len(rows(read(f"{d}/{f}"))) for n, f in c.items()}) for d, c in DATASET_COUNTS.items()},
-            read("README.md"), read("CHANGELOG.md"),
+            read("README.md"), read("CHANGELOG.md"), read("site/data/text/en.json"),
         ),
         "milestones": check_milestones(read("README.md"), read("ROADMAP.md")),
     }

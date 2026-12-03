@@ -116,7 +116,7 @@ Checks left from M4 (ADR 0022):
   emulator and on a Galaxy A56, and the allowance survives an update installed the same way.
 - The units of other vendors' data-usage screens, Android 10, and mobile data on a Samsung phone.
 
-### v0.2, the network part, in Datapavan Advanced: local VPN, observe only
+### v0.2, the network part, in Datapavan Advanced: local VPN, observing, with tracker blocking
 
 A **local** VPN: no server is involved and the user's IP address does not change. It is the network part of
 Datapavan Advanced, while Datapavan Basic keeps the audit with no internet
