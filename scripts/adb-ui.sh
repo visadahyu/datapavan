@@ -373,7 +373,7 @@ drag_up() {
     sleep 1
 }
 
-# Lists only compose what is on screen, so scroll down until the text shows, up to 30 half screens. A count, not
+# Lists only compose what is on screen, so scroll down until the text shows, up to 40 half screens. A count, not
 # "until the screen stops changing": a text taller than the screen (a licence) dumps the same visible bounds after
 # a swipe, so an unchanged dump does not mean the list's end (CI run 44910873200). Thirty since W8 part 3b, whose
 # guides' links, like part 3a's blocking section, put the switch "Log where apps connect ..." past the six this was.
@@ -381,12 +381,17 @@ drag_up() {
 # A screen brought back by an intent that reaches its running instance keeps where it was scrolled (Android: "intent
 # has been delivered to currently running top-most instance"), so a text above the screen's place is never found by
 # scrolling down (CI run 44926633095): when the text is not on the screen, the list goes back to its top first.
+#
+# Each step is drag_up's half screen with no fling, never swipe_up: on a slow emulator swipe_up's 300 ms swipe flings
+# the list by more than a screen, past a row between two dumps (CI run 47102262718: the settings' "Allow screenshots
+# for one minute", just below the first screen, was never on a dump, and the scroll went on to the list's end). Forty
+# half screens are twenty screens, which every shard's lists were run against when this changed.
 scroll_to() {
     screen_has "$1" && return 0
     scroll_to_top
-    for _ in $(seq 1 30); do
+    for _ in $(seq 1 40); do
         screen_has "$1" && return 0
-        swipe_up
+        drag_up
     done
     screen_has "$1"
 }
