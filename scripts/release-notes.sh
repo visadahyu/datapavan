@@ -3,11 +3,15 @@
 # placeholders for the offline boots to fill in, and by scripts/rotation-rehearsal.sh, which fills them as the boots
 # would, so that the rehearsal checks the very format a release uses. scripts/verify-signed.py reads it.
 #
-#   release_notes TITLE COMMIT SEQUENCE FINGERPRINT VERSION EDITIONS BASIC_CHANGES ADVANCED_CHANGES
+#   release_notes TITLE COMMIT SEQUENCE FINGERPRINT VERSION EDITIONS BASIC_CHANGES ADVANCED_CHANGES [STATEMENT]
 #
 # TITLE is "Datapavan Basic and Datapavan Advanced <version>", or one edition's name and version for a rehearsal of
 # one edition. EDITIONS is "basic advanced", "basic" or "advanced"; the CHANGES are the files of each edition's
 # changelog. Each edition's block holds @@<EDITION>_APK_SHA256@@ and @@<EDITION>_FINGERPRINT@@ (EDITION in capitals).
+# STATEMENT, where given, is the release's own text, docs/changelogs/notes/<version>.txt: what changed in what it
+# teaches, that it is a preview, and each release gate of ADR 0039 it has not met, named ("A gate that cannot be met
+# yet is named in the release's notes"). It follows ADR 0045 decision 4's sentence. None of its lines may be an
+# edition's name alone, which verify-signed.py reads as an edition's block.
 
 release_edition_name() {
     case $1 in
@@ -18,6 +22,7 @@ release_edition_name() {
 
 release_notes() {
     local title=$1 commit=$2 sequence=$3 fingerprint=$4 version=$5 editions=$6 basic_changes=$7 advanced_changes=$8
+    local statement=${9:-}
     local edition upper changes
     printf '%s\n\nCommit: %s\nData pack: datapavan-data-%s.pack\nData pack fingerprint: %s\n' \
         "$title" "$commit" "$sequence" "$fingerprint"
@@ -34,6 +39,7 @@ release_notes() {
     printf '\n%s\n' "Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your own
 apps' traffic and the servers you choose, and never asks for your camera, microphone, location, contacts,
 messages or call log. No Datapavan app ever asks you for money."
+    [ -z "$statement" ] || printf '\n%s\n' "$(cat "$statement")"
     printf '\n%s\n' "Build provenance: CI built this release's unsigned files from the commit above, and GitHub's attestation for them is
 checked with \"gh attestation verify\". It covers CI's unsigned files only. To tie each signed APK to them, compare it with
 CI's unsigned file with \"apksigcopier compare\"; docs/PROVENANCE.md has the steps. CI is the one builder independent of

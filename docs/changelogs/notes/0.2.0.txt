@@ -1,0 +1,19 @@
+The sentence changed with 0.2.0: until 0.1.2 it said that genuine Datapavan has no internet access, which stays true of Basic.
+
+Both editions are previews. No one outside the project has reviewed their code or their security yet. An independent review is the first thing the project will pay for once it has funding. Until then, SECURITY.md says how to report a flaw.
+
+The release gates this release has not met yet (ADR 0039 names each one here, so that none is skipped in silence):
+- The CI matrix from Android 10 up: CI runs its emulator checks on Android 15 only. Parts of them, and the release's rehearsal, run on emulators of other versions from Android 10 up on the development computer, not in CI. More emulator images in CI come after 0.2.0.
+- Native review of care and safety texts: a native speaker reads the Persian ones before this release. French, German, Spanish, Russian, Chinese and Arabic have had model review only (ADR 0030). Native readers are sought after 0.2.0, through a free translation platform for open projects, before 1.0.
+- A compatibility matrix kept current (ADR 0041): not published yet. Until then, an app that fails in Datapavan Advanced's VPN can be left out of it.
+- Wording tested with people who are not experts, and a way in the app to flag a finding you think is wrong: not done yet. Until then, tell the project through its issue tracker, or by email to security@datapavan.org.
+- A second way to get Datapavan Advanced besides GitHub and the website: F-Droid, for both editions, is asked from 2027-01-28. Google Play has Datapavan Basic only, and Basic 0.2.0 comes there later.
+- Accessibility (ADR 0039, gate 9): the TalkBack walk does not reach every screen yet, and the test with real users, among them people who use a screen reader, large text or magnification every day, has not been done.
+
+Devices: the project's device tests ran on Samsung phones and Android emulators only. Phones of other makers are not in its tests yet.
+
+Battery: Datapavan Advanced's battery budget is measured on one phone, a Samsung Galaxy A56, with this release's signed APK. It is measured after these notes are signed, so its result follows in docs/DESIGN.md.
+
+Not in 0.2.0: a public transparency log of the release's signatures (Sigsum) comes with 0.2.1.
+
+To build it yourself: clone the repository at the commit above with its submodule, and run scripts/reproducible.sh with that commit. The unsigned files' SHA-256 must be the ones in CI's run of the tag. docs/PROVENANCE.md, "Checking a released file", has the steps.

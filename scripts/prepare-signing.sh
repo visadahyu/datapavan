@@ -89,6 +89,13 @@ date=$(sed -n 's/^ *buildConfigField("String", "RELEASE_DATE", "\\"\([0-9-]*\)\\
 grep -qxF "## [$version] - $date" "$ROOT/CHANGELOG.md" || fail "CHANGELOG.md has no \"## [$version] - $date\" for RELEASE_DATE \"$date\""
 basic_changes="$ROOT/fastlane/metadata/android/en-US/changelogs/$basic_code.txt"
 advanced_changes="$ROOT/docs/changelogs/advanced/$advanced_code.txt"
+# The release's own statement in the notes (scripts/release-notes.sh): the preview and the gates of ADR 0039 it has not
+# met, named. A release of both editions needs it; a rehearsal of one edition takes it where it exists.
+statement="$ROOT/docs/changelogs/notes/$version.txt"
+if [ ! -f "$statement" ]; then
+    [ -n "$ONLY" ] || fail "no statement for the notes at ${statement#"$ROOT/"} (ADR 0039: a gate not met is named in the notes)"
+    statement=""
+fi
 for edition in $editions; do
     changes=$basic_changes
     [ "$edition" = basic ] || changes=$advanced_changes
@@ -153,7 +160,7 @@ pack_fingerprint=$(sha256sum "$OUT/to-sign/datapavan-data-$sequence.payload" | c
 . "$ROOT/scripts/release-notes.sh"
 if [ -n "$ONLY" ]; then title="$(name_of "$ONLY") $version"; else title="Datapavan Basic and Datapavan Advanced $version"; fi
 release_notes "$title" "$commit" "$sequence" "$pack_fingerprint" "$version" "$editions" "$basic_changes" "$advanced_changes" \
-    >"$OUT/to-sign/notes.txt"
+    "$statement" >"$OUT/to-sign/notes.txt"
 
 for folder in "$OUT"/to-sign*; do
     (cd "$folder" && sha256sum -- * >SHA256SUMS)
