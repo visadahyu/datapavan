@@ -36,9 +36,9 @@
 #  10. a target's key rotated (review S-M1): its pair is held, the other carries the names, the key is fetched
 #      later at the target's own addresses, and the pair answers again.
 #
-# Once the tunnel is up, a step's result is said only while the network part runs: a step that finds its process gone,
-# or its service's dump with no way, fails at once and names it, rather than going on with no network part (CI run
-# 47075547223). The lookups clear only logcat's main buffer, so that a crash's stack stays in the crash buffer, which a
+# Once the tunnel is up, a step's result is said only while the network part runs: a step that finds its process gone
+# or started again, or its service's dump with no way or the way off, fails at once and names it, rather than going on
+# with no network part (CI run 47075547223). The lookups clear only logcat's main buffer, so that a crash's stack stays in the crash buffer, which a
 # failure prints and its evidence keeps.
 #
 #   scripts/verify-dns.sh [path/to/Datapavan-Advanced-debug.apk]
@@ -124,8 +124,15 @@ asked_target() {
 }
 fail() {
     check_failed "$*"
+    # Reached from a step's result (ok or expect, and running beneath them): where the failure is kept (what.txt) names
+    # the step's line, not the helper's.
+    local i
+    for ((i = 1; i < ${#FUNCNAME[@]}; i++)); do
+        case ${FUNCNAME[i]} in running | ok | expect) ;; *) break ;; esac
+    done
+    [ "$i" -eq 1 ] || CHECK_FAILED_AT="$(check_where "${BASH_SOURCE[i]:-$0}"):${BASH_LINENO[i - 1]:-?}"
     echo "DNS CHECK FAILED: $*" >&2
-    echo "the network part's process: $(network_pid | grep . || echo "not running")" >&2
+    echo "the network part's process: $(network_process | grep . || echo "not running")" >&2
     echo "the network part's DNS state:" >&2
     grep -E '^ *dns-' <<<"$(dump)" >&2 || true
     echo "The censor's counts:" >&2
@@ -138,23 +145,28 @@ vpn_up() {
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
     [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
 }
-# Set once the tunnel first came up: from then on a step's result is said only while the network part runs (running).
-STARTED=""
+# The network part's process when the tunnel first came up: from then on a step's result is said only while that same
+# process runs, with its engine (running).
+STARTED_PID=""
 # The network part's process ID, or nothing where it does not run.
-network_pid() { adb shell pidof "$PKG:network" | tr -d '\r' || true; }
-# Whether the network part runs: its process, and its service's dump, which always has a way ("off" where no engine
-# runs). A step that finds it not running fails at once, naming it, rather than going on without it: in CI run
-# 47075547223 its process crashed in step 6's "port 853 blocked", whose result then read "the next way answers ()", and
-# the check failed two steps later at something else. Each step's result comes here, through ok and expect.
+network_process() { adb shell pidof "$PKG:network" | tr -d '\r' || true; }
+# Whether the network part runs: the process that started the tunnel, not one that crashed and came back, and its
+# service's dump with a way, which it always has, and not "off", which says no engine runs. A step that finds it not
+# running fails at once, naming it, rather than going on without it: in CI run 47075547223 its process crashed in step
+# 6's "port 853 blocked", whose result then read "the next way answers ()", and the check failed two steps later at
+# something else. Each step's result comes here, through ok and expect.
 running() {
-    [ -n "$STARTED" ] || return 0
+    [ -n "$STARTED_PID" ] || return 0
     local pid now
-    pid=$(network_pid)
-    [ -n "$pid" ] || fail "$1: the network part is not running (no process $PKG:network)"
+    pid=$(network_process)
+    [ -n "$pid" ] || fail "$1: the network part is not running (no process $PKG:network; it was $STARTED_PID)"
+    [ "$pid" = "$STARTED_PID" ] || fail "$1: the network part's process started again ($pid; it was $STARTED_PID)"
     now=$(way)
-    # Read once more: a dump that dumpsys cut short at its timeout has no way either.
-    [ -n "$now" ] || { sleep 1; now=$(way); }
+    # Read once more: a dump that dumpsys cut short at its timeout has no way either, and an engine handed over (a
+    # tunnel set up again) could read off for a moment.
+    [ -n "$now" ] && [ "$now" != off ] || { sleep 1; now=$(way); }
     [ -n "$now" ] || fail "$1: the network part is not running (process $pid, whose service's dump has no way)"
+    [ "$now" != off ] || fail "$1: the network part's engine is not running (process $pid, its way off)"
 }
 # A step's result, said once the network part is found running.
 ok() {
@@ -225,7 +237,8 @@ profile_off "$PKG"
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
-STARTED=1
+STARTED_PID=$(network_process)
+[ -n "$STARTED_PID" ] || fail "the network part's tunnel came up with no process $PKG:network"
 applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
 expect "the network part read the lab's tables (relays targets pairs presets)" "$applied" "1 2 2 2"
 # The network's resolver is the lab's from here on, through its censor's front on this computer's loopback, as the
