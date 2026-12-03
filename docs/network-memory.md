@@ -132,7 +132,7 @@ The relative gate (`scripts/network-memory.py compare`, the review of 2026-12-03
 
 Its false failures and its power, resampled from the baseline's 50 cycles (below), set the five cycles a block: with
 four, a 10 % rise at `after` is caught in 89 to 93 runs of 100; with five, in 97 or more, and identical builds fail
-about 1 run in 100 or fewer. A run takes about 75 minutes (the record).
+about 1 run in 100 or fewer. A run takes about 65 minutes (the record).
 
 **`profileable`** is refused in every release gate: `check.sh android` reads Basic's and Advanced's release APKs and
 bundles, `scripts/release-build.sh` the Play edition's bundle, which only it builds, `scripts/release-rehearsal.sh` the
@@ -285,3 +285,14 @@ b65917e3, 703e9aca's app code). It passed in 1,269 s, the baseline compared at e
 and 27.3 MB against the baseline's 28.2, 25.8, 31.1 and 27.2; the return after the load 1.2 MB. Cycle 5's `open` read a
 burst (57.9 MB, 2.2 times the run's median at `alone`) and ran again as cycle 6 (27.0 MB). Every flow of the workload
 came whole, 4.5 to 5.4 s each.
+
+**2026-12-03, the relative gate as fixed, tried on itself.** `scripts/network-memory.sh --compare` on `dp-api35-ci`,
+alone: 703e9aca's unsigned release signed with a throwaway key (A) against the same release signed apart with another,
+v2 and v3 only (B), A B B A, five cycles a block, in 65 minutes. It passed: B's footprint read 26.6 against 27.7 MB at
+`open` (one burst left out on each side), 25.3 against 26.1 at `alone` and 26.1 against 27.0 at `after`, 3 to 4 % lower,
+one-sided p 0.99 or more; `load` 29.4 against 29.3 (reported). PSS read B 0.6 to 4.7 % higher, none under p 0.05. An
+offset of 3 to 4 % between the two sides of identical builds is larger than the runs' own offsets in the baseline's
+series (an SD of about 1 % at `open` and `alone`), which the resampling above draws from: had it fallen the other way,
+the 5 % least rise is what would have kept it from failing. So the false failures of identical builds may be more than
+the resampled 1 in 100 when such offsets come; RELEASE.md step 7 runs a failed gate once more, and more trials of
+identical builds would measure the offsets' spread.

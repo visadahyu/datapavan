@@ -142,7 +142,7 @@ nm_audit_state() {
 # and seconds go to workload.tsv.
 #
 # Each nc's input stays open until its own flow has ended. Toybox 0.8.3's netcat (Android 11) half-closes once its input
-# ends, and when the server's close then comes with the flow's tail still unread, it reads 4 KB more and quits: on the A40
+# ends, and when the server's close then comes with the flow's tail still unread, it can quit before reading it: on the A40
 # on 2026-12-03, `printf ... | nc` lost 1 to 46 KB at the end of 14 of 96 flows with the tunnel off and 1 of 96 with
 # it on, and none of 80 with the input held open, either way. nc's -W ends a flow that brings nothing for 60 s, never a
 # live one; the input is held 180 s at most, and the whole workload 240 s.

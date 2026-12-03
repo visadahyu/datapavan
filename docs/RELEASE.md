@@ -227,7 +227,7 @@ the maintainer in person and the offline system, in the strategy repository's st
    its memory gated absolutely by the 36 MB budget and the baseline ([network-memory.md](network-memory.md)). Last,
    Advanced's memory is gated relatively too: the signed APK against the same commit's unsigned release from
    `to-sign-advanced/` (found beside `<directory>`, or given), which must hold the same files, measured in turn on the
-   same emulator, A B B A, five cycles a block (`scripts/network-memory.sh --compare`, about 75 minutes); it fails when
+   same emulator, A B B A, five cycles a block (`scripts/network-memory.sh --compare`, about 65 minutes); it fails when
    the signed release's footprint at `open`, `alone` or `after` is higher by an exact rank-sum test, Holm-adjusted to
    5 % for the run, by 5 % or more. Both gates apply.
    - **"its baseline was not compared"** in the release check's last line: the image, the emulator or the device is not

@@ -49,7 +49,8 @@ which three bursts of five make a burst itself.
 The relative gate (`compare`, the review of 2026-12-03, major 2): at `open`, `alone` and `after`, B's footprint against
 A's by an exact one-sided rank-sum (Mann-Whitney) p-value over every split of the pooled cycles, ties at mid-ranks,
 adjusted for the three points by Holm's method; a point fails when its adjusted p is at most 0.05 and B's median is at
-least 5 % over A's, half the 10 % rise the gate is built to catch, so that a block's own small offset never fails it.
+least 5 % over A's, half the 10 % rise the gate is built to catch, so that an offset under 5 % of a block's own (a fresh
+install, the emulator's state) never fails it.
 At `open` each side's bursts are left out, unless that would leave fewer than half its cycles (a rise that most cycles
 show is a rise). `load` is reported and not gated here: its cycles spread too widely (SD about 2 MB) to catch a 10 %
 rise in 9 runs of 10 with five cycles a block, and the same release's check gates it against the baseline.
