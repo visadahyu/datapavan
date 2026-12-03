@@ -1,39 +1,54 @@
 # The network part's memory
 
-Status: built in W9 part 4 (2026-12-02), on the plan the maintainer approved and its audit's twelve findings. The
-budget is 36 MB of footprint, set by the maintainer on 2026-12-03 from the series below: about 1.25 times the median
-with the screen open (28.2 MB), and over Android 17's 33.1 MB with 16 KB pages.
+Status: built in W9 part 4 (2026-12-02), on the plan the maintainer approved and its audit's twelve findings, and
+fixed after its review round (2026-12-03). The budget is 36 MB of footprint, set by the maintainer on 2026-12-03 from
+the series below: about 1.25 times the median with the screen open (28.2 MB), and over Android 17's 33.1 MB with 16 KB
+pages.
 
 ## What is measured
 
-Datapavan Advanced's release build, as users get it (R8, the optimised Rust library), on the emulator of CI's image
-(`scripts/verify-network-release.sh`, CI's activity shard) and on a real phone (`scripts/network-memory.sh`). The
-network part runs in its own process, `org.visadahyu.datapavan.advanced:network`; its screen, "Now" and the VPN
-service live there.
+Datapavan Advanced's release build, as users get it (R8, the optimised Rust library), on CI's emulator and the
+local `dp-api35-ci`, which has CI's emulator build and hardware (`scripts/verify-network-release.sh`, CI's activity
+shard), and on a real phone (`scripts/network-memory.sh`). The network part runs in its own process,
+`org.visadahyu.datapavan.advanced:network`; its screen, "Now" and the VPN service live there.
 
 - **The measure:** the private footprint, Private Dirty + SwapPss Dirty of `dumpsys meminfo -d`'s TOTAL line: the
   memory that is the process's own and that no other process would free. Private Clean is file-backed and reclaimable,
   and pages swapped to zram leave USS, so neither is budgeted (the field's practice: Chromium's private memory
-  footprint). PSS, Private Clean, RSS and the App Summary's parts are reported beside it.
+  footprint). PSS, Private Clean, RSS and the App Summary's parts are reported beside it. Where the kernel keeps no swap
+  PSS, dumpsys names the column "Swap Dirty", and that is read in its place; Android 11 (the A40) and 15 print "SwapPss
+  Dirty".
 - **The points,** in each cycle:
-  - `open`: the network screen open, once it shows "Turn off" (its first frame drawn) and 5 s more;
+  - `open`: the network screen open, 5 s after it showed "Turn off" (its first frame drawn);
   - `alone`: the service alone, 60 s after the screen closed, unforced. The read 15 s after it, as the check took it
-    until now, catches a passing peak: the garbage collector has turned 4.7 MB of the Java heap and 2 MB of `.art`
-    pages from dirty to clean, and the native heap gives 5 MB back only between 15 and 60 s;
-  - `load`: right after a fixed workload, with "Now" open: 16 connections at once from the shell, through the tunnel,
-    to the check's own test server, 64 MB in all;
-  - `after`: 60 s after the workload, "Now" and the network screen closed;
+    until W9 part 4, caught a passing peak: by then the garbage collector had turned 4.7 MB of the Java heap and 2 MB of
+    `.art` pages from dirty to clean, and on the former 2 GB AVD the native heap gave 5 MB back only between 15 and
+    60 s. On the 4 GB AVD those 5 MB stay until the forced trim (the record below);
+  - `load`: 5 s after a fixed workload ends, with "Now" open: 16 connections at once from the shell, through the
+    tunnel, to the check's own test server, 4 MB each, 64 MB in all. Every flow must bring its whole answer, and each
+    flow's bytes and time are kept in `workload.tsv`;
+  - `after`: 60 s after "Now" and the network screen closed, once the workload ended;
   - `trim`: 10 s after a forced `am send-trim-memory <pid> RUNNING_LOW`, reported apart with the command's own words
-    and never gated: no code of the app handles `onTrimMemory`, and the process is already past that level.
+    and never gated. No code of the app handles `onTrimMemory`; the forced trim shows what Android's own trim could
+    free, a best case no phone promises.
 - **The audit's process,** whose code pages the network process shares: at `alone` and `after` its screen is in front
   and its process alive, read with `pidof`, and recorded in `audit.tsv`; a cycle in any other state fails.
 - **Five cycles,** each from a force-stop; the medians across them and their spread (range and MAD). One process read
   three times would not reduce the noise between runs.
+- **Screen-open bursts:** in 6 of the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap
+  (57 to 63 MB at `open`, against 27 to 29). A cycle whose `open` reads more than 1.5 times the run's median at `alone`
+  is such a burst (the ratio is 1.0 to 1.2 otherwise, 2.2 or more in a burst). On an emulator its cycle runs once more,
+  at most two a run, and the cycle run in its place is kept whatever it reads; `reruns.txt` and the verdicts say which,
+  and `reruns.tsv` keeps the burst's reads. The reference is the run's median at `alone`, not the other cycles' median
+  at `open`, which three bursts of five would make a burst itself. Not on a phone, whose screen-open holds its GPU's
+  buffers too (the A40's is three times its `alone`) and whose verdicts gate nothing.
 
 The results of a run go to `build/network-memory/<time>-release/`: `cycles.tsv` (every value), `summary.tsv`,
-`report.md`, `verdicts.txt`, `audit.tsv`, `trim.txt`, `env.tsv` (the commit, the APK, the image's
-`ro.build.fingerprint`, the emulator's version, the device's memory and screen) and every dump. CI writes the report
-and the verdicts to the job's summary and keeps the folder as the artifact `network-memory` for 90 days.
+`report.md`, `verdicts.txt`, `audit.tsv`, `trim.txt`, `workload.tsv`, `reruns.txt` and `reruns.tsv` when a cycle ran
+again, `env.tsv` (the commit, the APK, the image's `ro.build.fingerprint`, the emulator's version, with `emulator
+-version`'s own first lines as `emulator_said` when it could not be read, the device's memory and screen) and every
+dump. CI writes the report and the verdicts to the job's summary and keeps the folder as the artifact `network-memory`
+for 90 days.
 
 ## The gates
 
@@ -42,29 +57,87 @@ and the verdicts to the job's summary and keeps the folder as the artifact `netw
 1. **The budget:** the footprint at `open` and at `alone` within `NETWORK_FOOTPRINT_BUDGET_MB` (36, the
    maintainer's number of 2026-12-03).
 2. **The return after the load:** 60 s after it, the footprint no more than 15 % over its value before it (the median of
-   each cycle's `after` minus its `alone`; ten runs of main read 1.8 to 8.3 %).
+   each cycle's `after` minus its `alone`). Neither the plan nor its audit set a number for this gate (the audit's
+   finding 5 says to gate the return); 15 % is the builder's, over the ten runs' 1.8 to 8.3 %.
 3. **The baseline** (`scripts/testdata/network-memory-baseline.tsv`): the footprint at each of the four unforced points
    fails when its median rises over the baseline by more than max(10 %, 3 × MAD), the MAD (unscaled) taken from the
    runs that set the baseline. A median as far below it says to lower the baseline, in a commit that says why (the
-   ratchet). A baseline measured on another image, emulator or device (the fingerprint, the emulator's build, the
-   memory and the screen, each kept with it) reads "baseline stale" and gates nothing: a new image is not a regression.
-   PSS is reported against its own baseline row and not gated.
+   ratchet). PSS is reported against its own baseline row and not gated.
+   - The baseline is compared only on the image, emulator and device it was measured on (the fingerprint, the
+     emulator's build, the memory and the screen, each kept with it). On another one it is not compared, and the
+     verdicts say so: "baseline not compared at open, alone, load, after: the fingerprint differs from the baseline's
+     (…)". A new image is not a regression, so this does not fail.
+   - A value of these that could not be read ("unknown", or nothing) fails the check: it is a defect of the
+     measurement, since nothing then says whether the baseline applies (the review of 2026-12-03, critical 1, where CI's
+     emulator printed its version on a line the check did not read, and the baseline compared nothing).
+   - The release check's last line says the memory "holds to its baseline" only when every point was compared and
+     passed; otherwise it names what was not compared and why.
 
-The emulator is pinned in ci.yml (`emulator-build`) to the build the local `dp-api35-ci` runs, and the local AVD has
-CI's hardware: the `pixel_7` profile (1080 × 2400 at 420 dpi, a Java heap of 228 MB), 4096 MB and four cores, and
-`scripts/emulator-shards.sh` resizes only an AVD whose display is not CI's. The system image is the SDK's newest of
-its line on CI; its fingerprint decides whether the baseline applies.
+The emulator's build is pinned in ci.yml (`emulator-build: 16970787`, Android Emulator 37.3.10) to the build the local
+`dp-api35-ci` runs, and the local AVD has CI's hardware: the `pixel_7` profile (1080 × 2400 at 420 dpi, a Java heap of
+228 MB), 4096 MB and four cores; `scripts/emulator-shards.sh` resizes only an AVD whose display is not CI's. The system
+image is not pinned: on CI it is the SDK's newest of its line. CI's first run with the measure (46981266974, 2026-12-02)
+ran the baseline's image (the same fingerprint) and device, and read what this computer reads: 27.9, 25.9, 31.7 and
+26.7 MB at the four points, against the baseline's 28.2, 25.8, 31.1 and 27.2. So while the image is the same, the one
+baseline gates both CI's activity shard and the local `dp-api35-ci`. (That run compared nothing: its emulator's version
+was not read, as the bullet above says.)
 
-**The signed check** runs on this computer (RELEASE.md step 7), where absolute numbers are not CI's, so it is gated
-relatively: `scripts/verify-signed-release.sh <directory> advanced` measures the signed APK against the same commit's
-unsigned release from `to-sign-advanced/`, which must hold the same files, in turn on the same emulator, A B B A, two
-cycles a block (`scripts/network-memory.sh --compare`). It fails when the rank-sum test of ADR 0053's speed work says
-the signed release is higher: z of 1.96 or more, with its median beyond the unsigned release's range.
+### A baseline not compared
 
-**`profileable`** is refused in every release gate: `check.sh android` reads both editions' release APKs and bundles,
-`scripts/release-rehearsal.sh` the signed APK, and `verify-network-release.sh` the APK it measures. A diagnostic
-variant for heapprofd may be profileable; its numbers are never the release's. None was needed: `dumpsys meminfo -d`,
-`showmap` and `smaps_rollup` on the emulator found the cause (below).
+On CI, "baseline not compared" means that the system image (or the emulator, or the device) has changed since the
+baseline was measured, most likely a new revision of the android-35 image. The job does not fail on it; it puts a
+warning on the run's page and a line at the top of the job summary, and from then on only the budget and the return
+gate CI's memory, until the baseline follows the image. Before the next merge:
+
+1. Read the warning's fingerprint and check that `dp-api35-ci` runs the same image (`sdkmanager` updates it; `adb shell
+   getprop ro.build.fingerprint`), or update it.
+2. Ten runs of main on that image, one emulator at a time: `scripts/emulator-shards.sh --alone
+   activity:verify-network-release.sh`, each run's `build/network-memory/<time>-release/` kept.
+3. `python3 -I scripts/network-memory.py baseline <the ten folders> --commit <main's commit>`, written under the
+   file's header in `scripts/testdata/network-memory-baseline.tsv`, in a commit that says why (the new fingerprint, and
+   the old and new rows).
+
+A value that could not be read is fixed in the reading, never by a new baseline.
+
+### The signed check
+
+The signed release is checked on this computer (RELEASE.md step 7), on `dp-api35-ci`, by two gates, and both apply:
+
+- **Absolutely:** `scripts/verify-signed-release.sh <directory> advanced` first runs `verify-network-release.sh
+  --signed` on the signed APK, which gates its memory by the budget and the baseline, as on CI (the baseline is this
+  computer's `dp-api35-ci`, CI's emulator build and hardware).
+- **Relatively:** then `scripts/network-memory.sh --compare` measures the signed APK against the same commit's unsigned
+  release from `to-sign-advanced/`, which must hold the same files, in turn on the same emulator, A B B A, five cycles a
+  block, each block from a fresh install. It catches what the files check cannot see, such as the signing block or the
+  alignment, and what the baseline's spread hides.
+
+The relative gate (`scripts/network-memory.py compare`, the review of 2026-12-03, major 2):
+
+- At `open`, `alone` and `after`, B's (the signed) footprint against A's by an exact one-sided rank-sum
+  (Mann-Whitney) p-value: the share of every split of the 20 cycles into two groups of 10 whose B rank sum is at least
+  the one seen, ties at mid-ranks.
+- The three p-values are adjusted by Holm's method, so that the chance of any false failure in the run stays within
+  5 %. A point fails when its adjusted p is at most 0.05 and B's median is at least 5 % over A's: half the 10 % rise the
+  gate is built to catch, so that a block's own small offset (a fresh install, the emulator's state) never fails it.
+- At `open` each side's screen-open bursts are left out of the test, unless that would leave fewer than half its cycles:
+  a rise that most cycles show is a rise, not a burst. The `--compare` blocks do not run a cycle again.
+- `load` is reported and not gated here. Its cycles spread too widely (an SD of about 2 MB within a run, against a 10 %
+  rise of 3.1 MB) to catch a 10 % rise in 9 runs of 10 with any block size that fits a release day: gated beside the
+  other three, with five cycles a block, a 10 % rise there would be caught in about 72 runs of 100 (resampled). The same
+  signed APK's release check gates it against the baseline (a rise over 4.4 MB, its threshold by the MAD), just before.
+- The rank-sum reading follows ADR 0053's speed work, which read its before and after runs with a rank test and "each
+  median after beyond the before runs' spread", with no threshold; the exact p-value, Holm's correction and the 5 %
+  least rise are this check's own.
+
+Its false failures and its power, resampled from the baseline's 50 cycles (below), set the five cycles a block: with
+four, a 10 % rise at `after` is caught in 89 to 92 runs of 100; with five, in 97 or more, and identical builds fail
+about 1 run in 100 or fewer. A run takes about 75 minutes (the record).
+
+**`profileable`** is refused in every release gate: `check.sh android` reads Basic's and Advanced's release APKs and
+bundles, `scripts/release-build.sh` the Play edition's bundle, which only it builds, `scripts/release-rehearsal.sh` the
+signed APK, and `verify-network-release.sh` the APK it measures. A diagnostic variant for heapprofd may be profileable;
+its numbers are never the release's. None was needed: `dumpsys meminfo -d`, `showmap` and `smaps_rollup` on the
+emulator found the cause (below).
 
 ## The real phone
 
@@ -74,11 +147,29 @@ ANDROID_SERIAL=<serial> NETWORK_TEST_HOST=<this computer on the phone's Wi-Fi> s
 
 The same points and cycles on a phone, Advanced's release installed in place of the Advanced there (uninstalled before
 and after, with its log), nothing else touched; before every input the script reads the call state and sends nothing
-during a call. It reads `dumpsys meminfo -d` only (no `showmap`, which needs root on a user build). The verdicts are
-reported, not gated: the budget and the baseline are the emulator's. Where the phone cannot reach the computer's test
-server (the computer's firewall, opened for 8790 and 8791), the load and after-load points are left out and the run
-says so. The A40 runs at each release candidate, a series per release in the release's record; `dp-api37-16k` (16 KB
-pages, which raise resident memory) runs the release check once per release. The A56 only at the maintainer's word.
+during a call. It reads `dumpsys meminfo -d` only: no `showmap`, which needs root on a user build. Perfetto's
+`process_stats`, which the audit's finding 10 named for the A40, is not used either: `dumpsys meminfo -d` already gives
+the footprint and its parts there, and a trace would need Perfetto's `trace_processor` on this computer, a download. It
+needs "Stay awake" (Developer options, the screen kept on while charging) and refuses to start without it; it never
+changes it. The verdicts are reported, not gated: the budget and the baseline are the emulator's.
+
+The phone reaches this computer's test server on its Wi-Fi, at ports 8790 (TCP) and 8791 (TCP and UDP). When it cannot,
+for whatever reason (the script asks the server for a ping and does not know why it got none), the load and after-load
+points are left out and the run says so. On 2026-12-03 the maintainer opened this computer's firewall on `wlp15s0` for
+the A40's address, TCP 8790 to 8791 and UDP 8791; the rule names the address, which DHCP may change (`adb shell ip -4
+addr show wlan0`), and opening it again needs sudo, so it is the maintainer's.
+
+The workload runs from the phone's shell with toybox's `nc`. Toybox 0.8.3's netcat (Android 11) half-closes the
+connection once its input ends, and when the server's close then arrives with the flow's tail still unread, it reads
+one 4 KB block more and quits: the tail is lost. On the A40, `printf … | nc` lost 1,144 to 46,032 bytes at the end of
+14 of 96 flows with the tunnel off, and 1 of 96 with it on; with the input held open until the flow ended, none of 32
+with the tunnel off and none of 48 with it on (2026-12-03). So each flow's input stays open until its own flow has
+ended; `nc -W 60` ends a flow that brings nothing for 60 s, never a live one (toybox's `-w` bounds only the connect); a
+short flow is named with its bytes and time.
+
+The A40 runs once per release, at RELEASE.md step 7, with the release's signed APK; `dp-api37-16k` (16 KB pages,
+which raise resident memory) runs the release check once per release. Their figures go into the record below, a
+paragraph per release. The A56 runs only at the maintainer's word.
 
 ## The cause, found before the build (2026-12-02)
 
@@ -87,16 +178,17 @@ read 43 to 45 MB of PSS with the screen open and 47 to 48 MB 15 s after it close
 check read the network process at four points: no leak. The 4.7 MB of "Private Other" that appeared after the screen
 closed were Java heap and `.art` pages the collector had made clean; between 15 and 60 s the native heap gave back
 5 MB. At 60 s PSS was 38.7 MB (CI read 39) and the footprint 19.4 MB, against 29.7 MB with the screen open; the forced
-trim changed nothing.
+trim changed nothing. The `showmap` and `smaps_rollup` outputs of that diagnosis stayed in the session's scratchpad and
+are not kept; its figures are in the plan's record (the strategy repository).
 
 ## The record
 
 **2026-12-02, main 703e9aca, Advanced's unsigned release (the baseline).** Ten runs of `verify-network-release.sh`
 (`scripts/emulator-shards.sh --alone activity:verify-network-release.sh`) on `dp-api35-ci` with CI's hardware, image
 `AE3A.240806.043` (revision 9), Android Emulator 37.3.10 (build 16970787), one emulator at a time; another project's
-database containers ran beside them (load 5 to 12). Each run took 1,094 to 1,116 s, of which the five cycles took
-about 15 minutes. The median across runs of each run's median over its five cycles, in MB, with the range across runs
-and their MAD:
+database containers ran beside them (the host's load was not recorded in the series). Each run took 1,094 to 1,116 s,
+of which the five cycles took about 15 minutes. The median across runs of each run's median over its five cycles, in
+MB, with the range across runs and their MAD:
 
 | Point | Footprint | Range | MAD | PSS | Range |
 |---|---|---|---|---|---|
@@ -106,37 +198,71 @@ and their MAD:
 | `after` (60 s) | 27.2 | 26.8 to 27.5 | 0.19 | 46.7 | 41.4 to 47.3 |
 | `trim` (forced, apart) | 21.5 | 21.2 to 22.8 | 0.10 | 38.5 | 33.1 to 38.9 |
 
-- **Within a run** the cycles' MAD was 0.2 to 0.9 MB (medians across runs). With the screen open, 6 of the 50 cycles
-  read about 60 MB: 30 MB more of Java heap pages, freed by the collector but not yet given back while the screen is in
-  front (the heap itself about 12 MB). The median of five is not moved by them; what allocates that burst at the
-  screen's start is open.
-- **PSS** moves with Private Clean, 1.4 or 7 MB at `alone` from run to run, the Java heap and `.art` pages the
-  collector has or has not yet made clean: PSS at `alone` ranged 38.2 to 44.9 MB, the footprint 25.0 to 26.6. The
-  former gate of 48 MB on PSS 15 s after the screen closed sat at that edge.
+- **Within a run** the cycles' MAD was, as the median of the ten runs', 0.22 MB at `open`, 0.38 at `alone`, 0.95 at
+  `load`, 0.26 at `after` and 0.37 at `trim`. With the screen open, 6 of the 50 cycles read about 60 MB: 30 MB more of
+  Java heap pages, freed by the collector but not yet given back while the screen is in front (the heap itself about
+  12 MB). The median of five is not moved by one or two; what allocates that burst at the screen's start is open.
+- **PSS** moves with Private Clean, the Java heap and `.art` pages the collector has or has not yet made clean: at
+  `alone` the runs' Private Clean read about 1.4 MB in three runs, 5.3 in one and about 7.0 in six, and PSS ranged 38.2
+  to 44.9 MB, the footprint 25.0 to 26.6. The former gate of 48 MB on PSS 15 s after the screen closed sat at that edge.
 - **The return after the load:** 60 s after it the footprint stayed 1.8 to 8.3 % over its value before (the medians of
   each run), mostly Java heap that no collection has needed to reclaim.
-- **The forced trim** is not a no-op on this hardware: `RUNNING_LOW` gives back about 5 MB of native heap, the
-  renderer's caches of the network screen, by all appearances. Within 60 s Android sent the process no trim of its own:
-  with 4 GB there is no memory pressure, and a process that a foreground service holds is probably never sent
-  `TRIM_MEMORY_UI_HIDDEN` (as AOSP's process states read; not checked in a dump). On the former 2 GB AVD the same 5 MB
-  went between 15 and 60 s.
+- **The forced trim** is not a no-op on this hardware: `RUNNING_LOW` gives back about 5 MB of native heap (17.3 MB at
+  `open`, 16.1 at `alone`, 11.8 after the trim), the renderer's caches of the network screen, by all appearances. Since
+  the native heap stays at its `alone` value until the forced trim, Android seems to send the process no trim of its own
+  within 60 s: with 4 GB there is no memory pressure, and a process that a foreground service holds is probably never
+  sent `TRIM_MEMORY_UI_HIDDEN` (as AOSP's process states read). This is read from the native heap; no trim callback was
+  recorded. On the former 2 GB AVD the same 5 MB went between 15 and 60 s.
 - **The thresholds** (max(10 %, 3 × MAD)): 2.8 MB at `open`, 2.6 at `alone`, 4.4 at `load` (its MAD) and 2.7 at
   `after`. An eleventh run, the check with the baseline in place, passed: 28.6, 26.7, 32.9 and 27.2 MB.
 
 **2026-12-02, the A40 (SM-A405FN, Android 11, a user build), the same APK signed with a throwaway key,
-`scripts/network-memory.sh`, five cycles.** The phone did not reach this computer's test server (the firewall was not
-open for 8790), so the load points were left out. Footprint: `open` 76.6 MB (60.4 to 77.5 across cycles), where the
-App Summary gives 29.3 MB to Graphics (the GPU's buffers, which the emulator's software renderer does not have) and
-27.9 MB to the Java heap; `alone` 25.5 MB (25.0 to 27.7); `trim` 24.7 MB. PSS: 100.8, 57.4 and 52.2 MB. The trim gives back little here.
+`scripts/network-memory.sh`, five cycles.** The phone did not reach this computer's test server (no answer to the
+script's ping), so the load points were left out. Footprint: `open` 76.6 MB (60.4 to 77.5 across cycles), where the App
+Summary gives 29.3 MB to Graphics (the GPU's buffers, which the emulator's software renderer does not have) and 27.9 MB
+to the Java heap; `alone` 25.5 MB (25.0 to 27.7); `trim` 24.7 MB. PSS: 100.8, 57.4 and 52.2 MB. The trim gives back
+little here.
 
 **2026-12-02, `dp-api37-16k` (Android 17 with 16 KB pages, image `CE2A.260420.051.A2`, a user build), main 703e9aca,
 one run of the release check.** Footprint, the median of five cycles: `open` 33.1 MB, `alone` 29.6, `load` 34.9,
-`after` 34.6, `trim` 30.6; PSS 45.2, 42.7, 48.7, 47.1 and 40.9. About 4 to 5 MB over Android 15's, as 16 KB pages
-predict for resident memory. Its image differs from the baseline's, so it reads "baseline stale", as it should.
+`after` 34.6, `trim` 30.6; PSS 45.2, 42.7, 48.7, 47.1 and 40.9. Over Android 15's baseline: +4.9 MB at `open`, +3.8 at
+`alone` and `load`, +7.4 at `after` and +9.1 at `trim`. That is Android 17 against 15 and a user build against
+userdebug as well as 16 KB pages, so it is not the pages' cost alone. Its run was gated against a copy of the baseline
+that was not there ("no baseline at …: nothing compared"); under the rule now its fingerprint differs from the
+baseline's, and the baseline is not compared.
 
-**2026-12-02, the relative gate, tried on itself.** `scripts/network-memory.sh --compare` on `dp-api35-ci`: main
-703e9aca's unsigned release signed with one throwaway key (A) against the same release signed apart with another, v2
-and v3 only (B), A B B A, two cycles a block. It passed: the footprint's rank-sum |z| was 1.44 at most (open 27.9
-against 28.0 MB, alone 25.0 against 24.9, load 28.7 against 30.5, after 26.9 against 26.5). PSS read B higher at
-`alone` and `after` (z +2.02 and +2.31, about 3 MB): the two copies' files are laid out apart, and PSS counts the
-mapped APK's pages, one more reason it is reported and not gated.
+**2026-12-02, the relative gate's first design, tried on itself.** `scripts/network-memory.sh --compare` on
+`dp-api35-ci`: main 703e9aca's unsigned release signed with one throwaway key (A) against the same release signed apart
+with another, v2 and v3 only (B), A B B A, two cycles a block. It passed that design's rule (a rank-sum z of 1.96 or
+more with B's median beyond A's range): the footprint's |z| was 1.44 at most (open 27.9 against 28.0 MB, alone 25.0
+against 24.9, load 28.7 against 30.5, after 26.9 against 26.5). PSS read B higher at `alone` and `after` (z +2.02 and
++2.31, about 3 MB): the two copies' files are laid out apart, and PSS counts the mapped APK's pages, one more reason it
+is reported and not gated. The review found that design failing identical builds about 1 run in 10 and blind at `open`;
+the design above replaced it.
+
+**2026-12-03, the gates resampled.** Whole cycles drawn from the baseline's 50 (each cycle's four points kept
+together), through `scripts/network-memory.py`'s own `compare_cycles` and `gate_cycles`. Three ways of drawing: from
+all 50 with replacement, as the review did; from all 50 without; and each block from one run drawn at random, as if
+every block of a `--compare` were a run of its own, which adds the runs' own offsets (the most pessimistic). A rise is
+every B cycle's value at that point times 1.10.
+
+| The relative gate, 20,000 draws each | Identical builds fail | 10 % more at `open` caught | at `alone` | at `after` |
+|---|---|---|---|---|
+| three cycles a block | 0.7 to 1.1 % | 97 to 98 % | 98 % | 77 to 79 % |
+| four cycles a block | 0.4 to 0.9 % | 99 to 100 % | 99 % | 89 to 93 % |
+| **five cycles a block** | **0.2 to 0.9 %** | **99 to 100 %** | **99 to 100 %** | **97 to 98 %** |
+| the first design (two a block, z ≥ 1.96, four points; the review's) | 10.3 to 11.8 % | 58 % | 97 % | 70 % |
+
+A 10 % rise at `load` alone fails the relative gate in under 1 run of 100 (it is not gated there).
+
+| The release check's gates at `open`, 100,000 runs of five cycles | Without re-runs | With them |
+|---|---|---|
+| from all 50 cycles | 1.44 % | 0.03 % |
+| each run's cycles from one run (pessimistic: five values drawn with replacement) | 3.46 % | 0.30 % |
+
+With the re-runs, about 4 runs in 10 run one cycle or two again (0.56 to 0.59 cycles a run, under 2 minutes on
+average). The rest of the check then fails 0.7 % of the runs drawn from all 50 cycles: the return after the load 0.5 %,
+the baseline at `after` 0.3 %. `after` has outliers of its own (7 of the 50 cycles read 29.3 to 31.0 MB, against 26.3
+to 28.0), and drawn five at a time from one run with replacement they fail the baseline at `after` in 5 % and the
+return in 2 % of the draws; the eleven local runs passed both, and CI's run passed the return and read 26.7 MB at
+`after`, under that baseline's threshold. Left for a later look, as the bursts at `open` were.

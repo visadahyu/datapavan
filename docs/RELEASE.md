@@ -220,18 +220,44 @@ the maintainer in person and the offline system, in the strategy repository's st
    against the edition's file in `keys/`, the pack's fingerprint, that the pack holds the data each APK carries,
    and that `SHA256SUMS` lists exactly the tag's files with the hashes the notes give. `scripts/play-transparency.sh
    check-bundle signed-play/datapavan-basic-play-<version>.aab` checks the Play bundle's code transparency file
-   against `keys/datapavan-play-transparency.pem`. Then on CI's emulator image,
+   against `keys/datapavan-play-transparency.pem`. Then on `dp-api35-ci`, which has CI's emulator build and hardware,
    `scripts/verify-signed-release.sh <directory> basic` and `scripts/verify-signed-release.sh <directory> advanced
    [<to-sign-advanced/datapavan-advanced-<version>-unsigned.apk>]`: each edition must know itself genuine and refuse a
-   damaged copy of the pack, and Advanced's network part runs as users get it (`verify-network-release.sh --signed`).
-   Last, Advanced's memory is gated relatively ([network-memory.md](network-memory.md)): the signed APK against the
-   same commit's unsigned release from `to-sign-advanced/` (found beside `<directory>`, or given), which must hold the
-   same files, measured in turn on the same emulator, A B B A (`scripts/network-memory.sh --compare`); it fails when the
-   signed release's footprint is higher by ADR 0053's rank-sum test. Absolute numbers hold only on CI's pinned image,
-   which the check's own baseline gates. Then, on the A40, `ANDROID_SERIAL=<its serial> NETWORK_TEST_HOST=<this
-   computer> scripts/network-memory.sh --signed <apk>`, and once per release the release check on `dp-api37-16k`
-   (`scripts/emulator-shards.sh --avd dp-api37-16k activity:verify-network-release.sh`), whose figures go into the
-   release's record. On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
+   damaged copy of the pack, and Advanced's network part runs as users get it (`verify-network-release.sh --signed`),
+   its memory gated absolutely by the 36 MB budget and the baseline ([network-memory.md](network-memory.md)). Last,
+   Advanced's memory is gated relatively too: the signed APK against the same commit's unsigned release from
+   `to-sign-advanced/` (found beside `<directory>`, or given), which must hold the same files, measured in turn on the
+   same emulator, A B B A, five cycles a block (`scripts/network-memory.sh --compare`, about 75 minutes); it fails when
+   the signed release's footprint at `open`, `alone` or `after` is higher by an exact rank-sum test, Holm-adjusted to
+   5 % for the run, by 5 % or more. Both gates apply.
+   - **"its baseline was not compared"** in the release check's last line: the image, the emulator or the device is not
+     the baseline's (`dp-api35-ci` updated by `sdkmanager`, most likely). If CI's activity shard compared the release
+     commit and passed, its trend is checked; go on. Otherwise the release's memory has no trend check, only the budget
+     and the relative gate: the maintainer decides whether to go on, and a new baseline is set before the next merge,
+     as [network-memory.md](network-memory.md) says under "A baseline not compared". A value that could not be read
+     fails the check: fix the reading.
+   - **A failed relative gate:** identical builds fail it about 1 run in 100, a real 10 % rise at a gated point in 97
+     or more. Run `ANDROID_SERIAL=<the emulator> scripts/network-memory.sh --compare <unsigned> <signed>` once more. If
+     it passes, the first was a false failure (two in a row happen to identical builds about 1 run in 10,000): go on,
+     and keep both runs' verdicts in the record. If it fails again, stop: the signed APK differs from the unsigned one
+     in a way the files check does not see (its signing block, its alignment), and the two runs' dumps say where.
+   - **The A40:** `ANDROID_SERIAL=<its serial> NETWORK_TEST_HOST=<this computer's address on wlp15s0>
+     scripts/network-memory.sh --signed <the signed Advanced APK>`, about 25 minutes. It needs "Stay awake" on in the
+     phone's Developer options, and refuses to start without it. Where it says the phone "does not reach this
+     computer's test server", the load points are left out: this computer's firewall was opened on 2026-12-03 for the
+     A40's address on `wlp15s0` only (TCP 8790 to 8791, UDP 8791), and the phone's address may have changed by DHCP
+     (`adb shell ip -4 addr show wlan0`). Opening the rule for the new address needs sudo, so it is the maintainer's;
+     or the run goes on without the load points, and the record says so.
+   - **16 KB pages,** once per release: `scripts/emulator-shards.sh --alone --avd dp-api37-16k
+     activity:verify-network-release.sh`. It measures the working tree's Gradle release
+     (`android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk`, signed with a throwaway key), not the
+     release's APK: build it at the release commit first (`./gradlew -Pdatapavan.edition=advanced --project-cache-dir
+     .gradle-advanced :app:assembleRelease`). Its image is not the baseline's, so the baseline is not compared, and
+     the 36 MB budget at `open` and `alone` (33.1 MB at `open` on 2026-12-02) and the return after the load gate it.
+   - **The record:** the A40's medians at its points, the 16 KB run's, and the relative gate's verdict lines go into
+     [network-memory.md](network-memory.md)'s record, a paragraph for the release, in a commit after it.
+
+   On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
    `verify-shortcuts.sh`.
 8. **Publish.** First, on the main system, the tag run's attestations: for each of its three unsigned files,
    `gh attestation verify <file> --repo visadahyu/datapavan --signer-workflow
