@@ -1,21 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-    W9, part 1 (ADR 0047, the profile for phones that may be searched; ADR 0040, decision 3, PanicKit): the switch "Keep
-    nothing on this phone", what it changes and what it costs, the confirmation that deletes what it would not have
-    kept, "Delete everything now", and the PanicKit responder's settings and connection, which both editions share.
-    In English only until ADR 0030's round of part 4 translates them, with their review, into the seven other
-    languages; they then move into strings.xml. Until then the plain-language gate holds this file (scripts/check.sh),
-    and lint's check for missing translations is lifted for it alone. A release needs it gone (docs/RELEASE.md,
-    "Strings").
+<resources>
 
-    For translators: the switch is named for what it does, never for who the user is (ADR 0047, decision 2). No string
-    names a country or a region, a search, a border, the police or a reason for choosing it: the profile's words say
-    what the app keeps, never why. Ripple is an app's name and stays in Latin letters. The one exception is the question
-    itself (profile_question_*, W9, part 2, which Basic's part 3 shows too), in ADR 0047 decision 1's words: it names
-    situations a person may be in, never a country, a region or a reason, and the answers' strings (profile_answer_*)
-    are the decision's three. The limits (profile_limit_*) are decision 8's, told before the answer.
--->
-<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!--
+        W9, part 1 (ADR 0047, the profile for phones that may be searched; ADR 0040, decision 3, PanicKit): the switch "Keep nothing on this phone", what it changes and what it costs, the confirmation that deletes what it would not have kept, "Delete everything now", and the PanicKit responder's settings and connection, which both editions share. For translators: the switch is named for what it does, never for who the user is (ADR 0047, decision 2). No string names a country or a region, a search, a border, the police or a reason for choosing it: the profile's words say what the app keeps, never why. Ripple is an app's name and stays in Latin letters. The one exception is the question itself (profile_question_*, W9, part 2, which Basic's part 3 shows too), in ADR 0047 decision 1's words: it names situations a person may be in, never a country, a region or a reason, and the answers' strings (profile_answer_*) are the decision's three. The limits (profile_limit_*) are decision 8's, told before the answer. Translated in W9 part 4's round B on 2026-12-03 (ADR 0030; strategy research/2026-11-w9/round-b).
+    -->
     <!-- The switch's label, in each edition's Settings. -->
     <string name="profile_switch">Keep nothing on this phone</string>
     <string name="profile_title">Keep nothing on this phone</string>

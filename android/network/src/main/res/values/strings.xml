@@ -801,6 +801,580 @@
     <string name="network_title">Network</string>
     <!-- The language this file's strings are in, as a BCP 47 tag: the app marks its text with it, so that a screen reader reads it in that language's voice (the accessibility unit, part 2). Not a translation: each file names its own language. -->
     <string name="text_language">en</string>
+    <!--
+        The proxy record's unit A (ADR 0052, decision 8): what "Now" and the switch say of an app's own proxy's first hop, shown while its connection is open and for ten minutes after it ends, and not logged while the switch is off. Unit B's facts beside them (decision 9): a record the engine could not tell was a messenger's proxy, Android's PAC proxy, a circumvention tool's own connection, and the line of Android's own proxy setting in Now; and left_out_body, whose English gained the PAC proxy's exception, and which left strings.xml and the seven translations with it. They replace log_switch_note, now_proxy_hidden and now_proxy_setting_hidden. Each quotes the switch's label (log_switch) word for word, or writes Now without quotes. Unit C's (ADR 0052, decision 8, R3): the user's choice for one app, "Log where APP connects through a proxy", its confirmation, its lines on the rows and on the app's page, the count under the switch, and the edits of now_proxy_live_only, now_proxy_past and log_switch_note_proxies in place. None says or implies who chose a proxy (ADR 0025, decision 4). Under ADR 0047's profile, where nothing is recorded, W9 gives the choice's strings that say "logged" words of their own (docs/DESIGN.md, the W9 row). Unit D's (R10, as the maintainer decided on 2026-11-25): a circumvention tool's own connections, shown in Now for their window, every one of them, and logged only by the switch or the user's choice for that tool, "Log where TOOL connects for itself"; its confirmation, the tool's card lines, the line under the switch in the chain section, what an open proxy of the tool lets other apps keep out of the log (audit-D M4), and the edits of log_switch_note_proxies and log_switch_note_chosen in place. now_tool_left_out replaces now_tool_servers_off, which left strings.xml and the seven translations. A tool, in these strings, is one that can run beside Datapavan's VPN (a proxy mode, Tor Browser, Briar), counted by its signing key, or the chain's tool; a string names that class where it means it, and says "your tool" only of the chain's. Psiphon and the other tools that run only as a VPN are ordinary apps here. None says or implies who runs or chose a server. The fix round of unit D's review: the tools' sentences of the switch's note in a note of their own (log_switch_note_tools), the tracker exception where a line gives the window, the choice that waits while a tool is not counted, and a tool's own proxy's row in the tool's words (now_tool_proxy_past). Unit S2's (ADR 0052, decision 4; the maintainer's decisions of 2026-11-26): the network's own proxy, which the engine connects apps through where a direct connection fails, in Now's line (now_proxy_network's new words; its earlier ones stay as now_proxy_network_unused, where the engine does not use the proxy), its other cases (on the local network without the grant, on the phone itself, at a tool's port, asking for a password), the switch "Send apps through this proxy", and the row's and the history's words. None says who set the proxy. The fix round of unit S2's review: the password in a line of its own under the network's line and its switch (now_proxy_network_password's new words, and now_proxy_network_password_always), the local-network grant as advice under that line (now_proxy_network_no_grant's new words), the switch left on where the engine cannot use the proxy (now_proxy_network_unused_on; since the switch's hold, the line whole, and its connections fail rather than go directly), and the history's words in the past tense (history_destination_network_proxy, history_network_proxy_off's new words). Translated in W9 part 4's round B on 2026-12-03 (ADR 0030; strategy research/2026-11-w9/round-b).
+    -->
+    <!-- In "Now", under a proxy whose address is shown while the switch is off: facts only. "While", not "because":
+         the switch may have been turned off while the connection was open, after its first records were logged. Unit C:
+         on a row the user's choice for its app could cover, above the link proxy_app_log_link ("below"). -->
+    <string name="now_proxy_live_only">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends. It is not logged unless you choose below to log where this app connects through a proxy, or turn on \"Log where apps connect through your tool, WireGuard or a proxy\".</string>
+    <!-- Unit C: as above, on a row no choice for one app covers because its proxy can carry other apps' connections:
+         Android's proxy setting, a proxy on the local network, a circumvention tool's own connection, and Android's PAC
+         proxy. Unit D: a tool that can run beside Datapavan's VPN, whose own choice covers its first hop, says
+         now_tool_live_only in its place (review D-rest M1). -->
+    <string name="now_proxy_live_only_shared">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends. It can carry other apps\' connections too, so it is logged only while \"Log where apps connect through your tool, WireGuard or a proxy\" is on.</string>
+    <!-- Unit C: as above, on a row with no link to the choice for any other reason (review C-rest 2): another user's
+         row, such as a dual app's, one whose owner Android did not tell, one of Android's own, a chosen app's connection
+         opened before the choice, or one the switch was turned on after. The words of before unit C, which say nothing of
+         why. -->
+    <string name="now_proxy_live_only_switch">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends. It is not logged while \"Log where apps connect through your tool, WireGuard or a proxy\" is off.</string>
+    <!-- Above it, for a proxy read from the connection (SOCKS or HTTP). -->
+    <string name="now_proxy_asked_off">Where the app asked the proxy to go is not shown, and not logged while \"Log where apps connect through your tool, WireGuard or a proxy\" is off.</string>
+    <!-- In "Now", a proxy whose address is no longer shown: %1$s is the proxy's kind. It states the rule, so it stays
+         true after the switch is turned on. Then, on lines of their own, how Datapavan knows and the facts that name
+         nothing. Unit C: on a row the user's choice for its app could cover, with the link proxy_app_log_link below. -->
+    <string name="now_proxy_past">Through the %1$s. Its address is no longer shown. While \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Datapavan shows a proxy\'s address only while the connection is open and for ten minutes after it ends, unless you choose to log where this app connects through a proxy.</string>
+    <!-- Unit C: as above, on a row no choice for one app covers because its proxy can carry other apps' connections (see
+         now_proxy_live_only_shared). -->
+    <string name="now_proxy_past_shared">Through the %1$s. Its address is no longer shown. This proxy can carry other apps\' connections too, so while \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Datapavan shows its address only while the connection is open and for ten minutes after it ends.</string>
+    <!-- Unit C: as above, on a row the choice is not offered on for another reason (see now_proxy_live_only_switch): the
+         words of before unit C. -->
+    <string name="now_proxy_past_switch">Through the %1$s. Its address is no longer shown: while \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Datapavan shows a proxy\'s address only while the connection is open and for ten minutes after it ends.</string>
+    <!-- Unit C: as above, on a row of an app the user chose, left out while its proxy was not logged: before the choice,
+         or in the seconds after a start before the tools were read. Places stay as they were. -->
+    <string name="now_proxy_past_chosen">Through the %1$s. Its address is no longer shown: it was left out while this app\'s proxy was not logged.</string>
+    <!-- As above, for the proxy set in Android's settings. -->
+    <string name="now_proxy_setting_past">Through the %1$s in Android\'s settings, which other apps can use too. Its address is no longer shown: while \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Datapavan shows a proxy\'s address only while the connection is open and for ten minutes after it ends.</string>
+    <!-- Under the switch. It writes Now without quotes, as history_back does: every quoted string of these rows quotes
+         the switch's label. Unit D's review (n9): the tools' sentences went to log_switch_note_tools, below it. -->
+    <string name="log_switch_note_proxies">Off unless you turn it on. It covers the apps you send through your circumvention tool or a WireGuard configuration. Datapavan still counts their connections. It also covers apps that connect through a proxy, such as a Telegram proxy. While it is off, Now shows the proxy\'s address while the connection is open and for ten minutes after, and the log keeps that the app used a proxy, which kind, when, which known trackers it reached, and facts that name no address, such as whether a password was sent unencrypted. If you choose to log an app on its row or its page, where it connects through a proxy is logged as if this were on. That leaves out a proxy that Datapavan sees is in Android\'s settings or on your local network. A list of where they went can be used against you if someone searches your phone.</string>
+    <!-- Unit D, after it: a circumvention tool's connections, every one of them, shown in Now for their window and kept in
+         the log with no address while it is off, but in full those whose names match a known tracker (audit-D M3); and
+         the choice for one tool, without "as if this were on", which it is not. "Such a tool": the class it names first,
+         never "your" tools (review D-rest m6). -->
+    <string name="log_switch_note_tools">It also covers the connections of a circumvention tool that can run beside Datapavan\'s VPN, such as to its servers or bridges. While it is off, Now shows where such a tool connects while each connection is open and for ten minutes after. The log then keeps the time and the bytes, and in full the connections to a known tracker. You can choose to log where one tool connects for itself instead, on its row or its page in Now.</string>
+    <!-- Unit C, after it, while the user chose any app, on its row or its page: how many, the maintainer's count of
+         2026-11-25. Unit D: the apps and the tools together, one count, as the maintainer's decision on unit C's list
+         has it; "one by one", since a tool's choice is not "as if this were on".
+         The list of them is W9's, behind Advanced's lock. -->
+    <plurals name="log_switch_note_chosen">
+        <item quantity="one">You chose %d app or tool to log one by one.</item>
+        <item quantity="other">You chose %d apps or tools to log one by one.</item>
+    </plurals>
+    <!-- Unit B, in the history, in place of the proxy line of a record the engine could not tell was a messenger's
+         proxy: one it named so and then took the name back from, or one it never named, its address left out all the
+         same. %1$s is the kind as the rows name it (proxy_kind_mtproto and the others, such as "Telegram proxy
+         (MTProto)"), never a proxy the messenger runs. -->
+    <string name="history_proxy_unsure">Datapavan could not tell whether this connection went through a %1$s. Its address was not logged, because \"Log where apps connect through your tool, WireGuard or a proxy\" was off.</string>
+    <!-- Unit B, in Now while one of Android's own proxy settings is set, one line. A proxy set for the whole phone, which
+         Android puts first: %1$s is its host and port. Not "every app": a browser engine inside an app may not use it. -->
+    <string name="now_proxy_global">A proxy is set for the whole phone in Android\'s settings: %1$s. Most apps go through it.</string>
+    <!-- As above, a PAC file (a proxy auto-config file) set for the whole phone. -->
+    <string name="now_proxy_global_pac">A PAC file is set for the whole phone in Android\'s settings. It names a proxy, or none, for each connection.</string>
+    <!-- The current network's own proxy, which the engine uses (the proxy record's unit S2): %1$s is its host and port,
+         %2$s a sentence of where it is (proxy_local, or now_proxy_network_remote). Shown beside the whole phone's line
+         too, since the engine uses the network's proxy whatever the whole phone's is. "This network", not "this Wi-Fi
+         network": it may be Ethernet or mobile data. -->
+    <string name="now_proxy_network">This network\'s settings name a proxy: %1$s. %2$s Where an app cannot connect directly, Datapavan connects it through this proxy, as Android would without Datapavan, and the proxy then sees where it connects.</string>
+    <!-- As above, with the switch now_proxy_send_through on: every app inside the VPN goes through the proxy. -->
+    <string name="now_proxy_network_always">This network\'s settings name a proxy: %1$s. %2$s With the switch below on, Datapavan sends apps through it, as Android would without Datapavan, and the proxy sees where they connect.</string>
+    <!-- Unit S2: %2$s above, for a proxy that is not on the local network. A company's proxy may be on another network. -->
+    <string name="now_proxy_network_remote">It may be outside your network. Who runs it is not known.</string>
+    <!-- Unit S2: the switch under now_proxy_network, off unless the user turns it on (decision 1). -->
+    <string name="now_proxy_send_through">Send apps through this proxy</string>
+    <!-- The current network's own proxy where the engine does not use it (no address of it could be used): %1$s is its
+         host and port. Apps that start inside Datapavan's VPN are not given it; apps left out of the VPN, and apps
+         already running, are. -->
+    <string name="now_proxy_network_unused">This network\'s settings name a proxy: %1$s. Apps that were already running when Datapavan started use it, and so do the apps you left out. Others connect directly.</string>
+    <!-- Unit S2: advice under now_proxy_network, for a proxy on the local network while Datapavan lacks Android 17's
+         local-network grant. Datapavan still sends apps through the proxy: on Android 17's emulator, Android let
+         Datapavan reach such a proxy without the grant, but a phone may not. A button below opens the grant
+         (now_proxy_allow_local). -->
+    <string name="now_proxy_network_no_grant">This proxy is on your local network, and Datapavan is not allowed to reach your local network. Android may still let Datapavan reach the proxy. If apps cannot connect on this network, allow the local network.</string>
+    <!-- The button under now_proxy_network_no_grant: Android's own request, or its page for Datapavan. -->
+    <string name="now_proxy_allow_local">Allow the local network</string>
+    <!-- Unit S2: a proxy on the phone itself (127.0.0.1 or localhost): %1$s is its host and port. -->
+    <string name="now_proxy_network_phone">This network\'s settings name a proxy on this phone itself: %1$s. Datapavan does not send apps through it. Apps that were already running, and the apps you left out, use it.</string>
+    <!-- Unit S2, decision 3: as above, at a port that a circumvention tool installed is known to use: %1$s is the tool's
+         name. A port is only a hint, so it says no more than that. The button below opens the network screen, where the
+         chain sends apps through the tool. -->
+    <string name="now_proxy_network_tool">This network\'s settings name a proxy on this phone itself, at a port %1$s uses. Datapavan does not send apps through it. To send apps through %1$s, set it up as your tool.</string>
+    <!-- The button under now_proxy_network_tool. -->
+    <string name="now_proxy_open_chain">Set up your tool</string>
+    <!-- Unit S2, a line of its own under now_proxy_network and its switch: the network's proxy answered the engine with
+         407, a password asked for, at least once since its setting was given. A proxy may ask for some destinations
+         only, so it says "some connections", and only what was seen. -->
+    <string name="now_proxy_network_password">This network\'s proxy asked for a password for some connections, which Android does not keep for a network. Those connections were refused.</string>
+    <!-- As above, with the switch now_proxy_send_through on: apps then make no direct try. -->
+    <string name="now_proxy_network_password_always">This network\'s proxy asked for a password for some connections, which Android does not keep for a network. Those connections were refused. With the switch on, apps do not try to connect directly, so where the proxy asks for a password they cannot connect at all.</string>
+    <!-- Unit S2, in place of now_proxy_network_unused, with the switch now_proxy_send_through below it, where the user
+         turned it on but the engine has no address of the proxy it can use: %1$s is its host and port. The engine then
+         lets no connection it would send through the proxy go directly, and those connections fail (S2's review, m2). -->
+    <string name="now_proxy_network_unused_on">This network\'s settings name a proxy: %1$s. Apps that were already running when Datapavan started use it, and so do the apps you left out. The switch below is on, but Datapavan cannot use this proxy now, so the connections it would send through it fail. Turn the switch off to let them go directly.</string>
+    <!-- Unit S2, on a destination's row in Now: the connection went through the network's own proxy. The record does not
+         keep which of the two reasons it was. -->
+    <string name="now_destination_network_proxy">Went through this network\'s proxy: a direct connection failed on this network, or the switch to send apps through it is on.</string>
+    <!-- Unit S2, as above in the history, in the past tense: the record may be of another day and another network. -->
+    <string name="history_destination_network_proxy">Went through the proxy of the network it was on: a direct connection had failed there, or the switch to send apps through it was on.</string>
+    <!-- Unit S2, in the history, for such a connection whose destination was not logged (as history_direct_off). -->
+    <string name="history_network_proxy_off">Went through the proxy of the network it was on, not through your circumvention tool or a WireGuard configuration. Where it connected was not logged, because \"Log where apps connect through your tool, WireGuard or a proxy\" was off.</string>
+    <!-- As above, a PAC file in the current network's settings. -->
+    <string name="now_proxy_network_pac">This network\'s settings give a PAC file. Apps that start inside Datapavan\'s VPN do not use it.</string>
+    <!-- Unit B, on the row and the history of Android's PAC proxy (com.android.proxyhandler), which evaluates a PAC
+         file and connects for other apps. It never says the connections are its own. -->
+    <string name="proxy_pac_handler">This is Android\'s PAC proxy, which connects for other apps, including apps you left out.</string>
+    <!-- Unit B, on a proxy row of a circumvention tool's own flow, the tool known by its signing key: %1$s is the
+         tool's name. A fact, never "your proxy" or "your tool": an installed tool is not always the one the user chose
+         for the chain, and a tool in proxy mode also carries the apps that use its port. -->
+    <string name="proxy_tool">%1$s is a circumvention tool. This is its own connection through a proxy.</string>
+    <!-- Apps and the VPN (ADR 0041), on the network screen: what leaving an app out of the tunnel does. Its English
+         gained the exception of Android's PAC proxy (unit B; measurements 7.2): an app left out that sends through it is
+         seen and logged as the PAC proxy's connections. -->
+    <string name="left_out_body">If an app does not work with Datapavan\'s VPN, leave it out. It then goes to the internet without Datapavan: Datapavan does not see or record its connections, and it does not go through your circumvention tool. One exception: where Android\'s settings give a PAC file, what the app sends through Android\'s PAC proxy can come back into the VPN, and Datapavan then sees and records it as that proxy\'s. Android no longer tells that app its network is a VPN, but the app may still find that the phone has a VPN interface. While the VPN is on, a change takes a moment, because Datapavan sets up its tunnel again.</string>
+    <!-- Unit C (ADR 0052, decision 8, R3): the user's choice for one app. On the app's page, a switch: %1$s is the
+         app's name. One verb, "log", for the choice and the switch (audit-brief 18). -->
+    <string name="proxy_app_log">Log where %1$s connects through a proxy</string>
+    <!-- On a row of "Now" or the history that the choice could cover: it opens the confirmation below. -->
+    <string name="proxy_app_log_link">Log where this app connects through a proxy</string>
+    <!-- The confirmation's title, the switch's words as a question: %1$s is the app's name. -->
+    <string name="proxy_app_log_title">Log where %1$s connects through a proxy?</string>
+    <!-- Its body, the study's words: %1$s is the app's name. "If you set this app's proxy yourself" is the case the user
+         knows best. An app that carries other apps' connections (a filter, a tool Datapavan does not know) logs theirs
+         as its own (audit-C 6). -->
+    <string name="proxy_app_log_body">From now on, %1$s\'s proxy address, and where it asks the proxy to go, are shown in Now and logged like any connection while you keep records. If the app carries other apps\' connections, theirs are logged as its own. If you set this app\'s proxy yourself, leave this off. A list of where it went can be used against you if someone searches your phone.</string>
+    <!-- For a shared UID: %1$s is every package that holds it. -->
+    <string name="proxy_app_log_together">Android counts these apps as one, so this covers each of them: %1$s.</string>
+    <!-- Where the SDK Runtime is on (Android 13 and later): its parts run under a UID of their own. -->
+    <string name="proxy_app_log_sdk">It also covers the parts of this app that Android runs apart from it, in the SDK Runtime.</string>
+    <!-- What the choice does not cover: the engine's exclusions, with what they miss (review C-engine, major 1: a PAC
+         file's proxies, reached under the app's own UID, and the setting by name, which the engine may not tell from the
+         app's own), and the apps sent through the tool or a configuration, whose proxies Datapavan does not read. A tool
+         as Datapavan counts it, by its signing key or as the chain's, never "your" tool (audit-C 6; review C-rest 3). -->
+    <string name="proxy_app_log_never">It does not cover the proxy in Android\'s settings, a proxy on your local network, or Android\'s PAC proxy. But a proxy that a PAC file names, or one set in Android\'s settings by its name rather than its address, may be logged as this app\'s own. It does not cover a circumvention tool that can run beside Datapavan\'s VPN: such a tool has a choice of its own. Nor does it cover the apps you send through your tool or a WireGuard configuration. Those are logged only while \"Log where apps connect through your tool, WireGuard or a proxy\" is on.</string>
+    <!-- What ends the choice without the user (audit-C 13), said before it is made. -->
+    <string name="proxy_app_log_ends">Your choice ends by itself if this app is installed again, or if Android starts to count another app with it.</string>
+    <!-- The confirmation's buttons; neither is chosen beforehand. -->
+    <string name="proxy_app_log_yes">Log it</string>
+    <string name="proxy_app_log_no">Leave it off</string>
+    <!-- On a row of an app the user chose: it ends the choice at once, with no confirmation, since it keeps less. -->
+    <string name="proxy_app_stop_link">Stop logging where this app connects through a proxy</string>
+    <!-- After the choice was ended, on the app's page and its row in Now (R6: what stays is said). -->
+    <string name="proxy_app_stopped">Not logged from now on. What was logged before stays for the days you chose to keep records, or until you delete the log.</string>
+    <!-- Under the app's switch while the switch of every app is on. -->
+    <string name="proxy_app_log_switch_on">While \"Log where apps connect through your tool, WireGuard or a proxy\" is on, it logs this app\'s proxy anyway.</string>
+    <!-- In "Now", on a row the choice keeps, with the switch off. "While you keep records": Advanced keeps no log until
+         a retention is chosen (audit-C 7). -->
+    <string name="now_proxy_app_logged">Shown in full, and logged while you keep records, because you chose to log where this app connects through a proxy.</string>
+    <!-- In "Now", on a proxy read from the connection whose destination asked for was never kept: it opened while its
+         proxy was not logged, and the switch or the choice came after (review A-rest, note 11). "If it asked for one":
+         a SOCKS5 UDP ASSOCIATE's connection asks for no place (unit U). -->
+    <string name="now_proxy_asked_earlier">Where the app asked the proxy to go is not shown for this connection. If it asked for a place, it did so before its proxy was logged.</string>
+    <!-- An app's choice that ended without the user, said on its page and its row in Now while the network part's
+         process lives (audit-C 13). Installed again: seen by its first install time, or as the package that came back
+         after the network part saw it gone (review C-rest 1). A tool: by its signing key, or the chain's tool (review
+         C-rest 3). -->
+    <string name="proxy_app_ended_installed">Where this app connects through a proxy is not logged any more: it was installed again, which ended your choice.</string>
+    <string name="proxy_app_ended_shared">Where this app connects through a proxy is not logged any more: Android now counts another app with it, which ended your choice.</string>
+    <string name="proxy_app_ended_tool">Where this app connects through a proxy is not logged any more: Datapavan now counts it as a circumvention tool, which ended your choice.</string>
+    <!-- Unit D (R10): on a place of a circumvention tool's that Now shows only for its window, the switch off and the
+         tool not chosen. %1$s is the tool's name. Every connection of the tool shows so, its servers' and those it makes
+         for apps that use it, the apps sent through it among them (option (c) of 2026-11-25), so the line never says
+         which; who can see it is said (D10). "Not logged while ... and you have not chosen": the choice alone does not
+         log what the tool makes for the apps sent through it, so the line does not say that choosing logs it. -->
+    <string name="now_tool_live_only">%1$s connected here, for itself or for an app that uses it. Now shows this while the connection is open and for ten minutes after it ends, and anyone who opens Now in that time can see it. It is not logged while \"Log where apps connect through your tool, WireGuard or a proxy\" is off and you have not chosen to log where this tool connects for itself.</string>
+    <!-- On a tool's card, chained or not, while some of its bytes have no place in the window: places dropped once their
+         window ended. It states the rule, so it stays true after the switch or the choice is turned on. It replaces
+         now_tool_servers_off, of the rule of 2026-11-19, which hid the chained tool's servers. -->
+    <string name="now_tool_left_out">Now no longer shows some of its connections. While \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Now shows where this tool connects only while the connection is open and for ten minutes after it ends. That is so unless you chose to log where it connects for itself, or it reached a known tracker.</string>
+    <!-- On the card of a tool Datapavan counts by its signing key that is not the chain's (now_is_tool stays the chain's
+         tool's). Android never sends an app's connection to another app on the phone into the VPN, so an app that uses the
+         tool's proxy is not seen; what the tool then sends shows as the tool's (audit-D M4). -->
+    <string name="now_is_tool_unchained">A circumvention tool. Datapavan does not send apps through it. If another app on this phone uses it, Datapavan cannot see that. It sees only where this tool connects, and shows that here as the tool\'s own.</string>
+    <!-- The user's choice for one tool (D7). On the tool's page, a switch: %1$s is the tool's name. "For itself", the
+         maintainer's words of 2026-11-24: its servers, not where the apps sent through it go. One verb, "log". -->
+    <string name="tool_log">Log where %1$s connects for itself</string>
+    <!-- Under a tool's place in Now that is shown there only: it opens the confirmation below. -->
+    <string name="tool_log_link">Log where this tool connects for itself</string>
+    <!-- The confirmation's title, the switch's words as a question: %1$s is the tool's name. -->
+    <string name="tool_log_title">Log where %1$s connects for itself?</string>
+    <!-- Its body: what it logs from now on, what it does not, and the cost on a searched phone, for the user and for others
+         (D10). Who runs a server is never said or implied (ADR 0025, decision 4; review D-rest n1). "While you keep
+         records": Advanced keeps no log until a retention is chosen. -->
+    <string name="tool_log_body">From now on, the places %1$s connects to for itself, such as its servers, bridges or relays, are logged like any connection while you keep records. What it connects to for the apps you send through it is not logged by this choice. A list of a tool\'s servers and bridges can be used against you if someone searches your phone, and against others who connect to them.</string>
+    <!-- What the choice may log that is not the tool's own (D4's misses under option (c), and audit-D M4): a connection
+         the tool makes for an app sent through it that Datapavan cannot tie to what it asked for, or for an app that uses
+         the tool's proxy, which Datapavan never sees. %1$s is the tool's name. -->
+    <string name="tool_log_unsure">Datapavan cannot always tell the connections %1$s makes for other apps from its own. Those it cannot tell are logged as its own.</string>
+    <!-- What ends the choice without the user, said before it is made: a reinstall, or a package that joins its UID.
+         While Datapavan does not count it as a tool (its key, or the chain's tool changed, or the chain is off), the
+         choice is kept and handed nothing (review D-rest m3), and the tool is an ordinary app, logged in full. -->
+    <string name="tool_log_ends">Your choice ends by itself if this tool is installed again, or if Android starts to count another app with it. While Datapavan does not count it as a circumvention tool, your choice waits, and the tool\'s connections are logged as any app\'s.</string>
+    <!-- Under the tool's switch while the switch of every app is on. -->
+    <string name="tool_log_switch_on">While \"Log where apps connect through your tool, WireGuard or a proxy\" is on, it logs where this tool connects anyway.</string>
+    <!-- On the card of a tool the user chose, the switch off: it ends the choice at once, with no confirmation, since it
+         keeps less; tool_stopped then says what stays. -->
+    <string name="tool_stop_link">Stop logging where this tool connects for itself</string>
+    <!-- In the chain section, under the switch and its note: who can see a tool's connections in Now, and that the
+         chained tool's direct connections for the apps sent through it show there too (option (c); D10). "This switch":
+         the line is under it. -->
+    <string name="chain_tool_servers_shown">Anyone who opens Now can see where the circumvention tools that run beside Datapavan\'s VPN connect, such as their servers or bridges. That includes where your tool connects directly for the apps you send through it. While this switch is off, each place is shown while its connection is open and for ten minutes after it ends, unless you chose to log that tool or it connected to a known tracker.</string>
+    <!-- Under chain_proxy_open, for a tool whose own connections follow R10 (audit-D M4, as the maintainer decided on
+         2026-11-25): an app that uses the open proxy, which the tool then sends directly, is counted as the tool. %1$s is
+         the tool's name. Chained or not. -->
+    <string name="chain_proxy_open_unlogged">Datapavan cannot see which app uses this proxy. Where %1$s then connects for that app counts as the tool\'s own: while \"Log where apps connect through your tool, WireGuard or a proxy\" is off, it is not logged unless you chose to log where %1$s connects for itself, or it reaches a known tracker.</string>
+    <!-- After a tool's choice was ended, on its card in Now and its page (R6: what stays is said), with its subject: the
+         tool's own connections, not all of it (review D-rest m8). -->
+    <string name="tool_stopped">Where this tool connects for itself is not logged from now on. What was logged before stays for the days you chose to keep records, or until you delete the log.</string>
+    <!-- In Now, on a proxy row of a tool's own connection through a proxy (an unchained tool's SOCKS or HTTP upstream)
+         whose address is no longer shown: %1$s is the proxy's kind. The tool's choice covers it, so the words are the
+         tool's, not now_proxy_past_shared's (review D-rest M1). It states the rule, so it stays true after the switch or
+         the choice is turned on. -->
+    <string name="now_tool_proxy_past">Through the %1$s. Its address is no longer shown: while \"Log where apps connect through your tool, WireGuard or a proxy\" is off, Now shows where this tool connects only while the connection is open and for ten minutes after it ends, unless you chose to log where it connects for itself.</string>
+
+    <!-- W9, part 1 (ADR 0040, decision 3; ADR 0047): Datapavan Advanced's own lock, a code of its own that the phone's
+         unlock code does not open. No biometric, by design. The code is never stored. -->
+    <string name="lock_title">Datapavan Advanced is locked</string>
+    <string name="lock_code">Code</string>
+    <string name="lock_letters">Use letters too</string>
+    <string name="lock_open">Unlock</string>
+    <string name="lock_wrong">That is not the code.</string>
+    <!-- %1$d is a number of seconds. -->
+    <plurals name="lock_wait">
+        <item quantity="one">Try again in %1$d second.</item>
+        <item quantity="other">Try again in %1$d seconds.</item>
+    </plurals>
+    <string name="lock_busy">The code could not be checked just now. Try again.</string>
+    <string name="lock_not_saved">Datapavan Advanced could not save that just now. Try again.</string>
+    <string name="lock_forgot">Forgot the code</string>
+    <string name="lock_forgot_title">Delete what the code protects?</string>
+    <string name="lock_forgot_body">There is no way to get the code back. Datapavan Advanced can delete everything its network part keeps, and then open without a code: the connection log, your chain, your WireGuard configurations, blocking, the apps you left out and every other setting of the network part.</string>
+    <string name="lock_forgot_body_profile">With Keep nothing on this phone on, Datapavan deletes everything it keeps, and you then set a new code.</string>
+    <string name="lock_forgot_confirm">Delete and open</string>
+    <string name="lock_lost_title">The code can no longer be checked</string>
+    <string name="lock_lost_body">The key or the file that checks Datapavan Advanced\'s code is gone or cannot be read. This happens when the phone\'s screen lock changed or was removed. The only way in is to delete what the code protects.</string>
+    <string name="lock_set_title">Set a code for Datapavan Advanced</string>
+    <string name="lock_set_body">Use at least 6 digits or letters. It is not your phone\'s unlock code, so someone who makes you unlock the phone does not get in here. It cannot be recovered.</string>
+    <string name="lock_set_again">The code again</string>
+    <string name="lock_set_short">Use at least 6 digits or letters, nothing else.</string>
+    <string name="lock_set_differ">The two codes differ.</string>
+    <string name="lock_set_save">Set the code</string>
+    <string name="lock_now">Lock now</string>
+    <!-- The lock's settings, on the profile's screen. -->
+    <string name="lock_settings_title">Datapavan Advanced\'s own code</string>
+    <string name="lock_settings_none">No code is set. Anyone who opens the network part sees it.</string>
+    <string name="lock_settings_set">A code is set.</string>
+    <string name="lock_change">Change the code</string>
+    <string name="lock_remove">Remove the code</string>
+    <string name="lock_profile_needs">Keep nothing on this phone needs a code, so it cannot be removed while that is on.</string>
+    <string name="lock_timeout_title">Lock after leaving</string>
+    <string name="lock_timeout_now">At once</string>
+    <!-- %1$d is a number of minutes: 1, 5 or 15. -->
+    <plurals name="lock_timeout_minutes">
+        <item quantity="one">After %1$d minute</item>
+        <item quantity="other">After %1$d minutes</item>
+    </plurals>
+    <string name="lock_screen_off">It also locks when the screen turns off, and when a panic app sends its signal.</string>
+    <string name="profile_open">Keep nothing on this phone, the code and the panic app</string>
+    <!-- W9, part 2: Advanced's onboarding, its setup checklist, ADR 0046 (a)'s summary notification and the two Quick
+         Settings tiles. In English only until part 3's translation round (ADR 0030). Words in quotes with a place
+         (\"%1$s\") are Android's own labels, read from the phone (ADR 0054). Now is the name of a screen. No string names a
+         country or a region (ADR 0047); none says which app or where (ADR 0046's rule for what shows outside the app).
+         The VPN tool is the user's own; Datapavan never recommends one. -->
+    <string name="setup_window_title">Set up Datapavan Advanced</string>
+    <string name="setup_next">Next</string>
+    <!-- Step 1 (ADR 0041, decision 1). -->
+    <string name="setup_what_title">What Datapavan Advanced does</string>
+    <string name="setup_what_vpn">Datapavan Advanced is a VPN that runs on this phone. It notes which app connects where, without root and without opening encrypted traffic. Nothing leaves the phone for Datapavan.</string>
+    <string name="setup_what_seen">Every app can tell that a VPN is on. Some apps report it, and a few refuse to work with one.</string>
+    <string name="setup_what_leave_out">You can leave such an app out of Datapavan\'s VPN. It then goes out directly, and Datapavan does not see where it connects.</string>
+    <string name="setup_what_cannot">Datapavan cannot hide that a VPN is on, and it cannot read what apps send inside encrypted connections.</string>
+    <string name="setup_what_one_vpn">Android runs one VPN at a time. If you use a VPN tool, it can run beside Datapavan in its proxy mode.</string>
+    <!-- Step 2, below ADR 0047's question: ADR 0046 (a)'s summary notification. -->
+    <string name="setup_summary_title">The summary notification</string>
+    <string name="setup_summary_what">While Datapavan\'s VPN runs, a quiet notification can say how many apps you were not using sent data, and how much. For example: In the last 10 minutes, 3 apps you were not using sent 2.1 MB.</string>
+    <string name="setup_summary_who">It never names an app or a place, and Datapavan keeps it nowhere. It is hidden on the lock screen and not sent to a paired Wear OS watch. But anyone who unlocks the phone can read it, and so can apps you let read your notifications. If Android\'s notification history is on, Android keeps it there for 24 hours.</string>
+    <string name="setup_summary_switch">Show the summary</string>
+    <string name="setup_summary_profile">With Keep nothing on this phone on, the summary is off.</string>
+    <!-- Step 3 (ADR 0040, decision 2). log_keep_none and log_keep_days are the choices' names. -->
+    <string name="setup_retention_title">How long should the log keep where apps connected?</string>
+    <string name="setup_retention_body">The log lets you look back at which app connected where, day by day. The longer it keeps, the more it shows, to you and to anyone who gets into Datapavan.</string>
+    <string name="setup_retention_none">Only Now shows what apps do, while Datapavan\'s VPN runs. Nothing is written down.</string>
+    <string name="setup_retention_day">Enough to look back over today.</string>
+    <string name="setup_retention_week">Enough to see what apps do over the last week.</string>
+    <string name="setup_retention_month">The most history, and the most to find on the phone.</string>
+    <string name="setup_retention_again">Nothing is kept until you choose.</string>
+    <!-- Step 4 (ADR 0041, decision 8). chain_none, chain_not_answering and chain_found say what was found. -->
+    <string name="setup_tool_title">Your VPN tool</string>
+    <string name="setup_tool_body">Datapavan looks for a circumvention tool on this phone. A tool in its proxy mode can run beside Datapavan.</string>
+    <!-- Step 5: the start, with the notifications' ask. -->
+    <string name="setup_start_title">Start Datapavan\'s VPN</string>
+    <string name="setup_start_body">Android asks you once to let Datapavan set up a VPN. You can turn it off at any time.</string>
+    <string name="setup_start_notifications">Datapavan also asks to show notifications: when your tool stops, when its VPN stops, when a WireGuard server stops answering, and when configurations wait for you to unlock the phone. The summary shows there too, if you chose it.</string>
+    <string name="setup_start_button">Start</string>
+    <string name="setup_start_again">Try again</string>
+    <string name="setup_start_skip">Not now</string>
+    <string name="setup_start_refused_later">You can start it later on the network screen. Until then, the checklist cannot read what needs the VPN to run.</string>
+    <!-- Another VPN is up as the user starts (the audit's critical 1): on onboarding's start, the network screen and the tile. -->
+    <string name="other_vpn_title">Turn the other VPN off?</string>
+    <string name="other_vpn_words">Another VPN is on. Starting Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.</string>
+    <string name="other_vpn_start_anyway">Start anyway</string>
+    <string name="other_vpn_confirm">Turn it off and start</string>
+    <!-- Android took the VPN slot from Datapavan's last run (review T2): another VPN app, or the user in Android's settings, which Datapavan cannot tell apart. -->
+    <string name="other_vpn_maybe_title">Start Datapavan\'s VPN?</string>
+    <string name="other_vpn_maybe_words">Datapavan\'s VPN was last turned off by another VPN app or in Android\'s settings. If another VPN is on or still connecting, starting Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.</string>
+    <string name="other_vpn_maybe_confirm">Start</string>
+    <!-- Under Android's lockdown ("Block connections without VPN"), the stop from the network screen and the tile. -->
+    <string name="lockdown_stop_title">Stop and block every app?</string>
+    <string name="lockdown_stop_body">Android is set to block connections without a VPN. If you stop Datapavan\'s VPN, no app can reach the internet until you start it again. Android starts it again by itself only when the phone restarts or Datapavan is updated.</string>
+    <string name="lockdown_stop_confirm">Stop it</string>
+    <!-- The setup checklist. %1$s of setup_item_title is an item's name, %2$s its state (setup_state_*). -->
+    <string name="setup_checklist_title">Set-up checklist</string>
+    <string name="setup_checklist_open">Set-up checklist</string>
+    <string name="setup_checklist_reading">Reading this phone\'s settings…</string>
+    <string name="setup_checklist_all_set">Nothing needs a look.</string>
+    <!-- %1$d is how many items need a look. -->
+    <plurals name="setup_attention">
+        <item quantity="one">%1$d item needs a look.</item>
+        <item quantity="other">%1$d items need a look.</item>
+    </plurals>
+    <string name="setup_open_network">Open the network screen</string>
+    <string name="setup_choices_title">What you chose</string>
+    <!-- %1$s is the switch's name, Keep nothing on this phone. -->
+    <string name="setup_choice_profile_on">%1$s is on. You can change it in Settings.</string>
+    <string name="setup_choice_profile_off">%1$s is off. You can change it in Settings.</string>
+    <!-- %1$s is a choice of log_keep_none or log_keep_days. -->
+    <string name="setup_choice_retention">The log: %1$s. You can change it on the network screen.</string>
+    <string name="setup_item_title">%1$s: %2$s</string>
+    <string name="setup_state_ok">set</string>
+    <string name="setup_state_attention">needs a look</string>
+    <string name="setup_state_info">to know</string>
+    <string name="setup_item_retention">How long the log keeps</string>
+    <string name="setup_item_notifications">Notifications</string>
+    <string name="setup_notifications_on">Datapavan may show notifications.</string>
+    <string name="setup_notifications_off">Notifications are off for Datapavan, so it cannot tell you when your tool or its VPN stops.</string>
+    <string name="setup_notifications_open">Allow notifications</string>
+    <string name="setup_item_summary">Summary notification</string>
+    <string name="setup_summary_needs_notifications">The summary shows only once notifications are allowed.</string>
+    <string name="setup_item_local_network">Local network</string>
+    <string name="setup_local_body">Android 17 asks before an app reaches devices on your network, such as a printer or a TV. Datapavan\'s VPN carries every app\'s traffic, so it needs this to pass that traffic on.</string>
+    <string name="setup_local_each_app">Each app still needs its own permission too.</string>
+    <string name="setup_local_allow">Allow</string>
+    <string name="setup_item_private_dns">Private DNS</string>
+    <!-- %1$s is Android's label of Private DNS. -->
+    <string name="setup_dns_strict_quoted">\"%1$s\" is set to a provider. Android then sends every app\'s lookups to it, encrypted, past Datapavan, so Datapavan names those connections only by the provider.</string>
+    <string name="setup_dns_strict_stays">Datapavan does not ask you to turn it off: while Datapavan\'s VPN is off, and for apps you left out of it, that would show their lookups to the network.</string>
+    <!-- %1$s and %2$s are Android's labels of Private DNS's off and automatic. -->
+    <string name="setup_dns_chain_quoted">Sending apps through your tool needs it set to \"%1$s\" or \"%2$s\".</string>
+    <string name="setup_dns_unknown_quoted">\"%1$s\" is not set to a provider. Once Datapavan\'s VPN runs, it tells off and automatic apart.</string>
+    <string name="setup_dns_plain_quoted">Private DNS is \"%1$s\" or \"%2$s\", so Datapavan names every app\'s lookups. On automatic, Android tries to encrypt lookups to Datapavan; Datapavan refuses, takes them on the phone and sends them on its own encrypted way.</string>
+    <string name="setup_dns_open_quoted">Open \"%1$s\"</string>
+    <!-- %1$s is Android's label of a screen or setting. -->
+    <string name="setup_open_quoted">Open \"%1$s\"</string>
+    <string name="setup_item_always_on">Always-on</string>
+    <!-- %1$s in the setup_always_on_* states is Android's label of Always-on VPN. -->
+    <string name="setup_always_on_set">\"%1$s\" is on for Datapavan, and connections without a VPN are blocked.</string>
+    <string name="setup_always_on_no_block">\"%1$s\" is on for Datapavan, but connections without a VPN are not blocked.</string>
+    <string name="setup_always_on_off">\"%1$s\" is off for Datapavan. After a restart, its VPN stays off until you turn it on.</string>
+    <string name="setup_always_on_unknown">Datapavan reads \"%1$s\" once its VPN runs.</string>
+    <string name="setup_always_on_restarted">The phone restarted and Datapavan\'s VPN stayed off, since \"%1$s\" was off. It stays off until you turn it on.</string>
+    <string name="setup_always_on_other_vpn">Another VPN is on now. \"%1$s\" for Datapavan is for when Datapavan is the phone\'s one VPN.</string>
+    <string name="setup_always_on_last_run">As Datapavan\'s VPN read it when it last ran.</string>
+    <!-- %1$s is Android's label of its VPN page, %2$s of Always-on VPN, %3$s of the switch below it that blocks connections without a VPN. -->
+    <string name="setup_always_on_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, turn on \"%2$s\", and turn on \"%3$s\" below it. No app then goes out while Datapavan\'s VPN is not running. An app you left out of it cannot reach the internet at all.</string>
+    <!-- Apps left out of the VPN under Android's block (review K2). %1$d is how many, %2$s Android's "Block connections without VPN". -->
+    <plurals name="setup_always_on_left_out">
+        <item quantity="one">You left %1$d app out of Datapavan\'s VPN. While \"%2$s\" is on, it cannot reach the internet. Without it, that app works, but apps can go out unseen while Datapavan\'s VPN is not running.</item>
+        <item quantity="other">You left %1$d apps out of Datapavan\'s VPN. While \"%2$s\" is on, they cannot reach the internet. Without it, those apps work, but apps can go out unseen while Datapavan\'s VPN is not running.</item>
+    </plurals>
+    <string name="setup_always_on_break">This blocks on purpose in one case: if Datapavan\'s VPN stops by an error, the phone has no internet until it starts again, rather than letting apps out unseen.</string>
+    <string name="setup_always_on_tool">With it set for Datapavan, a VPN tool cannot start its own VPN mode. Use the tool\'s proxy mode instead.</string>
+    <string name="setup_item_battery">Battery</string>
+    <!-- %1$s is Android's label of its list of apps whose battery use is optimised. -->
+    <string name="setup_battery_not_optimised_quoted">Datapavan is not optimised in \"%1$s\".</string>
+    <string name="setup_battery_optimised_quoted">Datapavan is optimised in \"%1$s\", as most apps are. Its VPN keeps its network access anyway, so this needs no change.</string>
+    <string name="setup_battery_restricted">You restricted Datapavan\'s battery use in the background. Android may then stop its VPN.</string>
+    <string name="setup_battery_bucket">Android has put Datapavan in its most restricted group, which stops the log\'s daily clean-up.</string>
+    <string name="setup_app_page">Open Datapavan Advanced\'s app page</string>
+    <!-- %1$s is Android's label of "Pause app activity if unused". -->
+    <!-- From Android 17, where the switch also takes back the local-network grant; setup_battery_unused_on_stops_quoted on Android 12 to 16. -->
+    <string name="setup_battery_unused_on_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android takes back its access to the local network and, while its VPN is not running, stops it. Turn it off for Datapavan.</string>
+    <string name="setup_battery_unused_on_stops_quoted">\"%1$s\" is on for Datapavan. After a few months without you opening Datapavan, Android stops it while its VPN is not running. Turn it off for Datapavan.</string>
+    <string name="setup_battery_unused_off_quoted">\"%1$s\" is off for Datapavan.</string>
+    <!-- The maker's own battery manager. %1$s is the maker's name, such as Samsung. -->
+    <string name="setup_maker_title">%1$s\'s own battery settings</string>
+    <!-- %1$d is the step's number, %2$s its words. -->
+    <string name="setup_maker_step">%1$d. %2$s</string>
+    <string name="setup_maker_names">The settings\' names are as the maker writes them in English. In another language, and on other versions, they may differ.</string>
+    <string name="setup_maker_source_maker">These steps come from %1$s\'s own help pages.</string>
+    <string name="setup_maker_source_dkma">Some steps are adapted from dontkillmyapp.com, by Urbandroid Team, under the CC BY 4.0 licence.</string>
+    <string name="setup_maker_unchecked">Not yet checked on a phone with this version.</string>
+    <!-- Between the levels of a path, such as Battery › Background usage limits. -->
+    <string name="setup_maker_path_separator">" › "</string>
+    <!-- A maker's label, as the maker writes it. -->
+    <string name="setup_maker_label">\"%1$s\"</string>
+    <!-- The steps of data/battery/steps.tsv: %1$s and %2$s are the maker's labels. -->
+    <string name="battery_step_open">In your phone\'s settings, open %1$s.</string>
+    <string name="battery_step_off">Turn off %1$s.</string>
+    <string name="battery_step_on">Turn on %1$s.</string>
+    <string name="battery_step_add">Open %1$s and add Datapavan Advanced.</string>
+    <string name="battery_step_add_either">Open %1$s, on some phones %2$s, and add Datapavan Advanced.</string>
+    <string name="battery_step_remove">If Datapavan Advanced is in %1$s or %2$s, take it out there first.</string>
+    <string name="battery_step_app">Tap Datapavan Advanced.</string>
+    <string name="battery_step_on_app">Turn it on for Datapavan Advanced.</string>
+    <string name="battery_step_choose">Choose %1$s.</string>
+    <string name="battery_step_choose_for_app">Find Datapavan Advanced and choose %1$s.</string>
+    <string name="setup_item_tiles">Quick Settings tiles</string>
+    <string name="setup_tiles_body">Two tiles can go in Quick Settings: Datapavan turns its VPN on and off, and Pause blocking pauses tracker blocking for ten minutes. While the phone is locked, Datapavan shows only whether its VPN is on, Pause blocking only whether blocking is paused and for how many minutes, and each tap asks for the phone\'s unlock first.</string>
+    <string name="setup_tiles_added">Both tiles are in Quick Settings.</string>
+    <string name="setup_tiles_add_network">Add the Datapavan tile</string>
+    <string name="setup_tiles_add_pause">Add the Pause blocking tile</string>
+    <string name="setup_tiles_by_hand">Open Quick Settings, choose to edit it, and drag the two tiles in.</string>
+    <!-- ADR 0046 (a)'s summary notification: counts and sizes only. %2$s is a size such as 2.1 MB. -->
+    <string name="summary_channel">Summary of what apps sent</string>
+    <plurals name="summary_ten_minutes">
+        <item quantity="one">In the last 10 minutes, %1$d app you were not using sent %2$s.</item>
+        <item quantity="other">In the last 10 minutes, %1$d apps you were not using sent %2$s.</item>
+    </plurals>
+    <string name="summary_ten_minutes_none">In the last 10 minutes, no app you were not using sent data.</string>
+    <!-- %1$s is how long the screen was off (summary_hours_minutes or summary_minutes), %2$d the apps, %3$s a size. -->
+    <plurals name="summary_while_off">
+        <item quantity="one">While the screen was off (%1$s), %2$d app you were not using sent %3$s.</item>
+        <item quantity="other">While the screen was off (%1$s), %2$d apps you were not using sent %3$s.</item>
+    </plurals>
+    <string name="summary_while_off_none">While the screen was off (%1$s), no app you were not using sent data.</string>
+    <string name="summary_hours_minutes">%1$d h %2$d min</string>
+    <string name="summary_minutes">%1$d min</string>
+    <!-- The Quick Settings tiles. tile_network_label is the edition's short name, as the launcher shows it. -->
+    <string name="tile_network_label">Datapavan</string>
+    <string name="tile_pause_label">Pause blocking</string>
+    <string name="tile_on">On</string>
+    <string name="tile_off">Off</string>
+    <string name="tile_off_until">Off until you turn it on</string>
+    <string name="tile_blocking_on">Blocking trackers</string>
+    <string name="tile_blocking_off">Tracker blocking is off</string>
+    <!-- %1$d is the minutes left of the pause, counted down. -->
+    <plurals name="tile_paused">
+        <item quantity="one">Paused, %1$d minute left</item>
+        <item quantity="other">Paused, %1$d minutes left</item>
+    </plurals>
+    <!-- The summary's counts on the tile while the phone is unlocked, after its state (tile_on_with): %1$d apps, %2$s a
+         size. -->
+    <string name="tile_on_with">On, %1$s</string>
+    <string name="tile_counts_none">no app sent in the background</string>
+    <plurals name="tile_counts">
+        <item quantity="one">%1$d app sent %2$s in the background</item>
+        <item quantity="other">%1$d apps sent %2$s in the background</item>
+    </plurals>
+    <string name="tile_counts_while_off_none">no app sent with the screen off</string>
+    <plurals name="tile_counts_while_off">
+        <item quantity="one">%1$d app sent %2$s with the screen off</item>
+        <item quantity="other">%1$d apps sent %2$s with the screen off</item>
+    </plurals>
+
+    <!-- W9, part 3 (ADR 0047's profile reaches the one-app and one-tool choice; ADR 0052 decision 8, R3, R9, R10). Under
+         "Keep nothing on this phone" the log keeps nothing and the switch of every app is off, so each string of the
+         choice's screens that says "log" or "logged" has a _profile form that the screens pick by the switch
+         (ui/ProfileWords.kt): the choice is named for what it does there, it lasts until the screen turns off, and
+         nothing of it is recorded. -->
+    <string name="proxy_app_log_profile">Show in full where %1$s connects through a proxy</string>
+    <string name="proxy_app_log_link_profile">Show in full where this app connects through a proxy</string>
+    <string name="proxy_app_log_title_profile">Show in full where %1$s connects through a proxy?</string>
+    <string name="proxy_app_log_body_profile">Until the screen turns off, Now shows %1$s\'s proxy address and where it asks the proxy to go. Nothing is recorded. If the app carries other apps\' connections, Now shows theirs as its own. If you set this app\'s proxy yourself, leave this off. Anyone who gets Datapavan Advanced\'s code before then can see them.</string>
+    <string name="proxy_app_log_never_profile">It does not cover the proxy in Android\'s settings, a proxy on your local network, or Android\'s PAC proxy. But a proxy that a PAC file names, or one set in Android\'s settings by its name rather than its address, may be shown as this app\'s own. It does not cover a circumvention tool that can run beside Datapavan\'s VPN: such a tool has a choice of its own. Nor does it cover the apps you send through your tool or a WireGuard configuration. With Keep nothing on this phone on, where those apps connect is never shown.</string>
+    <string name="proxy_app_log_ends_profile">Your choice ends by itself when the screen turns off, if this app is installed again, or if Android starts to count another app with it.</string>
+    <string name="proxy_app_log_yes_profile">Show it</string>
+    <string name="proxy_app_stop_link_profile">Stop showing in full where this app connects through a proxy</string>
+    <string name="proxy_app_stopped_profile">No longer shown in full from now on. Nothing of it was recorded.</string>
+    <string name="proxy_app_ended_installed_profile">Where this app connects through a proxy is no longer shown in full: it was installed again, which ended your choice.</string>
+    <string name="proxy_app_ended_shared_profile">Where this app connects through a proxy is no longer shown in full: Android now counts another app with it, which ended your choice.</string>
+    <string name="proxy_app_ended_tool_profile">Where this app connects through a proxy is no longer shown in full: Datapavan now counts it as a circumvention tool, which ended your choice.</string>
+    <string name="now_proxy_app_logged_profile">Shown in full until the screen turns off, because you chose to see where this app connects through a proxy. Nothing is recorded.</string>
+    <string name="now_proxy_live_only_profile">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends, until the screen turns off. Nothing is recorded. You can choose below to see in full where this app connects through a proxy until then.</string>
+    <string name="now_proxy_live_only_shared_profile">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends, until the screen turns off. Nothing is recorded. It can carry other apps\' connections too, so it is not shown for longer.</string>
+    <string name="now_proxy_live_only_switch_profile">This proxy\'s address is shown here while the connection is open and for ten minutes after it ends, until the screen turns off. Nothing is recorded.</string>
+    <string name="now_proxy_asked_off_profile">Where the app asked the proxy to go is not shown, and nothing of it is recorded.</string>
+    <string name="now_proxy_past_profile">Through the %1$s. Its address is no longer shown. Datapavan shows a proxy\'s address only while the connection is open and for ten minutes after it ends, unless you choose to see in full where this app connects through a proxy until the screen turns off.</string>
+    <string name="now_proxy_past_chosen_profile">Through the %1$s. Its address is no longer shown: it was left out before this app\'s proxy was shown in full.</string>
+    <string name="now_proxy_asked_earlier_profile">Where the app asked the proxy to go is not shown for this connection. If it asked for a place, it did so before its proxy was shown in full.</string>
+    <string name="now_proxy_request_hidden_profile">It sent this server a request written for an HTTP proxy. What it asked for is not shown: with Keep nothing on this phone on, Now never shows it.</string>
+    <string name="now_through_tool_off_profile">Sent through your circumvention tool. Where it connected is not shown: with Keep nothing on this phone on, Now never shows it.</string>
+    <string name="now_through_tunnel_off_profile">Sent through %1$s. Where it connected is not shown: with Keep nothing on this phone on, Now never shows it.</string>
+    <string name="now_tool_live_only_profile">%1$s connected here, for itself or for an app that uses it. Now shows this while the connection is open and for ten minutes after it ends, until the screen turns off. Anyone who opens Now in that time can see it. Nothing is recorded.</string>
+    <string name="now_tool_left_out_profile">Now no longer shows some of its connections. Now shows where this tool connects only while the connection is open and for ten minutes after it ends, unless you chose to see where it connects for itself until the screen turns off.</string>
+    <string name="now_tool_proxy_past_profile">Through the %1$s. Its address is no longer shown: Now shows where this tool connects only while the connection is open and for ten minutes after it ends, unless you chose to see where it connects for itself until the screen turns off.</string>
+    <string name="chain_proxy_open_unlogged_profile">Datapavan cannot see which app uses this proxy. Where %1$s then connects for that app counts as the tool\'s own. It is shown in full only if you chose to see where %1$s connects for itself. Nothing is recorded.</string>
+    <string name="chain_tool_servers_shown_profile">Anyone who opens Now can see where the circumvention tools that run beside Datapavan\'s VPN connect, such as their servers or bridges. That includes where your tool connects directly for the apps you send through it. Each place is shown while its connection is open and for ten minutes after it ends, until the screen turns off, unless you chose to see where that tool connects for itself.</string>
+    <string name="tool_log_profile">Show where %1$s connects for itself</string>
+    <string name="tool_log_link_profile">Show where this tool connects for itself</string>
+    <string name="tool_log_title_profile">Show where %1$s connects for itself?</string>
+    <string name="tool_log_body_profile">Until the screen turns off, Now shows every place %1$s connects to for itself, such as its servers, bridges or relays, not only for ten minutes. Nothing is recorded. What it connects to for the apps you send through it is not shown by this choice. Anyone who gets Datapavan Advanced\'s code before then can see them, and could have a bridge or a server blocked for everyone who uses it.</string>
+    <string name="tool_log_unsure_profile">Datapavan cannot always tell the connections %1$s makes for other apps from its own. Those it cannot tell are shown as its own.</string>
+    <string name="tool_log_ends_profile">Your choice ends by itself when the screen turns off, if this tool is installed again, or if Android starts to count another app with it. While Datapavan does not count it as a circumvention tool, your choice waits, and the tool\'s connections are shown as any app\'s.</string>
+    <string name="tool_stop_link_profile">Stop showing where this tool connects for itself</string>
+    <string name="tool_stopped_profile">Where this tool connects for itself is no longer shown from now on. Nothing of it was recorded.</string>
+    <!-- Under the switch, in place of log_switch_note_proxies and log_switch_note_tools, after profile_sets_this: the
+         switch is off and greyed under the profile, whatever is stored (the audit's critical 1). -->
+    <string name="log_switch_note_profile">Now never shows where the apps you send through your tool or a WireGuard configuration connect. It shows a proxy\'s address, and where a circumvention tool connects, while the connection is open and for ten minutes after, until the screen turns off. Nothing is recorded. You can choose to see more of one app or one tool on its row or its page in Now, until the screen turns off.</string>
+    <plurals name="log_switch_note_chosen_profile">
+        <item quantity="one">You chose %d app or tool to see one by one until the screen turns off.</item>
+        <item quantity="other">You chose %d apps or tools to see one by one until the screen turns off.</item>
+    </plurals>
+
+    <!-- W9, part 3: the list of the apps and tools chosen one by one (the maintainer, 2026-11-25; unit C's open item),
+         opened from the switch's note, behind Datapavan Advanced's own code. Under the profile it holds only this
+         screen-on's, and says it empties when the screen turns off. -->
+    <string name="chosen_list_link">See them</string>
+    <string name="chosen_list_title">Apps and tools you chose one by one</string>
+    <string name="chosen_list_app">Where it connects through a proxy</string>
+    <string name="chosen_list_tool">Where it connects for itself</string>
+    <string name="chosen_list_stop">Stop</string>
+    <string name="chosen_list_none">You have not chosen any app or tool.</string>
+    <string name="chosen_list_profile">Only until the screen turns off.</string>
+
+    <!-- W9, part 3 (ADR 0053 decision 8 (c); part 1's settled question 5): under the profile, while the network part
+         has read no check of the apps' code from the audit, in the blocking section and an app's blocking lines. -->
+    <string name="blocking_grades_wait">Some trackers are blocked only in apps whose code Datapavan has checked. With Keep nothing on this phone on, that check is not saved, so these wait until you check your apps again in Datapavan.</string>
+
+    <!-- N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): the first line of the network screen and of
+         every page of onboarding and the checklist, behind Advanced's own code, while a start the user did not make
+         (Android's always-on VPN, at a boot or after the network part ended) before onboarding ran to its end, as after
+         a wipe, holds every app but Advanced's own, none sent directly, until onboarding's last step is passed; its
+         title is setup_start_title, its button setup_start_button. It names no wipe, since a new user may read it too;
+         the ongoing notification says nothing of it. -->
+    <string name="held_start">Your apps cannot connect for now. Datapavan Advanced\'s VPN started on its own before setup was finished, so it holds every app until you choose them again. To let them connect, finish setup and tap Start on its last step.</string>
+
+    <!-- W9, part 3b (ADR 0047's threat 3; the audit's major 9): the network part's small settings, sealed under key A
+         (SealedSettings), can no longer be opened, as after a reset of the phone's Keystore. They went, and every app is
+         held, none sent directly, until the user taps settings_lost_seen on the network screen's first card, behind
+         Advanced's own code. Their notification's title is lost_title; settings_lost_notice is its text, which names no
+         app and no setting, as the lock screen's version shows its title alone. As tunnels_lost_* say of the
+         configurations. -->
+    <string name="settings_lost_title">Your VPN settings can no longer be opened</string>
+    <string name="settings_lost_body">Datapavan can no longer open the settings it kept for its VPN, as after the phone\'s key store was reset. So they are gone. It does not know which apps went through your circumvention tool or a network\'s proxy. So it holds every app, and nothing goes out, until you tap the button below.</string>
+    <string name="settings_lost_note">The settings that went are the apps you send through your tool, the apps left out of the VPN, tracker blocking, your proxy choices, how apps look up names, and the apps and tools you chose to log. Once you tap, your apps go directly until you set them again. Only an app that a WireGuard configuration still carries goes through it. If your configurations cannot be opened either, their own card holds every app until you choose there.</string>
+    <string name="settings_lost_seen">Let the apps go their way</string>
+    <string name="settings_lost_notice">Datapavan can no longer open its VPN settings. Open Datapavan to choose what your apps do.</string>
+    <!-- While the sealed settings cannot be opened now (the Keystore busy or restarting), every app is held until they
+         open, which the network part tries again on its own; a line of the network screen, under the card above. The
+         sections of the six sealed stores (names, tracker blocking, the chain, the configurations and their routes, the
+         apps left out, the log switch) are not shown meanwhile, and a change of them is refused (W9 parts 3 and 3b's
+         review, S1). -->
+    <string name="settings_closed">Datapavan cannot open its VPN settings right now, so it holds every app and nothing goes out. It tries again on its own. Until then its settings are not shown here and cannot be changed.</string>
+    <!-- W9, the threat model's fixes (C1): the chain's tool is never left out of the VPN, since Android names the owner of
+         a port only for apps inside it, and Datapavan sends nothing to the tool's port before Android names the tool. A
+         tool left out before this rule holds the chain until it is taken back in. -->
+    <string name="chain_tool_left_out">%1$s is left out of the VPN. Android tells Datapavan which app holds a port only for apps inside the VPN, so Datapavan cannot check that the port is really %1$s\'s. The apps you chose wait. Take %1$s back in under Apps and the VPN.</string>
+    <!-- K J-3: while apps go through a tool, every circumvention tool installed that they could go through stays in, since
+         under the profile which one is the tool is not known until Datapavan finds it. -->
+    <string name="left_out_tool_kept">Your circumvention tools stay in the VPN while apps go through one of them. Datapavan checks that the port it uses is really the tool\'s, and Android tells it so only for apps inside the VPN.</string>
+    <!-- The review's E9: another app held the tool's port since the VPN started, and the engine refused every session to it
+         before its first byte. One calm line, in ADR 0040's way: what happened and what Datapavan did. -->
+    <string name="chain_port_stranger">Another app was listening on your circumvention tool\'s port. Datapavan sent it nothing and looked for your tool again.</string>
+    <!-- W9, the threat model's fixes (M2): while a wipe's copy of the settings runs the VPN, every network screen shows only
+         this and the button that turns the VPN off, whatever code was set after the wipe: no live activity, no chain, no
+         password. Neutral words (K J-2): nothing says that settings were erased, or that any are kept. -->
+    <string name="frozen_title">Datapavan\'s VPN</string>
+    <string name="frozen_body">Turn the VPN off to see its settings.</string>
+
+    <!-- ADR 0049, decision 3 (0.2.0), as in the audit app's file: a tool signed now with a key its developer reported
+         as leaked, from a date (the review's C-8). %1$s is the tool's name, %2$s the date as YYYY-MM-DD. The other-name
+         string is for a package of another name than the tool's. -->
+    <string name="signature_compromised">This copy of %1$s is signed with a key its developer reported as leaked from %2$s. So this copy cannot be confirmed. Update %1$s, or install it again from its official website or store.</string>
+    <string name="signature_compromised_other_name">This app is not %1$s, but it is signed with a key of the developer of %1$s, which the developer reported as leaked from %2$s. It may be a build of %1$s under another name, or an app made by whoever holds the key, so its key says nothing about who made it.</string>
+
+    <!-- 0.2.0 (A.2; the maintainer's decision D1 of 2026-11-30): the first step of onboarding says that Advanced is a
+         preview, until an independent review has been done (ADR 0039). -->
+    <string name="setup_what_preview">Datapavan Advanced is a preview. No one outside the project has reviewed its code or its security yet.</string>
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

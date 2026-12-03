@@ -742,6 +742,157 @@
     <string name="network_entry_title">Each app\'s connections</string>
     <!-- The language this file's strings are in, as a BCP 47 tag: the app marks its text with it, so that a screen reader reads it in that language's voice (the accessibility unit, part 2). Not a translation: each file names its own language. -->
     <string name="text_language">en</string>
+    <!--
+        The identity unit (ADR 0056, "The phone's identity in the audit"): what the audit can say, offline and with no new permission, about a phone whose identity was changed after it left the factory. The three contradictions (the model, the security patch and the system's build, each against what the secure hardware or the vendor part states, told only where the hardware itself says the bootloader is unlocked or the boot was not verified), developer options, one sentence added after the bodies of the unlocked bootloader and the boot not verified (appended in code, so that their translations stay), the model's lines on the phone's page, and the page "The phone's identity". For translators, never in these strings or their translations (ADR 0025, decision 4; ADR 0056): suspicious, unusual, abnormal, excessive, leak, spying, secretly, malicious, threat, risk, normal, expected, safe, grades, scores, ranks; tampered, cloned, fake, counterfeit, illegal, smuggled, stolen, fraud; "your IMEI was changed" or any word that makes the owner the actor, since Datapavan cannot know who changed what, or when; any country or region (ADR 0047). The facts are about the phone, never the person, and no finding states a legal fact. Translated in W9 part 4's round B on 2026-12-03 (ADR 0030; strategy research/2026-11-w9/round-b).
+    -->
+    <!-- After finding_bootloader_unlocked_body and finding_boot_not_verified_body, as sentences of their own. -->
+    <string name="finding_boot_identity_note">Rooting or installing another system leaves a phone this way. So do some repair services, including those that change a phone\'s IMEI.</string>
+
+    <!-- Medium, only where the secure hardware says the bootloader is unlocked or the boot was not verified. %1$s and
+         %2$s are the system's maker and model, %3$s and %4$s the hardware's, each as the phone gives it. -->
+    <string name="finding_model_not_as_attested_title">The system and the hardware name different models</string>
+    <string name="finding_model_not_as_attested_body">The system names this phone\'s maker and model as %1$s, %2$s. Its secure hardware, set up at the factory, names %3$s, %4$s. They differ when the system was changed after the phone left the factory, or when the maker names the model in two ways. Datapavan cannot tell which.</string>
+
+    <!-- Medium, as above. %1$s is the system's security patch, %2$s the hardware's, each as a year and month
+         (2026-10). -->
+    <string name="finding_patch_not_as_attested_title">The system and the hardware state different security patches</string>
+    <string name="finding_patch_not_as_attested_body">The system states security patch %1$s. The phone\'s secure hardware states %2$s. They differ when the system\'s record of its patch was changed, or when the system and the boot image come from different updates. Datapavan cannot tell which. It judges how old the patch is by the hardware\'s date.</string>
+
+    <!-- Medium, as above. %1$s and %2$s are builds as the phone names them (a build ID, a slash, a number). The
+         vendor part is the vendor partition. -->
+    <string name="finding_system_not_from_vendor_build_title">The system comes from another build than the vendor part</string>
+    <string name="finding_system_not_from_vendor_build_body">The system part of this phone comes from build %1$s. The vendor part, which holds the maker\'s drivers, comes from build %2$s. Installing another system replaces the system part and leaves the vendor part, as some repair services and custom systems do. Some makers also update the two parts apart. Datapavan cannot tell which.</string>
+
+    <!-- The phone's page, under the hardware check's lines, only where Google's root confirms a hardware answer. %1$s is
+         the maker and the model as the hardware names them, for example "Sony SO-52B". -->
+    <string name="device_model_confirmed">The secure hardware confirms this phone\'s maker and model: %1$s.</string>
+    <!-- Where the hardware confirms a locked, verified boot and the system names the maker or model otherwise: shown,
+         not judged. %1$s as above, the system's. -->
+    <string name="device_model_system_names">The system names them: %1$s.</string>
+    <string name="device_model_not_confirmed">The secure hardware could not confirm the maker and model. Many phones do not offer this.</string>
+    <string name="device_model_unavailable">Confirming the maker and model in hardware needs Android 12 or later.</string>
+    <!-- Where the hardware confirms a locked, verified boot and the system states another patch: shown, not judged.
+         %1$s is a year and month (2026-10). -->
+    <string name="device_patch_system_states">The system states security patch %1$s.</string>
+
+    <!-- The button under the hardware check's lines, and on the cards of the unlocked bootloader, the boot not
+         verified and the three contradictions. -->
+    <string name="identity_open">About the phone\'s identity</string>
+    <!-- What TalkBack says of that button on a card, so that the buttons of up to five cards are told apart: its
+         visible words first, then %1$s, the card's title. -->
+    <string name="identity_open_named">About the phone\'s identity: %1$s</string>
+    <!-- The page: static text, no country named, nothing chosen from the SIM, the location or the language. -->
+    <string name="identity_title">The phone\'s identity</string>
+    <string name="identity_imei_title">The IMEI</string>
+    <!-- The dial code *#06# is isolated left to right (U+2066 before it, U+2069 after it), so that an Arabic or Persian sentence
+         shows it as it is dialled, not as #06#*; every language keeps the two marks (round B of W9 part 4). -->
+    <string name="identity_imei_body">Each phone that uses a mobile network has an IMEI, a number of 15 digits for each SIM slot: a phone for two SIMs has two. The network can ask for it when the phone registers. Some countries keep a list of the IMEIs allowed on their networks. Dial ⁦*#06#⁩ to see them.</string>
+    <string name="identity_sees_title">What Datapavan can see</string>
+    <string name="identity_sees_body">Datapavan does not read the IMEI. Android keeps it from apps like this one. Datapavan asks the phone\'s secure hardware whether the bootloader is locked and the system verified. From Android 12, on phones that offer it, it also asks the hardware to confirm the maker and model it was set up with at the factory. Where the hardware, in an answer signed with Google\'s attestation key, says the bootloader is unlocked or the system not verified, Datapavan compares the maker, the model and the security patch that the system states with the hardware\'s. It also compares the build of the system part with the build of the vendor part.</string>
+    <string name="identity_limits_title">What Datapavan cannot see</string>
+    <string name="identity_limits_body">The IMEI lives in the phone\'s mobile radio, outside the checks that Android runs at start. It can be written again with no trace that an app can read, and the phone can still pass every check here. So Datapavan cannot tell whether this phone\'s IMEI is the one it had at the factory.</string>
+    <string name="identity_check_title">What you can check</string>
+    <string name="identity_check_body">Compare each IMEI that ⁦*#06#⁩ shows with the one on the box and on the invoice. Ask the seller. Check the phone\'s registration where you live. The maker\'s authorised service can say whether the main board was replaced.</string>
+    <string name="identity_restore_title">Bringing back the maker\'s system</string>
+    <string name="identity_restore_body">Use the maker\'s own software for this exact model, or its authorised service. Installing it erases the phone, so back up what matters first. It does not always lock the bootloader again. Lock it only once the maker\'s own system is fully back, as the maker\'s guide says: a phone locked over another system may no longer start. Then run the audit again: the phone\'s page should say that the bootloader is locked and the system verified. Restoring the IMEI it had at the factory is a job for the maker\'s authorised service, which may ask for the box and the invoice.</string>
+    <string name="identity_kept">Datapavan keeps none of this and sends nothing.</string>
+
+    <!-- Information. -->
+    <string name="finding_developer_options_title">Developer options are on</string>
+    <string name="finding_developer_options_body">Developer options hold settings for testing apps, such as USB debugging. Turn them off when you do not need them.</string>
+    <!-- Datapavan Advanced only (W9, part 2): Settings' ways to its onboarding again and to its setup checklist, in the
+         network part. In English only until part 3's translation round (ADR 0030). -->
+    <string name="setup_again_row">Set up again</string>
+    <string name="setup_again_row_body">The questions Datapavan Advanced asked at its first start, with your answers as they are now.</string>
+    <string name="setup_checklist_row">Set-up checklist</string>
+    <string name="setup_checklist_row_body">What Android and your phone\'s maker set for Datapavan Advanced, and what to change.</string>
+
+    <!-- W9, the threat model's fixes, M10 (the audit's J13): an imported data pack that changes what the app trusts is
+         shown before it is taken, each change in its own words, and the user may keep the data in use. In English until
+         part 4's translation round. Calm words: a project's own pack makes these changes too, now and then. -->
+    <string name="data_trust_title">This data pack would change what Datapavan trusts</string>
+    <!-- Datapavan Advanced only: Basic never uses these servers. -->
+    <string name="data_trust_odoh">It changes the servers Datapavan Advanced may use to look up names privately, or what decides which two of them work together: who runs each one, and where. Two servers run by the same people could link your address to the names your apps look up.</string>
+    <!-- Datapavan Advanced only: the DNS services the user may choose by name on its network screen. -->
+    <string name="data_trust_dns">It changes the encrypted DNS services you can choose in Datapavan Advanced: where each one is, its addresses, the keys that confirm it, or what Datapavan says about it. A service set by someone else would see your address and every name your apps look up through it.</string>
+    <string name="data_trust_roots">It changes the Google certificates that the hardware check trusts. With a certificate from someone else, a phone that is not locked and verified could look as if it were.</string>
+    <string name="data_trust_revocations">It takes keys off Google\'s list of hardware keys that are no longer trusted. A leaked key taken off the list could make an answer from another phone look like this phone\'s.</string>
+    <string name="data_trust_system_keys">It takes keys off the list of leaked and public system keys. The audit would then stop warning about apps signed with those keys, which malware uses to pose as part of the system.</string>
+    <string name="data_trust_key">It names a new key that may sign later data packs. The project does this when it changes its key. A key held by someone else would let them sign every pack after this one.</string>
+    <string name="data_trust_where">Every data pack is signed with the project\'s key, and this one is too. Whoever holds that key can make these changes. So take it only if you got it from the project\'s release page or from someone you trust. If you are not sure, keep the data in use.</string>
+    <string name="data_trust_take">Use this pack</string>
+    <string name="data_trust_keep">Keep the data in use</string>
+    <string name="data_trust_kept">The pack was not imported. The data in use stays.</string>
+
+    <!-- W9, the threat model's fixes, M8 (ADR 0040, decision 4; the audit's J12): on the page about this copy, calm
+         signals of where it runs, each with what it means for what the app shows, never as proof; the app keeps
+         working and nothing is sent. The emulator's signal stays with the hardware check. Never: malicious, spying,
+         hacked, compromised, threat, risk, fake. In English until part 4's translation round. -->
+    <string name="own_host_title">Where this copy runs</string>
+    <string name="own_host_intro">Datapavan also looks for signs that something else can read or change this copy while it runs. Each is a sign, not proof: a changed system can hide all of them, and some have harmless causes. Whatever it finds, the app keeps working, and nothing is sent anywhere.</string>
+    <string name="own_host_none">None of these signs was found.</string>
+    <string name="own_host_debugger">A debugger is attached. It can read and change everything this copy holds and shows, so what Datapavan shows now cannot be relied on. App developers attach one to test their apps. If you did not, restart the phone and look again.</string>
+    <string name="own_host_cloner">This copy seems to run inside another app, as apps that make second copies of other apps do. That app can read everything Datapavan holds and change what it shows. Install Datapavan itself, and open it from its own icon.</string>
+    <string name="own_host_hooks">Traces of a tool that changes how apps run were found. Such a tool can change what Datapavan reads and shows, the hardware check too. Developers and testers use these tools. If you did not set one up, the results on this phone cannot be relied on.</string>
+    <!-- %1$s: what showed it, as the app read it: a file, a process or a thread name. -->
+    <string name="own_host_seen">Seen: %1$s</string>
+    <string name="own_host_recording">Android says this screen is being recorded now. While Datapavan\'s screens are protected, they do not show in the recording.</string>
+    <!-- %1$d: how many, since the audit's part of the app started. In Datapavan Advanced the network part counts its own screens (own_host_network_screenshots). -->
+    <plurals name="own_host_screenshots">
+        <item quantity="one">Android said a screenshot was taken while Datapavan\'s audit was on screen, once since it started.</item>
+        <item quantity="other">Android said a screenshot was taken while Datapavan\'s audit was on screen, %1$d times since it started.</item>
+    </plurals>
+    <string name="own_host_profile">This copy runs in a space of its own beside the phone\'s main one, such as a work profile, a private space, a space for second copies of apps, or another user. Android keeps the apps of each space apart, so Datapavan sees and checks only the apps in this space.</string>
+    <!-- Datapavan Advanced only: its network part runs in a process of its own, which reads itself. -->
+    <string name="own_host_network">The network part</string>
+    <string name="own_host_network_off">The network part is not running now, so there is nothing of it to look at.</string>
+    <string name="own_host_network_waiting">Asking the network part.</string>
+    <string name="own_host_network_silent">The network part did not answer.</string>
+    <string name="own_host_network_unread">The network part could not look at itself this time.</string>
+    <!-- %1$d: how many, since the network part started. -->
+    <plurals name="own_host_network_screenshots">
+        <item quantity="one">Android said a screenshot was taken while the network part was on screen, once since it started.</item>
+        <item quantity="other">Android said a screenshot was taken while the network part was on screen, %1$d times since it started.</item>
+    </plurals>
+    <string name="own_host_again">Look again</string>
+
+    <!--
+        ADR 0049, decision 3 (0.2.0): a copy signed now with a key that the data marks as leaked, from a date, is no
+        longer shown as genuine, and not as modified either, since genuine earlier releases carry the same key. %1$s is
+        the app's name, %2$s the date as YYYY-MM-DD, as the data gives it. "Reported as leaked from" says what the data
+        holds, a developer's report, and no more (the review's C-8). The other-name strings are for an app under
+        another package name than the app whose key it is: a build of it under another name, or anything whoever
+        holds the key made. The self-check says the same of Datapavan itself, and says when only an older key of
+        Datapavan matched: expected for a while after a key change, and also what a forged lineage shows before the
+        mark (the review's C-4).
+    -->
+    <string name="signature_compromised">This copy of %1$s is signed with a key its developer reported as leaked from %2$s. So this copy cannot be confirmed. Update %1$s, or install it again from its official website or store.</string>
+    <string name="signature_compromised_other_name">This app is not %1$s, but it is signed with a key of the developer of %1$s, which the developer reported as leaked from %2$s. It may be a build of %1$s under another name, or an app made by whoever holds the key, so its key says nothing about who made it.</string>
+    <string name="finding_signer_compromised_title">Signed with a key that leaked</string>
+    <string name="finding_signer_compromised_body">This copy is signed with a key its developer reported as leaked. Genuine earlier copies carry the same key, so this copy cannot be confirmed. Update the app, or install it again from its official website or store.</string>
+    <string name="finding_signer_compromised_other_name_body">This app is signed with another app\'s key, which that app\'s developer reported as leaked. It may be a build of that app under another name, or an app made by whoever holds the key, so its key says nothing about who made it. Keep it only if you know where it came from.</string>
+    <string name="own_compromised">It matches an official key of Datapavan, which Datapavan reported as leaked from %1$s, so this copy cannot be confirmed. Update Datapavan, or install it again from a channel you trust and compare its key.</string>
+    <string name="own_past_key">Only an earlier key of Datapavan matched. This is expected for a while after Datapavan changes its key. If no new key is announced on the website, compare this copy\'s key with it.</string>
+
+    <!-- 0.2.0 (A.2; the maintainer's decision D1 of 2026-11-30): both editions are published as previews, and About says so
+         in every edition, below the editions' lines, until an independent review has been done (ADR 0039). -->
+    <string name="about_preview">This version is a preview. No one outside the project has reviewed its code or its security yet.</string>
+
+    <!--
+        0.2.0 (A.2 and its review's fix round): strings whose English changed after their translation, moved here, their
+        old translations removed, so that no language shows the retired wording and scripts/prepare-signing.sh refuses a
+        release until ADR 0030's round translates them again. own_teach_advanced and the About and privacy lines carry
+        ADR 0045 decision 4's sentence as amended on 2026-12-03; About itself does not link the privacy policy, so the
+        privacy summary names it. Basic's check line, own_internet_none, does not change.
+    -->
+    <string name="own_teach_advanced">Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced uses it only for your apps\' traffic and to look up names. It sends nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No Datapavan app ever asks you for money.</string>
+    <string name="about_updates_advanced">Datapavan Advanced does not check for a newer version itself: it uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project. The newest version and what changed are on its website. If the website does not open, the same files are on GitHub.</string>
+    <string name="about_editions_advanced">This is Datapavan Advanced, signed by its developer with one key kept offline. It uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project. Datapavan Basic has the same checks without the connection log, tracker blocking or encrypted DNS. It never has internet access, so it can check this app from outside.</string>
+    <string name="privacy_kept">On the phone it keeps the plan\'s journal, your sensor review, the tracker scan\'s results, data packs you imported, your settings and the panic app you connected, if any. They are never backed up or sent, and uninstalling deletes them.</string>
+    <string name="privacy_none">Datapavan collects no data about you. It has no accounts and no analytics, and nothing about you or your phone goes to the project.</string>
+    <string name="privacy_no_network_advanced">Datapavan Advanced uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project. The privacy policy on datapavan.org lists each connection.</string>
+    <string name="network_entry_body">See where each app on your phone connects, as it happens. For this, Datapavan works as a VPN on this phone. It uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project.</string>
+    <string name="privacy_kept_advanced">On the phone it keeps the plan\'s journal, your sensor review, the tracker scan\'s results, data packs you imported, your settings and the panic app you connected, if any. Datapavan Advanced also keeps your circumvention tool\'s settings, your WireGuard configurations and tracker blocking\'s settings. It keeps the apps you left out of its firewall, the apps and tools whose connections you chose to log, and, if you set one, a value that checks its own code. It keeps the connection log if you choose to keep one, and in memory each app\'s recent traffic for “Now”. They are never backed up or sent, and uninstalling deletes them.</string>
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

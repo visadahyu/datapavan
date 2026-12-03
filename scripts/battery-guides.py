@@ -27,7 +27,7 @@ DATA = ROOT / "data/battery/steps.tsv"
 LICENSE = ROOT / "data/battery/LICENSE"
 SOURCE = ROOT / "data/battery/SOURCE"
 NOTICE = ROOT / "NOTICE"
-STRINGS = ROOT / "android/network/src/main/res/values/strings_untranslated.xml"
+STRINGS = ROOT / "android/network/src/main/res/values/strings.xml"
 GUIDES_KT = ROOT / "android/network/src/main/java/org/visadahyu/datapavan/network/setup/BatteryGuides.kt"
 
 DKMA = "https://dontkillmyapp.com/"
