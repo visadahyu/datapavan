@@ -45,8 +45,9 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
 
 The results of a run go to `build/network-memory/<time>-release/`: `cycles.tsv` (every value), `summary.tsv`,
 `report.md`, `verdicts.txt`, `audit.tsv`, `trim.txt`, `workload.tsv`, `reruns.txt` and `reruns.tsv` when a cycle ran
-again, `env.tsv` (the commit, the APK, the image's `ro.build.fingerprint`, the emulator's version, with `emulator
--version`'s own first lines as `emulator_said` when it could not be read, the device's memory and screen) and every
+again, `env.tsv` (the commit, the APK, the image's `ro.build.fingerprint`, the emulator's version, read from the SDK
+emulator's `source.properties` (`Pkg.Revision`, `Pkg.BuildId`) or else from `emulator -version`, with the first lines
+of both as `emulator_said` when it could not be read, the device's memory and screen) and every
 dump. CI writes the report and the verdicts to the job's summary and keeps the folder as the artifact `network-memory`
 for 90 days.
 

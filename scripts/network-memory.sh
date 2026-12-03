@@ -254,19 +254,30 @@ nm_measure() {
     done
 }
 
-# The emulator's version into NM_EMULATOR, read from the SDK's emulator, which runs it, on whichever line it prints it
-# (CI's printed it so that a read of the first line alone found nothing, the review of 2026-12-03, critical 1); "none"
-# on a phone; "unknown" when no line has it, with the first lines it printed kept in NM_EMULATOR_SAID for env.tsv.
+# The emulator's version into NM_EMULATOR, as `emulator -version` prints it ("37.3.10.0 (build_id 16970787)"); "none"
+# on a phone. It is read first from the SDK emulator's source.properties, which every emulator package carries and which
+# the emulator CI's step pins writes too: Pkg.Revision, the release's first three numbers (a stable release's fourth,
+# which -version adds, is 0), and Pkg.BuildId. CI's runner cannot run `emulator -version` at all: the windowed qemu it
+# starts for it lacks libpulse.so.0 there (CI run 47065913502), while the headless one runs the checks. Without the file,
+# `emulator -version`'s line is read, on whichever line it prints it (the review of 2026-12-03, critical 1). "unknown"
+# when neither says it, with the file's and the tool's first lines kept in NM_EMULATOR_SAID for env.tsv.
 nm_emulator_version() {
-    local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}} out
+    local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}} props rev id out
     NM_EMULATOR=none NM_EMULATOR_SAID=""
     is_emulator </dev/null || return 0
+    props="$sdk/emulator/source.properties"
+    rev=$(sed -n 's/^Pkg\.Revision=\([0-9]*\.[0-9]*\.[0-9]*\)[[:space:]]*$/\1/p' "$props" 2>/dev/null || true)
+    id=$(sed -n 's/^Pkg\.BuildId=\([0-9]*\)[[:space:]]*$/\1/p' "$props" 2>/dev/null || true)
+    if [ -n "$rev" ] && [ -n "$id" ]; then
+        NM_EMULATOR="$rev.0 (build_id $id)"
+        return 0
+    fi
     out=$("$sdk/emulator/emulator" -version </dev/null 2>&1 || true)
     NM_EMULATOR=$(sed -n '/Android emulator version [0-9.]* (build_id [0-9]*)/ { s/.*Android emulator version \([0-9.]*\) (build_id \([0-9]*\)).*/\1 (build_id \2)/p; q; }' <<<"$out")
     if [ -z "$NM_EMULATOR" ]; then
         NM_EMULATOR=unknown
-        NM_EMULATOR_SAID=$(sed -n '1,4p' <<<"$out" | cut -c1-300 | tr '\t\r' '  ' | paste -sd '|' -)
-        NM_EMULATOR_SAID=${NM_EMULATOR_SAID:-nothing, from $sdk/emulator/emulator}
+        NM_EMULATOR_SAID=$({ sed -n '1,5p' "$props" 2>/dev/null || echo "no $props"; sed -n '1,3p' <<<"$out"; } |
+            cut -c1-300 | tr '\t\r' '  ' | paste -sd '|' -)
     fi
 }
 

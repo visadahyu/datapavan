@@ -24,9 +24,9 @@ beside the scripts, and compares two APKs measured in turn (A B B A) with an exa
     python3 -I scripts/network-memory.py --self-test
 
 A RUN is a directory that scripts/verify-network-release.sh or scripts/network-memory.sh wrote: `cycles.tsv` (`cycle
-point measure kb`) and `env.tsv` (`key value`: the commit, the image's fingerprint, the emulator's version, with
-`emulator -version`'s own first lines as `emulator_said` when the version could not be read, and the device's memory
-and screen). All values are KB, as dumpsys gives them.
+point measure kb`) and `env.tsv` (`key value`: the commit, the image's fingerprint, the emulator's version (from the
+emulator's source.properties, else `emulator -version`), with the first lines of both as `emulator_said` when the
+version could not be read, and the device's memory and screen). All values are KB, as dumpsys gives them.
 
 The points: `open` the network screen open, 5 s after it showed "Turn off"; `alone` the service alone, 60 s after the
 screen closed, the audit's screen in front; `load` 5 s after a fixed workload, with "Now" open; `after` 60 s after
@@ -325,7 +325,7 @@ def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct,
         failed = True
     missing = unreadable(env)
     for key, value in missing:
-        said = f"; `emulator -version` said: {env['emulator_said']}" if key == "emulator" and env.get("emulator_said") else ""
+        said = f"; source.properties and `emulator -version` said: {env['emulator_said']}" if key == "emulator" and env.get("emulator_said") else ""
         out.append(f"FAIL: the {key} the run was measured on could not be read ({value or 'nothing'}{said}): the "
                    f"baseline cannot be compared, a defect of the measurement")
         failed = True
