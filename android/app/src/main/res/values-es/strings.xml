@@ -506,7 +506,6 @@
     <string name="journal_cancel">Cancelar</string>
 
     <string name="own_title">¿Es auténtica esta copia?</string>
-    <string name="own_teach_advanced">El Datapavan Basic auténtico nunca tiene acceso a internet. El Datapavan Advanced auténtico solo lo usa para el tráfico de tus propias apps y para los servidores que elijas. Nunca pide acceso a tu cámara, tu micrófono, tu ubicación, tus contactos, tus mensajes ni tu registro de llamadas. Ninguna app de Datapavan te pide nunca dinero.</string>
     <string name="own_internet_none">Esta copia no tiene acceso a internet.</string>
     <string name="own_internet_present">Esta copia pide acceso a internet, así que no es un Datapavan Basic auténtico. Desinstálala e instala Datapavan desde un canal de confianza.</string>
     <string name="own_permissions_none_advanced">Esta copia no pide ninguno de ellos.</string>
@@ -533,11 +532,7 @@
     <string name="settings_language">Idioma</string>
     <string name="settings_language_system">Como el sistema</string>
     <string name="privacy_title">Privacidad</string>
-    <string name="privacy_none">Datapavan no recopila ningún dato sobre ti. No tiene cuentas, ni analítica, ni servidores, y nada de tu teléfono sale de él.</string>
     <string name="privacy_no_network">Esta versión no tiene permiso para usar internet, así que el propio Android le impide enviar nada.</string>
-    <string name="privacy_no_network_advanced">Datapavan Advanced usa internet solo para reenviar el tráfico de tus apps a donde ellas lo envían y para buscar los nombres que piden. Nada de ello se nos envía.</string>
-    <string name="privacy_kept">En el teléfono solo guarda el registro del plan, tu revisión de sensores, los resultados del análisis de rastreadores y los paquetes de datos que importaste. Nunca se incluyen en copias de seguridad ni se envían, y al desinstalar se borran.</string>
-    <string name="privacy_kept_advanced">En el teléfono solo guarda el registro del plan, tu revisión de sensores, los resultados del análisis de rastreadores y los paquetes de datos que importaste. Datapavan Advanced también guarda los ajustes de tu herramienta para eludir bloqueos, las apps que dejaste fuera del firewall, el registro de conexiones si eliges llevar uno y, en memoria, el tráfico reciente de cada app para «Now». Nunca se incluyen en copias de seguridad ni se envían, y al desinstalar se borran.</string>
     <string name="privacy_usage">Con el acceso a datos de uso solo lee los totales y la última vez que se usó cada app, nunca qué app abriste y cuándo, y no guarda nada de ello.</string>
     <string name="privacy_usage_advanced">Con el acceso a datos de uso lee los totales y la última vez que se usó cada app. Desde el arranque del teléfono, también lee qué app estaba en pantalla y cuándo, y qué apps ejecutaban un servicio en primer plano. Lee cuáles usaste de otras formas, por ejemplo tocando su notificación, y cuándo se encendió o apagó la pantalla y apareció la pantalla de bloqueo; y si cada app puede mostrar notificaciones. Lo que averigua lo guarda solo en dos sitios: en memoria para «Now» y, si llevas un registro de conexiones, como el estado de cada entrada durante los días que elegiste.</string>
     <string name="licences_title">Licencias de código abierto</string>
@@ -551,14 +546,12 @@
     <!-- Where newer versions are: the app has no internet access and cannot check. -->
     <string name="about_updates_title">Versiones más recientes</string>
     <string name="about_updates">Datapavan no puede comprobar por sí mismo si hay una versión más reciente, porque no tiene acceso a internet. La última versión y lo que cambió están en su sitio web. Si el sitio web no se abre, los mismos archivos están en GitHub.</string>
-    <string name="about_updates_advanced">Datapavan Advanced no comprueba por sí mismo si hay una versión más reciente: usa internet solo para el tráfico de tus propias apps y para los servidores que elijas. La última versión y lo que cambió están en su sitio web. Si el sitio web no se abre, los mismos archivos están en GitHub.</string>
     <string name="about_copy_hint">Para abrir una dirección en otro navegador, como Tor Browser, mantenla pulsada para copiarla.</string>
     <string name="about_open_website">Abrir el sitio web</string>
     <!-- The editions (ADR 0045), in a few calm lines, with no prompt: the one this is, and the others. Datapavan Basic on Google Play is updated by Google Play. -->
     <string name="about_editions_title">Ediciones</string>
     <string name="about_editions_basic">Este es Datapavan Basic, firmado por su desarrollador con una sola clave guardada sin conexión. Nunca tiene acceso a internet. En Google Play, Datapavan Basic hace las mismas comprobaciones, y Google lo firma. Datapavan Advanced añade un registro de las conexiones de cada app, bloqueo de rastreadores y DNS cifrado.</string>
     <string name="about_editions_play">Este es Datapavan Basic, de Google Play, que lo mantiene actualizado. Google lo firma. Nunca tiene acceso a internet. En el sitio web están Datapavan Basic firmado por su desarrollador con una sola clave guardada sin conexión, y Datapavan Advanced. Advanced añade un registro de las conexiones de cada app, bloqueo de rastreadores y DNS cifrado.</string>
-    <string name="about_editions_advanced">Este es Datapavan Advanced, firmado por su desarrollador con una sola clave guardada sin conexión. Usa internet solo para el tráfico de tus propias apps y para los servidores que elijas. Datapavan Basic hace las mismas comprobaciones sin el registro de conexiones, el bloqueo de rastreadores ni el DNS cifrado. Nunca tiene acceso a internet, así que puede comprobar esta app desde fuera.</string>
     <!-- On the overview, about four months after this version's release. %1$s is a date in the user's format. -->
     <string name="version_old">Esta versión de Datapavan es del %1$s. Puede que ya haya una más reciente, y Datapavan no puede comprobarlo por ti.</string>
     <string name="version_old_button">Dónde conseguirla</string>
@@ -627,7 +620,6 @@
     <string name="screenshots_block">Bloquear capturas de pantalla ahora</string>
     <!-- Datapavan Advanced only: the card on the Data use tab that opens the Network screen (ui/NetworkEntry.kt, ADR 0045).
          Its title is network_entry_title, at the end of this file. -->
-    <string name="network_entry_body">Mira adónde se conecta cada app de tu teléfono, en el momento en que ocurre. Para ello, Datapavan funciona como una VPN en este teléfono. Usa internet solo para reenviar el tráfico de cada app, y no envía nada a su desarrollador.</string>
     <string name="network_entry_open">Ver adónde se conectan las apps</string>
 
     <!-- W5, part 3 (ADR 0046): the way into "Now" from an app's page, Advanced only. -->

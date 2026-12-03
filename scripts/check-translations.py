@@ -16,7 +16,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # The resources of both modules: the app and the network part's library, which only Advanced includes (ADR 0045).
-RESOURCES = [ROOT / "android/app/src/main/res", ROOT / "android/network/src/main/res"]
+# The rules both editions share have a library of their own, whose strings wait in English only until the round of
+# part 4 gives it a strings.xml (ADR 0030); until then it has nothing translated to check.
+RESOURCES = [ROOT / "android/app/src/main/res", ROOT / "android/network/src/main/res", ROOT / "android/shared/src/main/res"]
 META = ROOT / "fastlane/metadata/android"
 SITE = ROOT / "site/data/text"
 
@@ -60,6 +62,8 @@ def read_resources(path):
 
 
 def check_resources(code, res, directory, forms, problems):
+    if not (res / "values/strings.xml").exists() and not (res / directory).exists():
+        return
     path = res / directory / "strings.xml"
     if not path.exists():
         problems.append(f"{code}: {path.relative_to(ROOT)} is missing")

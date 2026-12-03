@@ -280,8 +280,11 @@ notes_check() {
     local basic_changes="$src/fastlane/metadata/android/en-US/changelogs/$basic_code.txt"
     [ -f "$basic_changes" ] || basic_changes="$src/fastlane/metadata/android/en-US/changelogs/$BASIC_N.txt"
     local advanced_changes="$src/docs/changelogs/advanced/$ADVANCED_N.txt"
+    # The release's own statement, where the commit has one for this version, as scripts/prepare-signing.sh puts it in.
+    local statement="$src/docs/changelogs/notes/$VERSION.txt"
+    [ -f "$statement" ] || statement=""
     release_notes "Datapavan Basic and Datapavan Advanced $VERSION" "$commit" "$sequence" "$fingerprint" "$VERSION" \
-        "basic advanced" "$basic_changes" "$advanced_changes" >"$out/notes.txt"
+        "basic advanced" "$basic_changes" "$advanced_changes" "$statement" >"$out/notes.txt"
     signify sign "$WORK/keys/data.der" "$WORK/payload-$step" "$out/datapavan-data-$sequence.pack"
     for edition in basic advanced; do
         local upper apk signer

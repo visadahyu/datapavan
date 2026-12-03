@@ -26,7 +26,7 @@
     <string name="profile_costs_title">What it costs</string>
     <!-- ADR 0047 decision 8's cost, measured for 0.2.0 on the lab's Galaxy A40 (strategy research/2026-11-w9/a40-audit-time.md):
          the phone in plain words, never its model. -->
-    <string name="profile_costs">There is no history. You can undo a change of the plan only until the screen turns off. Each check of your apps reads every app again. On a 2019 mid-range phone with about 400 apps, that takes about 15 seconds each time, and up to about 20 seconds in the first starts after an install or update. More apps take longer.</string>
+    <string name="profile_costs">There is no history. You can undo a change of the plan only until the screen turns off. Each check of your apps reads every app again. On a 2019 mid-range phone with about 400 apps, counting Android\'s own, that takes about 15 seconds each time, and up to about 20 seconds in the first starts after an install or update. More apps take longer.</string>
     <string name="profile_costs_advanced">Datapavan Advanced asks for its own code each time you come back to it. The connection log keeps nothing.</string>
     <!-- Datapavan Advanced only (W9, part 3; ADR 0047 decision 8's fourth limit): where a circumvention tool connects for
          itself is shown in Now under the profile too, for its ten minutes, until the screen turns off. W9, the threat

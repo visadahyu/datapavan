@@ -535,7 +535,6 @@
 
     <!-- Whether this copy is genuine (ADR 0024). -->
     <string name="own_title">هل هذه النسخة أصلية؟</string>
-    <string name="own_teach_advanced">لا يملك Datapavan Basic الأصلي وصولًا إلى الإنترنت أبدًا. لا يستخدم Datapavan Advanced الأصلي الإنترنت إلا لحركة بيانات تطبيقاتك الخاصة وللخوادم التي تختارها. لا يطلب أبدًا الوصول إلى الكاميرا أو الميكروفون أو الموقع الجغرافي أو جهات الاتصال أو الرسائل أو سجل المكالمات. لا يطلب منك أي تطبيق من Datapavan مالًا أبدًا.</string>
     <string name="own_internet_none">لا تملك هذه النسخة وصولًا إلى الإنترنت.</string>
     <string name="own_internet_present">تطلب هذه النسخة الوصول إلى الإنترنت، لذا فهي ليست Datapavan Basic الأصلي. ألغِ تثبيتها وثبّت Datapavan من قناة تثق بها.</string>
     <string name="own_permissions_none_advanced">لا تطلب هذه النسخة أيًّا منها.</string>
@@ -563,11 +562,7 @@
     <string name="settings_language">اللغة</string>
     <string name="settings_language_system">مثل النظام</string>
     <string name="privacy_title">الخصوصية</string>
-    <string name="privacy_none">لا يجمع Datapavan أي بيانات عنك. ليس لديه حسابات ولا تحليلات ولا خوادم، ولا يغادر هاتفك أي شيء عنه.</string>
     <string name="privacy_no_network">لا يملك هذا الإصدار إذنًا باستخدام الإنترنت، لذا يمنعه Android نفسه من إرسال أي شيء.</string>
-    <string name="privacy_no_network_advanced">لا يستخدم Datapavan Advanced الإنترنت إلا لتمرير حركة بيانات تطبيقاتك إلى حيث ترسلها، وللبحث عن الأسماء التي تطلبها. ولا يذهب إلينا شيء من ذلك.</string>
-    <string name="privacy_kept">لا يحتفظ على الهاتف إلا بسجلّ الخطة، ومراجعتك للمستشعرات، ونتائج فحص أدوات التتبّع، وحزم البيانات التي استوردتها. لا يُنسخ شيء منها احتياطيًا ولا يُرسل أبدًا، وإلغاء التثبيت يحذفها.</string>
-    <string name="privacy_kept_advanced">لا يحتفظ على الهاتف إلا بسجلّ الخطة، ومراجعتك للمستشعرات، ونتائج فحص أدوات التتبّع، وحزم البيانات التي استوردتها. ويحتفظ Datapavan Advanced أيضًا بإعدادات أداتك لتجاوز الحجب، وبالتطبيقات التي استثنيتها من جدار الحماية، وبسجل الاتصالات إن اخترت الاحتفاظ به، وبحركة البيانات الأخيرة لكل تطبيق في الذاكرة لعرض «Now». لا يُنسخ شيء منها احتياطيًا ولا يُرسل أبدًا، وإلغاء التثبيت يحذفها.</string>
     <string name="privacy_usage">مع الوصول إلى بيانات الاستخدام، لا يقرأ إلا الإجماليات وآخر وقت استُخدم فيه كل تطبيق، ولا يقرأ أبدًا أي تطبيق فتحته ومتى، ولا يحتفظ بشيء من ذلك.</string>
     <string name="privacy_usage_advanced">مع الوصول إلى بيانات الاستخدام، يقرأ الإجماليات وآخر وقت استُخدم فيه كل تطبيق. ومنذ تشغيل الهاتف، يقرأ أيضًا أيّ تطبيق كان على الشاشة ومتى، وأيّ التطبيقات شغّلت خدمة في المقدّمة. ويقرأ أيّ التطبيقات استخدمتها بطرق أخرى، كالنقر على إشعارها، ومتى شُغّلت الشاشة أو أُطفئت، ومتى ظهرت شاشة القفل؛ وما إذا كان يُسمح لكل تطبيق بعرض الإشعارات. ولا يحتفظ بما يعرفه إلا في موضعين: في الذاكرة لعرض «Now»، وفي سجل الاتصالات إن احتفظت به، بوصفه حالةَ كل قيد، لمدة الأيام التي اخترتها.</string>
     <string name="licences_title">تراخيص البرامج المفتوحة المصدر</string>
@@ -581,14 +576,12 @@
     <!-- Where newer versions are: the app has no internet access and cannot check. -->
     <string name="about_updates_title">الإصدارات الأحدث</string>
     <string name="about_updates">لا يستطيع Datapavan التحقق بنفسه من وجود إصدار أحدث، لأنه لا يملك وصولًا إلى الإنترنت. يوجد أحدث إصدار وما تغيّر فيه على موقعه الإلكتروني. وإذا لم يُفتح الموقع، فالملفات نفسها موجودة على GitHub.</string>
-    <string name="about_updates_advanced">لا يتحقق Datapavan Advanced بنفسه من وجود إصدار أحدث: لا يستخدم الإنترنت إلا لحركة بيانات تطبيقاتك الخاصة وللخوادم التي تختارها. يوجد أحدث إصدار وما تغيّر فيه على موقعه الإلكتروني. وإذا لم يُفتح الموقع، فالملفات نفسها موجودة على GitHub.</string>
     <string name="about_copy_hint">لفتح عنوان في متصفّح آخر، مثل Tor Browser، انقر مع الاستمرار عليه لنسخه.</string>
     <string name="about_open_website">فتح الموقع الإلكتروني</string>
     <!-- The editions (ADR 0045), in a few calm lines, with no prompt: the one this is, and the others. Datapavan Basic on Google Play is updated by Google Play. -->
     <string name="about_editions_title">الطبعات</string>
     <string name="about_editions_basic">هذا هو Datapavan Basic، ويوقّعه مطوّره بمفتاح واحد يُحفَظ دون اتصال بالإنترنت. وهو لا يملك وصولًا إلى الإنترنت أبدًا. ويُجري Datapavan Basic الموجود على Google Play الفحوصات نفسها، وهو موقَّع من Google. أما Datapavan Advanced فيضيف سجلًا لاتصالات كل تطبيق، وحظر أدوات التتبّع، وDNS مشفّرًا.</string>
     <string name="about_editions_play">هذا هو Datapavan Basic، من Google Play الذي يُبقيه محدَّثًا. وهو موقَّع من Google. ولا يملك وصولًا إلى الإنترنت أبدًا. وعلى الموقع الإلكتروني يوجد Datapavan Basic الذي يوقّعه مطوّره بمفتاح واحد يُحفَظ دون اتصال بالإنترنت، وDatapavan Advanced. ويضيف Advanced سجلًا لاتصالات كل تطبيق، وحظر أدوات التتبّع، وDNS مشفّرًا.</string>
-    <string name="about_editions_advanced">هذا هو Datapavan Advanced، ويوقّعه مطوّره بمفتاح واحد يُحفَظ دون اتصال بالإنترنت. ولا يستخدم الإنترنت إلا لحركة بيانات تطبيقاتك الخاصة وللخوادم التي تختارها. أما Datapavan Basic فيُجري الفحوصات نفسها دون سجل الاتصالات أو حظر أدوات التتبّع أو DNS المشفّر. وهو لا يملك وصولًا إلى الإنترنت أبدًا، لذا يمكنه فحص هذا التطبيق من الخارج.</string>
     <!-- On the overview, about four months after this version's release. %1$s is a date in the user's format. -->
     <string name="version_old">يعود هذا الإصدار من Datapavan إلى %1$s. ربما صدر إصدار أحدث، ولا يستطيع Datapavan التحقق من ذلك نيابةً عنك.</string>
     <string name="version_old_button">من أين تحصل عليه</string>
@@ -666,7 +659,6 @@
     <string name="screenshots_block">منع لقطات الشاشة الآن</string>
     <!-- Datapavan Advanced only: the card on the Data use tab that opens the Network screen (ui/NetworkEntry.kt, ADR 0045).
          Its title is network_entry_title, at the end of this file. -->
-    <string name="network_entry_body">اعرف إلى أين يتصل كل تطبيق على هاتفك، لحظة بلحظة. لهذا الغرض، يعمل Datapavan كشبكة VPN على هذا الهاتف. ولا يستخدم الإنترنت إلا لتمرير حركة بيانات كل تطبيق إلى وجهتها، ولا يرسل أي شيء إلى مطوّره.</string>
     <string name="network_entry_open">عرض الجهات التي تتصل بها التطبيقات</string>
 
     <!-- W5, part 3 (ADR 0046): the way into "Now" from an app's page, Advanced only. -->

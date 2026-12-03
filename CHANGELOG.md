@@ -16,11 +16,11 @@ not meet.
 
 - **Datapavan Basic:** it asks first whether someone else could look through the phone, and "Keep nothing on this
   phone" then keeps no record of what other apps did; a panic app can make it delete its records; its screens are
-  blocked from screenshots; the audit asks the phone's hardware to confirm its make and model; a signing key that a
-  developer reported as leaked no longer confirms a copy.
+  blocked from screenshots; from Android 12, on phones that offer it, the audit asks the phone's hardware to confirm
+  its make and model; a signing key that a developer reported as leaked no longer confirms a copy.
 - **Datapavan Advanced:** all of Basic's checks, and a VPN on the phone with "Now", a connection log you choose to
-  keep, chaining through your circumvention tool's proxy mode, WireGuard upstreams, encrypted DNS for the apps that go
-  directly, and tracker blocking that is off until you turn it on.
+  keep, the apps you choose sent through your circumvention tool in its proxy mode or through WireGuard servers you
+  add, encrypted DNS for the apps that go directly, and tracker blocking that is off until you turn it on.
 - **The sentence taught against fake copies changed** (ADR 0045, decision 4): "Genuine Datapavan Basic never has
   internet access. Genuine Datapavan Advanced uses it only for your apps' traffic and to look up names. It sends
   nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No
@@ -112,9 +112,10 @@ not meet.
   security yet; so do the store text, the website and the release notes. "Is this copy genuine?" gives the two-edition
   sentence above in Datapavan Basic too; Basic's own line, "This copy has no internet access", stays. "What it costs"
   under "Keep nothing on this phone" says how long each check of your apps takes: about 15 seconds on a 2019 mid-range
-  phone with about 400 apps, up to about 20 in the first starts after an install or update. The privacy page in the
-  app lists everything each edition keeps, its settings, the panic app and Advanced's WireGuard configurations among
-  them.
+  phone with about 400 apps, counting Android's own, up to about 20 in the first starts after an install or update.
+  The privacy page in the app names more of what each edition keeps, its settings, the panic app and Advanced's
+  WireGuard configurations among them; the privacy policy lists all of it. The strings whose English changed wait in
+  English, their old translations removed, until the translation round.
 - The website shows both editions: Datapavan Advanced's section, with what it cannot hide (ADR 0041); a download, a
   hash and a fingerprint for each edition once it is published; the questions answered for each edition; and the
   comparison with a column for each.
@@ -126,7 +127,7 @@ not meet.
   - **Each edition's merged manifest is checked against an allowlist of its own,** and the permissions an edition never requests are refused by name: INTERNET in Basic; camera, microphone, location, contacts, messages and the call log in Advanced. The build also checks that Basic's APK holds no library of the network part's, and the Rust gates that Basic's native library holds no network crate.
   - **The audit's parsers of untrusted input run in an isolated process,** in both editions: other apps' DEX files and ZIP directories, and the key-attestation extension. That process has no permissions, no network and none of the app's files, gets each APK as a read-only file descriptor, and gives back only tracker ids and library names, so a crafted APK that subverted a parser would hold nothing worth taking. The build fails unless it stays isolated, and the smoke test checks that Android ran it under an isolated UID.
   - **The rules both editions share are a library of their own** (`android/shared`), so Advanced does not compile them twice.
-  - **The About page says which edition this is,** and what the others are: Basic never has internet access, Basic on Google Play has the same checks and is signed by Google, and Advanced uses the internet only for the user's apps' traffic and to look up names, and sends nothing to the project, so Basic can check it from outside. It names what Advanced adds: a log of each app's connections, tracker blocking and encrypted DNS. In the app the network part has no name of its own: Advanced's screen for it is called "Network", and the audit's tab of each app's data use is now "Data use", as Android's "Data usage" is, with its launcher shortcut. Basic's page "Is this copy genuine?" and its store text say "Genuine Datapavan Basic". The release rehearsal checks Basic's signed APK against an allowlist of its own as well.
+  - **The About page says which edition this is,** and what the others are: Basic never has internet access, Basic on Google Play has the same checks and is signed by Google, and Advanced uses the internet only for the user's apps' traffic and to look up names, and sends nothing to the project; Basic has no internet access, so it can check Advanced from outside. It names what Advanced adds: a log of each app's connections, tracker blocking and encrypted DNS. In the app the network part has no name of its own: Advanced's screen for it is called "Network", and the audit's tab of each app's data use is now "Data use", as Android's "Data usage" is, with its launcher shortcut. Basic's page "Is this copy genuine?" and its store text say "Genuine Datapavan Basic". The release rehearsal checks Basic's signed APK against an allowlist of its own as well.
 - The emulator check of the network switch brings mobile data up before Advanced's VPN starts, and restarts the emulator's radios if it does not come; on CI it was sometimes not up at all when the switch came.
 - Apps' own proxies are seen live in full (the proxy record, unit A; ADR 0052, decision 8), in Datapavan Advanced: with "Log where apps connect through your tool, WireGuard or a proxy" off, "Now" shows where an app's own proxy is (its address, name and network, and a messenger's cover name) while the connection is open and for ten minutes after it ends, on the time since the phone started, and the history keeps that the app used a proxy, which kind, when, and the facts that name no address. Where the app asked the proxy to go is neither shown nor logged, and no request or inner hello the app sends renames its connection. Records are stripped as they enter the log, so those held back when the switch is turned off are no longer written whole. Under the profile for phones that may be searched (ADR 0047), a PanicKit trigger from an app you have not connected will only lock Advanced and clear nothing (decision 7; the responder comes with W9).
 

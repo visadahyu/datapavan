@@ -23,6 +23,11 @@ release_edition_name() {
 release_notes() {
     local title=$1 commit=$2 sequence=$3 fingerprint=$4 version=$5 editions=$6 basic_changes=$7 advanced_changes=$8
     local statement=${9:-}
+    # The statement may not make a block of its own for verify-signed.py, nor leave a placeholder behind.
+    if [ -n "$statement" ] && { grep -qxE 'Datapavan (Basic|Advanced)' "$statement" || grep -qF '@@' "$statement"; }; then
+        echo "release_notes: ${statement##*/} has a line that is an edition's name alone, or holds @@" >&2
+        return 1
+    fi
     local edition upper changes
     printf '%s\n\nCommit: %s\nData pack: datapavan-data-%s.pack\nData pack fingerprint: %s\n' \
         "$title" "$commit" "$sequence" "$fingerprint"
