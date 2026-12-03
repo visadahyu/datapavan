@@ -208,15 +208,17 @@ internal class DotClient(
         var last = IOException("no address in the data pack")
         for (address in exchange.addresses) {
             val raw = socketFor(exchange.through)
-            val expired = AtomicBoolean(false)
+            // Taken once, by the deadline, which then closes the socket, or by the handshake's end, which then keeps
+            // it: a cancel cannot tell a deadline that already runs from one that waits (a FutureTask is not done
+            // while it runs, and a cancel then succeeds), so the two decide here.
+            val ended = AtomicBoolean(false)
             var deadline: ScheduledFuture<*>? = null
             try {
                 raw.connect(InetSocketAddress(address, exchange.port), Exchanger.CONNECT_MS.toInt())
                 // The whole handshake bounded, not only each of its reads: a peer that trickles its flight, each read
                 // short of the timeout, is cut too. Closing the plain socket beneath writes no TLS record.
                 deadline = timers.schedule({
-                    expired.set(true)
-                    close(raw)
+                    if (ended.compareAndSet(false, true)) close(raw)
                 }, Exchanger.CALL_MS, TimeUnit.MILLISECONDS)
                 val tls = sslFor().socketFactory.createSocket(raw, exchange.server, exchange.port, true) as SSLSocket
                 // The certificate must name the server, as a web server's must (RFC 6125), checked in the handshake.
@@ -231,14 +233,15 @@ internal class DotClient(
                 } catch (e: java.security.cert.CertificateException) {
                     throw SSLPeerUnverifiedException(e.message)
                 }
-                // Too late if the deadline already ran: its close may have cut the socket just now.
-                if (!deadline.cancel(false)) throw SocketTimeoutException("TLS handshake over its time")
+                // Too late if the deadline took it first: its close cuts the socket, now or in a moment.
+                if (!ended.compareAndSet(false, true)) throw SocketTimeoutException("TLS handshake over its time")
+                deadline.cancel(false)
                 return tls
             } catch (e: IOException) {
                 deadline?.cancel(false)
                 // The deadline's close fails the handshake as a closed socket, which TLS may report as an alert: it
-                // reads as what it is, a timeout, never as tampering.
-                last = if (expired.get()) SocketTimeoutException("TLS handshake over its time") else e
+                // reads as what it is, a timeout, never as tampering. Only the deadline has taken [ended] here.
+                last = if (ended.get()) SocketTimeoutException("TLS handshake over its time") else e
                 close(raw)
             }
         }

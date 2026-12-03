@@ -29,6 +29,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
@@ -102,9 +103,10 @@ class DotClientTest {
 
     /**
      * A DoT server on the loopback with the lab's certificate: TCP accepted, then TLS on it as a server, so that a test
-     * can reset the plain socket beneath. [act]: what connection N does with its query K, both from 1.
+     * can reset the plain socket beneath. [gate] runs on each connection before its TLS begins: a test holds the
+     * handshake there. [act]: what connection N does with its query K, both from 1.
      */
-    private fun server(act: (Int, Int) -> Act = { _, _ -> Act.ANSWER }): ServerSocket {
+    private fun server(gate: () -> Unit = {}, act: (Int, Int) -> Act = { _, _ -> Act.ANSWER }): ServerSocket {
         val pem = File(certs, "dot.key").readText().lines().filter { !it.startsWith("-----") }.joinToString("")
         val key = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(Base64.getDecoder().decode(pem)))
         val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null) }
@@ -113,6 +115,7 @@ class DotClientTest {
         val tls = SSLContext.getInstance("TLS").apply { init(keys.keyManagers, null, null) }
         val server = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
         listen(server) { raw, n ->
+            gate()
             val socket = tls.socketFactory.createSocket(raw, raw.inetAddress.hostAddress, raw.port, true) as SSLSocket
             socket.useClientMode = false
             serve(socket, raw, n) { k -> act(n, k) }
@@ -677,19 +680,71 @@ class DotClientTest {
         }
     }
 
-    /** A timer that never runs by itself: the test [run]s it, once, on the thread it chooses. */
+    @Test
+    fun aHandshakeThatEndsWhileItsDeadlineRunsIsNotKept() {
+        // The review of CI run 47075547223's fix: a cancel cannot tell a deadline that already runs from one that waits
+        // (a FutureTask is not done while it runs, and a cancel then succeeds), so a handshake that ended while its
+        // deadline was closing the socket was kept, and its queries failed on that socket as refused or tampered with.
+        // Here the deadline runs on a thread of its own and is held in its close of the socket while the handshake
+        // ends: the exchange reads as what it is, a timeout, with no query sent and no connection kept.
+        val handshake = CountDownLatch(1)
+        val server = server(gate = { handshake.await(10, TimeUnit.SECONDS) })
+        val timers = HandTimers {}
+        val deadlines = AtomicReference<Thread>()
+        val inClose = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val client = client(timers = timers) {
+            Recording {
+                if (Thread.currentThread() === deadlines.get()) {
+                    inClose.countDown()
+                    release.await(10, TimeUnit.SECONDS)
+                }
+            }
+        }
+        try {
+            ask(client, 1, server)
+            val deadline = timers.next(Exchanger.CALL_MS)
+            Thread { deadline.run() }.apply {
+                isDaemon = true
+                deadlines.set(this)
+                start()
+            }
+            assertTrue("the deadline closes the socket", inClose.await(10, TimeUnit.SECONDS))
+            handshake.countDown()
+            // The handshake has ended once the query went out on its connection, or the exchange was answered.
+            val until = System.nanoTime() + 10_000_000_000L
+            while (asked.isEmpty() && replies.isEmpty()) {
+                assertTrue("the handshake ended", System.nanoTime() - until < 0)
+                Thread.sleep(1)
+            }
+        } finally {
+            release.countDown()
+        }
+        assertEquals("no query on the socket its deadline closes", emptyList<Int>(), asked.toList())
+        failed(1, Exchanger.TIMEOUT)
+        assertEquals("no connection kept", 0 to 0, client.counts())
+        noMoreReplies()
+    }
+
+    /**
+     * A timer that never runs by itself: the test [run]s it, once, on the thread it chooses. As the executor's own
+     * (a FutureTask), it is not done while it runs, and a cancel then still succeeds.
+     */
     private class Timer(
         private val task: Runnable,
         val ms: Long,
         private val cancelling: (Timer) -> Unit,
     ) : ScheduledFuture<Any?> {
-        /** 0 waiting, 1 run, 2 cancelled. */
+        /** 0 not done (waiting or running), 1 run, 2 cancelled. */
         private val state = AtomicInteger()
+        private val started = AtomicBoolean()
 
-        val waiting: Boolean get() = state.get() == 0
+        val waiting: Boolean get() = state.get() == 0 && !started.get()
 
         fun run() {
-            if (state.compareAndSet(0, 1)) task.run()
+            if (state.get() != 0 || !started.compareAndSet(false, true)) return
+            task.run()
+            state.compareAndSet(0, 1)
         }
 
         override fun cancel(mayInterruptIfRunning: Boolean): Boolean {
@@ -725,6 +780,16 @@ class DotClientTest {
         /** The [n] queries' timers that wait, in the order they were set: a handshake's own is cancelled at its end. */
         fun queries(n: Int): List<Timer> = all.filter { it.waiting && it.ms == Exchanger.CALL_MS }.also {
             assertEquals("the queries' timers that wait", n, it.size)
+        }
+
+        /** The first timer of [ms] that waits, once the client has set one, within the bound. */
+        fun next(ms: Long): Timer {
+            val until = System.nanoTime() + 10_000_000_000L
+            while (true) {
+                all.firstOrNull { it.waiting && it.ms == ms }?.let { return it }
+                assertTrue("a timer of $ms ms set", System.nanoTime() - until < 0)
+                Thread.sleep(1)
+            }
         }
     }
 
