@@ -2,8 +2,9 @@
 # runs of each run's median over its five cycles, in KB, and the MAD (unscaled) of those runs' medians, with the commit,
 # the system image's ro.build.fingerprint, the emulator's build and the device it was measured on.
 # scripts/verify-network-release.sh fails when a run's footprint (Private Dirty + SwapPss Dirty) rises over a row by more
-# than max(10 %, 3 x MAD), says to lower a row that a run sits as far below, and reads a row measured on another image,
-# emulator or device as "baseline stale". PSS rows are reported, not gated.
+# than max(10 %, 3 x MAD), says to lower a row that a run sits as far below, and does not compare a row measured on another
+# image, emulator or device ("baseline not compared"; it fails when one of them could not be read). PSS rows are reported,
+# not gated.
 # Set 2026-12-02 from ten runs of main 703e9aca's Advanced release on dp-api35-ci with CI's hardware (the pixel_7
 # profile, 4096 MB), one emulator at a time; written by scripts/network-memory.py baseline. The baseline moves only in a
 # commit that says why.

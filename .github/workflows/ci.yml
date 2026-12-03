@@ -609,10 +609,12 @@ jobs:
           api-level: 35
           target: google_apis
           arch: x86_64
-          # The emulator's own build, pinned, so that the network part's memory reads against its baseline on one
-          # machine image (W9 part 4, scripts/testdata/network-memory-baseline.tsv): Android Emulator 37.3.10, the
-          # build the local dp-api35-ci runs. The system image is the SDK's newest of its line; its fingerprint is kept
-          # with the baseline, and a changed one reads "baseline stale", not a regression.
+          # The emulator's own build, pinned to the one the network part's memory baseline was measured on (W9 part 4,
+          # scripts/testdata/network-memory-baseline.tsv): Android Emulator 37.3.10, the build the local dp-api35-ci
+          # runs. The system image is not pinned: it is the SDK's newest of its line, and its fingerprint is kept with
+          # the baseline. While both match, as on 2026-12-02, the baseline gates CI's runs as it gates dp-api35-ci's;
+          # a changed one is not compared, with a warning on the run, and needs a new baseline before the next merge
+          # (docs/network-memory.md, "A baseline not compared").
           emulator-build: 16970787
           # A phone-sized screen; without a profile the emulator is 320 x 640, smaller than any phone.
           profile: pixel_7

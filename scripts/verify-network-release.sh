@@ -7,8 +7,9 @@
 # library makes into the network part's code, which R8 renamed until 2026-11-10). Last, the network part's memory
 # (W9 part 4, scripts/network-memory.sh, docs/network-memory.md): five cycles from a force-stop, each read with its
 # screen open, with the service alone 60 s after it closed, under a fixed load and 60 s after it; the footprint's
-# medians are held to their budget and to the baseline in scripts/testdata/network-memory-baseline.tsv, and the values
-# and parts go to build/network-memory/ and, on CI, to the job summary.
+# medians are held to their budget and to the baseline in scripts/testdata/network-memory-baseline.tsv (where the image,
+# the emulator and the device are the baseline's; otherwise the last line says the baseline was not compared, and on
+# GitHub a warning does), and the values and parts go to build/network-memory/ and, on CI, to the job summary.
 #
 # The release APK is signed here with a key made for this run and thrown away, never the project's. With --signed,
 # the APK given is installed as it is: a release's signed APK, from scripts/verify-signed-release.sh advanced
@@ -236,9 +237,14 @@ echo "ok: the release build's dump takes no DNS command"
 adb shell svc power stayon true
 nm_begin "${NETWORK_MEMORY_OUT:-$ROOT/build/network-memory/$(date -u +%Y%m%dT%H%M%SZ)-release${SIGNED:+-signed}}" "${SIGNED:-$UNSIGNED}"
 echo "  the network part's memory: $NM_CYCLES cycles, each from a force-stop"
-nm_cycles 1 "$NM_CYCLES" || fail "the network part's memory could not be measured (above)"
+nm_measure || fail "the network part's memory could not be measured (above)"
 nm_finish gate || fail "the network part's memory failed its gate (above)"
-echo "ok: the network part's memory is within its budget, returns after the load and holds to its baseline"
+# "Holds to its baseline" only when every point was compared and passed; otherwise what was not compared, and why.
+if [ -z "$NM_NOT_COMPARED" ]; then
+    echo "ok: the network part's memory is within its budget, returns after the load and holds to its baseline"
+else
+    echo "ok: the network part's memory is within its budget and returns after the load; its baseline was not compared $NM_NOT_COMPARED"
+fi
 
 if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
     fail "the network part crashed"

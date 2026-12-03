@@ -10,10 +10,11 @@
 #              profile off does (profile_off_by_taps, as scripts/verify-network-release.sh does); then the same
 #              checks of the copy and the pack, then the network part's release check
 #              (scripts/verify-network-release.sh --signed) on the same signed APK: the tunnel turned on from its
-#              screen, its traffic, its log and its memory; last, the signed APK's memory against the same commit's
-#              unsigned release on the same emulator, in turn, A B B A, by ADR 0053's rank-sum test
-#              (scripts/network-memory.sh --compare, W9 part 4): absolute numbers hold only on CI's pinned image, so
-#              the local signed check is gated relatively. The unsigned APK is UNSIGNED_APK, or the release
+#              screen, its traffic, its log and its memory, gated absolutely by the budget and the baseline (on
+#              dp-api35-ci, whose image, emulator and device are the baseline's); last, the signed APK's memory
+#              against the same commit's unsigned release on the same emulator, in turn, A B B A, gated relatively
+#              (scripts/network-memory.sh --compare, W9 part 4; docs/network-memory.md): both gates apply. The
+#              unsigned APK is UNSIGNED_APK, or the release
 #              directory's to-sign-advanced/datapavan-advanced-<version>-unsigned.apk (scripts/prepare-signing.sh),
 #              looked for in DIRECTORY and beside it; it must hold the signed APK's files, its signature aside.
 #

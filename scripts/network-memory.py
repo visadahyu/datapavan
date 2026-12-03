@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The network part's memory (W9 part 4, docs/network-memory.md): reads `dumpsys meminfo` of Datapavan Advanced's
 network process, sums a run's cycles into medians and spreads, gates them against the budget and the baseline kept
-beside the scripts, and compares two APKs measured in turn (ABBA) with a rank-sum test.
+beside the scripts, and compares two APKs measured in turn (A B B A) with an exact rank-sum test.
 
     python3 -I scripts/network-memory.py read DUMP
         `MEASURE KB` lines: the footprint (Private Dirty + SwapPss Dirty of the TOTAL line), PSS, Private Dirty and
@@ -11,27 +11,50 @@ beside the scripts, and compares two APKs measured in turn (ABBA) with a rank-su
         a run's medians, spreads and parts as Markdown, for the job summary
     python3 -I scripts/network-memory.py summary RUN
         a run's `point measure n median min max mad` rows, tab-separated
+    python3 -I scripts/network-memory.py rerun RUN
+        the run's screen-open bursts (below), at most two, moved from cycles.tsv to reruns.tsv and said in reruns.txt;
+        prints the numbers of the cycles to run in their place, each kept whatever it reads
     python3 -I scripts/network-memory.py gate RUN --baseline FILE --budget-mb MB --load-slack-pct PCT
-        the verdicts; fails on the budget, the return after the load, or a rise over the baseline
+        the verdicts; fails on the budget, the return after the load, a rise over the baseline, or an environment
+        value that could not be read; a baseline of another image, emulator or device reads "baseline not compared"
     python3 -I scripts/network-memory.py compare RUN_A RUN_B
-        the rank-sum test of B against A, cycle by cycle (ADR 0053's speed work); fails when B is higher
+        the relative gate of B against A, cycle by cycle (below); fails when B is higher
     python3 -I scripts/network-memory.py baseline RUN... --commit COMMIT
         the baseline's rows from at least ten runs of one commit on one image
     python3 -I scripts/network-memory.py --self-test
 
 A RUN is a directory that scripts/verify-network-release.sh or scripts/network-memory.sh wrote: `cycles.tsv` (`cycle
-point measure kb`) and `env.tsv` (`key value`: the commit, the image's fingerprint, the emulator's version and the
-device's memory and screen). All values are KB, as dumpsys gives them.
+point measure kb`) and `env.tsv` (`key value`: the commit, the image's fingerprint, the emulator's version, with
+`emulator -version`'s own first lines as `emulator_said` when the version could not be read, and the device's memory
+and screen). All values are KB, as dumpsys gives them.
 
-The points: `open` the network screen open after its first frame; `alone` the service alone, 60 s after the screen
-closed, the audit's screen in front; `load` right after a fixed workload with "Now" open; `after` 60 s after the
-workload with "Now" and the network screen closed; `trim` 10 s after a forced `am send-trim-memory RUNNING_LOW`,
-reported apart and never gated.
+The points: `open` the network screen open, 5 s after it showed "Turn off"; `alone` the service alone, 60 s after the
+screen closed, the audit's screen in front; `load` 5 s after a fixed workload, with "Now" open; `after` 60 s after
+"Now" and the network screen closed, once the workload ended; `trim` 10 s after a forced `am send-trim-memory
+RUNNING_LOW`, reported apart and never gated.
 
 The baseline's rule (the audit of 2026-12-02, findings 1 and 6): a median of the footprint more than max(10 %, 3 x MAD)
 over the baseline fails, the MAD (unscaled) taken from the ten or more runs that set it; one as far below it says to
-lower it; a baseline taken on another image, emulator or device reads "baseline stale" and gates nothing.
+lower it. A baseline taken on another image, emulator or device is not compared, and the verdicts say so ("baseline
+not compared"); an environment value that could not be read fails, since then nothing says which (the review of
+2026-12-03, critical 1).
+
+A screen-open burst: a cycle whose footprint at `open` reads more than 1.5 times the run's median at `alone`. In 6 of
+the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap (57 to 63 MB against 27 to 29);
+the open/alone ratio is 1.0 to 1.2 otherwise and 2.2 or more in a burst. A run on an emulator runs each burst's cycle
+once again, at most two (`rerun`), so that three bursts in five cycles do not move the median at `open` over its budget
+(about 1 run in 100 before). The run's median at `alone` is the reference, not its other cycles' median at `open`,
+which three bursts of five make a burst itself.
+
+The relative gate (`compare`, the review of 2026-12-03, major 2): at `open`, `alone` and `after`, B's footprint against
+A's by an exact one-sided rank-sum (Mann-Whitney) p-value over every split of the pooled cycles, ties at mid-ranks,
+adjusted for the three points by Holm's method; a point fails when its adjusted p is at most 0.05 and B's median is at
+least 5 % over A's, half the 10 % rise the gate is built to catch, so that a block's own small offset never fails it.
+At `open` each side's bursts are left out, unless that would leave fewer than half its cycles (a rise that most cycles
+show is a rise). `load` is reported and not gated here: its cycles spread too widely (SD about 2 MB) to catch a 10 %
+rise in 9 runs of 10 with five cycles a block, and the same release's check gates it against the baseline.
 """
+import functools
 import math
 import os
 import re
@@ -53,9 +76,18 @@ PARTS = {
 BASELINE_MEASURES = ["footprint", "pss"]
 BASELINE_RISE = 0.10
 BASELINE_MADS = 3
-# A rank-sum z at or above this, B over A, with B's median beyond A's range, is a rise (ADR 0053's reading).
-RANK_Z = 1.96
 ENV_KEYS = ["fingerprint", "emulator", "device"]
+# What a value of env.tsv that was read looks like; anything else ("unknown", nothing) was not read.
+ENV_FORMS = {
+    "fingerprint": r"^[^/\s]+/[^/\s]+/[^/\s]+:\S+$",
+    "emulator": r"^(none|\d+(\.\d+)+ \(build_id \d+\))$",
+    "device": r"^\d+ MB, \d+x\d+, \d+ dpi$",
+}
+BURST_RATIO = 1.5
+BURST_RERUNS = 2
+COMPARE_POINTS = ["open", "alone", "after"]
+COMPARE_ALPHA = 0.05
+COMPARE_FLOOR = 0.05
 
 
 def read(text):
@@ -202,11 +234,71 @@ def read_baseline(path):
     return rows
 
 
+def bursts(cycles):
+    """The cycles whose footprint at `open` reads more than BURST_RATIO times the run's median at `alone`, the highest
+    first: the screen-open bursts (the top of this file)."""
+    opened = cycles.get(("open", "footprint"), {})
+    alone = list(cycles.get(("alone", "footprint"), {}).values())
+    if not alone:
+        return []
+    bound = BURST_RATIO * statistics.median(alone)
+    return sorted((c for c, kb in opened.items() if kb > bound), key=lambda c: -opened[c])
+
+
+def rerun(run):
+    """Moves the run's bursts, at most BURST_RERUNS, from cycles.tsv to reruns.tsv, with a line each in reruns.txt; returns
+    the numbers of the cycles to run in their place."""
+    cycles, _ = load_run(run)
+    chosen = bursts(cycles)[:BURST_RERUNS]
+    if not chosen:
+        return []
+    path = os.path.join(run, "cycles.tsv")
+    with open(path, encoding="utf-8") as f:
+        lines = f.readlines()
+    moved = [line for line in lines if line.split("\t")[0].strip() in {str(c) for c in chosen}]
+    kept = [line for line in lines if line not in moved]
+    numbers = [int(line.split("\t")[0]) for line in lines if line.split("\t")[0].strip().isdigit()]
+    old = os.path.join(run, "reruns.tsv")
+    if os.path.exists(old):
+        with open(old, encoding="utf-8") as f:
+            numbers += [int(line.split("\t")[0]) for line in f if line.split("\t")[0].strip().isdigit()]
+    first = max(numbers) + 1
+    again = list(range(first, first + len(chosen)))
+    with open(old, "a", encoding="utf-8") as f:
+        f.writelines(moved)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.writelines(kept)
+    os.replace(path + ".new", path)
+    median = statistics.median(cycles[("alone", "footprint")].values())
+    with open(os.path.join(run, "reruns.txt"), "a", encoding="utf-8") as f:
+        for burst, new in zip(chosen, again):
+            f.write(f"cycle {burst}'s footprint at open read {mb(cycles[('open', 'footprint')][burst])} MB, more than "
+                    f"{BURST_RATIO:g} times the run's median at alone ({mb(median)} MB): a screen-open burst, run once "
+                    f"more as cycle {new}, kept whatever it reads\n")
+    return again
+
+
+def unreadable(env):
+    """The keys of env.tsv whose values were not read, with what was there."""
+    return [(k, env.get(k, "")) for k in ENV_KEYS if not re.match(ENV_FORMS[k], env.get(k, ""))]
+
+
 def gate(run, baseline_path, budget_mb, load_slack_pct):
     """The verdicts on one run, as lines, and whether it failed."""
     cycles, env = load_run(run)
+    baseline = read_baseline(baseline_path) if baseline_path and os.path.exists(baseline_path) else None
+    reruns = []
+    if os.path.exists(os.path.join(run, "reruns.txt")):
+        with open(os.path.join(run, "reruns.txt"), encoding="utf-8") as f:
+            reruns = [line.rstrip("\n") for line in f if line.strip()]
+    return gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns)
+
+
+def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns=()):
+    """The verdicts on one run's cycles, as lines, and whether it failed. A line "note: baseline not compared ..." names
+    each reason a footprint's row of the baseline was not compared; the run "holds to its baseline" only without one."""
     rows = summarise(cycles)
-    out, failed = [], False
+    out, failed = [f"note: {line}" for line in reruns], False
     for point in BUDGETED_POINTS:
         row = rows.get((point, "footprint"))
         if row is None:
@@ -230,21 +322,34 @@ def gate(run, baseline_path, budget_mb, load_slack_pct):
     elif ("load", "footprint") in rows:
         out.append("FAIL: no pair of a value before and after the load")
         failed = True
-    if baseline_path and not os.path.exists(baseline_path):
-        out.append(f"note: no baseline at {baseline_path}: nothing compared")
-    elif baseline_path:
-        baseline = read_baseline(baseline_path)
+    missing = unreadable(env)
+    for key, value in missing:
+        said = f"; `emulator -version` said: {env['emulator_said']}" if key == "emulator" and env.get("emulator_said") else ""
+        out.append(f"FAIL: the {key} the run was measured on could not be read ({value or 'nothing'}{said}): the "
+                   f"baseline cannot be compared, a defect of the measurement")
+        failed = True
+    not_compared = {}
+    if baseline is None:
+        not_compared[f"no baseline at {baseline_path}" if baseline_path else "no baseline given"] = list(GATED_POINTS)
+    elif missing:
+        not_compared["an environment value could not be read (above)"] = list(GATED_POINTS)
+    else:
         for point in GATED_POINTS:
             for measure in BASELINE_MEASURES:
                 base, row = baseline.get((point, measure)), rows.get((point, measure))
+                name = f"the {measure} at {point}"
                 if base is None or row is None:
+                    if measure == "footprint":
+                        why = "the baseline has no row there" if base is None else "the run has no reads there"
+                        not_compared.setdefault(why, []).append(point)
                     continue
                 changed = [k for k in ENV_KEYS if env.get(k, "") != base[k]]
-                name = f"the {measure} at {point}"
                 if changed:
-                    differ = "; ".join("%s against %s" % (env.get(k, ""), base[k]) for k in changed)
-                    out.append(f"note: baseline stale for {name}: the {', '.join(changed)} differ from the baseline's "
-                               f"({differ}): not compared")
+                    if measure == "footprint":
+                        differ = "; ".join(f"{env.get(k, '')} against {base[k]}" for k in changed)
+                        why = (f"the {', '.join(changed)} {'differs' if len(changed) == 1 else 'differ'} from the "
+                               f"baseline's ({differ})")
+                        not_compared.setdefault(why, []).append(point)
                     continue
                 threshold = max(BASELINE_RISE * base["value"], BASELINE_MADS * base["mad"])
                 delta = row["median"] - base["value"]
@@ -259,53 +364,122 @@ def gate(run, baseline_path, budget_mb, load_slack_pct):
                     out.append(f"note: {said} sits clearly below the baseline: lower it, in a commit that says why")
                 else:
                     out.append(f"ok: {said}")
+    for why, points in not_compared.items():
+        out.append(f"note: baseline not compared at {', '.join(points)}: {why}")
     return out, failed
 
 
-def ranksum(a, b):
-    """The rank-sum (Mann-Whitney) z of B against A, ties averaged and corrected: positive when B is higher."""
+def not_compared(lines):
+    """What the verdicts say was not compared against the baseline, one reason a line."""
+    return [line[len("note: baseline not compared "):] for line in lines if line.startswith("note: baseline not compared ")]
+
+
+@functools.lru_cache(maxsize=4096)
+def _rank_sums(doubled, n_b):
+    """How many of the splits of the pooled values, ranked (each rank doubled, so that a mid-rank is a whole number), give
+    B each rank sum: a tuple whose s-th entry counts the splits with a sum of s or more, and the number of splits."""
+    top = sum(doubled)
+    ways = [[0] * (top + 1) for _ in range(n_b + 1)]
+    ways[0][0] = 1
+    for seen, rank in enumerate(doubled):
+        for k in range(min(seen + 1, n_b), 0, -1):
+            below, here = ways[k - 1], ways[k]
+            for s in range(top - rank, -1, -1):
+                if below[s]:
+                    here[s + rank] += below[s]
+    at_least, running = [0] * (top + 2), 0
+    for s in range(top, -1, -1):
+        running += ways[n_b][s]
+        at_least[s] = running
+    return tuple(at_least), running
+
+
+def ranksum_p(a, b):
+    """The exact one-sided rank-sum (Mann-Whitney) p-value of B over A: the share of all splits of the pooled values into
+    groups of len(a) and len(b) whose B rank sum is at least the one observed, ties at mid-ranks."""
     values = sorted([(v, 0) for v in a] + [(v, 1) for v in b])
-    ranks, i, ties = [0.0] * len(values), 0, 0.0
+    doubled, i = [0] * len(values), 0
     while i < len(values):
         j = i
         while j + 1 < len(values) and values[j + 1][0] == values[i][0]:
             j += 1
         for k in range(i, j + 1):
-            ranks[k] = (i + j) / 2 + 1
-        t = j - i + 1
-        ties += t ** 3 - t
+            doubled[k] = i + j + 2
         i = j + 1
-    n_a, n_b = len(a), len(b)
-    n = n_a + n_b
-    u = sum(r for r, (_, side) in zip(ranks, values) if side == 1) - n_b * (n_b + 1) / 2
-    variance = n_a * n_b / 12 * ((n + 1) - ties / (n * (n - 1)))
-    return 0.0 if variance == 0 else (u - n_a * n_b / 2) / math.sqrt(variance)
+    observed = sum(r for r, (_, side) in zip(doubled, values) if side == 1)
+    at_least, splits = _rank_sums(tuple(doubled), len(b))
+    return at_least[observed] / splits
+
+
+def holm(pvalues):
+    """Holm's step-down adjusted p-values, in the order given: a test fails at level alpha when its adjusted p is at most
+    alpha, and the chance that any of them fails by chance stays within alpha."""
+    order = sorted(range(len(pvalues)), key=lambda i: pvalues[i])
+    adjusted, running = [1.0] * len(pvalues), 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (len(pvalues) - rank) * pvalues[i]))
+        adjusted[i] = running
+    return adjusted
+
+
+def calm(cycles):
+    """A side's cycles less its screen-open bursts, unless that would leave fewer than half of them."""
+    every = sorted(cycles.get(("open", "footprint"), {}))
+    burst = set(bursts(cycles))
+    kept = [c for c in every if c not in burst]
+    return kept if 2 * len(kept) >= len(every) else every
+
+
+def compare_cycles(a_cycles, b_cycles):
+    """The relative gate of B against A (the top of this file), as lines, and whether it failed."""
+    rows = []
+    for point in GATED_POINTS:
+        for measure in BASELINE_MEASURES:
+            a_by, b_by = a_cycles.get((point, measure), {}), b_cycles.get((point, measure), {})
+            if not a_by or not b_by:
+                rows.append((point, measure, None, None, None, ""))
+                continue
+            left = ""
+            if point == "open":
+                a_kept, b_kept = calm(a_cycles), calm(b_cycles)
+                out_a, out_b = len(a_by) - len(a_kept), len(b_by) - len(b_kept)
+                if out_a or out_b:
+                    left = f"; screen-open bursts left out: {out_a} of A, {out_b} of B"
+                a_by = {c: a_by[c] for c in a_kept if c in a_by}
+                b_by = {c: b_by[c] for c in b_kept if c in b_by}
+            a, b = list(a_by.values()), list(b_by.values())
+            rows.append((point, measure, a, b, ranksum_p(a, b), left))
+    gated = [i for i, row in enumerate(rows) if row[1] == "footprint" and row[0] in COMPARE_POINTS and row[4] is not None]
+    adjusted = dict(zip(gated, holm([rows[i][4] for i in gated])))
+    out, failed = [], False
+    for i, (point, measure, a, b, p, left) in enumerate(rows):
+        if p is None:
+            if measure == "footprint":
+                out.append(f"FAIL: no {measure} at {point} for both APKs")
+                failed = True
+            continue
+        rise = statistics.median(b) / statistics.median(a) - 1
+        said = (f"the {measure} at {point}: B {mb(statistics.median(b))} MB ({mb(min(b))}-{mb(max(b))}, {len(b)}), "
+                f"A {mb(statistics.median(a))} MB ({mb(min(a))}-{mb(max(a))}, {len(a)}), {rise:+.1%}, one-sided p {p:.4f}")
+        if i in adjusted:
+            said += f", Holm's {adjusted[i]:.4f}{left}"
+            if adjusted[i] <= COMPARE_ALPHA and rise >= COMPARE_FLOOR:
+                out.append(f"FAIL: {said}: B is higher (Holm's p at most {COMPARE_ALPHA:g}, a rise of "
+                           f"{COMPARE_FLOOR:.0%} or more)")
+                failed = True
+            else:
+                out.append(f"ok: {said}")
+        elif measure == "footprint":
+            out.append(f"info: {said}{left} (reported, not gated here; the release's own check gates it against the baseline)")
+        else:
+            out.append(f"info: {said}{left}")
+    return out, failed
 
 
 def compare(run_a, run_b):
     a_cycles, _ = load_run(run_a)
     b_cycles, _ = load_run(run_b)
-    out, failed = [], False
-    for point in GATED_POINTS:
-        for measure in BASELINE_MEASURES:
-            a = list(a_cycles.get((point, measure), {}).values())
-            b = list(b_cycles.get((point, measure), {}).values())
-            if not a or not b:
-                if measure == "footprint":
-                    out.append(f"FAIL: no {measure} at {point} for both APKs")
-                    failed = True
-                continue
-            z = ranksum(a, b)
-            said = (f"the {measure} at {point}: B {mb(statistics.median(b))} MB ({mb(min(b))}-{mb(max(b))}, {len(b)}), "
-                    f"A {mb(statistics.median(a))} MB ({mb(min(a))}-{mb(max(a))}, {len(a)}), rank-sum z {z:+.2f}")
-            if measure != "footprint":
-                out.append(f"info: {said}")
-            elif z >= RANK_Z and statistics.median(b) > max(a):
-                out.append(f"FAIL: {said}: B is higher")
-                failed = True
-            else:
-                out.append(f"ok: {said}")
-    return out, failed
+    return compare_cycles(a_cycles, b_cycles)
 
 
 def baseline(runs, commit):
@@ -338,8 +512,9 @@ def self_test():
         if got != wanted:
             failures.append(f"{what}: got {got!r}, wanted {wanted!r}")
 
-    # Android 15's form, as the emulator prints it with -d, and Android 11's, as the A40 prints it (made-up numbers).
-    android15 = """Applications Memory Usage (in Kilobytes):
+    # Android 11's form, as the A40 prints it with -d (made-up numbers): the table's columns are Android 15's, the
+    # summary's swap is "TOTAL SWAP PSS" where Android 15 prints "TOTAL SWAP (KB)".
+    android11 = """Applications Memory Usage (in Kilobytes):
 Uptime: 1 Realtime: 1
 
 ** MEMINFO in pid 4242 [org.visadahyu.datapavan.advanced:network] **
@@ -365,28 +540,44 @@ Uptime: 1 Realtime: 1
 
            TOTAL PSS:    43900            TOTAL RSS:    90000       TOTAL SWAP PSS:      700
 """
-    got = read(android15)
-    expect("footprint", got["footprint"], 29700)
-    expect("pss", got["pss"], 43900)
-    expect("private clean", got["private_clean"], 1800)
-    expect("rss", got["rss"], 90000)
-    expect("private other", got["private_other"], 3352)
-    expect("system", got["system"], 14100)
-    android11 = android15.replace("SwapPss", "   Swap").replace("TOTAL    43900    29000     1800      700",
+    for form, dump in (("Android 11's", android11),
+                       ("Android 15's", android11.replace("TOTAL SWAP PSS:      700", "TOTAL SWAP (KB):      700"))):
+        got = read(dump)
+        expect(f"{form} footprint", got["footprint"], 29700)
+        expect(f"{form} pss", got["pss"], 43900)
+        expect(f"{form} private clean", got["private_clean"], 1800)
+        expect(f"{form} rss", got["rss"], 90000)
+        expect(f"{form} private other", got["private_other"], 3352)
+        expect(f"{form} system", got["system"], 14100)
+    # Where the kernel keeps no swap PSS, dumpsys names the column "Swap Dirty".
+    no_swappss = android11.replace("SwapPss", "   Swap").replace("TOTAL    43900    29000     1800      700",
                                                                    "TOTAL    43900    29000     1800      500")
-    expect("Swap Dirty's footprint", read(android11)["footprint"], 29500)
+    expect("Swap Dirty's footprint", read(no_swappss)["footprint"], 29500)
     try:
         read("no table here")
         failures.append("a dump with no table was read")
     except ValueError:
         pass
 
-    expect("rank-sum, B all higher", round(ranksum([1, 2, 3, 4], [5, 6, 7, 8]), 3), 2.309)
-    expect("rank-sum, B all lower", round(ranksum([5, 6, 7, 8], [1, 2, 3, 4]), 3), -2.309)
-    expect("rank-sum, all equal", ranksum([3, 3], [3, 3]), 0.0)
+    # The exact rank-sum p-value: 1 split in 70 puts four values all over four; against every split, ties included.
+    expect("rank-sum p, B all higher", ranksum_p([1, 2, 3, 4], [5, 6, 7, 8]), 1 / 70)
+    expect("rank-sum p, B all lower", ranksum_p([5, 6, 7, 8], [1, 2, 3, 4]), 1.0)
+    expect("rank-sum p, all equal", ranksum_p([3, 3], [3, 3]), 1.0)
+    import itertools
+    for a, b in (([1, 2, 2, 5], [2, 3, 5, 5, 7]), ([4, 4, 4], [4, 5, 6]), ([10, 30, 20, 20, 50], [20, 40, 30])):
+        pooled, doubled = sorted(a + b), {}
+        for v in set(pooled):
+            first, last = pooled.index(v), len(pooled) - 1 - pooled[::-1].index(v)
+            doubled[v] = first + last + 2
+        seen = sum(doubled[v] for v in b)
+        sums = [sum(doubled[pooled[i]] for i in pick) for pick in itertools.combinations(range(len(pooled)), len(b))]
+        expect(f"rank-sum p of {b} over {a}, against every split", round(ranksum_p(a, b), 12),
+               round(sum(s >= seen for s in sums) / len(sums), 12))
+    expect("Holm's adjusted p", [round(x, 9) for x in holm([0.01, 0.04, 0.03])], [0.03, 0.06, 0.06])
     expect("MAD", mad([10, 11, 12, 13, 50]), 1)
 
-    env = {"commit": "c0ffee", "fingerprint": "fp/1", "emulator": "37.3.10.0 (build_id 16970787)",
+    env = {"commit": "c0ffee", "fingerprint": "google/sdk/emu:15/AE3A/1:userdebug/dev-keys",
+           "emulator": "37.3.10.0 (build_id 16970787)",
            "device": "4096 MB, 1080x2400, 420 dpi"}
 
     def run_dir(path, values, env=env):
@@ -432,20 +623,73 @@ Uptime: 1 Realtime: 1
         lines, failed = verdicts("below", [cycle(26000, 20100)] * 5)
         expect("a run clearly below passes", failed, False)
         expect("a run clearly below says to lower", any("lower it" in l for l in lines), True)
-        lines, failed = verdicts("stale", [cycle(40000, 20100)] * 5, dict(env, fingerprint="fp/2"))
+        lines, failed = verdicts("stale", [cycle(40000, 20100)] * 5, dict(env, fingerprint="google/sdk/emu:15/BP1A/2:user/k"))
         expect("a changed image gates nothing against the baseline", failed, False)
-        expect("a changed image reads stale", any("baseline stale" in l for l in lines), True)
-        lines, failed = verdicts("budget", [cycle(50000, 20100)] * 5, dict(env, fingerprint="fp/2"))
-        expect("over the budget fails, stale or not", failed, True)
+        expect("a changed image is named as not compared", not_compared(lines),
+               ["at open, alone, load, after: the fingerprint differs from the baseline's "
+                "(google/sdk/emu:15/BP1A/2:user/k against google/sdk/emu:15/AE3A/1:userdebug/dev-keys)"])
+        lines, failed = verdicts("budget", [cycle(50000, 20100)] * 5, dict(env, fingerprint="google/sdk/emu:15/BP1A/2:user/k"))
+        expect("over the budget fails, compared or not", failed, True)
+        lines, failed = verdicts("unread", [cycle(30300, 20100)] * 5, dict(env, emulator="unknown",
+                                                                         emulator_said="INFO | something else"))
+        expect("an emulator version not read fails", failed, True)
+        expect("its words are kept", any(l.startswith("FAIL: the emulator") and "something else" in l for l in lines), True)
+        lines, failed = verdicts("undevice", [cycle(30300, 20100)] * 5, dict(env, device=" MB, , 420 dpi"))
+        expect("a device not read fails", failed, True)
+        expect("an unchanged run compares every row", not_compared(verdicts("same2", [cycle(30300, 20100)] * 5)[0]), [])
+        no_load = run_dir(f"{tmp}/no-load", [{k: v for k, v in cycle(30300, 20100).items() if k in ("open", "alone")}] * 5)
+        lines, failed = gate(no_load, path, 48, 10)
+        expect("a run without the load points names them as not compared", not_compared(lines),
+               ["at load, after: the run has no reads there"])
+        lines, failed = gate(no_load, os.path.join(tmp, "none.tsv"), 48, 10)
+        expect("no baseline is named as not compared", not_compared(lines)[0].endswith("none.tsv"), True)
         lines, failed = verdicts("leak", [cycle(30300, 20100, 23000)] * 5)
         expect("no return after the load fails", failed, True)
         expect("the return is named", any(l.startswith("FAIL: 60 s after the load") for l in lines), True)
 
-        a = run_dir(f"{tmp}/a", [cycle(30000 + 10 * i, 20000 + 10 * i) for i in range(4)])
-        b_same = run_dir(f"{tmp}/b-same", [cycle(30005 + 10 * i, 20005 + 10 * i) for i in range(4)])
-        b_high = run_dir(f"{tmp}/b-high", [cycle(33000 + 10 * i, 20005 + 10 * i) for i in range(4)])
-        expect("the same APK twice passes", compare(a, b_same)[1], False)
-        expect("a higher B fails", compare(a, b_high)[1], True)
+        # The screen-open bursts: three of five would move the median at open over its budget; two are run again,
+        # the highest first, and named; the run's other cycles' median at open would not have found them.
+        burst = run_dir(f"{tmp}/burst", [cycle(30000, 26000), cycle(61000, 26100), cycle(30100, 25900),
+                                          cycle(60000, 26050), cycle(62000, 26000)])
+        expect("the bursts, highest first", bursts(load_run(burst)[0]), [5, 2, 4])
+        expect("two are run again, as cycles 6 and 7", rerun(burst), [6, 7])
+        cycles_left, _ = load_run(burst)
+        expect("their reads left cycles.tsv", sorted(cycles_left[("open", "footprint")]), [1, 3, 4])
+        with open(os.path.join(burst, "reruns.tsv"), encoding="utf-8") as f:
+            expect("and are kept in reruns.tsv", sorted({int(line.split()[0]) for line in f}), [2, 5])
+        with open(os.path.join(burst, "cycles.tsv"), "a", encoding="utf-8") as f:
+            for again in (6, 7):
+                f.write(f"{again}\topen\tfootprint\t30050\n{again}\talone\tfootprint\t26000\n")
+        lines, failed = gate(burst, None, 48, 10)
+        expect("the re-runs are said in the verdicts", sum("a screen-open burst, run once more" in l for l in lines), 2)
+        expect("the median at open is no burst once they ran", any("footprint at open, 29.3 MB" in l for l in lines), True)
+        expect("no burst, no re-run", rerun(run_dir(f"{tmp}/calm", [cycle(30000, 26000)] * 5)), [])
+
+        # The relative gate: eight cycles a side, as --compare's four blocks of four give.
+        afters = [27000, 27300, 26800, 27500, 26900, 27200, 27600, 26700]
+
+        def side(name, opens, alones):
+            values = [{"open": (o, 44000), "alone": (a, 38000), "load": (31000 + 300 * i, 45000), "after": (afters[i], 38500)}
+                      for i, (o, a) in enumerate(zip(opens, alones))]
+            return run_dir(f"{tmp}/{name}", values)
+        opens = [28000, 28300, 27700, 28600, 27900, 28200, 28800, 27500]
+        alones = [25800, 26100, 25500, 26400, 25700, 26000, 26600, 25300]
+        a = side("a", opens, alones)
+        expect("the same APK twice passes", compare(a, side("b-same", [x + 37 for x in opens], [x - 23 for x in alones]))[1],
+               False)
+        lines, failed = compare(a, side("b-alone", opens, [round(x * 1.1) for x in alones]))
+        expect("10 % more at alone fails", failed, True)
+        expect("and names alone", [l.split(":")[1] for l in lines if l.startswith("FAIL")], [" the footprint at alone"])
+        expect("3 % more at alone, every cycle over A, passes: under the least rise",
+               compare(a, side("b-small", opens, [x + 1000 for x in alones]))[1], False)
+        a_burst = side("a-burst", [61000] + opens[1:], alones)
+        lines, failed = compare(a_burst, side("b-open", [round(x * 1.1) for x in opens], alones))
+        expect("10 % more at open fails, A's burst left out", failed, True)
+        expect("the burst left out is said", any("bursts left out: 1 of A, 0 of B" in l for l in lines), True)
+        lines, failed = compare(a, side("b-bursts", [60000 + x for x in range(8)], alones))
+        expect("a burst in every cycle of B is a rise, not left out", failed, True)
+        lines, failed = compare(a, side("b-load", opens, alones))
+        expect("load is reported, not gated", any(l.startswith("info: the footprint at load") for l in lines), True)
 
     if failures:
         print("network-memory.py: self-test FAILED:\n  " + "\n  ".join(failures), file=sys.stderr)

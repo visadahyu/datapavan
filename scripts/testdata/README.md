@@ -20,7 +20,9 @@ check holds the `android_label_*` fallback strings to it, and `scripts/verify-la
 (ADR 0054).
 
 `network-memory-baseline.tsv` is the **network part's memory baseline** (W9 part 4, [docs/network-memory.md](../../docs/network-memory.md)):
-for each point of `scripts/verify-network-release.sh`'s memory cycles, the footprint and PSS that ten runs of main
-measured on `dp-api35-ci` with CI's hardware, with the MAD of the runs, the commit, the image's fingerprint, the
-emulator's build and the device. The release check fails on a rise over it by max(10 %, 3 × MAD), and reads it as stale
-on another image. It moves only in a commit that says why.
+for each of the four unforced points of `scripts/verify-network-release.sh`'s memory cycles (`open`, `alone`, `load`,
+`after`; the forced trim has no row), the footprint and PSS that ten runs of main measured on `dp-api35-ci` with CI's
+hardware, with the MAD of the runs, the commit, the image's fingerprint, the emulator's build and the device. The
+release check fails when the footprint rises over its row by max(10 %, 3 × MAD); PSS is reported against its row and
+never gated. On another image, emulator or device the rows are not compared, and the check says so. It moves only in a
+commit that says why.

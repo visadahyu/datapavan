@@ -5,14 +5,16 @@
 # - The measure: the private footprint, Private Dirty + SwapPss Dirty of `dumpsys meminfo -d`'s TOTAL line, the memory
 #   that is the process's own and that no other process would free (the audit of 2026-12-02, finding 2). PSS, Private
 #   Clean, RSS and the App Summary's parts are reported beside it.
-# - The points, in each cycle: `open`, the network screen open, after its first frame and 5 s; `alone`, the service
-#   alone, 60 s after the screen closed, unforced (finding 4); `load`, right after a fixed workload (16 flows at once,
+# - The points, in each cycle: `open`, the network screen open, 5 s after it showed "Turn off"; `alone`, the service
+#   alone, 60 s after the screen closed, unforced (finding 4); `load`, 5 s after a fixed workload (16 flows at once,
 #   64 MB in all, from the shell through the tunnel to the check's test server) with "Now" open; `after`, 60 s after
-#   it with "Now" and the network screen closed (finding 5); `trim`, 10 s after a forced `am send-trim-memory
-#   RUNNING_LOW`, reported apart with the command's output and never gated.
+#   "Now" and the network screen closed, once the workload ended (finding 5); `trim`, 10 s after a forced
+#   `am send-trim-memory RUNNING_LOW`, reported apart with the command's output and never gated.
 # - The audit's state at `alone` and `after` is fixed: its screen in front and its process alive, read with pidof,
 #   and recorded in audit.tsv (finding 3).
-# - Five cycles, each from a force-stop; the medians across them and their spread (finding 6).
+# - Five cycles, each from a force-stop; the medians across them and their spread (finding 6). On an emulator a cycle
+#   whose screen-open read a burst (more than 1.5 times the run's median at `alone`) runs once again, at most two a run,
+#   said in reruns.txt (the review of 2026-12-03, minor 3).
 #
 # Sourced by scripts/verify-network-release.sh, which runs the cycles on the emulator after its own checks and gates
 # them (CI's activity shard). Run by itself:
@@ -27,10 +29,13 @@
 #       only: no showmap, which needs root (finding 10). The phone stays awake while charging ("Stay awake").
 #   ANDROID_SERIAL=emulator-NNNN scripts/network-memory.sh --compare UNSIGNED.apk SIGNED.apk
 #       an emulator only: the same commit's unsigned release (A, signed here with a throwaway key) and its signed
-#       release (B) in turn, A B B A, NETWORK_MEMORY_BLOCK_CYCLES cycles each (2), each block from a fresh install;
-#       fails when B's footprint is higher by ADR 0053's rank-sum test (z of 1.96 or more, B's median beyond A's
-#       range). scripts/verify-signed-release.sh advanced runs it: the local signed check is gated relatively, since
-#       absolute numbers hold only on CI's pinned image (finding 1).
+#       release (B) in turn, A B B A, NETWORK_MEMORY_BLOCK_CYCLES cycles each (5), each block from a fresh install;
+#       fails when B's footprint is higher by the relative gate of scripts/network-memory.py (an exact one-sided
+#       rank-sum p-value at `open`, `alone` and `after`, adjusted by Holm's method to 0.05 for the run, and a rise of
+#       5 % or more; the review of 2026-12-03, major 2). Five cycles a block keep a false failure of identical builds
+#       to about 1 run in 100 and catch a 10 % rise at each of the three points in 96 runs of 100 or more
+#       (docs/network-memory.md). scripts/verify-signed-release.sh advanced runs it after the signed APK's own release
+#       check, which gates it absolutely, by the budget and the baseline: the two together.
 #
 # NETWORK_MEMORY_OUT names the results' folder; NETWORK_MEMORY_CYCLES the cycles (5); NETWORK_MEMORY_COMMIT the
 # commit recorded where git cannot say it.
@@ -42,7 +47,7 @@ NM_AUDIT="$NM_PKG/org.visadahyu.datapavan.MainActivity"
 NM_NETWORK_SCREEN="$NM_PKG/org.visadahyu.datapavan.network.MainActivity"
 NM_NOW="$NM_PKG/org.visadahyu.datapavan.network.NowActivity"
 NM_CYCLES=${NETWORK_MEMORY_CYCLES:-5}
-NM_BLOCK_CYCLES=${NETWORK_MEMORY_BLOCK_CYCLES:-2}
+NM_BLOCK_CYCLES=${NETWORK_MEMORY_BLOCK_CYCLES:-5}
 NM_SETTLE_S=60
 NM_OPEN_SETTLE_S=5
 NM_TRIM_SETTLE_S=10
@@ -198,13 +203,34 @@ nm_cycles() {
     done
 }
 
-# The emulator's version, read from the SDK's emulator, which runs it; "none" on a phone.
+# A run's NM_CYCLES cycles; then, on an emulator, each cycle whose screen-open read a burst once again, at most two
+# (scripts/network-memory.py rerun, the review of 2026-12-03, minor 3). Not on a phone, whose screen-open reads its GPU's
+# buffers too (the A40's is three times its `alone`) and whose verdicts gate nothing.
+nm_measure() {
+    local again c
+    nm_cycles 1 "$NM_CYCLES" || return 1
+    [ -z "$NM_PHONE" ] || return 0
+    again=$(python3 -I "$ROOT/scripts/network-memory.py" rerun "$NM_OUT") || return 1
+    for c in $again; do
+        echo "  a screen-open burst: cycle $c runs in its place (reruns.txt)"
+        nm_cycles "$c" "$c" || return 1
+    done
+}
+
+# The emulator's version into NM_EMULATOR, read from the SDK's emulator, which runs it, on whichever line it prints it
+# (CI's printed it so that a read of the first line alone found nothing, the review of 2026-12-03, critical 1); "none"
+# on a phone; "unknown" when no line has it, with the first lines it printed kept in NM_EMULATOR_SAID for env.tsv.
 nm_emulator_version() {
-    local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}} said
-    is_emulator </dev/null || { echo none; return; }
-    said=$({ "$sdk/emulator/emulator" -version 2>/dev/null || true; } |
-        sed -n '1s/^Android emulator version \([0-9.]*\) (build_id \([0-9]*\)).*/\1 (build_id \2)/p')
-    echo "${said:-unknown}"
+    local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}} out
+    NM_EMULATOR=none NM_EMULATOR_SAID=""
+    is_emulator </dev/null || return 0
+    out=$("$sdk/emulator/emulator" -version </dev/null 2>&1 || true)
+    NM_EMULATOR=$(sed -n '/Android emulator version [0-9.]* (build_id [0-9]*)/ { s/.*Android emulator version \([0-9.]*\) (build_id \([0-9]*\)).*/\1 (build_id \2)/p; q; }' <<<"$out")
+    if [ -z "$NM_EMULATOR" ]; then
+        NM_EMULATOR=unknown
+        NM_EMULATOR_SAID=$(sed -n '1,4p' <<<"$out" | cut -c1-300 | tr '\t\r' '  ' | paste -sd '|' -)
+        NM_EMULATOR_SAID=${NM_EMULATOR_SAID:-nothing, from $sdk/emulator/emulator}
+    fi
 }
 
 # The run's folder $1 begun: what it was measured on, in env.tsv, kept when the folder already has it (a block of
@@ -223,7 +249,9 @@ nm_begin() {
         printf 'commit\t%s\n' "$commit"
         printf 'apk\t%s %s\n' "$(basename "$2")" "$(sha256sum "$2" | cut -c1-16)"
         printf 'fingerprint\t%s\n' "$(adb shell getprop ro.build.fingerprint </dev/null | tr -d '\r')"
-        printf 'emulator\t%s\n' "$(nm_emulator_version)"
+        nm_emulator_version
+        printf 'emulator\t%s\n' "$NM_EMULATOR"
+        [ -z "$NM_EMULATOR_SAID" ] || printf 'emulator_said\t%s\n' "$NM_EMULATOR_SAID"
         printf 'device\t%s MB, %s, %s dpi\n' "$mem" "$size" "$density"
         printf 'model\t%s, Android %s\n' "$(adb shell getprop ro.product.model </dev/null | tr -d '\r')" \
             "$(adb shell getprop ro.build.version.release </dev/null | tr -d '\r')"
@@ -233,18 +261,33 @@ nm_begin() {
 }
 
 # The run's report (report.md) and verdicts (verdicts.txt), written to the job summary on CI; with $1 "gate", fails as
-# the verdicts do (the budget, the return after the load, the baseline), otherwise reports only.
+# the verdicts do (the budget, the return after the load, the baseline, an environment value not read), otherwise
+# reports only. NM_NOT_COMPARED is set to what of the baseline was not compared, and why, or to nothing: on GitHub each
+# reason is also a warning on the run's page and a line at the top of the job summary, and the job does not fail on it
+# (a new image is not a regression, but the baseline must follow it: docs/network-memory.md, "A baseline not compared").
 nm_finish() {
     local status=0
     python3 -I "$ROOT/scripts/network-memory.py" summary "$NM_OUT" >"$NM_OUT/summary.tsv"
     python3 -I "$ROOT/scripts/network-memory.py" report "$NM_OUT" >"$NM_OUT/report.md"
     python3 -I "$ROOT/scripts/network-memory.py" gate "$NM_OUT" --baseline "$NM_BASELINE" \
         --budget-mb "$NETWORK_FOOTPRINT_BUDGET_MB" --load-slack-pct "$NM_LOAD_SLACK_PCT" >"$NM_OUT/verdicts.txt" || status=$?
+    NM_NOT_COMPARED=$(sed -n 's/^note: baseline not compared //p' "$NM_OUT/verdicts.txt" | paste -sd ';' - | sed 's/;/; /g')
     [ ! -s "$NM_OUT/trim.txt" ] || { echo; echo "The forced trim, apart (never gated):"; sed 's/^/    /' "$NM_OUT/trim.txt"; } >>"$NM_OUT/verdicts.txt"
     sed 's/^/  /' "$NM_OUT/verdicts.txt"
-    echo "  the results: ${NM_OUT#"$ROOT/"}/ (report.md, cycles.tsv, summary.tsv, audit.tsv, trim.txt, dumps/)"
+    echo "  the results: ${NM_OUT#"$ROOT/"}/ (report.md, cycles.tsv, summary.tsv, audit.tsv, trim.txt, workload.tsv, dumps/)"
+    if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$NM_NOT_COMPARED" ] && [ -z "$NM_PHONE" ]; then
+        sed -n 's/^note: baseline not compared //p' "$NM_OUT/verdicts.txt" | sed 's/%/%25/g' |
+            sed 's/^/::warning title=Network memory baseline not compared::baseline not compared /'
+    fi
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-        { cat "$NM_OUT/report.md"; echo; echo '```'; cat "$NM_OUT/verdicts.txt"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+        {
+            if [ -n "$NM_NOT_COMPARED" ]; then
+                echo "**The network part's memory was not compared with its baseline:** $NM_NOT_COMPARED. Set a new"
+                echo "baseline from ten local runs on this image before the next merge (docs/network-memory.md)."
+                echo
+            fi
+            cat "$NM_OUT/report.md"; echo; echo '```'; cat "$NM_OUT/verdicts.txt"; echo '```'
+        } >>"$GITHUB_STEP_SUMMARY"
     fi
     [ "$status" -le 1 ] || return "$status"
     [ "${1:-}" != gate ] || return "$status"
@@ -332,16 +375,17 @@ nm_main() {
     echo "== the network part's memory on $(adb shell getprop ro.product.model </dev/null | tr -d '\r'), Android $(adb shell getprop ro.build.version.release </dev/null | tr -d '\r'): $NM_CYCLES cycles"
     nm_setup "$apk" || return 1
     nm_begin "$run" "$built"
-    nm_cycles 1 "$NM_CYCLES" || return 1
+    nm_measure || return 1
     nm_finish report || status=$?
     cat "$NM_OUT/report.md"
     [ -z "$NM_PHONE" ] || echo "  on a phone the verdicts are reported, not gated: the budget and the baseline are the emulator's"
     return "$status"
 }
 
-# --compare: A (the unsigned release, signed here) and B (the signed release) in turn, A B B A.
+# --compare: A (the unsigned release, signed here) and B (the signed release) in turn, A B B A; screen-open bursts are
+# not run again here, but left out of the gate at `open` (scripts/network-memory.py compare).
 nm_compare() {
-    local unsigned=$1 signed=$2 base block apk dir from
+    local unsigned=$1 signed=$2 base block apk dir from status=0 began=$SECONDS
     is_emulator </dev/null || { echo "--compare runs on an emulator only: it installs and uninstalls Advanced" >&2; return 2; }
     [ -f "$unsigned" ] && [ -f "$signed" ] || { echo "no APK at $unsigned or $signed" >&2; return 1; }
     HOST=10.0.2.2
@@ -367,9 +411,17 @@ nm_compare() {
         NM_OUT=$dir
         python3 -I "$ROOT/scripts/network-memory.py" report "$dir" >"$dir/report.md"
     done
-    python3 -I "$ROOT/scripts/network-memory.py" compare "$base/unsigned" "$base/signed" | tee "$base/verdicts.txt" | sed 's/^/  /'
-    grep -q '^FAIL' "$base/verdicts.txt" && { echo "the signed release's memory is higher than the unsigned's" >&2; return 1; }
-    echo "ok: the signed release's memory is the unsigned release's, by the rank-sum test (${base#"$ROOT/"}/)"
+    python3 -I "$ROOT/scripts/network-memory.py" compare "$base/unsigned" "$base/signed" >"$base/verdicts.txt" || status=$?
+    sed 's/^/  /' "$base/verdicts.txt"
+    if [ "$status" != 0 ]; then
+        if grep -q '^FAIL' "$base/verdicts.txt"; then
+            echo "the signed release's memory is higher than the unsigned's (${base#"$ROOT/"}/; RELEASE.md step 7 says what to do)" >&2
+        else
+            echo "the signed and unsigned releases' memory could not be compared (above)" >&2
+        fi
+        return 1
+    fi
+    echo "ok: the signed release's memory is the unsigned release's, by the relative gate, in $(((SECONDS - began) / 60)) min (${base#"$ROOT/"}/)"
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
