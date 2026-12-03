@@ -19,10 +19,10 @@
  "home_title": "免费开源的 Android 隐私保护应用",
  "home_define": "Datapavan 是一款免费、开源的 Android 隐私保护应用，依据 Apache License 2.0 发布。",
  "desc_home": "Datapavan 是一款免费、开源的 Android 隐私保护应用。查看您的应用能访问什么、发送了多少数据，然后加以限制。Datapavan Basic 不联网，不用账号，也不用 root。",
- "lead": "就在您自己的手机上，通过 Android 自带的设置完成。不联网，不用账号，不用 root。",
+ "lead": "在您自己的手机上，不用账号，不用 root。Datapavan Basic 完全不联网。",
  "app_requires": "Android 10 或更高版本",
- "status": "Datapavan Basic 0.1.2 已发布。",
- "cta_get": "下载 Datapavan Basic 0.1.2",
+ "status": "Datapavan Basic 和 Datapavan Advanced 0.2.0 已发布，均为预览版。",
+ "cta_get": "下载 Datapavan Basic",
  "cta_how": "如何检查副本",
  "nav": [
   [
@@ -36,6 +36,10 @@
   [
    "#plan",
    "您能做什么"
+  ],
+  [
+   "#advanced",
+   "Datapavan Advanced"
   ],
   [
    "#faq",
@@ -170,7 +174,7 @@
  "screens_title": "应用内界面",
  "limits_title": "它能看到什么，看不到什么",
  "legend_solid": "实线：Datapavan 读取的内容。",
- "legend_dash": "虚线：此版本看不到的内容。",
+ "legend_dash": "虚线：Datapavan Basic 看不到的内容。",
  "reads_title": "它读取",
  "cannot_title": "它看不到",
  "parts": [
@@ -214,11 +218,11 @@
   ],
   [
    "数据的去向",
-   "此版本统计的是多少，而不是发给谁。这项功能计划在 Datapavan Advanced 0.2.0 中提供，它会显示每个应用连接到哪里。"
+   "Datapavan Basic 统计的是多少，而不是发给谁。Datapavan Advanced 通过在手机上运行的 VPN，显示每个应用连接到哪里。"
   ],
   [
    "您的流量里有什么",
-   "它无法读取加密内容或您在应用内输入的内容，也永远不会尝试解密任何内容。"
+   "它从不解密应用发送的内容，也无法读取您在应用内输入的内容。Datapavan Advanced 只读取连接开始时会向任何网络显示的名称，例如 QUIC 最初几个数据包中的名称，这些数据包的密钥是公开的。未加密的流量经过它，就像经过任何网络一样。"
   ],
   [
    "固件和调制解调器",
@@ -289,11 +293,14 @@
    "不需要"
   ]
  ],
- "never_body": "这由 Android 强制执行。没有互联网权限的应用无法打开网络连接。正版 Datapavan Basic 从不请求此权限，请求此权限的副本不是正版。",
+ "never_body": "对于 Datapavan Basic，这由 Android 强制执行：没有互联网权限的应用无法打开网络连接。正版 Datapavan Basic 从不具有互联网访问权限。正版 Datapavan Advanced 只将其用于您的应用的流量和查询名称。它不向本项目发送任何内容。它从不请求访问您的相机、麦克风、位置信息、通讯录、短信或通话记录。任何 Datapavan 应用都不会向您要钱。",
+ "never_changed": "在 0.1.2 之前，这句话说的是正版 Datapavan 没有互联网访问权限。对 Datapavan Basic 而言，这一点依然成立。",
+ "never_connections": "隐私说明列出了每一个连接。",
  "compare_title": "与其他工具的比较",
- "compare_note": "按工具类型比较，因为每种工具的用途不同。Datapavan Basic 0.1 负责查看和指引，不负责拦截。已于 2026 年 11 月对照 εxodus、AppCensus、TrackerControl、RethinkDNS、NetGuard、DuckDuckGo App Tracking Protection、AdGuard、AFWall+ 以及 Android 15 和 16 进行核对。",
+ "compare_note": "按工具类型比较，因为每种工具的用途不同。Datapavan Basic 负责查看和指引；Datapavan Advanced 还会显示每个应用连接到哪里，并可以拦截已知跟踪器。已于 2026 年 11 月对照 εxodus、AppCensus、TrackerControl、RethinkDNS、NetGuard、DuckDuckGo App Tracking Protection、AdGuard、AFWall+ 以及 Android 15 和 16 进行核对。",
  "compare_cols": [
-  "Datapavan Basic 0.1",
+  "Datapavan Basic",
+  "Datapavan Advanced",
   "在线报告网站",
   "防火墙和拦截应用",
   "Android 自带设置"
@@ -302,6 +309,7 @@
   [
    "读取应用代码以查找跟踪器",
    [
+    "在手机上",
     "在手机上",
     "在它们的服务器上",
     "少数可以",
@@ -312,6 +320,7 @@
    "统计每个应用的数据",
    [
     "是",
+    "是",
     "否",
     "部分可以",
     "是"
@@ -320,7 +329,8 @@
   [
    "显示数据去向",
    [
-    "计划中",
+    "否",
+    "是",
     "仅付费审计",
     "是",
     "否"
@@ -329,16 +339,18 @@
   [
    "拦截连接",
    [
-    "计划中",
+    "否",
+    "已知跟踪器（需您开启）",
     "否",
     "是",
     "有限"
    ]
   ],
   [
-   "检查 VPN 应用是否为官方版本",
+   "检查 VPN 或即时通讯应用是否为官方版本",
    [
-    "针对 35 个已知应用",
+    "针对 51 个已知应用",
+    "针对 51 个已知应用",
     "否",
     "否",
     "否"
@@ -348,6 +360,7 @@
    "占用手机唯一的 VPN 通道",
    [
     "否",
+    "是，您的工具以代理模式与它并行运行",
     "否",
     "是（未 root 时）",
     "否"
@@ -357,33 +370,72 @@
    "自身需要互联网访问权限",
    [
     "否",
+    "仅用于您的应用的流量和查询名称",
     "是",
     "是",
     "Android 的一部分"
    ]
   ]
  ],
+ "adv_title": "Datapavan Advanced",
+ "adv_body": "第二个应用，增加了一个在您手机上运行的 VPN。它会实时显示哪个应用连接到哪里；如果您愿意，还会记入保存在手机上的日志。它可以与您以代理模式运行的绕过网络限制的工具并行工作，可以让您选择的应用经由您添加的 WireGuard 服务器（例如您 VPN 服务商的服务器）连接，在有加密方式响应时加密直接连接的应用所查询的名称，还可以拦截已知跟踪器的主机。它具备 Datapavan Basic 的全部检查。它看到的任何内容都不会发送给本项目。",
+ "adv_preview": "它是预览版：本项目以外还没有人审查过它的代码或安全性。对于面临风险的人，建议只使用 Datapavan Basic，或将 Basic 与 Advanced 一起使用：Basic 没有互联网访问权限，因此可以从外部检查 Advanced。",
+ "adv_cannot_title": "它无法隐藏什么",
+ "adv_cannot": [
+  [
+   "VPN 已开启",
+   "Android 会告知每个应用 VPN 已开启，Datapavan 无法隐藏这一点。有些应用会将此报告给它们的服务器，有些应用在 VPN 开启时拒绝工作。"
+  ],
+  [
+   "您排除的应用",
+   "您可以将这类应用排除在 VPN 之外。这时，它自己的网络不会显示 VPN，但 VPN 可能仍会出现在手机的网络接口列表中。Datapavan 看不到该应用连接到哪里。"
+  ],
+  [
+   "它的名称",
+   "Android 的 VPN 设置，以及它的电池和流量使用界面，都会显示 Datapavan Advanced 的名称。Datapavan 不提供伪装的名称或图标。"
+  ],
+  [
+   "还有什么能把它区分出来",
+   "能列出已安装应用的应用会看到 Datapavan Advanced 已安装。这个 VPN 的 DNS 地址和数据包大小是 Datapavan 特有的，因此应用可以把这个 VPN 与其他 VPN 区分开来。"
+  ],
+  [
+   "您的地址",
+   "它不是 VPN 服务，不会更改任何地址。除非您让应用经由您自己的工具或 WireGuard 服务器连接，否则您的网络和应用访问的网站看到的连接与以前一样。"
+  ],
+  [
+   "内容",
+   "它从不解密应用发送的内容。它只读取连接开始时会向任何网络显示的名称，例如 QUIC 最初几个数据包中的名称，这些数据包的密钥是公开的。未加密的流量经过它，就像经过任何网络一样；对于其余流量，它能看到大小、去向和时间。"
+  ],
+  [
+   "您的工具的端口",
+   "以代理模式运行的工具会在手机上监听，任何应用都能找到它的端口。如果它的代理不需要密码，手机上的任何应用都能使用它。Datapavan 会说明这一点；对于可以设置密码的工具，还会说明如何设置。"
+  ],
+  [
+   "它永远看不到的流量",
+   "另一个 VPN 开启时的流量，来自您排除的应用、工作资料、私密空间或其他用户的流量；绕过 VPN 的流量；以及手机上应用之间的流量。重启后首次解锁之前，它看不到任何流量。"
+  ]
+ ],
  "faq_title": "常见问题",
  "faq": [
   [
    "它会向任何地方发送内容吗？",
-   "不会。它没有使用互联网的权限，所以无法打开网络连接。除非您自己分享，否则它发现的内容都留在手机上。"
+   "不向本项目发送任何内容。Datapavan Basic 没有使用互联网的权限，所以无法打开网络连接。Datapavan Advanced 会把您的应用的流量传送到它们要发往的地方，并查询它们请求的名称；这些都不会发送给本项目。除非您自己分享，否则两者发现的内容都留在手机上。"
   ],
   [
    "它能和我的 VPN 一起使用吗？",
-   "可以。此版本不使用 Android 的 VPN 通道，所以您的 VPN 或绕过网络限制的工具可以照常运行。"
+   "Datapavan Basic 不使用 Android 的 VPN 通道，所以您的 VPN 或绕过网络限制的工具可以照常运行。Datapavan Advanced 本身就是 VPN，而 Android 同一时间只能运行一个 VPN：您的工具以代理模式与它并行运行，Advanced 会让您选择的应用经由该工具连接。它也可以自己承载 WireGuard 配置。"
   ],
   [
    "它会拦截什么吗？",
-   "此版本不会。每项更改都由您在 Android 设置中完成。拦截功能计划在 v0.3 中提供。"
+   "Datapavan Basic 不会：每项更改都由您在 Android 设置中完成。Datapavan Advanced 可以拦截已知跟踪器的主机；此功能在您开启之前保持关闭，点按一下即可撤销。更全面的拦截功能计划在 v0.3 中提供。"
   ],
   [
    "它为什么要请求使用情况访问权限？",
-   "为了读取每个应用使用了多少数据，以及它上次显示在屏幕上的时间。您可以拒绝，其他功能仍然可以使用。它只读取总量，不保留任何内容。"
+   "为了读取每个应用使用了多少数据，以及它上次显示在屏幕上的时间。您可以拒绝，其他功能仍然可以使用。Datapavan Basic 只读取总量，不保留任何内容。Datapavan Advanced 还会读取哪个应用在何时显示在屏幕上，以判断应用连接时您是否正在使用它；这些信息只保存在内存中，以及您选择保留的连接日志中。"
   ],
   [
    "它能在哪些手机上运行？",
-   "任何厂商的 64 位或 32 位手机，需要 Android 10 或更高版本，有没有 Google 服务都可以。从 Android 11 起经过测试。"
+   "任何厂商的手机，需要 Android 10 或更高版本，64 位或 32 位均可，有没有 Google 服务都可以。目前已在三星手机和 Android 模拟器上测试。"
   ],
   [
    "它免费吗？",
@@ -391,36 +443,37 @@
   ],
   [
    "谁在开发它？有人审计过吗？",
-   "目前只有一位维护者，代码是公开的。目前还没有任何独立审计。"
+   "目前只有一位维护者，代码是公开的。本项目以外还没有人审查或审计过它，因此两个版本都以预览版形式发布。"
   ]
  ],
  "get_title": "获取",
- "get_body": "Datapavan Basic 0.1.2 是首个面向所有用户的正式版。我们将于 2027 年初向 F-Droid 申请上架。",
+ "get_body": "Datapavan Basic 和 Datapavan Advanced 是两个应用；您可以安装其中一个，也可以两个都安装。两者都是预览版：本项目以外还没有人审查过它们的代码。Google Play 稍后会提供 Datapavan Basic。我们将于 2027 年初向 F-Droid 申请上架这两个版本。",
  "get_changes": "此版本的更新内容：",
  "get_button": "下载 APK",
  "get_install": "Android 会要求您允许从浏览器安装；之后可以再次关闭。然后在应用的设置中，“此副本是正版吗？”会检查您的副本。",
- "get_blocked": "如果下载没有开始，可能是您的网络阻止了它。您可以改用 GitHub，或请您信任的人把文件发给您。只要副本的密钥与此处显示的一致，无论它来自哪里都没有问题。",
+ "get_blocked": "如果下载没有开始，可能是您的网络阻止了它。您可以改用 GitHub，或请您信任的人把文件发给您。只要副本的密钥与此处显示的对应版本的密钥一致，无论它来自哪里都没有问题。",
  "get_github": "从 GitHub 下载",
  "get_older": "早期版本都在 GitHub 上，每个版本都附有已签名的发布说明。",
  "channels": [
   [
    "GitHub Releases",
-   "已签名的 APK、其 SHA-256 以及已签名的发布说明。"
+   "两个版本已签名的 APK、其 SHA-256 以及已签名的发布说明。"
   ],
   [
    "F-Droid（尚未上架）",
-   "我们将于 2027 年初申请。每个渠道都使用同一个密钥。"
+   "我们将于 2027 年初为两个版本提出申请。除 Google Play 外，每个版本在所有渠道上都使用同一个密钥；在 Google Play 上，Datapavan Basic 由 Google 签名。"
   ],
   [
    "Obtainium",
-   "添加 github.com/visadahyu/datapavan。"
+   "添加 github.com/visadahyu/datapavan。要选择版本，请设置它的 APK 筛选条件。Basic：datapavan-basic-.*\\.apk。Advanced：datapavan-advanced-.*\\.apk。"
   ]
  ],
  "verify_title": "检查您的副本",
- "verify_body": "每个正版副本都使用同一个密钥签名。其证书的 SHA-256 指纹是：",
+ "verify_body": "每个版本都有自己的密钥，Google Play 以外的每个正版副本都使用该密钥签名。它们证书的 SHA-256 指纹：",
  "verify_how": "请使用 Datapavan 以外的工具进行比较，因为修改过的副本可以显示任何文字：例如手机上的 AppVerifier，或电脑上的 apksigner verify --print-certs。",
  "foot_report": "私下报告漏洞",
  "foot_security": "安全策略",
+ "foot_review": "如何审查 Datapavan",
  "foot_privacy": "隐私说明",
  "foot_bots": "机器人能看到什么",
  "foot_guides": "您的工具与 Datapavan Advanced 并用（英文）",

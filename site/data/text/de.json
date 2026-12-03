@@ -19,10 +19,10 @@
  "home_title": "Kostenlose Open-Source-Datenschutz-App für Android",
  "home_define": "Datapavan ist eine kostenlose Open-Source-Datenschutz-App für Android. Sie steht unter der Apache-Lizenz 2.0.",
  "desc_home": "Datapavan ist eine kostenlose Open-Source-Datenschutz-App für Android. Sehen Sie, worauf Ihre Apps zugreifen können und wie viel sie senden, und begrenzen Sie es dann. Datapavan Basic hat keinen Internetzugriff und braucht weder Konto noch Root.",
- "lead": "Auf Ihrem eigenen Telefon, über die Einstellungen von Android selbst. Kein Internetzugriff, kein Konto, kein Root.",
+ "lead": "Auf Ihrem eigenen Telefon, ohne Konto und ohne Root. Datapavan Basic hat überhaupt keinen Internetzugriff.",
  "app_requires": "Android 10 oder neuer",
- "status": "Datapavan Basic 0.1.2 ist erschienen.",
- "cta_get": "Datapavan Basic 0.1.2 herunterladen",
+ "status": "Datapavan Basic und Datapavan Advanced 0.2.0 sind erschienen, beide als Vorschauversionen.",
+ "cta_get": "Datapavan Basic herunterladen",
  "cta_how": "So prüfen Sie eine Kopie",
  "nav": [
   [
@@ -36,6 +36,10 @@
   [
    "#plan",
    "Was Sie tun können"
+  ],
+  [
+   "#advanced",
+   "Datapavan Advanced"
   ],
   [
    "#faq",
@@ -170,7 +174,7 @@
  "screens_title": "In der App",
  "limits_title": "Was es sieht, und was nicht",
  "legend_solid": "Durchgezogene Linien: was Datapavan liest.",
- "legend_dash": "Gestrichelte Linien: was diese Version nicht sehen kann.",
+ "legend_dash": "Gestrichelte Linien: was Datapavan Basic nicht sehen kann.",
  "reads_title": "Es liest",
  "cannot_title": "Es kann nicht sehen",
  "parts": [
@@ -214,11 +218,11 @@
   ],
   [
    "Wohin die Daten gehen",
-   "Diese Version zählt, wie viel, nicht an wen. Das ist für Datapavan Advanced 0.2.0 geplant, das zeigt, wohin jede App eine Verbindung aufbaut."
+   "Datapavan Basic zählt, wie viel, nicht an wen. Datapavan Advanced zeigt über ein VPN, das auf dem Telefon läuft, wohin jede App eine Verbindung aufbaut."
   ],
   [
    "Was Ihr Datenverkehr enthält",
-   "Es kann weder verschlüsselte Inhalte lesen noch, was Sie in einer App tippen, und es wird nie versuchen, etwas zu entschlüsseln."
+   "Es entschlüsselt nie, was Apps senden, und kann nicht lesen, was Sie in einer App tippen. Datapavan Advanced liest nur die Namen, die der Beginn einer Verbindung jedem Netzwerk zeigt, etwa in den ersten Paketen von QUIC, deren Schlüssel öffentlich sind. Unverschlüsselter Datenverkehr läuft hindurch wie durch jedes Netzwerk."
   ],
   [
    "Firmware und Modem",
@@ -289,11 +293,14 @@
    "Nicht nötig"
   ]
  ],
- "never_body": "Android setzt das durch. Eine App ohne Internetberechtigung kann keine Netzwerkverbindung öffnen. Echtes Datapavan Basic fragt nie danach, und eine Kopie, die danach fragt, ist nicht echt.",
+ "never_body": "Bei Datapavan Basic setzt Android das durch: Eine App ohne Internetberechtigung kann keine Netzwerkverbindung öffnen. Echtes Datapavan Basic hat nie Internetzugriff. Echtes Datapavan Advanced nutzt ihn nur für den Datenverkehr Ihrer Apps und zum Nachschlagen von Namen. Es sendet nichts an das Projekt. Es fragt nie nach Ihrer Kamera, Ihrem Mikrofon, Ihrem Standort, Ihren Kontakten, Ihren Nachrichten oder Ihrer Anrufliste. Keine App von Datapavan verlangt jemals Geld von Ihnen.",
+ "never_changed": "Bis 0.1.2 stand in diesem Satz, dass echtes Datapavan keinen Internetzugriff hat. Für Datapavan Basic gilt das weiterhin.",
+ "never_connections": "Die Hinweise zum Datenschutz führen jede Verbindung einzeln auf.",
  "compare_title": "Im Vergleich",
- "compare_note": "Nach Art des Werkzeugs, denn jedes hat eine andere Aufgabe. Datapavan Basic 0.1 schaut hin und führt Sie; es blockiert nicht. Geprüft im November 2026 anhand von εxodus, AppCensus, TrackerControl, RethinkDNS, NetGuard, DuckDuckGo App Tracking Protection, AdGuard, AFWall+ und Android 15 und 16.",
+ "compare_note": "Nach Art des Werkzeugs, denn jedes hat eine andere Aufgabe. Datapavan Basic schaut hin und führt Sie; Datapavan Advanced zeigt außerdem, wohin jede App eine Verbindung aufbaut, und kann bekannte Tracker blockieren. Geprüft im November 2026 anhand von εxodus, AppCensus, TrackerControl, RethinkDNS, NetGuard, DuckDuckGo App Tracking Protection, AdGuard, AFWall+ und Android 15 und 16.",
  "compare_cols": [
-  "Datapavan Basic 0.1",
+  "Datapavan Basic",
+  "Datapavan Advanced",
   "Online-Berichtsseiten",
   "Firewall- und Blocker-Apps",
   "Einstellungen von Android selbst"
@@ -302,6 +309,7 @@
   [
    "Sucht im Code von Apps nach Trackern",
    [
+    "Auf dem Telefon",
     "Auf dem Telefon",
     "Auf ihrem Server",
     "Nur wenige",
@@ -312,6 +320,7 @@
    "Zählt Daten pro App",
    [
     "Ja",
+    "Ja",
     "Nein",
     "Manche",
     "Ja"
@@ -320,7 +329,8 @@
   [
    "Zeigt, wohin Daten gehen",
    [
-    "Geplant",
+    "Nein",
+    "Ja",
     "Nur kostenpflichtige Prüfungen",
     "Ja",
     "Nein"
@@ -329,16 +339,18 @@
   [
    "Blockiert Verbindungen",
    [
-    "Geplant",
+    "Nein",
+    "Bekannte Tracker, wenn Sie es einschalten",
     "Nein",
     "Ja",
     "Eingeschränkt"
    ]
   ],
   [
-   "Prüft, ob eine VPN-App die offizielle ist",
+   "Prüft, ob eine VPN- oder Messenger-App die offizielle ist",
    [
-    "Für 35 bekannte Apps",
+    "Für 51 bekannte Apps",
+    "Für 51 bekannte Apps",
     "Nein",
     "Nein",
     "Nein"
@@ -348,6 +360,7 @@
    "Belegt den einzigen VPN-Platz Ihres Telefons",
    [
     "Nein",
+    "Ja, mit Ihrem Tool daneben im Proxy-Modus",
     "Nein",
     "Ja, ohne Root",
     "Nein"
@@ -357,33 +370,72 @@
    "Braucht selbst Internetzugriff",
    [
     "Nein",
+    "Nur für den Datenverkehr Ihrer Apps und zum Nachschlagen von Namen",
     "Ja",
     "Ja",
     "Teil von Android"
    ]
   ]
  ],
+ "adv_title": "Datapavan Advanced",
+ "adv_body": "Eine zweite App, die ein VPN hinzufügt, das auf Ihrem Telefon läuft. Sie zeigt, welche App sich wohin verbindet, in Echtzeit und auf Wunsch in einem Protokoll, das auf dem Telefon gespeichert wird. Sie arbeitet neben Ihrem Umgehungswerkzeug in dessen Proxy-Modus und kann die Apps, die Sie auswählen, über WireGuard-Server leiten, die Sie hinzufügen, etwa die Ihres VPN-Anbieters. Bei Apps, die direkt gehen, verschlüsselt sie die Namen, die diese nachschlagen, wann immer ein verschlüsselter Weg antwortet, und sie kann die Hosts bekannter Tracker blockieren. Sie hat alle Prüfungen von Datapavan Basic. Nichts, was sie sieht, geht an das Projekt.",
+ "adv_preview": "Datapavan Advanced ist eine Vorschauversion: Niemand außerhalb des Projekts hat seinen Code oder seine Sicherheit bisher begutachtet. Für einen gefährdeten Menschen lautet der Rat: Datapavan Basic allein oder Basic neben Advanced. Basic hat keinen Internetzugriff und kann Advanced daher von außen prüfen.",
+ "adv_cannot_title": "Was es nicht verbergen kann",
+ "adv_cannot": [
+  [
+   "Dass ein VPN an ist",
+   "Android teilt jeder App mit, dass ein VPN an ist, und Datapavan kann das nicht verbergen. Manche Apps melden es an ihre Server, und manche funktionieren nicht, solange ein VPN an ist."
+  ],
+  [
+   "Apps, die Sie ausschließen",
+   "Sie können eine solche App vom VPN ausschließen. Das eigene Netzwerk dieser App zeigt dann kein VPN, aber das VPN kann trotzdem in der Liste der Netzwerkschnittstellen des Telefons erscheinen. Datapavan sieht nicht, wohin diese App eine Verbindung aufbaut."
+  ],
+  [
+   "Der Name",
+   "Die VPN-Einstellungen von Android und seine Bildschirme zur Akku- und Datennutzung zeigen Datapavan Advanced mit Namen. Datapavan bietet keinen getarnten Namen und kein getarntes Symbol."
+  ],
+  [
+   "Was es sonst erkennbar macht",
+   "Eine App, die installierte Apps auflisten kann, sieht, dass Datapavan Advanced installiert ist. Die DNS-Adresse des VPN und seine Paketgröße sind Datapavans eigene, daher kann eine App dieses VPN von anderen unterscheiden."
+  ],
+  [
+   "Ihre Adresse",
+   "Datapavan Advanced ist kein VPN-Dienst und ändert keine Adresse. Sofern Sie Apps nicht über Ihr eigenes Tool oder Ihren eigenen WireGuard-Server leiten, sehen Ihr Netzwerk und die Websites, die Ihre Apps erreichen, Ihre Verbindung wie zuvor."
+  ],
+  [
+   "Inhalte",
+   "Datapavan Advanced entschlüsselt nie, was Apps senden. Es liest nur die Namen, die der Beginn einer Verbindung jedem Netzwerk zeigt, etwa in den ersten Paketen von QUIC, deren Schlüssel öffentlich sind. Unverschlüsselter Datenverkehr läuft hindurch wie durch jedes Netzwerk; vom Rest sieht es die Größe, den Ort und die Zeit."
+  ],
+  [
+   "Der Port Ihres Tools",
+   "Ein Tool im Proxy-Modus lauscht auf dem Telefon, wo jede App seinen Port finden kann. Verlangt sein Proxy kein Passwort, kann jede App auf dem Telefon ihn nutzen. Datapavan weist darauf hin und erklärt bei einem Tool, das ein Passwort annehmen kann, wie man eines festlegt."
+  ],
+  [
+   "Datenverkehr, den es nie sieht",
+   "Datenverkehr, solange ein anderes VPN an ist, von Apps, die Sie ausgeschlossen haben, oder aus einem Arbeitsprofil, einem vertraulichen Profil oder von einem anderen Nutzer; Datenverkehr, der am VPN vorbeigeht; und Datenverkehr zwischen Apps auf dem Telefon. Vor dem ersten Entsperren nach einem Neustart sieht es gar keinen."
+  ]
+ ],
  "faq_title": "Fragen",
  "faq": [
   [
    "Sendet es irgendetwas irgendwohin?",
-   "Nein. Es darf das Internet nicht nutzen und kann daher keine Netzwerkverbindung öffnen. Was es findet, bleibt auf dem Telefon, außer Sie teilen es selbst."
+   "Nichts an das Projekt. Datapavan Basic darf das Internet nicht nutzen und kann daher keine Netzwerkverbindung öffnen. Datapavan Advanced leitet den Datenverkehr Ihrer Apps dorthin weiter, wohin sie ihn senden, und schlägt die Namen nach, nach denen sie fragen; nichts davon geht an das Projekt. Was eine der beiden Apps findet, bleibt auf dem Telefon, außer Sie teilen es selbst."
   ],
   [
    "Funktioniert es neben meinem VPN?",
-   "Ja. Diese Version nutzt den VPN-Platz von Android nicht, daher läuft Ihr VPN oder Umgehungswerkzeug unverändert weiter."
+   "Datapavan Basic nutzt den VPN-Platz von Android nicht, daher läuft Ihr VPN oder Umgehungswerkzeug unverändert weiter. Datapavan Advanced ist selbst ein VPN, und Android führt immer nur ein VPN gleichzeitig aus: Ihr Tool läuft daneben in seinem Proxy-Modus, und Advanced leitet die Apps, die Sie auswählen, darüber. Es kann auch selbst eine WireGuard-Konfiguration nutzen."
   ],
   [
    "Blockiert es etwas?",
-   "In dieser Version nicht. Jede Änderung nehmen Sie selbst in den Einstellungen von Android vor. Blockieren ist für v0.3 geplant."
+   "Datapavan Basic nicht: Jede Änderung nehmen Sie selbst in den Einstellungen von Android vor. Datapavan Advanced kann die Hosts bekannter Tracker blockieren; das ist aus, bis Sie es einschalten, und lässt sich mit einem Tippen rückgängig machen. Umfassenderes Blockieren ist für v0.3 geplant."
   ],
   [
    "Warum fragt es nach Zugriff auf Nutzungsdaten?",
-   "Um zu lesen, wie viele Daten jede App verbraucht hat und wann sie zuletzt auf dem Bildschirm war. Sie können ablehnen, der Rest funktioniert trotzdem. Es werden nur Summen gelesen, und nichts wird gespeichert."
+   "Um zu lesen, wie viele Daten jede App verbraucht hat und wann sie zuletzt auf dem Bildschirm war. Sie können ablehnen, der Rest funktioniert trotzdem. Datapavan Basic liest nur Summen und speichert nichts. Datapavan Advanced liest außerdem, welche App wann auf dem Bildschirm war, um zu erkennen, ob Sie eine App gerade benutzt haben, als sie eine Verbindung aufbaute. Das behält es nur im Arbeitsspeicher und in einem Verbindungsprotokoll, wenn Sie eines aufbewahren möchten."
   ],
   [
    "Auf welchen Telefonen läuft es?",
-   "Auf Telefonen jedes Herstellers mit Android 10 oder neuer, 64-Bit oder 32-Bit, mit oder ohne Google-Dienste. Getestet wird es ab Android 11."
+   "Auf Telefonen jedes Herstellers mit Android 10 oder neuer, 64-Bit oder 32-Bit, mit oder ohne Google-Dienste. Getestet wird es bisher auf Samsung-Telefonen und auf Android-Emulatoren."
   ],
   [
    "Ist es kostenlos?",
@@ -391,36 +443,37 @@
   ],
   [
    "Wer entwickelt es? Hat es jemand geprüft?",
-   "Bisher pflegt es eine einzelne Person, und der Code ist öffentlich. Nichts wurde bisher unabhängig geprüft."
+   "Bisher pflegt es eine einzelne Person, und der Code ist öffentlich. Niemand außerhalb des Projekts hat es bisher begutachtet oder einem Audit unterzogen, daher erscheinen beide Editionen als Vorschauversionen."
   ]
  ],
  "get_title": "Download",
- "get_body": "Datapavan Basic 0.1.2 ist die erste Version, die sich an alle richtet. Anfang 2027 bitten wir F-Droid, sie aufzunehmen.",
+ "get_body": "Datapavan Basic und Datapavan Advanced sind zwei Apps; Sie können eine davon installieren oder beide. Beide sind Vorschauversionen: Niemand außerhalb des Projekts hat ihren Code bisher begutachtet. Bei Google Play wird es Datapavan Basic später geben. Anfang 2027 bitten wir F-Droid, beide aufzunehmen.",
  "get_changes": "Neu in dieser Version:",
  "get_button": "APK herunterladen",
  "get_install": "Android bittet Sie, die Installation aus Ihrem Browser zu erlauben; das können Sie danach wieder ausschalten. Danach prüft „Ist diese Kopie echt?“ in den Einstellungen der App Ihre Kopie.",
- "get_blocked": "Wenn der Download nicht startet, blockiert Ihr Netzwerk ihn vielleicht. Versuchen Sie es stattdessen über GitHub, oder bitten Sie jemanden, dem Sie vertrauen, Ihnen die Datei zu schicken. Eine Kopie aus beliebiger Quelle ist in Ordnung, sobald ihr Schlüssel mit dem hier gezeigten übereinstimmt.",
+ "get_blocked": "Wenn der Download nicht startet, blockiert Ihr Netzwerk ihn vielleicht. Versuchen Sie es stattdessen über GitHub, oder bitten Sie jemanden, dem Sie vertrauen, Ihnen die Datei zu schicken. Eine Kopie aus beliebiger Quelle ist in Ordnung, sobald ihr Schlüssel mit dem hier gezeigten Schlüssel ihrer Edition übereinstimmt.",
  "get_github": "Von GitHub herunterladen",
  "get_older": "Frühere Versionen finden Sie auf GitHub, jede mit ihren signierten Versionshinweisen.",
  "channels": [
   [
    "GitHub Releases",
-   "Das signierte APK, sein SHA-256 und die signierten Versionshinweise."
+   "Die signierten APKs beider Editionen, ihre SHA-256-Werte und die signierten Versionshinweise."
   ],
   [
    "F-Droid (noch nicht)",
-   "Anfang 2027 bitten wir darum. Derselbe Schlüssel auf jedem Kanal."
+   "Anfang 2027 bitten wir darum, für beide Editionen. Jede Edition hat auf jedem Kanal denselben Schlüssel, außer bei Google Play, wo Google Datapavan Basic signiert."
   ],
   [
    "Obtainium",
-   "Fügen Sie github.com/visadahyu/datapavan hinzu."
+   "Fügen Sie github.com/visadahyu/datapavan hinzu. Um eine Edition zu wählen, setzen Sie ihren APK-Filter. Für Basic: datapavan-basic-.*\\.apk. Für Advanced: datapavan-advanced-.*\\.apk."
   ]
  ],
  "verify_title": "Prüfen Sie Ihre Kopie",
- "verify_body": "Jede echte Kopie ist mit einem einzigen Schlüssel signiert. Der SHA-256-Fingerabdruck seines Zertifikats lautet:",
+ "verify_body": "Jede Edition hat einen eigenen Schlüssel, und jede echte Kopie davon außerhalb von Google Play ist mit diesem Schlüssel signiert. Die SHA-256-Fingerabdrücke ihrer Zertifikate:",
  "verify_how": "Vergleichen Sie ihn mit einem anderen Werkzeug als Datapavan selbst, denn eine veränderte Kopie kann jeden beliebigen Text anzeigen: zum Beispiel AppVerifier auf dem Telefon oder apksigner verify --print-certs auf einem Computer.",
  "foot_report": "Schwachstelle vertraulich melden",
  "foot_security": "Sicherheitsrichtlinie",
+ "foot_review": "So begutachten Sie Datapavan",
  "foot_privacy": "Hinweise zum Datenschutz",
  "foot_bots": "Was ein Bot sehen kann",
  "foot_guides": "Ihr Tool neben Datapavan Advanced (auf Englisch)",

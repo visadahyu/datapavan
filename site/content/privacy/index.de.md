@@ -5,7 +5,10 @@ title: "Hinweise zum Datenschutz"
 Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapavan.org/privacy/).
 
 - **Gültig ab:** 2026-11-07
-- **Aktualisiert:** 2026-11-18, mit den Zeilen zu Datapavan Advanced für Version 0.2.0, die noch nicht veröffentlicht ist
+- **Aktualisiert:** 2026-12-01, mit den Zeilen zu Datapavan Advanced für Version 0.2.0, die noch nicht veröffentlicht
+  ist, mit dem, was die Prüfung über die Identität des Telefons liest (ADR 0056), der Frage, die beide Editionen zuerst
+  stellen (ADR 0047), und den Anzeichen zur eigenen Kopie von Datapavan, mit den Screenshots und Aufzeichnungen, die
+  Android ihr meldet (ADR 0040)
 - **Verantwortlich:** der Maintainer von Datapavan (mehdashti), bis die Visadahyu-Stiftung gegründet ist
 
 **Datapavan sammelt keine Daten über Sie.**
@@ -30,9 +33,47 @@ Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapav
 - **Ihre Einstellungen:** die Darstellung und vor Android 13 die von Ihnen gewählte Sprache.
 - **Die Ergebnisse der Tracker-Suche,** damit unveränderte Apps nicht erneut durchsucht werden, und von Ihnen
   importierte **Datenpakete**.
+- **Anzeichen zur eigenen Kopie von Datapavan, nur im Arbeitsspeicher** (ab 0.2.0): was jeder ihrer Prozesse über sich
+  selbst liest, um zu erkennen, ob ein Debugger, eine andere App, die Datapavan in sich ausführt, oder ein Werkzeug, das
+  verändert, wie Apps laufen, vorhanden ist, und wie viele Screenshots ihrer Bildschirme laut Android seit ihrem Start
+  aufgenommen wurden. Sie werden auf der Seite „Ist diese Kopie echt?“ angezeigt, nie auf den Speicher geschrieben und
+  nie gesendet.
 
 All das bleibt im privaten Speicher der App und wird nie gesichert oder gesendet. Wer Datapavan auf Ihrem
 entsperrten Telefon öffnen kann, kann es sehen, genau wie den Rest der App.
+
+**„Nichts auf diesem Telefon behalten“** (in den Einstellungen jeder Edition). Jede Edition fragt zuerst, ob jemand
+anderes dieses Telefon durchsehen könnte, und zwar nach Ihrer Lage, nie danach, wo Sie sind: „Ja“ und „Ich bin nicht
+sicher“ schalten es ein, „Nein“ lässt es aus. Nichts auf dem Telefon, etwa sein Standort, seine SIM oder seine Sprache,
+wird gelesen, um die Antwort zu erraten. Datapavan Basic prüft nichts, bevor Sie antworten, damit es nichts behält,
+bevor Sie gewählt haben; bis Sie antworten, verhält sich Datapavan Advanced so, als wäre es eingeschaltet. Ist es
+eingeschaltet, werden das Protokoll des Plans, die Prüfung der Sensoren und die Ergebnisse der Suche nur im
+Arbeitsspeicher behalten und verschwinden, wenn sich der Bildschirm ausschaltet oder die App beendet wird; in Advanced
+behält das Verbindungsprotokoll nichts, wo Ihr Tool gefunden wurde, wird bei jedem Start neu ermittelt, und die Apps
+und Tools, die Sie einzeln sehen wollten, werden nur im Arbeitsspeicher behalten, bis sich der Bildschirm ausschaltet.
+Das Einschalten löscht, was es nicht behalten hätte. Es behält eine kleine eigene Datei, die angibt, ob es
+eingeschaltet ist, und die auch jeder sehen kann, der die Einstellungen öffnet. Ist es eingeschaltet, löscht „Jetzt
+alles löschen“ alles, was Datapavan behält, außer diesem Schalter, Ihren Einstellungen für Darstellung und Sprache, den
+Datenpaketen und der verbundenen Panik-App, in beiden Editionen; in Advanced behält es auch den eigenen Code von
+Advanced.
+
+**Eine Panik-App, die Sie verbinden,** etwa Ripple: Datapavan behält ihren Paketnamen, den Fingerabdruck ihres
+Signaturzertifikats und was ihr Signal bewirken soll, um sie von jeder anderen App zu unterscheiden. Der Teil von
+Datapavan, der Paniksignale empfängt, ist, abgesehen vom Symbol der App, einer der beiden Teile, die andere Apps starten
+können; er liest nichts von dem, was sie senden, außer dem Signal selbst. Der andere, nur in Datapavan Advanced, ist
+das, was ein langes Drücken auf seine Kacheln in den Schnelleinstellungen öffnet: Er liest nichts, was ihm gesendet
+wird, und öffnet „Now“ erst, nachdem das Telefon entsperrt ist, hinter dem eigenen Code von Advanced, wo einer
+festgelegt ist. Die Kacheln selbst können nur von den Schnelleinstellungen von Android gestartet werden.
+
+**Was die Prüfung über das Telefon liest und nirgends behält.** Jede Prüfung bittet die sichere Hardware des Telefons
+um eine signierte Angabe zum Zustand des Bootloaders und zum Sicherheitspatch und, ab Android 12 auf Telefonen, die
+das anbieten, zu Hersteller und Modell, mit denen das Telefon im Werk eingerichtet wurde. Sie vergleicht diese mit den
+Angaben des Systems und, wo die Hardware meldet, dass der Bootloader entsperrt oder das System nicht verifiziert ist,
+den Build des Systemteils mit dem des Vendor-Teils, und liest, ob die Entwickleroptionen und das Debugging
+eingeschaltet sind.
+Datapavan fragt Android nie nach der IMEI oder der Seriennummer des Telefons, die Android ihm vorenthält. Die Angabe
+der Hardware kann eine Nummer der sicheren Hardware selbst enthalten; Datapavan prüft sie und behält nichts davon.
+Nichts davon wird behalten oder gesendet: Jede Prüfung liest es neu.
 
 **Datapavan Advanced behält ab 0.2.0 außerdem:**
 
@@ -40,17 +81,145 @@ entsperrten Telefon öffnen kann, kann es sehen, genau wie den Rest der App.
   30 Tage; bis Sie wählen, behält es nichts. Jeder Eintrag enthält die App, wohin sie eine Verbindung aufgebaut hat (die
   Adresse, den Port und den Namen, mit der Angabe, woher Datapavan den Namen kennt), die Bytes in jede Richtung, den
   Zeitpunkt und ob Sie die App in dem Moment benutzt haben, sie mit ihrer Benachrichtigung lief oder keines von beiden.
-  Jeder Eintrag ist mit einem Schlüssel für seinen Tag verschlüsselt, den der Keystore von Android schützt; auf einem
+  Jeder Eintrag ist mit einem Schlüssel für seinen Tag verschlüsselt, den der Schlüsselspeicher von Android schützt; auf einem
   Telefon mit Displaysperre lassen sich frühere Tage nur lesen, solange es entsperrt ist. Tage, die über Ihre Wahl
   hinausgehen, werden mit ihren Schlüsseln gelöscht, und ein Tippen löscht alles. Für Apps, die Sie durch Ihr Tool zum
-  Umgehen von Netzsperren senden, behält das Protokoll kein Ziel, es sei denn, Sie schalten das ein.
+  Umgehen von Netzsperren senden, behält das Protokoll kein Ziel, es sei denn, Sie schalten das ein. Für die
+  Verbindungen eines Tools zum Umgehen von Netzsperren, etwa zu seinen Servern oder Bridges, behält es den Zeitpunkt,
+  die Bytes und die App, und wohin sich das Tool verbunden hat, nur solange „Protokollieren, wohin sich Apps über Ihr
+  Tool, WireGuard oder einen Proxy verbinden“ eingeschaltet ist, oder für ein Tool, das Sie protokollieren wollten. Dann
+  wird ab diesem Zeitpunkt protokolliert, wohin sich das Tool für sich selbst verbindet, bis Sie das ausschalten, aber
+  nicht, wohin es sich für die Apps verbindet, die Sie durch es senden, soweit Datapavan das erkennen kann: eine
+  Verbindung zu einer Adresse, nach der Datapavan das Tool gefragt hat, oder zu einem Namen, den die Namensabfragen von
+  Datapavan oder die Verbindung selbst für das Gefragte ergeben haben, in den zehn Sekunden nach der Frage. Was es nicht
+  unterscheiden kann, wird als eigene Verbindung des Tools protokolliert: eine Verbindung, die nichts nennt, was
+  Datapavan lesen kann, eine, die erst danach geöffnet wurde, und was eine App, die den Proxy des Tools auf dem Telefon
+  nutzt, durch ihn sendet, was Datapavan nicht sehen kann. Eine Verbindung eines Tools, deren Namen zu einem bekannten
+  Tracker passen, wird vollständig behalten. Als Tool zählt hier eines, das Datapavan an seinem Signaturschlüssel
+  erkennt und das neben dem VPN von Datapavan laufen kann (in seinem Proxy-Modus, oder Tor Browser und Briar, die Tor in
+  sich tragen), und ebenso das Tool, durch das Sie Apps senden. Solange Datapavan ein von Ihnen gewähltes Tool nicht als
+  solches zählt, wartet Ihre Wahl, und seine Verbindungen werden wie die jeder App behalten. Wenn eine App einen eigenen
+  Proxy nutzt, behält der Eintrag standardmäßig, dass die App einen Proxy genutzt hat, welche Art, wann, die Angaben,
+  die keine Adresse nennen (etwa ob ein Passwort unverschlüsselt gesendet wurde, ob es der Proxy in den Einstellungen
+  von Android ist, ob er in Ihrem lokalen Netzwerk liegt und ob Datapavan nicht erkennen konnte, dass es der Proxy
+  eines Messengers war), und zu welchen bekannten Trackern die Namen ihrer Verbindung passten (über ihre εxodus-IDs, die
+  die Firma eines Trackers nennen, kein Ziel). Nur solange „Protokollieren, wohin sich Apps über Ihr Tool, WireGuard
+  oder einen Proxy verbinden“ eingeschaltet ist, oder für eine App, deren Proxy Sie protokollieren wollten, behält er
+  auch, wo der Proxy ist (seine Adresse und den Namen, den eine DNS-Antwort ihm gab), worum die App ihn gebeten hat und,
+  beim Proxy eines Messengers, den Namen, den ihre Verbindung anstelle ihres Ziels gesendet hat. Wenn Sie wählen, zu
+  protokollieren, wohin sich eine App über einen Proxy verbindet, werden die Adresse ihres Proxys und wohin sie gehen
+  wollte ab dann wie jede Verbindung protokolliert, bis Sie das ausschalten, aber nicht für den Proxy in den
+  Einstellungen von Android, einen Proxy in Ihrem lokalen Netzwerk, den PAC-Proxy von Android oder ein Tool zum Umgehen
+  von Netzsperren, das hier als solches zählt. Ein Proxy, den eine PAC-Datei nennt, oder der in den Einstellungen von
+  Android, wenn er über einen Namen angegeben ist, kann für den eigenen Proxy der App gehalten und protokolliert werden.
+  Was vorher protokolliert wurde, bleibt für die von Ihnen gewählten Tage. Das Passwort eines Proxys behält es nie:
+  Datapavan liest darüber hinweg, speichert es nicht und gibt nur an, dass eines unverschlüsselt gesendet wurde. Die
+  Einträge einer Verbindung, die für den Proxy eines Messengers gehalten wird, warten zehn Minuten im Arbeitsspeicher,
+  bevor sie geschrieben werden, damit eine, die Datapavan in dieser Zeit berichtigt, richtig geschrieben wird. Eine
+  Anfrage, die eine App an den Proxy in den Einstellungen von Android sendet, so geschrieben wie für einen Proxy, wird
+  wie der eigene Proxy einer App behalten: ihre Art und die Angaben, nicht die Adresse des Proxys, solange dieser
+  Schalter aus ist. Ebenso UDP einer App an das Relay ihres eigenen SOCKS5-Proxys an dessen eigener Adresse, solange
+  die Verbindung offen ist, auf der der Proxy das `UDP ASSOCIATE` der App angenommen hat, für bis zu 16 solcher
+  Verbindungen einer App gleichzeitig; ein Relay an einer anderen Adresse behält seine Adresse. Wenn die
+  Tracker-Blockierung eine Verbindung abgelehnt hat, steht das in ihrem Eintrag, mit dem Namen des Softwarepakets des
+  Trackers (zum Beispiel `com.google.firebase:firebase-analytics`), der einen Tracker nennt, nie ein Ziel, und das wird
+  behalten, gleich was der Schalter für Ihr Tool sagt. Eine Verbindung, die Datapavan über den eigenen Proxy Ihres
+  Netzwerks aufgebaut hat (siehe „Womit sich Datapavan Advanced verbindet“), wird wie jede direkte behalten, mit ihrem
+  Ziel und dessen Namen, und als über diesen Proxy gegangen markiert. Ihr Eintrag behält nie die Adresse des Proxys,
+  seine Antwort oder warum der Proxy genutzt wurde.
 - **Der jüngste Datenverkehr jeder App, für die Ansicht „Now“,** nur im Arbeitsspeicher. Er verschwindet, wenn die
-  Firewall beendet wird.
+  Firewall beendet wird. Wo der eigene Proxy einer App ist (seine Adresse, sein Name und sein Netzwerk, beim Proxy eines
+  Messengers der Name, den ihre Verbindung gesendet hat), wird dort angezeigt, nur im Arbeitsspeicher, solange die
+  Verbindung offen ist und zehn Minuten nach ihrem Ende, gleich was „Protokollieren, wohin sich Apps über Ihr Tool,
+  WireGuard oder einen Proxy verbinden“ sagt. Ebenso, wohin sich ein Tool zum Umgehen von Netzsperren verbindet, für
+  sich selbst oder für die Apps, die es nutzen, darunter die Apps, die Sie durch es senden: seine Server, seine Bridges
+  und die Orte, die es für diese Apps direkt erreicht. Wer „Now“ in dieser Zeit öffnet, kann sie sehen. Wohin die App
+  über den Proxy gehen wollte, wird nur angezeigt,
+  solange dieser Schalter eingeschaltet ist, oder für eine App, die Sie so protokollieren wollten. „Now“ zeigt auch den
+  Proxy, der in den Einstellungen von Android selbst festgelegt ist, solange einer festgelegt ist, und ob Datapavan Apps
+  über den eigenen Proxy Ihres Netzwerks leitet. Was Datapavan über diesen Proxy erfährt, etwa ob er jetzt zuerst genutzt wird
+  oder nach einem Passwort gefragt hat, bleibt nur im Arbeitsspeicher. Um die eigenen Verbindungen von Telegram,
+  WhatsApp und Signal von denen ihrer Proxys zu unterscheiden, notiert es außerdem im Arbeitsspeicher, bis die Firewall
+  beendet wird (und über die eigenen Neustarts des Tunnels hinweg, die es weitergeben): wann sich jede von ihnen zuletzt
+  mit dem Netzwerk ihres Herstellers verbunden hat, was zehn Minuten lang zählt; die Namen, die Telegram und WhatsApp
+  über Datapavan nachgeschlagen haben, als Hashes, die sich nicht zurücklesen lassen, jeweils eine Stunde lang; und wann
+  Signal zuletzt den Server einer Zahlung oder eines Debug-Protokolls erreicht hat, was zehn Minuten lang zählt. Nichts
+  davon wird irgendwo geschrieben. Bei eingeschalteter Tracker-Blockierung zählt es außerdem im Arbeitsspeicher, wie
+  viele Namensabfragen und Verbindungen die Blockierung für jede App und jeden Tracker gestoppt hat, und seit wann.
 - **Die Einstellungen Ihres Tools zum Umgehen von Netzsperren:** ob Apps durch das Tool gehen und welche, Host und Port
-  des Tools sowie das Passwort, das Datapavan dafür erstellt hat und das mit einem Schlüssel verschlüsselt ist, den der
-  Keystore von Android schützt.
+  des Tools sowie der Benutzername und das Passwort, die Datapavan dafür erstellt hat und die mit einem Schlüssel
+  verschlüsselt sind, den der Schlüsselspeicher von Android schützt. Seit 0.2.0 besteht der Benutzername aus 12 zufälligen
+  Buchstaben und Ziffern, die zusammen mit dem Passwort erstellt werden, damit die Einstellungen Ihres Tools, in die Sie
+  beides eingeben, Datapavan nicht nennen; ein vorher erstelltes Passwort behält den Namen `datapavan`.
+- **„Apps über diesen Proxy leiten“, wenn Sie es einschalten** (aus, bis Sie es tun): für den Proxy jedes Netzwerks,
+  den Sie gewählt haben, die Art des Netzwerks (etwa WLAN oder mobil) sowie Host und Port des Proxys, nie den Namen des
+  Netzwerks, bis Sie es ausschalten oder bis Datapavan diesen Proxy 90 Tage lang in den Einstellungen keines Netzwerks
+  gesehen hat.
 - **Die Apps, die Sie von der Firewall ausschließen,** die dann ohne die Firewall ins Internet gehen: ihre Namen,
-  bis Sie sie wieder einbeziehen.
+  bis Sie sie wieder einbeziehen. Die Anfragen einer ausgeschlossenen App über den PAC-Proxy von Android, falls eine
+  PAC-Datei festgelegt ist, kommen unter dem eigenen Namen dieses Proxys in die Firewall zurück und werden dort
+  angezeigt und aufgezeichnet.
+- **Die Einstellungen der Tracker-Blockierung, wenn Sie sie einschalten** (aus, bis Sie es tun): ob sie eingeschaltet
+  ist, ob sie Browser und die eigenen Namensabfragen Ihres Tools einschließt, wann eine Pause endet, und die Apps und
+  Tracker, die Sie zugelassen haben, nach dem Paketnamen der App und dem Host des Trackers, mit dem Ende jeder
+  Zulassung. Um bei einigen Hosts, die sowohl Tracking als auch der eigenen Anmeldung einer App dienen, zu erkennen,
+  welches von beiden eine App nutzt, liest sie die Ergebnisse der Tracker-Suche, die bereits auf dem Telefon gespeichert
+  sind. Mit „Nichts auf diesem Telefon behalten“ bleiben diese Einstellungen hinter dem eigenen Code von Datapavan
+  Advanced und verschwinden bei einer Löschung, und nichts von der Blockierung wird aufgezeichnet. Die Ergebnisse der
+  Suche werden dann nicht auf dem Telefon behalten, daher hält die Firewall ihre eigene Kopie davon im Arbeitsspeicher,
+  für die jetzt installierten Apps, nie irgendwo geschrieben, bis zu einer Löschung oder bis sie beendet wird; bis Ihre
+  Apps geprüft sind, werden die Tracker, die die Firewall nur in Apps mit geprüftem Code blockiert, nicht blockiert,
+  und der Abschnitt dazu sagt das.
+- **Der eigene Code von Datapavan Advanced, wenn Sie einen festlegen** (nötig mit „Nichts auf diesem Telefon
+  behalten“): nie der Code selbst, nur ein Wert, der ihn prüft, erstellt mit einem Schlüssel, den die sichere Hardware
+  des Telefons verwahrt, sowie die Zahl der falschen Versuche und nach welcher Zeit sich Advanced sperrt, wenn Sie es
+  verlassen.
+- **Die Apps, deren Proxys Sie protokollieren wollten, und die Tools zum Umgehen von Netzsperren, deren eigene
+  Verbindungen Sie protokollieren wollten, falls Sie welche wählen:** der Paketname von jedem und wann es zuerst
+  installiert wurde, nie etwas von seinen Verbindungen, damit eine erneut installierte App oder eine andere App, die
+  Android später mit ihr zusammen zählt, nicht aufgrund Ihrer früheren Wahl protokolliert wird. Die Wahl für ein Tool
+  bleibt erhalten, solange Datapavan es nicht als Tool zählt, und wirkt wieder, sobald es das tut. Datapavan Advanced
+  listet sie hinter seinem eigenen Code auf, jeweils mit einer Möglichkeit, das Protokollieren zu beenden. Mit „Nichts auf diesem Telefon
+  behalten“ werden sie nur im Arbeitsspeicher behalten, verschwinden, wenn sich der Bildschirm ausschaltet, und
+  verschwinden bei einer Löschung; und nichts von ihnen wird protokolliert, da das Protokoll nichts behält: sie ändern
+  bis dahin nur, was „Now“ anzeigt.
+- **Die Einführung und die Einrichtungs-Checkliste von Datapavan Advanced:** welche Schritte der Einführung Sie
+  durchlaufen haben und ob Sie die Zusammenfassungs-Benachrichtigung gewählt haben; und, wie das VPN von Datapavan sie
+  zuletzt gelesen hat, während es lief: ob das durchgehend aktive VPN von Android und dessen Blockierung von
+  Verbindungen ohne VPN eingeschaltet waren, der Zähler der Neustarts des Telefons bei diesem Lauf (um sagen zu können,
+  dass das VPN nach einem Neustart aus bleibt), ob Android es zuletzt für eine andere VPN-App oder über seine
+  Einstellungen beendet hat (damit die Kachel nachfragt, bevor sie es wieder startet), und ob die beiden Kacheln in den
+  Schnelleinstellungen hinzugefügt sind. Nichts über irgendeine App. Die
+  Zusammenfassungs-Benachrichtigung wird, wenn Sie sie gewählt haben, auf dem Telefon aus dem errechnet, was „Now“ im
+  Arbeitsspeicher hält, sagt nur, wie viele Apps wie viel gesendet haben, und Datapavan behält sie nirgends; wo der
+  Benachrichtigungsverlauf von Android eingeschaltet ist, behält Android sie dort 24 Stunden lang, wie jede
+  Benachrichtigung.
+- **Wie diese Einstellungen gespeichert werden:** die Einstellungen Ihres Tools zum Umgehen von Netzsperren, „Apps über
+  diesen Proxy leiten“, die Apps, die Sie ausschließen, die Einstellungen der Tracker-Blockierung, die Apps und Tools,
+  die Sie protokollieren wollten, wie Apps, die direkt gehen, Namen nachschlagen, und der eigene Zustand des VPN aus dem
+  Punkt oben (die VPN-Einstellungen von Android, wie es sie zuletzt gelesen hat, der Neustart, in dem es lief, ob ein
+  anderes VPN oder Sie seinen Platz eingenommen haben, und die hinzugefügten Kacheln; die Schritte der Einführung und
+  die Wahl der Zusammenfassung bleiben in einer eigenen, unverschlüsselten Datei, die nichts über irgendeine App sagt)
+  werden zusammen in einer Datei gespeichert, verschlüsselt mit dem Schlüssel, unter dem auch gespeichert ist, welche Apps durch jede WireGuard-Konfiguration
+  gehen: Der Schlüsselspeicher von Android verwahrt ihn, er öffnet sich auch, während das Telefon gesperrt ist, und die Datei
+  wird nie gesichert oder auf ein anderes Telefon übertragen. Eine Kopie der Dateien des Telefons zeigt nichts davon,
+  es sei denn, wer sie erstellt hat, kann auf diesem Telefon Code als Datapavan Advanced ausführen. Geht dieser
+  Schlüssel jemals verloren, etwa nachdem der Schlüsselspeicher des Telefons zurückgesetzt wurde, verschwinden diese
+  Einstellungen: Datapavan hält jede App zurück und sagt das in einer Benachrichtigung, die nichts nennt, bis Sie auf
+  seinem Bildschirm wählen.
+- **Die WireGuard-Konfigurationen, die Sie hinzufügen,** höchstens acht: der Text jeder Konfiguration, der ihren
+  privaten Schlüssel und ihren Server enthält, und der Name, den Sie ihr gegeben haben, verschlüsselt mit einem
+  Schlüssel, den der Schlüsselspeicher von Android verwahrt (im separaten Sicherheitschip des Telefons, wo es einen hat), in
+  einem Speicher, der nie gesichert oder auf ein anderes Telefon übertragen wird. Daneben, ebenfalls verschlüsselt, mit
+  einem Schlüssel, der sich auch öffnet, während das Telefon gesperrt ist: welche Apps durch jede gehen, welche die
+  Standardkonfiguration ist und ob ihre Apps Ihr lokales Netzwerk direkt erreichen. Mit „Nichts auf diesem Telefon
+  behalten“ kommen die Konfigurationen unter einen zweiten Schlüssel, der sich nur öffnet, solange das Telefon
+  entsperrt ist: Startet Datapavan neu, während das Telefon gesperrt ist, warten ihre Apps, bis Sie es entsperren, und
+  eine Benachrichtigung, die keine Konfiguration nennt, sagt das. Das Entfernen einer Konfiguration löscht ihren Text
+  und Namen; wenn Sie gewählt haben, dass ihre Apps warten, bleiben deren Namen, bis Sie ihnen einen anderen Weg geben.
+  Ein Foto eines QR-Codes, das die Kamera des Telefons für Datapavan aufnimmt, wird gelöscht, sobald es gelesen ist,
+  auch wenn es keinen Code enthält oder Sie abbrechen; ein Bild, das Sie aus Ihrer Galerie wählen, bleibt dort, und
+  Datapavan weist darauf hin, dass es den Schlüssel der Konfiguration enthält.
 
 ## Version 0.1 kann keine Netzwerkverbindungen öffnen
 
@@ -59,16 +228,94 @@ Netzwerkverbindungen öffnet. Der Build schlägt fehl, wenn eine Komponente vers
 Wie jede App kann sie trotzdem Informationen an eine andere App übergeben, wenn Sie sie darum bitten, zum Beispiel
 wenn Sie einen Link öffnen.
 
-Was Android selbst tut, liegt außerhalb der Kontrolle von Datapavan. Auf Telefonen mit Googles Diensten kann Play Protect Google Informationen über die Apps geben, die Sie aus beliebigen Quellen installieren, auch über Datapavan, und ihm eine unbekannte App zur Prüfung senden. Einen Teil davon können Sie in den Einstellungen von Play Protect im Play Store ausschalten. Auch die Hardware-Prüfung von Datapavan kann Android dazu bringen, Google zu kontaktieren: Auf Telefonen, die ihre Attestierungsschlüssel vom Provisioning-Server von Google beziehen, bittet eine Prüfung, die keine mehr vorfindet, Android um weitere (Android 13 benachrichtigt den Provisioning-Dienst, und ab Android 14 wendet sich der Keystore an ihn), und Android lädt sie über seine eigene Verbindung. Datapavan selbst sendet nichts.
+Was Android selbst tut, liegt außerhalb der Kontrolle von Datapavan. Auf Telefonen mit Googles Diensten kann Play Protect Google Informationen über die Apps geben, die Sie aus beliebigen Quellen installieren, auch über Datapavan, und ihm eine unbekannte App zur Prüfung senden. Einen Teil davon können Sie in den Einstellungen von Play Protect im Play Store ausschalten. Auch die Hardware-Prüfung von Datapavan kann Android dazu bringen, Google zu kontaktieren: Auf Telefonen, die ihre Attestierungsschlüssel vom Provisioning-Server von Google beziehen, bittet eine Prüfung, die keine mehr vorfindet, Android um weitere (Android 13 benachrichtigt den Provisioning-Dienst, und ab Android 14 wendet sich der Schlüsselspeicher an ihn), und Android lädt sie über seine eigene Verbindung. Datapavan selbst sendet nichts.
 
 ## Womit sich Datapavan Advanced verbindet
 
 Datapavan Advanced leitet ab 0.2.0 den Datenverkehr Ihrer Apps dorthin weiter, wohin sie ihn senden, durch die
-Firewall auf dem Telefon; nichts davon geht an uns. Von sich aus fragt es den DNS-Resolver Ihres Netzwerks nach den
-Namen, die Apps nachschlagen, wie es das Telefon ohne Datapavan Advanced täte, über eine verschlüsselte Verbindung,
-wo das Telefon eine solche nutzte. Wenn Sie Apps durch Ihr Tool zum Umgehen von Netzsperren senden, gehen ihre
-Namensabfragen an das Tool, und ihre übrigen DNS-Anfragen gehen durch das Tool an Quad9, eine Schweizer Stiftung,
-die keine Adressen protokolliert, sodass Quad9 die Adresse des Tools sieht, nicht Ihre.
+Firewall auf dem Telefon; nichts davon geht an uns. Von sich aus schlägt es die Namen nach, nach denen Apps fragen, die
+direkt gehen. Standardmäßig nutzt es Oblivious DoH: Jede Anfrage wird auf dem Telefon für einen Resolver (das „Ziel“)
+verschlüsselt und über ein Relay gesendet, das ein anderer Betreiber in einem anderen Land betreibt. Das Relay sieht
+Ihre Adresse, aber nicht die Anfrage; das Ziel sieht die Anfrage, aber nicht Ihre Adresse. Die vorgegebenen Relays und
+Ziele sind das Relay von Numa in Deutschland mit dem Ziel von Cloudflare in den Vereinigten Staaten sowie das Relay von
+crypto.sx auf Fastly mit dem Ziel von dnscry.pt in Deutschland; Sie können sie in Datapavan Advanced sehen und ändern.
+Wenn das erste Paar langsam antwortet, fragt Datapavan auch das zweite, sodass beide Ziele diesen Namen sehen können.
+Stattdessen können Sie einen verschlüsselten Resolver aus einer Liste wählen, jeweils mit Betreiber, Land, was er nach
+eigener Aussage protokolliert und was er blockiert, oder einen eigenen angeben, den Datapavan mit einer Anfrage testet,
+bevor es ihn behält; dieser Resolver sieht dann Ihre Adresse und die Namen. Wenn der gewählte Resolver nicht antwortet,
+nutzt Datapavan Oblivious DoH und dann die anderen, es sei denn, Sie haben „Nur dieser Resolver“ eingeschaltet. Wenn
+keiner davon in Ihrem Netzwerk antwortet, nutzt Datapavan den DNS-Resolver Ihres Netzwerks, der die Namen sehen kann;
+Datapavan sagt das, solange es andauert, und wenn „Strikter Modus“ eingeschaltet ist, tut es das nie. Namen Ihres eigenen
+Netzwerks (ein Drucker, ein Router) gehen immer an den Resolver Ihres Netzwerks, und ein Name unter der eigenen Domain
+Ihres Netzwerks geht nur dann dorthin, wenn das Internet ihn nicht kennt. Datapavan führt keine Liste der Namen, die
+Apps nachschlagen, abgesehen vom Verbindungsprotokoll, wenn Sie eines führen; Antworten behält es bis zu einem Tag lang
+im Arbeitsspeicher. Der Schlüssel eines Resolvers ändert sich, bei manchen etwa täglich: Datapavan holt den neuen dann
+Minuten später, unabhängig von jeder Anfrage, zuerst von Resolvern, die keines der Ziele betreiben, über Ihr Tool zum
+Umgehen von Netzsperren, wenn es eingeschaltet ist, und erst zuletzt direkt von diesem Resolver, was ihm Ihre Adresse
+zeigt, aber keine Anfrage.
+
+Wenn Sie Apps durch Ihr Tool zum Umgehen von Netzsperren senden, gehen ihre Namensabfragen an das Tool, und ihre
+übrigen DNS-Anfragen gehen auf denselben verschlüsselten Wegen durch das Tool, sodass der Resolver die Adresse des
+Tools sieht, nicht Ihre.
+
+Wo das Netzwerk, in dem Sie sind, in seinen eigenen Einstellungen einen Proxy nennt (den eines WLANs oder den
+APN-Proxy eines Mobilfunknetzes) und eine App, die direkt geht, sich nicht direkt verbinden kann, verbindet Datapavan
+Advanced sie über diesen Proxy, wie Android es für Apps ohne Datapavan täte. Dieser Proxy ist eine Einstellung, die
+auf diesem Telefon für dieses Netzwerk gespeichert ist, festgelegt von Ihnen, von dem, der das Telefon verwaltet, oder
+von jemandem, der es hatte, und er kann ein Dienst außerhalb Ihres Netzwerks sein. Datapavan bittet ihn, sich mit der
+Adresse und dem Port zu verbinden, nach denen die App gefragt hat (ein HTTP-`CONNECT`), ohne `User-Agent` oder einen
+anderen Header, der Datapavan oder die App nennt, und nie mit einem Passwort. Erst wenn der Proxy eine Adresse
+ablehnt, ohne nach einem Passwort zu fragen, fragt Datapavan ihn über einen Namen, und nur über den Namen, den der
+Resolver von Datapavan dieser App für diese Adresse gegeben hat, nie über einen, dessen DNS-Antwort Encrypted Client
+Hello (ECH) enthielt, das den Namen verborgen halten soll; sobald das funktioniert, fragt es diesen Proxy zuerst über
+den Namen. Viele Proxys lehnen diese Anfrage für jeden Port außer 443 (HTTPS) ab. Wo der Proxy sie für einen Port
+abgelehnt hat, und nur dann, gibt Datapavan die einfachen HTTP-Anfragen einer App auf diesem Port in der Form an den
+Proxy weiter, die Proxys annehmen, mit dem Namen der Website (oder, bei einer Anfrage, die keinen nennt, der Adresse,
+mit der sich die App verbunden hat) in der ersten Zeile jeder Anfrage, so wie die eigenen HTTP-Clients von Android sie
+ohne Datapavan über einen Proxy senden; nichts anderes, was die App geschrieben hat, ändert sich, außer dem Feld, das
+angibt, dass ein Nachrichtenkörper in Teilstücken kommt, das in Kleinbuchstaben geschrieben wird. Dazu liest es die erste Zeile
+und die Felder jeder Anfrage im Arbeitsspeicher und behält nur den Namen der Website, den sein Resolver dieser Adresse
+gegeben hatte, solange die Verbindung besteht, und im Verbindungsprotokoll, wenn Sie eines führen: nie die Adresse der
+Seite innerhalb der Website (ihren Pfad oder ihre Abfrageparameter). Es tut das nur für eine Anfrage, die eine Website nennt, die
+der Resolver von Datapavan dieser App für diese Adresse gegeben hat, oder die keine nennt, nie für eine, die ein
+Passwort für den Proxy enthält oder einen WebSocket öffnet, und nie für eine Website, die die Tracker-Blockierung
+stoppt; die späteren Anfragen dieser Verbindung müssen dieselbe Website nennen. Es merkt sich einen Port, nur im
+Arbeitsspeicher und für diesen Proxy, nur wenn der Proxy ihn für mindestens zwei verschiedene Websites innerhalb von
+zehn Minuten abgelehnt hat, und dann jeweils für zehn Minuten, damit spätere Verbindungen dorthin sofort diesen Weg
+gehen; es vergisst den Port, sobald der Proxy einen Tunnel zu ihm öffnet, und lernt nie einen aus der Ablehnung für
+eine einzelne Website oder aus verschlüsselten (HTTPS-)Verbindungen. Der Proxy sieht dann,
+wohin sich diese Apps verbinden, die Namen der meisten Websites, die sie öffnen, und was sie unverschlüsselt senden, wie
+es ein Netzwerk täte, und er kann diesen Websites die Adresse des Telefons in dem Netzwerk mitteilen, in dem Sie sind,
+wie er es ohne Datapavan täte. Er bekommt nie UDP einer App, nichts von einer App, die Sie durch Ihr Tool zum Umgehen
+von Netzsperren senden, nichts, was durch eine WireGuard-Konfiguration geht, keine Verbindung zu einer Adresse im
+Netzwerk selbst, in dem Sie sind (etwa Ihr Router oder Drucker), nichts an eine Adresse, die seine Einstellungen
+ausnehmen, und nichts an einen Namen, den sie ausnehmen, wenn die App diesen Namen über Datapavan nachgeschlagen hat.
+Die eigenen Verbindungen eines Tools zum Umgehen von Netzsperren können über die Adresse durch ihn gehen, nie über den
+Namen. Ein Proxy auf dem Telefon selbst wird nie genutzt: Er ist meist der lokale Port eines Tools, und „Now“ sagt
+das. Unter Android 17 wird ein Proxy in Ihrem lokalen Netzwerk auch dann genutzt, wenn Sie Datapavan nicht erlaubt
+haben, Ihr lokales Netzwerk zu erreichen, da Android Datapavan einen solchen Proxy erreichen ließ, als dies getestet
+wurde; „Now“ schlägt dann vor, es zu erlauben, falls Apps sich nicht verbinden können. Wenn Sie diesen Proxy als Ihren
+eigenen Datenschutz-Proxy eingerichtet haben, leitet der Schalter „Apps über diesen Proxy leiten“ darunter in „Now“ die
+TCP-Verbindungen jeder App, die direkt geht, durch ihn, in denselben Grenzen, nicht nur dort, wo eine direkte
+Verbindung scheitert. Solange er eingeschaltet ist, geht keine solche Verbindung direkt: Jedes Mal, wenn das Telefon
+dem Netzwerk beitritt, wartet eine neue Verbindung bis zu 3 Sekunden, bis Datapavan die Adresse des Proxys gelesen hat,
+und geht dann durch ihn; wenn keine seiner Adressen genutzt werden kann oder in dieser Zeit keine kam, scheitert die
+Verbindung, und „Now“ sagt das, mit dem Schalter dort zum Ausschalten. Die eigenen Verbindungen Ihres Tools zum Umgehen
+von Netzsperren und die einer App, die durch eine WireGuard-Konfiguration geht, warten nicht. Die eigenen
+Namensabfragen von Datapavan nutzen denselben Proxy auf ihre eigene Weise: zuerst direkt und nur dann durch ihn, über
+die Adresse des Servers, wenn sie sich nicht direkt verbinden können.
+
+Wenn Sie eine WireGuard-Konfiguration Ihres VPN-Anbieters hinzufügen, verbindet sich Datapavan Advanced für die Apps,
+die Sie durch sie senden, mit dem Server dieses Anbieters, dem, den die Konfiguration nennt; ihre Namensabfragen gehen
+durch sie an den DNS-Server der Konfiguration. Solange irgendeine App durch eine Konfiguration geht, gehen auch der
+Ping jeder App und Datenverkehr, für den Android keine App nennt, durch Ihre Standardkonfiguration, worauf Datapavan
+hinweist, und warten, solange sie sich nicht öffnen lässt. Wo die Konfiguration ihren Server über einen Hostnamen nennt, schlägt Datapavan ihn auf denselben
+verschlüsselten Wegen nach; nur wenn keiner antwortet und „Strikter Modus“ aus ist, tut das der Resolver Ihres
+Netzwerks, der dann sehen kann, welchen Anbieter Sie nutzen, und Datapavan sagt das. Bevor diese Wege eingerichtet
+sind, etwa in den Augenblicken nach dem Start des Netzwerkteils, fragt es stattdessen den eigenen Resolver von
+Android, der Ihr Privates DNS nutzt, wo es eingeschaltet ist, und, wo Android kein Netzwerk hat, über das es fragen
+kann, den Resolver Ihres Netzwerks über unverschlüsseltes DNS. Datapavan liest einen QR-Code ohne die
+Kamera-Berechtigung: Die eigene Kamera-App des Telefons nimmt das Foto dafür auf, oder Sie wählen ein Bild.
 
 ## Berechtigungen und wofür sie nötig sind
 
@@ -79,8 +326,10 @@ die keine Adressen protokolliert, sodass Quad9 die Adresse des Tools sieht, nich
 | Zugriff auf Nutzungsdaten, in Datapavan Advanced | Für jede Verbindung erkennen, ob Sie ihre App in dem Moment benutzt haben, sie mit einer Benachrichtigung lief, die Android anzeigte (Musik, Navigation), oder keines von beiden. Dafür liest Advanced außerdem die Aufzeichnung von Android ab dem Start des Telefons darüber, welche App wann auf dem Bildschirm war, welche Apps einen Vordergrunddienst ausführten, welche Sie auf andere Weise benutzt haben (etwa durch Tippen auf ihre Benachrichtigung) und wann sich der Bildschirm ein- oder ausschaltete und der Sperrbildschirm erschien; und ob jede App Benachrichtigungen anzeigen darf. Was es dabei erfährt, behält es nur an zwei Stellen: im Arbeitsspeicher für die Ansicht „Now“ und, wenn Sie ein Verbindungsprotokoll führen, als Zustand jedes Eintrags, für die von Ihnen gewählten Tage | Datapavan Advanced, ab 0.2.0 |
 | Netzwerkstatus | Erkennen, ob ein VPN aktiv ist. Diese Berechtigung erlaubt keine Verbindung | v0.1 |
 | Überlagerungen anderer Apps ausblenden | Ab Android 12: Solange Datapavan auf dem Bildschirm ist, können andere Apps nichts darüber anzeigen. Diese Berechtigung erlaubt keine Verbindung | Datapavan Basic ab der Version nach 0.1.2 und Datapavan Advanced |
+| Screenshots und Bildschirmaufzeichnungen erkennen | Ab Android 14 meldet Android Datapavan, wenn ein Screenshot seines Bildschirms aufgenommen wird, und ab Android 15, wenn sein Bildschirm aufgezeichnet wird, damit Datapavan darauf hinweisen kann. Datapavan bekommt nie das Bild oder die Aufzeichnung und behält nur eine Zahl im Arbeitsspeicher, solange es läuft. Die Screenshot-Vorschau von Android sagt dann, dass Datapavan den Screenshot erkannt hat. Diese Berechtigung erlaubt keine Verbindung | Beide Editionen, ab 0.2.0 |
 | VPN (von Ihnen erteilt) | Die **lokale** Firewall. Der Datenverkehr wird auf dem Telefon gefiltert und nie an uns gesendet | Datapavan Advanced, ab 0.2.0 |
 | Internet | Den Datenverkehr anderer Apps durch die lokale Firewall weiterleiten. Datapavan Basic fragt nie danach | Datapavan Advanced, ab 0.2.0 |
+| Benachrichtigungen (von Ihnen erteilt, ab Android 13) | Zwei Hinweise zu den WireGuard-Konfigurationen: wenn eine, die unter „Nichts auf diesem Telefon behalten“ gespeichert ist, darauf wartet, dass Sie das Telefon entsperren, und wenn Datapavan nicht mehr öffnen kann, was es gespeichert hat, und Ihre Apps zurückhält, bis Sie wählen; sie nennen keinen Anbieter und keine Konfiguration | Datapavan Advanced, ab 0.2.0 |
 
 ## Optionale Aktualisierungen der Tracker-Listen (geplant)
 

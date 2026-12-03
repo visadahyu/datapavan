@@ -1,0 +1,297 @@
+<!doctype html>
+
+<html lang="zh" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>如果有人可能翻看您的手机 · 达塔帕万 · Datapavan</title>
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14161C" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Datapavan 的“不在这部手机上保留任何内容”设置会保留什么、不保留什么，它无法隐藏什么，以及在有人翻看您的手机之前您可以做些什么。">
+<link rel="canonical" href="https://datapavan.org/zh/phone-search/">
+<link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/">
+<link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/">
+<link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/">
+<link rel="alternate" hreflang="es" href="https://datapavan.org/es/phone-search/">
+<link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/phone-search/">
+<link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/phone-search/">
+<link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/phone-search/">
+<link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/phone-search/">
+<link rel="alternate" hreflang="x-default" href="https://datapavan.org/phone-search/">
+<meta property="og:site_name" content="Datapavan">
+<meta property="og:title" content="如果有人可能翻看您的手机 · 达塔帕万 · Datapavan">
+<meta property="og:description" content="Datapavan 的“不在这部手机上保留任何内容”设置会保留什么、不保留什么，它无法隐藏什么，以及在有人翻看您的手机之前您可以做些什么。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://datapavan.org/zh/phone-search/">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="fa_IR">
+<meta property="og:image" content="https://datapavan.org/images/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Datapavan">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Datapavan">
+<style>
+/* No web font for Chinese: one would weigh megabytes, and every phone already has a good one. */
+:root{--f-disp:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;--f-sub:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;--f-body:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;--h1w:800;--h1lh:1.14;--h2lh:1.2;--h1ls:0;--blh:1.8;--notlh:1.7;--big:clamp(6rem,28vw,24rem);--biglh:1.2}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+#verify{scroll-margin-top:1rem}
+body{margin:0}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+a{color:inherit}
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+/* A button's own colour is the paper's, which would draw its ring invisible on the paper around it. */
+.btn:focus-visible{outline-color:var(--lab)}
+/* The link past the header to the page's content: off screen until it has the keyboard's focus (WCAG 2.4.1). */
+.skip{position:absolute;inset-inline-start:1rem;top:-20rem;z-index:10;background:var(--lab);color:var(--paper);padding:.7rem 1rem;font-weight:700}
+.skip:focus{top:1rem}.skip:focus-visible{outline-color:var(--lab)}
+h1,h2,h3{text-wrap:balance;hyphens:auto}
+p{text-wrap:pretty}
+table{border-collapse:collapse;width:100%}
+.w{max-width:84rem;margin-inline:auto;padding-left:max(clamp(16px,4vw,48px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,4vw,48px),env(safe-area-inset-right,0px))}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fp{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;direction:ltr;text-align:left;unicode-bidi:isolate}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,19rem));justify-content:space-between;gap:clamp(1rem,3vw,2.5rem);align-items:start}
+.phones img{display:block;width:100%;height:auto;border-radius:1.6rem;border:.42rem solid #101114;box-shadow:0 1.2rem 2.4rem -1.2rem rgb(0 0 0/.45);background:var(--paper)}
+@media (max-width:760px){.phones{grid-template-columns:repeat(3,min(72vw,19rem));justify-content:start;overflow-x:auto;padding-bottom:1rem;scroll-snap-type:x mandatory}.phones img{scroll-snap-align:center}}
+
+/* Layout: one object, a facts label, set against big type; the page repeats its heavy bars as structure. */
+:root{--paper:#FBF7F0;--panel:#FFFDF9;--ink:#1D1B17;--mute:#4A4436;--lab:#1F4E8C;--rule:#CEC5B3;--band:#F3EBDC;--deep:#1F4E8C;--on-deep:#F3EBDC;--tag:#7A5212;--mk-b:#1F4E8C;--mk-f:#F3EBDC}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#14161C;--panel:#1D2026;--ink:#E4E2DC;--mute:#C4C6D0;--lab:#8DB0E6;--rule:#44474F;--band:#1D2026;--deep:#1F4E8C;--on-deep:#F3EBDC;--tag:#D9A54A;--mk-b:#8DB0E6;--mk-f:#14161C;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#14161C;--panel:#1D2026;--ink:#E4E2DC;--mute:#C4C6D0;--lab:#8DB0E6;--rule:#44474F;--band:#1D2026;--deep:#1F4E8C;--on-deep:#F3EBDC;--tag:#D9A54A;--mk-b:#8DB0E6;--mk-f:#14161C;color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font:400 1.0625rem/var(--blh) var(--f-body);overflow-wrap:break-word}
+.mk-b{fill:var(--mk-b)}.mk-f{fill:var(--mk-f)}
+.top{display:flex;align-items:center;gap:1.5rem;padding-block:1.1rem;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;font:800 1.3rem/1 var(--f-sub);font-stretch:88%;color:var(--lab)}
+.mark{width:2rem;height:2rem}
+.top nav{display:flex;gap:1.15rem;margin-inline-start:auto;flex-wrap:wrap;font-size:.95rem}
+.top nav a{text-decoration:none}.top nav a:hover{text-decoration:underline}
+.lng{position:relative;font-weight:600}
+.lng summary{cursor:pointer;list-style-position:inside}
+.lng ul{position:absolute;inset-inline-end:0;z-index:5;list-style:none;margin:.4rem 0 0;padding:.35rem 0;background:var(--panel);border:2px solid var(--lab);min-width:9.5rem}
+.lng li a{display:block;padding:.3rem .8rem;text-decoration:none;font-weight:500}
+.lng li a:hover,.lng li a[aria-current]{background:var(--band)}
+.hero{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(19rem,1fr);gap:clamp(1.5rem,5vw,5rem);align-items:start;padding-block:clamp(1.25rem,4vw,3.5rem) 0}
+.status{display:inline-block;font:700 .92rem/1.2 var(--f-sub);border:2px solid var(--lab);color:var(--lab);padding:.4rem .65rem;margin:0 0 1.5rem}
+h1{font:var(--h1w) clamp(3rem,7.7vw,7.25rem)/var(--h1lh) var(--f-disp);font-stretch:74%;margin:0 0 1.5rem;letter-spacing:var(--h1ls);color:var(--lab)}
+.lead{font-size:clamp(1.25rem,2.1vw,1.625rem);line-height:1.4;margin:0 0 .75rem;max-width:34em}
+.lead2{color:var(--mute);margin:0 0 1.75rem;max-width:36em}
+.cta{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;margin:0}
+.btn{background:var(--lab);color:var(--paper);font:700 1.05rem/1 var(--f-sub);padding:.95rem 1.3rem;text-decoration:none;display:inline-block}
+.btn:hover{background:var(--ink)}
+.label{background:var(--panel);border:3px solid var(--lab);padding:.75rem .9rem .85rem;color:var(--ink);position:relative}
+.l-title{font:900 clamp(2.9rem,5.1vw,4.6rem)/.92 var(--f-disp);font-stretch:62%;color:var(--lab);margin:0;letter-spacing:var(--h1ls)}
+.l-name{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 .55rem;font-weight:700}
+.l-tag{font:700 .78rem/1 var(--f-sub);text-transform:uppercase;letter-spacing:.06em;color:var(--tag);border:1.5px dashed var(--tag);padding:.25rem .4rem}
+.l-g{border-top:.62rem solid var(--lab)}
+.l-g h3{font:800 1.02rem/1.3 var(--f-sub);margin:.3rem 0;font-stretch:90%}
+.l-g dl{margin:0}
+.l-g dl div{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid var(--lab);padding-block:.2rem}
+.l-g dt{font-weight:400}.l-g dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:end}
+.fine{font-size:.82rem;line-height:1.4;margin:.6rem 0 0;border-top:.3rem solid var(--lab);padding-top:.45rem}
+section{padding-block:clamp(3rem,7vw,6rem)}
+h2{font:var(--h1w) clamp(2.1rem,4.6vw,4rem)/var(--h2lh) var(--f-disp);font-stretch:78%;margin:0 0 .75rem;letter-spacing:var(--h1ls);color:var(--lab)}
+.sub{color:var(--mute);margin:0 0 2rem;max-width:40em}
+.rows{border-top:.62rem solid var(--lab);border-bottom:.3rem solid var(--lab)}
+.rw{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr) minmax(0,3fr);gap:.75rem clamp(1rem,3vw,3rem);padding-block:1.1rem;border-top:1px solid var(--lab)}
+.rw:first-child{border-top:0}
+.rw h3{font:800 clamp(1.25rem,2vw,1.6rem)/1.15 var(--f-sub);font-stretch:82%;margin:0}
+.rw p{margin:0}
+.need{font-size:.92rem;color:var(--mute)}.need b{display:block;font:700 .72rem/1.4 var(--f-sub);text-transform:uppercase;letter-spacing:.06em;color:var(--tag)}
+.band{background:var(--band)}
+.note{font-size:.92rem;color:var(--mute);margin:1.25rem 0 0;max-width:46em}
+.off{border:2px dashed var(--lab);padding:clamp(1rem,2.5vw,2rem);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem clamp(1.5rem,4vw,3.5rem)}
+.off h3{font:800 1.2rem/1.2 var(--f-sub);font-stretch:85%;margin:0 0 .3rem}.off p{margin:0}
+.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1rem,3vw,2.5rem);margin-block:2rem 2.25rem}
+.lvl{display:flex;flex-direction:column;gap:.5rem}
+.bars{display:flex;flex-direction:column;gap:.22rem}.bars i{display:block;height:.62rem;background:var(--lab)}
+.lvl h3{font:800 1.6rem/1.1 var(--f-sub);font-stretch:80%;margin:.3rem 0 0}.lvl p{margin:0}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,3vw,2.5rem);border-top:1px solid var(--lab);padding-top:1.1rem}
+.more h3{font:800 1.1rem/1.3 var(--f-sub);margin:0}.more p{margin:0}
+.own{background:var(--deep);color:var(--on-deep)}
+.own .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(19rem,30rem);gap:clamp(2rem,5vw,5rem);align-items:start}
+.own h2{color:var(--on-deep)}.own .wrap>div>p{max-width:32em;font-size:1.15rem;margin:0}
+.own .label{--lab:var(--own-ink);background:var(--own-p);color:var(--own-t);border-color:var(--own-p)}
+:root{--own-ink:#1F4E8C;--own-p:#FBF7F0;--own-t:#1D1B17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--own-ink:#8DB0E6;--own-p:#14161C;--own-t:#E4E2DC}}
+:root[data-theme="dark"]{--own-ink:#8DB0E6;--own-p:#14161C;--own-t:#E4E2DC}
+.own .ltr-t{direction:ltr;unicode-bidi:isolate;text-align:start}
+.cmp{font-size:.98rem;min-width:44rem}
+.cmp th,.cmp td{padding:.65rem .7rem;text-align:start;border-top:1px solid var(--lab);vertical-align:top}
+.cmp thead td,.cmp thead th{border-top:.62rem solid var(--lab);font:800 1rem/1.2 var(--f-sub);vertical-align:bottom}
+.cmp tbody th{font-weight:500}
+.cmp .us{background:var(--band);font-weight:700}
+.faq details{border-top:1px solid var(--lab)}.faq details:last-child{border-bottom:.3rem solid var(--lab)}
+.faq summary{cursor:pointer;font:700 clamp(1.1rem,1.6vw,1.3rem)/1.3 var(--f-sub);padding-block:.85rem}
+.faq p{margin:0 0 1.1rem;max-width:46em}
+.get{display:grid;grid-template-columns:minmax(0,1fr) minmax(19rem,1fr);gap:clamp(2rem,5vw,5rem);align-items:start}
+.chan{list-style:none;padding:0;margin:0}.chan li{border-top:1px solid var(--lab);padding-block:.75rem}
+.chan .cn{display:block;font:800 1.1rem/1.3 var(--f-sub)}
+.fpv{font-size:clamp(1.05rem,2vw,1.4rem);line-height:1.5;margin:.5rem 0 .75rem;font-weight:400;overflow-wrap:anywhere}
+.label p{margin:0 0 .5rem}
+footer{border-top:.62rem solid var(--lab);padding-block:1.5rem 2.5rem}
+.fl{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-bottom:.75rem}
+footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
+@media (max-width:860px){
+.hero,.own .wrap,.get{grid-template-columns:minmax(0,1fr)}
+.rw{grid-template-columns:minmax(0,1fr)}
+.lvls,.more,.off{grid-template-columns:minmax(0,1fr)}
+/* The navigation stays on narrow screens and at high zoom (WCAG 1.4.10): a row of its own under the name. */
+.top nav{order:3;flex-basis:100%;margin-inline-start:0;gap:.35rem 1.1rem}.lng{margin-inline-start:auto}
+.lvl h3{margin-top:.15rem}
+}
+
+/* The drawing, in the label's ink on the page's paper. It opens as it scrolls into view where the browser can do that without script. */
+.seen{--bg:var(--paper);--ln:var(--lab);--fg:var(--ink);--f-sans:var(--f-body);--f-mono:ui-monospace,Menlo,Consolas,monospace;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(1.5rem,4vw,4rem);align-items:start;margin-top:1.5rem}
+.dwg{display:block;width:100%;height:auto;max-width:44rem}
+.dwg path,.dwg ellipse,.dwg circle,.dwg rect{vector-effect:non-scaling-stroke}
+.dwg .tp{fill:var(--bg);stroke:var(--ln);stroke-width:1.6}
+.dwg .sd{fill:var(--bg);stroke:var(--ln);stroke-width:1}
+.dwg .pd .tp,.dwg .pd .sd{stroke-dasharray:6 5}
+.dwg .ln,.dwg .bar{fill:none;stroke:var(--ln);stroke-width:1.05;stroke-linejoin:round}
+.dwg .bar{fill:var(--bg)}
+.dwg .ds{stroke-dasharray:4 4}
+.dwg .hv{fill:none;stroke:var(--ln);stroke-width:3;stroke-linecap:round}
+.dwg .fl{fill:var(--ln);stroke:var(--ln);stroke-width:1}
+.dwg .ld path{fill:none;stroke:var(--ln);stroke-width:1}
+.dwg .ld circle{fill:var(--bg);stroke:var(--ln);stroke-width:1.3}
+.dwg .ldd path,.dwg .ldd circle{stroke-dasharray:4 3.4}
+.dwg text{fill:var(--fg);font:600 15px var(--f-sans);text-anchor:middle;dominant-baseline:central}
+.dwg .ncb{fill:var(--ln)}.dwg .mkf{fill:var(--bg)}
+.dwg .nct{font:600 18px var(--f-mono);fill:var(--fg)}
+@keyframes open{from{transform:translateY(var(--d))}to{transform:none}}
+@keyframes lead{from{opacity:0}to{opacity:1}}
+@supports (animation-timeline:view()){
+.dwg .pl{animation:open linear both;animation-timeline:view();animation-range:entry 15% cover 48%}
+.dwg .lds,.dwg .nc{animation:lead linear both;animation-timeline:view();animation-range:cover 30% cover 48%}
+}
+.seen-l h3{font:800 1.3rem/1.2 var(--f-sub);font-stretch:85%;color:var(--lab);margin:0 0 .5rem}
+.reads{list-style:none;margin:0 0 1.5rem;padding:0;border-top:.62rem solid var(--lab)}
+.reads li{display:grid;grid-template-columns:1.9rem minmax(0,1fr);gap:.5rem;align-items:center;padding-block:.32rem;border-bottom:1px solid var(--lab)}
+.num{width:1.6rem;height:1.6rem;border:1.4px solid var(--lab);border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:.84rem;font-variant-numeric:tabular-nums}
+.not{border:2px dashed var(--lab);padding:.9rem 1rem;display:grid;gap:.9rem}
+.not .row{display:grid;grid-template-columns:1.9rem minmax(0,1fr);gap:.5rem}
+.not .num{border-style:dashed}
+.not h4{font:800 1.08rem/1.25 var(--f-sub);font-stretch:88%;margin:.1rem 0 .15rem}
+.not p{margin:0;font-size:.98rem;line-height:var(--notlh)}
+.nc-line{margin:1rem 0 0;font-weight:600}
+.own-q{font:800 clamp(1.5rem,3.4vw,3rem)/1.15 var(--f-disp);font-stretch:80%;margin:0;color:var(--on-deep);letter-spacing:var(--h1ls)}
+.nothing{font:900 var(--big)/var(--biglh) var(--f-disp);font-stretch:62%;margin:0 0 clamp(1.5rem,4vw,3rem);color:var(--on-deep);letter-spacing:-.01em;overflow-wrap:anywhere}
+.own{overflow:hidden}
+@media (max-width:860px){.seen{grid-template-columns:minmax(0,1fr)}.dwg text{font-size:27px}.dwg .ld circle{r:23px}.dwg .nct{font-size:30px}}
+.news{list-style:none;margin:1.5rem 0 0;padding:0;border-top:.62rem solid var(--lab)}
+.news li{padding-block:1.15rem;border-bottom:1px solid var(--lab);display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:.4rem clamp(1rem,3vw,2.5rem)}
+.news time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:.95rem}
+.news h2{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem;color:inherit;letter-spacing:normal}
+.news p{margin:0 0 .4rem;max-width:44em}
+.news .src{font-size:.95rem;color:var(--mute);margin:0}
+.prose{max-width:46em}.prose h1{font-size:clamp(2.2rem,5vw,4rem);margin-bottom:1rem}.prose h2{font-size:clamp(1.5rem,2.8vw,2.2rem);margin:2rem 0 .5rem}
+@media (max-width:760px){.news li{grid-template-columns:minmax(0,1fr)}}
+.lat2{font-weight:500;font-size:.8em;opacity:.85}
+.brand{flex-wrap:wrap}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1.5rem,4vw,4rem);margin-top:.5rem}
+.names article{min-width:0}
+.names .mark,.nm{width:3.4rem;height:3.4rem;display:block;margin-bottom:.7rem}
+.names h3{font:var(--h1w) clamp(2rem,4.2vw,3.4rem)/1.1 var(--f-disp);font-stretch:74%;color:var(--lab);margin:0 0 .3rem;letter-spacing:var(--h1ls)}
+.names .nat{font-weight:700;font-size:.62em;color:var(--ink);white-space:nowrap}
+.names p{margin:0 0 .6rem;max-width:40em}
+.names .say{color:var(--mute);font-size:.95rem}
+.names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
+.names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
+@media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳至内容</a>
+<div class="w"><header class="top"><a class="brand" href="../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>达塔帕万</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../#checks">检查内容</a><a href="../#limits">看不到什么</a><a href="../#plan">您能做什么</a><a href="../#advanced">Datapavan Advanced</a><a href="../#faq">常见问题</a><a href="../#get">获取</a><a href="../#names">名称的由来</a><a href="../news/">新闻</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
+<details class="lng"><summary aria-label="语言: 简体中文">简体中文</summary><ul><li><a href="../../phone-search/" hreflang="en" lang="en">English</a></li><li><a href="../../fr/phone-search/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../de/phone-search/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../es/phone-search/" hreflang="es" lang="es">Español</a></li><li><a href="../../ru/phone-search/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../zh/phone-search/" hreflang="zh" lang="zh" aria-current="true">简体中文</a></li><li><a href="../../ar/phone-search/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../fa/phone-search/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
+<main id="main"><section><div class="w prose"><h1>如果有人可能翻看您的手机</h1><p>有人可能会翻看您的手机：在边境或检查站，或者是您的家人、伴侣或雇主。Datapavan 为此提供了一项设置：“<strong>不在这部手机上保留任何内容</strong>”。本页说明它会保留什么、不保留什么，哪些内容任何应用都无法隐藏，以及在搜查之前您可以做些什么。</p>
+<p>本页描述的是 Datapavan Basic 和 Datapavan Advanced 的 0.2.0 版。如果这里有错误或不清楚的地方，请<a href="https://github.com/visadahyu/datapavan/issues">告诉我们</a>。</p>
+<h2 id="这个问题">这个问题</h2>
+<p>您第一次打开任一版本时，它会问：</p>
+<blockquote>
+<p>是否可能有其他人翻看这部手机？例如在边境或检查站，或者是您的家人、伴侣或雇主。</p>
+</blockquote>
+<p>选择“是”或“我不确定”会开启“不在这部手机上保留任何内容”；选择“否”则保持关闭。“我不确定”之所以会开启它，是因为这样出错更安全：误将它保持关闭，会让内容留在手机上；而误将它开启，只会损失一些便利。在您回答之前，屏幕会说明这项设置会改变什么、代价是什么，以及它无法隐藏什么。您可以随时在“设置”中更改它。Datapavan 从不读取您的位置、SIM 卡或语言来猜测答案，与它相关的任何内容都不会提到任何国家。</p>
+<p>Datapavan Basic 在您回答之前不做任何检查，这样在您做出选择之前它不会保留任何内容。Datapavan Basic 和 Datapavan Advanced 各有自己的开关：如果您两个都有，请在每个版本中分别回答。</p>
+<h2 id="它会保留什么不保留什么">它会保留什么，不保留什么</h2>
+<p>目标是在 Datapavan 中找不到任何有用的内容，而不是什么都找不到。Datapavan 的检查随时都可以在手机上重新进行，因此开启这项设置后，它不会保留您做过什么或其他应用做过什么的任何历史记录。</p>
+<p><strong>在两个版本中</strong>，开启后：</p>
+<ul>
+<li>计划的历史记录、传感器检查以及上次检查您的应用的结果只保存在内存中。屏幕关闭或应用停止时，它们就会消失。离开 Datapavan 去 Android 的设置中更改某项内容时，它们会保留，因此在屏幕关闭之前您仍可撤销更改。</li>
+<li>屏幕关闭时，Datapavan 的界面会关闭，您查看过的应用的任何内容都不会再出现。</li>
+<li>您离开 Datapavan 后，它会从最近使用的应用列表中消失。</li>
+<li>Datapavan 会要求键盘不要从您在 Datapavan 中输入的内容中学习。有些键盘会忽略这一要求。</li>
+<li>您复制的值（例如指纹或密码）会被标记为敏感内容，这样剪贴板的预览就不会显示它（Android 13 及更高版本）。</li>
+</ul>
+<p><strong>在 Datapavan Advanced 中</strong>，还有：</p>
+<ul>
+<li>无论您之前如何选择，连接日志都不保留任何内容，并且“记录应用通过您的工具、WireGuard 或代理连接到哪里”处于关闭状态。</li>
+<li>“Now”（显示应用正在做什么的界面）只显示自屏幕上次开启以来发生的事，并且只在您输入 Datapavan Advanced 自己的密码之后才显示。手机锁定之后再交出去，不会显示锁定之前的任何内容。</li>
+<li>您用来绕过网络限制的工具是在哪里找到的，会在每次启动时重新查找，因此您已卸载的工具不会留下痕迹。</li>
+<li>如果您选择在“Now”中查看某个应用或某个工具的更多内容，这一选择只持续到屏幕关闭，并且不会记录其中任何内容。</li>
+<li>摘要通知处于关闭状态。此时，Datapavan Advanced 只在需要告诉您有关其 VPN 的某些事情时才显示通知，例如有应用要等您解锁手机后才能连接：通知不会提到任何应用或工具，锁屏界面只显示其标题。快捷设置图块只显示开启或关闭。</li>
+</ul>
+<p><strong>它会保留的内容</strong>，因为没有这些它就无法工作：</p>
+<ul>
+<li>这个开关本身、您的外观和语言设置，以及数据包（它们是公开的列表）；</li>
+<li>在 Datapavan Advanced 中：您通过绕过网络限制的工具连接的应用以及 Datapavan 为该工具生成的密码、您排除在 Datapavan 的 VPN 之外的应用、跟踪器拦截的设置以及您允许的跟踪器、您的 DNS 设置，以及让应用通过网络自身代理连接的选择。只有在输入 Datapavan Advanced 的密码之后您才能看到它们，“立即删除所有内容”会删除它们。它们保存在一个文件中，用 Android 密钥库保管的密钥加密，因此手机文件的副本不会显示其中任何内容，除非制作副本的人能在那部手机上以 Datapavan Advanced 的身份运行代码；</li>
+<li>在 Datapavan Advanced 中，您的 WireGuard 配置，它们用手机安全硬件中的一个密钥加密，该密钥只在手机解锁期间才能打开它们。如果 Datapavan 在手机锁定时重新启动，通过这些配置连接的应用会等到您解锁手机。</li>
+</ul>
+<h2 id="它无法隐藏什么">它无法隐藏什么</h2>
+<ul>
+<li><strong>Datapavan 已安装。</strong> 没有 root 权限，任何应用都无法隐藏自己。Android 的应用列表会显示 Datapavan。Android 自己的记录可能显示您使用过它：屏幕使用时间、电池和流量使用情况，以及最近打开的应用。</li>
+<li><strong>Datapavan Advanced 是一个 VPN。</strong> 它运行时，Android 会显示其钥匙图标。一旦您允许它设置 VPN，Android 的 VPN 设置中就会列出它的名称，即使它处于关闭状态也是如此。</li>
+<li><strong>这项设置已开启。</strong> 任何拿到您已解锁手机的人都可以打开 Datapavan 的设置看到它。</li>
+<li><strong>您用来绕过网络限制的工具连接到哪里。</strong> 该工具运行时，“Now”会显示它连接到哪里，每次连接结束后保留十分钟，最迟到屏幕关闭为止：它的服务器、网桥和中继，以及它为您通过它连接的应用直接访问的网站。这些内容受 Datapavan Advanced 自己的密码保护。拿到密码的人能看到它们，并可能让某个网桥或服务器被封锁，所有使用它的人都会受到影响。</li>
+</ul>
+<p>它还有一些代价：您只能在屏幕关闭之前撤销更改，每次检查您的应用都要重新读取所有应用，并且每次您回到 Datapavan Advanced 时它都会要求输入它的密码。在一部 2019 年的中端手机上，算上 Android 自带的应用约有 400 个应用，每次检查大约需要 15 秒；在安装或更新后的最初几次启动时，最长约需 20 秒。应用越多，耗时越长。</p>
+<p>Datapavan 不提供伪装的图标或名称。伪装只会改变桌面启动器：Android 的设置、电池和流量使用界面、通知，以及（对于 Datapavan Advanced）VPN 仍会显示真实名称；而且被发现的伪装，看起来可能比一个公开摆在那里的普通安全应用更可疑。</p>
+<h2 id="datapavan-advanced-自己的密码">Datapavan Advanced 自己的密码</h2>
+<p>开启“不在这部手机上保留任何内容”后，Datapavan Advanced 有一个自己的密码，手机的解锁密码无法打开它，这样手机在被迫解锁时，它不会随之被打开。这个密码至少由 6 位数字或字母组成，并且从不被保存。屏幕关闭时，以及您一离开它的界面，它就会锁定。输错五次后，每次尝试都要等待更长时间；输错密码不会删除任何内容。它有意不使用指纹或面部识别：这些比密码更容易被强迫使用。如果您忘记了密码，“忘记密码”只提供删除它所保护内容的选项。</p>
+<h2 id="在搜查之前卸载">在搜查之前卸载</h2>
+<p>要完全不留下 Datapavan 的痕迹，请在手机被翻看之前将其移除，之后再从您信任的来源重新安装。留在下载内容中的 APK 文件也会被发现。</p>
+<ul>
+<li>移除 Datapavan Basic 也会删除它的设置。如果“不在这部手机上保留任何内容”处于关闭状态，还会删除计划的历史记录和传感器检查。</li>
+<li>移除 Datapavan Advanced 还会删除它自己的密码和您的 WireGuard 配置。它会忘记哪些应用通过您的工具连接，以及您允许了哪些跟踪器。您需要重新设置这一切。</li>
+<li>即使您移除了 Datapavan Basic，Google Play 仍会把它保留在您 Google 账号的应用列表中。</li>
+</ul>
+<h2 id="android-的私密空间">Android 的私密空间</h2>
+<p>在 Android 15 及更高版本上，如果您的手机制造商提供此功能，Android 的私密空间会在锁定时，将安装在其中的应用从桌面启动器、最近使用的应用、通知和“设置”中隐藏（<a href="https://source.android.com/docs/security/features/private-space">Android 的文档</a>）。仍可能有人要求您打开它。</p>
+<ul>
+<li>Datapavan Basic 可以安装在其中，但这样它只会检查空间内的应用，而不会检查手机上的其他应用。</li>
+<li>Datapavan Advanced 不适合放在其中：空间锁定时，其中的应用会停止运行，而且 VPN 只覆盖它自己所在空间的应用。</li>
+</ul>
+<h2 id="紧急应用和立即删除所有内容">紧急应用和“立即删除所有内容”</h2>
+<p>开启“不在这部手机上保留任何内容”后，“<strong>立即删除所有内容</strong>”会出现在每个版本的主菜单中，以及 Datapavan Advanced 的锁定界面上：点按一次，再确认一次。它会删除 Datapavan 保留的所有内容，但不包括这个开关、您的外观和语言设置、数据包、Datapavan Advanced 自己的密码以及您连接的紧急应用，这样之后拿到手机的人就无法设置新的密码来查看“Now”。它还会删除您的 WireGuard 配置以及用于打开它们的密钥。您通过您的工具或 WireGuard 配置连接的应用会继续这样连接，直到 Datapavan Advanced 的 VPN 停止，这样在此期间它们都不会直接连接出去；之后您需要重新选择它们。如果在您之前 Android 自行重新启动了 VPN（例如手机重启后始终开启的 VPN 就会这样），它会暂停所有应用的连接，使任何应用都不会直接连接出去，直到您重新完成 Datapavan Advanced 的设置：您输入密码后，设置的第一行会说明这一点。</p>
+<p>两个版本还会响应<strong>紧急应用</strong>，例如 <a href="https://guardianproject.info/code/panickit/">Ripple</a>，它可以通过一个按钮或快捷方式发送信号。您需要自己从紧急应用中连接它，并在 Datapavan 中确认；不会有任何东西替您连接。只有您连接的那个应用（按其包名和签名证书核验）才能让 Datapavan 删除所有内容。来自任何其他应用的信号只会锁定 Datapavan Advanced，在 Basic 中则不起任何作用。连接紧急应用时，如果已设置 Datapavan Advanced 的密码，总是会先要求输入它。</p>
+<h2 id="当着他人的面删除">当着他人的面删除</h2>
+<p>Datapavan 没有用于删除所有内容的第二个密码，没有打开空白应用的诱饵密码，也不会在输错密码后删除内容。开启这项设置后，在搜查时几乎没有什么可删除的；如果您想删除，可以在搜查之前进行。</p>
+<p>有些系统为整部手机提供这样的密码：GrapheneOS 有一个胁迫 PIN 码，输入后会清除手机数据（<a href="https://grapheneos.org/features">GrapheneOS</a>）。当着搜查者的面清除手机数据，本身就可能被起诉：2025 年，一名旅行者被指在边境搜查期间以这种方式清除了手机数据，随后依据一项禁止为阻止扣押而毁坏财物的法律被起诉，并表示不认罪（<a href="https://freedom.press/digisec/blog/protester-targeted-by-doj-over-phone-wiping-duress-passcode/">新闻自由基金会（Freedom of the Press Foundation）</a>）。Datapavan 不建议您这样做，也不建议您不这样做；选择权在您。</p>
+</div></section></main>
+<div class="w"><footer><div class="fl"><a href="../news/">新闻</a>
+<a href="../bots/">机器人能看到什么</a>
+<a href="../../guides/" hreflang="en">您的工具与 Datapavan Advanced 并用（英文）</a>
+<a href="../privacy/">隐私说明</a>
+<a href="../accessibility/">无障碍</a>
+<a href="../map/">网站地图</a>
+<a href="https://github.com/visadahyu/datapavan/security/advisories/new">私下报告漏洞</a>
+<a href="https://github.com/visadahyu/datapavan/blob/main/SECURITY.md">安全策略</a><a href="https://github.com/visadahyu/datapavan/blob/main/docs/REVIEW.md">如何审查 Datapavan</a>
+<a href="https://github.com/visadahyu/datapavan">源代码</a></div><p>依据 Apache License 2.0 发布的自由软件。</p><p>此页面不设置 Cookie，也不从其他服务器加载任何内容。</p></footer></div>
+</body>
+</html>
