@@ -13,10 +13,19 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
+import java.util.concurrent.Callable
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Delayed
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.Semaphore
+import java.util.concurrent.SynchronousQueue
+import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -36,8 +45,10 @@ import org.junit.Test
  * nothing on its caller's thread, which is the main one in the service, where Android forbids network I/O and a TLS
  * close writes its close_notify; a query in flight at the change is asked again and answered; what an open in flight
  * across the change brings is closed unused, and its query answered by a fresh connection; a server that takes TCP and
- * never answers TLS, or trickles its answer, fails the exchange in time, with one open for every lookup that waits.
- * Against TLS servers on the loopback with the DNS lab's test certificates, each wait bounded.
+ * never answers TLS, or trickles its answer, fails the exchange in time, with one open for every lookup that waits;
+ * two queries that run out their time together on a silent connection are answered once each, and nothing throws on
+ * its reader's thread (CI run 47075547223). Against TLS servers on the loopback with the DNS lab's test certificates,
+ * each wait bounded.
  */
 class DotClientTest {
     private val certs = File("../../scripts/dnslab/certs")
@@ -200,7 +211,12 @@ class DotClientTest {
         }
     }
 
-    private fun client(now: () -> Int = generation::get, socket: () -> Socket = { Recording() }) = DotClient(
+    private fun client(
+        now: () -> Int = generation::get,
+        timers: ScheduledExecutorService = this.timers,
+        work: ExecutorService = this.work,
+        socket: () -> Socket = { Recording() },
+    ) = DotClient(
         { socket() },
         { SSLContext.getInstance("TLS").apply { init(null, arrayOf(SystemTrust.manager(listOf(certificate("ca")))), null) } },
         timers,
@@ -592,5 +608,199 @@ class DotClientTest {
         failed(2, Exchanger.REFUSED)
         noMoreReplies()
         assertEquals("no fresh connection", 1, accepted.size)
+    }
+
+    @Test
+    fun twoQueriesThatRunOutTheirTimeTogetherOnASilentConnectionAreAnsweredOnceEachAndNothingThrows() {
+        // CI run 47075547223: the network part's process died of a NoSuchElementException out of ConcurrentHashMap's
+        // key iterator, about CALL_MS after a lookup's two queries went out on a DoT connection the lab's censor had
+        // silenced. The first query's timer retires the connection, whose reader then answers what still waits on it,
+        // while the second query's timer, on the timers' thread, takes that same query out. Here the client's timers
+        // are run by hand: the first on this thread, the second on a thread of its own, let go as the reader starts on
+        // what waits and after a delay that each trial moves toward the moment the reader takes the query (later when
+        // the timer took it first, earlier when it found it gone), so that the trials meet the reader at many points of
+        // its way there. On the code before the fix the reader threw within the first dozen trials in each of ten runs.
+        val server = server { _, _ -> Act.HOLD }
+        val racer = Racer().apply { start() }
+        val closing = AtomicBoolean()
+        val armed = AtomicBoolean()
+        // The reader's own close cancels the idle timer, the last call out of the client before it reads what waits:
+        // once the socket's close has begun, that cancel is the reader's.
+        val timers = HandTimers { timer ->
+            if (timer.ms == IDLE_MS && closing.get() && armed.compareAndSet(true, false)) racer.go = true
+        }
+        val work = Watched()
+        val client = client(timers = timers, work = work) { Recording { closing.set(true) } }
+        var delay = 0L
+        try {
+            repeat(TRIALS) { trial ->
+                closing.set(false)
+                racer.go = false
+                asked.clear()
+                val tickets = setOf(1_000L + 2 * trial, 1_001L + 2 * trial)
+                tickets.forEach { ask(client, it, server) }
+                repeat(2) { assertNotNull("trial $trial: a query on the connection", asked.poll(10, TimeUnit.SECONDS)) }
+                val (first, second) = timers.queries(2)
+                armed.set(true)
+                racer.race(second, delay)
+                first.run()
+                racer.finished()
+                // The second timer's answer, if it took its query, went out on its own thread before it ended.
+                val got = mutableListOf(reply(), replies.poll())
+                if (got.last() == null) {
+                    // The reader took the second query: asked once more on a fresh connection, where its time runs out.
+                    delay = (delay - STEP_NS).coerceAtLeast(0)
+                    assertNotNull("trial $trial: asked again on a fresh connection", asked.poll(10, TimeUnit.SECONDS))
+                    timers.queries(1).single().run()
+                    got[1] = reply()
+                } else {
+                    delay = (delay + STEP_NS).coerceAtMost(MAX_DELAY_NS)
+                }
+                assertEquals("trial $trial: each lookup answered once", tickets, got.map { it!!.first }.toSet())
+                assertEquals("trial $trial", listOf(Exchanger.TIMEOUT, Exchanger.TIMEOUT), got.map { it!!.second })
+                work.idle()
+                work.thrown.firstOrNull()?.let { throw AssertionError("trial $trial: a task of the client threw", it) }
+                assertEquals("trial $trial: no connection left", 0 to 0, client.counts())
+            }
+            noMoreReplies()
+        } finally {
+            racer.interrupt()
+            timers.shutdownNow()
+            work.shutdownNow()
+        }
+    }
+
+    /** A timer that never runs by itself: the test [run]s it, once, on the thread it chooses. */
+    private class Timer(
+        private val task: Runnable,
+        val ms: Long,
+        private val cancelling: (Timer) -> Unit,
+    ) : ScheduledFuture<Any?> {
+        /** 0 waiting, 1 run, 2 cancelled. */
+        private val state = AtomicInteger()
+
+        val waiting: Boolean get() = state.get() == 0
+
+        fun run() {
+            if (state.compareAndSet(0, 1)) task.run()
+        }
+
+        override fun cancel(mayInterruptIfRunning: Boolean): Boolean {
+            cancelling(this)
+            return state.compareAndSet(0, 2)
+        }
+
+        override fun isCancelled() = state.get() == 2
+
+        override fun isDone() = state.get() != 0
+
+        override fun get(): Any? = null
+
+        override fun get(timeout: Long, unit: TimeUnit): Any? = null
+
+        override fun getDelay(unit: TimeUnit) = unit.convert(ms, TimeUnit.MILLISECONDS)
+
+        override fun compareTo(other: Delayed) =
+            getDelay(TimeUnit.NANOSECONDS).compareTo(other.getDelay(TimeUnit.NANOSECONDS))
+    }
+
+    /** The client's timers, kept for the test to run by hand; [cancelling] hears each cancel on its caller's thread. */
+    private class HandTimers(private val cancelling: (Timer) -> Unit) : ScheduledThreadPoolExecutor(1) {
+        private val all = CopyOnWriteArrayList<Timer>()
+
+        override fun schedule(command: Runnable, delay: Long, unit: TimeUnit): ScheduledFuture<*> =
+            Timer(command, unit.toMillis(delay), cancelling).also { all += it }
+
+        @Suppress("UNCHECKED_CAST")
+        override fun <V> schedule(callable: Callable<V>, delay: Long, unit: TimeUnit): ScheduledFuture<V> =
+            Timer({ callable.call() }, unit.toMillis(delay), cancelling).also { all += it } as ScheduledFuture<V>
+
+        /** The [n] queries' timers that wait, in the order they were set: a handshake's own is cancelled at its end. */
+        fun queries(n: Int): List<Timer> = all.filter { it.waiting && it.ms == Exchanger.CALL_MS }.also {
+            assertEquals("the queries' timers that wait", n, it.size)
+        }
+    }
+
+    /**
+     * The second timers' thread: runs [race]'s timer as soon as [go] is set, after spinning through its delay, so that
+     * it meets the reader within tens of nanoseconds, where a thread woken from a park would come microseconds late.
+     */
+    private class Racer : Thread("test-dns-racer") {
+        @Volatile
+        var go = false
+
+        @Volatile
+        private var timer: Timer? = null
+
+        @Volatile
+        private var delay = 0L
+        private val start = Semaphore(0)
+        private val end = Semaphore(0)
+
+        init {
+            isDaemon = true
+        }
+
+        fun race(timer: Timer, delay: Long) {
+            this.timer = timer
+            this.delay = delay
+            start.release()
+        }
+
+        fun finished() = assertTrue("the second timer ran", end.tryAcquire(10, TimeUnit.SECONDS))
+
+        override fun run() {
+            try {
+                while (true) {
+                    start.acquire()
+                    // Bounded: a trial whose reader never came still ends.
+                    val until = System.nanoTime() + 5_000_000_000L
+                    while (!go && System.nanoTime() - until < 0) Thread.onSpinWait()
+                    val from = System.nanoTime()
+                    while (System.nanoTime() - from < delay) Thread.onSpinWait()
+                    timer?.run()
+                    end.release()
+                }
+            } catch (_: InterruptedException) {
+            }
+        }
+    }
+
+    /** The client's work threads and what a task of theirs threw: on Android, a reader that throws ends the process. */
+    private class Watched : ThreadPoolExecutor(
+        0,
+        Int.MAX_VALUE,
+        60,
+        TimeUnit.SECONDS,
+        SynchronousQueue(),
+        { task ->
+            Thread(task, "test-dns-watched").apply {
+                isDaemon = true
+                // Kept in [thrown] and told by the test, not printed.
+                uncaughtExceptionHandler = Thread.UncaughtExceptionHandler { _, _ -> }
+            }
+        },
+    ) {
+        val thrown = CopyOnWriteArrayList<Throwable>()
+
+        override fun afterExecute(task: Runnable?, thrown: Throwable?) {
+            if (thrown != null) this.thrown += thrown
+        }
+
+        /** Waits until no task runs: every reader has ended, and what it handed on with it. */
+        fun idle() {
+            val until = System.nanoTime() + 10_000_000_000L
+            while (activeCount > 0) {
+                assertTrue("the client's tasks still run", System.nanoTime() - until < 0)
+                Thread.sleep(1)
+            }
+        }
+    }
+
+    private companion object {
+        const val IDLE_MS = Exchanger.IDLE_SECONDS * 1_000
+        const val TRIALS = 100
+        const val STEP_NS = 100L
+        const val MAX_DELAY_NS = 100_000L
     }
 }

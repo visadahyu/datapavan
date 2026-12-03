@@ -446,8 +446,12 @@ internal class DotClient(
             } finally {
                 // However the loop ended: nothing more is read, and each query still waiting is answered once, taken
                 // out one at a time, so that its timer, a send that failed or this never answer it twice or drop it.
+                // The keys are walked by their own iterator, which asks before each next one and lets a key go
+                // meanwhile; never through a copy such as toList(), which for a single key reads the size and then
+                // takes the next key without asking: a timer that took that key between the two threw here, on the
+                // reader's thread, and ended the process (CI run 47075547223).
                 shut()
-                for (id in waiting.keys.toList()) waiting.remove(id)?.let { settle(it, outcome) }
+                for (id in waiting.keys) waiting.remove(id)?.let { settle(it, outcome) }
             }
         }
 
