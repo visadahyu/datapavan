@@ -629,7 +629,7 @@ class DotClientTest {
         // are run by hand: the first on this thread, the second on a thread of its own, let go as the reader starts on
         // what waits and after a delay that each trial moves toward the moment the reader takes the query (later when
         // the timer took it first, earlier when it found it gone), so that the trials meet the reader at many points of
-        // its way there. On the code before the fix the reader threw within the first dozen trials in each of ten runs.
+        // its way there. On the code before the fix the reader threw in every run, within its first 30 trials.
         val server = server { _, _ -> Act.HOLD }
         val racer = Racer().apply { start() }
         val closing = AtomicBoolean()
