@@ -282,11 +282,20 @@ internal class DotClient(
         var again = true
     }
 
+    /** What an ID on a connection holds: a query that waits for its answer, or [Late], one that timed out. */
+    private sealed interface Slot
+
     /** A query sent on a connection, its timer, and the frames the connection had [heard][Connection.heard] before it went out. */
-    private class Waiting(val exchange: Exchange, val heard: Int) {
+    private class Waiting(val exchange: Exchange, val heard: Int) : Slot {
         @Volatile
         var timer: ScheduledFuture<*>? = null
     }
+
+    /**
+     * The ID of a query that timed out, whose answer may still come: kept in the same slot until that answer comes or
+     * the connection ends, so that no other query draws it meanwhile and no later query is handed that answer.
+     */
+    private object Late : Slot
 
     /** How a connection's end treats the queries it still waits for; it only rises, in this order. */
     private enum class Closing {
@@ -315,8 +324,8 @@ internal class DotClient(
         @Volatile
         private var silent = false
 
-        /** The IDs of queries that timed out on it, whose answers may still come: drawn for no other query meanwhile. */
-        private val late = ConcurrentHashMap.newKeySet<Int>()
+        /** The answers it owes: queries that timed out on it, whose IDs it keeps as [Late]. */
+        private val owed = AtomicInteger()
 
         /**
          * The DNS frames read on it, an answer to a query that waits or not (a late one shows the stream flows too). The
@@ -326,7 +335,13 @@ internal class DotClient(
         private var heard = 0
 
         private val output: OutputStream = socket.outputStream
-        private val waiting = ConcurrentHashMap<Int, Waiting>()
+
+        /**
+         * Its IDs in use, each with what it holds. One map for the queries that wait and the IDs of those that timed out:
+         * each step from one to the other is a single atomic change of one slot, so that no query draws an ID whose
+         * answer may still come, and no late answer reaches a query that drew its ID, whatever the threads do between.
+         */
+        private val waiting = ConcurrentHashMap<Int, Slot>()
         private var idle: ScheduledFuture<*>? = null
 
         init {
@@ -342,26 +357,18 @@ internal class DotClient(
         fun send(exchange: Exchange): Boolean {
             val entry = Waiting(exchange, heard)
             var id: Int
-            do {
-                id = random.nextInt(0x10000)
-                var taken = waiting.putIfAbsent(id, entry) != null
-                // A timed-out query's ID goes into [late] before its slot is freed, so it is seen here once the slot is ours.
-                if (!taken && id in late) {
-                    waiting.remove(id, entry)
-                    taken = true
-                }
-            } while (taken)
+            // An ID that a query waits under, or that a timed-out one keeps ([Late]), is taken: another is drawn.
+            do id = random.nextInt(0x10000) while (waiting.putIfAbsent(id, entry) != null)
             if (!open) return !waiting.remove(id, entry)
             val sent = id
             entry.timer = timers.schedule({
-                // Taken before the ID is freed, so that no query draws it while its answer may still come.
-                late += sent
-                if (waiting.remove(sent, entry)) {
+                // The query becomes a late one in one step, its ID kept: the reader, a failed send or a close that took
+                // it first leaves nothing to replace.
+                if (waiting.replace(sent, entry, Late)) {
+                    val late = owed.incrementAndGet()
                     reply(exchange.ticket, Exchanger.TIMEOUT, null)
                     // Nothing heard since it went out: the stream is dead or stalled, not one answer slow.
-                    if (heard == entry.heard || late.size > MAX_LATE) retire(silent = true)
-                } else {
-                    late -= sent
+                    if (heard == entry.heard || late > MAX_LATE) retire(silent = true)
                 }
             }, Exchanger.CALL_MS, TimeUnit.MILLISECONDS)
             val query = exchange.query
@@ -432,11 +439,15 @@ internal class DotClient(
                     heard++
                     if (length < 2) continue
                     val id = ((answer[0].toInt() and 0xff) shl 8) or (answer[1].toInt() and 0xff)
-                    val entry = waiting.remove(id)
-                    if (entry == null) {
+                    val entry = when (val slot = waiting.remove(id)) {
+                        is Waiting -> slot
                         // A late answer, to a query that timed out: its ID is free again.
-                        late -= id
-                        continue
+                        Late -> {
+                            owed.decrementAndGet()
+                            continue
+                        }
+                        // An answer to no query of this connection's.
+                        null -> continue
                     }
                     entry.timer?.cancel(false)
                     answer[0] = 0
@@ -453,8 +464,9 @@ internal class DotClient(
                 // meanwhile; never through a copy such as toList(), which for a single key reads the size and then
                 // takes the next key without asking: a timer that took that key between the two threw here, on the
                 // reader's thread, and ended the process (CI run 47075547223).
+                // A late ID's slot goes with the connection, unanswered: its query had its timeout.
                 shut()
-                for (id in waiting.keys) waiting.remove(id)?.let { settle(it, outcome) }
+                for (id in waiting.keys) (waiting.remove(id) as? Waiting)?.let { settle(it, outcome) }
             }
         }
 
@@ -487,7 +499,8 @@ internal class DotClient(
 
         private fun idleOut() {
             if (!open) return
-            if (waiting.isNotEmpty()) return rearm()
+            // A late ID alone keeps no connection: no query waits on it.
+            if (waiting.values.any { it is Waiting }) return rearm()
             // As a change closes it: a query that raced the timer onto it is asked again on a fresh one.
             retire()
         }
