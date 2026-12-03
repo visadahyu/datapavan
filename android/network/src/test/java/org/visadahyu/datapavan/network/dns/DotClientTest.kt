@@ -184,8 +184,9 @@ class DotClientTest {
     }
 
     /**
-     * A plain socket that records the thread of each write to it and of its close: TLS's close_notify is a write.
-     * [closing] runs as it is closed, before the close itself.
+     * A plain socket that records the thread of each write to it, of its input's shutdown and of its close: TLS's
+     * close_notify is a write. [closing] runs first as its input is shut down or it is closed, before either: TLS 1.3's
+     * close shuts the input beneath before it closes the socket, and either wakes a reader blocked on it.
      */
     private inner class Recording(private val closing: () -> Unit = {}) : Socket() {
         override fun getOutputStream(): OutputStream {
@@ -203,10 +204,16 @@ class DotClientTest {
             }
         }
 
+        override fun shutdownInput() {
+            closing()
+            events += "shutdown" to Thread.currentThread()
+            super.shutdownInput()
+        }
+
         override fun close() {
+            closing()
             events += "close" to Thread.currentThread()
             closes.put(Thread.currentThread())
-            closing()
             super.close()
         }
     }
