@@ -67,6 +67,15 @@ echo "== Basic for Google Play $play_version"
 "${gradle[@]}" -Pdatapavan.edition=play :app:bundleRelease
 cp "$app/build/outputs/bundle/release/app-release.aab" "$OUT/datapavan-basic-play-$play_version-unsigned.aab"
 cp "$app/build/reports/jvm-components/release.txt" "$classpaths/play.txt"
+# No release is profileable (W9 part 4, docs/network-memory.md). check.sh android reads Basic's and Advanced's APKs
+# and bundles; the Play edition is built only here, so its bundle is read here: its manifest is protobuf, whose
+# strings are plain bytes.
+manifest=$(unzip -p "$OUT/datapavan-basic-play-$play_version-unsigned.aab" base/manifest/AndroidManifest.xml | tr -c '[:print:]' '\n')
+grep -q 'application' <<<"$manifest" || { echo "no manifest could be read from the Play bundle" >&2; exit 1; }
+if grep -qi 'profileable' <<<"$manifest"; then
+    echo "the Play bundle is profileable: a release never is (W9 part 4)" >&2
+    exit 1
+fi
 
 echo "== The software bills of materials"
 python3 -I "$ROOT/scripts/sbom.py" "$OUT" \
