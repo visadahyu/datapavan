@@ -664,6 +664,7 @@ Uptime: 1 Realtime: 1
         expect("the re-runs are said in the verdicts", sum("a screen-open burst, run once more" in l for l in lines), 2)
         expect("the median at open is no burst once they ran", any("footprint at open, 29.3 MB" in l for l in lines), True)
         expect("no burst, no re-run", rerun(run_dir(f"{tmp}/calm", [cycle(30000, 26000)] * 5)), [])
+        expect("the rerun command", main(["rerun", run_dir(f"{tmp}/calm-command", [cycle(30000, 26000)] * 5)]), 0)
 
         # The relative gate: eight cycles a side, as --compare's four blocks of four give.
         afters = [27000, 27300, 26800, 27500, 26900, 27200, 27600, 26700]
@@ -718,6 +719,10 @@ def main(args):
                              float(options.get("--load-slack-pct", 15)))
         print("\n".join(lines))
         return 1 if failed else 0
+    if len(args) == 2 and args[0] == "rerun":
+        for again in rerun(args[1]):
+            print(again)
+        return 0
     if len(args) == 3 and args[0] == "compare":
         lines, failed = compare(args[1], args[2])
         print("\n".join(lines))
