@@ -28,6 +28,13 @@ not meet.
 
 ### Added
 
+- An invitation to review Datapavan ([docs/REVIEW.md](docs/REVIEW.md)), linked from the README, SECURITY.md, the release
+  notes and the website's footer: where to start (the threat model, the paths ADR 0043 names for an outside reviewer,
+  the network part, the engine, the signing and the release), how to build it and check a released file, and how to
+  report privately. No independent review has been done yet; it is the first cost once funding comes.
+- A plan for withdrawing a release (docs/RELEASE.md, "Withdrawing a release"), with its notice written in advance
+  ([docs/withdrawal-notice.md](docs/withdrawal-notice.md)).
+
 - Datapavan Basic asks first (milestone W9, part 3, ADR 0047): at its first open, the one for Google Play too, it asks whether someone else could look through this phone, with what "Keep nothing on this phone" changes, what it costs and what it cannot hide, before the answer, and checks nothing until you answer. "Yes" and "I'm not sure" turn it on, "No" leaves it off; Back leaves it unanswered until the next open. Where an earlier version kept the plan's history, a sensor review or the last check's results, turning it on says first what it deletes. Nothing reads your location, SIM or language for it.
 - "Keep nothing on this phone" reaches the rest (W9, part 3), in Datapavan Advanced: the apps and tools you chose to see one by one go when the screen turns off, and are named there for what they do, "Show in full where APP connects through a proxy" and "Show where TOOL connects for itself", until the screen turns off, recording nothing; "Log where apps connect through your tool, WireGuard or a proxy" is off and greyed, at once, whatever was set before; the counts of apps' proxies, of tracker blocking and of the network's own proxy are forgotten with the live view; "Now" opens only once the phone is awake and the clear of this screen-on has run. Tracker blocking keeps the last check of your apps' code in memory, for the apps installed now, so that a screen-off does not weaken it, and says when some trackers wait for the next check. In both editions, with it on, the audit's screens close at screen-off, and nothing of an app looked at before comes back after Android ended the app. The switch's screen now also says what it cannot hide, what uninstalling each edition loses, and that Datapavan Basic in Android's private space checks only the apps in that space.
 - A list of the apps and tools you chose one by one (W9, part 3), in Datapavan Advanced: "See them", under the switch's note, behind Advanced's own code, each with "Stop".

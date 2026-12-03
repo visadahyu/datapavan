@@ -11,7 +11,7 @@ It comes as editions of one app ([ADR 0045](docs/decisions/0045-three-editions-o
 Basic**, which never has internet access, and **Datapavan Advanced**, whose first release, 0.2.0, adds a local VPN
 that shows where each app connects, with tracker blocking and encrypted DNS. Both are free and share one version
 line. From 0.2.0 both are published as **previews**: no one outside the project has reviewed their code or their
-security yet ([ADR 0039](docs/decisions/0039-release-gates.md)). **Datapavan Enterprise** is the edition for
+security yet ([ADR 0039](docs/decisions/0039-release-gates.md)); [docs/REVIEW.md](docs/REVIEW.md) invites a review. **Datapavan Enterprise** is the edition for
 organisations (stage 2).
 
 > Status: **pre-alpha.** Milestones M1 (the build skeleton), M2 (the app and permission audit), M3
@@ -271,6 +271,7 @@ The history and meaning of both names are in [docs/NAMES.md](docs/NAMES.md); log
 | [docs/spikes/](docs/spikes/) | Feasibility spikes and what they found on real devices |
 | [docs/NAMES.md](docs/NAMES.md), [brand/](brand/README.md) | Names, logos and colours |
 | [PRIVACY.md](PRIVACY.md), [SECURITY.md](SECURITY.md) | Privacy policy, vulnerability reporting |
+| [docs/REVIEW.md](docs/REVIEW.md) | How to review Datapavan: where to start, how to build and check a release, how to report |
 | [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [CHANGELOG.md](CHANGELOG.md) | Working on the project |
 
 ## How this project is built

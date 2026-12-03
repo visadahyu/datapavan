@@ -1,6 +1,6 @@
 The sentence changed with 0.2.0: until 0.1.2 it said that genuine Datapavan has no internet access, which stays true of Basic.
 
-Both editions are previews. No one outside the project has reviewed their code or their security yet. An independent review is the first thing the project will pay for once it has funding. Until then, SECURITY.md says how to report a flaw.
+Both editions are previews. No one outside the project has reviewed their code or their security yet. An independent review is the first thing the project will pay for once it has funding. Until then, a review by anyone is welcome: docs/REVIEW.md says where to start, how to build it, how to check a released file and how to report a flaw privately.
 
 The release gates this release has not met yet (ADR 0039 names each one here, so that none is skipped in silence):
 - The CI matrix from Android 10 up: CI runs its emulator checks on Android 15 only. Parts of them, and the release's rehearsal, run on emulators of other versions from Android 10 up on the development computer, not in CI. More emulator images in CI come after 0.2.0.

@@ -102,6 +102,9 @@ browser takes the page's paper in each scheme (site/assets/style.css). */}}
 <a href="{{ $toLang }}map/">{{ $t.foot_map }}</a>
 <a href="{{ site.Params.repo }}/security/advisories/new">{{ $t.foot_report }}</a>
 <a href="{{ site.Params.repo }}/blob/main/SECURITY.md">{{ $t.foot_security }}</a>
+{{- /* An invitation to review the code (the maintainer's decision D1, 2026-11-30), on GitHub beside the security
+policy; a language shows it once its translation lands (ADR 0030). */}}
+{{- with $t.foot_review }}<a href="{{ site.Params.repo }}/blob/main/docs/REVIEW.md">{{ . }}</a>{{ end }}
 <a href="{{ site.Params.repo }}">{{ $t.foot_source }}</a></div><p>{{ $t.foot_licence }}</p><p>{{ $t.foot_clean }}</p></footer></div>
 </body>
 </html>

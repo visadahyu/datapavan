@@ -284,6 +284,50 @@ the maintainer in person and the offline system, in the strategy repository's st
     [fastlane/](../fastlane/) holds Basic's store texts, which F-Droid reads from the repository. Both editions are
     filed from 2027-01-28 ([CHANNELS.md](CHANNELS.md)).
 
+## Withdrawing a release
+
+When a published release does harm, such as a flaw that exposes its users or a build that breaks phones, it is
+withdrawn: no channel offers it any more, the site goes back to the release before it, and a notice says why and what
+to do. Android does not let an older version be installed over a newer one, so a withdrawal stops new installs and
+updates only; the users who have it get the fix as a new release with a higher `versionCode`, made as "Every release"
+says. A key that leaked is "Rotating a key", step 6, not this.
+
+- **Who:** the maintainer decides to withdraw, and says which release and why. The coordinator then does the GitHub
+  and website steps; Google Play and F-Droid are the maintainer's own, as their accounts are.
+- **The notice,** written in advance in [withdrawal-notice.md](withdrawal-notice.md): a copy filled in with the
+  version, the date, the reason in plain words and what to do, before any step below, so that every channel says the
+  same. It is not signed, since the notes key needs an offline boot and the notice must not wait for one; it names
+  the version, whose signed notes stay published.
+- **GitHub Releases:** the notice goes at the top of the release's text, the release is marked a pre-release so that
+  GitHub no longer calls it the latest, the release before it is marked the latest again, and both APKs are taken off
+  it; the signed notes, their signature and `SHA256SUMS` stay, so that an installed copy can still be checked:
+
+  ```sh
+  gh release edit v<version> --prerelease --notes-file <the filled notice, then the release's text>
+  gh release edit v<previous> --latest
+  gh release delete-asset v<version> datapavan-basic-<version>.apk --yes
+  gh release delete-asset v<version> datapavan-advanced-<version>.apk --yes
+  ```
+
+  The tag stays: the signed notes name its commit. Obtainium leaves pre-releases out unless its user asked for them,
+  and finds no APK in this release any more, so it should offer the release before; this has not been tried. The
+  notice is also opened as an issue and pinned.
+- **The website:** the site goes back to the release before, by deploying again the `docs/site` of the commit it was
+  last deployed from before the withdrawn release's publication (step 8), which the deploy record names. The withdrawn
+  APKs are taken out of `download/` on the server, and the previous release's files stay there. Then
+  `scripts/indexnow.py`, as after any deploy. `main` keeps naming the withdrawn version until the fix is published:
+  `scripts/check-truth.py` takes the newest tag as the current release and has no notion of a withdrawn one, so a
+  commit that put the previous release back on `main` would fail it. The README's status line says, in a sentence of its own, that the
+  version is withdrawn, with a link to the notice: the check reads the first date after the version's name in its
+  sentence as the day it was published.
+- **F-Droid** (from 2027): the maintainer files a merge request to `fdroiddata` that adds `disable:` with the reason to
+  the withdrawn build in each edition's recipe, and points `CurrentVersion` and `CurrentVersionCode` back at the build before. F-Droid offers it
+  until its reviewers merge the request and its index is rebuilt.
+- **Google Play** (Datapavan Basic only): the maintainer halts the release in Play Console, where Play allows it (a
+  release still in a staged rollout can be halted), and sends a release with a higher `versionCode` as soon as there is
+  a fix. Play cannot give its users an older version, and Google's signature on Play's copy means only Play can serve
+  it. A release on the closed track is replaced there the same way.
+
 ## Restoring a key stick
 
 ADR 0049's decision 4, "The restore", when a key stick is lost or dead and two of its three share media remain. One

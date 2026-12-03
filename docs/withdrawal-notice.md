@@ -1,0 +1,30 @@
+<!--
+The notice published when a release is withdrawn (docs/RELEASE.md, "Withdrawing a release"), written in advance so
+that it does not have to be written in a hurry. Copy it, fill in every part in angle brackets, delete the lines that do
+not apply, and keep it plain: what is wrong, what it can do on a phone, and what to do. Name no person, no country and
+no other app's maker. This comment is not published.
+-->
+
+# Datapavan <edition or editions> <version> is withdrawn
+
+On <date>, we withdrew Datapavan <edition or editions> <version>, released on <release date>.
+
+**Why:** <one or two plain sentences: what is wrong, and what it can do on a phone. If it is a security flaw that is
+not fixed yet, say only what a user needs to know to protect themselves, and that the details follow with the fix.>
+
+**What to do:**
+
+- **If you have not installed <version>:** install <previous version> from the website or from GitHub, or wait for
+  <fixed version>.
+- **If you installed <version>:** <what to do now, for example: "turn Datapavan Advanced's VPN off on its network
+  screen until you have <fixed version>".> Android does not let an older version be installed over a newer one, so
+  the fix comes as a new version, <fixed version>, which we will publish <when, or "as soon as it is ready">. To go
+  back to <previous version> now, uninstall <version> first. That deletes everything Datapavan kept on this phone.
+- **Your copy is still genuine:** its signing key did not leak, and "Is this copy genuine?" still says so.
+  <If a key did leak, delete this line and follow docs/RELEASE.md, "Rotating a key", step 6, whose public notice says what to do.>
+
+The APKs of <version> are no longer offered on GitHub or on the website. Its signed release notes and SHA256SUMS stay
+on GitHub, so that a copy already installed can still be checked.
+
+Questions: the issue tracker, <https://github.com/visadahyu/datapavan/issues>. Anything private:
+security@datapavan.org.

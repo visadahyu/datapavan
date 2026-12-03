@@ -468,6 +468,7 @@
  "verify_how": "Compare it with a tool other than Datapavan itself, since a modified copy can show any text: for example AppVerifier on the phone, or apksigner verify --print-certs on a computer.",
  "foot_report": "Report a vulnerability privately",
  "foot_security": "Security policy",
+ "foot_review": "How to review Datapavan",
  "foot_privacy": "Privacy notes",
  "foot_bots": "What a bot can see",
  "foot_guides": "Your tool beside Datapavan Advanced",

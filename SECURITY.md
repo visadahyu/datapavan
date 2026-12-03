@@ -7,6 +7,10 @@ Datapavan is a security product. Reports of vulnerabilities are welcome and take
 > e-mail to security@datapavan.org. That address has no OpenPGP key, so mail to it is not end-to-end
 > encrypted: send a first contact without the details, and we will agree on a private channel.
 
+No one outside the project has reviewed Datapavan's code or its security yet, so both editions are published as
+previews. To review it, [docs/REVIEW.md](docs/REVIEW.md) says where to start, how to build it and how to check a
+released file.
+
 ## Reporting a vulnerability
 
 - **Do not** open a public issue for a vulnerability.
