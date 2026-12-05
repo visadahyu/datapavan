@@ -175,6 +175,6 @@ swipe_up
 tap "Delete"
 expect "Nothing yet."
 
-no_crash_since "$run_mark" "$DATAPAVAN" || fail "verify-plan.sh: $DATAPAVAN crashed during the check"
+no_crash_since "$run_mark" "$DATAPAVAN" || fail "$(crash_said $? verify-plan.sh "$DATAPAVAN")"
 echo "ok: no crash"
 echo "PASS: the plan handed off, recorded, noticed a change coming back, kept items, and deleted its journal"

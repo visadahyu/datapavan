@@ -120,6 +120,6 @@ within 20 screen_has "None of these signs was found." ||
     fail "Basic's page in the private space shows a signal, or no reading: $(adb shell cat "$DUMP" </dev/null | grep -o 'text="[^"]*"' | tr '\n' ' ')"
 ok "Basic's page about its copy says, in the private space, that it sees only the space's apps, and finds no signal"
 adb shell input keyevent KEYCODE_HOME </dev/null
-no_crash_since "$run_mark" "$BASIC" || fail "verify-private-space.sh: $BASIC crashed during the check"
+no_crash_since "$run_mark" "$BASIC" || fail "$(crash_said $? verify-private-space.sh "$BASIC")"
 ok "no crash"
 echo "== the private space check passed"

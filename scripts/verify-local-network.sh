@@ -200,6 +200,6 @@ for copy in legacy revoked; do
     case $copy:$b in legacy:connected | revoked:refused) ;; *) fail "$copy, targeting 36: its TCP through the VPN went $b" ;; esac
 done
 echo "ok: an app targeting 36 goes by its grant, the split one let through and a revoked one refused, as Android does"
-no_crash_since "$run_mark" || fail "verify-local-network.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-local-network.sh "$PKG")"
 echo "ok: no crash"
 echo "== local network check passed"

@@ -226,7 +226,7 @@ echo "ok: labels-find finds a label's name by its text, prints it in eight langu
 
 if [ "$API" -lt 33 ]; then
     echo "skipped: the screens, as Android $API sets no app's own language"
-    no_crash_since "$run_mark" || fail "verify-labels.sh: $PKG crashed during the check"
+    no_crash_since "$run_mark" || fail "$(crash_said $? verify-labels.sh "$PKG")"
     echo "== Android's own labels checked on the emulator"
     exit 0
 fi
@@ -322,6 +322,6 @@ fi
 
 set_phone_locale en-US || fail "the phone's language did not change back to English"
 PHONE_CHANGED=""
-no_crash_since "$run_mark" || fail "verify-labels.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-labels.sh "$PKG")"
 echo "ok: no crash"
 echo "== Android's own labels checked on the emulator"

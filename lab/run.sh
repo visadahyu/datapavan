@@ -768,7 +768,7 @@ esac
 
 # The probe's and the fixture's lines, streamed from logcat for the whole run into probe.raw: nothing is
 # cleared, so no line falls between a read and a clear. collect writes probe.log from it.
-a logcat -c
+a logcat -b main -c
 a logcat -v raw -s GapsProbe:I GapsFixture:I >"$OUT/probe.raw" 2>/dev/null &
 LOGCAT_PID=$!
 collect() {

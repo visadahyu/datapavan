@@ -123,8 +123,8 @@ accepted=$(grep -c '^accepted ' <<<"$log" || true)
 received=$(grep -E '^bytes [0-9]+ [1-9]' <<<"$log" || true)
 [ -z "$received" ] || fail "the stranger received bytes: $received"
 # adbd's own lines, which Android 17 writes for each shell command, quote the debug command that handed the password:
-# the check's own words, not the app's. The log since this check began: another check's lines in the same shard can
-# neither fail nor pass it.
+# the check's own words, not the app's. The log read: the system and crash buffers since this check began, so that
+# another check's lines in the same shard can neither fail nor pass it, and the main buffer since its last clear_log.
 seen=$( (adb logcat -d -T "$run_mark" </dev/null | grep -v ' adbd *: '; dump) 2>/dev/null | tr -d '\r')
 grep -qF "$PASSWORD" <<<"$seen" && fail "the password is in the log or the dump"
 refused=$(( $(counter "$STRANGER_PLACE") - before ))
@@ -217,6 +217,6 @@ adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
 echo "ok: the chain section says that another app held the tool's port"
 grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"
-no_crash_since "$run_mark" || fail "verify-tool-port.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-tool-port.sh "$PKG")"
 echo "ok: no crash"
 echo "== tool port check passed"

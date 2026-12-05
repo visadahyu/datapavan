@@ -248,6 +248,6 @@ else
     echo "ok: the network part's memory is within its budget and returns after the load; its baseline was not compared $NM_NOT_COMPARED"
 fi
 
-no_crash_since "$run_mark" || fail "verify-network-release.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-network-release.sh "$PKG")"
 echo "ok: no crash"
 echo "== Datapavan Advanced's release build passed"

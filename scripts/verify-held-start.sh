@@ -127,7 +127,7 @@ type_code() {
 # Restarts the emulator and waits until its user is unlocked; the emulator has no PIN here.
 reboot_and_unlock() {
     # A restart empties the crash buffer: a crash before it is read now.
-    no_crash_since "$run_mark" || fail "verify-held-start.sh: $PKG crashed during the check, before a restart"
+    no_crash_since "$run_mark" || fail "$(crash_said $? verify-held-start.sh "$PKG"), before a restart"
     adb shell sync </dev/null
     adb reboot </dev/null
     sleep 20
@@ -293,6 +293,6 @@ adb shell settings put secure always_on_vpn_lockdown 0
 sleep 3
 reboot_and_unlock
 ALWAYS_ON_SET=""
-no_crash_since "$run_mark" || fail "verify-held-start.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-held-start.sh "$PKG")"
 ok "no crash"
 echo "HELD START CHECK PASSED (Android $SDK)"

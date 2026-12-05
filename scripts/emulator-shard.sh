@@ -29,6 +29,11 @@
 # each check that reads the device's day fails, named, if its midnight is less than two hours away (adb-ui.sh's
 # check_day_guard).
 #
+# The shard fails, naming it, when either edition crashed on its emulator since the shard began, after its last check
+# whatever that check's result (shard_crashes): each check reads its own window, from its start to its last step, and
+# this one also holds the checks' cleanups and the time between checks (docs/ci-flakes.md, "A check keeps the crash
+# buffer").
+#
 # A shard installs apps, changes settings, sets a PIN and taps: it runs only on an emulator, named by its
 # serial (ANDROID_SERIAL=emulator-NNNN) and saying so itself, never on a phone or on "the only device adb
 # sees", since a phone may be attached beside the emulators.
@@ -38,6 +43,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Its log helpers (log_mark, no_crash_since); sourcing it changes nothing else.
+# shellcheck source=scripts/adb-ui.sh
+. "$ROOT/scripts/adb-ui.sh"
 SHARDS="network activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
 
 # The checks of shard $1, in order.
@@ -166,12 +174,36 @@ emulator_guard() {
 
 # At the shard's end: how long the check that ended it ran, and the evidence this shard kept. A TERM or an INT is a
 # failure.
+# Whether neither edition crashed on the emulator since the shard's mark (SHARD_MARK): read once, after the shard's
+# last check, whatever its result; each crash is printed. Fails when one did, or when the crash buffer could not be
+# read.
+shard_crashes() {
+    local pkg status bad=0
+    [ -z "${SHARD_CRASHES_READ:-}" ] && [ -n "${SHARD_MARK:-}" ] || return 0
+    SHARD_CRASHES_READ=1
+    for pkg in org.visadahyu.datapavan org.visadahyu.datapavan.advanced; do
+        status=0
+        no_crash_since "$SHARD_MARK" "$pkg" || status=$?
+        [ "$status" = 0 ] && continue
+        if [ "$status" = 2 ]; then
+            echo "== Emulator shard $shard: the crash buffer could not be read, so a crash of $pkg during the shard cannot be ruled out" >&2
+        else
+            echo "== Emulator shard $shard: $pkg crashed during the shard, in a check, a cleanup or between checks (above)" >&2
+        fi
+        bad=1
+    done
+    [ "$bad" = 0 ]
+}
+
 shard_end() {
     local status=$1
     [ -z "${SHARD_SIGNAL:-}" ] || [ "$status" != 0 ] || status=143
     if [ "$status" != 0 ] && [ -n "${check:-}" ]; then
         echo "== $check failed after $((SECONDS - check_began)) s (exit $status${SHARD_SIGNAL:+, stopped by SIG$SHARD_SIGNAL})" >&2
     fi
+    # After a failed check too, unless the runner stopped the shard, which leaves no time for it; the shard has failed
+    # already there, and a pass read it before its last line.
+    [ -n "${SHARD_SIGNAL:-}" ] || shard_crashes || true
     if [ -d "$EVIDENCE_DIR" ] && [ -n "$(ls -A "$EVIDENCE_DIR")" ]; then
         echo "== evidence kept in ${EVIDENCE_DIR#"$ROOT/"}/: $(ls "$EVIDENCE_DIR" | paste -sd ' ' -)" >&2
     fi
@@ -215,6 +247,8 @@ case "${1:-}" in
         trap 'SHARD_SIGNAL=TERM; exit 143' TERM
         trap 'SHARD_SIGNAL=INT; exit 130' INT
         echo "== Emulator shard $shard on $ANDROID_SERIAL, its time $(adb shell "date '+%H:%M %Z'" </dev/null | tr -d '\r'): $checks"
+        # The device's time before the shard's first check, from which shard_crashes reads.
+        SHARD_MARK=$(log_mark) || { echo "== Emulator shard $shard: the device's clock could not be read for its crash mark" >&2; exit 1; }
         for check in $checks; do
             check_began=$SECONDS
             case $check in
@@ -286,6 +320,7 @@ case "${1:-}" in
             echo "== $check passed in $((SECONDS - check_began)) s"
         done
         check=""
+        shard_crashes || exit 1
         echo "== Emulator shard $shard passed"
         ;;
 esac

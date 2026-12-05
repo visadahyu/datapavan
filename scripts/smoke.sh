@@ -141,7 +141,7 @@ echo "ok: the screen is protected, screenshots can be allowed, and leaving the s
 adb shell input keyevent KEYCODE_BACK
 
 adb shell pidof "$PKG" >/dev/null || fail "the app is no longer running"
-no_crash_since "$run_mark" || fail "smoke.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? smoke.sh "$PKG")"
 echo "ok: no crash"
 
 adb shell rm -f "$DUMP"

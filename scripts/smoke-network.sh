@@ -188,6 +188,6 @@ window_secure "$PKG" || fail "the network part's window was not protected again 
 echo "ok: the screen is protected, screenshots can be allowed, and leaving the screen protects it again"
 
 adb shell pidof "$PKG:network" >/dev/null || fail "the network part is no longer running"
-no_crash_since "$run_mark" || fail "smoke-network.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? smoke-network.sh "$PKG")"
 echo "ok: no crash"
 echo "== The network part's smoke test passed"

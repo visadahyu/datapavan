@@ -136,6 +136,6 @@ expect "Data pack $newer of "
 screen_has "Data pack $newer of .*, imported\\." || fail "the imported pack is not in use after a restart"
 expect "$fingerprint"
 
-no_crash_since "$run_mark" || fail "verify-datapack.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-datapack.sh "$PKG")"
 echo "ok: no crash"
 echo "== data pack verification passed"

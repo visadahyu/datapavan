@@ -309,6 +309,6 @@ if [ "$sdk" -ge 33 ]; then
     LAB_ON=""
 fi
 
-no_crash_since "$run_mark" "$DATAPAVAN" || fail "verify-identity.sh: $DATAPAVAN crashed during the check"
+no_crash_since "$run_mark" "$DATAPAVAN" || fail "$(crash_said $? verify-identity.sh "$DATAPAVAN")"
 echo "ok: no crash"
 echo "identity verification passed"

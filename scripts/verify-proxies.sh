@@ -1015,11 +1015,13 @@ fi
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 within 15 switch_in_effect off off || fail "the profile turned off restored the switch: $(dump | grep -E '^ *log-switch' || echo none)"
 
-# No password anywhere the network part writes or Android logs, in the log since this check began: another check's lines
-# in the same shard can neither fail nor pass it.
+# No password anywhere the network part writes or Android logs. The log read: the system and crash buffers since this
+# check began, so that another check's lines in the same shard can neither fail nor pass it, and the main buffer since
+# its last clear_log. adbd's own lines, which Android 17 writes for each shell command, quote the check's own commands
+# that hand the fixture the password (as verify-tool-port.sh says): the check's words, not the app's.
 shown="$(dump)
 $(dump log-today)
-$(adb logcat -d -T "$run_mark" | tr -d '\r')
+$(adb logcat -d -T "$run_mark" | grep -v ' adbd *: ' | tr -d '\r')
 $(adb logcat -d -b crash -T "$run_mark" 2>/dev/null | tr -d '\r')"
 ! grep -qF -- "$PROXYLAB_PASSWORD" <<<"$shown" || fail "the network part's dump, its log or the device's log shows the proxy's password"
 ! grep -qF -- "$PROXYLAB_USER" <<<"$shown" || fail "the network part's dump, its log or the device's log shows the proxy's user name"
@@ -1029,6 +1031,6 @@ echo "ok: no password, user name, Basic credential or MTProto key in the network
 
 dump log-destinations on >/dev/null
 dump messenger-clear >/dev/null
-no_crash_since "$run_mark" || fail "verify-proxies.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-proxies.sh "$PKG")"
 echo "ok: no crash"
 echo "== Apps' built-in proxies checked on the emulator"

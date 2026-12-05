@@ -261,6 +261,6 @@ within 10 gone_id settings-lost || fail "the card stayed after its button"
 within 10 sh -c "adb shell 'printf \"GET /ping HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n\" | toybox nc -w 6 $HOST $PORT' </dev/null 2>&1 | grep -q pong" ||
     fail "after the button adb's shell did not reach the server directly"
 ok "the card's button ends the hold, the marker and the notification, and the apps go their way"
-no_crash_since "$run_mark" || fail "verify-sealed-settings.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-sealed-settings.sh "$PKG")"
 ok "no crash"
 echo "SEALED SETTINGS CHECK PASSED"

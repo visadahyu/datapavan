@@ -299,7 +299,8 @@ rm -rf "$files"
 echo "ok: the log's files hold no destination in the clear"
 
 uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-# The log since this check began: another check's lines in the same shard can neither fail nor pass it.
+# The log read: the system and crash buffers since this check began, so that another check's lines in the same shard
+# can neither fail nor pass it, and the main buffer since the check's clear_log before the tunnel started.
 if adb logcat -d -T "$run_mark" --uid="$uid" 2>/dev/null | grep -qE "10\.0\.2\.2|network\.test|example\.(com|org)|8\.8\.8\.8"; then
     fail "a destination reached logcat"
 fi
@@ -405,6 +406,6 @@ for seed in ${LOG_MODEL_SEED:-3273579274 $(od -An -N4 -tu4 /dev/urandom | tr -d 
     echo "ok: the log's model test passed $steps steps of seed $seed"
 done
 
-no_crash_since "$run_mark" || fail "verify-log.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-log.sh "$PKG")"
 echo "ok: no crash"
 echo "== The network part's connection log passed"

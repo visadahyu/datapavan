@@ -251,8 +251,8 @@ if [ "$sdk" -ge 34 ]; then
 else
     not_run "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
 fi
-no_crash_since "$run_mark" "$ADVANCED" || fail "verify-own-copy.sh: $ADVANCED crashed during the check"
-no_crash_since "$run_mark" || fail "verify-own-copy.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" "$ADVANCED" || fail "$(crash_said $? verify-own-copy.sh "$ADVANCED")"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-own-copy.sh "$PKG")"
 echo "ok: no crash of either edition"
 
 echo "== the page about this copy passed"

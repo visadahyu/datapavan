@@ -352,8 +352,9 @@ device 10 "echo control | toybox nc -w 4 $HOST $((PORT + 3))" >/dev/null
 grep -q '^tcp$' <<<"$(sentinel_since)" || fail "the sentinel did not see the control's direct connection: the steps above prove nothing"
 echo "ok: with its configuration removed, the routed app waited and nothing of it left directly; the control's direct connection reached the sentinel"
 
-# Nothing the network part shows or logs names a key or the endpoint, in the log since this check began: another check's
-# lines in the same shard can neither fail nor pass it.
+# Nothing the network part shows or logs names a key or the endpoint. The log read: the system and crash buffers since
+# this check began, so that another check's lines in the same shard can neither fail nor pass it, and the main buffer
+# since the check's last clear_log.
 shown="$(dump)
 $(adb logcat -d -T "$run_mark" | tr -d '\r')"
 for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "$HOST:$WGLAB_PORT" "$HOST:$WGLAB_PORT2"; do
@@ -362,6 +363,6 @@ done
 echo "ok: neither the network part's dump nor the device's log names a key or the endpoint"
 
 dump tunnel-remove 2 >/dev/null
-no_crash_since "$run_mark" || fail "verify-wireguard.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-wireguard.sh "$PKG")"
 echo "ok: no crash"
 echo "== WireGuard upstream checked on the emulator"

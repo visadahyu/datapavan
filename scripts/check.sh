@@ -63,12 +63,12 @@ asn_table() {
 
 # The checks clear logcat's main buffer only, through adb-ui.sh's clear_log, and never the crash buffer, which logcat -c
 # with no buffer named clears too: a crash before such a clear is gone from the check and its evidence (docs/ci-flakes.md,
-# "A check keeps the crash buffer"). Any other logcat with -c or --clear in a script under scripts/ fails here; comments
-# aside.
+# "A check keeps the crash buffer"). Any other logcat with -c (alone or among other flags, as -cb) or --clear in a
+# script under scripts/ fails here; comments aside. The gaps lab (lab/run.sh) clears main alone too, outside this guard.
 log_clears() {
     local found
     found=$(cd "$ROOT" && grep -rnE --include='*.sh' --include='*.py' -- \
-        'logcat([^|;&]*[[:space:]"'\''])?(-c|--clear)([[:space:]"'\'',);|&}]|$)' scripts |
+        'logcat([^|;&]*[[:space:]"'\''])?(-[A-Za-z]*c[A-Za-z]*|--clear)([[:space:]"'\'',);|&}]|$)' scripts |
         grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' |
         grep -vE '^scripts/adb-ui\.sh:[0-9]+:    adb logcat -b "\$buffers" -[c] </dev/null$' || true)
     [ -z "$found" ] && return 0

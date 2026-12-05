@@ -389,7 +389,7 @@ sleep 2
 pid_after=$(adb shell pidof "$PKG:network" | tr -d '\r' || true)
 [ "$changed" = 1 ] && [ -n "$pid_after" ] && [ "$pid_after" = "$pid_before" ] ||
     fail "the network part did not survive a change of the network beneath with a DoT connection open (process $pid_before, now ${pid_after:-none})"
-no_crash_since "$change_mark" || fail "the network part crashed at the change"
+no_crash_since "$change_mark" || fail "$(crash_said $? verify-dns.sh "$PKG"), at the change of the network beneath"
 vpn_up || fail "the tunnel went down at the change of the network beneath"
 [ "$open_after" = 0 ] ||
     fail "the DoT connections of the network before still took queries right after the change: '$(grep dot-connections <<<"$after_change")'"
@@ -668,7 +668,7 @@ expect "the way after target-a's new key" "$(way)" "odoh lab-relay lab-target-a"
 dump dns-pairs default >/dev/null
 ok "target-a's new key was fetched apart from the lookup, and its pair answers again"
 
-no_crash_since "$run_mark" || fail "verify-dns.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-dns.sh "$PKG")"
 ok "no crash"
 if all_steps; then
     echo "== the DNS check passed"

@@ -324,6 +324,6 @@ else
     echo "NOT RUN: the grades' wait, since the table holds no code-dependent row"
 fi
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
-no_crash_since "$run_mark" || fail "verify-blocking.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-blocking.sh "$PKG")"
 ok "no crash"
 echo "== the blocking check passed"

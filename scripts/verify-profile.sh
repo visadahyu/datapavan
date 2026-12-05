@@ -795,8 +795,8 @@ adb shell am start -a android.settings.VPN_SETTINGS >/dev/null
 within 20 screen_has "Datapavan Advanced" || fail "Android's VPN settings do not name Datapavan Advanced while it is off"
 adb shell input keyevent KEYCODE_HOME
 ok "Android's VPN settings name Datapavan Advanced while it is off, once it was let set up its VPN"
-no_crash_since "$run_mark" || fail "verify-profile.sh: $PKG crashed during the check"
-no_crash_since "$run_mark" "$BASIC" || fail "verify-profile.sh: $BASIC crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-profile.sh "$PKG")"
+no_crash_since "$run_mark" "$BASIC" || fail "$(crash_said $? verify-profile.sh "$BASIC")"
 ok "no crash of either edition"
 
 echo "== the profile check passed"

@@ -935,6 +935,6 @@ fi
 if flows | awk -v host="$HOST" 'index($3, host) && $4 == "-"' | grep -q .; then
     fail "a flow to the test server has no owner"
 fi
-no_crash_since "$run_mark" || fail "verify-network.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-network.sh "$PKG")"
 echo "ok: no crash"
 echo "== The network part's engine passed"

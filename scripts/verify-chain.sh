@@ -199,7 +199,8 @@ echo "ok: a wrong password is refused, and nothing goes directly instead"
 
 # The network part never logs SOCKS credentials (DESIGN.md, 13.2): neither password is in Android's log or in
 # the network part's account of itself. (The passwords reached the network part only through the debug dump's command
-# line.) The log since this check began: another check's lines in the same shard can neither fail nor pass it.
+# line.) The log read: the system and crash buffers since this check began, so that another check's lines in the same
+# shard can neither fail nor pass it, and the main buffer since the clear_log before the tool started.
 seen=$( (adb logcat -d -b main -b system -b crash -T "$run_mark"; dump) 2>/dev/null | tr -d '\r')
 grep -qF "$PASSWORD" <<<"$seen" && fail "the tool's password is in Android's log or the network part's dump"
 grep -qF "wrong-password" <<<"$seen" && fail "a password the network part was given is in Android's log or the network part's dump"
@@ -947,6 +948,6 @@ switch_off() { ! marked "$SWITCH"; }
 switch_off || tap_text "$SWITCH" || fail "the chain's switch could not be tapped after the profile's step"
 within 10 switch_off || fail "the chain's switch did not turn off after the profile's step"
 echo "ok: under the profile the switch stored on is handed as off at once, no chained destination shows, and the tool's own connection is in \"Now\" until the screen turns off"
-no_crash_since "$run_mark" || fail "verify-chain.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-chain.sh "$PKG")"
 echo "ok: no crash"
 echo "== chain check passed"

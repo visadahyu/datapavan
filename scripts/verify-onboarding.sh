@@ -299,7 +299,7 @@ phone_unlock() {
 }
 reboot_and_unlock() {
     # A restart empties the crash buffer: a crash before it is read now.
-    no_crash_since "$run_mark" || fail "verify-onboarding.sh: $PKG crashed during the check, before a restart"
+    no_crash_since "$run_mark" || fail "$(crash_said $? verify-onboarding.sh "$PKG"), before a restart"
     adb shell sync
     adb reboot
     sleep 20
@@ -758,7 +758,7 @@ sleep 3
 reboot_and_unlock
 ALWAYS_ON_SET=""
 ok "Off until you turn it on after a restart; lockdown read and kept; no restart after Advanced's own stop"
-no_crash_since "$run_mark" || fail "verify-onboarding.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-onboarding.sh "$PKG")"
 ok "no crash"
 
 echo "ONBOARDING CHECK PASSED (Android $SDK)"

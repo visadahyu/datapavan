@@ -105,6 +105,6 @@ adb shell input keyevent KEYCODE_BACK
 wait_until selected_id nav-summary || fail "back from the plan did not lead to the summary"
 echo "ok: back from the plan leads to the summary"
 
-no_crash_since "$run_mark" || fail "verify-shortcuts.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-shortcuts.sh "$PKG")"
 echo "ok: no crash"
 echo "PASS: every launcher shortcut opens its screen"

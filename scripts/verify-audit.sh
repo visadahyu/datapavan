@@ -214,6 +214,6 @@ open_sections
 expect "Signed with a leaked or public system key"
 expect "Its key is one of Android"
 
-no_crash_since "$run_mark" "$DATAPAVAN" || fail "verify-audit.sh: $DATAPAVAN crashed during the check"
+no_crash_since "$run_mark" "$DATAPAVAN" || fail "$(crash_said $? verify-audit.sh "$DATAPAVAN")"
 echo "ok: no crash"
 echo "== audit verification passed"

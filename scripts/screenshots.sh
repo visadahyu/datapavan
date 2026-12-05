@@ -169,7 +169,7 @@ now_screens() {
         done
     done
     [ "$failed" -eq 0 ] || { echo "SCREENSHOTS FAILED: accessibility problems above" >&2; exit 1; }
-    no_crash_since "$run_mark" || { echo "SCREENSHOTS FAILED: screenshots.sh: $PKG crashed during the check" >&2; exit 1; }
+    no_crash_since "$run_mark" || { echo "SCREENSHOTS FAILED: $(crash_said $? screenshots.sh "$PKG")" >&2; exit 1; }
     echo "== screenshots of \"Now\" in ${OUT#"$ROOT/"}, accessibility check passed"
     exit 0
 }
@@ -277,5 +277,5 @@ for locale in ${KEYS_LOCALES-en fa}; do
 done
 
 [ "$failed" -eq 0 ] || { echo "SCREENSHOTS FAILED: accessibility problems above" >&2; exit 1; }
-no_crash_since "$run_mark" || { echo "SCREENSHOTS FAILED: screenshots.sh: $PKG crashed during the check" >&2; exit 1; }
+no_crash_since "$run_mark" || { echo "SCREENSHOTS FAILED: $(crash_said $? screenshots.sh "$PKG")" >&2; exit 1; }
 echo "== screenshots in ${OUT#"$ROOT/"}, accessibility check passed"

@@ -447,6 +447,6 @@ for name in "$SCREEN_APP" "$BACKGROUND_APP" "$NOTICE_APP" com.android.shell "Dat
     ! grep -qF "$name" <<<"$notifications" || fail "a notification of $PKG names $name"
 done
 echo "ok: no notification of $PKG names an app or a destination of the run"
-no_crash_since "$run_mark" || fail "verify-activity.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-activity.sh "$PKG")"
 echo "ok: no crash"
 echo "== The live view's counters passed"

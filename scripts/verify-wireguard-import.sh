@@ -483,7 +483,8 @@ for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "PrivateKey" "Endpoint = $HOST"; do
     [ -z "$found" ] || fail "the network part's files hold a key or a configuration in plain form: $found"
 done
 no_capture || fail "a photo is left in the network part's cache: $(capture_left)"
-# The log since this check began: another check's lines in the same shard can neither fail nor pass it.
+# The log read: the system and crash buffers since this check began, so that another check's lines in the same shard
+# can neither fail nor pass it, and the main buffer since the check's last clear_log.
 shown_log="$(dump tunnel-store)
 $(adb logcat -d -T "$run_mark" | tr -d '\r')"
 for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "$HOST:$WGLAB_PORT" "$HOST:$WGLAB_PORT2"; do
@@ -681,7 +682,7 @@ workload --es tcp "$HOST:$((PORT + 3))"
 sentinel_saw_tcp() { grep -q '^tcp$' <<<"$(sentinel_since)"; }
 within 10 sentinel_saw_tcp || fail "after the choice the app did not go its way: nothing reached the sentinel directly"
 echo "ok: with key A gone and the marker present, the network part held every app with one notification at a time naming no configuration, the settings' then the configurations'; let go on its screen, the app went its way"
-no_crash_since "$run_mark" || fail "verify-wireguard-import.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-wireguard-import.sh "$PKG")"
 echo "ok: no crash"
 
 echo "== WireGuard import checked on the emulator"

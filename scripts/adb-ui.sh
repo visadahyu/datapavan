@@ -56,8 +56,10 @@ within() {
 
 # The log a check clears, and the crashes it reads (docs/ci-flakes.md, "A check keeps the crash buffer"). adb logcat -c
 # with no buffer named clears main, system and crash: a crash before the clear is gone, from the check and from its
-# evidence, and a check that reads only its own tags never sees it. On 2026-12-03 a crash of the network part was found
-# only because verify-dns.sh cleared the main buffer alone and read the crash buffer (CI run 47075547223).
+# evidence, and a check that reads only its own tags never sees it. On 2026-12-03 the network part crashed in
+# verify-dns.sh, whose lookups then ran a bare logcat -c: the crash's stack was lost, and the crash was found only from
+# the activity manager's am_crash line in the evidence's events buffer (CI run 47075547223); clearing main alone was
+# the fix.
 #
 # Clears the main buffer, where the apps' own tags write, or the buffers named in $1 (as main,system); never crash, nor
 # the lists that hold it (all, default), for which it says so and returns 2. scripts/check.sh fails on any other
@@ -86,34 +88,59 @@ log_mark() {
     printf '%s.000\n' "$now"
 }
 
-# The crash buffer's lines since the mark $1 (log_mark) that name the package $2 ($PKG by default), its processes
-# (as $PKG:network) and its code's frames included; nothing when there are none. Returns 2 when the buffer cannot be
-# read, so that a device that does not answer is not read as one with no crash.
+# The lines of a crash of package $1's own processes, $1 itself or one of its own as $1:network, and of no other
+# package's, though its name starts with $1's (Advanced's starts with Basic's, the fixtures' with both): Java's
+# "Process: <name>, PID: n" and a native crash's ">>> <name> <<<", the name's dots taken as dots.
+crash_pattern() {
+    local name=${1//./\\.}
+    printf 'Process: %s(:[^,]*)?, PID|>>> %s(:[^ ]*)? <<<\n' "$name" "$name"
+}
+
+# The crash buffer since the mark $1 (log_mark), through adb_again, which waits once for a device that stopped
+# answering; returns 2 when it still cannot be read, so that a device that does not answer is not read as one with no
+# crash.
+crash_log_since() {
+    local log
+    log=$(adb_again logcat -d -b crash -T "$1" </dev/null 2>/dev/null) ||
+        { echo "the crash buffer could not be read" >&2; return 2; }
+    tr -d '\r' <<<"$log"
+}
+
+# The crash buffer's lines since the mark $1 that name a crashing process of the package $2 ($PKG by default)
+# (crash_pattern); nothing when there are none; 2 when the buffer cannot be read.
 crashes_since() {
     local mark=${1:-} pkg=${2:-${PKG:-}} log
     [ -n "$mark" ] && [ -n "$pkg" ] || { echo "crashes_since: no mark or no package" >&2; return 2; }
-    log=$(adb logcat -d -b crash -T "$mark" </dev/null 2>/dev/null) ||
-        { echo "crashes_since: the crash buffer could not be read" >&2; return 2; }
-    tr -d '\r' <<<"$log" | grep -F -- "$pkg" || true
+    log=$(crash_log_since "$mark") || return 2
+    grep -E -- "$(crash_pattern "$pkg")" <<<"$log" || true
 }
 
-# Whether the package $2 ($PKG by default) did not crash since the mark $1: when it did, prints the crash (its first
-# lines) on stderr and returns 1, and the check fails, naming it. A device whose clock is now before the mark (one
-# restarted with a wrong clock) cannot be read so and fails too.
+# Whether the package $2 ($PKG by default) did not crash since the mark $1. When it did, prints each crash's block on
+# stderr and returns 1. Returns 2, saying why, when its crashes cannot be read: no mark, the device's clock not read or
+# now before the mark (one restarted with a wrong clock), or the buffer not read. crash_said words the failure.
 no_crash_since() {
-    local mark=${1:-} pkg=${2:-${PKG:-}} now found log
-    [[ $mark =~ ^[0-9]+\.[0-9]{3}$ ]] || { echo "no_crash_since: no mark from log_mark ('$mark')" >&2; return 1; }
-    now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r') || now=""
+    local mark=${1:-} pkg=${2:-${PKG:-}} now log
+    [[ $mark =~ ^[0-9]+\.[0-9]{3}$ ]] || { echo "no_crash_since: no mark from log_mark ('$mark')" >&2; return 2; }
+    now=$(adb_again shell date +%s </dev/null 2>/dev/null | tr -d '\r') || now=""
     if ! [[ $now =~ ^[0-9]+$ ]] || [ "$now" -lt "${mark%%.*}" ]; then
         echo "no_crash_since: the device's clock ('$now') is not after the mark ($mark): its crashes cannot be read from it" >&2
-        return 1
+        return 2
     fi
-    found=$(crashes_since "$mark" "$pkg") || return 1
-    [ -n "$found" ] || return 0
-    log=$(adb logcat -d -b crash -T "$mark" </dev/null 2>/dev/null | tr -d '\r') || log=$found
+    log=$(crash_log_since "$mark") || return 2
+    grep -qE -- "$(crash_pattern "$pkg")" <<<"$log" || return 0
     echo "$pkg crashed since the device's time ${mark%%.*} ($(date -u -d "@${mark%%.*}" '+%T UTC' 2>/dev/null || echo "$mark")):" >&2
-    grep -F -B 2 -A 8 -- "$pkg" <<<"$log" | head -24 | sed 's/^/  crash: /' >&2 || true
+    grep -E -B 2 -A 8 -- "$(crash_pattern "$pkg")" <<<"$log" | head -40 | sed 's/^/  crash: /' >&2 || true
     return 1
+}
+
+# A check's failure for no_crash_since's status $1, the check $2 and the package $3: a crash, or a crash buffer that
+# could not be read, which says nothing either way.
+crash_said() {
+    if [ "$1" = 2 ]; then
+        echo "$2: the crash buffer could not be read, so a crash of $3 during the check cannot be ruled out"
+    else
+        echo "$2: $3 crashed during the check"
+    fi
 }
 
 # The evidence of a failure (docs/ci-flakes.md, "What a failed check keeps"). An emulator check of the shards opts in by
