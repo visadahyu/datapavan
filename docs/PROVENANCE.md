@@ -3,8 +3,11 @@
 Status: built for 0.2.0 (ADR 0043, decisions 1 and 3; ADR 0039, gates 2 and 5). Its first run, a dry run by hand on
 2026-12-05 (run 47528268463, main's 2acb424a; attempt 1 failed on Maven Central's 429, attempt 2 passed), built both
 editions' APKs byte for byte as the development computer's
-`scripts/reproducible.sh` did; the Play bundle did not reproduce, a fault being fixed before the release candidate. Its
-first attested run is the first release tag's.
+`scripts/reproducible.sh` did. The Play bundle did not reproduce: the Compose plugin's group-key map, appended to R8's
+mapping in no fixed order, and the resource source pool, numbered by where the checkout lies. Since 4a0eee5e the
+bundle's mapping is R8's alone and its resources hold no source pool, and the bundle comes out the same on either side
+of the Gradle home's path; the next dry run is the one that confirms it on CI. Its first attested run is the first
+release tag's.
 
 ## What is built, by whom
 
@@ -40,7 +43,9 @@ Two of the three builders share one computer. The image build uses F-Droid's ima
 toolchains, with the NDK checked against a pinned SHA-256, so it is independent of the development computer's
 toolchains; it runs as root on that computer's Docker daemon and kernel, so it is not independent of the computer
 itself. CI is the one builder that does not run on the development computer. The bundle is built by CI and by the
-development computer, not by F-Droid; Google re-signs the APKs it derives from it.
+development computer, not by F-Droid; Google re-signs the APKs it derives from it. Its mapping is R8's alone, which Play
+uses to deobfuscate crash traces; the Compose plugin's group-key map is left out (`includeComposeMappingFile`), so Play
+cannot name the composables in Compose's own group-key traces.
 
 `scripts/prepare-signing.sh` takes the tag run's `SHA256SUMS` as well: it refuses to keep a file for signing whose hash
 differs from CI's under the same name.

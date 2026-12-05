@@ -279,7 +279,9 @@ the maintainer in person and the offline system, in the strategy repository's st
    tag was pushed in step 5. It is not signed, since none of the offline keys can sign a Git tag. The
    signed notes name the commit, so a tag moved later no longer matches them: compare with
    `git rev-parse v<version>^{commit}`. A key for tags can be added later, if `git verify-tag` should work too.
-9. **Google Play.** The bundle from `signed-play/` is uploaded (the maintainer, in Play's console). Once Play serves
+9. **Google Play.** The bundle from `signed-play/` is uploaded (the maintainer, in Play's console). Its mapping is R8's
+   alone, which Play takes for its crash traces; Compose's group-key map is left out so that the bundle reproduces
+   ([PROVENANCE.md](PROVENANCE.md)). Once Play serves
    it on the closed track, `scripts/play-transparency.sh check-phone` on a copy installed from Play checks that its
    code is the code the project signed (ADR 0057), before production.
 10. **F-Droid.** F-Droid builds from the tag. With reproducible builds it publishes the APK signed by
