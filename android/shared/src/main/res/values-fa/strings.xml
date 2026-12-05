@@ -74,4 +74,5 @@
     <string name="screen_screenshot_protected">Android می‌گوید نماگرفتی گرفته شد. صفحهٔ Datapavan محافظت‌شده است، پس در تصویر دیده نمی‌شود.</string>
     <string name="screen_screenshot_lifted">Android می‌گوید در مدتی که نماگرفت را مجاز کرده بودید، نماگرفتی گرفته شد. در آن همان چیزی دیده می‌شود که Datapavan نشان می‌داد، پس آن را جایی نگه دارید که فقط خودتان ببینید.</string>
     <string name="screen_recording_noticed">Android می‌گوید این صفحه در حال ضبط است. تا وقتی صفحه‌های Datapavan محافظت‌شده‌اند، در ضبط دیده نمی‌شوند.</string>
+    <string name="text_language">fa</string>
 </resources>

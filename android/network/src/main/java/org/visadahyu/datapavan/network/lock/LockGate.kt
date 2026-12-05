@@ -1,6 +1,5 @@
 package org.visadahyu.datapavan.network.lock
 
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -22,7 +21,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -57,6 +56,7 @@ import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.network.NetworkProcess
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.ui.NetworkTheme
+import org.visadahyu.datapavan.network.ui.Text
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ProtectedContent
 import org.visadahyu.datapavan.safety.ScreenProtection

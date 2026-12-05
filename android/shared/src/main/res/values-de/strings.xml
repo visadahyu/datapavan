@@ -74,4 +74,5 @@
     <string name="screen_screenshot_protected">Android meldet, dass ein Screenshot aufgenommen wurde. Der Bildschirm von Datapavan ist geschützt, daher erscheint er nicht auf dem Bild.</string>
     <string name="screen_screenshot_lifted">Android meldet, dass ein Screenshot aufgenommen wurde, während Sie Screenshots erlaubt hatten. Er zeigt, was Datapavan angezeigt hat, bewahren Sie ihn also dort auf, wo nur Sie ihn sehen können.</string>
     <string name="screen_recording_noticed">Android meldet, dass dieser Bildschirm gerade aufgezeichnet wird. Solange die Bildschirme von Datapavan geschützt sind, erscheinen sie nicht in der Aufzeichnung.</string>
+    <string name="text_language">de</string>
 </resources>

@@ -74,4 +74,5 @@
     <string name="screen_screenshot_protected">Android сообщает, что сделан скриншот. Экран Datapavan защищён, поэтому на снимке его не видно.</string>
     <string name="screen_screenshot_lifted">Android сообщает, что сделан скриншот, пока вы разрешали скриншоты. На нём видно то, что показывал Datapavan, поэтому храните его там, где его можете видеть только вы.</string>
     <string name="screen_recording_noticed">Android сообщает, что этот экран записывается. Пока экраны Datapavan защищены, на записи их не видно.</string>
+    <string name="text_language">ru</string>
 </resources>

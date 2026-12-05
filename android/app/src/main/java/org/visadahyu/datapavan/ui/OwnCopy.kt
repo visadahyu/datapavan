@@ -26,8 +26,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,7 @@ import org.visadahyu.datapavan.audit.SignatureVerdict
 import org.visadahyu.datapavan.safety.HostCheck
 import org.visadahyu.datapavan.safety.HostReading
 import org.visadahyu.datapavan.safety.ScreenWatch
+import org.visadahyu.datapavan.text.inAppLanguage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -199,9 +202,15 @@ private fun Signals(reading: HostReading, tag: String) {
         for (signal in signalTexts(reading)) {
             if (signal.first.isEmpty()) continue
             Text(stringResource(signal.second), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            val evidence = signal.first.joinToString("; ")
+            // Shown and copied as found; said with its label in the app's language and the evidence in the phone's, as
+            // the other texts are (W9 part 4, round B's TalkBack walk: the translated label was said in the phone's voice).
+            val spoken = stringResource(R.string.own_host_seen, isolateLtr(evidence))
+            val language = stringResource(R.string.text_language)
             SelectionContainer {
                 TextAsIs(
-                    stringResource(R.string.own_host_seen, signal.first.joinToString("; ")),
+                    stringResource(R.string.own_host_seen, evidence),
+                    modifier = Modifier.clearAndSetSemantics { text = inAppLanguage(spoken, language) },
                     style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
                 )
             }

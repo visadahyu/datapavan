@@ -408,6 +408,8 @@ android_gates() {
     echo "== Android: plain English strings (scripts/plain-language.py)"
     python3 -I "$ROOT/scripts/plain-language.py" "$ROOT/android/app/src/main/res/values/strings.xml"
     python3 -I "$ROOT/scripts/plain-language.py" "$ROOT/android/network/src/main/res/values/strings.xml"
+    # The shared module's strings, checked from their untranslated file until round B moved them here (W9 part 4).
+    python3 -I "$ROOT/scripts/plain-language.py" "$ROOT/android/shared/src/main/res/values/strings.xml"
     # Strings in English only until ADR 0030's translation and review moves them into strings.xml.
     for pending in "$ROOT"/android/*/src/main/res/values/strings_untranslated.xml; do
         [ ! -f "$pending" ] || python3 -I "$ROOT/scripts/plain-language.py" "$pending"
@@ -437,6 +439,22 @@ android_gates() {
         sed "s|^$ROOT/||" | sort || true)
     if [ "$clipboards" != "$(printf '%s\n' "$safety/ProtectedContent.kt" "$safety/SensitiveCopy.kt")" ]; then
         echo "The clipboard reached outside SensitiveCopy.kt and ProtectedContent.kt: $clipboards" >&2
+        exit 1
+    fi
+    # Every text goes through its module's own Text, which marks it with the language its strings are in, so that
+    # TalkBack reads it with that language's voice when the phone speaks another (the accessibility unit, part 2):
+    # Material's own Text is reached in those three files alone, and in Settings for each language's name in its own
+    # language. W9 part 4's round B walk found six files that imported it directly once their strings were translated.
+    echo "== Android: texts go through each module's own Text (the language TalkBack reads them in)"
+    local texts expected
+    texts=$(grep -rlE --include='*.kt' "${excluded[@]}" 'androidx\.compose\.material3\.Text([^A-Za-z0-9_]|$)' "$ROOT/android" |
+        sed "s|^$ROOT/||" | sort || true)
+    expected=$(printf '%s\n' android/app/src/main/java/org/visadahyu/datapavan/ui/Settings.kt \
+        android/app/src/main/java/org/visadahyu/datapavan/ui/Text.kt \
+        android/network/src/main/java/org/visadahyu/datapavan/network/ui/Text.kt \
+        "$safety/SafetyText.kt" | sort)
+    if [ "$texts" != "$expected" ]; then
+        echo "Material's Text used outside each module's own Text: $(comm -23 <(printf '%s\n' "$texts") <(printf '%s\n' "$expected") | tr '\n' ' ')" >&2
         exit 1
     fi
     echo "== Android: the network part's colours are the audit app's (network/.../ui/Theme.kt)"

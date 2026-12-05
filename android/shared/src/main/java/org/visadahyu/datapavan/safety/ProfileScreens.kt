@@ -19,7 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +38,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.visadahyu.datapavan.shared.R
+import org.visadahyu.datapavan.ui.isolate
+import org.visadahyu.datapavan.ui.isolateLtr
 
 /**
  * ADR 0047's switch, "Keep nothing on this phone", with what it changes and costs (decisions 1, 2 and 8), and the one
@@ -205,7 +206,7 @@ fun PanicSection(view: PanicView, actions: PanicActions, codeSet: Boolean = true
                 }
             }
         } else {
-            Text(stringResource(R.string.panic_connected, view.pinnedName ?: pin.packageName), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.panic_connected, view.pinnedName?.let(::isolate) ?: isolateLtr(pin.packageName)), style = MaterialTheme.typography.bodyLarge)
             OutlinedButton(onClick = { disconnecting = true }, modifier = Modifier.testTag("panic-disconnect")) { Text(stringResource(R.string.panic_disconnect)) }
             Text(stringResource(R.string.panic_answer_title), style = MaterialTheme.typography.titleSmall)
             val chosen = if (view.profileOn) PanicAnswer.WIPE else pin.answer
@@ -271,7 +272,7 @@ fun PanicSection(view: PanicView, actions: PanicActions, codeSet: Boolean = true
 fun PanicDisconnectDialog(name: String, advanced: Boolean, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(stringResource(R.string.panic_disconnect_title, name)) },
+        title = { Text(stringResource(R.string.panic_disconnect_title, isolate(name))) },
         text = { Text(stringResource(if (advanced) R.string.panic_disconnect_body_advanced else R.string.panic_disconnect_body_basic)) },
         confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("panic-disconnect-confirm")) { Text(stringResource(R.string.panic_disconnect)) } },
         dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.profile_cancel)) } },
@@ -294,8 +295,8 @@ fun PanicConnectContent(
     onNo: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.panic_connect_title, name), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Text(stringResource(R.string.panic_connect_body, name, packageName, fingerprint), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.panic_connect_title, isolate(name)), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.panic_connect_body, isolate(name), isolateLtr(packageName), isolateLtr(fingerprint)), style = MaterialTheme.typography.bodyLarge)
         Text(
             stringResource(
                 when {

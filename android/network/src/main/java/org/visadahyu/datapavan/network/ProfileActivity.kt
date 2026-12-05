@@ -1,6 +1,5 @@
 package org.visadahyu.datapavan.network
 
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Color
@@ -25,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -51,6 +50,7 @@ import org.visadahyu.datapavan.network.lock.LockCore
 import org.visadahyu.datapavan.network.lock.LockGate
 import org.visadahyu.datapavan.network.lock.SetCodeScreen
 import org.visadahyu.datapavan.network.ui.NetworkTheme
+import org.visadahyu.datapavan.network.ui.Text
 import org.visadahyu.datapavan.safety.PanicActions
 import org.visadahyu.datapavan.safety.PanicConnect
 import org.visadahyu.datapavan.safety.PanicSection

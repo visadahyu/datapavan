@@ -74,4 +74,5 @@
     <string name="screen_screenshot_protected">Android indica que se hizo una captura de pantalla. La pantalla de Datapavan está protegida, así que no aparece en la imagen.</string>
     <string name="screen_screenshot_lifted">Android indica que se hizo una captura de pantalla mientras las permitías. Muestra lo que mostraba Datapavan, así que guárdala donde solo tú puedas verla.</string>
     <string name="screen_recording_noticed">Android indica que se está grabando esta pantalla. Mientras las pantallas de Datapavan estén protegidas, no aparecen en la grabación.</string>
+    <string name="text_language">es</string>
 </resources>

@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +44,8 @@ import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.lock.LockGate
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.ui.NetworkTheme
+import org.visadahyu.datapavan.network.ui.Text
+import org.visadahyu.datapavan.network.ui.TextAsIs
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ProtectedContent
 import org.visadahyu.datapavan.safety.ScreenProtection
@@ -131,7 +132,7 @@ private fun ChosenScreen(activity: ComponentActivity) {
             for (row in shown) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(row.label, style = MaterialTheme.typography.bodyLarge)
+                        TextAsIs(row.label, style = MaterialTheme.typography.bodyLarge)
                         Text(
                             stringResource(if (row.kind == LoggedApps.Kind.APP) R.string.chosen_list_app else R.string.chosen_list_tool),
                             style = MaterialTheme.typography.bodyMedium,

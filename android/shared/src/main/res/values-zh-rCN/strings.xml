@@ -74,4 +74,5 @@
     <string name="screen_screenshot_protected">Android 表示截取了一张截图。Datapavan 的界面受到保护，因此它不会出现在截图中。</string>
     <string name="screen_screenshot_lifted">Android 表示，在您允许截图期间截取了一张截图。截图中有 Datapavan 当时显示的内容，因此请将它保存在只有您能看到的地方。</string>
     <string name="screen_recording_noticed">Android 表示此屏幕正在被录制。只要 Datapavan 的界面受到保护，它们就不会出现在录制内容中。</string>
+    <string name="text_language">zh-CN</string>
 </resources>

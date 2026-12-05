@@ -112,4 +112,6 @@
     <string name="screen_screenshot_protected">Android says a screenshot was taken. Datapavan\'s screen is protected, so it does not show in the picture.</string>
     <string name="screen_screenshot_lifted">Android says a screenshot was taken while you allowed them. It shows what Datapavan showed, so keep it where only you can see it.</string>
     <string name="screen_recording_noticed">Android says this screen is being recorded. While Datapavan\'s screens are protected, they do not show in the recording.</string>
+    <!-- The language this file's strings are in, as a BCP 47 tag: the shared screens mark their text with it, so that a screen reader reads it in that language's voice (the accessibility unit, part 2; W9 part 4, round B's TalkBack walk). Not a translation: each file names its own language. -->
+    <string name="text_language">en</string>
 </resources>

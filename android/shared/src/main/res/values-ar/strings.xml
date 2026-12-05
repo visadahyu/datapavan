@@ -74,4 +74,5 @@
     <string name="screen_screenshot_protected">يفيد Android بأن لقطة شاشة التُقطت. شاشة Datapavan محمية، لذا لا تظهر في الصورة.</string>
     <string name="screen_screenshot_lifted">يفيد Android بأن لقطة شاشة التُقطت بينما كنت تسمح بلقطات الشاشة. وهي تُظهر ما كان يعرضه Datapavan، لذا احتفظ بها حيث لا يراها أحد غيرك.</string>
     <string name="screen_recording_noticed">يفيد Android بأن هذه الشاشة قيد التسجيل. ما دامت شاشات Datapavan محمية، فإنها لا تظهر في التسجيل.</string>
+    <string name="text_language">ar</string>
 </resources>
