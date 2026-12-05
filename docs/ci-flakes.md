@@ -122,8 +122,9 @@ itself or one of its own (`Process: <package>, PID` or `<package>:network`), nev
 with it, as Advanced's and the fixtures' start with Basic's. The shard (`scripts/emulator-shard.sh`) reads it once more
 after its last check, whatever that check's result, for either edition since the shard began: a crash in a check's
 cleanup or between two checks is in no check's own window. A check that restarts the emulator reads the crash buffer
-before each restart too, since a restart empties it; a crash during the shutdown itself is lost, as the emulator keeps
-no log of the boot before (`logcat -L` reads nothing there). `scripts/check.sh data` fails on any other `logcat -c` in
+before each restart too, since a restart empties it; a crash during the shutdown itself is lost: after a restart the
+emulator's `logcat -L` keeps only a few dozen of the boot before's last lines (42 in a try on CI's image on 2026-12-05,
+none of its crash buffer, in a boot with no crash), too little to rely on, so no check reads it. `scripts/check.sh data` fails on any other `logcat -c` in
 `scripts/`, also among other flags, as `-cb main`.
 
 The device's day. The connection log files its records by the device's local day, and an app's history opens at it,
