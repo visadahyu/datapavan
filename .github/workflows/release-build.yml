@@ -18,6 +18,9 @@
 # repository is a public record in Sigstore's log that names the repository and the workflow, and no person (ADR 0043,
 # consequences).
 #
+# Gradle's modules are fetched before the build, from Maven Central or else Google's mirror of it, each checked against
+# the verification metadata, and the build runs offline: what it builds from is fixed before it starts.
+#
 # Actions are pinned by full commit SHA, as in ci.yml: tags can be moved. The JDK is pinned to one exact release. The
 # build job can only read the repository; the permissions that make an attestation are given to the job that does
 # nothing but attest.
@@ -32,6 +35,12 @@ on:
         description: "The commit to build, as a full 40-character SHA (a dry run: nothing is attested)"
         required: true
         type: string
+      source:
+        description: "Where Maven Central's modules come from first: central (Google's mirror of it if it fails) or mirror"
+        required: false
+        default: central
+        type: choice
+        options: [central, mirror]
 
 permissions:
   contents: read
@@ -116,21 +125,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/ci-fetch.sh
 
-      - name: Gradle's plugins and dependencies
-        timeout-minutes: 15
-        run: scripts/check.sh resolve
+      # Every module the build needs is fetched before it and checked against the verification metadata, and the build
+      # then runs offline (scripts/release-build.sh, RELEASE_OFFLINE). From Maven Central; if it does not give them all
+      # in its three tries (it answers the runners' shared addresses with 429 at times: docs/ci-flakes.md, the row of run
+      # 47528268463), from Google's mirror of Maven Central, which the rest of the job then uses too, the fetch and the
+      # build from one source (scripts/maven-central-mirror.init.gradle.kts in Gradle's init.d). Only the address changes:
+      # every file is checked against the same SHA-256. A run started by hand can start from the mirror, to try that path.
+      - name: Gradle's plugins and dependencies, from Maven Central or else Google's mirror of it
+        id: fetch
+        timeout-minutes: 30
+        env:
+          SOURCE: ${{ inputs.source || 'central' }}
+        run: |
+          init_d="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          if [ "$SOURCE" != mirror ] && scripts/check.sh resolve; then
+            echo "source=Maven Central" >>"$GITHUB_OUTPUT"
+          else
+            [ "$SOURCE" = mirror ] || echo "::warning::Maven Central did not give every module in three tries: Google's mirror of it now"
+            mkdir -p "$init_d"
+            cp scripts/maven-central-mirror.init.gradle.kts "$init_d/"
+            scripts/check.sh resolve
+            echo "source=Google's mirror of Maven Central" >>"$GITHUB_OUTPUT"
+          fi
 
-      - name: Build the unsigned APKs, the Play bundle and their bills of materials
+      - name: Build the unsigned APKs, the Play bundle and their bills of materials, offline
+        env:
+          RELEASE_OFFLINE: "1"
         run: scripts/release-build.sh "$RUNNER_TEMP/release"
 
       - name: The SHA-256 of each file, in the run's summary
         env:
           COMMIT: ${{ steps.head.outputs.commit }}
+          SOURCE: ${{ steps.fetch.outputs.source }}
         run: |
           {
             echo "## Unsigned release files, built by CI"
             echo
             echo "Commit \`$COMMIT\`, workflow run $GITHUB_RUN_ID, event \`$GITHUB_EVENT_NAME\`."
+            echo
+            echo "Maven Central's modules from: $SOURCE (every file checked against android/gradle/verification-metadata.xml)."
             echo
             if [ "$GITHUB_EVENT_NAME" = push ]; then
               echo "The release tag's run: its SHA256SUMS is the one scripts/prepare-signing.sh and compare-hashes.py --release take."

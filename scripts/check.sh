@@ -531,14 +531,16 @@ gradle_resolve() {
 
 # What each repository answers now for the modules that the failed resolution in the file $1 names: Gradle reports a
 # plugin's marker as "not found" whatever the repository answered, at every log level, so the run asks the two itself
-# (a HEAD of each module's POM: an HTTP status, the address that gave it, the time).
+# (a HEAD of each module's POM: an HTTP status, the address that gave it, the time), and Google's mirror of Maven
+# Central, which the release workflow turns to when Maven Central fails it.
 repository_answers() {
     local coordinates coordinate group artifact version base url
     coordinates=$(grep -oE "(plugin artifact '|Could not (find|resolve) )[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.+-]+" "$1" |
         grep -oE "[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+:[A-Za-z0-9_.+-]+$" | sed 's/\.$//' | sort -u | head -n 5 || true)
     for coordinate in $coordinates; do
         IFS=: read -r group artifact version <<<"$coordinate"
-        for base in https://dl.google.com/dl/android/maven2 https://repo.maven.apache.org/maven2; do
+        for base in https://dl.google.com/dl/android/maven2 https://repo.maven.apache.org/maven2 \
+            https://maven-central.storage-download.googleapis.com/maven2; do
             url="$base/${group//.//}/$artifact/$version/$artifact-$version.pom"
             echo "  $url: $(curl -sS -o /dev/null -I --max-time 20 -w '%{http_code} from %{remote_ip} in %{time_total} s' "$url" 2>&1 || true)" >&2
         done
