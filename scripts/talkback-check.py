@@ -36,8 +36,22 @@ CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-wh
 # SystemUI's Quick Settings panel, walked for the tiles' words (W9, part 2): its headings are SystemUI's, not the app's;
 # what must hold there is that each tile is said with its state and subtitle.
 SYSTEM_PANELS = {"qs-tiles"}
-# The tiles' labels, in English until part 3's translations.
-TILES = ("Datapavan", "Pause blocking")
+# The tiles' labels, read from the network part's strings in the walk's language (translated in W9 part 4's round B,
+# whose walk found the Persian tiles' labels no longer matching the English ones here).
+ROOT = Path(__file__).resolve().parent.parent
+TILE_KEYS = ("tile_network_label", "tile_pause_label")
+
+
+def tiles(locale):
+    folder = "values" if locale == "en" else f"values-{locale}"
+    strings = (ROOT / "android/network/src/main/res" / folder / "strings.xml").read_text(encoding="utf-8")
+    labels = []
+    for key in TILE_KEYS:
+        m = re.search(rf'<string name="{key}">([^<]*)</string>', strings)
+        if not m:
+            sys.exit(f"talkback-check: no {key} in {folder}")
+        labels.append(m.group(1).replace("\\'", "'"))
+    return labels
 # TalkBack's own hint, "Double-tap to <action>", carries the app's name for the action (an onClickLabel), which Compose
 # takes as plain text: in the phone's language (a known gap in docs/ACCESSIBILITY.md), not counted.
 HINT = re.compile(r"^(Double-tap|Double-tap and hold) to ")
@@ -73,6 +87,10 @@ def check(path):
         asked, text = s.split("-")[0], s.split("\t", 1)[1]
         if text in titles or HINT.match(text) or text in LANGUAGE_NAMES:
             continue
+        # SystemUI says a tile's label, state and subtitle as plain text, in the phone's voice whatever language the app
+        # gave them: a known gap in docs/ACCESSIBILITY.md, not the app's to mark.
+        if screen in SYSTEM_PANELS:
+            continue
         for script, languages in SCRIPTS:
             if script.search(text) and asked not in languages:
                 problems.append(f"said in the wrong voice ({asked}): {text[:50]!r}")
@@ -88,7 +106,7 @@ def check(path):
         def parts(line):
             return [p.strip() for p in re.split(r"[,.\u060c]", line) if p.strip()]
 
-        for label in TILES:
+        for label in tiles(locale):
             with_label = [s for s in spoken if label in parts(s)]
             if not any(len(parts(s)) > 1 for s in with_label):
                 problems.append(f"the tile {label!r} was not said with its state")
