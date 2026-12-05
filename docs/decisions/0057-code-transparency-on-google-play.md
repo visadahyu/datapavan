@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-11-30
 - Decided by: the maintainer, 2026-11-30 (decision D5 of W9's part 4, «بله، بپذیر»: code transparency in 0.2.0, its
-  key made on the backup stick in the session of Play's upload key, kept beside the other keys, `bundletool
+  key made on Basic's key stick in the session of Play's upload key, kept beside the other keys, `bundletool
   add-transparency` in the offline Play boot and the bundle's transparency file checked after). This record was
   drafted with AI help, to be read by the maintainer before that session.
 - Builds on: ADRs [0024](0024-fake-copies-of-datapavan.md), [0031](0031-datapavan-basic-on-google-play.md),
@@ -57,7 +57,7 @@ built from the tag.
 ### 3. The key
 
 - **Made offline** in the session in which Play's upload key is made (step E.1 of 0.2.0), on the live system with
-  networking off, on Basic's backup stick beside the upload key and the other keys, never on an online computer;
+  networking off, on Basic's key stick beside the upload key and the other keys, never on an online computer;
   CI and AI assistants never touch it:
 
   ```sh
@@ -133,7 +133,7 @@ bundletool runs on the live system from the same jars, copied to stick A with th
 
 ## Consequences
 
-- **One more long-lived key** in the offline session and on Basic's backup stick, one more fingerprint to publish and
+- **One more long-lived key** in the offline session and on Basic's key stick, one more fingerprint to publish and
   check.
 - **One more step in Basic's boot** (decision 4), written in `sign.sh` with the Play bundle's signing.
 - **A check anyone can run** on a copy from Play, which the project names in its notes and on the website.

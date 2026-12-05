@@ -288,9 +288,16 @@ it and this section differ, this section holds.
   key's stays on that key's paper, and the backup's on the backup's own paper.
   - **One now, a second once both editions are stable,** each kept in a place of its own, apart from the key sticks
     and from the other backup.
-  - **Written again** when a key is added (Play's code transparency key, which comes after this amendment), a key
-    stick is restored or a key rotated: `ceremony.sh --backup --reformat`, which writes only a stick with the chosen
-    backup's label that opens with that backup's passphrase.
+  - **Made soon after Advanced's key and its pin exist:** until then Basic's keys have one copy, on Basic's key stick,
+    and `--backup` needs both key sticks.
+  - **Written again** when a key is added (Play's code transparency key, which comes after this amendment) or a key
+    rotated; a key stick restored without a rotation holds the same files, so the backups need no change:
+    `ceremony.sh --backup --reformat`, which writes only a stick with the chosen backup's label that opens with that
+    backup's passphrase, and first reads the old backup: if any file of it is not the same on the key sticks now (keys
+    may be added, never changed or dropped), or if it does not check, it shows what and stops unless `REPLACE` is
+    typed.
+  - **Its `BACKUP-SHA256SUMS`'s own SHA-256** is printed when it is written and recorded off the stick; each yearly
+    check prints it again.
   - **Checked once a year,** read-only: `ceremony.sh --backup --check` opens the stick with its paper's passphrase,
     writes nothing to it, checks every file against its `SHA256SUMS` and each certificate against `sign.sh`'s pins,
     and says that it passed or exactly what differs. A backup that fails is made again from the key sticks.
@@ -304,24 +311,32 @@ it and this section differ, this section holds.
   own paper; every file copied into a tmpfs, never a disk, and checked against the stick's `SHA256SUMS`. The new
   stick is refused if it holds a key, a share, an encrypted volume or a filesystem of an unknown kind, and is erased
   only after `ERASE`. Success is said only after the stick is closed, opened again read-only with its passphrase typed
-  once more from its paper, and every byte compared, and after each certificate is compared with `sign.sh`'s pins. A
-  pin still empty is said plainly, and the certificate it would pin is then checked by its hash alone. The report on
-  stick A holds labels, files, SHA-256s and fingerprints, never a passphrase or a private key, and once a key has been
-  read every end of the run powers the computer off.
+  once more from its paper, and every byte compared, and after each certificate is compared with `sign.sh`'s pins.
+  Both APK keys' pins must be there before any stick is read. A certificate whose pin is empty stops the run, as does
+  one that is not its pin or a pinned one that is missing: an unpinned key cannot be told from a substituted one, so
+  an empty pin is accepted only for a key not yet made. The public files are compared with stick A's `public/`, which
+  `stage-tools.sh` fills from `keys/`: the anchor of the data and notes keys, which `sign.sh` pins nowhere. The
+  report on stick A holds labels, files, SHA-256s and fingerprints, never a passphrase or a private key, and once a
+  key has been read every end of the run powers the computer off.
 - **The passphrases:** six random words or more for each new passphrase, as for Basic's ceremony of 2026-11-06; no
   dice and no printed word list (the maintainer, 2026-12-05). Each key, each key stick and each backup has its own,
   written on paper and never typed on an online computer. The scripts count the words and refuse fewer than six, and
   refuse a backup passphrase that is one of the key sticks' they have just read; they cannot judge how the words were
   chosen. Words a person chooses are weaker than six rolled with dice (about 77 bits); by how much depends on the
   person. What protects a key is the chain: the backup stick, its paper, and then each key's own passphrase.
+- **The papers are now what has no replacement.** A backup holds no passphrase, so a key whose paper is lost cannot
+  be opened from any stick. The places: each backup's paper apart from that backup and from the key sticks, and a
+  second copy of each key's paper (each key's and each key stick's passphrase) kept with it. The loss of any one place,
+  the key sticks' with their papers included, then leaves a backup in another place and, in a third, the papers that
+  open it and the keys in it. No paper lies beside the stick it opens.
 - **The restore.** When a key stick is lost or dead, `ceremony.sh --restore --from-backup` (`--advanced` for
   Advanced's) rebuilds it onto a new stick, in one boot, from either backup, with the restore's care as "Decision 4
   until 2026-12-05" says it (the USB gate, the edition's APK key pin required before anything is read, the
   maintainer comparing the fingerprint with the ceremony paper, the new stick proven from its paper, `DESTROY` after
   three failures, `--reformat` after a power cut, `--rotate` when the leak rule says so). The edition's folder is
   checked against its `SHA256SUMS` and its line in `BACKUP-SHA256SUMS`, and each certificate against `sign.sh`'s
-  pins; only that folder decides whether a backup is taken, and a damaged file of the other edition's is reported for
-  a new backup. The new stick gets the lost one's labels, files and `SHA256SUMS`, so that `sign.sh` and `play-sign.sh`
+  pins, by the backup's rule (a certificate whose pin is empty stops it); only that folder decides whether a backup
+  is taken, and a damaged file of the other edition's is reported for a new backup. The new stick gets the lost one's labels, files and `SHA256SUMS`, so that `sign.sh` and `play-sign.sh`
   cannot tell it from the lost one. A backup holds no key's passphrase, so the restored keys are proven by their bytes
   and their pinned certificates, not by signing; `sign.sh` opens each with its paper's passphrase at the next release,
   and `--rotate` asks the old APK key's passphrase from its paper. The leak rule and "always restore first" stand as
@@ -679,7 +694,11 @@ did not. `ceremony.sh --backup`, `--backup --check` and `--restore --from-backup
 strategy repository, with QEMU harness cases on real-size throwaway keys; the start files there were rewritten
 without shares or dice. `shares.sh`, the share path of `ceremony.sh --restore` and `scripts/key-shares.mjs` stay,
 tested and unused by the start files, until a change of their own removes them. Play's code transparency key, still
-to be made, is added to the backup with `--backup --reformat` when it is.
+to be made, is added to the backup with `--backup --reformat` when it is. The security review of the same day changed
+what is built: a certificate whose pin is empty now stops the backup, its check and the restore (the upload key's pin,
+empty in `sign.sh` though the key existed since 2026-11-30, was written in), and both APK pins are needed before a
+backup; `--backup --reformat` compares the old backup with the key sticks before erasing it; the papers' places are
+written into decision 4; the published `keys/` reach stick A's `public/` as an anchor for the data and notes keys.
 
 ## Sources
 

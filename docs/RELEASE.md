@@ -63,7 +63,7 @@ each. Bundletool's jars go to stick A beside the JDK (`scripts/bundletool.sh --c
 passphrase is six random words or more, written on paper, never typed on an online computer; no dice and no printed
 word list (the maintainer, 2026-12-05).
 
-5. **Play's upload key and the code transparency key** (ADR 0031, ADR 0057), in one session, on Basic's backup stick
+5. **Play's upload key and the code transparency key** (ADR 0031, ADR 0057), in one session, on Basic's key stick
    beside Basic's other keys, each with its own passphrase:
 
    ```sh
@@ -92,21 +92,28 @@ word list (the maintainer, 2026-12-05).
    signed with the copy on it.
 8. **The pins, then the backup.** As soon as the keys exist, back on the main system, the fingerprints are written in
    `sign.sh` on stick A from the ceremonies' reports: `PUBLISHED_FP_ADVANCED`, `PUBLISHED_FP_UPLOAD` and
-   `PUBLISHED_FP_TRANSPARENCY` beside Basic's `PUBLISHED_FP`. `ceremony.sh --backup` and its yearly check compare
-   every certificate they find with these pins, and say an empty one plainly (that certificate is then checked by its
-   hash alone); `ceremony.sh --restore --from-backup` refuses an empty pin of its edition's APK key before anything is
-   read. Then the backup, in one boot with `ceremony.sh` put on stick A for that day (`stage-tools.sh
-   --ceremony-day`): `sudo bash ceremony.sh --backup` asks which backup (1 or 2), then Basic's key stick and
-   Advanced's key stick one at a time, each opened read-only with its own passphrase and copied into memory, then the
-   new backup stick, which it erases after `ERASE` and encrypts under the backup's own passphrase (labelled
-   `dp-backup-1` or `dp-backup-2`). It writes `basic/` and `advanced/` as on the key sticks, each with its
+   `PUBLISHED_FP_TRANSPARENCY` beside Basic's `PUBLISHED_FP`. `ceremony.sh --backup` and its yearly check stop before
+   any stick is read if either APK key's pin is empty, and stop before anything is written if a certificate they find
+   has an empty pin or is not its pin, or if a pinned certificate is missing; an empty pin is accepted only for a key
+   not yet made. `ceremony.sh --restore --from-backup` applies the same rule to its edition. `stage-tools.sh` also puts
+   the product's `keys/` into stick A's `public/`, against which the sticks' public files, the data and notes keys'
+   among them, are compared (one `public/` lacks is said as not compared). Then the backup, soon after Advanced's key
+   and its pin exist, since Basic's keys have one copy until then, in one boot with `ceremony.sh` put on stick A for
+   that day (`stage-tools.sh --ceremony-day`): `sudo bash ceremony.sh --backup` asks which backup (1 or 2), then
+   Basic's key stick and Advanced's key stick one at a time, each opened read-only with its own passphrase and copied
+   into memory, then the new backup stick, which it erases after `ERASE` and encrypts under the backup's own passphrase
+   (labelled `dp-backup-1` or `dp-backup-2`). It writes `basic/` and `advanced/` as on the key sticks, each with its
    `SHA256SUMS`, and the record `BACKUP.txt`, and says success only after reopening the stick read-only from its paper
-   and comparing every byte. A backup holds no passphrase. Backup 1 now, backup 2 once both editions are stable, each
-   kept in a place of its own, apart from the key sticks and from the other backup. When a key is added (the code
-   transparency key) or a key stick restored, each backup is written again: `ceremony.sh --backup --reformat`. Once a
-   year each is checked, read-only: `ceremony.sh --backup --check` writes nothing to it and says that it passed, or
-   exactly what differs; a backup that fails is made again. `sign.sh`, `play-sign.sh` and `ceremony.sh`'s other modes
-   refuse a backup stick as a key stick.
+   and comparing every byte. It prints `BACKUP-SHA256SUMS`'s own SHA-256, which is recorded off the stick and printed
+   again by each yearly check. A backup holds no passphrase. Backup 1 now, backup 2 once both editions are stable,
+   each kept in a place of its own, apart from the key sticks and from the other backup; each backup's paper is kept
+   apart from that backup and from the key sticks, with a second copy of each key's paper beside it, so that the loss of
+   one place leaves a backup and the papers that open it and its keys. When a key is added (the code transparency
+   key) or rotated, each backup is written again: `ceremony.sh --backup --reformat`, which first reads the old backup
+   and stops, unless `REPLACE` is typed, if any file of it is not the same on the key sticks now or if it does not
+   check. Once a year each is checked, read-only: `ceremony.sh --backup --check` writes nothing to it and says that it
+   passed, or exactly what differs; a backup that fails is made again. `sign.sh`, `play-sign.sh` and `ceremony.sh`'s
+   other modes refuse a backup stick as a key stick.
 9. **The certificates published**, in one commit before the release: `keys/datapavan-advanced-release.pem` and
    `keys/datapavan-play-transparency.pem`; Advanced's rows in `data/app-signers` (`apps.tsv`: "Datapavan Advanced",
    closed; `signers.tsv`: grade 1, developer; `sources.tsv`: the published fingerprint); both fingerprints in the
@@ -200,7 +207,7 @@ word list (the maintainer, 2026-12-05).
      ```
 
      into `signed-advanced/`, with its hash and certificate in the boot's report.
-   - **Basic's boot**, with Basic's backup stick: Basic's APK the same way (`--ks datapavan-release.p12
+   - **Basic's boot**, with Basic's key stick: Basic's APK the same way (`--ks datapavan-release.p12
      --ks-key-alias datapavan`), the data pack (step 4), the Play bundle (ADR 0057: `bundletool add-transparency`
      with the code transparency key, checked in memory, then the upload key's signature) into `signed-play/`, then
      the notes with both blocks, Advanced's from `signed-advanced/`, which must match its report (step 6), and last
@@ -382,7 +389,8 @@ sudo bash ceremony.sh --restore --from-backup --advanced    # Datapavan Advanced
    its sealed pack; a new passphrase of six random words or more on new paper, and with `--rotate` the old APK key's
    paper and a second new paper for the new key; the ceremony paper with the fingerprint; no USB hub, every stick
    straight into the computer. `sign.sh` on stick A must carry the edition's APK key pin, or the run stops before
-   anything is read; an empty upload or code transparency pin is said, and that certificate checked by its hash alone.
+   anything is read; for Basic, an upload or code transparency certificate on the backup whose pin is empty stops it
+   before anything is written.
 3. **The backup:** only a USB device that is mass storage alone is let in, and a device already in at the start that
    is not a plain stick is shown for the maintainer to confirm. The backup stick, recognised by its `dp-backup-1` or
    `dp-backup-2` label, is set read-only in the kernel, opened read-only with its paper's passphrase, and taken out
