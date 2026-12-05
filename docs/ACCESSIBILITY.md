@@ -70,6 +70,21 @@ Read again when a screen or a page is added or changed:
 
 ## The latest TalkBack walk
 
+On 2026-12-05, after W9 part 4's translations (round B), with TalkBack 17.0 at its default settings on Android 17 (an
+emulator), with Datapavan Advanced set to English, Persian and Arabic on a phone set to English: 27 screens in each
+language, 81 in all, about 4,470 utterances. The screens: the 18 of the walk of 2026-11-24 below, the phone's identity
+page, ADR 0047's question, onboarding's five steps, the setup checklist and the two Quick Settings tiles.
+
+- **The first run found seven screens** in Persian and Arabic whose text was said in the phone's voice: the phone's
+  identity page, ADR 0047's question (in the audit and in onboarding's step) and the own-copy page's evidence line.
+  Their files used Material's own text rather than their part's, which marks text with the language its strings are
+  in; before the translations their strings were English, so nothing showed. The lock screen and the chosen list had
+  the same fault and were fixed with them. `scripts/check.sh` now fails on Material's text used anywhere else.
+- **The second run, on the fixed build: no problem on any screen.** Every item has a name, every screen a heading,
+  and each screen opened by a tap is said by name as it opens. With Datapavan in Persian, 738 utterances of Persian
+  text were handed to the speech engine as Persian and 21 as English: screens' names (13), TalkBack's hints for actions
+  (6) and the tiles' words (2), which Android takes as plain text (known gaps, below). Arabic was the same, 744 to 21.
+
 On 2026-11-24, with TalkBack 17.0 at its default settings on Android 17 (an emulator), with Datapavan Advanced set to
 English, Persian and Arabic on a phone set to English: 18 screens in each language, 54 in all, about 3,450 utterances.
 TalkBack stayed on throughout, so what it says on arriving at a screen is part of the record. Each screen was walked
@@ -86,8 +101,8 @@ Android 15 emulator, Datapavan Advanced in English and Persian on a phone set to
 no problem. It found two things, fixed before the record: the tile said "Off, Off" (SystemUI says a toggleable tile's
 own state before its state description, which repeated the subtitle; the description now holds only what the subtitle
 adds), and the translated words these screens borrow were said without their language (they now go through the
-network part's own text). Onboarding's own strings are in English until part 3's translations, so in Persian they are
-read in English and laid out right to left, their full stops at the line's left end until then.
+network part's own text). Onboarding's own strings were in English then; W9 part 4's round B translated them, and the
+walk of 2026-12-05 above heard them in Persian and Arabic.
 
 Not walked yet:
 
@@ -137,6 +152,8 @@ What the walk found:
   - In the language list, each language's name carries its own language, but TalkBack 17 reads a choice row in the
     app's language, so "Русский" is read with the app's voice. We have not found a way around it from the app's side.
   - TalkBack's own words ("Button", "Double-tap to activate") are always in the phone's language.
+  - Datapavan's two Quick Settings tiles give their label, state and subtitle in Datapavan's language, but SystemUI
+    says them as plain text, so they come in the phone's voice (the walk of 2026-12-05).
 - **Android's contrast setting.** Android 14 and later lets users ask apps for medium or high contrast. Datapavan's
   colours pass WCAG AA in both themes, but do not yet change with that setting.
 - **The keyboard in the apps:** the walk checks that Tab reaches every button in order, not how visible the focus is

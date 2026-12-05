@@ -290,6 +290,21 @@ colours (Windows&rsquo; high contrast). Android 14 and later lets users ask apps
 own colours already pass WCAG AA in both themes, and do not change with that setting yet: a known gap, below.</li>
 </ul>
 <h2 id="the-latest-talkback-walk">The latest TalkBack walk</h2>
+<p>On 2026-12-05, after W9 part 4&rsquo;s translations (round B), with TalkBack 17.0 at its default settings on Android 17 (an
+emulator), with Datapavan Advanced set to English, Persian and Arabic on a phone set to English: 27 screens in each
+language, 81 in all, about 4,470 utterances. The screens: the 18 of the walk of 2026-11-24 below, the phone&rsquo;s identity
+page, ADR 0047&rsquo;s question, onboarding&rsquo;s five steps, the setup checklist and the two Quick Settings tiles.</p>
+<ul>
+<li><strong>The first run found seven screens</strong> in Persian and Arabic whose text was said in the phone&rsquo;s voice: the phone&rsquo;s
+identity page, ADR 0047&rsquo;s question (in the audit and in onboarding&rsquo;s step) and the own-copy page&rsquo;s evidence line.
+Their files used Material&rsquo;s own text rather than their part&rsquo;s, which marks text with the language its strings are
+in; before the translations their strings were English, so nothing showed. The lock screen and the chosen list had
+the same fault and were fixed with them. <code>scripts/check.sh</code> now fails on Material&rsquo;s text used anywhere else.</li>
+<li><strong>The second run, on the fixed build: no problem on any screen.</strong> Every item has a name, every screen a heading,
+and each screen opened by a tap is said by name as it opens. With Datapavan in Persian, 738 utterances of Persian
+text were handed to the speech engine as Persian and 21 as English: screens&rsquo; names (13), TalkBack&rsquo;s hints for actions
+(6) and the tiles&rsquo; words (2), which Android takes as plain text (known gaps, below). Arabic was the same, 744 to 21.</li>
+</ul>
 <p>On 2026-11-24, with TalkBack 17.0 at its default settings on Android 17 (an emulator), with Datapavan Advanced set to
 English, Persian and Arabic on a phone set to English: 18 screens in each language, 54 in all, about 3,450 utterances.
 TalkBack stayed on throughout, so what it says on arriving at a screen is part of the record. Each screen was walked
@@ -306,8 +321,8 @@ Android 15 emulator, Datapavan Advanced in English and Persian on a phone set to
 no problem. It found two things, fixed before the record: the tile said &ldquo;Off, Off&rdquo; (SystemUI says a toggleable tile&rsquo;s
 own state before its state description, which repeated the subtitle; the description now holds only what the subtitle
 adds), and the translated words these screens borrow were said without their language (they now go through the
-network part&rsquo;s own text). Onboarding&rsquo;s own strings are in English until part 3&rsquo;s translations, so in Persian they are
-read in English and laid out right to left, their full stops at the line&rsquo;s left end until then.</p>
+network part&rsquo;s own text). Onboarding&rsquo;s own strings were in English then; W9 part 4&rsquo;s round B translated them, and the
+walk of 2026-12-05 above heard them in Persian and Arabic.</p>
 <p>Not walked yet:</p>
 <ul>
 <li>an app&rsquo;s history, which needs the VPN on with traffic;</li>
@@ -363,6 +378,8 @@ marked: Android takes them as plain text. So they come in the phone&rsquo;s voic
 <li>In the language list, each language&rsquo;s name carries its own language, but TalkBack 17 reads a choice row in the
 app&rsquo;s language, so &ldquo;Русский&rdquo; is read with the app&rsquo;s voice. We have not found a way around it from the app&rsquo;s side.</li>
 <li>TalkBack&rsquo;s own words (&ldquo;Button&rdquo;, &ldquo;Double-tap to activate&rdquo;) are always in the phone&rsquo;s language.</li>
+<li>Datapavan&rsquo;s two Quick Settings tiles give their label, state and subtitle in Datapavan&rsquo;s language, but SystemUI
+says them as plain text, so they come in the phone&rsquo;s voice (the walk of 2026-12-05).</li>
 </ul>
 </li>
 <li><strong>Android&rsquo;s contrast setting.</strong> Android 14 and later lets users ask apps for medium or high contrast. Datapavan&rsquo;s
