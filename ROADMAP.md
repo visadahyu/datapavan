@@ -178,8 +178,8 @@ which keeps nothing of use, in [ADR 0047](docs/decisions/0047-profile-for-phones
 The probe app that ADR 0041 promised, which measures where stock Android leaves privacy tools blind or exposed on
 the Android 10 to 17 emulators, is decided in [ADR 0048](docs/decisions/0048-lab-probe-of-android-gaps.md); its amendment of 2026-11-29, accepted the same day, adds several boots per row, a reference observer of the
 lab's own beside Advanced and the shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md)).
-Datapavan Advanced's own offline signing key, a rehearsed key rotation for both editions and a 2-of-3 split backup
-of each key, all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
+Datapavan Advanced's own offline signing key, a rehearsed key rotation for both editions and encrypted backup sticks
+of every key (a 2-of-3 split until 2026-12-05), all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
 whose build in the product is on `adr-0049` (2026-11-30); code transparency for Basic on Google Play, also in 0.2.0,
 is proposed in [ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md).
 What the phone's own software installed, what the SIM and the operator can do, and guidance on SMS login codes,

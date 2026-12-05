@@ -1,8 +1,9 @@
-# 0049. A signing key for each edition, ready to rotate, backed up in shares
+# 0049. A signing key for each edition, ready to rotate, backed up on encrypted sticks
 
 - Status: Accepted (by the maintainer on 2026-11-15)
 - Date: 2026-11-14
-- Decided by: the maintainer, 2026-11-14 (decisions 1 to 6); drafted with AI help.
+- Decided by: the maintainer, 2026-11-14 (decisions 1 to 6); decision 4 replaced at the maintainer's word on
+  2026-12-05, the split backup by encrypted backup sticks of every key (the Record, 2026-12-05); drafted with AI help.
 - Builds on: ADRs [0018](0018-app-signing-certificates.md), [0024](0024-fake-copies-of-datapavan.md),
   [0031](0031-datapavan-basic-on-google-play.md), [0039](0039-release-gates.md),
   [0043](0043-release-integrity-and-repository-controls.md) and [0045](0045-three-editions-of-one-app.md).
@@ -162,23 +163,24 @@ Four things need deciding before that release:
     release (found in the transparency log, by a user or by a channel), or a signing nobody remembers making. The
     rotation is started at once. If the key's medium is gone, decision 4 restores it first and the rotation follows
     from the restored medium, since a rotation is signed by the key it replaces.
-  - **A change of key holder.** Someone who held a key, or two of its shares, leaves that role. A holder who joins
-    needs no rotation.
+  - **A change of key holder.** Someone who held a key, or a backup of it with the backup's passphrase (two of its
+    shares, before 2026-12-05), leaves that role. A holder who joins needs no rotation.
   - **The algorithm's age.** Once a year, at the year's first release, the keys are checked against NIST's
     transition guidance (SP 800-131A) and what Android and the stores accept. A key is rotated when RSA 4096 with
     SHA-256 is deprecated for signatures, or no longer accepted by Android or by a store the edition ships through.
   - **Not a trigger:**
-    - the loss of one share: the key is split again (decision 4);
-    - the loss of the working medium while two shares remain, when it does not count as a compromise (above): a
-      dead medium that never left custody, or a lost one whose papers stayed safe. The key is restored (decision 4,
-      "The restore").
+    - the loss of a backup stick whose papers stayed safe: a new backup is made from the key sticks (decision 4);
+    - the loss of the working medium while a backup remains, when it does not count as a compromise (above): a
+      dead medium that never left custody, or a lost one whose papers stayed safe. The key is restored from a
+      backup (decision 4, "The restore").
 
-    A key lost with fewer than two shares left cannot be rotated. Installed copies then get no update, and their
-    users must install a new app, as RELEASE.md says today.
+    A key lost with no backup left, or whose passphrase is lost with its paper, cannot be rotated. Installed copies
+    then get no update, and their users must install a new app, as RELEASE.md says today.
 
 **The procedure, for either key.** RELEASE.md takes it when this ADR is accepted. In the offline system:
 1. **Make the new key** as in decision 1, named with its number (`datapavan-release-2.p12`,
-   `datapavan-advanced-release-2.p12`). Split it into shares (decision 4) before anything is signed with it.
+   `datapavan-advanced-release-2.p12`). Copy it onto every backup stick (decision 4, `ceremony.sh --backup
+   --reformat`) before anything is signed with it.
 2. **Make the lineage:**
 
    ```sh
@@ -264,11 +266,81 @@ throwaway keys on the Android 10, 12 and 13 emulators and the newest one:
    - with A alone: genuine, "only an older key matched";
    - with A marked compromised: N shown as not confirmed, and C's copy as modified.
 6. **The default targeting,** run once too, to record what Android 10 to 12 do with it.
-7. **A recovery from shares** of a throwaway keystore (decision 4).
+7. **A recovery from shares** of a throwaway keystore (decision 4 until 2026-12-05). The backup sticks that replaced
+   the shares, and the restore from them, are rehearsed in the strategy repository's QEMU harness on real-size
+   throwaway keys; this step stays in `scripts/rotation-rehearsal.sh` until the rehearsal is next changed.
 
 The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
 
-### 4. A split backup
+### 4. Encrypted backup sticks of every key
+
+Replaced on 2026-12-05 at the maintainer's word: the split backup decided on 2026-11-14 was too heavy for one person
+to keep (the Record, 2026-12-05). Its text stays below, under "Decision 4 until 2026-12-05", for the history; where
+it and this section differ, this section holds.
+
+- **Two key sticks, as decision 1 makes them.** Basic's (LUKS with no label, ext4 `datapavan-keys`) holds Basic's
+  APK key, the data-signing and release-notes keys, Play's upload key and, once it is made, the code transparency
+  key (ADR 0057). Advanced's (LUKS `datapavan-advanced`, ext4 `dp-advanced-keys`) holds Advanced's APK key.
+- **Backup sticks of every key.** An encrypted stick (LUKS2 and ext4, both labelled `dp-backup-1` or `dp-backup-2`)
+  holds every file of both key sticks: `basic/` and `advanced/`, each exactly as on its key stick with that stick's
+  own `SHA256SUMS`, and `BACKUP.txt`, a record of what came from where (each stick's labels, its files and their
+  SHA-256s, its certificates' fingerprints), all three listed in `BACKUP-SHA256SUMS`. It holds no passphrase: each
+  key's stays on that key's paper, and the backup's on the backup's own paper.
+  - **One now, a second once both editions are stable,** each kept in a place of its own, apart from the key sticks
+    and from the other backup.
+  - **Written again** when a key is added (Play's code transparency key, which comes after this amendment), a key
+    stick is restored or a key rotated: `ceremony.sh --backup --reformat`, which writes only a stick with the chosen
+    backup's label that opens with that backup's passphrase.
+  - **Checked once a year,** read-only: `ceremony.sh --backup --check` opens the stick with its paper's passphrase,
+    writes nothing to it, checks every file against its `SHA256SUMS` and each certificate against `sign.sh`'s pins,
+    and says that it passed or exactly what differs. A backup that fails is made again from the key sticks.
+  - **Never a key stick.** `sign.sh`, `shares.sh` and `ceremony.sh`'s other modes refuse a stick labelled
+    `dp-backup-*` before it is opened; and a backup has no `SHA256SUMS` at its top, so `sign.sh` and `play-sign.sh`
+    stop on it even once it is opened: it is never signed from, and `play-sign.sh --make-upload-key` never writes to
+    it.
+- **How a backup is made.** `ceremony.sh --backup`, in one boot of the offline system, with the care of the restore
+  below: only a USB device that is mass storage alone is let in; Basic's key stick, then Advanced's, each asked for
+  alone, recognised by its labels, set read-only in the kernel and opened read-only with its own passphrase from its
+  own paper; every file copied into a tmpfs, never a disk, and checked against the stick's `SHA256SUMS`. The new
+  stick is refused if it holds a key, a share, an encrypted volume or a filesystem of an unknown kind, and is erased
+  only after `ERASE`. Success is said only after the stick is closed, opened again read-only with its passphrase typed
+  once more from its paper, and every byte compared, and after each certificate is compared with `sign.sh`'s pins. A
+  pin still empty is said plainly, and the certificate it would pin is then checked by its hash alone. The report on
+  stick A holds labels, files, SHA-256s and fingerprints, never a passphrase or a private key, and once a key has been
+  read every end of the run powers the computer off.
+- **The passphrases:** six random words or more for each new passphrase, as for Basic's ceremony of 2026-11-06; no
+  dice and no printed word list (the maintainer, 2026-12-05). Each key, each key stick and each backup has its own,
+  written on paper and never typed on an online computer. The scripts count the words and refuse fewer than six, and
+  refuse a backup passphrase that is one of the key sticks' they have just read; they cannot judge how the words were
+  chosen. Words a person chooses are weaker than six rolled with dice (about 77 bits); by how much depends on the
+  person. What protects a key is the chain: the backup stick, its paper, and then each key's own passphrase.
+- **The restore.** When a key stick is lost or dead, `ceremony.sh --restore --from-backup` (`--advanced` for
+  Advanced's) rebuilds it onto a new stick, in one boot, from either backup, with the restore's care as "Decision 4
+  until 2026-12-05" says it (the USB gate, the edition's APK key pin required before anything is read, the
+  maintainer comparing the fingerprint with the ceremony paper, the new stick proven from its paper, `DESTROY` after
+  three failures, `--reformat` after a power cut, `--rotate` when the leak rule says so). The edition's folder is
+  checked against its `SHA256SUMS` and its line in `BACKUP-SHA256SUMS`, and each certificate against `sign.sh`'s
+  pins; only that folder decides whether a backup is taken, and a damaged file of the other edition's is reported for
+  a new backup. The new stick gets the lost one's labels, files and `SHA256SUMS`, so that `sign.sh` and `play-sign.sh`
+  cannot tell it from the lost one. A backup holds no key's passphrase, so the restored keys are proven by their bytes
+  and their pinned certificates, not by signing; `sign.sh` opens each with its paper's passphrase at the next release,
+  and `--rotate` asks the old APK key's passphrase from its paper. The leak rule and "always restore first" stand as
+  written below.
+- **What one backup leaves.** One backup in one place is a single point of loss: a fire, a flood or a theft that
+  takes the place of a key stick and of its only backup takes the key, and a stick can fail unseen. The second
+  backup, the separate places and the yearly check answer it: until the second exists, each key has two copies, its
+  key stick and backup 1, in two places.
+- **What the split gave that this does not.** One share revealed nothing of the keys; a backup stick with its paper
+  gives every keystore of both editions, still under each key's own passphrase. The shares carried each key's
+  passphrase, so two of them recovered a key without anyone's memory; a backup does not, so a key whose paper is lost
+  is lost (its stick and its backups keep it, under a passphrase nobody has). And a share could be handed to a second
+  key holder (ADR 0039) without the key: that choice now waits for 1.0 with the holder. The maintainer weighed these
+  against keeping three share media in tamper-evident bags, with dice, alone.
+- **The share tooling** (`scripts/key-shares.mjs`, its vendored library and its tests; `shares.sh` and the share path
+  of `ceremony.sh --restore` in the strategy repository) stays as built and tested until a change of its own removes
+  it; the start files no longer tell the maintainer to use it.
+
+### Decision 4 until 2026-12-05: a split backup
 
 - **Each APK signing key's medium is split 2-of-3**, with every key on it ("What is split", below), with Shamir's
   secret sharing, on the offline system. There are three shares in three separate places, never online. One share
@@ -370,11 +442,11 @@ The result and its date go into RELEASE.md, as the rehearsal of 2026-11-05 did.
 ### 5. A hardware token is a separate decision
 
 - **Spending needs the maintainer's word,** so no token is chosen here.
-- **If one is ever chosen, its key must have an encrypted, split backup.** The SmartCard-HSM and the Nitrokey HSM
-  export a key wrapped under a DKEK, and the password of a DKEK share can itself be split n-of-m (OpenSC's
+- **If one is ever chosen, its key must have an encrypted backup** (a split one, when this was written). The
+  SmartCard-HSM and the Nitrokey HSM export a key wrapped under a DKEK, and the password of a DKEK share can itself be split n-of-m (OpenSC's
   `sc-hsm-tool`). Otherwise the rotation path must cover the token's loss.
 - **A rotation cannot be made after the loss,** since it is signed by the key it replaces. Covering a loss means a
-  rotation made in advance: while the token works, it signs a lineage entry to a spare key, made offline, split
+  rotation made in advance: while the token works, it signs a lineage entry to a spare key, made offline, backed up
   as decision 4 says and kept unused until needed.
 - **Either way, a copy of equal power exists outside the token.** A token protects the key while it signs, not its
   backup.
@@ -416,15 +488,18 @@ is still built and signed from it.
 - **At the standard:** a separate key for each trust domain. NIST SP 800-57 Part 1 Rev. 5, section 5.2, holds that
   a key is used for one purpose only. Basic, as the checker, and Advanced, as the checked, are two purposes.
 - **Above the usual standard for app developers:** a rotation procedure, rehearsed on each supported Android
-  version before it is needed, together with a 2-of-3 split backup with an audited tool and a transparency log for
-  each file. Most app developers keep one key with one backup, or leave it to Google. Few say what their rotation
-  does on Android 10 to 12.
+  version before it is needed, together with a transparency log for each file. Most app developers keep one key
+  with one backup, or leave it to Google. Few say what their rotation does on Android 10 to 12.
+- **At the standard for the backup, since 2026-12-05:** whole encrypted copies offline, two of them in separate
+  places once both editions are stable, each proven by reopening and checked yearly. The 2-of-3 split with an audited
+  tool, which this replaced, was above it (decision 4 says what it gave).
 - **Below some high-assurance projects, on purpose for now:** no hardware token (decision 5).
 - **No frontier research is needed.** Each piece is documented practice. The work is the rehearsal.
 
 ## Consequences
 
-- **Two APK keys to keep:** two media, two passphrases, six shares, two boots of the offline system per release,
+- **Two APK keys to keep:** two key sticks and their passphrases, one backup stick of both and later a second
+  (six shares, until 2026-12-05), two boots of the offline system per release,
   and two fingerprints to publish, check and teach. AppVerifier, F-Droid and the website get an entry each.
 - **More to build before 0.2.0:**
   - Advanced's rows in `data/app-signers`;
@@ -438,7 +513,8 @@ is still built and signed from it.
 - **Rehearsals cost emulator time:** four versions, two editions, the forged lineage and the default targeting.
   They are what make a rotation something the project has done, not only read about.
 - **A rotation drops v2 for good,** so tools that read only v2 can no longer check a rotated release.
-- **Two places hold both keys,** an accepted limit (decision 4).
+- **Each backup holds both editions' keys:** whoever takes a backup stick and its paper holds both editions'
+  keystores, still under each key's own passphrase, an accepted limit (decision 4). Under the split it was two places.
 - **The words change.** "Every genuine copy, on every channel, is signed with one key" becomes one key for each
   edition, published side by side. Each edition's page says which fingerprint is its own.
 - **A compromise is still a race** for phones that have not updated. The data pack shortens it for Basic's
@@ -449,7 +525,7 @@ is still built and signed from it.
 - **The hardware token,** its purchase and its model (decision 5).
 - **Enterprise's key,** with stage 2.
 - **A Play listing for Advanced,** and the key Google would hold for it.
-- **The three places and who holds each share,** which stay private. The second key holder, at 1.0 (ADR 0039).
+- **The backups' places,** which stay private. The second key holder, and what is handed to them, at 1.0 (ADR 0039).
 - **The key that signs Sigsum entries,** which ADR 0043's build decides.
 
 ## How it is built
@@ -465,8 +541,10 @@ In the product, for 0.2.0 (branch `adr-0049`, 2026-11-30); the offline half, in 
   (`SignatureVerdict.Compromised`, the finding "Signed with a key that leaked", medium), the self-check's sentences,
   and `AppSigners.pinnedChange`, the Verifier's rule for a pinned certificate, ready for the Verifier of ADR 0040,
   which is not built yet. The rehearsal is `scripts/release-rehearsal.sh --rotate`; its record is in RELEASE.md.
-- **Decision 4:** `scripts/key-shares.mjs`, with the library kept in `scripts/vendor/` (the record below), and
-  `scripts/key-shares-test.mjs`.
+- **Decision 4:** until 2026-12-05, `scripts/key-shares.mjs`, with the library kept in `scripts/vendor/` (the record
+  below), and `scripts/key-shares-test.mjs`, which stay, tested, until a change of their own removes them; the
+  rotation rehearsal's step 7 still uses them. Since 2026-12-05, the strategy repository's `ceremony.sh --backup`,
+  `--backup --check` and `--restore --from-backup`, with their QEMU harness cases.
 - **Decision 6:** `scripts/prepare-signing.sh` prepares both editions and Basic's Play bundle in one run, in the three
   folders stick A carries (`to-sign/`, `to-sign-advanced/`, `to-sign-play/`), with one notes file written by
   `scripts/release-notes.sh`; `scripts/verify-signed.py` reads both blocks and the tag's `SHA256SUMS`;
@@ -586,6 +664,22 @@ drill checks the rehearsal's own pins; only the restored key's share decides whe
 damaged share of another key is only reported; a new medium that the paper does not open is erased after `DESTROY`;
 the rotated key's passphrase is typed again from its paper; a failure anywhere says so and, once a share was read,
 powers the computer off.
+
+**2026-12-05, decision 4 replaced: encrypted backup sticks instead of shares.** Before the first real split, the
+maintainer dropped the split backup as too heavy for one person: three share media in three places, each in a
+tamper-evident bag whose serial goes on the paper, passphrases rolled with dice from a printed word list, and a
+yearly check of every share. In their place: passphrases of six random words or more, as for Basic's ceremony of
+2026-11-06, without dice or a printed list; Basic's key stick and Advanced's own key stick as before; and encrypted
+backup sticks holding every key of the three editions (Basic, Advanced and Play's), one now and a second once both
+editions are stable, each in a place of its own apart from the key sticks and from each other, checked once a year
+read-only. Decision 4 now says so; its earlier text stays under it. The trade, written there honestly: one backup in
+one place is a single point of loss until the second exists; a backup stick with its paper gives every keystore,
+where one share gave nothing; and a lost key paper now loses its key, which the shares, carrying the passphrases,
+did not. `ceremony.sh --backup`, `--backup --check` and `--restore --from-backup` were built the same day in the
+strategy repository, with QEMU harness cases on real-size throwaway keys; the start files there were rewritten
+without shares or dice. `shares.sh`, the share path of `ceremony.sh --restore` and `scripts/key-shares.mjs` stay,
+tested and unused by the start files, until a change of their own removes them. Play's code transparency key, still
+to be made, is added to the backup with `--backup --reformat` when it is.
 
 ## Sources
 

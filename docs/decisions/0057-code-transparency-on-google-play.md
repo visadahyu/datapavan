@@ -69,14 +69,15 @@ built from the tag.
 
   bundletool refuses an RSA key under 3072 bits for code transparency ("Minimum required key length is 3072 bits");
   RSA 4096 matches the APK keys.
-- **Never the upload key, never an APK key.** It has its own passphrase (six or more Diceware words, as ADR 0049's
-  keys), read from the prompt, never `pass:` on a command line.
-- **Its backup** is Basic's bundle of ADR 0049's shares, which carries every key on Basic's backup stick with its
-  passphrase (decision 4, as the maintainer decided on 2026-12-02): two shares restore it with the rest of that
-  stick. Its fingerprint is pinned in `sign.sh` (`PUBLISHED_FP_TRANSPARENCY`) as soon as it exists, before the
-  split: the split and the restore each refuse a certificate that is not the pin (RELEASE.md, "Once, before 0.2.0",
-  step 8). A leaked key is replaced by a new one for the next release, published with its date; there is no lineage
-  to keep, since the check compares a certificate that people read.
+- **Never the upload key, never an APK key.** It has its own passphrase (six random words or more, as ADR 0049's
+  keys since 2026-12-05; Diceware words before), read from the prompt, never `pass:` on a command line.
+- **Its backup** is ADR 0049's backup sticks of every key (decision 4, replaced on 2026-12-05; until then Basic's
+  bundle of shares): each backup is written again with `ceremony.sh --backup --reformat` once the key exists, and a
+  restore of Basic's key stick brings it back with the rest of that stick. Its passphrase stays on its paper. Its
+  fingerprint is pinned in `sign.sh` (`PUBLISHED_FP_TRANSPARENCY`) as soon as it exists: the backup, its yearly check
+  and the restore each refuse a certificate that is not the pin (RELEASE.md, "Once, before 0.2.0", step 8). A
+  leaked key is replaced by a new one for the next release, published with its date; there is no lineage to keep,
+  since the check compares a certificate that people read.
 - **Published** like the APK certificates: `keys/datapavan-play-transparency.pem`, its SHA-256 fingerprint in the
   README's "Checking a copy", in `keys/README.md` and in each release's signed notes. `scripts/check-keys.py`
   compares them with the file once it exists.
