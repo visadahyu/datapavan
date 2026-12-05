@@ -237,6 +237,12 @@ android {
         // Ship only the languages we translate. Without this, library translations for ~85
         // languages are bundled and the UI would mix languages on unsupported locales.
         localeFilters += listOf("en", "fr", "de", "fa", "ru", "zh-rCN", "es", "ar")
+        // No source pool in the protobuf resources that go into the Play bundle: AGP names each resource's origin by
+        // its folder's place among all resource folders sorted by absolute path, the Gradle home's included, so the
+        // numbers moved with where the checkout lies (W9 part 4, the release workflow's first dry run). Nothing in the
+        // project reads the pool, and aapt2 leaves it out of an APK's binary resources: both editions' APKs kept their
+        // bytes with this set.
+        additionalParameters += "--exclude-sources"
     }
 
     // The language can be chosen in the app (ADR 0027), so every install carries all of them, also
@@ -260,6 +266,14 @@ android {
         // These checks need network access and only say "a newer version exists".
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
+}
+
+// R8's mapping alone in the Play bundle: the Compose plugin otherwise appends its group-key mapping, which reads class
+// files in the file system's order and keeps the last of keys that several classes share, so two builds of one commit
+// wrote different maps (W9 part 4, the release workflow's first dry run; KT-91927). Play's deobfuscation of Compose's
+// group-key stack traces goes with it; R8's own deobfuscation stays.
+composeCompiler {
+    includeComposeMappingFile = false
 }
 
 dependencies {
