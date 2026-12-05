@@ -6,8 +6,8 @@ editions' APKs byte for byte as the development computer's
 `scripts/reproducible.sh` did. The Play bundle did not reproduce: the Compose plugin's group-key map, appended to R8's
 mapping in no fixed order, and the resource source pool, numbered by where the checkout lies. Since 4a0eee5e the
 bundle's mapping is R8's alone and its resources hold no source pool, and the bundle comes out the same on either side
-of the Gradle home's path; the next dry run is the one that confirms it on CI. Its first attested run is the first
-release tag's.
+of the Gradle home's path: the dry run on 6d6a5f31 (run 47538973099) built all three files as the development
+computer's `scripts/reproducible.sh` did, the bundle included. Its first attested run is the first release tag's.
 
 ## What is built, by whom
 
