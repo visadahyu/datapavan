@@ -158,9 +158,9 @@ python3 -I "$ROOT/scripts/proxy-measure/recorder.py" "$BASE" "$RECORDS" "$TLS/ce
 RECORDER=$!
 for _ in $(seq 20); do grep -qx ready "$OUT/$RUN-recorder.out" 2>/dev/null && break; sleep 0.5; done
 grep -qx ready "$OUT/$RUN-recorder.out" || { echo "the recorder did not start" >&2; kill "$RECORDER"; exit 1; }
-# The device's whole log as it comes, which a clear of its buffer does not cut short.
-adb logcat -c
-adb logcat -v threadtime >"$STREAM" 2>/dev/null &
+# The device's whole log as it comes from this time on, which a clear of its buffer does not cut short.
+STREAM_MARK=$(log_mark)
+adb logcat -v threadtime -T "$STREAM_MARK" >"$STREAM" 2>/dev/null &
 STREAMER=$!
 
 OWNER_SET=""
@@ -267,7 +267,7 @@ lines_of() { adb logcat -d -s "$1" | tr -d '\r' | sed -n "s/.*$1: //p"; }
 run_app() {
     local package=$1 activity=$2 action=$3 tag=$4
     shift 4
-    adb logcat -c
+    clear_log
     adb shell am start -W -n "$package/$activity" --es action "$action" "$@" >/dev/null
     for _ in $(seq 1 60); do
         grep -qx done <<<"$(lines_of "$tag")" && break

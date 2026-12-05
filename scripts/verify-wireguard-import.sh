@@ -110,7 +110,7 @@ vpn_up() {
     [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
 }
 workload() {
-    adb logcat -c
+    clear_log
     adb shell am start -W -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(workload_log)" && return 0
@@ -242,6 +242,9 @@ echo "ok: the lab's two kernel WireGuard peers answer on this computer's loopbac
 
 host_server --sentinel "$WORK/sentinel.log" || exit 1
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
+# The device's time before the install: the log's scan below starts from it, and a crash of the app from here on fails
+# the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
@@ -350,7 +353,9 @@ java -cp "$ZXING" "$ROOT/scripts/qr-picture/QrPicture.java" "$WORK/two.conf" "$W
 rm -f "$WORK/two.conf"
 adb push "$WORK/$PICTURE" "/sdcard/Pictures/$PICTURE" >/dev/null
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Pictures/$PICTURE" >/dev/null
-adb logcat -c
+# The activity manager's lines from here on: the decoder's start below must be this step's, not an older line's.
+picker_mark=$(log_mark)
+clear_log
 network_screen
 tap_tag tunnel-add-picture || fail "the network screen has no way to choose a picture"
 # The picker names each picture by when it was taken, which for a pushed file is its time: this run's is the one
@@ -367,7 +372,7 @@ grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port 
 # An isolated UID, as Android 15 writes it: i and its offset, or for the first isolated UID since boot, 99000, ai9000
 # (UserHandle.formatUid takes the isolated range from above it), which the decoder takes on a fresh emulator where it is
 # the first isolated process (W7, part 3a).
-grep -qE "Start proc [0-9]+:$PKG:qr.*/u[0-9]+a?i[0-9]+ for service" <<<"$(adb logcat -d | tr -d '\r')" ||
+grep -qE "Start proc [0-9]+:$PKG:qr.*/u[0-9]+a?i[0-9]+ for service" <<<"$(adb logcat -d -T "$picker_mark" | tr -d '\r')" ||
     fail "the QR decoder did not run in an isolated process"
 save_confirmation
 within 15 store_has 2 "^tunnel-slot 2 other - name known set routes 0$" ||
@@ -478,8 +483,9 @@ for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "PrivateKey" "Endpoint = $HOST"; do
     [ -z "$found" ] || fail "the network part's files hold a key or a configuration in plain form: $found"
 done
 no_capture || fail "a photo is left in the network part's cache: $(capture_left)"
+# The log since this check began: another check's lines in the same shard can neither fail nor pass it.
 shown_log="$(dump tunnel-store)
-$(adb logcat -d | tr -d '\r')"
+$(adb logcat -d -T "$run_mark" | tr -d '\r')"
 for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "$HOST:$WGLAB_PORT" "$HOST:$WGLAB_PORT2"; do
     ! grep -qF -- "$secret" <<<"$shown_log" || fail "the network part's dump or the device's log shows a key or the endpoint"
 done
@@ -675,5 +681,7 @@ workload --es tcp "$HOST:$((PORT + 3))"
 sentinel_saw_tcp() { grep -q '^tcp$' <<<"$(sentinel_since)"; }
 within 10 sentinel_saw_tcp || fail "after the choice the app did not go its way: nothing reached the sentinel directly"
 echo "ok: with key A gone and the marker present, the network part held every app with one notification at a time naming no configuration, the settings' then the configurations'; let go on its screen, the app went its way"
+no_crash_since "$run_mark" || fail "verify-wireguard-import.sh: $PKG crashed during the check"
+echo "ok: no crash"
 
 echo "== WireGuard import checked on the emulator"

@@ -34,6 +34,8 @@ fail() {
 
 echo "== Smoke test on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
+# The device's time before the install: a crash of the app from here on, its first start included, fails the check.
+run_mark=$(log_mark)
 adb install -r ${INSTALL_ABI:+--abi "$INSTALL_ABI"} "$APK" >/dev/null
 # Basic asks ADR 0047's question at its first open (W9, part 3; scripts/verify-profile.sh checks it), answered "No" for the
 # checks of ordinary use that follow: by its file where the build lets it be written (a debug build), else by taps, as a
@@ -62,7 +64,6 @@ if [ -n "${INSTALL_ABI:-}" ]; then
     [ "$abi" = "$INSTALL_ABI" ] || fail "installed as $abi, not $INSTALL_ABI"
     echo "ok: installed as $abi"
 fi
-adb logcat -c
 # The parsers of untrusted input run in an isolated process (ADR 0045, decision 9). Android records each
 # process's end with its real UID, which for an isolated one is 99000 to 99999 within its user. These
 # are the parser processes that ended before this run; the scan below must add one. Read whole: under
@@ -140,9 +141,7 @@ echo "ok: the screen is protected, screenshots can be allowed, and leaving the s
 adb shell input keyevent KEYCODE_BACK
 
 adb shell pidof "$PKG" >/dev/null || fail "the app is no longer running"
-if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
-    fail "the app crashed"
-fi
+no_crash_since "$run_mark" || fail "smoke.sh: $PKG crashed during the check"
 echo "ok: no crash"
 
 adb shell rm -f "$DUMP"

@@ -108,6 +108,8 @@ result_of() { awk -v c="$2" -v k="$3" -v h="$4" -v p="$5" '$1 == c && $2 == k &&
 "$ROOT/scripts/local-probe/build.sh" "$PROBE.denied" 37 >/dev/null
 "$ROOT/scripts/local-probe/build.sh" "$PROBE.legacy" 36 split >/dev/null
 "$ROOT/scripts/local-probe/build.sh" "$PROBE.revoked" 36 >/dev/null
+# The device's time before the install: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 if [ -n "$RELEASE" ]; then
     # Signed for this run only, as scripts/verify-network-release.sh signs it, never with the project's key.
     WORK=$(mktemp -d)
@@ -142,7 +144,7 @@ else
     profile_off "$PKG"
 fi
 adb shell pm grant "$PKG" "$PERMISSION" </dev/null
-adb logcat -c </dev/null
+clear_log
 
 echo "== Android's own answer, the VPN off"
 off=$(probe off)
@@ -198,4 +200,6 @@ for copy in legacy revoked; do
     case $copy:$b in legacy:connected | revoked:refused) ;; *) fail "$copy, targeting 36: its TCP through the VPN went $b" ;; esac
 done
 echo "ok: an app targeting 36 goes by its grant, the split one let through and a revoked one refused, as Android does"
+no_crash_since "$run_mark" || fail "verify-local-network.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== local network check passed"

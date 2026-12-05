@@ -60,6 +60,8 @@ grep -qE "UserInfo\{$SPACE:[^}]*\} running" <<<"$(adb shell pm list users </dev/
 
 # Basic in both profiles, .a in the main profile alone and .b in the space alone. adb's install reaches every running
 # user, the space included; install-existing makes sure of it, and each fixture is then removed from the other profile.
+# The device's time before the install: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 adb install -r "$BASIC_APK" >/dev/null
 adb install -r "$ROOT/build/panic-fixture/panic-fixture-a.apk" >/dev/null
 adb install -r "$ROOT/build/panic-fixture/panic-fixture-b.apk" >/dev/null
@@ -118,4 +120,6 @@ within 20 screen_has "None of these signs was found." ||
     fail "Basic's page in the private space shows a signal, or no reading: $(adb shell cat "$DUMP" </dev/null | grep -o 'text="[^"]*"' | tr '\n' ' ')"
 ok "Basic's page about its copy says, in the private space, that it sees only the space's apps, and finds no signal"
 adb shell input keyevent KEYCODE_HOME </dev/null
+no_crash_since "$run_mark" "$BASIC" || fail "verify-private-space.sh: $BASIC crashed during the check"
+ok "no crash"
 echo "== the private space check passed"

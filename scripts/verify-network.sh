@@ -369,6 +369,8 @@ PY
 
 echo "== The network part's engine, end to end, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
+# The device's time before the install: a crash of the app from here on, its first start included, fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off), before any screen opens.
 profile_off "$PKG"
@@ -530,7 +532,7 @@ for _ in $(seq 1 30); do
     sleep 2
 done
 direct || fail "the device does not reach the test server at $HOST:$PORT even without the network part"
-adb logcat -c
+clear_log
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up (on a phone, allow the VPN request on its screen first)"
@@ -933,8 +935,6 @@ fi
 if flows | awk -v host="$HOST" 'index($3, host) && $4 == "-"' | grep -q .; then
     fail "a flow to the test server has no owner"
 fi
-if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
-    fail "the network part crashed"
-fi
+no_crash_since "$run_mark" || fail "verify-network.sh: $PKG crashed during the check"
 echo "ok: no crash"
 echo "== The network part's engine passed"

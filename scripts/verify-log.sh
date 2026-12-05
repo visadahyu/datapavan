@@ -144,6 +144,9 @@ local_day() {
 
 echo "== The network part's connection log, end to end, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
+# The device's time before the install: the log's scan below starts from it, and a crash of the app from here on fails
+# the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 # As a new install, then ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off):
 # the log's default is then what such a user gets (ADR 0040). A new install whose switch was never answered reads it as
@@ -161,7 +164,7 @@ if adb shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null 2>&1; 
 else
     case "$(adb shell getprop persist.sys.locale | tr -d '\r')$(adb shell getprop ro.product.locale | tr -d '\r')" in en*) english=1 ;; esac
 fi
-adb logcat -c
+clear_log
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
@@ -296,7 +299,8 @@ rm -rf "$files"
 echo "ok: the log's files hold no destination in the clear"
 
 uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-if adb logcat -d --uid="$uid" 2>/dev/null | grep -qE "10\.0\.2\.2|network\.test|example\.(com|org)|8\.8\.8\.8"; then
+# The log since this check began: another check's lines in the same shard can neither fail nor pass it.
+if adb logcat -d -T "$run_mark" --uid="$uid" 2>/dev/null | grep -qE "10\.0\.2\.2|network\.test|example\.(com|org)|8\.8\.8\.8"; then
     fail "a destination reached logcat"
 fi
 echo "ok: no destination in the network part's logcat"
@@ -401,8 +405,6 @@ for seed in ${LOG_MODEL_SEED:-3273579274 $(od -An -N4 -tu4 /dev/urandom | tr -d 
     echo "ok: the log's model test passed $steps steps of seed $seed"
 done
 
-if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
-    fail "the network part crashed"
-fi
+no_crash_since "$run_mark" || fail "verify-log.sh: $PKG crashed during the check"
 echo "ok: no crash"
 echo "== The network part's connection log passed"

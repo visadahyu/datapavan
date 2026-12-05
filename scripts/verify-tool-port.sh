@@ -82,6 +82,9 @@ check_evidence_on cleanup
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 "$ROOT/scripts/port-stranger/build.sh" >/dev/null
+# The device's time before the install: the log's scan below starts from it, and a crash of the app from here on fails
+# the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null </dev/null
 adb shell pm clear "$PKG" >/dev/null </dev/null
 adb uninstall "$TOOL" >/dev/null 2>&1 </dev/null || true
@@ -100,7 +103,7 @@ adb shell am force-stop "$PKG" </dev/null
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
-adb logcat -c </dev/null
+clear_log
 
 # The stranger takes the tool's port; the tool is not running.
 adb shell am start-foreground-service -n "$STRANGER/.StrangerService" --ei port "$TOOL_PORT" >/dev/null </dev/null
@@ -120,8 +123,9 @@ accepted=$(grep -c '^accepted ' <<<"$log" || true)
 received=$(grep -E '^bytes [0-9]+ [1-9]' <<<"$log" || true)
 [ -z "$received" ] || fail "the stranger received bytes: $received"
 # adbd's own lines, which Android 17 writes for each shell command, quote the debug command that handed the password:
-# the check's own words, not the app's.
-seen=$( (adb logcat -d </dev/null | grep -v ' adbd *: '; dump) 2>/dev/null | tr -d '\r')
+# the check's own words, not the app's. The log since this check began: another check's lines in the same shard can
+# neither fail nor pass it.
+seen=$( (adb logcat -d -T "$run_mark" </dev/null | grep -v ' adbd *: '; dump) 2>/dev/null | tr -d '\r')
 grep -qF "$PASSWORD" <<<"$seen" && fail "the password is in the log or the dump"
 refused=$(( $(counter "$STRANGER_PLACE") - before ))
 [ "$refused" -ge 2 ] || fail "the engine counted $refused sessions refused for another owner, not the TCP's and the relay's"
@@ -151,7 +155,7 @@ sleep 6
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 chained=$(dump chain 127.0.0.1 "$TOOL_PORT" "$TOOL_UID" udp "$SHELL_UID" datapavan "$PASSWORD")
 grep -q "chain on" <<<"$chained" || fail "the chain did not turn on again: ${chained:-nothing}"
-adb logcat -c </dev/null
+clear_log
 before=$(counter "$UNKNOWN_PLACE")
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 sleep 2
@@ -180,7 +184,7 @@ tool_listening() { grep -q "^listening $1" <<<"$(tool_log)"; }
 stranger_listening() { grep -q "^listening $1$" <<<"$(stranger_log)"; }
 dump unchain >/dev/null
 adb shell am force-stop "$TOOL" </dev/null
-adb logcat -c </dev/null
+clear_log
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" >/dev/null </dev/null
 within 10 tool_listening "$TOOL_PORT" || fail "the test tool does not listen on its port"
 grep -q "chain-stored on" <<<"$(dump chain-stored on)" || fail "the chain's stored setting could not be turned on"
@@ -188,7 +192,7 @@ within 30 chain_port "$TOOL_PORT" || fail "the service's search did not chain th
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 within 10 tool_asked || fail "the stored chain did not carry the shell through the tool"
 adb shell am force-stop "$TOOL" </dev/null
-adb logcat -c </dev/null
+clear_log
 adb shell am start-foreground-service -n "$STRANGER/.StrangerService" --ei port "$TOOL_PORT" >/dev/null </dev/null
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$NEW_PORT" >/dev/null </dev/null
 within 10 stranger_listening "$TOOL_PORT" || fail "the stranger does not hold the tool's first port"
@@ -213,4 +217,6 @@ adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
 echo "ok: the chain section says that another app held the tool's port"
 grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"
+no_crash_since "$run_mark" || fail "verify-tool-port.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== tool port check passed"

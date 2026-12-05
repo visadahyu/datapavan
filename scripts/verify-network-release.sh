@@ -117,6 +117,8 @@ manifest=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$WORK/network
 grep -q 'application' <<<"$manifest" || fail "aapt2 read no manifest from the APK"
 grep -qi 'profileable' <<<"$manifest" && fail "the APK is profileable: a diagnostic variant, not the release"
 
+# The device's time before the install: a crash of the app from here on, its first start included, fails the check.
+run_mark=$(log_mark)
 adb uninstall "$PKG" >/dev/null 2>&1 || true
 adb install "$WORK/network-release.apk" >/dev/null
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
@@ -246,8 +248,6 @@ else
     echo "ok: the network part's memory is within its budget and returns after the load; its baseline was not compared $NM_NOT_COMPARED"
 fi
 
-if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
-    fail "the network part crashed"
-fi
+no_crash_since "$run_mark" || fail "verify-network-release.sh: $PKG crashed during the check"
 echo "ok: no crash"
 echo "== Datapavan Advanced's release build passed"

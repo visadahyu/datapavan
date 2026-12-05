@@ -106,7 +106,7 @@ click() {
             sleep 1
         done
         [ "$answer" != "gesture click $1 done" ] || break
-        adb logcat -c
+        clear_log
         sleep 4
     done
     [ "$answer" = "gesture click $1 done" ] || fail "no element $1 to click in $locale"
@@ -116,7 +116,7 @@ click() {
 # The screen on display: what TalkBack said on arriving (since the record began), the tree, then a swipe to the next
 # item at a time, until TalkBack comes round to items it said before, two swipes bring nothing new within 9 s each,
 # or WALK_MAX swipes (default 80). The record of the screen begins with the step that led to it: call begin before.
-begin() { adb logcat -c; }
+begin() { clear_log; }
 walk() {
     local name=$1 before after quiet=0 i now key reason=cap
     local -a blocks=()

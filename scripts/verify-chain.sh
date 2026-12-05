@@ -126,6 +126,9 @@ vpn_up() {
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
+# The device's time before the install: the log's scans below start from it, and a crash of the app from here on fails
+# the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 # A fresh start: the chain's settings of an earlier run would change what the screen offers.
 adb shell pm clear "$PKG" >/dev/null
@@ -138,7 +141,7 @@ adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null
 TOOL_UID=$(adb shell cmd package list packages -U "$TOOL" | tr -d '\r' | sed -n "s/^package:$TOOL uid:\([0-9]*\)$/\1/p")
 [ -n "$TOOL_UID" ] || fail "the test tool did not install"
 
-adb logcat -c
+clear_log
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" \
     --es user datapavan --es password "$PASSWORD" --es map "network.test=$HOST" >/dev/null
 for _ in $(seq 1 10); do tool_log | grep -q "^listening" && break; sleep 1; done
@@ -196,8 +199,8 @@ echo "ok: a wrong password is refused, and nothing goes directly instead"
 
 # The network part never logs SOCKS credentials (DESIGN.md, 13.2): neither password is in Android's log or in
 # the network part's account of itself. (The passwords reached the network part only through the debug dump's command
-# line.)
-seen=$( (adb logcat -d -b main -b system -b crash; dump) 2>/dev/null | tr -d '\r')
+# line.) The log since this check began: another check's lines in the same shard can neither fail nor pass it.
+seen=$( (adb logcat -d -b main -b system -b crash -T "$run_mark"; dump) 2>/dev/null | tr -d '\r')
 grep -qF "$PASSWORD" <<<"$seen" && fail "the tool's password is in Android's log or the network part's dump"
 grep -qF "wrong-password" <<<"$seen" && fail "a password the network part was given is in Android's log or the network part's dump"
 echo "ok: no password in Android's log or in the network part's dump"
@@ -918,7 +921,9 @@ switch_in_effect() { grep -qE "^ *log-switch $1 stored $2$" <<<"$(dump)"; }
 within 10 switch_in_effect on on || fail "the switch is not on before the profile: $(dump | grep -E '^ *log-switch' || echo none)"
 profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 within 15 switch_in_effect off off || fail "turned on while the tunnel runs, the profile did not hand the switch as off: $(dump | grep -E '^ *log-switch' || echo none)"
-adb logcat -c
+# The network part's lines from here on: main cleared, and the other buffers read from this time.
+profile_mark=$(log_mark)
+clear_log
 open_own || fail "under the profile the test tool did not open its own connection"
 ask_through_tool "$HOST:$PORT"
 grep -q 'activity-read true' <<<"$(dump activity-read)" || fail "the tracker of the apps' states did not read"
@@ -926,7 +931,7 @@ grep -q 'activity-read true' <<<"$(dump activity-read)" || fail "the tracker of 
 chained=$(activity_line "$WORKLOAD_UID")
 grep -q " through-tool=1 places=0 " <<<"$chained" || fail "under the profile with the switch stored on, the live view keeps a destination of the chained app: $chained"
 network_pid=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r' || true)
-! grep -qF "$HOST" <<<"$(adb logcat -d --pid="$network_pid" </dev/null | tr -d '\r')" ||
+! grep -qF "$HOST" <<<"$(adb logcat -d -T "$profile_mark" --pid="$network_pid" </dev/null | tr -d '\r')" ||
     fail "under the profile the network part's own lines in Android's log name the server's address"
 close_own || fail "the test tool did not close its own connection"
 screen_off_on
@@ -942,4 +947,6 @@ switch_off() { ! marked "$SWITCH"; }
 switch_off || tap_text "$SWITCH" || fail "the chain's switch could not be tapped after the profile's step"
 within 10 switch_off || fail "the chain's switch did not turn off after the profile's step"
 echo "ok: under the profile the switch stored on is handed as off at once, no chained destination shows, and the tool's own connection is in \"Now\" until the screen turns off"
+no_crash_since "$run_mark" || fail "verify-chain.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== chain check passed"

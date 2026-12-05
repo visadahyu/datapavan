@@ -54,6 +54,68 @@ within() {
     done
 }
 
+# The log a check clears, and the crashes it reads (docs/ci-flakes.md, "A check keeps the crash buffer"). adb logcat -c
+# with no buffer named clears main, system and crash: a crash before the clear is gone, from the check and from its
+# evidence, and a check that reads only its own tags never sees it. On 2026-12-03 a crash of the network part was found
+# only because verify-dns.sh cleared the main buffer alone and read the crash buffer (CI run 47075547223).
+#
+# Clears the main buffer, where the apps' own tags write, or the buffers named in $1 (as main,system); never crash, nor
+# the lists that hold it (all, default), for which it says so and returns 2. scripts/check.sh fails on any other
+# logcat -c in scripts/.
+clear_log() {
+    local buffers=${1:-main} buffer
+    for buffer in ${buffers//,/ }; do
+        case $buffer in
+            crash | all | default)
+                echo "clear_log: the crash buffer is never cleared ('$buffers'); read it from a mark (log_mark, crashes_since)" >&2
+                return 2
+                ;;
+        esac
+    done
+    adb logcat -b "$buffers" -c </dev/null
+}
+
+# The device's time now, in the form logcat -T takes and CHECK_SINCE has with .000 (seconds since 1970; toybox's date
+# has whole seconds): a read from it holds the lines since then, with those of the mark's own second, which only makes
+# a check stricter. A time rather than a count of lines: it holds across a restart of the device, whose buffers start
+# empty, and across a full crash buffer that drops its oldest lines.
+log_mark() {
+    local now
+    now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r') || now=""
+    [[ $now =~ ^[0-9]+$ ]] || { echo "log_mark: the device's clock could not be read ('$now')" >&2; return 1; }
+    printf '%s.000\n' "$now"
+}
+
+# The crash buffer's lines since the mark $1 (log_mark) that name the package $2 ($PKG by default), its processes
+# (as $PKG:network) and its code's frames included; nothing when there are none. Returns 2 when the buffer cannot be
+# read, so that a device that does not answer is not read as one with no crash.
+crashes_since() {
+    local mark=${1:-} pkg=${2:-${PKG:-}} log
+    [ -n "$mark" ] && [ -n "$pkg" ] || { echo "crashes_since: no mark or no package" >&2; return 2; }
+    log=$(adb logcat -d -b crash -T "$mark" </dev/null 2>/dev/null) ||
+        { echo "crashes_since: the crash buffer could not be read" >&2; return 2; }
+    tr -d '\r' <<<"$log" | grep -F -- "$pkg" || true
+}
+
+# Whether the package $2 ($PKG by default) did not crash since the mark $1: when it did, prints the crash (its first
+# lines) on stderr and returns 1, and the check fails, naming it. A device whose clock is now before the mark (one
+# restarted with a wrong clock) cannot be read so and fails too.
+no_crash_since() {
+    local mark=${1:-} pkg=${2:-${PKG:-}} now found log
+    [[ $mark =~ ^[0-9]+\.[0-9]{3}$ ]] || { echo "no_crash_since: no mark from log_mark ('$mark')" >&2; return 1; }
+    now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r') || now=""
+    if ! [[ $now =~ ^[0-9]+$ ]] || [ "$now" -lt "${mark%%.*}" ]; then
+        echo "no_crash_since: the device's clock ('$now') is not after the mark ($mark): its crashes cannot be read from it" >&2
+        return 1
+    fi
+    found=$(crashes_since "$mark" "$pkg") || return 1
+    [ -n "$found" ] || return 0
+    log=$(adb logcat -d -b crash -T "$mark" </dev/null 2>/dev/null | tr -d '\r') || log=$found
+    echo "$pkg crashed since the device's time ${mark%%.*} ($(date -u -d "@${mark%%.*}" '+%T UTC' 2>/dev/null || echo "$mark")):" >&2
+    grep -F -B 2 -A 8 -- "$pkg" <<<"$log" | head -24 | sed 's/^/  crash: /' >&2 || true
+    return 1
+}
+
 # The evidence of a failure (docs/ci-flakes.md, "What a failed check keeps"). An emulator check of the shards opts in by
 # calling check_evidence_on CLEANUP where it set "trap CLEANUP EXIT" before. Nothing of it runs when this file is
 # sourced, so the scripts that only source these helpers (the Google Play readers, the measures, the labs) keep their

@@ -120,7 +120,7 @@ fixture_log() { adb logcat -d -s "$1" | tr -d '\r' | sed -n "s/.*$1: //p"; }
 run_fixture() {
     local package=$1 activity=$2 tag=$3 action=$4 wait=$5 line=""
     shift 5
-    adb logcat -c
+    clear_log
     adb shell am force-stop "$package"
     adb shell am start -n "$package/$activity" --es action "$action" "$@" >/dev/null
     for _ in $(seq 1 $((wait * 2))); do

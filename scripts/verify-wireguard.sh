@@ -103,7 +103,7 @@ vpn_up() {
 }
 # The workload app, in its own process, with the extras given, until it logs "done".
 workload() {
-    adb logcat -c
+    clear_log
     adb shell am start -W -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(workload_log)" && return 0
@@ -171,6 +171,9 @@ echo "ok: the lab's two kernel WireGuard peers answer on this computer's loopbac
 
 host_server --sentinel "$WORK/sentinel.log" || exit 1
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
+# The device's time before the install: the log's scan below starts from it, and a crash of the app from here on fails
+# the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
@@ -349,13 +352,16 @@ device 10 "echo control | toybox nc -w 4 $HOST $((PORT + 3))" >/dev/null
 grep -q '^tcp$' <<<"$(sentinel_since)" || fail "the sentinel did not see the control's direct connection: the steps above prove nothing"
 echo "ok: with its configuration removed, the routed app waited and nothing of it left directly; the control's direct connection reached the sentinel"
 
-# Nothing the network part shows or logs names a key or the endpoint.
+# Nothing the network part shows or logs names a key or the endpoint, in the log since this check began: another check's
+# lines in the same shard can neither fail nor pass it.
 shown="$(dump)
-$(adb logcat -d | tr -d '\r')"
+$(adb logcat -d -T "$run_mark" | tr -d '\r')"
 for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "$HOST:$WGLAB_PORT" "$HOST:$WGLAB_PORT2"; do
     ! grep -qF -- "$secret" <<<"$shown" || fail "the network part's dump or the device's log shows a key or the endpoint"
 done
 echo "ok: neither the network part's dump nor the device's log names a key or the endpoint"
 
 dump tunnel-remove 2 >/dev/null
+no_crash_since "$run_mark" || fail "verify-wireguard.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== WireGuard upstream checked on the emulator"

@@ -90,9 +90,10 @@ dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.networ
 way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 held() { sed -n 's/^ *dns-held //p' <<<"$(dump)"; }
 workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
-# Clears what the workload app logged before: the main buffer alone. logcat -c with no buffer named clears the crash
-# buffer too, which took the stack of the network part's crash in CI run 47075547223 from its failure and its evidence.
-clear_workload_log() { adb logcat -b main -c; }
+# Clears what the workload app logged before: the main buffer alone (adb-ui.sh's clear_log). logcat -c with no buffer
+# named clears the crash buffer too, which took the stack of the network part's crash in CI run 47075547223 from its
+# failure and its evidence.
+clear_workload_log() { clear_log; }
 # Looks $1 up in the workload app, through Android's resolver; prints the address, or "failed".
 lookup() {
     # A new process each time: Android's libcore keeps an answer for two seconds in the app's own memory.
@@ -212,6 +213,8 @@ command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || skip "no Doc
 ok "the DNS lab runs; fronts $(tr '\n' ' ' <"$WORK/fronts")"
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
+# The device's time before the install: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
@@ -376,7 +379,7 @@ dot_open() { sed -n 's/^ *dot-connections \([0-9]*\) [0-9]*$/\1/p' <<<"$(dump do
 # pidof fails when no such process runs: that is what the check reads, so it must not end the script unsaid.
 pid_before=$(adb shell pidof "$PKG:network" | tr -d '\r' || true)
 [ -n "$pid_before" ] || fail "the network part's process ($PKG:network) is not running before the change"
-crashes_before=$(adb logcat -d -b crash 2>/dev/null | grep -c "$PKG" || true)
+change_mark=$(log_mark)
 # The count is read in the same dump call, right after the change: the connections of the network before must be out
 # at once. Read later, any app's lookup (every app goes through the tunnel here) could have opened a new one, rightly.
 after_change=$(dump dns-network-changed dot-connections || true)
@@ -386,8 +389,7 @@ sleep 2
 pid_after=$(adb shell pidof "$PKG:network" | tr -d '\r' || true)
 [ "$changed" = 1 ] && [ -n "$pid_after" ] && [ "$pid_after" = "$pid_before" ] ||
     fail "the network part did not survive a change of the network beneath with a DoT connection open (process $pid_before, now ${pid_after:-none})"
-[ "$(adb logcat -d -b crash 2>/dev/null | grep -c "$PKG" || true)" = "$crashes_before" ] ||
-    fail "the network part crashed at the change: $(adb logcat -d -b crash 2>/dev/null | grep -A3 "$PKG" | tail -4)"
+no_crash_since "$change_mark" || fail "the network part crashed at the change"
 vpn_up || fail "the tunnel went down at the change of the network beneath"
 [ "$open_after" = 0 ] ||
     fail "the DoT connections of the network before still took queries right after the change: '$(grep dot-connections <<<"$after_change")'"
@@ -666,6 +668,8 @@ expect "the way after target-a's new key" "$(way)" "odoh lab-relay lab-target-a"
 dump dns-pairs default >/dev/null
 ok "target-a's new key was fetched apart from the lookup, and its pair answers again"
 
+no_crash_since "$run_mark" || fail "verify-dns.sh: $PKG crashed during the check"
+ok "no crash"
 if all_steps; then
     echo "== the DNS check passed"
 else

@@ -134,6 +134,8 @@ echo "== The page about this copy on Android $(adb shell getprop ro.build.versio
 
 # Basic: nothing found at first.
 [ -f "$BASIC_APK" ] || fail "no Basic debug APK at $BASIC_APK"
+# The device's time before the install: a crash of either edition from here on fails the check.
+run_mark=$(log_mark)
 adb install -r --no-incremental "$BASIC_APK" >/dev/null
 profile_off "$PKG"
 open_own_copy "$PKG"
@@ -249,5 +251,8 @@ if [ "$sdk" -ge 34 ]; then
 else
     not_run "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
 fi
+no_crash_since "$run_mark" "$ADVANCED" || fail "verify-own-copy.sh: $ADVANCED crashed during the check"
+no_crash_since "$run_mark" || fail "verify-own-copy.sh: $PKG crashed during the check"
+echo "ok: no crash of either edition"
 
 echo "== the page about this copy passed"

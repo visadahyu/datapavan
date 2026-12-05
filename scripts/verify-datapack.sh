@@ -35,6 +35,8 @@ cleanup() {
     rm -rf "$WORK"
 }
 check_evidence_on cleanup
+# The device's time at the check's start: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 
 fail() {
     check_failed "$*"
@@ -134,4 +136,6 @@ expect "Data pack $newer of "
 screen_has "Data pack $newer of .*, imported\\." || fail "the imported pack is not in use after a restart"
 expect "$fingerprint"
 
+no_crash_since "$run_mark" || fail "verify-datapack.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== data pack verification passed"

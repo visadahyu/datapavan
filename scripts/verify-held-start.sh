@@ -126,6 +126,8 @@ type_code() {
 }
 # Restarts the emulator and waits until its user is unlocked; the emulator has no PIN here.
 reboot_and_unlock() {
+    # A restart empties the crash buffer: a crash before it is read now.
+    no_crash_since "$run_mark" || fail "verify-held-start.sh: $PKG crashed during the check, before a restart"
     adb shell sync </dev/null
     adb reboot </dev/null
     sleep 20
@@ -161,6 +163,8 @@ ok() { echo "ok: $*"; }
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
+# The device's time before the install: a crash of the app from here on, across the restarts too, fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 for app in "$TOOL" "$WORKLOAD"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
@@ -182,7 +186,7 @@ setup_done "$PKG"
 printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>" "<boolean name='on' value='true' />" \
     "<boolean name='all_apps' value='false' />" "<set name='apps'>" "<string>$WORKLOAD</string>" "</set>" "</map>" >"$CHAIN_XML"
 adb exec-in "run-as $PKG sh -c 'mkdir -p /data/data/$PKG/shared_prefs && cat > /data/data/$PKG/shared_prefs/chain.xml'" <"$CHAIN_XML"
-adb logcat -c
+clear_log
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab >/dev/null </dev/null
 # The network screen's debug extra starts the tunnel with the user's own action, before the lock (as verify-profile.sh's
 # start_tunnel), bounded: `am start -W` can wait for ever.
@@ -289,4 +293,6 @@ adb shell settings put secure always_on_vpn_lockdown 0
 sleep 3
 reboot_and_unlock
 ALWAYS_ON_SET=""
+no_crash_since "$run_mark" || fail "verify-held-start.sh: $PKG crashed during the check"
+ok "no crash"
 echo "HELD START CHECK PASSED (Android $SDK)"

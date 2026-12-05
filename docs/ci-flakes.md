@@ -107,6 +107,17 @@ place of its EXIT trap:
 - `scripts/emulator-shards.sh` names this run's evidence in its summary and each check's time in the shard's log; CI
   uploads the folder of a failed shard as the artifact `evidence-<shard>`, kept seven days.
 
+A check keeps the crash buffer. `adb logcat -c` with no buffer named clears the crash buffer too, so a crash before the
+clear is gone, from the check and from its evidence, and a check that reads only its own tags never sees it. On
+2026-12-03 a crash of the network part was found only because `verify-dns.sh` cleared the main buffer alone (CI run
+47075547223, below). So the checks clear only the main buffer, where the apps' own tags write, through `clear_log` in
+`scripts/adb-ui.sh`, which refuses to clear the crash buffer; a read that needs other buffers to start at a step reads
+them from a time taken there (`log_mark`, `logcat -T`), and the scans for secrets read from the check's own start, so
+that another check's lines in the same shard can neither fail nor pass them. Each check of the shards takes the device's
+time before it installs and starts the app, and fails, naming the package, when the crash buffer holds a crash of it
+since then (`no_crash_since`); a check that restarts the emulator reads it before each restart too, since a restart
+empties the buffer. `scripts/check.sh data` fails on any other `logcat -c` in `scripts/`.
+
 The device's day. The connection log files its records by the device's local day, and an app's history opens at it,
 so a check whose flow crosses the device's midnight cannot be read (2026-11-27: one record of a connection, not two,
 when the network shard ran across local midnight). The runner and CI's emulator step boot the emulator in the time

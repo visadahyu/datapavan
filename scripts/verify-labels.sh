@@ -57,6 +57,8 @@ cleanup() {
     adb shell rm -f "$DUMP" >/dev/null 2>&1 || true
 }
 check_evidence_on cleanup
+# The device's time at the check's start: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 
 fail() {
     check_failed "$*"
@@ -224,6 +226,7 @@ echo "ok: labels-find finds a label's name by its text, prints it in eight langu
 
 if [ "$API" -lt 33 ]; then
     echo "skipped: the screens, as Android $API sets no app's own language"
+    no_crash_since "$run_mark" || fail "verify-labels.sh: $PKG crashed during the check"
     echo "== Android's own labels checked on the emulator"
     exit 0
 fi
@@ -319,4 +322,6 @@ fi
 
 set_phone_locale en-US || fail "the phone's language did not change back to English"
 PHONE_CHANGED=""
+no_crash_since "$run_mark" || fail "verify-labels.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== Android's own labels checked on the emulator"

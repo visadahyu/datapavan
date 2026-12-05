@@ -91,7 +91,7 @@ clear_global_proxy() {
 # The network's own proxy's row: the device owner's action $1 with the extras after it, its line.
 owner_do() {
     local line
-    adb logcat -c
+    clear_log
     adb shell am start -W -n "$OWNER/$OWNER.OwnerActivity" --es action "$1" "${@:2}" >/dev/null
     for _ in $(seq 1 30); do
         adb logcat -d -s DatapavanProxyOwner | tr -d '\r' | grep -q 'DatapavanProxyOwner: done$' && break
@@ -233,7 +233,7 @@ uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/
 fixture() {
     local package=$1 action=$2 expected=$3
     shift 3
-    adb logcat -c
+    clear_log
     # A task of its own each time: the fixture logs "done" before its activity finishes, and a start that comes while the
     # last one of the same package is still finishing is handed to it, and lost (docs/ci-flakes.md, 2026-12-01).
     adb shell am start -W --activity-clear-task -n "$package/$FIXTURE.ProxyActivity" --es action "$action" "$@" >/dev/null
@@ -291,6 +291,9 @@ done <<<"$settings"
 echo "ok: the proxy lab answers on this computer's loopback, ports $PROXYLAB_PORT to $PROXYLAB_PORT_SEEN"
 
 "$ROOT/scripts/proxy-fixture/build.sh" >/dev/null
+# The device's time before the install: the log's scan below starts from it, and a crash of the app from here on fails
+# the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 for role in "" -telegram -whatsapp -signal; do
@@ -857,7 +860,7 @@ PY
     echo "ok: behind a proxy that refuses CONNECT to port 80 (refused $ours), a fresh app's plain request reaches it in absolute form: host $host, fields $names"
 
     adb shell am force-stop "$FIXTURE"
-    adb logcat -c
+    clear_log
     adb shell am start -W -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action get --es url "http://$HOST:$((base + 2))/direct" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(fixture_log)" && break
@@ -894,7 +897,7 @@ PY
     outcomes_since() { awk 'NR == FNR { seen[$1 " " $2] = 1; next } !seen[$1 " " $2] { print $3 }' <(printf '%s\n' "$1") <(fixture_flows) | sort | uniq -c | awk '{ printf "%s=%d ", $2, $1 }'; }
     fetch() {
         adb shell am force-stop "$FIXTURE"
-        adb logcat -c
+        clear_log
         adb shell am start -W -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action get --es url "https://example.com/" >/dev/null
         for _ in $(seq 1 30); do
             grep -qx done <<<"$(fixture_log)" && break
@@ -979,7 +982,7 @@ if [ -n "$ROOTED" ]; then
     DNAT_RULE="-m owner --uid-owner $ADV_UID -d $CHOICE_ADDRESS -p tcp --dport $PROXYLAB_PORT -j DNAT --to-destination $HOST:$PROXYLAB_PORT"
     adb shell "iptables -w -t nat -I OUTPUT 1 $DNAT_RULE" || fail "the emulator's nat table took no rule"
     DNAT_SET=1
-    adb logcat -c
+    clear_log
     adb shell am start -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action socks5 --es host "$CHOICE_ADDRESS" \
         --es user "$PROXYLAB_USER" --es password "$PROXYLAB_PASSWORD" --es port "$PROXYLAB_PORT" --es hold 25 >/dev/null
     holding() { grep -qx holding <<<"$(fixture_log)"; }
@@ -1012,11 +1015,12 @@ fi
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 within 15 switch_in_effect off off || fail "the profile turned off restored the switch: $(dump | grep -E '^ *log-switch' || echo none)"
 
-# No password anywhere the network part writes or Android logs.
+# No password anywhere the network part writes or Android logs, in the log since this check began: another check's lines
+# in the same shard can neither fail nor pass it.
 shown="$(dump)
 $(dump log-today)
-$(adb logcat -d | tr -d '\r')
-$(adb logcat -d -b crash 2>/dev/null | tr -d '\r')"
+$(adb logcat -d -T "$run_mark" | tr -d '\r')
+$(adb logcat -d -b crash -T "$run_mark" 2>/dev/null | tr -d '\r')"
 ! grep -qF -- "$PROXYLAB_PASSWORD" <<<"$shown" || fail "the network part's dump, its log or the device's log shows the proxy's password"
 ! grep -qF -- "$PROXYLAB_USER" <<<"$shown" || fail "the network part's dump, its log or the device's log shows the proxy's user name"
 ! grep -qF -- "$(printf '%s' "$PROXYLAB_USER:$PROXYLAB_PASSWORD" | base64 -w0)" <<<"$shown" || fail "a Basic credential shows"
@@ -1025,4 +1029,6 @@ echo "ok: no password, user name, Basic credential or MTProto key in the network
 
 dump log-destinations on >/dev/null
 dump messenger-clear >/dev/null
+no_crash_since "$run_mark" || fail "verify-proxies.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== Apps' built-in proxies checked on the emulator"

@@ -34,6 +34,8 @@ cleanup() {
     adb shell rm -f "$DUMP" >/dev/null 2>&1 || true
 }
 check_evidence_on cleanup
+# The device's time at the check's start: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 
 fail() {
     check_failed "$*"
@@ -173,4 +175,6 @@ swipe_up
 tap "Delete"
 expect "Nothing yet."
 
+no_crash_since "$run_mark" "$DATAPAVAN" || fail "verify-plan.sh: $DATAPAVAN crashed during the check"
+echo "ok: no crash"
 echo "PASS: the plan handed off, recorded, noticed a change coming back, kept items, and deleted its journal"

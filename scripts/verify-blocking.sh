@@ -97,7 +97,7 @@ result_of() {
     printf '%s\n' "${line#"$action "}"
 }
 run_fixture() {
-    adb logcat -c
+    clear_log
     start_fixture "$@"
     result_of "$2"
 }
@@ -123,6 +123,8 @@ ok "the blocking lab answers on this computer's loopback: DNS $DNS_PORT, TCP $TC
 { read -r QUIC_FIRST; read -r QUIC_SECOND; } <"$ROOT/scripts/blocking-fixture/quic-hello.hex"
 
 "$ROOT/scripts/blocking-fixture/build.sh" >/dev/null
+# The device's time before the install: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 for role in a b browser; do
@@ -192,7 +194,7 @@ grep -qE "^ *blocking-allowed $B " <<<"$(dump)" || fail "the network part does n
 ok "one tap allowed B: its lookup went through ${through} s after the tap"
 
 # 1 (cont.). Two apps, one name, within a second: each gets its own answer, and A still none after.
-adb logcat -c
+clear_log
 start_fixture "$A" lookup --es name "$TRACKER"
 start_fixture "$B" lookup --es name "$TRACKER"
 for _ in $(seq 1 30); do [ "$(fixture_log | grep -c '^done$')" -ge 2 ] && break; sleep 0.5; done
@@ -322,4 +324,6 @@ else
     echo "NOT RUN: the grades' wait, since the table holds no code-dependent row"
 fi
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
+no_crash_since "$run_mark" || fail "verify-blocking.sh: $PKG crashed during the check"
+ok "no crash"
 echo "== the blocking check passed"

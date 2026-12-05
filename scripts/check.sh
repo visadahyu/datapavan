@@ -61,6 +61,22 @@ asn_table() {
     [ "$failed" -eq 0 ] && echo "ok: data/asn-table is at the pinned $pinned, its asn.bin the table both SOURCE files name"
 }
 
+# The checks clear logcat's main buffer only, through adb-ui.sh's clear_log, and never the crash buffer, which logcat -c
+# with no buffer named clears too: a crash before such a clear is gone from the check and its evidence (docs/ci-flakes.md,
+# "A check keeps the crash buffer"). Any other logcat with -c or --clear in a script under scripts/ fails here; comments
+# aside.
+log_clears() {
+    local found
+    found=$(cd "$ROOT" && grep -rnE --include='*.sh' --include='*.py' -- \
+        'logcat([^|;&]*[[:space:]"'\''])?(-c|--clear)([[:space:]"'\'',);|&}]|$)' scripts |
+        grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' |
+        grep -vE '^scripts/adb-ui\.sh:[0-9]+:    adb logcat -b "\$buffers" -[c] </dev/null$' || true)
+    [ -z "$found" ] && return 0
+    echo "logcat is cleared outside adb-ui.sh's clear_log, which keeps the crash buffer (docs/ci-flakes.md):" >&2
+    printf '%s\n' "$found" >&2
+    return 1
+}
+
 data_gates() {
     echo "== Data: licence and source of every bundled dataset (ADR 0015)"
     local failed=0 dir file
@@ -174,6 +190,7 @@ PY
         network-memory.sh verify-network-release.sh verify-signed-release.sh; do
         bash -n "$ROOT/scripts/$script" || failed=1
     done
+    log_clears || failed=1
     if grep -hn 'uses:' "$ROOT"/.github/workflows/*.yml | grep -vE 'uses: [^ ]+@[0-9a-f]{40}( |$)'; then
         echo "an action in .github/workflows is not pinned by a full commit SHA (above)" >&2
         failed=1

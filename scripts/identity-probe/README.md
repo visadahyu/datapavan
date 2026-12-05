@@ -32,7 +32,7 @@ Build: `scripts/identity-probe/build.sh` (SDK build tools only, no Gradle). It w
 Run (always with `-s <serial>`; install by the APK's literal path):
 
     adb -s emulator-5650 install -r /home/.../datapavan/build/identity-probe/identity-probe.apk
-    adb -s emulator-5650 logcat -c
+    adb -s emulator-5650 logcat -b main -c
     adb -s emulator-5650 shell am start -W -n org.visadahyu.datapavan.identityprobe/org.visadahyu.datapavan.identityprobe.ProbeActivity --es label base --es chain true
     adb -s emulator-5650 logcat -d -s DatapavanIdentityProbe:I
 

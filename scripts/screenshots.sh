@@ -56,6 +56,8 @@ restore() {
     adb shell rm -f "$DUMP" >/dev/null 2>&1 || true
 }
 check_evidence_on restore
+# The device's time at the check's start: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 # From the default text size and weight, also after a run that was stopped in its large pass.
 adb shell settings put system font_scale 1.0
 adb shell settings put secure font_weight_adjustment 0
@@ -167,6 +169,7 @@ now_screens() {
         done
     done
     [ "$failed" -eq 0 ] || { echo "SCREENSHOTS FAILED: accessibility problems above" >&2; exit 1; }
+    no_crash_since "$run_mark" || { echo "SCREENSHOTS FAILED: screenshots.sh: $PKG crashed during the check" >&2; exit 1; }
     echo "== screenshots of \"Now\" in ${OUT#"$ROOT/"}, accessibility check passed"
     exit 0
 }
@@ -274,4 +277,5 @@ for locale in ${KEYS_LOCALES-en fa}; do
 done
 
 [ "$failed" -eq 0 ] || { echo "SCREENSHOTS FAILED: accessibility problems above" >&2; exit 1; }
+no_crash_since "$run_mark" || { echo "SCREENSHOTS FAILED: screenshots.sh: $PKG crashed during the check" >&2; exit 1; }
 echo "== screenshots in ${OUT#"$ROOT/"}, accessibility check passed"

@@ -52,6 +52,8 @@ cleanup() {
     adb shell rm -f "$DUMP" >/dev/null 2>&1 || true
 }
 check_evidence_on cleanup
+# The device's time at the check's start: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 
 fail() {
     check_failed "$*"
@@ -212,4 +214,6 @@ open_sections
 expect "Signed with a leaked or public system key"
 expect "Its key is one of Android"
 
+no_crash_since "$run_mark" "$DATAPAVAN" || fail "verify-audit.sh: $DATAPAVAN crashed during the check"
+echo "ok: no crash"
 echo "== audit verification passed"

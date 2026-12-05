@@ -253,7 +253,7 @@ no_learning() {
 }
 fixture() {
     local app=$1 action=$2 how=${3:-result}
-    adb logcat -c
+    clear_log
     adb shell am start -n "$app/$FIXTURE.Send" --es action "$action" --es target "$4" --es how "$how" --es relay "$B" >/dev/null
 }
 # The answer the fixture $2 got to its action $1, as it logged it: ok or canceled.
@@ -271,6 +271,8 @@ answer_of() {
 
 "$ROOT/scripts/panic-fixture/build.sh" >/dev/null
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
+# The device's time before the install: a crash of either edition from here on fails the check.
+run_mark=$(log_mark)
 adb install -r "$ADVANCED_APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 # Onboarding run to its end (W9, part 2; adb-ui.sh's setup_done), so that the network screen opens as it does after it;
@@ -793,5 +795,8 @@ adb shell am start -a android.settings.VPN_SETTINGS >/dev/null
 within 20 screen_has "Datapavan Advanced" || fail "Android's VPN settings do not name Datapavan Advanced while it is off"
 adb shell input keyevent KEYCODE_HOME
 ok "Android's VPN settings name Datapavan Advanced while it is off, once it was let set up its VPN"
+no_crash_since "$run_mark" || fail "verify-profile.sh: $PKG crashed during the check"
+no_crash_since "$run_mark" "$BASIC" || fail "verify-profile.sh: $BASIC crashed during the check"
+ok "no crash of either edition"
 
 echo "== the profile check passed"

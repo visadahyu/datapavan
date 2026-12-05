@@ -126,6 +126,8 @@ within_5() {
 
 echo "== The live view's counters, end to end, on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
+# The device's time before the install: a crash of the app from here on, its first start included, fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
@@ -165,7 +167,7 @@ echo "ok: \"Now\" reads $alternatives network signatures of $with_signature trac
 # The log keeps what the engine writes, for its records' states below.
 grep -q '^log-retention 30 set$' <<<"$(network_dump log-retention 30)" || fail "retention could not be set to 30 days"
 
-adb logcat -c
+clear_log
 # A foreground service, which sends 35 s after its screen leaves, for 20 s.
 adb shell am start -W -n "$NOTICE_APP/$WORK" --es service "$HOST:$((PORT + 1)),20,400" >/dev/null
 sleep 2
@@ -227,7 +229,7 @@ echo "ok: on the screen, \"Now\" shows the app in the background within 5 %, the
 if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
     adb shell pm revoke "$NOTICE_APP" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
     with_notification=$(up "$notice" 10m 2)
-    adb logcat -c
+    clear_log
     adb shell am start -W -n "$NOTICE_APP/$WORK" --es service "$HOST:$((PORT + 1)),20,400" >/dev/null
     silent_sent() { [ -n "$(logged "$NOTICE_APP" service-sent)" ]; }
     within 120 silent_sent || fail "the service of the app whose notifications are off did not log what it sent"
@@ -308,7 +310,7 @@ echo "ok: the network screen allows screenshots on its own window after \"Now\" 
 # The window while the screen was off (the open list's fourth item): the screen turns off soon after the app
 # leaves it, the app sends in the background meanwhile, and the screen comes on again. The window holds those
 # bytes, in the background, and "Now" says how many apps sent how much while it was off.
-adb logcat -c
+clear_log
 adb shell am start -W -n "$BACKGROUND_APP/$WORK" --es background "$HOST:$PORT,20,1500" >/dev/null
 sleep 8
 adb shell svc power stayon false
@@ -445,4 +447,6 @@ for name in "$SCREEN_APP" "$BACKGROUND_APP" "$NOTICE_APP" com.android.shell "Dat
     ! grep -qF "$name" <<<"$notifications" || fail "a notification of $PKG names $name"
 done
 echo "ok: no notification of $PKG names an app or a destination of the run"
+no_crash_since "$run_mark" || fail "verify-activity.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "== The live view's counters passed"

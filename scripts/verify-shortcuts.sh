@@ -16,6 +16,8 @@ PKG=org.visadahyu.datapavan
 
 cleanup() { adb shell rm -f "$DUMP" >/dev/null 2>&1 || true; }
 check_evidence_on cleanup
+# The device's time at the check's start: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 
 fail() {
     check_failed "$*"
@@ -103,4 +105,6 @@ adb shell input keyevent KEYCODE_BACK
 wait_until selected_id nav-summary || fail "back from the plan did not lead to the summary"
 echo "ok: back from the plan leads to the summary"
 
+no_crash_since "$run_mark" || fail "verify-shortcuts.sh: $PKG crashed during the check"
+echo "ok: no crash"
 echo "PASS: every launcher shortcut opens its screen"

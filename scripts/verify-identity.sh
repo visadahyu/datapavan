@@ -159,11 +159,13 @@ phone_page() {
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 echo "== Identity verification on Android $(adb shell getprop ro.build.version.release | tr -d '\r') (API $sdk)"
 
+# The device's time before the probe's install: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
 # The probe, built with the SDK's tools alone and installed as the fixture of this check.
 "$ROOT/scripts/identity-probe/build.sh" >/dev/null
 adb uninstall "$PROBE" >/dev/null 2>&1 || true
 adb install -r "$ROOT/build/identity-probe/identity-probe.apk" >/dev/null
-adb logcat -c
+clear_log
 adb shell am start -W -n "$PROBE/$PROBE.ProbeActivity" --es label verify-identity >/dev/null
 within 60 probe_done || fail "the probe did not finish in 60 s"
 probe=$(adb logcat -d -s "$PROBE_TAG:I" | sed -n "s/.*$PROBE_TAG: //p" | tr -d '\r')
@@ -249,8 +251,10 @@ adb shell input keyevent KEYCODE_BACK
 if [ "$sdk" -ge 33 ]; then
     LAB_ON=1
     adb shell run-as "$DATAPAVAN" touch files/attestation-lab
-    # Every buffer, so that the processes the activity manager starts from here on are this run's alone.
-    adb logcat -b main,system,crash,events -c
+    # The log from here on, so that the processes the activity manager starts from here on are this run's alone: main
+    # cleared, and every buffer read from this time (the crash buffer is never cleared: adb-ui.sh's clear_log).
+    lab_mark=$(log_mark)
+    clear_log
     start_audit || fail "the audit overview did not appear with the lab record on"
     within 60 lab_done || fail "the lab record did not end in 60 s"
     record=$(adb logcat -d -s "$LAB_TAG:I" | sed -n "s/.*$LAB_TAG: //p" | tr -d '\r')
@@ -261,14 +265,14 @@ if [ "$sdk" -ge 33 ]; then
     strays=$(grep -v -E '^(check verdict=[A-Za-z_:() ]+ chain=[^ ]+ level=[^ ]+ certificates=[0-9]+|certificate [0-9]+/[0-9]+ part [0-9]+/[0-9]+ [A-Za-z0-9+/=]+|ids outcome=[A-Za-z]+ codes=[-0-9,]+ kept=[A-Za-z]+|end)$' <<<"$record" || true)
     [ -z "$strays" ] || fail "the lab record holds lines beside its grammar: $(head -3 <<<"$strays")"
     # The app's processes in this run: those alive now, and those the activity manager started since the log was
-    # cleared (the parsers' isolated process ends after its work).
+    # marked (the parsers' isolated process ends after its work).
     pids=$( {
         adb shell ps -A -o PID,NAME | tr -d '\r' | awk -v p="$DATAPAVAN" '$2 == p || index($2, p ":") == 1 { print $1 }'
-        adb logcat -d -b main,system,events | tr -d '\r' |
+        adb logcat -d -b main,system,events -T "$lab_mark" | tr -d '\r' |
             sed -n -E "s/.*Start proc ([0-9]+):$DATAPAVAN([:\/].*)?$/\1/p; s/.*am_proc_start: \[[0-9]+,([0-9]+),[0-9]+,$DATAPAVAN(:[^,]*)?,.*/\1/p"
     } | sort -u)
     [ -n "$pids" ] || fail "no process of the app found for the run"
-    whole=$(adb logcat -d -b main,system,crash -v threadtime | tr -d '\r')
+    whole=$(adb logcat -d -b main,system,crash -v threadtime -T "$lab_mark" | tr -d '\r')
     app_log=$(awk -v pids=" $(tr '\n' ' ' <<<"$pids")" 'index(pids, " " $3 " ") > 0' <<<"$whole")
     echo "ok: the app's whole log for the run: $(wc -l <<<"$app_log") lines of processes $(tr '\n' ' ' <<<"$pids")"
     markers=(KeyParameter ATTESTATION_ID_ ATTESTATION_CHALLENGE ATTESTATION_APPLICATION_ID CANNOT_ATTEST_IDS "Unable to attest")
@@ -305,4 +309,6 @@ if [ "$sdk" -ge 33 ]; then
     LAB_ON=""
 fi
 
+no_crash_since "$run_mark" "$DATAPAVAN" || fail "verify-identity.sh: $DATAPAVAN crashed during the check"
+echo "ok: no crash"
 echo "identity verification passed"

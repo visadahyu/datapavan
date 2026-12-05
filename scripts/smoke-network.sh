@@ -87,13 +87,14 @@ tunnel_uids() {
 
 echo "== The network part's smoke test on $(adb shell getprop ro.product.model | tr -d '\r'), Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 adb wait-for-device
+# The device's time before the install: a crash of the app from here on, its first start included, fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off), before any screen opens.
 profile_off "$PKG"
 # Exactly the network part's package: the listing also matches names that start with it, such as the spike's.
 uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
 [ -n "$uid" ] || fail "the network part is not installed"
-adb logcat -c
 
 # Every language, by the tagline in its resource directory, and the title's side. Per-app languages need Android 13.
 width=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x.*/\1/p' | tail -1)
@@ -187,8 +188,6 @@ window_secure "$PKG" || fail "the network part's window was not protected again 
 echo "ok: the screen is protected, screenshots can be allowed, and leaving the screen protects it again"
 
 adb shell pidof "$PKG:network" >/dev/null || fail "the network part is no longer running"
-if adb logcat -d -b crash 2>/dev/null | grep -q "$PKG"; then
-    fail "the network part crashed"
-fi
+no_crash_since "$run_mark" || fail "smoke-network.sh: $PKG crashed during the check"
 echo "ok: no crash"
 echo "== The network part's smoke test passed"

@@ -79,6 +79,12 @@ cleanup() {
 }
 check_evidence_on cleanup
 
+# Clears the main buffer, where the tiles' own lines are, and marks the time, from which systemui_tile_lines reads the
+# system buffer, never cleared with the crash buffer beside it (adb-ui.sh's clear_log).
+clear_tile_log() {
+    TILE_LOG_MARK=$(log_mark)
+    clear_log
+}
 # SystemUI's own lines for the "Datapavan" tile since the last click (click clears the log), for a failure: whether it
 # started the tile's screen (AOSP's CustomTile says "The activity is starting", or why not; ActivityTaskManager's START
 # and its background-start verdict), and, from Android 13, its QS logs' creation, clicks and drawn states of the tile.
@@ -88,7 +94,7 @@ check_evidence_on cleanup
 systemui_tile_lines() {
     local qs
     echo "SystemUI's lines for the tile:"
-    adb logcat -d </dev/null 2>/dev/null | tr -d '\r' |
+    adb logcat -d ${TILE_LOG_MARK:+-T "$TILE_LOG_MARK"} </dev/null 2>/dev/null | tr -d '\r' |
         grep -E "Tile\.CustomTile|TileServices|TileLifecycleManager|START u0 .*$PKG|Background activity launch blocked|Abort background activity" |
         grep -v wellbeing | cut -c19- | tail -8 || true
     qs=$(timeout 30 adb shell dumpsys activity service com.android.systemui/.SystemUIService buffers </dev/null 2>/dev/null | tr -d '\r' || true)
@@ -219,7 +225,7 @@ panel_shows_tile() {
 click_network_seen() {
     for _ in 1 2 3; do
         panel_shows_tile || return 2
-        adb logcat -c
+        clear_tile_log
         adb shell cmd statusbar click-tile "$TILE" </dev/null >/dev/null
         sleep 4
         tile_said '^tile network click' && return 0
@@ -277,7 +283,7 @@ panel() {
 }
 click() {
     panel
-    adb logcat -c
+    clear_tile_log
     adb shell cmd statusbar click-tile "$1" </dev/null >/dev/null
     sleep 4
 }
@@ -292,6 +298,8 @@ phone_unlock() {
     sleep 3
 }
 reboot_and_unlock() {
+    # A restart empties the crash buffer: a crash before it is read now.
+    no_crash_since "$run_mark" || fail "verify-onboarding.sh: $PKG crashed during the check, before a restart"
     adb shell sync
     adb reboot
     sleep 20
@@ -311,6 +319,8 @@ reboot_and_unlock() {
 }
 
 "$ROOT/lab/gaps-observer/build.sh" >/dev/null
+# The device's time before the install: a crash of the app from here on, across the restarts too, fails the check.
+run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
@@ -605,7 +615,7 @@ adb shell locksettings set-pin "$PIN" >/dev/null
 PIN_SET=1
 panel
 grep -qE 'subtitle On, ' <<<"$(last_tile network)" || fail "the unlocked tile shows no count: $(last_tile network)"
-adb logcat -c
+clear_tile_log
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the tile kept its count after the screen went off: $(last_tile network)"
@@ -613,7 +623,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 sleep 2
 # The log cleared after the screen-off's line, so that the locked panel's own drawing is the one read (the claims
 # review's minor).
-adb logcat -c
+clear_tile_log
 panel
 dump_screen || fail "the locked screen could not be read"
 # The tile's node: its text "Datapavan, ..." where SystemUI shows the tile large, its description alone where it shows
@@ -625,7 +635,7 @@ bounds=$(grep -o 'bounds="[^"]*"' <<<"$node" | grep -o '[0-9]\+' | tr '\n' ' ' |
 grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the locked phone's tile says more than On: $(last_tile network)"
 # SystemUI's own text of the tile, what anyone holding the locked phone reads: no count.
 grep -qE 'sent|in the background|with the screen off' <<<"$node" && fail "SystemUI shows the tile's counts on the locked phone: $node"
-adb logcat -c
+clear_tile_log
 set -- $bounds
 adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 sleep 3
@@ -748,5 +758,7 @@ sleep 3
 reboot_and_unlock
 ALWAYS_ON_SET=""
 ok "Off until you turn it on after a restart; lockdown read and kept; no restart after Advanced's own stop"
+no_crash_since "$run_mark" || fail "verify-onboarding.sh: $PKG crashed during the check"
+ok "no crash"
 
 echo "ONBOARDING CHECK PASSED (Android $SDK)"
