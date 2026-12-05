@@ -587,7 +587,7 @@ resolve_gate() {
 # snapshots, so this finds a pin edited wrong, or the snapshot service down); a plugin or a library the repositories do
 # not give now. A blip of a repository during CI's own run is beyond it: resolve_gate retries Gradle's in CI. Left out,
 # most fixed by a checksum or a digest and so able to blip but not to drift: lint's Play SDK Index, which CI's lint reads;
-# AAPT2's binary; what the lab images' build stages fetch (odoh-server-go's git clone at a commit, which can drift if its
+# what the lab images' build stages fetch (odoh-server-go's git clone at a commit, which can drift if its
 # history is rewritten, the crates and Go modules) and their base images; the Android SDK's packages, Gradle's
 # distribution, the Rust toolchain and the emulator's system image.
 prepush_gates() {

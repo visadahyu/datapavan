@@ -20,9 +20,10 @@
 # all three builders and the bundle of CI and the development computer, and reads past the SBOMs' lines.
 #
 # With RELEASE_OFFLINE=1, as the release workflow runs it, each Gradle run is offline: every plugin, library and AAPT2
-# binary comes from what scripts/check.sh resolve fetched just before, checked against the verification metadata, so
-# the build itself asks no repository (docs/ci-flakes.md, the row of run 47528268463). A module the fetch missed fails
-# the build, named, rather than being fetched in the middle of it.
+# binary comes from what scripts/check.sh resolve fetched just before, checked against the verification metadata (the
+# workflow also fetches the crates first and sets CARGO_NET_OFFLINE, so that cargo asks crates.io nothing either;
+# docs/ci-flakes.md, the row of run 47528268463). A module the fetch missed fails the build, named, rather than being
+# fetched in the middle of it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

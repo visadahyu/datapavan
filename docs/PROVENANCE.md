@@ -1,7 +1,8 @@
 # Build provenance and the hash check before signing
 
 Status: built for 0.2.0 (ADR 0043, decisions 1 and 3; ADR 0039, gates 2 and 5). Its first run, a dry run by hand on
-2026-12-05 (run 47528268463, main's 2acb424a), built both editions' APKs byte for byte as the development computer's
+2026-12-05 (run 47528268463, main's 2acb424a; attempt 1 failed on Maven Central's 429, attempt 2 passed), built both
+editions' APKs byte for byte as the development computer's
 `scripts/reproducible.sh` did; the Play bundle did not reproduce, a fault being fixed before the release candidate. Its
 first attested run is the first release tag's.
 
@@ -11,8 +12,9 @@ The workflow [`release-build.yml`](../.github/workflows/release-build.yml) runs 
 commit given by its full 40-character SHA (Actions, "Release build"). On a clean runner, with no cache and with Temurin
 21.0.13+9, it first fetches every Gradle module the build needs, from Maven Central or, when Maven Central does not give
 them all in three tries, from Google's mirror of Maven Central; every file is checked against the SHA-256 in
-`android/gradle/verification-metadata.xml` wherever it came from, and the run's summary names the source. Then it builds
-offline, with [`scripts/release-build.sh`](../scripts/release-build.sh), the unsigned release files of one commit:
+`android/gradle/verification-metadata.xml` wherever it came from, and the run's summary names the source; and the
+crates from crates.io, checked against `core/Cargo.lock`. Then it builds offline, Gradle and cargo both, with
+[`scripts/release-build.sh`](../scripts/release-build.sh), the unsigned release files of one commit:
 
 - `datapavan-basic-<version>-unsigned.apk` and `datapavan-advanced-<version>-unsigned.apk`, each edition in a Gradle run of
   its own, as [`scripts/reproducible.sh`](../scripts/reproducible.sh) and F-Droid build them;

@@ -19,7 +19,8 @@
 # consequences).
 #
 # Gradle's modules are fetched before the build, from Maven Central or else Google's mirror of it, each checked against
-# the verification metadata, and the build runs offline: what it builds from is fixed before it starts.
+# the verification metadata, and the crates from crates.io against Cargo.lock; then the build runs offline, Gradle and
+# cargo both: what it builds from is fixed before it starts.
 #
 # Actions are pinned by full commit SHA, as in ci.yml: tags can be moved. The JDK is pinned to one exact release. The
 # build job can only read the repository; the permissions that make an attestation are given to the job that does
@@ -107,10 +108,11 @@ jobs:
       - name: Android SDK packages
         run: |
           # The NDK version has a single source of truth: android/app/build.gradle.kts.
+          # Build-tools 36.0.0 is the Android plugin's default (no build file names one): the offline build cannot fetch it.
           ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
           test -n "$ndk"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
-            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+            "platforms;android-37.0" "build-tools;37.0.0" "build-tools;36.0.0" "ndk;$ndk"
 
       # No cache of cargo's tools, of Gradle's dependencies or of anything else: a release build is made from what the
       # pinned sources and hashes give, and the verification metadata checks every library.
@@ -125,38 +127,61 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: scripts/ci-fetch.sh
 
-      # Every module the build needs is fetched before it and checked against the verification metadata, and the build
-      # then runs offline (scripts/release-build.sh, RELEASE_OFFLINE). From Maven Central; if it does not give them all
-      # in its three tries (it answers the runners' shared addresses with 429 at times: docs/ci-flakes.md, the row of run
-      # 47528268463), from Google's mirror of Maven Central, which the rest of the job then uses too, the fetch and the
-      # build from one source (scripts/maven-central-mirror.init.gradle.kts in Gradle's init.d). Only the address changes:
-      # every file is checked against the same SHA-256. A run started by hand can start from the mirror, to try that path.
-      - name: Gradle's plugins and dependencies, from Maven Central or else Google's mirror of it
-        id: fetch
-        timeout-minutes: 30
+      # Everything the build fetches is fetched before it, and the build then runs offline: what it builds from is fixed
+      # before it starts. Gradle's modules (scripts/check.sh resolve, AAPT2's binary included) come from Maven Central or,
+      # if it does not give them all in its three tries (it answers the runners' shared addresses with 429 at times:
+      # docs/ci-flakes.md, the row of run 47528268463), from Google's mirror of Maven Central, which the rest of the job
+      # then uses too, so that the fetch and the build take one source (scripts/maven-central-mirror.init.gradle.kts in
+      # Gradle's init.d). Only the address changes: every file is checked against the SHA-256 in
+      # android/gradle/verification-metadata.xml. A run started by hand can start from the mirror, to try that path. The
+      # crates come from crates.io, checked against core/Cargo.lock's checksums.
+      - name: The commit holds what this workflow runs
+        run: |
+          [ -f scripts/maven-central-mirror.init.gradle.kts ] && grep -q RELEASE_OFFLINE scripts/release-build.sh || {
+            echo "::error::this commit predates the fetch before an offline build (scripts/maven-central-mirror.init.gradle.kts, RELEASE_OFFLINE): build it with the workflow of its own time"
+            exit 1
+          }
+
+      - name: Gradle's plugins and dependencies, from Maven Central
+        id: central
+        if: inputs.source != 'mirror'
+        continue-on-error: true
+        timeout-minutes: 25
+        run: scripts/check.sh resolve
+
+      - name: Gradle's plugins and dependencies, from Google's mirror of Maven Central
+        if: steps.central.outcome != 'success'
+        timeout-minutes: 25
         env:
           SOURCE: ${{ inputs.source || 'central' }}
         run: |
+          [ "$SOURCE" = mirror ] || echo "::warning::Maven Central did not give every module in three tries: Google's mirror of it now"
           init_d="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          if [ "$SOURCE" != mirror ] && scripts/check.sh resolve; then
-            echo "source=Maven Central" >>"$GITHUB_OUTPUT"
-          else
-            [ "$SOURCE" = mirror ] || echo "::warning::Maven Central did not give every module in three tries: Google's mirror of it now"
-            mkdir -p "$init_d"
-            cp scripts/maven-central-mirror.init.gradle.kts "$init_d/"
-            scripts/check.sh resolve
-            echo "source=Google's mirror of Maven Central" >>"$GITHUB_OUTPUT"
-          fi
+          mkdir -p "$init_d"
+          cp scripts/maven-central-mirror.init.gradle.kts "$init_d/"
+          scripts/check.sh resolve
+
+      - name: The crates, from crates.io
+        timeout-minutes: 15
+        run: |
+          for try in 1 2 3; do
+            (cd core && cargo fetch --locked) && break
+            [ "$try" -lt 3 ] || { echo "::error::the crates did not fetch in three tries"; exit 1; }
+            wait=$((try == 1 ? 60 : 180))
+            echo "::warning::the crates did not fetch (try $try of 3): again in $wait s"
+            sleep "$wait"
+          done
 
       - name: Build the unsigned APKs, the Play bundle and their bills of materials, offline
         env:
           RELEASE_OFFLINE: "1"
+          CARGO_NET_OFFLINE: "true"
         run: scripts/release-build.sh "$RUNNER_TEMP/release"
 
       - name: The SHA-256 of each file, in the run's summary
         env:
           COMMIT: ${{ steps.head.outputs.commit }}
-          SOURCE: ${{ steps.fetch.outputs.source }}
+          SOURCE: ${{ steps.central.outcome == 'success' && 'Maven Central' || 'Google''s mirror of Maven Central' }}
         run: |
           {
             echo "## Unsigned release files, built by CI"

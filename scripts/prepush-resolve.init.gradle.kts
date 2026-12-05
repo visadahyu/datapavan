@@ -9,7 +9,7 @@
 // Android plugin fetches its own way while it builds, is resolved here too, in the root project, at the version the
 // verification metadata pins for the Android plugin in gradle/libs.versions.toml, so that the release workflow's build
 // can run offline once this has run (docs/ci-flakes.md, the row of run 47528268463). Left out: the Play SDK Index that
-// lint reads, which a release build does not run.
+// lint reads, which a release build's lint vital does without when Gradle is offline.
 //
 // A project's own outputs are left out: Android's configurations need the consumer's attributes to choose among
 // them, and they are no dependency from outside.
@@ -24,12 +24,13 @@ fun aapt2(project: Project): FileCollection {
         .findAll(project.file("gradle/verification-metadata.xml").readText()).map { it.groupValues[1] }.toSet()
     val version = pinned.singleOrNull()
         ?: throw GradleException("prepushResolve: AAPT2 for the Android plugin $agp is pinned ${pinned.size} times in the verification metadata, not once")
+    // The project builds on Linux on x86-64 alone (README), the one classifier the verification metadata pins.
     val os = System.getProperty("os.name").lowercase()
-    val classifier = when {
-        "linux" in os -> "linux"
-        "mac" in os -> "osx"
-        else -> "windows"
+    val arch = System.getProperty("os.arch").lowercase()
+    if ("linux" !in os || arch !in setOf("amd64", "x86_64")) {
+        throw GradleException("prepushResolve: AAPT2 is pinned for Linux on x86-64 only, not $os on $arch")
     }
+    val classifier = "linux"
     val configuration = project.configurations.detachedConfiguration(
         project.dependencies.create("com.android.tools.build:aapt2:$version:$classifier"),
     )
