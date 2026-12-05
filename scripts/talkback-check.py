@@ -20,8 +20,10 @@ What fails:
 - a screen reached by a click whose name was not said on arriving: its pane's name, or the tab that was selected;
 - the same sentence said twice with no gesture between (a live region that chatters).
 """
+import functools
 import re
 import sys
+from xml.etree import ElementTree
 from pathlib import Path
 
 SCRIPT = re.compile(r"[\u0600-\u06FF]")
@@ -42,15 +44,23 @@ ROOT = Path(__file__).resolve().parent.parent
 TILE_KEYS = ("tile_network_label", "tile_pause_label")
 
 
+# The walk's languages that have a folder of another name.
+FOLDERS = {"en": "values", "zh-CN": "values-zh-rCN"}
+
+
+@functools.lru_cache(maxsize=None)
 def tiles(locale):
-    folder = "values" if locale == "en" else f"values-{locale}"
-    strings = (ROOT / "android/network/src/main/res" / folder / "strings.xml").read_text(encoding="utf-8")
+    folder = FOLDERS.get(locale, f"values-{locale}")
+    path = ROOT / "android/network/src/main/res" / folder / "strings.xml"
+    if not path.is_file():
+        sys.exit(f"talkback-check: no strings for the walk's language {locale!r} ({path.relative_to(ROOT)})")
+    strings = {e.get("name"): "".join(e.itertext()) for e in ElementTree.parse(path).getroot().iter("string")}
     labels = []
     for key in TILE_KEYS:
-        m = re.search(rf'<string name="{key}">([^<]*)</string>', strings)
-        if not m:
-            sys.exit(f"talkback-check: no {key} in {folder}")
-        labels.append(m.group(1).replace("\\'", "'"))
+        if key not in strings:
+            sys.exit(f"talkback-check: no {key} in {path.relative_to(ROOT)}")
+        # Android's escapes, as aapt reads them: a backslash before a quote or a backslash keeps the character.
+        labels.append(re.sub(r"\\(.)", r"\1", strings[key]).strip('"'))
     return labels
 # TalkBack's own hint, "Double-tap to <action>", carries the app's name for the action (an onClickLabel), which Compose
 # takes as plain text: in the phone's language (a known gap in docs/ACCESSIBILITY.md), not counted.
@@ -87,9 +97,10 @@ def check(path):
         asked, text = s.split("-")[0], s.split("\t", 1)[1]
         if text in titles or HINT.match(text) or text in LANGUAGE_NAMES:
             continue
-        # SystemUI says a tile's label, state and subtitle as plain text, in the phone's voice whatever language the app
-        # gave them: a known gap in docs/ACCESSIBILITY.md, not the app's to mark.
-        if screen in SYSTEM_PANELS:
+        # SystemUI says Datapavan's tiles (their label, state and subtitle) as plain text, in the phone's voice whatever
+        # language the app gave them: a known gap in docs/ACCESSIBILITY.md, not the app's to mark. The panel's other
+        # words are still checked.
+        if screen in SYSTEM_PANELS and any(label in text for label in tiles(locale)):
             continue
         for script, languages in SCRIPTS:
             if script.search(text) and asked not in languages:

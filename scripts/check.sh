@@ -447,7 +447,8 @@ android_gates() {
     # language. W9 part 4's round B walk found six files that imported it directly once their strings were translated.
     echo "== Android: texts go through each module's own Text (the language TalkBack reads them in)"
     local texts expected
-    texts=$(grep -rlE --include='*.kt' "${excluded[@]}" 'androidx\.compose\.material3\.Text([^A-Za-z0-9_]|$)' "$ROOT/android" |
+    texts=$(grep -rlE --include='*.kt' "${excluded[@]}" \
+        'androidx\.compose\.(material3?\.(Text([^A-Za-z0-9_]|$)|\*)|foundation\.text\.(BasicText|ClickableText)([^A-Za-z0-9_]|$))' "$ROOT/android" |
         sed "s|^$ROOT/||" | sort || true)
     expected=$(printf '%s\n' android/app/src/main/java/org/visadahyu/datapavan/ui/Settings.kt \
         android/app/src/main/java/org/visadahyu/datapavan/ui/Text.kt \
@@ -455,6 +456,7 @@ android_gates() {
         "$safety/SafetyText.kt" | sort)
     if [ "$texts" != "$expected" ]; then
         echo "Material's Text used outside each module's own Text: $(comm -23 <(printf '%s\n' "$texts") <(printf '%s\n' "$expected") | tr '\n' ' ')" >&2
+        echo "Expected to use it and does not (update this list): $(comm -13 <(printf '%s\n' "$texts") <(printf '%s\n' "$expected") | tr '\n' ' ')" >&2
         exit 1
     fi
     echo "== Android: the network part's colours are the audit app's (network/.../ui/Theme.kt)"
