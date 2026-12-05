@@ -7,7 +7,8 @@ editions' APKs byte for byte as the development computer's
 mapping in no fixed order, and the resource source pool, numbered by where the checkout lies. Since 4a0eee5e the
 bundle's mapping is R8's alone and its resources hold no source pool, and the bundle comes out the same on either side
 of the Gradle home's path: the dry run on 6d6a5f31 (run 47538973099) built all three files as the development
-computer's `scripts/reproducible.sh` did, the bundle included. Its first attested run is the first release tag's.
+computer's `scripts/reproducible.sh` did, the bundle included. Its attestations were tried on a test tag the same
+day (below); the first attested release is the first release tag's.
 
 ## What is built, by whom
 
@@ -84,8 +85,15 @@ gh attestation verify <file> --repo visadahyu/datapavan \
 
 `--repo` checks the repository only. `--signer-workflow` checks that `release-build.yml` made the attestation,
 `--source-ref` that it ran on the tag, `--source-digest` that the commit is the one the signed notes name, and
-`--deny-self-hosted-runners` that it ran on a GitHub-hosted runner. This command has not yet been run against a real
-attestation; `gh attestation verify --help` lists your version's flags.
+`--deny-self-hosted-runners` that it ran on a GitHub-hosted runner. Add `--predicate-type https://cyclonedx.org/bom` to
+check a file's bill instead of its provenance. On success the command prints nothing when its output is not a
+terminal; `--format json` gives the statement it checked. `gh attestation verify --help` lists your version's flags.
+
+Tried on 2026-12-05, before any release, on a test tag `v0-attest-test-20261205` at main's 022aab42 (run 47544933722,
+the tag deleted afterwards; its attestations stay in Sigstore's log): with gh 2.106.1, the command above passed for
+both APKs and the bundle, each in the one provenance statement's three subjects, and for each file's bill; it failed
+with another commit given to `--source-digest`, naming the commit attested, and found no attestation for a copy
+with a few bytes added.
 
 It covers **CI's unsigned files and their bills, and only those.** It does not cover:
 
