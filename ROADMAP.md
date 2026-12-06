@@ -294,13 +294,17 @@ code base to keep safe.
 
 - **Tablets, foldables and Chromebooks:** the same screens in a wider layout, with the navigation at the
   side on wide screens.
-- **Android TV and TV boxes:** the same app with a layout for the remote control and a television, from
-  the TV launcher. Cheap TV boxes are where the audit matters most: public reports in 2024 and 2025 (the
-  Vo1d and BADBOX 2.0 botnets) found millions of boxes shipped with residential-proxy code, many with
-  system images signed by AOSP's public test keys, which Datapavan already reports (ADR 0019, ADR
-  0023). After v0.1, a spike on two or three devices (a cheap AOSP box, a Google TV device and, if
-  possible, a Fire TV) checks Settings' screens, usage access and the network counts there; then the TV
-  layout gets its own ADR, and the boxes join the lab's phones.
+- **Android TV and TV boxes:** the same app with a layout and words for the remote control and a
+  television, from the TV launcher. Cheap TV boxes are where the audit matters most: public reports in
+  2024 and 2025 (the Vo1d and BADBOX 2.0 botnets) found millions of boxes shipped with residential-proxy
+  code, many with system images signed by AOSP's public test keys, which Datapavan already reports (ADR
+  0019, ADR 0023). After v0.1, a spike on two or three devices (a cheap AOSP box, a Google TV device and,
+  if possible, a Fire TV) checks Settings' screens, usage access and the network counts there; then the
+  TV layout gets its own ADR, and the boxes join the lab's phones. A first run on 2026-12-06, on a Google
+  TV box with a 32-bit processor (Android 11): Datapavan Advanced's set-up, its VPN and Now worked,
+  driven by taps over adb, and a video app played through the VPN. Three things are missing for a
+  television: the app is not on the TV launcher, nothing was tried with the remote control, and its texts
+  say "phone". The layout for a television comes after 0.2.0.
 - **Watches and cars:** not planned; their systems give an app little to audit.
 
 ---
