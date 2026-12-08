@@ -37,7 +37,7 @@ class ToolKeysTest {
         // DNSTT.XYZ's releases carry a debug key, so a debug key on it is not taken for a rebuild.
         val dnstt = signers.judge("xyz.dnstt.app", AppSigning(listOf("1".repeat(64)), emptyList(), debug = true), fresh = true)
         assertTrue(dnstt is SignatureVerdict.UnknownKey)
-        assertEquals(51, signers.size)
+        assertEquals(52, signers.size)
     }
 
     /** The first key data/app-signers records for [packageName]. */
