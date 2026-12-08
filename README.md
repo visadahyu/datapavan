@@ -226,6 +226,20 @@ microphone, location, contacts, messages or call log. No Datapavan app ever asks
 policy [lists each connection](PRIVACY.md#what-datapavan-advanced-connects-to). Until 0.1.2 the sentence said that
 genuine Datapavan has no internet access, which stays true of Basic.
 
+The copies of Datapavan Basic that Google Play serves, once it is there, carry a list of their code files signed with
+a key that Google never holds ([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md)). The SHA-256
+fingerprint of its certificate is:
+
+```
+09:05:BE:50:54:09:EB:9B:
+95:8E:F4:5E:9D:26:FF:FD:
+66:2B:65:36:DB:42:82:E1:
+E2:1F:86:7E:64:C4:54:4E
+```
+
+[keys/](keys/README.md#the-code-transparency-certificate-of-datapavan-basic-on-google-play) says how to check a copy
+installed from Google Play against it.
+
 Data packs are signed with the key `RWSw7mCAus7/cGyV88xK46P7J51/oMhXNl/V6+25UHD888smCReEQdRB`, and release notes with
 `RWQ/vFWwVJPevJW9d5d398A2Pp/MTT0TkpvR+7gsVitHUETHkb92YCvk`. The files, and the commands that check with them, are in
 [keys/](keys/README.md).

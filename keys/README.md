@@ -1,15 +1,14 @@
 # Public keys
 
 The public halves of Datapavan's keys. The maintainer made the first three on 2026-11-06 on a live
-system with networking off, and Datapavan Advanced's APK signing key the same way on 2026-12-08 (ADR 0049: one key
-for each edition). The secret halves stay on encrypted offline media: they are never in this
-repository, on an online computer or in CI ([docs/RELEASE.md](../docs/RELEASE.md), ADR 0024). The keys
-are separate, so that a leak of one cannot forge what the others sign.
+system with networking off, and the same way on 2026-12-08 Datapavan Advanced's APK signing key (ADR 0049: one key
+for each edition) and the code transparency key of Datapavan Basic on Google Play (ADR 0057). The secret halves stay
+on encrypted offline media: they are never in this repository, on an online computer or in CI
+([docs/RELEASE.md](../docs/RELEASE.md), ADR 0024). The keys are separate, so that a leak of one cannot forge what the
+others sign.
 
-Before 0.2.0 one more is made the same way and published here: the code transparency certificate of Datapavan Basic
-on Google Play, `datapavan-play-transparency.pem` (ADR 0057). From 0.2.0 the two editions are released together: one
-tag holds both APKs, each signed with its own edition's key, and one notes file names each APK's SHA-256 and each
-edition's certificate.
+From 0.2.0 the two editions are released together: one tag holds both APKs, each signed with its own edition's key,
+and one notes file names each APK's SHA-256 and each edition's certificate.
 
 ## The APK signing certificates
 
@@ -48,6 +47,33 @@ F7:4B:E2:F1:14:76:BE:BC:
 ```sh
 openssl x509 -in keys/datapavan-advanced-release.pem -noout -fingerprint -sha256
 ```
+
+## The code transparency certificate of Datapavan Basic on Google Play
+
+[datapavan-play-transparency.pem](datapavan-play-transparency.pem): RSA 4096,
+`CN=Datapavan Play code transparency, O=Visadahyu`, valid until 2076. Google signs the copies of Basic that Play
+serves, but this key, which Google never holds, signs the list of their code files that the bundle carries
+([ADR 0057](../docs/decisions/0057-code-transparency-on-google-play.md)). The SHA-256 fingerprint of the certificate
+is:
+
+```
+09:05:BE:50:54:09:EB:9B:
+95:8E:F4:5E:9D:26:FF:FD:
+66:2B:65:36:DB:42:82:E1:
+E2:1F:86:7E:64:C4:54:4E
+```
+
+To check a copy installed from Google Play, with the phone connected over adb:
+
+```sh
+scripts/play-transparency.sh check-phone
+```
+
+Without this repository, `bundletool check-transparency --mode=connected_device
+--package-name=org.visadahyu.datapavan.lite` must print "Code transparency signature is valid", then the fingerprint
+of the certificate that signed the list, in pairs separated by spaces, which must be the one above, and "Code
+transparency verified: code related file contents match the code transparency file." Read those lines, not its exit
+status, which is 0 even when the check fails.
 
 ## The data-signing key
 

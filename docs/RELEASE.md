@@ -76,7 +76,10 @@ word list (the maintainer, 2026-12-05).
 
    Its certificate (`keytool -exportcert -rfc`) becomes `keys/datapavan-play-transparency.pem`. The code transparency
    key is never the upload key. Like every key on Basic's key stick, it is copied onto every backup stick (step 8),
-   which is written again for it with `ceremony.sh --backup --reformat`.
+   which is written again for it with `ceremony.sh --backup --reformat`. **Done:** the upload key on 2026-11-30, the
+   code transparency key on 2026-12-08 in the boot that signed the 0.2.0-ct2 bundle (`play-sign.sh
+   --make-upload-key`, which adds only the keys the stick lacks). Its fingerprint is in
+   [keys/README.md](../keys/README.md).
 6. **No shares.** The 2-of-3 shares this step rehearsed (`scripts/key-shares.mjs`, `shares.sh --rehearse`) were
    dropped by the maintainer on 2026-12-05, before the first real split: the backup sticks of step 8 replace them (ADR
    0049, decision 4). The backup and the restore from it are rehearsed in the strategy repository's QEMU harness on

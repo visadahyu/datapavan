@@ -9,7 +9,9 @@ they are must pass, with Datapavan Advanced's certificate, made on 2026-12-08, p
 lists; then one place at a time is left out or changed, and the check must fail for that place. A copy with Advanced's
 certificate taken out, as the files were before its key was made, must pass too, and must fail if any place names a
 key for Advanced; the same copy with a certificate made for the test and thrown away with it, published in every
-place as a first key's commit does, must pass. Part of scripts/check.sh.
+place as a first key's commit does, must pass. The code transparency certificate of Basic on Google Play, made on
+2026-12-08 (ADR 0057), is tested the same way: as it is, taken out, and replaced by one made for the test. Part of
+scripts/check.sh.
 """
 import hashlib
 import pathlib
@@ -23,6 +25,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 CHECK = ROOT / "scripts/check-keys.py"
 ADVANCED = "org.visadahyu.datapavan.advanced"
 RECIPE = "docs/fdroid/org.visadahyu.datapavan.advanced.yml"
+TRANSPARENCY = "keys/datapavan-play-transparency.pem"
 COPIED = ["README.md", "keys", "docs/RELEASE.md", "site/hugo.toml", "docs/fdroid", "data/app-signers", "data/PACK"]
 
 failures = []
@@ -276,16 +279,37 @@ def main():
             out.write(f"{ADVANCED}\t{old_digest}\t1\tdeveloper\tgithub\tno\t2026-11-06\thttps://example.org\t-\n")
         expect("an earlier Advanced row whose certificate is kept in keys/", earlier, passes=True)
 
-        # Basic's code transparency certificate on Google Play (ADR 0057): once in keys/, the READMEs show it.
+        # Basic's code transparency certificate on Google Play (ADR 0057), made on 2026-12-08: the READMEs show it.
+        _, ct_pairs = certificate(ROOT / TRANSPARENCY)
+        ct_first = groups_of(ct_pairs)[0]
+        for path in ("README.md", "keys/README.md"):
+            planted(after, f"{path} without the code transparency fingerprint", lambda r, p=path: edit(
+                r, p, ct_first, flipped(ct_first)))
         subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-keyout", str(tmp / "t.key"),
                         "-out", str(tmp / "t.pem"), "-days", "1", "-subj", "/CN=Datapavan Play code transparency test"],
                        check=True, capture_output=True)
         _, t_pairs = certificate(tmp / "t.pem")
-        planted(after, "a code transparency certificate the READMEs do not show", lambda r: shutil.copy2(
-            tmp / "t.pem", r / "keys/datapavan-play-transparency.pem"))
+        planted(after, "another code transparency certificate in keys/", lambda r: shutil.copy2(tmp / "t.pem", r / TRANSPARENCY))
+        planted(after, "the code transparency certificate equal to Basic's APK certificate", lambda r: shutil.copy2(
+            r / "keys/datapavan-release.pem", r / TRANSPARENCY))
+        # As the files were before its key was made: no certificate in keys/ and its fingerprint in no README.
+        untold = tmp / "untold"
+        shutil.copytree(after, untold)
+        (untold / TRANSPARENCY).unlink()
+        for path in ("README.md", "keys/README.md"):
+            text = (untold / path).read_text(encoding="utf-8")
+            for value in [ct_pairs] + groups_of(ct_pairs):
+                text = text.replace(value, "")
+            (untold / path).write_text(text, encoding="utf-8")
+        expect("the files with the code transparency certificate taken out", untold, passes=True)
+        planted(untold, "the code transparency fingerprint shown before its certificate is in keys/", lambda r: open(
+            r / "README.md", "a", encoding="utf-8").write("\n```\n" + ":\n".join(groups_of(ct_pairs)) + "\n```\n"))
+        # A first code transparency certificate's commit, with one made for the test.
+        planted(untold, "a code transparency certificate the READMEs do not show", lambda r: shutil.copy2(
+            tmp / "t.pem", r / TRANSPARENCY))
         shown = tmp / "shown"
-        shutil.copytree(after, shown)
-        shutil.copy2(tmp / "t.pem", shown / "keys/datapavan-play-transparency.pem")
+        shutil.copytree(untold, shown)
+        shutil.copy2(tmp / "t.pem", shown / TRANSPARENCY)
         for path in ("README.md", "keys/README.md"):
             with open(shown / path, "a", encoding="utf-8") as out:
                 out.write(f"\n```\n{t_pairs}\n```\n")

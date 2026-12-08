@@ -9,7 +9,8 @@
 - Builds on: ADRs [0024](0024-fake-copies-of-datapavan.md), [0031](0031-datapavan-basic-on-google-play.md),
   [0043](0043-release-integrity-and-repository-controls.md) and [0049](0049-signing-keys-of-the-editions.md).
 - See also: [docs/RELEASE.md](../RELEASE.md), whose "Once" and "Every release" hold the steps below;
-  `scripts/play-transparency.sh` and `scripts/bundletool.sh`.
+  `scripts/play-transparency.sh` and `scripts/bundletool.sh`; the certificate, made on 2026-12-08 (the Record):
+  [keys/datapavan-play-transparency.pem](../../keys/datapavan-play-transparency.pem).
 
 ## Context
 
@@ -138,6 +139,29 @@ bundletool runs on the live system from the same jars, copied to stick A with th
 - **One more step in Basic's boot** (decision 4), written in `sign.sh` with the Play bundle's signing.
 - **A check anyone can run** on a copy from Play, which the project names in its notes and on the website.
 - **bundletool on stick A**, from the jars the build already pins, with no download.
+
+## Record
+
+**2026-12-08, the key made and the first bundle signed with it (decisions 3 and 4).** The maintainer ran
+`play-sign.sh --make-upload-key` in an offline boot of the live system, with stick A and Basic's key stick only, the
+upload key already on it since 2026-11-30. Four runs stopped before anything was made or written: two because the
+stick did not open with the passphrase typed, two at the new passphrase's rules. The fifth made the key: RSA 4096,
+alias `datapavan-play-transparency`, `CN=Datapavan Play code transparency, O=Visadahyu`, valid until 2076, on Basic's
+key stick beside the upload key, under its own passphrase. The stick was closed and opened again read-only, every
+earlier file unchanged and the new key the one made. The same run added the transparency file to the 0.2.0-ct2 bundle
+that CI's run 47553161529 built from c2dd089b (SHA-256 `e2a43275…`, checked against that run's own hash when stick A
+was prepared and again by the script), checked it against the certificate in memory, and signed it with the upload
+key.
+
+Back on the main system, on 2026-12-09: the signed bundle (`a7eddb6d…`) holds the unsigned bundle's 112 entries
+unchanged, plus the transparency file and the upload key's signature; `jarsigner -verify` passes with the upload
+certificate; `scripts/play-transparency.sh check-bundle` passes with the published certificate, and bundletool refuses
+the bundle against the upload certificate. The certificate is
+[keys/datapavan-play-transparency.pem](../../keys/datapavan-play-transparency.pem), SHA-256
+`09:05:BE:50:54:09:EB:9B:95:8E:F4:5E:9D:26:FF:FD:66:2B:65:36:DB:42:82:E1:E2:1F:86:7E:64:C4:54:4E`, recomputed from the
+file. The README's "Checking a copy" and `keys/README.md` show it, `scripts/check-keys.py` compares both with the file,
+and `sign.sh` pins it. Left: the key, like every key until the first backup stick is written, has one copy (ADR 0049,
+decision 4); the check of a copy Play serves (decision 5) follows the closed-track upload.
 
 ## Sources
 
