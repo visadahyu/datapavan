@@ -82,7 +82,7 @@ emulators only, until phones of other makers join the lab.
   publishes. Findings state what was found, what the code does when it is on, and what Datapavan cannot
   check. *Why:* traffic sent through someone's phone is traced back to that person, and it uses their
   data and battery.
-- **Genuine or modified VPN and circumvention apps.** The official signing certificates of 51 apps: VPN,
+- **Genuine or modified VPN and circumvention apps.** The official signing certificates of 52 apps: VPN,
   proxy and circumvention tools, the messengers often used with them, and Datapavan itself, collected
   from the developers' own channels with a grade for the evidence.
   A copy that someone else signed is called modified only on positive evidence; an unknown key is shown
@@ -194,8 +194,7 @@ can list installed apps sees that it is installed, and its VPN's DNS address and
 Datapavan Basic 0.1.2 is on [GitHub Releases](https://github.com/visadahyu/datapavan/releases/tag/v0.1.2) and
 [the website](https://datapavan.org/download/datapavan-0.1.2.apk). F-Droid is asked in early 2027, after the
 three months of development its policy asks for. [Obtainium](https://github.com/ImranR98/Obtainium) can follow this repository's URL. Each edition
-has a signing key of its own (ADR 0049): Datapavan Advanced's fingerprint is published here with its first release,
-0.2.0. From 0.2.0 one tag holds both editions, `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`,
+has a signing key of its own (ADR 0049). From 0.2.0 one tag holds both editions, `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`,
 with one signed notes file that names each APK's hash and each edition's certificate; in Obtainium, the APK filter
 `datapavan-basic-.*\.apk` or `datapavan-advanced-.*\.apk` picks the edition. Basic on Google Play, once there, is
 signed by Google (ADR 0031). Every other genuine copy of Datapavan Basic is signed with one key, and the SHA-256
@@ -206,6 +205,16 @@ FA:6A:24:04:2A:BC:AC:8B:
 D0:09:01:10:F7:04:FF:EF:
 E7:DA:D3:AD:F5:DB:38:FB:
 07:38:90:AB:4C:B1:FA:84
+```
+
+Every genuine copy of Datapavan Advanced, from its first release, 0.2.0, is signed with a key of its own, and the
+SHA-256 fingerprint of its certificate is:
+
+```
+73:D9:D0:8A:38:26:3D:DC:
+0A:9C:7C:B2:F1:13:BD:28:
+F7:4B:E2:F1:14:76:BE:BC:
+58:E4:CC:51:F2:BA:94:03
 ```
 
 Compare it at the first install, with a tool other than Datapavan itself, since a fake can show any

@@ -1,18 +1,19 @@
 # Public keys
 
-The public halves of Datapavan's three keys. The maintainer made the keys on 2026-11-06 on a live
-system with networking off. The secret halves stay on encrypted offline media: they are never in this
+The public halves of Datapavan's keys. The maintainer made the first three on 2026-11-06 on a live
+system with networking off, and Datapavan Advanced's APK signing key the same way on 2026-12-08 (ADR 0049: one key
+for each edition). The secret halves stay on encrypted offline media: they are never in this
 repository, on an online computer or in CI ([docs/RELEASE.md](../docs/RELEASE.md), ADR 0024). The keys
 are separate, so that a leak of one cannot forge what the others sign.
 
-Before 0.2.0 two more are made the same way and published here: Datapavan Advanced's own APK signing
-certificate, `datapavan-advanced-release.pem` (ADR 0049: one key for each edition), and the code
-transparency certificate of Datapavan Basic on Google Play, `datapavan-play-transparency.pem` (ADR 0057).
-Until then, the certificate below is Datapavan Basic's. From 0.2.0 the two editions are released together: one tag
-holds both APKs, each signed with its own edition's key, and one notes file names each APK's SHA-256 and each
+Before 0.2.0 one more is made the same way and published here: the code transparency certificate of Datapavan Basic
+on Google Play, `datapavan-play-transparency.pem` (ADR 0057). From 0.2.0 the two editions are released together: one
+tag holds both APKs, each signed with its own edition's key, and one notes file names each APK's SHA-256 and each
 edition's certificate.
 
-## The APK signing certificate
+## The APK signing certificates
+
+### Datapavan Basic
 
 [datapavan-release.pem](datapavan-release.pem): RSA 4096, `CN=Datapavan, O=Visadahyu`, valid until 2076.
 Every genuine copy of Datapavan Basic outside Google Play is signed with this key (Basic on Google Play, once there, is
@@ -29,6 +30,23 @@ To read it from this file:
 
 ```sh
 openssl x509 -in keys/datapavan-release.pem -noout -fingerprint -sha256
+```
+
+### Datapavan Advanced
+
+[datapavan-advanced-release.pem](datapavan-advanced-release.pem): RSA 4096, `CN=Datapavan Advanced, O=Visadahyu`,
+valid until 2076. Every genuine copy of Datapavan Advanced is signed with this key, from its first release, 0.2.0. The
+SHA-256 fingerprint of the certificate is:
+
+```
+73:D9:D0:8A:38:26:3D:DC:
+0A:9C:7C:B2:F1:13:BD:28:
+F7:4B:E2:F1:14:76:BE:BC:
+58:E4:CC:51:F2:BA:94:03
+```
+
+```sh
+openssl x509 -in keys/datapavan-advanced-release.pem -noout -fingerprint -sha256
 ```
 
 ## The data-signing key

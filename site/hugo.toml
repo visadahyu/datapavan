@@ -101,14 +101,15 @@ release_apk = "datapavan-0.1.2.apk"
 release_sha256 = "111c8a2f2d6ff22b58765455a6752c9340c6f5850b2287bf4dfc4aaaa7307f6a"
 release_size = "4.8 MB"
 fingerprint = ["FA:6A:24:04:2A:BC:AC:8B", "D0:09:01:10:F7:04:FF:EF", "E7:DA:D3:AD:F5:DB:38:FB", "07:38:90:AB:4C:B1:FA:84"]
-# Datapavan Advanced's APK, from the same tag, its hash, size and certificate's fingerprint (four quoted groups, as
-# Basic's): empty until its first release, 0.2.0, is published, and the download section shows Basic's alone until then.
-# At that release, the commit after the tag sets them, and release_apk becomes Basic's datapavan-basic-<version>.apk
-# (docs/RELEASE.md, "Publish"). scripts/check-keys.py refuses a fingerprint here before keys/ holds its certificate.
+# Datapavan Advanced's APK, from the same tag, its hash and size: empty until its first release, 0.2.0, is published,
+# and the download section shows Basic's alone until then. At that release, the commit after the tag sets them, and
+# release_apk becomes Basic's datapavan-basic-<version>.apk (docs/RELEASE.md, "Publish"). Its certificate's fingerprint
+# (four quoted groups, as Basic's) is shown since its key was made, on 2026-12-08, with each edition's name over its
+# own; scripts/check-keys.py refuses a fingerprint here before keys/ holds its certificate.
 advanced_apk = ""
 advanced_sha256 = ""
 advanced_size = ""
-advanced_fingerprint = []
+advanced_fingerprint = ["73:D9:D0:8A:38:26:3D:DC", "0A:9C:7C:B2:F1:13:BD:28", "F7:4B:E2:F1:14:76:BE:BC", "58:E4:CC:51:F2:BA:94:03"]
 # A withdrawn release's notice (docs/RELEASE.md, "Withdrawing a release"): its title, in English, which every language's
 # main page then shows in place of its status line, linking the page site/content/withdrawn/. Empty: none.
 withdrawn = ""

@@ -11,6 +11,9 @@ system and AI assistants never touch the keys.
 
 Steps 1 to 3 were done on 2026-11-06, on a live Debian system with networking off. The public halves are
 in [keys/](../keys/README.md), and the certificate's fingerprint is `FA:6A:24:04:2A:BC:AC:8B:D0:09:01:10:F7:04:FF:EF:E7:DA:D3:AD:F5:DB:38:FB:07:38:90:AB:4C:B1:FA:84`.
+Datapavan Advanced's APK signing key was made on 2026-12-08 the same way, with `ceremony.sh --advanced` (ADR 0049,
+decision 1), and its certificate's fingerprint is
+`73:D9:D0:8A:38:26:3D:DC:0A:9C:7C:B2:F1:13:BD:28:F7:4B:E2:F1:14:76:BE:BC:58:E4:CC:51:F2:BA:94:03`.
 The steps stay here for the day a key must be replaced. Step 4 was done on the same day, when the repository went public.
 
 1. **The APK signing key**, made offline like the data-signing key: start a live USB system with
@@ -89,7 +92,9 @@ word list (the maintainer, 2026-12-05).
    `ceremony.sh --advanced` makes it. Since it can erase a stick, `ceremony.sh` goes onto stick A only on the day
    it runs (`stage-tools.sh --ceremony-day`, which takes it only as committed and prints the commit) and removes
    itself after a success. The copy is proven as step 1 says: the stick closed, opened again read-only, and something
-   signed with the copy on it.
+   signed with the copy on it. **Done on 2026-12-08** (its fingerprint is above): the stick was closed, opened again
+   read-only with every file matching its hash, and the certificate read from the copy on it; stick A held no proof
+   APK, so nothing was signed with it that day, and the backup's check and the first signing read it again.
 8. **The pins, then the backup.** As soon as the keys exist, back on the main system, the fingerprints are written in
    `sign.sh` on stick A from the ceremonies' reports: `PUBLISHED_FP_ADVANCED`, `PUBLISHED_FP_UPLOAD` and
    `PUBLISHED_FP_TRANSPARENCY` beside Basic's `PUBLISHED_FP`. `ceremony.sh --backup` and its yearly check stop before

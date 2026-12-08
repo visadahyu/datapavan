@@ -44,6 +44,8 @@ Builds:
     gradleprops:
       - datapavan.edition=advanced
 
+AllowedAPKSigningKeys: 73d9d08a38263ddc0a9c7cb2f113bd28f74be2f11476bebc58e4cc51f2ba9403
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 CurrentVersion: 0.2.0

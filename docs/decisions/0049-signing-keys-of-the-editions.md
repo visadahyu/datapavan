@@ -9,9 +9,8 @@
   [0043](0043-release-integrity-and-repository-controls.md) and [0045](0045-three-editions-of-one-app.md).
 - See also: [docs/RELEASE.md](../RELEASE.md), whose first steps, "Once, before 0.2.0", "Restoring a key stick" and
   "Rotating a key" hold the procedures below; the
-  README's "Checking a copy", which says that each edition has a key of its own, shows Basic's fingerprint, and
-  will show Advanced's with 0.2.0 (the website still says one key: its words change with its translations); ADR
-  0018's matching of a signing history (decision 5).
+  README's "Checking a copy", which says that each edition has a key of its own and shows both fingerprints, Advanced's
+  since its key was made on 2026-12-08 (the Record); ADR 0018's matching of a signing history (decision 5).
 
 ## Context
 
@@ -699,6 +698,18 @@ what is built: a certificate whose pin is empty now stops the backup, its check 
 empty in `sign.sh` though the key existed since 2026-11-30, was written in), and both APK pins are needed before a
 backup; `--backup --reformat` compares the old backup with the key sticks before erasing it; the papers' places are
 written into decision 4; the published `keys/` reach stick A's `public/` as an anchor for the data and notes keys.
+
+**2026-12-08, Datapavan Advanced's key made (decision 1).** The maintainer ran `ceremony.sh --advanced` in an offline
+boot of the live system, with stick A and the new stick only. A first run stopped at its questions, unconfirmed,
+having changed nothing; the second made the key: RSA 4096, alias `datapavan-advanced`, `CN=Datapavan Advanced,
+O=Visadahyu`, valid until 2076, on the new encrypted stick under its own passphrase, on Advanced's own paper. The stick
+was closed and opened again read-only, every file matching its hash, and the certificate was read from the copy on it.
+Stick A held no proof APK, so nothing was signed with the copy that day; the backup's check and the first signing read
+it again. The certificate is [keys/datapavan-advanced-release.pem](../../keys/datapavan-advanced-release.pem), SHA-256
+`73:D9:D0:8A:38:26:3D:DC:0A:9C:7C:B2:F1:13:BD:28:F7:4B:E2:F1:14:76:BE:BC:58:E4:CC:51:F2:BA:94:03`, recomputed from the
+file on the main system. It is published in every place decision 2 lists, and `scripts/check-keys.py` compares each
+with the file. The maintainer's step left: Advanced's package under Android developer verification in Play Console,
+with this fingerprint.
 
 ## Sources
 
