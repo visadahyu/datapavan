@@ -59,8 +59,8 @@ Then, by part:
   offline sticks ([ADR 0024](decisions/0024-fake-copies-of-datapavan.md), [ADR 0049](decisions/0049-signing-keys-of-the-editions.md),
   [keys/](../keys/README.md)), and the app's own check of its copy (`android/app/.../ui/OwnCopy.kt`). Google Play's
   Basic is signed by Google, with a code transparency file of the project's
-  ([ADR 0057](decisions/0057-code-transparency-on-google-play.md), decided by the maintainer on 2026-11-30, its
-  status line still Proposed): its key was made offline on 2026-12-08, and its certificate is published in
+  ([ADR 0057](decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on 2026-12-09):
+  its key was made offline on 2026-12-08, and its certificate is published in
   [keys/](../keys/README.md).
 - **The release:** [RELEASE.md](RELEASE.md) and [PROVENANCE.md](PROVENANCE.md): the builds that must match before
   anything is signed (CI's, the development computer's and F-Droid's image's), the attestation, the signed notes and

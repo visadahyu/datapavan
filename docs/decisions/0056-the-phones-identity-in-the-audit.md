@@ -1,6 +1,7 @@
 # 0056. The phone's identity in the audit
 
-- Status: Proposed
+- Status: Accepted (by the maintainer on 2026-12-09, «بله، هر سه»; a comparison with GrapheneOS's Auditor, which
+  pins a phone's attestation key across checks, follows 0.2.0)
 - Date: 2026-11-28
 - Decided by: the maintainer, 2026-11-26 («همه تایید», the research's decisions 1 to 4: Basic's part as one unit
   with an ADR, after the lab; the severity and the words as proposed) and 2026-11-28 («بله، بدون TAC»: items 2, 3

@@ -198,8 +198,8 @@ Datapavan Advanced's own offline signing key, a rehearsed key rotation for both 
 of every key (a 2-of-3 split until 2026-12-05), all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
 whose build in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published;
 the first backup stick comes before 0.2.0 is signed. Code transparency for Basic on Google Play ships in 0.2.0
-([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md), decided by the maintainer on 2026-11-30, its
-status line still Proposed): its key was made offline on 2026-12-08, and its certificate is published. Datapavan Basic
+([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on
+2026-12-09): its key was made offline on 2026-12-08, and its certificate is published. Datapavan Basic
 has been on Google Play's closed test since 2026-11-30, 0.1.3-ct1 first and 0.2.0-ct2 from 2026-12-09, whose bundle
 carries the code transparency file; Basic 0.2.0 comes to Google Play after the open channels
 ([CHANNELS.md](docs/CHANNELS.md)).
@@ -213,7 +213,7 @@ What the audit of both editions can say, offline and with no new permission, abo
 changed after it left the factory (the maker and model as the secure hardware confirms them, three contradictions
 where the hardware says the boot is open, developer options, and a page on the phone's identity; the TAC check left
 open) is decided in [ADR 0056](docs/decisions/0056-the-phones-identity-in-the-audit.md) (by the maintainer on
-2026-11-26 and 2026-11-28, its status line still Proposed) and ships in 0.2.0, in both editions.
+2026-11-26 and 2026-11-28, and accepted on 2026-12-09) and ships in 0.2.0, in both editions.
 
 The items, in order:
 

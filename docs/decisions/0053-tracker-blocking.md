@@ -1,8 +1,10 @@
 # 0053. Tracker blocking: hosts graded by what they do, the same in every app, refused before a byte leaves, undone in one tap
 
-- Status: Proposed (built on `watch-w8c`, W8 part 3a, 2026-11-21; awaits the maintainer's word). The decisions
-  marked *(coordinator)* were taken by the coordinator of W8 from the audit of the first brief, and are for the
-  maintainer to confirm when this record is accepted.
+- Status: Accepted (by the maintainer on 2026-12-09, «بله، هر سه», with the decisions marked *(coordinator)*, which
+  the coordinator of W8 took from the audit of the first brief; built on `watch-w8c`, W8 part 3a, 2026-11-21). The
+  table's coverage, about 55 % of trackers weighted by prevalence on 2026-11-21, is below the large community lists';
+  whether to take a vetted public list as a lower grade of evidence, beside the closed SDKs that wait for lane 2, is
+  for after 0.2.0.
 - Date: 2026-11-21
 - Decided by: drafted by the builder of W8 part 3a with AI help, under the session's grant (go on by the roadmap at
   the S-tier bar), from a brief audited once before the build; the maintainer accepts or changes it.

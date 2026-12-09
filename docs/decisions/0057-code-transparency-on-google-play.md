@@ -1,6 +1,6 @@
 # 0057. Code transparency for Datapavan Basic on Google Play
 
-- Status: Proposed
+- Status: Accepted (by the maintainer on 2026-12-09, «بله، هر سه»)
 - Date: 2026-11-30
 - Decided by: the maintainer, 2026-11-30 (decision D5 of W9's part 4, «بله، بپذیر»: code transparency in 0.2.0, its
   key made on Basic's key stick in the session of Play's upload key, kept beside the other keys, `bundletool
