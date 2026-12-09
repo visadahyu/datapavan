@@ -100,22 +100,27 @@ owner_do() {
     line=$(adb logcat -d -s DatapavanProxyOwner | tr -d '\r' | sed -n "s/.*DatapavanProxyOwner: \($1 \(ok\|failed\) .*\)/\1/p" | tail -1)
     echo "${line:-$1 no-answer}"
 }
-wifi_connected() { adb shell cmd wifi status | tr -d '\r' | grep -q 'Wifi is connected to "AndroidWifi"'; }
+# Wi-Fi's state as `cmd wifi status` says it, which Android 10 has not: there adb-ui.sh's wifi_status makes its lines from
+# `dumpsys wifi` (2026-12-09, seen on dp-api29).
+wifi_connected() { wifi_status | tr -d '\r' | grep -q 'Wifi is connected to "AndroidWifi"'; }
 wifi_enabled() {
     local status
-    status=$(adb shell cmd wifi status 2>/dev/null | tr -d '\r') || return 1
+    status=$(wifi_status 2>/dev/null | tr -d '\r') || return 1
     grep -qx 'Wifi is enabled' <<<"$status"
 }
 # Wi-Fi's own state, as scripts/emulator-networks.sh names it.
 wifi_state() {
-    adb shell cmd wifi status 2>/dev/null | tr -d '\r' | grep -E '^Wifi is (enabled|disabled|connected|not connected)' |
+    wifi_status 2>/dev/null | tr -d '\r' | grep -E '^Wifi is (enabled|disabled|connected|not connected)' |
         paste -sd ';' || true
 }
+# Whether Wi-Fi is Android's default network: Android 12 and later write "network{N}  handle{H}  ni{WIFI ...", Android 10
+# and 11 "ni{[type: WIFI[], ...}  network{N} " (2026-12-09, seen on dp-api29/dp-api30).
 wifi_default() {
     local dc default
     dc=$(adb shell dumpsys connectivity | tr -d '\r')
     default=$(sed -n 's/^Active default network: //p' <<<"$dc" | head -1)
-    [ -n "$default" ] && grep -qE "network\{$default\} +handle\{[0-9]+\} +ni\{WIFI" <<<"$dc"
+    [ -n "$default" ] &&
+        grep -qE "network\{$default\} +handle\{[0-9]+\} +ni\{WIFI|ni\{\[type: WIFI\[\].* network\{$default\} " <<<"$dc"
 }
 # The saved network's state for auto-join as Android's Wi-Fi service dumps it: NETWORK_SELECTION_ENABLED, or its status
 # and why it is disabled (as NETWORK_SELECTION_TEMPORARY_DISABLED NETWORK_SELECTION_DISABLED_NO_INTERNET_TEMPORARY).
@@ -137,6 +142,9 @@ wifi_again() {
     sleep 2
     adb shell svc wifi enable
     within 20 wifi_enabled || return 1
+    # Android 10 has no `cmd wifi connect-network` (2026-12-09, seen on dp-api29): there Wi-Fi joins its saved network
+    # itself, or not.
+    sdk_below 30 && echo "  Android 10 cannot be told to join AndroidWifi by name: left to join it itself" >&2
     adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true
     within 60 wifi_connected && within 30 wifi_default
 }

@@ -9,6 +9,23 @@ is_emulator() {
     [ "$(adb shell getprop ro.boot.qemu | tr -d '\r')" = 1 ] || [ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ]
 }
 
+# The device's API level (ro.build.version.sdk), read once per device and kept in DEVICE_SDK, for the helpers below that
+# read Android 10 and 11 apart where they print what the harness reads in another form (2026-12-09, seen on
+# dp-api29/dp-api30). Called in the script's own shell, not inside $(...), the read is kept for the next call.
+device_sdk_read() {
+    [ -n "${DEVICE_SDK:-}" ] && [ "${DEVICE_SDK_SERIAL-}" = "${ANDROID_SERIAL:-}" ] && return 0
+    DEVICE_SDK=$(adb shell getprop ro.build.version.sdk </dev/null 2>/dev/null | tr -d '\r') || DEVICE_SDK=""
+    [[ $DEVICE_SDK =~ ^[0-9]+$ ]] || { DEVICE_SDK=""; return 1; }
+    DEVICE_SDK_SERIAL=${ANDROID_SERIAL:-}
+}
+
+# True when the device's API level is below $1. False where it cannot be read: the harness then reads Android as it
+# does on Android 12 and later.
+sdk_below() {
+    device_sdk_read || return 1
+    [ "$DEVICE_SDK" -lt "$1" ]
+}
+
 # Waits up to $1 seconds for the device to answer adb again after it dropped off ("adb: device offline", CI,
 # 2026-11-19, docs/ci-flakes.md), and says how long it has been up, so that a run tells a dropped connection
 # from a restart of the emulator.
@@ -432,13 +449,31 @@ screen_has() {
     adb shell cat "$DUMP" 2>/dev/null | grep -q "text=\"$1"
 }
 
-# Scrolls the list down by about half a screen.
+# Scrolls the list down by about half a screen. With $1 "dumped", from a caller whose last dump is of this screen: where
+# the swipe's start, three quarters down the screen, lies in no scrolling element of that dump, the swipe runs over the
+# largest one instead, from three quarters to a quarter of its height. On Android 10's set-up screen that point fell in an
+# empty band below the scrolling column, and the column never scrolled (2026-12-09, seen on dp-api29). Where it lies in
+# one, or the dump lists none, the swipe is the screen's.
 swipe_up() {
-    local size width height
+    local size width height x from to inside
     size=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
     width=${size% *}
     height=${size#* }
-    adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 300
+    x=$((width / 2))
+    from=$((height * 3 / 4))
+    to=$((height / 4))
+    if [ "${1:-}" = dumped ]; then
+        inside=$(adb shell cat "$DUMP" </dev/null 2>/dev/null | grep -o '<node [^>]*scrollable="true"[^>]*>' |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -d' ' - - - - |
+            awk -v x="$x" -v y="$from" 'NF == 4 {
+                    if (x >= $1 && x <= $3 && y >= $2 && y <= $4) { hit = 1 }
+                    area = ($3 - $1) * ($4 - $2)
+                    if (area > best) { best = area; l = $1; t = $2; r = $3; b = $4 }
+                }
+                END { if (!hit && best > 0) print int((l + r) / 2), int(t + (b - t) * 3 / 4), int(t + (b - t) / 4) }' || true)
+        [ -z "$inside" ] || read -r x from to <<<"$inside"
+    fi
+    adb shell input swipe "$x" "$from" "$x" "$to" 300
     sleep 1
 }
 
@@ -552,15 +587,48 @@ tap_text() {
 }
 
 # The activity resumed on top and the window with the focus, as "package/class" each on a line of its own, the class
-# in full, from Android's activity manager (on Android 15 its dump holds both).
+# in full, from Android's activity manager (on Android 15 its dump holds both). Android 10 and 11 read apart
+# (resumed_and_focused_before_12).
 resumed_and_focused() {
     local dump line name
     dump=$(adb shell dumpsys activity activities </dev/null 2>/dev/null | tr -d '\r') || return 1
+    if sdk_below 31; then
+        resumed_and_focused_before_12 "$dump"
+        return
+    fi
     for line in topResumedActivity=ActivityRecord mCurrentFocus=Window; do
         name=$(sed -n "/$line{/{s/.*$line{[^ ]* [^ ]* \([^ }]*\).*/\1/p;q}" <<<"$dump")
         case $name in */.*) name="${name%%/*}/${name%%/*}${name#*/}" ;; esac
         echo "${name:-none}"
     done
+}
+
+# resumed_and_focused on Android 10 and 11, from the activity manager's dump $1. Neither prints topResumedActivity= nor
+# mCurrentFocus= there (2026-12-09, seen on dp-api29/dp-api30): the resumed activity is its "mResumedActivity:" line,
+# and the focus is read from the whole of `dumpsys window`, whose display part prints mCurrentFocus= on these versions;
+# `dumpsys window windows` may leave it out on Android 10. Not seen on a device here: where the window manager prints
+# no mCurrentFocus= at all, not even "null", the resumed activity stands for the focus.
+resumed_and_focused_before_12() {
+    local resumed focus windows
+    resumed=$(record_named topResumedActivity=ActivityRecord "$1")
+    [ -n "$resumed" ] || resumed=$(record_named 'mResumedActivity: ActivityRecord' "$1")
+    echo "${resumed:-none}"
+    focus=$(record_named mCurrentFocus=Window "$1")
+    if [ -z "$focus" ]; then
+        windows=$(adb shell dumpsys window </dev/null 2>/dev/null | tr -d '\r') || return 1
+        focus=$(record_named mCurrentFocus=Window "$windows")
+        [[ -n $focus || $windows == *mCurrentFocus=* ]] || focus=$resumed
+    fi
+    echo "${focus:-none}"
+}
+
+# The component of the first record "$1{hash user component ...}" in the dump $2, as "package/class" with the class in
+# full; nothing when there is none.
+record_named() {
+    local name
+    name=$(sed -n "/$1{/{s/.*$1{[^ ]* [^ ]* \([^ }]*\).*/\1/p;q}" <<<"$2")
+    case $name in */.*) name="${name%%/*}/${name%%/*}${name#*/}" ;; esac
+    printf '%s\n' "$name"
 }
 
 # Presses Back and waits up to $2 seconds (default 10) until the activity $1, "package/class" with the class in full,
@@ -570,6 +638,8 @@ resumed_and_focused() {
 # what was on top instead.
 back_to() {
     local want=$1 deadline=$((SECONDS + ${2:-10})) now=""
+    # Read here, in this shell, so that resumed_and_focused, read inside $(...), finds it kept.
+    device_sdk_read || true
     adb shell input keyevent KEYCODE_BACK </dev/null
     while :; do
         now=$(resumed_and_focused) || now=""
@@ -690,6 +760,21 @@ vpn_owned_by() {
     [[ ${1:-} =~ ^[0-9]+$ ]] || return 1
     grep -qE -- "$(vpn_owner_pattern "$1")" <<<"$2"
 }
+
+# What `adb shell cmd wifi status` prints. Android 10 has no `cmd wifi status` (2026-12-09, seen on dp-api29): there the
+# two lines the checks read are made from `dumpsys wifi`, "Wifi is enabled" (or disabled) from its first line, and
+# 'Wifi is connected to "SSID"' from mWifiInfo's SSID once its supplicant state is COMPLETED.
+wifi_status() {
+    if sdk_below 30; then
+        local dumped
+        dumped=$(adb shell dumpsys wifi </dev/null | tr -d '\r') || return 1
+        sed -n '/^Wi-Fi is \(enabled\|disabled\)$/{s/^Wi-Fi /Wifi /p;q}' <<<"$dumped"
+        sed -n '/^ *mWifiInfo SSID: "[^"]*",.* Supplicant state: COMPLETED,/{s/^ *mWifiInfo SSID: \("[^"]*"\),.*/Wifi is connected to \1/p;q}' <<<"$dumped"
+        return 0
+    fi
+    adb shell cmd wifi status </dev/null
+}
+
 # Datapavan Advanced reads ADR 0047's switch, never answered, as on (W9, part 1): the checks of ordinary use turn it off,
 # as a user who answered "No" has it, by its file, in a debug build, with no process of the app running. Basic asks its
 # own question first while it is unanswered (W9, part 3); scripts/verify-profile.sh checks the switch and the question. In
@@ -796,11 +881,12 @@ onboard_by_taps() {
     within 15 has_id setup-checklist || { echo "onboard_by_taps: the checklist did not show" >&2; return 1; }
 }
 
-# Scrolls down until an element whose resource-id is $1 is on screen, as scroll_to does for a text.
+# Scrolls down until an element whose resource-id is $1 is on screen, as scroll_to does for a text. Each swipe runs over
+# the scrolling element of the dump has_id just read (swipe_up's "dumped").
 scroll_to_id() {
     has_id "$1" && return 0
     for _ in $(seq 1 30); do
-        swipe_up
+        swipe_up dumped
         has_id "$1" && return 0
     done
     return 1
@@ -811,7 +897,7 @@ scroll_to_id() {
 # on the navigation bar (the profile check on Android 17, W9 part 3).
 tap_last_id() {
     scroll_to_id "$1" || return 1
-    swipe_up
+    swipe_up dumped
     tap_id "$1"
 }
 

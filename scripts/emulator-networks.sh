@@ -6,14 +6,22 @@
 #
 #   . scripts/emulator-networks.sh
 
+# Its helpers read the device's API level and Wi-Fi's state through adb-ui.sh's (sdk_below, wifi_status).
+# shellcheck source=scripts/adb-ui.sh
+declare -F wifi_status >/dev/null || . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/adb-ui.sh"
+
 # Android's default network, and its networks as `id TYPE STATE` by semicolons. Read whole: under pipefail, a
-# grep -q that stops reading early fails the pipe.
+# grep -q that stops reading early fails the pipe. Android 12 and later write "NetworkAgentInfo{network{N} ...
+# ni{TYPE STATE ...", Android 10 and 11 "NetworkAgentInfo{ ni{[type: TYPE[subtype], state: STATE/DETAILED, ...}
+# network{N} ..." (2026-12-09, seen on dp-api29/dp-api30): both give the same three fields.
 default_network() {
     adb shell dumpsys connectivity | tr -d '\r' | sed -n 's/^Active default network: //p'
 }
 networks() {
     adb shell dumpsys connectivity | tr -d '\r' |
-        sed -n 's/^ *NetworkAgentInfo{network{\([0-9]*\)}.*ni{\([^ ]*\) \([A-Z]*\).*/\1 \2 \3/p' | paste -sd ';'
+        sed -n -e 's/^ *NetworkAgentInfo{network{\([0-9]*\)}.*ni{\([^ ]*\) \([A-Z]*\).*/\1 \2 \3/p' \
+            -e 's/^ *NetworkAgentInfo{ ni{\[type: \([A-Z_]*\)[^,]*, state: \([A-Z_]*\).* network{\([0-9]*\)}.*/\3 \1 \2/p' |
+        paste -sd ';'
 }
 # Whether the network type $1 is connected, in the list $2 or in Android's list now.
 up() {
@@ -46,9 +54,10 @@ wait_settled() {
         sleep 2
     done
 }
-# What the emulator's Wi-Fi says of itself, on one line: on or off, and the network it is joined to.
+# What the emulator's Wi-Fi says of itself, on one line: on or off, and the network it is joined to (adb-ui.sh's
+# wifi_status, which Android 10 makes from `dumpsys wifi`).
 wifi_state() {
-    adb shell cmd wifi status 2>/dev/null | tr -d '\r' | grep -E '^Wifi is (enabled|disabled|connected|not connected)' |
+    wifi_status 2>/dev/null | tr -d '\r' | grep -E '^Wifi is (enabled|disabled|connected|not connected)' |
         paste -sd ';' || true
 }
 # The emulator's Wi-Fi did not come up before the network part started once (CI, 2026-11-14), and did not come back
@@ -59,10 +68,15 @@ wifi_state() {
 # and on alone did not bring it back on 2026-11-19; on the emulator, Wi-Fi on but joined to no network
 # stays so through that, and comes back within seconds when told to join the emulator's own open access
 # point, AndroidWifi, by name (`cmd wifi connect-network`, Android 11 and later). So it joins that network
-# first, and only if Wi-Fi is still not up 20 s later turns it off and on and joins once more.
+# first, and only if Wi-Fi is still not up 20 s later turns it off and on and joins once more. Android 10 has neither
+# `cmd wifi set-wifi-enabled` nor `connect-network` (2026-12-09, seen on dp-api29): there Wi-Fi is turned on by `svc
+# wifi` alone and left to join its saved network by itself, and the run says so.
 wifi_again() {
     up WIFI && return 0
     echo "  no Wi-Fi after $1 s ($(networks); $(wifi_state)): joining the emulator's own Wi-Fi network"
+    if sdk_below 30; then
+        echo "  Android 10 cannot be told to join a network by name: Wi-Fi turned on by svc, left to join AndroidWifi itself"
+    fi
     adb shell cmd wifi set-wifi-enabled enabled >/dev/null 2>&1 || adb shell svc wifi enable
     adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true
     for _ in $(seq 1 10); do
