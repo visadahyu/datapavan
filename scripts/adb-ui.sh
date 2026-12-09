@@ -541,7 +541,11 @@ swipe_up() {
 # one moved "Now" by more than a screen, to its end, and the tool's place, between the two dumps verify-chain.sh
 # joined, was in neither (docs/ci-flakes.md). Here the finger goes down, moves up half the screen in four steps and
 # is lifted only after it has stood still, so the list moves by the finger's way alone and stops. Android 10's input
-# has no motionevent: there a swipe of three seconds, whose fling is short beside the half screen the dumps share.
+# has no motionevent, and Android 11's starts a Java process for each event, so its finger stands still about 0.7 s
+# after it goes down: a long press, which on text in a SelectionContainer selects instead of scrolling (the data
+# sources' licences, 2026-12-09: three times 40 drags left the list at its top). Before Android 12 (where input is
+# cmd input, with no process to start), a swipe of three seconds, whose fling is short beside the half screen the
+# dumps share.
 drag_up() {
     local size width height x from to step
     size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
@@ -556,7 +560,7 @@ drag_up() {
         local usage
         usage=$(adb shell input </dev/null 2>&1 || true)
         DRAG_MOTION=no
-        if grep -q 'motionevent' <<<"$usage"; then DRAG_MOTION=yes; fi
+        if grep -q 'motionevent' <<<"$usage" && ! sdk_below 31; then DRAG_MOTION=yes; fi
     fi
     if [ "$DRAG_MOTION" = yes ]; then
         adb shell "input motionevent DOWN $x $from; input motionevent MOVE $x $((from - step));" \
