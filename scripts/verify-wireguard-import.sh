@@ -392,6 +392,16 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file
 picker_mark=$(log_mark)
 clear_log
 network_screen
+# An open defect of Android 11's, recorded in the handoff of 2026-12-09: once a name was typed into the confirmation,
+# the network screen shows the keyboard each time it comes to the front, with no field on it (dp-api30:
+# mShowExplicitlyRequested=true with no served view; neither letting the field go as the confirmation closed nor
+# stateAlwaysHidden held). Until it is fixed, the check sends the keyboard away there before it scrolls, and says so.
+keyboard_shown() { grep -q 'mInputShown=true' <<<"$(adb shell dumpsys input_method </dev/null | tr -d '\r')"; }
+if [ -n "$android_11" ] && keyboard_shown; then
+    echo "  note: Android 11 showed the keyboard on the network screen with no field on it (an open defect); sent away"
+    adb shell input keyevent KEYCODE_BACK
+    sleep 1
+fi
 tap_tag tunnel-add-picture || fail "the network screen has no way to choose a picture"
 # The picker names each picture by when it was taken, which for a pushed file is its time: this run's is the one
 # taken at its file's time, whatever else the picker holds. Android 17's picker (com.google.android.photopicker) names
@@ -548,12 +558,21 @@ route_to tunnel-1
 within 10 store_has 1 "routes 1$" || fail "the app's way did not move back to the first configuration"
 echo "ok: the app moved to the second configuration under Each app's way, reached the second peer from 10.77.0.4, and moved back"
 
+# Starts the network part again from its screen's debug extra, the check's stand-in for Android's own start of the VPN
+# at a boot. Android 10 lets no app start a service while its screen is behind the keyguard ("Not allowed to start
+# service ... app is in background", which crashed the network process at step 5b on dp-api29, 2026-12-09); Android's own
+# start needs no such call, so there the app is put on the temporary allowlist for the start.
+start_network_part() {
+    if sdk_below 30; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
+    start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+}
+
 # 3. The network process killed and started again: the tunnels come back from the store, and the app through its own.
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
 kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
-start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up again"
 within 10 store_has 1 " set routes 1$" && within 10 store_has 2 " set " ||
     fail "the configurations did not come back from the store: $(store_line 1); $(store_line 2)"
@@ -683,7 +702,7 @@ within 20 vpn_down || fail "the network part's VPN stayed up with its process ki
 # ADR 0047's switch itself on (W9, part 1): the network process brings the store's own flag into line with it at its
 # start, so the dump's turning on alone would be undone.
 adb shell run-as "$PKG" sh -c "'printf on > /data/data/$PKG/no_backup/profile'" </dev/null
-start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up on the locked phone"
 within 10 store_has 1 "name locked unset routes 1$" ||
     fail "on the locked phone the first configuration is not held unset with its app: $(store_line 1)"
@@ -772,7 +791,7 @@ pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
 kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
-start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone"
 lost_state() { grep -qE "^ *tunnel-state lost$" <<<"$(dump tunnel-store)"; }
 lost_notice() { [ "$(sed -n 's/^ *tunnel-lost notice //p' <<<"$(dump tunnel-store)")" = "$1" ]; }
