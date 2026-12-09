@@ -420,13 +420,30 @@ grep -qE "^tcp $APP_UID ${HOST//./\\.}:$PROXYLAB_PORT .* inner\.proxylab\.test .
     fail "the log does not hold the SOCKS5 proxy as named"
 echo "ok: \"Now\" and the log hold the proxies as named"
 
+# The fixture's records in the log $2 that the log $1 did not hold, which match the pattern $3, six at most: those
+# written after $1 was read, since a record once written never changes. A step that turns a switch or a choice off reads
+# the log once the network part has taken the change, and every record written after it must be stripped (R6). The
+# records written before it keep what they were written with, also a segment of a flow cut at the change, which may
+# start within the phone's last whole second before it: a time read with whole seconds cannot tell that segment from
+# the next flow's (Android 11, 2026-12-09: "with the choice off, the log got the proxy's first hop", the segment of the
+# chosen flow that ended at the change). The limit is awk's own, as in records_since below.
+records_new() {
+    APP="$APP_UID" PATTERN="$3" awk 'FILENAME == ARGV[1] { old[$0] = 1; next }
+        !($0 in old) && $1 == "tcp" && $2 == ENVIRON["APP"] && $0 ~ ENVIRON["PATTERN"] && shown < 6 { print; shown++ }' \
+        <(printf '%s\n' "$1") <(printf '%s\n' "$2")
+}
+# The log's records as the dump writes them today.
+log_records() { dump log-today | sed -n 's/^ *log-record //p'; }
+
 # The switch off. At once, "Now" holds nothing an app asked its proxy for (R6); the first hops stay for their window.
 grep -q "log-destinations off" <<<"$(dump log-destinations off)" || fail "the switch \"Log where apps connect ...\" was not turned off"
 proxies_now() { dump | sed -n 's/^ *activity-proxy //p'; }
 none_asked_now() { ! grep -q "inner\.proxylab\.test" <<<"$(proxies_now)"; }
 within 5 none_asked_now || fail "with the switch off, \"Now\" still holds where an app asked its proxy to go: $(proxies_now)"
+at_off=$(log_records) || fail "the network part's log could not be read"
 # The flows of the part before reached the same first hops, which stay in "Now" for their ten minutes, so the flows
-# opened now are told apart by the bytes they add there (audit-A 1), and in the log by when their records start.
+# opened now are told apart by the bytes they add there (audit-A 1), and in the log by being written after the change
+# (records_new).
 # The flag `v`: shown there only, for its window, as the switch is off.
 SOCKS_HOP="^$APP_UID socks5:read:pnv:-:- ${HOST//./\\.}:$PROXYLAB_PORT named-by=4 - 10m="
 TELEGRAM_HOP="^$TELEGRAM_UID mtproto:inferred:onv:-:- ${HOST//./\\.}:$PROXYLAB_PORT_MTG "
@@ -442,10 +459,6 @@ ten_minutes() {
 # own (review A, rest, note 7).
 socks_before=$(ten_minutes "$SOCKS_HOP") || fail "the network part's dump could not be read"
 telegram_before=$(ten_minutes "$TELEGRAM_HOP") || fail "the network part's dump could not be read"
-# As verify-network.sh reads the phone's time: toybox's date has whole seconds.
-phone_time=$(adb shell date +%s </dev/null | tr -d '\r') || fail "the phone's time could not be read"
-[[ $phone_time =~ ^[0-9]+$ ]] || fail "the phone's time could not be read: ${phone_time:-nothing}"
-off_since=$((phone_time * 1000))
 fixture "$FIXTURE" socks5 echoed "${lab[@]}" --es port "$PROXYLAB_PORT"
 fixture "$FIXTURE.telegram" obfuscated sent --es host "$HOST" --es port "$PROXYLAB_PORT_MTG"
 # "Now" counts both flows once the network part has read their first bytes and inferred Telegram's proxy (CI, run
@@ -468,12 +481,9 @@ dump log-flush >/dev/null
 log=$(dump log-today | sed -n 's/^ *log-record //p')
 grep -qE "^tcp $APP_UID 0\.0\.0\.0:0 .* - .*proxy=socks5:read:pln:-:-$" <<<"$log" ||
     fail "with the switch off, the log does not hold the SOCKS5 proxy's kind alone"
-# No record of the fixture's SOCKS5 proxy with its first hop starts after the switch went off, a second's margin
-# allowed for the phone's whole seconds.
-kept=$(SINCE="$off_since" APP="$APP_UID" awk '$1 == "tcp" && $2 == ENVIRON["APP"] && /proxy=socks5:read:pn:/ {
-    for (i = 1; i <= NF; i++) if ($i ~ /^at=/) { split(substr($i, 4), t, "-"); if (t[1] + 1000 >= ENVIRON["SINCE"] + 0) print t[1] }
-}' <<<"$log")
-[ -z "$kept" ] || fail "with the switch off, the log got a record of the SOCKS5 proxy with its first hop (at=${kept%%$'\n'*})"
+# No record of the fixture's SOCKS5 proxy written after the switch went off holds its first hop.
+kept=$(records_new "$at_off" "$log" "proxy=socks5:read:pn:")
+[ -z "$kept" ] || fail "with the switch off, the log got a record of the SOCKS5 proxy with its first hop: $kept"
 # An inferred proxy's records wait ten minutes, its window of take-back, before the log gets them (ADR 0052, the fix
 # round's F2): none of Telegram's is in the log yet, though the flush wrote everything else. Every TCP flow of the
 # Telegram fixture in this check went to its MTProto proxy, so none may be there at all, marked or not: a record
@@ -486,16 +496,14 @@ echo "ok: with the switch off, \"Now\" shows the proxies' first hops and nothing
 
 # R7 (the proxy record's unit B): with the switch off, a plain request to Android's setting is left out of the record as
 # a confirmed proxy's, and "Now" shows its first hop in full for its window. The part with the switch on reached the
-# same first hop minutes before, so the new flow is told apart by the bytes it adds there, and in the log by when its
-# records start (audit-B 11).
+# same first hop minutes before, so the new flow is told apart by the bytes it adds there, and in the log by being
+# written after the log was read before it (records_new; audit-B 11).
 SETTING_HOP="^$APP_UID forward:read:snv:-:- ${HOST//./\\.}:$PROXYLAB_PORT_OPEN "
 setting_before=$(ten_minutes "$SETTING_HOP") || fail "the network part's dump could not be read"
 PROXY_SET=1
 adb shell settings put global http_proxy "$HOST:$PROXYLAB_PORT_OPEN"
 sleep 2
-phone_time=$(adb shell date +%s </dev/null | tr -d '\r') || fail "the phone's time could not be read"
-[[ $phone_time =~ ^[0-9]+$ ]] || fail "the phone's time could not be read: ${phone_time:-nothing}"
-setting_since=$((phone_time * 1000))
+before_setting=$(log_records) || fail "the network part's log could not be read"
 fixture "$FIXTURE" setting 204
 setting_now() { [ "$(ten_minutes "$SETTING_HOP")" -gt "$setting_before" ]; }
 within 15 setting_now ||
@@ -506,10 +514,8 @@ dump log-flush >/dev/null
 log=$(dump log-today | sed -n 's/^ *log-record //p')
 grep -qE "^tcp $APP_UID 0\.0\.0\.0:0 .*proxy=forward:read:sln:-:-$" <<<"$log" ||
     fail "with the switch off, the log does not hold the plain request to Android's setting left out"
-kept=$(SINCE="$setting_since" APP="$APP_UID" awk '$1 == "tcp" && $2 == ENVIRON["APP"] && /proxy=forward:read:sn:/ {
-    for (i = 1; i <= NF; i++) if ($i ~ /^at=/) { split(substr($i, 4), t, "-"); if (t[1] + 1000 >= ENVIRON["SINCE"] + 0) print t[1] }
-}' <<<"$log")
-[ -z "$kept" ] || fail "with the switch off, the log got a record of the plain request to Android's setting with its address (at=${kept%%$'\n'*})"
+kept=$(records_new "$before_setting" "$log" "proxy=forward:read:sn:")
+[ -z "$kept" ] || fail "with the switch off, the log got a record of the plain request to Android's setting with its address: $kept"
 echo "ok: with the switch off, a plain request to Android's setting is shown in full in \"Now\" for its window and left out of the log"
 
 # The proxy record's unit C (ADR 0052, decision 8, R3): the user's choice for one app, "Log where APP connects through a
@@ -543,9 +549,14 @@ phone_ms() {
 # Whether the log's records $1 hold one of the fixture's that matches the pattern $2 and starts at or after $3 (ms), a
 # second's margin allowed for the phone's whole seconds.
 record_since() {
+    [ -n "$(records_since "$@")" ]
+}
+# Those records themselves, six at most, for a failure to show which they are. The limit is awk's own: a head after
+# it would end awk with SIGPIPE, which pipefail turns into a failure.
+records_since() {
     SINCE="$3" APP="$APP_UID" PATTERN="$2" awk '$1 == "tcp" && $2 == ENVIRON["APP"] && $0 ~ ENVIRON["PATTERN"] {
-        for (i = 1; i <= NF; i++) if ($i ~ /^at=/) { split(substr($i, 4), t, "-"); if (t[1] + 1000 >= ENVIRON["SINCE"] + 0) found = 1 }
-    } END { exit !found }' <<<"$1"
+        for (i = 1; i <= NF; i++) if ($i ~ /^at=/) { split(substr($i, 4), t, "-"); if (t[1] + 1000 >= ENVIRON["SINCE"] + 0 && shown < 6) { print; shown++ } }
+    }' <<<"$1"
 }
 # The newest kept flow of the fixture to $1:$2, as `flow-proxy` writes it.
 newest_flow() {
@@ -568,7 +579,7 @@ fi
 
 # 1. At the lab's own address, which is local: the choice never covers a local proxy.
 socks_before=$(ten_minutes "$SOCKS_HOP") || fail "the network part's dump could not be read"
-chosen_since=$(phone_ms) || fail "the phone's time could not be read"
+before_chosen=$(log_records) || fail "the network part's log could not be read"
 fixture "$FIXTURE" socks5 echoed "${lab[@]}" --es port "$PROXYLAB_PORT"
 within 15 socks_now ||
     fail "with the fixture chosen, \"Now\" did not show the local SOCKS5 proxy's first hop for its window alone within 15 s: $(proxies_now)"
@@ -576,10 +587,11 @@ none_asked_now || fail "the choice covered a proxy on the local network in \"Now
 newest=$(newest_flow "$HOST" "$PROXYLAB_PORT") || fail "the network part's kept flows could not be read"
 [[ $newest =~ \ socks5\ read\ pn\ -\ -\ -\ -$ ]] || fail "the choice named a flow to a local proxy: ${newest:-none}"
 dump log-flush >/dev/null
-log=$(dump log-today | sed -n 's/^ *log-record //p')
-record_since "$log" "^tcp [0-9]+ 0\\.0\\.0\\.0:0 .*proxy=socks5:read:pln:-:-$" "$chosen_since" ||
+log=$(log_records) || fail "the network part's log could not be read"
+[ -n "$(records_new "$before_chosen" "$log" "^tcp [0-9]+ 0\\.0\\.0\\.0:0 .*proxy=socks5:read:pln:-:-$")" ] ||
     fail "with the fixture chosen, the log does not hold its local SOCKS5 proxy's kind alone"
-! record_since "$log" "proxy=socks5:read:pn:" "$chosen_since" || fail "the choice logged a local proxy's first hop"
+kept=$(records_new "$before_chosen" "$log" "proxy=socks5:read:pn:")
+[ -z "$kept" ] || fail "the choice logged a local proxy's first hop: $kept"
 echo "ok: the choice for one app never covers a proxy on the local network, live or in the log"
 
 # 2. Root, and the rule that sends the network part's own connections to $CHOICE_ADDRESS to the lab.
@@ -641,18 +653,21 @@ grep -q "proxy-log $FIXTURE off" <<<"$(dump proxy-log "$FIXTURE" off)" || fail "
 within 5 names_none || fail "the network part still hands the fixture as chosen: $(logged_uids)"
 if [ -n "$ROOTED" ]; then
     within 5 none_asked_now || fail "with the choice off, \"Now\" still holds where the fixture asked its proxy to go: $(proxies_now)"
+    at_off=$(log_records) || fail "the network part's log could not be read"
     CHOICE_HOP="^$APP_UID socks5:read:pv:-:- ${CHOICE_ADDRESS//./\\.}:$PROXYLAB_PORT "
     hop_before=$(ten_minutes "$CHOICE_HOP") || fail "the network part's dump could not be read"
-    off_since=$(phone_ms) || fail "the phone's time could not be read"
     fixture "$FIXTURE" socks5 echoed "${choice_lab[@]}" --es port "$PROXYLAB_PORT"
     hop_now() { [ "$(ten_minutes "$CHOICE_HOP")" -gt "$hop_before" ]; }
     within 15 hop_now || fail "with the choice off, \"Now\" did not show the proxy's first hop alone for its window: $(proxies_now)"
     none_asked_now || fail "with the choice off, \"Now\" holds where the fixture asked its proxy to go: $(proxies_now)"
     dump log-flush >/dev/null
-    log=$(dump log-today | sed -n 's/^ *log-record //p')
-    record_since "$log" "^tcp [0-9]+ 0\\.0\\.0\\.0:0 .*proxy=socks5:read:pl:-:-$" "$off_since" ||
+    log=$(log_records) || fail "the network part's log could not be read"
+    [ -n "$(records_new "$at_off" "$log" "^tcp [0-9]+ 0\\.0\\.0\\.0:0 .*proxy=socks5:read:pl:-:-$")" ] ||
         fail "with the choice off, the log does not hold the proxy's kind alone"
-    ! record_since "$log" "proxy=socks5:read:p:" "$off_since" || fail "with the choice off, the log got the proxy's first hop"
+    # Nothing written after the change holds the first hop: the new flow's records, and the rest of the chosen flow's
+    # (records_new).
+    kept=$(records_new "$at_off" "$log" "proxy=socks5:read:p:")
+    [ -z "$kept" ] || fail "with the choice off, the log got the proxy's first hop: $kept"
     # The rule and root go now, so that the rest of the check runs as it always did.
     adb shell "iptables -w -t nat -D OUTPUT $DNAT_RULE" || fail "the emulator's nat rule could not be deleted"
     DNAT_SET=""
