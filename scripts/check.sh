@@ -344,13 +344,15 @@ rust_gates() {
 
 # Fails when the library $2 in the APK $1 is missing for one of the app's ABIs or larger than $3 bytes in it.
 native_budget() {
-    local apk=$1 lib=$2 budget=$3 abi size listing
+    local apk=$1 lib=$2 budget=$3 x86_64_budget=${4:-$3} abi size listing limit
     listing=$(unzip -l "$apk")
     for abi in arm64-v8a armeabi-v7a x86_64; do
         size=$(awk -v path="lib/$abi/$lib" '$4 == path {print $1}' <<<"$listing")
         [ -n "$size" ] || { echo "$apk has no lib/$abi/$lib" >&2; exit 1; }
-        echo "  $abi: $size bytes"
-        [ "$size" -le "$budget" ] || { echo "lib/$abi/$lib is $size bytes, over its budget of $budget" >&2; exit 1; }
+        limit=$budget
+        [ "$abi" != x86_64 ] || limit=$x86_64_budget
+        echo "  $abi: $size bytes (budget $limit)"
+        [ "$size" -le "$limit" ] || { echo "lib/$abi/$lib is $size bytes, over its budget of $limit" >&2; exit 1; }
     done
 }
 
@@ -509,8 +511,10 @@ android_gates() {
     # 2 MB, set by the maintainer on 2026-11-19 after W7's spike measured 1.22 to 1.59 MB today and about 1.35 to
     # 1.80 with WireGuard's core (ADR 0035, question 3; VPN.md). Nothing held the earlier target of 1 MB, and the
     # library grew past it unnoticed.
-    echo "== Android: the network part's native library within 2 MB per ABI (ADR 0035)"
-    native_budget "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" libdatapavan_network.so 2097152
+    # x86_64's is 2.25 MB since 2026-12-09 (the maintainer, «x86_64 روی 2.25»), when ADR 0058's build brought it to
+    # 2,126,160 bytes: x86_64 serves emulators and a few Chromebooks, and the phones' ABIs keep 2 MB.
+    echo "== Android: the network part's native library within 2 MB on arm64 and armv7, 2.25 MB on x86_64 (ADR 0035)"
+    native_budget "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" libdatapavan_network.so 2097152 2359296
     echo "== Android: the network part's unwind tables, for tombstones (ADR 0053, the size pass)"
     unwind_tables "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" libdatapavan_network.so \
         "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/ndk/$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' "$ROOT/android/app/build.gradle.kts")"

@@ -329,7 +329,10 @@ field's best:
   reproducible build.
 - **Question 3, decided after the spike (the maintainer, 2026-11-19):** the network part's native library stays
   within **2 MB per ABI**, as Advanced's release APK ships it, held by a gate in `scripts/check.sh android`; a
-  target of 1 MB, which nothing held, was passed before WireGuard (1.38 MB on arm64).
+  target of 1 MB, which nothing held, was passed before WireGuard (1.38 MB on arm64). **x86_64's budget is 2.25 MB**
+  since 2026-12-09 (the maintainer, «x86_64 روی 2.25»), when ADR 0058's build brought it to 2,126,160 bytes while
+  arm64 read 1,902,032 and armv7 1,395,760: x86_64 serves emulators and a few Chromebooks, and the phones' ABIs keep
+  2 MB.
 - **Question 7:** flows Android names no owner for, and ICMP echo, go through the tunnel while any app is chosen;
   never directly.
 - **Question 8:** a switch "Local network directly" for the chosen apps (printers, a NAS: private, link-local and

@@ -308,7 +308,7 @@ Checked by the JVM tests (`setup/`, `tiles/`, `summary/`), `scripts/battery-guid
 
 - **Battery:** one engine thread, event-driven, no busy loops, batched reads. Target: ≤ 3 % extra battery per day, measured on the Galaxy A40.
 - **Memory safety:** with the Rust stack of ADR 0012, every parser (IP, TCP, UDP, DNS, TLS, QUIC) lives in the packet engine's crate, `datapavan-net`, where `unsafe` is forbidden, and is fuzzed with `cargo fuzz`.
-- **Size:** the network part's native library (`libdatapavan_network.so`), stripped as Advanced's release APK ships it, stays within 2 MB per ABI, held by a gate in `scripts/check.sh android` (the maintainer, 2026-11-19, after W7's spike: [ADR 0035](decisions/0035-wireguard-upstream.md), question 3). Before WireGuard the library was 1.38 MB on arm64 (1.22 on armv7, 1.59 on x86_64); WireGuard's core adds about 0.13 to 0.21 MB.
+- **Size:** the network part's native library (`libdatapavan_network.so`), stripped as Advanced's release APK ships it, stays within 2 MB on arm64 and armv7 and 2.25 MB on x86_64, held by a gate in `scripts/check.sh android` (the maintainer, 2026-11-19, after W7's spike, and 2026-12-09 for x86_64: [ADR 0035](decisions/0035-wireguard-upstream.md), question 3). Before WireGuard the library was 1.38 MB on arm64 (1.22 on armv7, 1.59 on x86_64); WireGuard's core adds about 0.13 to 0.21 MB.
 - **Samsung and other OEM battery managers:** the setup checklist's battery item, with the makers' own steps from `data/battery` (W9, part 2, below).
 - **Interoperation:** Advanced's WireGuard is checked through its own engine against both reference implementations,
   the Linux kernel's WireGuard and wireguard-go, never against its own core alone: `scripts/check.sh wglab` and the
