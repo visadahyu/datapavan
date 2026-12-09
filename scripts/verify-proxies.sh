@@ -64,6 +64,7 @@ RECORDER=""
 OWNER_SET=""
 DATA_OFF=""
 WIFI_PROXY_SET=""
+HIDDEN_API_SET=""
 EGRESS_SET=""
 BENEATH_ROOTED=""
 # The switch "Send apps through this proxy" turned on through the debug dump, for the switch's hold (S2's review, m2).
@@ -179,6 +180,7 @@ beneath_undo() {
         wifi_again >/dev/null 2>&1 || true
         WIFI_PROXY_SET=""
     fi
+    if [ -n "$HIDDEN_API_SET" ]; then adb shell settings delete global hidden_api_policy >/dev/null 2>&1 || true; HIDDEN_API_SET=""; fi
     if [ -n "$OWNER_SET" ]; then
         adb shell dpm remove-active-admin "$OWNER/.OwnerReceiver" >/dev/null 2>&1 || true
         adb uninstall "$OWNER" >/dev/null 2>&1 || true
@@ -812,6 +814,12 @@ PY
     adb uninstall "$OWNER" >/dev/null 2>&1 || true
     adb install -t "$ROOT/build/proxy-owner/proxy-owner.apk" >/dev/null || fail "the device owner did not install"
     OWNER_SET=1
+    # Android 11 and 12 keep a Wi-Fi network's MAC randomization setting in a field with no setter, which the device
+    # owner must match (its OwnerActivity.wifi): only the check lets it reach the field, and takes that back at its end.
+    if ! sdk_below 30 && sdk_below 33; then
+        adb shell settings put global hidden_api_policy 1
+        HIDDEN_API_SET=1
+    fi
     if ! adb shell dpm set-device-owner "$OWNER/.OwnerReceiver" >/dev/null 2>&1; then
         not_run "Android refused the project's device owner (an account on the emulator, or not a fresh one)"
         return 0

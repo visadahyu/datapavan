@@ -121,10 +121,25 @@ public class OwnerActivity extends Activity {
     private String wifi(ProxyInfo proxy) throws Refused {
         WifiConfiguration network = saved();
         network.setHttpProxy(proxy);
-        // Below API 33 Android has no MAC randomization setting to mask (Android 10, the unit S2's run once there).
+        // Below API 33 there is no setter (Android 10, the unit S2's run once there). Android 11 and 12 refuse too an
+        // update whose MAC randomization setting is not the saved one, as `cmd wifi connect-network` leaves it (dp-api30,
+        // 2026-12-09: "does not have permission to modify MAC randomization Settings"), and have it as a field: so there
+        // each setting is tried through the field, which the check lets this fixture reach (hidden_api_policy 1).
         if (android.os.Build.VERSION.SDK_INT < 33) {
             int id = getSystemService(WifiManager.class).updateNetwork(network);
             if (id >= 0) return "network " + id + " saved=" + describe(saved().getHttpProxy());
+            if (android.os.Build.VERSION.SDK_INT < 30) throw new Refused("update-refused");
+            try {
+                java.lang.reflect.Field field = WifiConfiguration.class.getField("macRandomizationSetting");
+                int listed = field.getInt(network);
+                for (int setting : new int[] {listed, 0, 1, 2, 3}) {
+                    field.setInt(network, setting);
+                    id = getSystemService(WifiManager.class).updateNetwork(network);
+                    if (id >= 0) return "network " + id + " mac=" + listed + "->" + setting + " saved=" + describe(saved().getHttpProxy());
+                }
+            } catch (ReflectiveOperationException e) {
+                throw new Refused("update-refused no-mac-field " + e.getClass().getSimpleName());
+            }
             throw new Refused("update-refused");
         }
         int listed = network.getMacRandomizationSetting();
