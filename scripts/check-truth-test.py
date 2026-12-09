@@ -43,6 +43,28 @@ status = {p: read(p) for p in truth.RELEASE_STATUS}
 gradle = read("android/app/build.gradle.kts")
 hugo = read("site/hugo.toml")
 expect("releases as they are", truth.check_releases(tags, changelog, status, gradle, hugo), False)
+
+# The tests below plant into the files as they stood at the latest release. Between a release candidate's commit
+# and its tag, the app is built at the candidate's version and date, and the changelog has the candidate's dated
+# section, which the check takes as the release in preparation.
+built_name = truth.re.search(r'versionName = "([\d.]+)"', gradle).group(1)
+built_date = truth.re.search(r'"RELEASE_DATE", "\\"([0-9-]+)\\""', gradle).group(1)
+latest_heading = next(line for line in changelog.splitlines() if line.startswith(f"## [{latest}] - "))
+if built_name != latest:
+    candidate_heading = f"## [{built_name}] - {built_date}"
+    expect("a release candidate: the app at a newer version, its dated section, no tag yet",
+           truth.check_releases(tags, changelog, status, gradle, hugo), False)
+    expect("a dated section for a version the app is not built as",
+           truth.check_releases(tags, swap(changelog, candidate_heading, f"## [9.9.9] - {built_date}"), status, gradle, hugo), True)
+    expect("a release candidate whose section has another date than the app's",
+           truth.check_releases(tags, swap(changelog, candidate_heading, f"## [{built_name}] - 2000-01-01"), status, gradle, hugo), True)
+    changelog = changelog.replace(candidate_heading + "\n", "", 1)
+    gradle = swap(swap(gradle, f'versionName = "{built_name}"', f'versionName = "{latest}"'),
+                  f'\\"{built_date}\\"', f'\\"{latest_heading.rsplit(" ", 1)[1]}\\"')
+    expect("the files as they stood at the latest release", truth.check_releases(tags, changelog, status, gradle, hugo), False)
+else:
+    expect("a dated section that no tag published",
+           truth.check_releases(tags, swap(changelog, "## [Unreleased]", "## [Unreleased]\n\n## [9.9.9] - 2000-01-01"), status, gradle, hugo), True)
 expect("no tags", truth.check_releases({}, changelog, status, gradle, hugo), True)
 wrong_day = (tags[latest] - datetime.timedelta(days=3)).isoformat()
 expect("a status line with the wrong date",

@@ -86,8 +86,13 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
         apart = abs((datetime.date.fromisoformat(headings[tag]) - date).days)
         if apart > 1:
             problems.append(f"CHANGELOG.md dates {tag} {headings[tag]}, but it was published on {date}")
+    # The release candidate (docs/RELEASE.md, "Every release", step 1): the app is built at a version newer than the
+    # latest tag, and its changelog section carries the date built into it (checked below), before the tag, which
+    # comes at publication. Any other dated section must be a published release.
+    app_version = re.search(r'versionName = "([\d.]+)"', gradle_app)
+    candidate = app_version.group(1) if app_version and version(app_version.group(1)) > version(latest) else None
     for heading in headings:
-        if heading not in tags:
+        if heading not in tags and heading != candidate:
             problems.append(f"CHANGELOG.md has a section for {heading}, which no tag v{heading} published")
 
     for path, text in status_docs.items():
