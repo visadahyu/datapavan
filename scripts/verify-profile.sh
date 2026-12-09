@@ -146,13 +146,35 @@ open_network() {
     adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
     sleep 2
 }
+# True when the element tagged $1 is on the screen clear of its bottom edge. An element the edge cuts is moved up first
+# by a slow, short swipe in the screen's upper half, where scroll_high's swipes start: on Android 11 only the top 25 px
+# of the custom resolver's field showed at the list's bottom, and a tap there reached its frame, not the field, which
+# took no focus (the F.2 full run, 2026-12-09, dp-api30).
+found_clear() {
+    local bounds size width height
+    has_id "$1" || return 1
+    size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
+    width=${size% *}
+    height=${size#* }
+    for _ in 1 2 3; do
+        bounds=$(adb shell cat "$DUMP" </dev/null | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+        set -- "$1" $bounds
+        [ $# -eq 5 ] || return 1
+        [ "$5" -le $((height * 7 / 8)) ] && return 0
+        adb shell input swipe $((width / 2)) $((height * 9 / 20)) $((width / 2)) $((height * 7 / 20)) 1000 </dev/null
+        sleep 1
+        has_id "$1" || return 1
+    done
+    return 0
+}
 # Scrolls the open network screen down until the text $1 (or, with -id, the element tagged $1) is on it, by swipes in the
 # screen's upper half: on Android 10, once the code has been typed in Advanced's lock, the screen's scrolling column ends
 # a keyboard's height above the navigation bar, and a swipe that starts below it moves nothing (adb-ui.sh's scroll_to
 # starts at three quarters; found on the Android 10 emulator in W9 part 3).
 scroll_high() {
     local by=screen_has size width height
-    if [ "$1" = -id ]; then by=has_id; shift; fi
+    if [ "$1" = -id ]; then by=found_clear; shift; fi
     "$by" "$1" && return 0
     # From the top, as scroll_to goes: its swipes down start at a quarter of the screen, inside the column.
     scroll_to_top
