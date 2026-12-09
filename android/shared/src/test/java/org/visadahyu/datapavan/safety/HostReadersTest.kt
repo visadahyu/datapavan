@@ -112,6 +112,24 @@ class HostReadersTest {
     }
 
     /**
+     * Android 17's private-space check, 2026-12-09: reading Chrome's name and icon mapped Chrome's static shared library,
+     * TrichromeLibrary.apk under /data/app, which the package list does not show. HostCheck passes each installed
+     * package's shared library files with its APKs, so another UID's library is no host, as its app is not.
+     */
+    @Test
+    fun `another UID's shared library is not a host`() {
+        val uid = 10_190
+        val trichrome = "/data/app/~~lDAefYwU3cHHwkIXVreKTQ==/com.google.android.trichromelibrary_763221838-GU7XkgbuKQfW_5kCc2uudQ==/TrichromeLibrary.apk"
+        val chrome = HostReaders.Installed(10_123, overlay = false, hasCode = true, apks = listOf("/data/app/~~c==/com.android.chrome-d==/Chrome.apk", trichrome))
+        val notHosts = HostReaders.notHosts(listOf(chrome), uid)
+        val maps = (chrome.apks + ownApk).joinToString("") { "7a00-7b00 r--p 00000000 fe:0c 1 $it\n" }
+        assertEquals(emptyList<String>(), HostReaders.foreignApks(maps, listOf(ownApk), notHosts))
+        // Without the library among Chrome's files, as before: the signal Android 17 showed.
+        val before = HostReaders.notHosts(listOf(chrome.copy(apks = chrome.apks.take(1))), uid)
+        assertEquals(listOf(trichrome), HostReaders.foreignApks(maps, listOf(ownApk), before))
+    }
+
+    /**
      * Basic's debug build on the lab's Galaxy A40 (Android 11, One UI 3.1), 2026-12-01, with AOSP's icon shape and accent
      * colour overlays of `android` turned on, the two styles it applies without an account (`host/maps-a40.txt`; its
      * high contrast themes ask to accept Galaxy Themes' terms first, so they were not tried): the page said "None found",

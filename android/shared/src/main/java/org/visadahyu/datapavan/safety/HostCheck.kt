@@ -212,8 +212,11 @@ object HostCheck {
 
     /**
      * The APKs of the installed packages that cannot host this process ([HostReaders.notHosts]): another UID's, an
-     * overlay's, or one without code (review O J2, and the fix round's private-space check). Both editions hold
-     * QUERY_ALL_PACKAGES, so every package is seen; none is named if the list cannot be read.
+     * overlay's, or one without code (review O J2, and the fix round's private-space check), each with the shared
+     * libraries it uses. Reading an app's name and icon maps its shared libraries too: Chrome's TrichromeLibrary.apk, a
+     * static shared library under /data/app that the package list does not show, on Android 17 (seen on 2026-12-09 in
+     * the private-space check, where it read as a host). Both editions hold QUERY_ALL_PACKAGES, so every package is
+     * seen; none is named if the list cannot be read.
      */
     // Both editions' manifests hold QUERY_ALL_PACKAGES (app/src/main/AndroidManifest.xml); this library's does not.
     @android.annotation.SuppressLint("QueryPermissionsNeeded")
@@ -231,7 +234,7 @@ object HostCheck {
                     it.uid,
                     overlay = it.isResourceOverlay,
                     hasCode = it.flags and ApplicationInfo.FLAG_HAS_CODE != 0,
-                    apks = listOfNotNull(it.sourceDir) + it.splitSourceDirs.orEmpty(),
+                    apks = listOfNotNull(it.sourceDir) + it.splitSourceDirs.orEmpty() + it.sharedLibraryFiles.orEmpty(),
                 )
             },
             Process.myUid(),
