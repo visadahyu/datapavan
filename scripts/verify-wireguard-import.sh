@@ -424,7 +424,7 @@ echo "ok: the app moved to the second configuration under Each app's way, reache
 # 3. The network process killed and started again: the tunnels come back from the store, and the app through its own.
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
-adb shell run-as "$PKG" kill -9 "$pid" || fail "the network process could not be killed"
+kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
 start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up again"
@@ -551,7 +551,7 @@ adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
-adb shell run-as "$PKG" kill -9 "$pid" || fail "the network process could not be killed"
+kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
 # ADR 0047's switch itself on (W9, part 1): the network process brings the store's own flag into line with it at its
 # start, so the dump's turning on alone would be undone.
@@ -643,7 +643,7 @@ echo "measure: the network part's own key opens a configuration in ${opened:-?} 
 grep -qE "^ *tunnel-key-deleted a$" <<<"$(dump tunnel-key-delete a)" || fail "key A could not be deleted"
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
-adb shell run-as "$PKG" kill -9 "$pid" || fail "the network process could not be killed"
+kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
 start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone"

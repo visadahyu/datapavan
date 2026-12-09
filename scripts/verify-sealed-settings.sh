@@ -98,7 +98,7 @@ kill_network() {
     local pid
     pid=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')
     [ -n "$pid" ] || fail "no process of the network part's"
-    adb shell run-as "$PKG" kill -9 "$pid" </dev/null || fail "the network process could not be killed"
+    kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
     within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
 }
 # The notification of the sealed settings' loss (Notices.Kind.SETTINGS_LOST), as the notification service holds it.

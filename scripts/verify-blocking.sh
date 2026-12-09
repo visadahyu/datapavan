@@ -279,7 +279,7 @@ blocking_counts() { dump | sed -n 's/^ *counters //p' | head -1 | awk '{ print $
 # helper applies the network part's side alone, and an audit still running without the profile would serve its file's
 # scan (the second Android 15 run of 2026-11-30).
 main_pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
-[ -z "$main_pid" ] || adb shell run-as "$PKG" kill -9 "$main_pid" </dev/null
+[ -z "$main_pid" ] || kill_app_process "$PKG" "$main_pid" || fail "the audit's process could not be killed"
 adb shell run-as "$PKG" rm -f no_backup/tracker-scan.tsv </dev/null
 profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 sleep 3
@@ -298,7 +298,7 @@ ok "under the profile a blocked lookup is tallied and counted with the log empty
 codes=$(dump | grep -E '^ *blocking on ' | head -1 | awk '{ for (i = 1; i <= NF; i++) if ($i == "table") print $(i + 4) }')
 if [ "${codes:-0}" -gt 0 ]; then
     main_pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
-    [ -z "$main_pid" ] || adb shell run-as "$PKG" kill -9 "$main_pid" </dev/null
+    [ -z "$main_pid" ] || kill_app_process "$PKG" "$main_pid" || fail "the audit's process could not be killed"
     sleep 2
     # The switch is a job the dump does not wait for (LabCommands): its handover, which reads the grades again, is
     # polled to its end before they are read, or the grades read are those handed before the profile was on.

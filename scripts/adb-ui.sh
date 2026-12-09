@@ -71,6 +71,15 @@ within() {
     done
 }
 
+# Ends the process $2 of the package $1 with SIGKILL, as Android's low-memory killer ends a process: through run-as, as
+# the app itself; where SELinux refuses run-as that signal, through su, which the userdebug images have. Android 10 and
+# 11 refuse it ("avc: denied { sigkill } ... scontext=u:r:runas_app tcontext=u:r:untrusted_app", 2026-12-09, seen on
+# dp-api30); 12 and later allow it. Fails where neither may.
+kill_app_process() {
+    adb shell run-as "$1" kill -9 "$2" </dev/null 2>/dev/null && return 0
+    adb shell su 0 kill -9 "$2" </dev/null 2>/dev/null
+}
+
 # `adb shell am start -W` with the arguments given, bounded at 60 s: on Android 11 a start that drew no window, and so
 # wrote no "Displayed" line, waited for ever (2026-12-09, seen on dp-api30). After 60 s it says so on stderr and returns 0:
 # each caller then waits for what the start was for (a fixture's "done", a screen's id, the tunnel). Otherwise its
@@ -118,7 +127,10 @@ clear_log() {
         esac
     done
     case ,$buffers, in *,main,*) LOG_CLEARED_AT=$(log_newest main) ;; esac
-    adb logcat -b "$buffers" -c </dev/null
+    # Android 10's logd refuses a clear now and then ("failed to clear the 'main' log", exit 1; 2026-12-09, dp-api29's
+    # profile shard): one more try, and then the lines stay, which tag_log leaves out by the mark above. Only main is
+    # cleared in scripts/, so that mark always stands.
+    adb logcat -b "$buffers" -c </dev/null 2>/dev/null || adb logcat -b "$buffers" -c </dev/null 2>/dev/null || true
 }
 
 # The time of the newest of the last 200 lines of the buffer $1, as logcat -v epoch writes it (seconds.milliseconds), or 0
