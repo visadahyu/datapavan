@@ -77,6 +77,19 @@ clear_log() {
     adb logcat -b "$buffers" -c </dev/null
 }
 
+
+# The isolated parser processes (ADR 0045, decision 9) of the package $1 that Android started since the mark $2
+# (log_mark), as "pid uid" lines, from the activity manager's am_proc_start lines in the events buffer ([user, pid, uid,
+# process name, ...]), which every version writes alike. `dumpsys activity exit-info` does not serve: Android 10 has
+# none, and Android 11 prints each of its fields on a line of its own (2026-12-09, seen on dp-api29/dp-api30). Only
+# $1's own process $1:parser, not another package's whose name starts with $1's. Returns 2 when the buffer cannot be
+# read.
+parser_starts() {
+    local log name=${1//./\\.}
+    log=$(adb_again logcat -d -b events -T "$2" </dev/null 2>/dev/null) || return 2
+    tr -d '\r' <<<"$log" | sed -n "s/.* am_proc_start: \[[0-9]*,\([0-9]*\),\([0-9]*\),$name:parser,.*/\1 \2/p" | sort -u
+}
+
 # The device's time now, in the form logcat -T takes and CHECK_SINCE has with .000 (seconds since 1970; toybox's date
 # has whole seconds): a read from it holds the lines since then, with those of the mark's own second, which only makes
 # a check stricter. A time rather than a count of lines: it holds across a restart of the device, whose buffers start

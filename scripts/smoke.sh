@@ -64,27 +64,23 @@ if [ -n "${INSTALL_ABI:-}" ]; then
     [ "$abi" = "$INSTALL_ABI" ] || fail "installed as $abi, not $INSTALL_ABI"
     echo "ok: installed as $abi"
 fi
-# The parsers of untrusted input run in an isolated process (ADR 0045, decision 9). Android records each
-# process's end with its real UID, which for an isolated one is 99000 to 99999 within its user. These
-# are the parser processes that ended before this run; the scan below must add one. Read whole: under
-# pipefail, a reader that stops early fails the pipe.
-parser_exits() {
-    adb shell dumpsys activity exit-info "$PKG" | tr -d '\r' | awk '
-        /realUid=/ { pid = ""; uid = ""; for (i = 1; i <= NF; i++) { if ($i ~ /^pid=/) pid = substr($i, 5); if ($i ~ /^realUid=/) uid = substr($i, 9) } }
-        /process=[^ ]*:parser/ { print pid, uid }' | sort
-}
-parsers_before=$(parser_exits)
+# The parsers of untrusted input run in an isolated process (ADR 0045, decision 9). Android logs each
+# process's start with its UID, which for an isolated one is 99000 to 99999 within its user: the parser
+# processes started since the install (adb-ui.sh's parser_starts, from the events buffer; Android 10 has no
+# exit-info, and Android 11 prints it field by field, 2026-12-09, seen on dp-api29/dp-api30). The scan below
+# must have started one, and each must be isolated. From the install's mark, not the audit's start: a release
+# answers its question by taps above, and its scan can start its parser before start_audit restarts it.
 start_audit || fail "the audit overview did not appear within 60 seconds"
 scroll_to "Your plan" || fail "the summary has no plan"
 echo "ok: summary shown"
 wait_for_tracker_scan || fail "the tracker scan did not finish within 5 minutes"
 echo "ok: tracker scan finished"
 for _ in $(seq 1 15); do
-    parsers=$(comm -13 <(echo "$parsers_before") <(parser_exits))
+    parsers=$(parser_starts "$PKG" "$run_mark") || parsers=""
     [ -n "$parsers" ] && break
     sleep 1
 done
-[ -n "$parsers" ] || fail "no parser process ended after the tracker scan: the APKs were not parsed apart"
+[ -n "$parsers" ] || fail "no parser process started for the tracker scan: the APKs were not parsed apart"
 while read -r pid uid; do
     [ $((uid % 100000)) -ge 99000 ] && [ $((uid % 100000)) -le 99999 ] ||
         fail "the parser process $pid ran as UID $uid, not an isolated one"

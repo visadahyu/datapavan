@@ -706,11 +706,15 @@ answer() {
 # so the check watches that process for 25 s, running or ended (W9 parts 3 and 3b's review, the claims review's minor
 # 5), and, as its control, sees it run once "No" is answered.
 parser_running() { [[ $(adb shell ps -A -o NAME </dev/null | tr -d '\r') == *"$BASIC:parser"* ]]; }
-# The parser processes Android recorded as ended, by their pids (as scripts/smoke.sh reads them): a list Android caps,
-# so a new pid tells a new process where a count would not. Read whole: under pipefail, a reader that stops early fails.
+# The parser processes Android recorded as ended, by their pids: a list Android caps, so a new pid tells a new process
+# where a count would not. Each record starts "ApplicationExitInfo #n:"; Android 12 and later print its pid= on one line
+# with realUid=, Android 11 each field on a line of its own (2026-12-09, seen on dp-api30), so the pid is kept from
+# wherever the record has it. Android 10 has no exit-info: there only parser_running sees the process. Read whole: under
+# pipefail, a reader that stops early fails.
 parsers_ended() {
     adb shell dumpsys activity exit-info "$BASIC" </dev/null | tr -d '\r' | awk '
-        /realUid=/ { pid = ""; for (i = 1; i <= NF; i++) if ($i ~ /^pid=/) pid = substr($i, 5) }
+        /ApplicationExitInfo #/ { pid = "" }
+        { for (i = 1; i <= NF; i++) if ($i ~ /^pid=/) pid = substr($i, 5) }
         /process=[^ ]*:parser/ { print pid }' | sort -u
 }
 new_parser_ended() { [ -n "$(comm -13 <(echo "$ended_before") <(parsers_ended))" ]; }
