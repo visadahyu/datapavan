@@ -70,7 +70,7 @@ log_clears() {
     found=$(cd "$ROOT" && grep -rnE --include='*.sh' --include='*.py' -- \
         'logcat([^|;&]*[[:space:]"'\''])?(-[A-Za-z]*c[A-Za-z]*|--clear)([[:space:]"'\'',);|&}]|$)' scripts |
         grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' |
-        grep -vE '^scripts/adb-ui\.sh:[0-9]+:    adb logcat -b "\$buffers" -[c] </dev/null$' || true)
+        grep -vE '^scripts/adb-ui\.sh:[0-9]+:    adb logcat -b "\$buffers" -[c] </dev/null 2>/dev/null \|\| adb logcat -b "\$buffers" -[c] </dev/null 2>/dev/null \|\| true$' || true)
     [ -z "$found" ] && return 0
     echo "logcat is cleared outside adb-ui.sh's clear_log, which keeps the crash buffer (docs/ci-flakes.md):" >&2
     printf '%s\n' "$found" >&2
