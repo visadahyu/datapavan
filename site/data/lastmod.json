@@ -4,8 +4,8 @@
   "sha256": "0649a8fbd49779c568e20873113fe83d42551701f265e905d1d23c1a89a9e733"
  },
  "/accessibility/": {
-  "date": "2026-12-05",
-  "sha256": "08cbf99ab0e34bca14b7ca12d94cecf1841e1947b808f19630821d99eaa0ea8d"
+  "date": "2026-12-09",
+  "sha256": "00f539bace4fd11467e4d3ca9a2dc40081f45dde7019aeec942f8cf015b489e6"
  },
  "/ar/": {
   "date": "2026-12-09",
@@ -364,8 +364,8 @@
   "sha256": "bc9c4b856d22d02b7432876ae5bfcde3c83880258fe4a9bc29b1bd776e0f58d1"
  },
  "/privacy/": {
-  "date": "2026-12-03",
-  "sha256": "164873dc3e1aa8f604ea121aa54ee67c6a7b4505a162744d1890a487958b4905"
+  "date": "2026-12-09",
+  "sha256": "18face4edbacd1e75ee629dc5196a9c420188fbca749837a487d8703b6d988ea"
  },
  "/ru/": {
   "date": "2026-12-09",

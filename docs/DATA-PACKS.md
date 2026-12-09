@@ -1,9 +1,10 @@
 # Data packs
 
-Datapavan has no network permission, so its data reaches the phone in two ways only: inside the APK,
-and in **data packs** that the user imports as files. A pack holds every dataset under [`data/`](../data):
-the εxodus tracker signatures, the attestation roots and revocation list, and later the project's own
-lists. Each dataset keeps its `LICENSE` and `SOURCE` files.
+Datapavan Basic has no network permission, and Datapavan Advanced uses its own only for apps' traffic and to look
+up names, so Datapavan's data reaches the phone in two ways only: inside the APK, and in **data packs** that the user
+imports as files. A pack holds every dataset under [`data/`](../data): the εxodus tracker signatures, the attestation
+roots and revocation list, and the project's own lists, such as the official signing certificates of apps, the table
+of tools and the table of trackers to block. Each dataset keeps its `LICENSE` and `SOURCE` files.
 
 Every pack is signed with the project's data-signing key. Anyone can get a pack from the release page with
 any browser, from a mirror, or from another phone over Bluetooth, a messenger or a USB stick, and the

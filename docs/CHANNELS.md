@@ -1,6 +1,6 @@
 # Distribution channels
 
-Status: Datapavan Basic 0.1.2, the first release for everyone, is out on GitHub Releases and the website since 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked in early 2027; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
+Status: Datapavan Basic 0.1.2, the first release for everyone, is out on GitHub Releases and the website since 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked after about 2027-01-28; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
 release is made and signed; this file says where it goes and what each channel needs. From 0.2.0 a release holds two
 editions, Datapavan Basic and Datapavan Advanced, under one tag, each signed with an offline key of its own (ADR 0049).
 Every channel but Google Play carries the same APK of an edition, signed with that edition's key, so a user can move between them and
@@ -20,9 +20,10 @@ that Obtainium's default still finds them (the maintainer, 2026-11-30).
 4. **Obtainium**, which needs nothing from the project: users add the repository's URL and get the
    releases from GitHub. The README says how.
 
-Accrescent comes later, once it accepts new developers again. Google Play gets Datapavan Basic under a package
+Accrescent comes later, once it accepts new developers again. Google Play has Datapavan Basic under a package
 of its own, `org.visadahyu.datapavan.lite`, signed by Google ([ADR 0031](decisions/0031-datapavan-basic-on-google-play.md),
-[ADR 0045](decisions/0045-three-editions-of-one-app.md)), after the first release here.
+[ADR 0045](decisions/0045-three-editions-of-one-app.md)), in a closed test since 2026-11-30: 0.1.3-ct1 first, then
+0.2.0-ct2 on 2026-12-09. Basic 0.2.0 comes to Google Play after it is out on the channels above.
 
 ## GitHub Releases
 
@@ -65,7 +66,7 @@ requests from GitLab to Codeberg.
     `data/asn-table`; Advanced's does.
 - **Advanced's recipe:** [fdroid/org.visadahyu.datapavan.advanced.yml](fdroid/org.visadahyu.datapavan.advanced.yml)
   (ADR 0049), from the same tag. Before it is filed, `scripts/fdroid-image-build.sh` builds Advanced from it, as the
-  commit holds it, in F-Droid's image beside CI's and the local builds (ADR 0043); filed from 2027-01-28, with Basic's.
+  commit holds it, in F-Droid's image beside CI's and the local builds (ADR 0043); filed after about 2027-01-28, with Basic's.
   - **`submodules` and `scanignore`:** Advanced's organisation table comes from its own data repository,
     pinned as the submodule `data/asn-table` (ADR 0036); the build holds it to the SHA-256 in
     `data/dbip-asn/SOURCE`, and a release build without it stops. The table is binary data, not code, made by

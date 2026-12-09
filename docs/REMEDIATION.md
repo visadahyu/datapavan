@@ -1,6 +1,6 @@
 # Remediation plan
 
-Status: designed. The first tier comes with v0.1, as [ADR 0026](decisions/0026-remediation-plan-v0.1.md)
+Status: the first tier has shipped since 0.1.0, as [ADR 0026](decisions/0026-remediation-plan-v0.1.md)
 decides; later tiers come with stage 2. The design applies to every
 Android phone. Vendor features appear only as examples, and evidence is kept per vendor, model and build.
 

@@ -20,7 +20,7 @@ organisations (stage 2).
 > theme, the genuine-copy check and the release steps are built, and the signing keys were made offline
 > on 2026-11-06. Datapavan Basic 0.1.2, the first release for everyone, is out since 2026-11-07. Nothing has been
 > independently audited; the project has one maintainer. It is built for phones with Android 10 or
-> newer, 64-bit and, since 0.1.1, 32-bit, and tested from Android 11. See the [roadmap](ROADMAP.md) and <https://datapavan.org>.
+> newer, 64-bit and, since 0.1.1, 32-bit, and tested from Android 10. See the [roadmap](ROADMAP.md) and <https://datapavan.org>.
 
 ## Why
 
@@ -177,8 +177,10 @@ yet. They land in Datapavan Advanced; what needs no network comes to Datapavan B
 ## What it cannot do
 
 On a stock phone Datapavan has the limits of an app. It never decrypts what apps send. Datapavan Advanced reads only
-the names that a connection's start shows any network, as in QUIC's first packets, whose keys are public, and
-unencrypted traffic passes through it as through any network. It cannot remove the maker's system apps without a computer, control firmware or the modem,
+what a connection's start shows any network: the names in it, as in QUIC's first packets, whose keys are public, and
+the request an app sends to a proxy of its own. It also answers the names apps look up, and where it passes an app's
+plain HTTP to the network's own proxy, it reads each request's first line and fields in memory. Unencrypted traffic
+passes through it as through any network. It cannot remove the maker's system apps without a computer, control firmware or the modem,
 or clean a phone that is already compromised; it finds the risk and guides the user. Each limit, and the
 stage that addresses it, is listed in [docs/DESIGN.md](docs/DESIGN.md#2-what-we-can-and-cannot-protect).
 
@@ -192,12 +194,12 @@ can list installed apps sees that it is installed, and its VPN's DNS address and
 ## Checking a copy
 
 Datapavan Basic 0.1.2 is on [GitHub Releases](https://github.com/visadahyu/datapavan/releases/tag/v0.1.2) and
-[the website](https://datapavan.org/download/datapavan-0.1.2.apk). F-Droid is asked in early 2027, after the
+[the website](https://datapavan.org/download/datapavan-0.1.2.apk). F-Droid is asked after about 2027-01-28, after the
 three months of development its policy asks for. [Obtainium](https://github.com/ImranR98/Obtainium) can follow this repository's URL. Each edition
 has a signing key of its own (ADR 0049). From 0.2.0 one tag holds both editions, `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`,
 with one signed notes file that names each APK's hash and each edition's certificate; in Obtainium, the APK filter
-`datapavan-basic-.*\.apk` or `datapavan-advanced-.*\.apk` picks the edition. Basic on Google Play, once there, is
-signed by Google (ADR 0031). Every other genuine copy of Datapavan Basic is signed with one key, and the SHA-256
+`datapavan-basic-.*\.apk` or `datapavan-advanced-.*\.apk` picks the edition. Basic on Google Play, in a closed test since
+2026-11-30, is signed by Google (ADR 0031). Every other genuine copy of Datapavan Basic is signed with one key, and the SHA-256
 fingerprint of its certificate is:
 
 ```

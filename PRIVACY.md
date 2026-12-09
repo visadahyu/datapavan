@@ -1,9 +1,10 @@
 # Privacy policy
 
 - **Effective:** 2026-11-07
-- **Updated:** 2026-12-01, with Datapavan Advanced's lines for 0.2.0, which is not yet released, what the audit
-  reads about the phone's identity (ADR 0056), the question both editions ask first (ADR 0047), and the signs about
-  Datapavan's own copy, with the screenshots and recordings Android tells it of (ADR 0040)
+- **Updated:** 2026-12-09, with Datapavan Advanced's lines for 0.2.0, which is not yet released, what the audit
+  reads about the phone's identity (ADR 0056), the question both editions ask first (ADR 0047), the signs about
+  Datapavan's own copy, with the screenshots and recordings Android tells it of (ADR 0040), and Advanced's
+  notifications and network permissions
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -183,9 +184,9 @@ is kept or sent: each audit reads it again.
   soon as it is read, also when it holds no code or you cancel; a picture you pick from your gallery stays there,
   and Datapavan says that it holds the configuration's key.
 
-## Version 0.1 cannot open network connections
+## Datapavan Basic cannot open network connections
 
-Datapavan Basic 0.1 does not request the INTERNET permission, so Android itself prevents it from
+Datapavan Basic, at every version, does not request the INTERNET permission, so Android itself prevents it from
 opening network connections. The build fails if any component tries to add that permission. Like any
 app, it can still hand information to another app when you ask it to, for example when you open a link.
 
@@ -276,7 +277,9 @@ camera app takes the photo for it, or you pick a picture.
 | Detect screenshots and screen recording | From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android's screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection | Both editions, from 0.2.0 |
 | VPN (granted by you) | The **local** firewall. Traffic is filtered on the phone and never sent to us | Datapavan Advanced, from 0.2.0 |
 | Internet | Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it | Datapavan Advanced, from 0.2.0 |
-| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose; they name no provider and no configuration | Datapavan Advanced, from 0.2.0 |
+| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone's key store is reset, and holds your apps until you choose. If you turn it on, one while the names of apps that go directly go to your network's resolver, since no encrypted way answers. If you choose it, and only without "Keep nothing on this phone", the summary: how many apps you were not using sent data in the last 10 minutes, and how much, hidden on the lock screen and not sent to a paired Wear OS watch. None of them names an app, a provider or a configuration | Datapavan Advanced, from 0.2.0 |
+| Local network (granted by you, from Android 17) | From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router's page) as Datapavan Advanced's, since it leaves the phone through Datapavan's VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in "Now" | Datapavan Advanced, from 0.2.0 |
+| Change network state | On Android 10 and 11 only: following the network beneath the VPN, Wi-Fi or mobile data, as it changes, since Datapavan's own connections run inside its own VPN. From Android 12 it is not requested | Datapavan Advanced, from 0.2.0 |
 
 ## Optional updates of tracker lists (planned)
 
