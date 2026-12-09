@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- On Android 10 the audit no longer takes access it cannot read as access an app does not have (ADR 0059). Android 10
+  lets no ordinary app read another app's display over other apps, usage access, install unknown apps or VPN
+  permission, and the audit said nothing of them, as if it had looked. It now says, on each app's page and its plain
+  card, in the unused apps' section and on the plan's cards, which of these the app asks for and that they cannot be
+  read on this phone, with a button to Android's own page for each; it never says "none" over them. The phone's page
+  counts the apps that ask for each kind, with a button to Android's own list of it, and the overview says so too. An
+  app the phone records as the installer of other apps is a finding, at the same level as one that can install apps,
+  without the grant being read. On a phone later updated to Android 11, a card you kept comes back once where Android
+  now shows such access.
+
 ## [0.2.0] - 2026-12-09
 
 Two editions from one commit, under one tag, each signed with a key of its own (ADR 0045, ADR 0049): **Datapavan
