@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.2.0] - <RELEASE_DATE>
+## [0.2.0] - 2026-12-09
 
 Two editions from one commit, under one tag, each signed with a key of its own (ADR 0045, ADR 0049): **Datapavan
 Basic 0.2.0**, which never has internet access, and the first **Datapavan Advanced**, 0.2.0, which adds a VPN that
