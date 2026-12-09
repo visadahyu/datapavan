@@ -111,7 +111,7 @@ vpn_up() {
 }
 workload() {
     clear_log
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(workload_log)" && return 0
         sleep 1
@@ -119,7 +119,7 @@ workload() {
 }
 network_screen() {
     adb shell input keyevent KEYCODE_WAKEUP
-    adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
     sleep 1
     scroll_to_top
 }
@@ -257,7 +257,7 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up"
 
 # 1. A file, through Android's documents screen: the confirmation says what it does and proposes the app it names.
@@ -417,7 +417,7 @@ pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
 adb shell run-as "$PKG" kill -9 "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
-adb shell am start -S -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up again"
 within 10 store_has 1 " set routes 1$" && within 10 store_has 2 " set " ||
     fail "the configurations did not come back from the store: $(store_line 1); $(store_line 2)"
@@ -545,7 +545,7 @@ within 20 vpn_down || fail "the network part's VPN stayed up with its process ki
 # ADR 0047's switch itself on (W9, part 1): the network process brings the store's own flag into line with it at its
 # start, so the dump's turning on alone would be undone.
 adb shell run-as "$PKG" sh -c "'printf on > /data/data/$PKG/no_backup/profile'" </dev/null
-adb shell am start -S -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up on the locked phone"
 within 10 store_has 1 "name locked unset routes 1$" ||
     fail "on the locked phone the first configuration is not held unset with its app: $(store_line 1)"
@@ -634,7 +634,7 @@ pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$pid" ] || fail "no process of the network part's"
 adb shell run-as "$PKG" kill -9 "$pid" || fail "the network process could not be killed"
 within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
-adb shell am start -S -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone"
 lost_state() { grep -qE "^ *tunnel-state lost$" <<<"$(dump tunnel-store)"; }
 lost_notice() { [ "$(sed -n 's/^ *tunnel-lost notice //p' <<<"$(dump tunnel-store)")" = "$1" ]; }

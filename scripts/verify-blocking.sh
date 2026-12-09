@@ -138,7 +138,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 set_resolver=$(sed -n 's/^ *dns-network-resolver-set //p' <<<"$(dump dns-network-resolver "$HOST:$DNS_PORT")")
@@ -150,7 +150,7 @@ set_resolver=$(sed -n 's/^ *dns-network-resolver-set //p' <<<"$(dump dns-network
 ok "with blocking off, the lab's names resolve through the network part"
 
 # Blocking on, by its switch on the network screen; the browser is said to be left out.
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Block trackers" || fail "the network screen has no switch \"Block trackers\""
 state=""
 for _ in $(seq 1 10); do
@@ -242,12 +242,12 @@ done
 ok "one tap blocked B again: its lookup got none ${stopped} s after the tap"
 
 # 5. The pause, which names no app.
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Pause blocking for 10 minutes" || fail "the network screen has no \"Pause blocking for 10 minutes\""
 paused=""
 for _ in $(seq 1 20); do [ "$(lookup "$A" "$TRACKER")" = "ok $HOST" ] && { paused=yes; break; }; done
 [ -n "$paused" ] || fail "the pause did not lift A's block"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Block again now" || fail "the network screen has no \"Block again now\" while paused"
 again=""
 for _ in $(seq 1 20); do [ "$(lookup "$A" "$TRACKER")" = none ] && { again=yes; break; }; done
@@ -256,7 +256,7 @@ ok "the pause lifted every block, and \"Block again now\" ended it"
 
 # 6. The browser: left out by default, blocked once included.
 [ "$(lookup "$BROWSER" "$TRACKER")" = "ok $HOST" ] || fail "the browser was blocked though browsers are left out"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Also block in browsers" || fail "the network screen has no \"Also block in browsers\""
 included=""
 for _ in $(seq 1 20); do [ "$(lookup "$BROWSER" "$TRACKER")" = none ] && { included=yes; break; }; done

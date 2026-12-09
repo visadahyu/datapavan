@@ -148,7 +148,7 @@ adb shell svc power stayon true
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 echo "ok: the tunnel is up, with usage access"
@@ -167,10 +167,10 @@ grep -q '^log-retention 30 set$' <<<"$(network_dump log-retention 30)" || fail "
 
 clear_log
 # A foreground service, which sends 35 s after its screen leaves, for 20 s.
-adb shell am start -W -n "$NOTICE_APP/$WORK" --es service "$HOST:$((PORT + 1)),20,400" >/dev/null
+start_w -n "$NOTICE_APP/$WORK" --es service "$HOST:$((PORT + 1)),20,400" >/dev/null
 sleep 2
 # A long connection opened on screen, then 35 s after the screen leaves, 30 s of sending in the background.
-adb shell am start -W -n "$BACKGROUND_APP/$WORK" --es background "$HOST:$PORT,30,2000" >/dev/null
+start_w -n "$BACKGROUND_APP/$WORK" --es background "$HOST:$PORT,30,2000" >/dev/null
 sleep 5
 # Another app on screen meanwhile, sending each second.
 adb shell am start -n "$SCREEN_APP/$WORK" --es stay 80 --es udp-every "$HOST:$((PORT + 1))" >/dev/null
@@ -228,7 +228,7 @@ if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
     adb shell pm revoke "$NOTICE_APP" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
     with_notification=$(up "$notice" 10m 2)
     clear_log
-    adb shell am start -W -n "$NOTICE_APP/$WORK" --es service "$HOST:$((PORT + 1)),20,400" >/dev/null
+    start_w -n "$NOTICE_APP/$WORK" --es service "$HOST:$((PORT + 1)),20,400" >/dev/null
     silent_sent() { [ -n "$(logged "$NOTICE_APP" service-sent)" ]; }
     within 120 silent_sent || fail "the service of the app whose notifications are off did not log what it sent"
     silent=$(logged "$NOTICE_APP" service-sent)
@@ -309,7 +309,7 @@ echo "ok: the network screen allows screenshots on its own window after \"Now\" 
 # leaves it, the app sends in the background meanwhile, and the screen comes on again. The window holds those
 # bytes, in the background, and "Now" says how many apps sent how much while it was off.
 clear_log
-adb shell am start -W -n "$BACKGROUND_APP/$WORK" --es background "$HOST:$PORT,20,1500" >/dev/null
+start_w -n "$BACKGROUND_APP/$WORK" --es background "$HOST:$PORT,20,1500" >/dev/null
 sleep 8
 adb shell svc power stayon false
 adb shell input keyevent KEYCODE_SLEEP
@@ -401,7 +401,7 @@ for other in "$SCREEN_APP" "$BACKGROUND_APP" "$NOTICE_APP"; do
         fail "\"Now\" opened for $page shows $other too"
 done
 echo "ok: the audit's page of $page opens \"Now\" for that app"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 
 # Item 6: without usage access, the dump says so, and the shell's flow has no state.
 adb shell appops set "$PKG" GET_USAGE_STATS deny

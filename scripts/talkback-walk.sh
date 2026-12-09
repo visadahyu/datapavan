@@ -159,7 +159,7 @@ walk() {
     echo "walked: $name in $locale"
 }
 
-start_activity() { adb shell am start -W -n "$PKG/$1" "${@:2}" >/dev/null; }
+start_activity() { start_w -n "$PKG/$1" "${@:2}" >/dev/null; }
 
 # W9 part 2: onboarding again from Settings, answered as "No", the checklist after it, and the tiles in SystemUI's panel.
 walk_setup() {
@@ -206,7 +206,7 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     begin; start_activity "$AUDIT"; sleep 6
     begin; click nav-apps
     begin; click app-row; walk app
-    begin; adb shell am start -W -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/$AUDIT" >/dev/null; walk plan
+    begin; start_w -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/$AUDIT" >/dev/null; walk plan
     adb shell am force-stop "$PKG"
     begin; start_activity "$NETWORK"; walk network-screen
     begin; start_activity "$NETWORK" --activity-clear-top --ez now true; walk now

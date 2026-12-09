@@ -104,7 +104,7 @@ vpn_up() {
 # The workload app, in its own process, with the extras given, until it logs "done".
 workload() {
     clear_log
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(workload_log)" && return 0
         sleep 1
@@ -203,7 +203,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 

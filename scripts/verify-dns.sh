@@ -99,7 +99,7 @@ lookup() {
     # A new process each time: Android's libcore keeps an answer for two seconds in the app's own memory.
     adb shell am force-stop "$WORKLOAD"
     clear_workload_log
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es name "$1" >/dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" --es name "$1" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(workload_log)" && break
         sleep 1
@@ -237,7 +237,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 STARTED_PID=$(network_process)
@@ -268,7 +268,7 @@ fi
 # and the screen says why (review R-M3). Then the leave, as W9's onboarding will ask it.
 if all_steps && [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -ge 33 ]; then
     adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
-    adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
     scroll_to "Notify me while names go to the network" || fail "the screen has no \"Notify me\" switch"
     tap_starting "Notify me while names go to the network" || fail "the \"Notify me\" switch could not be tapped"
     denied=""
@@ -425,7 +425,7 @@ cpu() { adb shell cat "/proc/$network_pid/stat" | tr -d '\r' | awk '{print $14 +
 lookups() {
     adb shell am force-stop "$WORKLOAD"
     clear_workload_log
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es names "$1" >/dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" --es names "$1" >/dev/null
     for _ in $(seq 1 180); do
         grep -qx done <<<"$(workload_log)" && break
         sleep 1
@@ -606,7 +606,7 @@ dump tunnel-add 9 wg-dns.conf >/dev/null
 adb shell run-as "$PKG" rm -f files/wg-dns.conf
 uid=$(adb shell cmd package list packages -U "$WORKLOAD" | tr -d '\r' | sed -n "s/^package:$WORKLOAD uid:\([0-9]*\)$/\1/p")
 dump tunnel-route "$uid" 9 >/dev/null
-adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es udp 10.77.9.1:7 >/dev/null
+start_w -n "$WORKLOAD/.WorkActivity" --es udp 10.77.9.1:7 >/dev/null
 for _ in $(seq 1 15); do
     asked_target probe.dnslab.test "$targets" && break
     sleep 1

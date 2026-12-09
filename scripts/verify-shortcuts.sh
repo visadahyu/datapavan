@@ -71,7 +71,7 @@ open_shortcut() {
         grep -q "cmp=$PKG/.MainActivity" <<<"$intent" || fail "shortcut $1 does not start MainActivity: $intent"
     fi
     [ -n "$action" ] && [ -n "$flags" ] || fail "shortcut $1 has no action or flags"
-    adb shell am start -W -a "$action" -f "$flags" -n "$PKG/.MainActivity" >/dev/null
+    start_w -a "$action" -f "$flags" -n "$PKG/.MainActivity" >/dev/null
 }
 
 if $hidden; then

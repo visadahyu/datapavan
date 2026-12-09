@@ -157,7 +157,7 @@ if [ -n "$RELEASE" ]; then
     within 15 screen_has "Turn on" || true
     tap_text "Turn on" || fail "no \"Turn on\" button on the release build's network screen"
 else
-    adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 fi
 within 20 vpn_up || fail "the network part's tunnel did not come up"
 sleep 3

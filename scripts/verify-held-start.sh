@@ -90,7 +90,7 @@ workload_log() { tag_log DatapavanWorkload; }
 work() {
     local runs
     runs=$(workload_log | grep -c "^done$" || true)
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null </dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null </dev/null
     for _ in $(seq 1 30); do [ "$(workload_log | grep -c "^done$")" -gt "$runs" ] && break; sleep 1; done
     workload_log | awk -v runs="$runs" '$0 == "done" { done++; next } done == runs'
 }

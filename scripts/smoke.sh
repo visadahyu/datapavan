@@ -129,7 +129,7 @@ within 10 window_unprotected "$PKG" || fail "the app's window stayed protected 1
 within 10 screen_has "Block screenshots now" || fail "the settings do not offer to block screenshots again"
 adb shell input keyevent KEYCODE_HOME
 for _ in 1 2 3 4 5; do window_secure "$PKG" && break; sleep 1; done
-adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
+start_w -n "$PKG/.MainActivity" >/dev/null
 # Read once its window is listed again: from then on it must be protected, with no wait.
 within 10 window_listed "$PKG" || fail "the app's window was not listed 10 s after it came back"
 window_secure "$PKG" || fail "the app's window was not protected again after it left the screen"

@@ -75,7 +75,7 @@ profile_off "$PKG"
 adb shell am force-stop "$PKG" </dev/null
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$PORT" >/dev/null </dev/null
 sleep 2
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || { echo "the tunnel did not come up" >&2; exit 1; }
 sleep 2

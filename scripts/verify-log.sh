@@ -92,7 +92,7 @@ lock_sentence() {
 }
 
 start_network() {
-    adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
     for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
     vpn_up || fail "the network part's tunnel did not come up"
 }
@@ -165,7 +165,7 @@ else
     case "$(adb shell getprop persist.sys.locale | tr -d '\r')$(adb shell getprop ro.product.locale | tr -d '\r')" in en*) english=1 ;; esac
 fi
 clear_log
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 echo "ok: the tunnel is up"
@@ -175,7 +175,7 @@ network_dump log-wipe | grep -q '^log-wiped true$' || fail "the log could not be
 log_line | grep -qE '^0 days ' || fail "a new install's log keeps records: $(log_line)"
 network_dump log-retention 30 | grep -q '^log-retention 30 set$' || fail "retention could not be set to 30 days"
 # The screen reads the retention when it opens: it opens afresh, as after the user chose 30 days there.
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" -f 0x10008000 >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" -f 0x10008000 >/dev/null
 echo "ok: a new install's log keeps nothing until the user chooses"
 
 request='GET /ping HTTP/1.0\r\n\r\n'
@@ -215,10 +215,10 @@ more_tcp_flows() { [ "$(shell_tcp_flows)" -gt "$flows_before" ]; }
 timeout 20 adb shell "sleep 8 | nc -w 10 $HOST $PORT" </dev/null >/dev/null 2>&1 &
 talking=$!
 within 6 more_tcp_flows || fail "the network part did not list the shell's open connection within 6 s, before the tunnel was to stop"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null
 for _ in $(seq 1 20); do vpn_up || break; sleep 1; done
 wait "$talking" 2>/dev/null || true
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up again"
 stopped_flow_logged() { grep -qE "^log-record tcp $SHELL_UID $HOST:$PORT up=0 down=0 ended " <<<"$(network_dump log-today)"; }

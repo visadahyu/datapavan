@@ -47,7 +47,7 @@ RESOLV=$(adb shell pm list packages --apex-only --show-versioncode 2>/dev/null |
 adb shell appops set "$PKG" ACTIVATE_VPN allow
 adb shell am force-stop "$PKG"
 # A new tunnel is a new network, with a cache of its own: names looked up before do not count.
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do
     vpns=$(adb shell dumpsys connectivity | tr -d '\r')
     vpn_owned_by "$NETWORK_UID" "$vpns" && break

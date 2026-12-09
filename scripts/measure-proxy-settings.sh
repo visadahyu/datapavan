@@ -268,7 +268,7 @@ run_app() {
     local package=$1 activity=$2 action=$3 tag=$4
     shift 4
     clear_log
-    adb shell am start -W -n "$package/$activity" --es action "$action" "$@" >/dev/null
+    start_w -n "$package/$activity" --es action "$action" "$@" >/dev/null
     for _ in $(seq 1 60); do
         grep -qx done <<<"$(lines_of "$tag")" && break
         sleep 0.5
@@ -442,7 +442,7 @@ blocking_now() { dump | sed -n 's/^ *blocking \(on\|off\) .*/\1/p' | head -1; }
 blocking_switch() {
     local want=$1
     if [ "$(blocking_now)" != "$want" ]; then
-        adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+        start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
         tap_text "Block trackers" >/dev/null || { echo "no switch \"Block trackers\""; return 1; }
         for _ in $(seq 1 15); do
             [ "$(blocking_now)" = "$want" ] && break
@@ -569,7 +569,7 @@ clear_setting() {
 vpn_start() {
     allow_vpn "$PKG" || { echo "Android did not take the VPN consent for $PKG" >&2; exit 1; }
     adb shell am force-stop "$PKG"
-    adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
     within 30 vpn_up || { echo "the network part's tunnel did not come up" >&2; exit 1; }
     adb shell input keyevent KEYCODE_HOME
     VPN=on

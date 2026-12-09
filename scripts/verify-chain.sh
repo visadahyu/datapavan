@@ -152,7 +152,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 echo "ok: the tunnel is up for every app"
@@ -240,7 +240,7 @@ for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening"
 # Back to the network part as a user comes back to it, which makes it look for the tool again.
 adb shell input keyevent KEYCODE_HOME
 sleep 1
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 SWITCH="Send apps through Datapavan test tool"
 # A search that missed the listening tool is a defect of the network part's, which a user sees as "not answering"
 # (docs/ci-flakes.md, "Defects found by flakes"): the check looks once more, so that the rest of the screen
@@ -272,7 +272,7 @@ search_offers_tool() {
 reopen_screen() {
     adb shell input keyevent KEYCODE_HOME
     sleep 1
-    adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 }
 # True once the screen shows the text $1 from the tool's section, after at most one more search.
 screen_says() {
@@ -429,7 +429,7 @@ associations=$(tool_log | grep -c "^associate$" || true)
 work() {
     local runs
     runs=$(workload_log | grep -c "^done$" || true)
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
     for _ in $(seq 1 "${WORK_WAIT:-30}"); do [ "$(workload_log | grep -c "^done$")" -gt "$runs" ] && break; sleep 1; done
     workload_log | awk -v runs="$runs" '$0 == "done" { done++; next } done == runs'
 }
@@ -689,7 +689,7 @@ echo "ok: with the switch on, the tool's connections are logged with their addre
 
 # Back on the screen, which looks for the tool again: its proxy now asks for a password. The user then
 # allows UDP, and the picked app's datagrams go through the tool's relay.
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 UDP_SWITCH="Send UDP through Datapavan test tool too"
 screen_says "The proxy of Datapavan test tool asks for a password, so other apps on this phone cannot use it." ||
     fail "the chain screen did not say that the tool's proxy now asks for a password"
@@ -783,7 +783,7 @@ scroll_to_top
 tap_text "$SWITCH" || fail "with the tool stopped, the chain's switch was not on the screen to turn it off"
 sleep 2
 direct=$(workload_log | grep -c "^tcp $HOST:$PORT pong$" || true)
-adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es tcp "$HOST:$PORT" >/dev/null
+start_w -n "$WORKLOAD/.WorkActivity" --es tcp "$HOST:$PORT" >/dev/null
 for _ in $(seq 1 20); do [ "$(workload_log | grep -c "^tcp $HOST:$PORT pong$" || true)" -gt "$direct" ] && break; sleep 1; done
 [ "$(workload_log | grep -c "^tcp $HOST:$PORT pong$" || true)" -gt "$direct" ] ||
     fail "after the chain was turned off with the tool stopped, the picked app did not reach the server: $(workload_log | tail -3 | tr '\n' ' ')"
@@ -853,11 +853,11 @@ new_workload_flows() {
 workload_reaches() {
     local before
     before=$(workload_log | grep -c "^tcp $HOST:$PORT pong$" || true)
-    adb shell am start -W -n "$WORKLOAD/.WorkActivity" --es tcp "$HOST:$PORT" >/dev/null
+    start_w -n "$WORKLOAD/.WorkActivity" --es tcp "$HOST:$PORT" >/dev/null
     for _ in $(seq 1 20); do [ "$(workload_log | grep -c "^tcp $HOST:$PORT pong$" || true)" -gt "$before" ] && return 0; sleep 1; done
     return 1
 }
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 seen=$(workload_flows_now)
 tap_text "Choose apps to leave out" || fail "the screen has no button to leave apps out"
 tap_text "Datapavan workload" || fail "the workload app is not in the list of apps to leave out"
@@ -941,7 +941,7 @@ within 10 no_tool_place || fail "after the screen-off and on under the profile, 
 profile_while_running "$PKG" off || fail "the profile could not be turned off in the running network process"
 dump log-destinations off >/dev/null
 # The chain off again through its switch, as the steps before the profile's left it for the next check.
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 scroll_to_top
 scroll_to "$SWITCH" || fail "the chain's switch is not on the screen after the profile's step"
 switch_off() { ! marked "$SWITCH"; }

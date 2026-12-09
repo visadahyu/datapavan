@@ -59,7 +59,7 @@ for _ in $(seq 1 40); do
 done
 screen_has "Do the activity in" || fail "the first reading did not come"
 
-adb shell am start -W -n "$LAB/.TransferActivity" --el down "$BYTES" >/dev/null
+start_w -n "$LAB/.TransferActivity" --el down "$BYTES" >/dev/null
 for _ in $(seq 1 60); do
     grep -q " down $BYTES " "$log" && break
     sleep 1

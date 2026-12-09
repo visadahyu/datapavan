@@ -166,7 +166,7 @@ run_mark=$(log_mark)
 adb uninstall "$PROBE" >/dev/null 2>&1 || true
 adb install -r "$ROOT/build/identity-probe/identity-probe.apk" >/dev/null
 clear_log
-adb shell am start -W -n "$PROBE/$PROBE.ProbeActivity" --es label verify-identity >/dev/null
+start_w -n "$PROBE/$PROBE.ProbeActivity" --es label verify-identity >/dev/null
 within 60 probe_done || fail "the probe did not finish in 60 s"
 probe=$(adb logcat -d -s "$PROBE_TAG:I" | sed -n "s/.*$PROBE_TAG: //p" | tr -d '\r')
 

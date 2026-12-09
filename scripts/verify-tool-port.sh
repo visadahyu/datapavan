@@ -100,7 +100,7 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')" -lt 37 ] ||
     adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK </dev/null
 adb shell am force-stop "$PKG" </dev/null
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 clear_log
@@ -213,7 +213,7 @@ echo "ok: with the stranger on the tool's first port, the refusal woke a search 
 # settings at each start.
 adb shell input keyevent KEYCODE_HOME </dev/null
 sleep 1
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
 echo "ok: the chain section says that another app held the tool's port"
 grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"

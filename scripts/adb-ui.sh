@@ -71,6 +71,27 @@ within() {
     done
 }
 
+# `adb shell am start -W` with the arguments given, bounded at 60 s: on Android 11 a start that drew no window, and so
+# wrote no "Displayed" line, waited for ever (2026-12-09, seen on dp-api30). After 60 s it says so on stderr and returns 0:
+# each caller then waits for what the start was for (a fixture's "done", a screen's id, the tunnel). Otherwise its
+# status is the start's.
+start_w() {
+    local status=0 arg component="" next=""
+    timeout -k 5 60 adb shell am start -W "$@" </dev/null || status=$?
+    case $status in
+        124 | 137)
+            # The component alone: the extras can hold a lab's password.
+            for arg in "$@"; do
+                [ "$next" = 1 ] && { component=$arg; break; }
+                [ "$arg" = -n ] && next=1
+            done
+            echo "am start -W ${component:-(an action)} did not return within 60 s; going on" >&2
+            return 0
+            ;;
+    esac
+    return "$status"
+}
+
 # The log a check clears, and the crashes it reads (docs/ci-flakes.md, "A check keeps the crash buffer"). adb logcat -c
 # with no buffer named clears main, system and crash: a crash before the clear is gone, from the check and from its
 # evidence, and a check that reads only its own tags never sees it. On 2026-12-03 the network part crashed in

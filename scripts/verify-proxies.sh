@@ -92,7 +92,7 @@ clear_global_proxy() {
 owner_do() {
     local line
     clear_log
-    adb shell am start -W -n "$OWNER/$OWNER.OwnerActivity" --es action "$1" "${@:2}" >/dev/null
+    start_w -n "$OWNER/$OWNER.OwnerActivity" --es action "$1" "${@:2}" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(tag_log DatapavanProxyOwner)" && break
         sleep 1
@@ -244,7 +244,7 @@ fixture() {
     clear_log
     # A task of its own each time: the fixture logs "done" before its activity finishes, and a start that comes while the
     # last one of the same package is still finishing is handed to it, and lost (docs/ci-flakes.md, 2026-12-01).
-    adb shell am start -W --activity-clear-task -n "$package/$FIXTURE.ProxyActivity" --es action "$action" "$@" >/dev/null
+    start_w --activity-clear-task -n "$package/$FIXTURE.ProxyActivity" --es action "$action" "$@" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(fixture_log)" && break
         sleep 1
@@ -318,7 +318,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
 
@@ -386,7 +386,7 @@ echo "ok: Telegram's MTProto proxy (obfuscated and fake TLS, the cover naming no
 
 # The switch the rows point to is on the network screen, though this phone has no circumvention tool and no WireGuard
 # configuration: an app's own proxy was seen (the fix round's R-M4).
-adb shell am start -W -n "$PKG/$NETWORK_SCREEN" >/dev/null
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 sleep 2
 scroll_to "Log where apps connect through your tool, WireGuard or a proxy" ||
     fail "the switch is not on the network screen, with no tool, no tunnel and a Telegram proxy seen"
@@ -869,7 +869,7 @@ PY
 
     adb shell am force-stop "$FIXTURE"
     clear_log
-    adb shell am start -W -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action get --es url "http://$HOST:$((base + 2))/direct" >/dev/null
+    start_w -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action get --es url "http://$HOST:$((base + 2))/direct" >/dev/null
     for _ in $(seq 1 30); do
         grep -qx done <<<"$(fixture_log)" && break
         sleep 1
@@ -906,7 +906,7 @@ PY
     fetch() {
         adb shell am force-stop "$FIXTURE"
         clear_log
-        adb shell am start -W -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action get --es url "https://example.com/" >/dev/null
+        start_w -n "$FIXTURE/$FIXTURE.ProxyActivity" --es action get --es url "https://example.com/" >/dev/null
         for _ in $(seq 1 30); do
             grep -qx done <<<"$(fixture_log)" && break
             sleep 1
