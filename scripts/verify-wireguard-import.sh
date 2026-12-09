@@ -267,8 +267,42 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:
 rm -f "$WORK/wg-import-one.conf"
 network_screen
 tap_tag tunnel-add-file || fail "the network screen has no way to add a file"
+# Android 11's documents screen opens on Recent, which lists no file that adb put in Download, "No items" with the
+# file there and scanned (seen on dp-api30, 2026-12-09; Android 10's, 15's and 17's Recent list it): there the file is
+# reached as a user reaches one that Recent does not list, from the roots' drawer ("Show roots") and its Downloads.
+# And its list of files takes no tap that `input tap` sends: with the file shown in Downloads, such taps on its name,
+# its picture or its row picked nothing, while a touch at the same point from the emulator's own touch screen (the
+# console's "event mouse" on device 0, which the input dump lists as device 7, where `input tap`'s is -1) picked it
+# (seen on dp-api30, 2026-12-09). There the file is touched so, as a finger touches it; the drawer's own items take
+# `input tap`.
+android_11=""
+[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" != 30 ] || android_11=1
+# Touches the middle of the element whose text is exactly $1 through the emulator's touch screen, as above.
+touch_text() {
+    local bounds x y
+    dump_screen || return 1
+    bounds=$(text_bounds "$1")
+    [ -n "$bounds" ] || return 1
+    set -- $bounds
+    x=$((($1 + $3) / 2))
+    y=$((($2 + $4) / 2))
+    adb emu event mouse "$x" "$y" 0 1 >/dev/null && adb emu event mouse "$x" "$y" 0 0 >/dev/null
+}
+if [ -n "$android_11" ]; then
+    within 20 has_id com.google.android.documentsui:id/dir_list || fail "the documents screen did not open"
+    LAST_TAP="the documents screen's Show roots"
+    tap_desc "Show roots" || fail "the documents screen has no drawer of its roots"
+    within 10 screen_has "Downloads" || fail "the documents screen's roots have no Downloads"
+    LAST_TAP="the documents screen's Downloads"
+    tap_text "Downloads" || fail "the documents screen's Downloads could not be opened"
+fi
 within 20 screen_has "wg-import-one.conf" || fail "the documents screen does not show the configuration's file"
-tap_text "wg-import-one.conf" || fail "the configuration's file could not be picked"
+if [ -n "$android_11" ]; then
+    LAST_TAP="the configuration's file, touched through the emulator's touch screen"
+    touch_text "wg-import-one.conf" || fail "the configuration's file could not be touched"
+else
+    tap_text "wg-import-one.conf" || fail "the configuration's file could not be picked"
+fi
 within 20 has_id tunnel-confirm || fail "no confirmation after the file was picked"
 shown=$(screen_text)
 grep -q "Server: $HOST, port $WGLAB_PORT\." <<<"$shown" || fail "the confirmation does not name the server"
@@ -373,6 +407,19 @@ else
     taken_at="$at[^:0-9]"
 fi
 within 20 tap_desc_prefix "Photo taken on [^\"]*$taken_at" || fail "the photo picker shows no picture taken at $at"
+# Android 17's picker does not hand the picture over at the tap, though the app asks for one alone (PickVisualMedia;
+# the picker's log says selectionLimit=1): the tap selects it ("Selected Photo taken on ...") and shows the selection
+# bar, "1 photos or videos selected" with Preview and Done, and the picture goes to the app at Done (seen on
+# dp-api37-16k, 2026-12-09, the picker left open for 30 s after the tap). There Done is tapped once this run's
+# picture shows as the one selected.
+picture_selected() {
+    dump_screen && grep -q "content-desc=\"Selected Photo taken on [^\"]*$taken_at" <<<"$(adb shell cat "$DUMP")"
+}
+if ! sdk_below 37; then
+    within 15 picture_selected || fail "Android 17's photo picker does not show the picture taken at $at as selected"
+    LAST_TAP="the photo picker's Done"
+    tap_text Done || fail "Android 17's photo picker has no Done once the picture was selected"
+fi
 within 30 has_id tunnel-confirm || fail "no confirmation after the picture was picked"
 shown=$(screen_text)
 grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port $WGLAB_PORT2\." <<<"$shown" &&
@@ -380,8 +427,10 @@ grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port 
     fail "the picture's configuration is not this run's: the picker gave another picture"
 # An isolated UID, as Android 15 writes it: i and its offset, or for the first isolated UID since boot, 99000, ai9000
 # (UserHandle.formatUid takes the isolated range from above it), which the decoder takes on a fresh emulator where it is
-# the first isolated process (W7, part 3a).
-grep -qE "Start proc [0-9]+:$PKG:qr.*/u[0-9]+a?i[0-9]+ for service" <<<"$(adb logcat -d -T "$picker_mark" | tr -d '\r')" ||
+# the first isolated process (W7, part 3a). Android 17 names the start "for bound-service" where Android 15 says "for
+# service", its isolated UID written alike ("Start proc 7554:<package>:qr:<the service's class>/u0ai9000 for
+# bound-service", seen on dp-api37-16k, 2026-12-09).
+grep -qE "Start proc [0-9]+:$PKG:qr.*/u[0-9]+a?i[0-9]+ for (bound-)?service" <<<"$(adb logcat -d -T "$picker_mark" | tr -d '\r')" ||
     fail "the QR decoder did not run in an isolated process"
 save_confirmation
 within 15 store_has 2 "^tunnel-slot 2 other - name known set routes 0$" ||

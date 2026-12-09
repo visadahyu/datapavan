@@ -233,6 +233,31 @@ click_network_seen() {
     done
     return 1
 }
+# Whether Android's list of Quick Settings tiles (the secure setting sysui_qs_tiles) names the tile $1.
+tile_listed() { grep -qF "custom($1)" <<<"$(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')"; }
+# Adds the tiles named to Quick Settings, each once Android's list names the one before. Android 10's SystemUI adds a
+# tile to its own copy of the list, which it takes again from the setting only after it saw its own write there
+# (AOSP's QSTileHost.addTile): a second add-tile sent at once wrote a list without the first tile. The pause tile alone
+# was then in the panel, and the "Datapavan" tile's service never saw step 1's tap (2026-12-09, seen on dp-api29:
+# sysui_qs_tiles named only the pause tile). There each tile is waited for in the list, added again while it is not,
+# and the step fails if it never is; from Android 11 on, add-tile is sent as before.
+add_tiles() {
+    local tile
+    for tile in "$@"; do
+        adb shell cmd statusbar add-tile "$tile" </dev/null >/dev/null
+        sdk_below 30 || continue
+        within 10 tile_listed "$tile" || return 1
+    done
+    sdk_below 30 || return 0
+    for _ in 1 2 3; do
+        for tile in "$@"; do
+            tile_listed "$tile" || { adb shell cmd statusbar add-tile "$tile" </dev/null >/dev/null; sleep 2; }
+        done
+        for tile in "$@"; do tile_listed "$tile" || continue 2; done
+        return 0
+    done
+    return 1
+}
 reads_lockdown() { grep -q '^ *always-on true lockdown true' <<<"$(dump)"; }
 # The network part's state preferences (TunnelState), which the service's dump cannot show once it stopped.
 state_file() { adb shell run-as "$PKG" cat shared_prefs/network_state.xml </dev/null 2>/dev/null | tr -d '\r'; }
@@ -332,8 +357,8 @@ first_start
 within 30 has_id setup-what || fail "Advanced's first start did not open onboarding's first step"
 top_is "$PKG/$SETUP" || fail "onboarding is not the screen on top at the first start"
 summary_posted && fail "a summary was posted before the question"
-adb shell cmd statusbar add-tile "$TILE" </dev/null >/dev/null
-adb shell cmd statusbar add-tile "$PAUSE" </dev/null >/dev/null
+add_tiles "$TILE" "$PAUSE" ||
+    fail "Android's Quick Settings list does not name both tiles after they were added: $(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')"
 adb shell input keyevent KEYCODE_HOME
 # The tile was added a moment ago, and SystemUI can show it "Unavailable" while it binds the tile's service: a tap then
 # lands on no click ("Launching activity before click"; CI run 46981266974, docs/ci-flakes.md, 2026-12-02). It is
@@ -620,11 +645,17 @@ clear_tile_log
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the tile kept its count after the screen went off: $(last_tile network)"
+# The log cleared after the screen-off's line, so that the locked panel's own drawing is the one read (the claims
+# review's minor). On Android 10 and 11 the tile is still listening when the screen comes on locked: it draws itself
+# again then, as it does on the screen's change only while it listens, and neither the locked panel's closing nor its
+# opening calls it again, so that the panel shows that drawing and the log has no line after the wake (2026-12-09, seen
+# on dp-api30 and dp-api29: "tile network state 2 subtitle On" within half a second of the wake, none in 10 s with the
+# locked panel open, while the locked tap still reached the tile as locked). There the log is cleared before the wake,
+# still after the screen-off's line: what is read is the tile's last drawing on the locked phone with its screen on.
+if [ "$SDK" -lt 31 ]; then clear_tile_log; fi
 adb shell input keyevent KEYCODE_WAKEUP
 sleep 2
-# The log cleared after the screen-off's line, so that the locked panel's own drawing is the one read (the claims
-# review's minor).
-clear_tile_log
+[ "$SDK" -lt 31 ] || clear_tile_log
 panel
 dump_screen || fail "the locked screen could not be read"
 # The tile's node: its text "Datapavan, ..." where SystemUI shows the tile large, its description alone where it shows
