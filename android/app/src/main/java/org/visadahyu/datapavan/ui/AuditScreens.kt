@@ -523,7 +523,9 @@ private fun AuditApp(
                 BackHandler { journaling = false }
                 Pane(stringResource(R.string.journal_title)) {
                     JournalScreen(
-                        journal, audit.apps.associate { (app, _) -> app.packageName to (app.label ?: app.packageName) }, audit::stateOf, insets,
+                        journal, audit.apps.associate { (app, _) -> app.packageName to (app.label ?: app.packageName) }, audit::stateOf,
+                        unread = { entry -> audit.apps.firstOrNull { it.first.packageName == entry.packageName }?.first?.let { Plan.unreadScreens(it) }.orEmpty() },
+                        insets = insets,
                         onBack = { journaling = false },
                         onDelete = {
                             journalStore.delete()

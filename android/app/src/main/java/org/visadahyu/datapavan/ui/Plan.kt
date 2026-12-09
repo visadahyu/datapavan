@@ -397,10 +397,19 @@ private fun LeftAlone(result: PlanResult) {
 
 /**
  * The journal (ADR 0026, point 8): every session's cards, newest first, with what changed, what has
- * come back since, and the screens that undo it. [current] is what each entry concerns now.
+ * come back since, and the screens that undo it. [current] is what each entry concerns now; [unread] the pages of
+ * what Android on this phone refuses to show of its app now (ADR 0059).
  */
 @Composable
-internal fun JournalScreen(journal: Journal, labels: Map<String, String>, current: (JournalEntry) -> ItemState, insets: PaddingValues, onBack: () -> Unit, onDelete: () -> Unit) {
+internal fun JournalScreen(
+    journal: Journal,
+    labels: Map<String, String>,
+    current: (JournalEntry) -> ItemState,
+    unread: (JournalEntry) -> List<Screen>,
+    insets: PaddingValues,
+    onBack: () -> Unit,
+    onDelete: () -> Unit,
+) {
     val context = LocalContext.current
     val collector = remember { AppCollector(context) }
     var confirming by rememberSaveable { mutableStateOf(false) }
@@ -425,7 +434,7 @@ internal fun JournalScreen(journal: Journal, labels: Map<String, String>, curren
             }
             items(entries, key = { "entry:${it.session}:${it.key}" }) { entry ->
                 val name = entry.packageName?.let { labels[it] ?: it } ?: stringResource(R.string.journal_phone)
-                JournalCard(entry, isolate(name), latest[entry.key] == entry, current(entry), collector)
+                JournalCard(entry, isolate(name), latest[entry.key] == entry, current(entry), unread(entry), collector)
             }
         }
         if (journal.entries.isNotEmpty() || journal.sessions.isNotEmpty()) {
@@ -445,7 +454,7 @@ internal fun JournalScreen(journal: Journal, labels: Map<String, String>, curren
 }
 
 @Composable
-private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, current: ItemState, collector: AppCollector) {
+private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, current: ItemState, unread: List<Screen>, collector: AppCollector) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
@@ -453,11 +462,9 @@ private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, curr
             Text(stringResource(shortName(entry.reason)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val changes = entry.changes
             Text(
-                when (entry.outcome) {
-                    Outcome.CHANGED -> stringResource(R.string.plan_changed, changesText(changes, collector))
-                    Outcome.NOTHING_CHANGED -> stringResource(R.string.journal_nothing_changed)
-                    Outcome.KEPT -> stringResource(R.string.journal_kept)
-                    Outcome.SKIPPED -> stringResource(R.string.journal_skipped)
+                when (val text = journalOutcomeText(entry, unread)) {
+                    R.string.plan_changed -> stringResource(R.string.plan_changed, changesText(changes, collector))
+                    else -> stringResource(text)
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -478,6 +485,20 @@ private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, curr
             }
         }
     }
+}
+
+/**
+ * The journal's words for how a card ended, chosen when the journal is shown from the outcome it stores (JournalCodec,
+ * unchanged): where nothing it could read changed and the pages opened include one of a kind Android on this phone
+ * refuses to show of the app now ([unread]), that Datapavan cannot see whether it changed, never that nothing did (ADR
+ * 0059, point 8; the coordinator's decision of 2026-12-10).
+ */
+@StringRes
+internal fun journalOutcomeText(entry: JournalEntry, unread: List<Screen>): Int = when (entry.outcome) {
+    Outcome.CHANGED -> R.string.plan_changed
+    Outcome.NOTHING_CHANGED -> if (entry.opened.any { it in unread }) R.string.journal_cannot_see else R.string.journal_nothing_changed
+    Outcome.KEPT -> R.string.journal_kept
+    Outcome.SKIPPED -> R.string.journal_skipped
 }
 
 /** Reads again what [item] concerns, off the main thread. */
