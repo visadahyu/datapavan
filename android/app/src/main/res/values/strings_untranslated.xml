@@ -27,12 +27,13 @@
     <string name="access_vpn_unread">VPN permission: cannot be read on this phone. It may still be allowed.</string>
     <!-- Under the lines above, once. -->
     <string name="access_unread_note">Android on this phone does not let Datapavan see these. Each button opens Android\'s own page, which shows them.</string>
-    <!-- The phone's page: an item of information where Android refused to show any app's access (decision 4). Its lines
+    <!-- The phone's page: an item of information where Android refused to show the access of some apps that are not
+         system apps (decision 4). Its lines
          (access_unread_count, access_unread_vpn_count) and a button to Android's own list of each kind follow. -->
     <string name="finding_access_unread_title">Some apps\' access cannot be read on this phone</string>
     <string name="finding_access_unread_body">Android on this phone does not let Datapavan see which apps have these kinds of access. Each button opens Android\'s own list, which shows them. Look there for an app you do not expect.</string>
     <!-- One kind in the item above: %1$s is Android's label of the kind, read from the phone; %2$d how many installed
-         apps that are not system apps ask for it in their manifest. -->
+         apps that are not system apps ask for it in their manifest, never 0: a kind no such app asks for is not listed. -->
     <plurals name="access_unread_count">
         <item quantity="one">%1$s: %2$d app that is not preinstalled asks for it.</item>
         <item quantity="other">%1$s: %2$d apps that are not preinstalled ask for it.</item>

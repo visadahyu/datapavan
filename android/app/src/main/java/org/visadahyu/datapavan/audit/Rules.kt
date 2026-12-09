@@ -65,8 +65,8 @@ enum class FindingKind(val severity: Severity) {
     VPN_ACTIVE(Severity.INFO),
     SYSTEM_KEY_DEVELOPMENT(Severity.INFO),
     /**
-     * Android on this phone refused to show some apps' special access or VPN permission (ADR 0059, point 4): one item
-     * among the phone's own, with each kind's count ([UnreadCounts]); no plan item.
+     * Android on this phone refused to show the special access or VPN permission of some apps that are not system apps
+     * (ADR 0059, point 4): one item among the phone's own, with each kind's count ([UnreadCounts]); no plan item.
      */
     ACCESS_UNREAD(Severity.INFO),
 }

@@ -58,19 +58,20 @@ object OpReads {
 
 /**
  * What Android on this phone did not show of the apps' access, for the phone's item (ADR 0059, point 4): each kind of
- * special access that any app's state was refused for, with how many apps that are not system apps ask for it; [vpn]
- * the same for VPN apps' permission to start a VPN, or null where every VPN app's was read. The device rules take it.
+ * special access with how many apps that are not system apps ask for it and had its state refused; [vpn] the same for
+ * VPN apps' permission to start a VPN, or null. A kind only system apps ask for is left out (the coordinator, on the
+ * build, 2026-12-10): the item names the apps the user can look at. The device rules take it.
  */
 data class UnreadCounts(val special: Map<SpecialAccess, Int> = emptyMap(), val vpn: Int? = null) {
-    /** Whether any app's access was unread: the phone's item shows. */
+    /** Whether an app that is not a system app had some access refused: the phone's item shows. */
     val any: Boolean get() = special.isNotEmpty() || vpn != null
 
     companion object {
         fun of(apps: List<AppFacts>): UnreadCounts {
-            val kinds = apps.flatMap { it.unread }.toSet().sortedBy { it.ordinal }
+            val installed = apps.filterNot { it.isSystem }
             return UnreadCounts(
-                special = kinds.associateWith { kind -> apps.count { !it.isSystem && kind in it.unread } },
-                vpn = if (apps.any { it.vpnUnread }) apps.count { !it.isSystem && it.vpnUnread } else null,
+                special = SpecialAccess.entries.associateWith { kind -> installed.count { kind in it.unread } }.filterValues { it > 0 },
+                vpn = installed.count { it.vpnUnread }.takeIf { it > 0 },
             )
         }
     }

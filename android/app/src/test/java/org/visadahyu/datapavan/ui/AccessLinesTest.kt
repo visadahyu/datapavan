@@ -145,9 +145,9 @@ class AccessLinesTest {
 
     @Test
     fun `the phone's item names each kind with its count and Android's list, the VPN apps last`() {
-        val counts = UnreadCounts(mapOf(SpecialAccess.OVERLAY to 3, SpecialAccess.USAGE_ACCESS to 0, SpecialAccess.INSTALL_UNKNOWN_APPS to 1), vpn = 2)
+        val counts = UnreadCounts(mapOf(SpecialAccess.OVERLAY to 3, SpecialAccess.USAGE_ACCESS to 4, SpecialAccess.INSTALL_UNKNOWN_APPS to 1), vpn = 2)
         assertEquals(
-            listOf(Screen.OVERLAY to 3, Screen.USAGE_ACCESS to 0, Screen.INSTALL_UNKNOWN_APPS to 1, Screen.VPN to 2),
+            listOf(Screen.OVERLAY to 3, Screen.USAGE_ACCESS to 4, Screen.INSTALL_UNKNOWN_APPS to 1, Screen.VPN to 2),
             unreadKinds(counts),
         )
         // Each has Android's label, for its line and its button (ADR 0054).

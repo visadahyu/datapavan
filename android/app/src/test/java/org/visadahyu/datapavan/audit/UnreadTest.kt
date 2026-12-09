@@ -68,15 +68,19 @@ class UnreadTest {
         val apps = listOf(
             app("a", unread = setOf(install, overlay)),
             app("b", unread = setOf(overlay)),
-            // A system app's refused access shows the item, its kind counted with no app.
+            // A kind only system apps ask for is left out.
             app("system.ui", isSystem = true, unread = setOf(overlay, usageAccess)),
             app("vpn", isVpnApp = true, vpnUnread = true),
             app("system.vpn", isSystem = true, isVpnApp = true, vpnUnread = true),
             app("read", special = setOf(overlay)),
         )
         val counts = UnreadCounts.of(apps)
-        assertEquals(listOf(overlay to 2, usageAccess to 0, install to 1), counts.special.toList())
+        assertEquals(listOf(overlay to 2, install to 1), counts.special.toList())
         assertEquals(1, counts.vpn)
+        // Where only system apps' access was refused, every count is 0: no item.
+        val system = UnreadCounts.of(listOf(app("system.ui", isSystem = true, unread = setOf(overlay)), app("system.vpn", isSystem = true, isVpnApp = true, vpnUnread = true)))
+        assertEquals(UnreadCounts(), system)
+        assertFalse(FindingKind.ACCESS_UNREAD in Rules.forDevice(device(), nowYearMonth = 202_612, unread = system))
         assertTrue(FindingKind.ACCESS_UNREAD in Rules.forDevice(device(), nowYearMonth = 202_612, unread = counts))
         assertEquals(Severity.INFO, FindingKind.ACCESS_UNREAD.severity)
         // Where every app's access was read: no item.
