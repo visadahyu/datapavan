@@ -492,6 +492,14 @@ asked resolver "$name" "$resolver_mark" && fail "strict: the network's resolver 
 ok "strict sent nothing to the network's resolver, and the network part's state says $(way)"
 expect "strict: a local name still goes to the network's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 
+# Whether the fallback's notification (id 7203) is shown now: a NotificationRecord of the network part's, the list of the
+# notifications Android shows. The match on "id=7203" anywhere in the dump, as before, still found it a second after the
+# fallback ended on dp-api29 (2026-12-09); a line of another section, or a removal that takes longer there, would do so.
+fallback_notice() {
+    adb shell dumpsys notification --noredact </dev/null | tr -d '\r' |
+        awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") && index($0, pkg) && / id=7203 / { found = 1 } END { exit !found }'
+}
+
 # 5. Outside strict: the fallback, its notification, and its end.
 dump dns-strict off dns-notify on >/dev/null
 name=$(fresh)
@@ -500,7 +508,7 @@ lookup "$name" >/dev/null
 asked resolver "$name" "$resolver_mark" || fail "outside strict the network's resolver was not asked $name"
 [[ "$(way)" == fallback* ]] || fail "the state does not say fallback: $(way)"
 sleep 1
-grep -q "id=7203" <<<"$(adb shell dumpsys notification --noredact | tr -d '\r')" || fail "the fallback's notification is not shown"
+within 10 fallback_notice || fail "the fallback's notification is not shown"
 ok "outside strict the network's resolver answered, the state says $(way), and the notification shows"
 all_pass
 # Target A's operator's own DoH answers as target A does: the way, not the address, says ODoH is back.
@@ -513,8 +521,8 @@ done
 [ -n "$climbed" ] || fail "the names did not climb back to ODoH once the ways answered"
 [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] || fail "the network part's way once the ways came back is not ODoH through a lab pair: $(way)"
 ok "the network part's way once the ways came back ($(way))"
-sleep 1
-grep -q "id=7203" <<<"$(adb shell dumpsys notification --noredact | tr -d '\r')" && fail "the notification stayed after the fallback ended"
+notice_gone() { ! fallback_notice; }
+within 10 notice_gone || fail "the notification stayed after the fallback ended: $(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep -E 'NotificationRecord.* id=7203 ' | head -2)"
 ok "the fallback ended and its notification went"
 
 # 6. The censor's methods one by one.
