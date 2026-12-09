@@ -359,11 +359,20 @@ clear_log
 network_screen
 tap_tag tunnel-add-picture || fail "the network screen has no way to choose a picture"
 # The picker names each picture by when it was taken, which for a pushed file is its time: this run's is the one
-# taken at its file's time, whatever else the picker holds.
+# taken at its file's time, whatever else the picker holds. Android 17's picker (com.google.android.photopicker) names
+# it to the minute only, "Photo taken on Dec 9, 2026 11:51 AM" (seen on dp-api37-16k, 2026-12-09, the run's picture
+# the only one on the grid): there the minute, and a character that is not a digit or a colon after it; the newest such
+# picture comes first, and the confirmation's MTU below still tells this run's from another of the same minute.
 taken=$(adb shell stat -c %Y "/sdcard/Pictures/$PICTURE" | tr -d '\r')
 zone=$(adb shell getprop persist.sys.timezone | tr -d '\r')
-at=$(TZ="${zone:-UTC}" date -d "@$taken" +%-I:%M:%S)
-within 20 tap_desc_prefix "Photo taken on [^\"]*$at" || fail "the photo picker shows no picture taken at $at"
+if sdk_below 37; then
+    at=$(TZ="${zone:-UTC}" date -d "@$taken" +%-I:%M:%S)
+    taken_at=$at
+else
+    at=$(TZ="${zone:-UTC}" date -d "@$taken" +%-I:%M)
+    taken_at="$at[^:0-9]"
+fi
+within 20 tap_desc_prefix "Photo taken on [^\"]*$taken_at" || fail "the photo picker shows no picture taken at $at"
 within 30 has_id tunnel-confirm || fail "no confirmation after the picture was picked"
 shown=$(screen_text)
 grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port $WGLAB_PORT2\." <<<"$shown" &&
