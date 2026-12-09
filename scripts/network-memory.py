@@ -66,6 +66,12 @@ import tempfile
 POINTS = ["open", "alone", "load", "after", "trim"]
 GATED_POINTS = ["open", "alone", "load", "after"]
 BUDGETED_POINTS = ["open", "alone"]
+# The budget at `open` is gated on CI's image alone, the image the baseline was taken on and the budget was set on (the
+# maintainer, 2026-12-09, «فقط تصویر CI»); on another image it is reported. The screen-open point reads how the runtime
+# keeps the screen's pages, which differs by Android version: on Android 11 ART held 24.8 MB of the Java heap's pages
+# dirty for a heap of 12 MB, about 6 MB of it live, as on 10 and 17 (F.2, 2026-12-09). `alone`, the service's own
+# lasting memory, is gated on every image. Without a baseline, which image is CI's is not known, and both are gated.
+IMAGE_BUDGETED_POINTS = ["open"]
 MEASURES = [
     "footprint", "pss", "private_dirty", "private_clean", "swappss_dirty", "rss",
     "java_heap", "native_heap", "code", "stack", "graphics", "private_other", "system",
@@ -300,6 +306,7 @@ def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct,
     each reason a footprint's row of the baseline was not compared; the run "holds to its baseline" only without one."""
     rows = summarise(cycles)
     out, failed = [f"note: {line}" for line in reruns], False
+    ci_image = baseline.get(("open", "footprint"), {}).get("fingerprint") if baseline else None
     for point in BUDGETED_POINTS:
         row = rows.get((point, "footprint"))
         if row is None:
@@ -307,6 +314,10 @@ def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct,
             failed = True
             continue
         if row["median"] > budget_mb * 1024:
+            if point in IMAGE_BUDGETED_POINTS and ci_image is not None and env.get("fingerprint", "") != ci_image:
+                out.append(f"note: the footprint at {point}, {mb(row['median'])} MB, is over its budget of {budget_mb} MB, "
+                           f"which is gated at {point} on CI's image alone ({ci_image}): reported, not gated")
+                continue
             out.append(f"FAIL: the footprint at {point}, {mb(row['median'])} MB, is over its budget of {budget_mb} MB")
             failed = True
         else:
@@ -629,8 +640,16 @@ Uptime: 1 Realtime: 1
         expect("a changed image is named as not compared", not_compared(lines),
                ["at open, alone, load, after: the fingerprint differs from the baseline's "
                 "(google/sdk/emu:15/BP1A/2:user/k against google/sdk/emu:15/AE3A/1:userdebug/dev-keys)"])
-        lines, failed = verdicts("budget", [cycle(50000, 20100)] * 5, dict(env, fingerprint="google/sdk/emu:15/BP1A/2:user/k"))
-        expect("over the budget fails, compared or not", failed, True)
+        lines, failed = verdicts("budget", [cycle(30300, 50000)] * 5, dict(env, fingerprint="google/sdk/emu:15/BP1A/2:user/k"))
+        expect("over the budget at alone fails, compared or not", failed, True)
+        lines, failed = verdicts("open-other", [cycle(50000, 20100)] * 5, dict(env, fingerprint="google/sdk/emu:15/BP1A/2:user/k"))
+        expect("over the budget at open on another image is reported, not gated", failed, False)
+        expect("its note", any(l.startswith("note: the footprint at open") and "reported, not gated" in l for l in lines), True)
+        lines, failed = verdicts("open-ci", [cycle(50000, 20100)] * 5)
+        expect("over the budget at open on CI's image fails", failed, True)
+        expect("by its budget", any(l.startswith("FAIL: the footprint at open") and "over its budget" in l for l in lines), True)
+        lines, failed = gate(run_dir(f"{tmp}/open-nobase", [cycle(50000, 20100)] * 5), None, 48, 10)
+        expect("over the budget at open with no baseline fails", failed, True)
         lines, failed = verdicts("unread", [cycle(30300, 20100)] * 5, dict(env, emulator="unknown",
                                                                          emulator_said="INFO | something else"))
         expect("an emulator version not read fails", failed, True)

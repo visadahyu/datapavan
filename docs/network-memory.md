@@ -56,7 +56,12 @@ for 90 days.
 `scripts/network-memory.py gate`, on the medians:
 
 1. **The budget:** the footprint at `open` and at `alone` within `NETWORK_FOOTPRINT_BUDGET_MB` (36, the
-   maintainer's number of 2026-12-03).
+   maintainer's number of 2026-12-03). At `open` it is gated on CI's image alone, the image the baseline was taken on,
+   and reported on any other (the maintainer, 2026-12-09, «فقط تصویر CI»). The screen-open point reads how the runtime
+   keeps the screen's pages, which differs by Android version: in F.2's runs of 2026-12-09, `open` read 38.1 MB on
+   Android 10 and 49.3 MB on Android 11, where ART held 24.8 MB of the Java heap's pages dirty for a heap of 12 MB, about
+   6 MB of it live, as on 10 and 17. `alone`, the service's own lasting memory, is gated on every image: 33.9 and 29.8
+   MB there. Without a baseline both are gated.
 2. **The return after the load:** 60 s after it, the footprint no more than 15 % over its value before it (the median of
    each cycle's `after` minus its `alone`). Neither the plan nor its audit set a number for this gate (the audit's
    finding 5 says to gate the return); 15 % is the builder's, over the ten runs' 1.8 to 8.3 %.
