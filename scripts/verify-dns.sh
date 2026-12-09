@@ -652,9 +652,10 @@ fi
 
 fresh_resolver
 # 10. A target's key rotated (review S-M1, S-C2): the pair that meets the 401 is held, the other carries the names;
-# the key is fetched minutes later in the product, a second or two here, at the target's own addresses; then the
-# pair answers again.
-dump dns-refresh 1 2 >/dev/null
+# the key is fetched minutes later in the product, eight to ten seconds here, at the target's own addresses; then the
+# pair answers again. Not one or two seconds, as until 2026-12-09: on dp-api29 the lookup came back after the new key
+# was in, and the hold had ended before it was read.
+dump dns-refresh 8 10 >/dev/null
 "$LAB" rotate >/dev/null || fail "the lab's target-a did not rotate its key"
 target_b_mark=$(mark target-b)
 name=$(fresh)
@@ -662,9 +663,9 @@ lookup "$name" >/dev/null
 asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
 [ "$(held)" -ge 1 ] || fail "target-a's pair was not held after its 401"
 ok "target-a's key rotated: the other pair carried the name ($(way)), held $(held)"
-# The fetch, a second or two later: the hold ends once the new key is in.
+# The fetch, eight to ten seconds after the 401: the hold ends once the new key is in.
 released=""
-for _ in $(seq 1 20); do
+for _ in $(seq 1 30); do
     sleep 1
     [ "$(held)" = 0 ] && { released=yes; break; }
 done
