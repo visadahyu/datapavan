@@ -159,7 +159,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-09: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-10: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -214,6 +214,11 @@ changed after it left the factory (the maker and model as the secure hardware co
 where the hardware says the boot is open, developer options, and a page on the phone's identity; the TAC check left
 open) is decided in [ADR 0056](docs/decisions/0056-the-phones-identity-in-the-audit.md) (by the maintainer on
 2026-11-26 and 2026-11-28, and accepted on 2026-12-09) and ships in 0.2.0, in both editions.
+Two gaps found by F.2's emulator matrix on 2026-12-09 are closed before 0.2.0: lookups Android names no app for, on
+Android 10 and under strict Private DNS, which the network part refused once any app was routed
+([ADR 0058](docs/decisions/0058-lookups-android-names-no-app-for.md), proposed, its decision A by the maintainer on
+2026-12-09), and the special access Android 10 does not let the audit read, which it took as not granted
+([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), proposed, by the maintainer on 2026-12-10).
 
 The items, in order:
 
