@@ -72,8 +72,23 @@ data class NotOpened(
     val since: Long,
 )
 
-/** What an app not opened for [Dormancy.DAYS] days still holds, for the remediation plan (ADR 0022). */
-enum class StillHolds { SENSITIVE_PERMISSION, SPECIAL_ACCESS, VPN_PERMISSION, BACKGROUND_DATA }
+/**
+ * What an app not opened for [Dormancy.DAYS] days still holds, for the remediation plan (ADR 0022), and what it may still
+ * hold where Android on this phone refused to show it ([may], ADR 0059, point 7): those put the app in the unused apps'
+ * section with Android's pages, and make no plan item of their own (Plan.notOpened), since nothing says the access is there.
+ */
+enum class StillHolds(val may: Boolean = false) {
+    SENSITIVE_PERMISSION,
+    SPECIAL_ACCESS,
+    VPN_PERMISSION,
+    BACKGROUND_DATA,
+
+    /** Special access the app requests whose state Android refused to give ([AppFacts.unread]). */
+    MAY_SPECIAL_ACCESS(may = true),
+
+    /** A VPN app's permission that Android refused to give ([AppFacts.vpnUnread]). */
+    MAY_VPN_PERMISSION(may = true),
+}
 
 data class Dormant(val app: AppFacts, val notOpened: NotOpened, val holds: Set<StillHolds>)
 
@@ -91,10 +106,11 @@ object Dormancy {
     }
 
     /**
-     * Apps not opened for [DAYS] days or more that still hold something. Preinstalled system apps count
-     * when they have an icon in the app drawer; the others are parts of the system. Background data of a
-     * shared UID counts only when no app of that UID was used in the period, because Android cannot
-     * tell which of them used it. Datapavan itself ([ownPackage]) is left out.
+     * Apps not opened for [DAYS] days or more that still hold something, or may: an app whose only access is one
+     * Android on this phone refused to show is listed, and never dropped as if it held nothing (ADR 0059, point 7).
+     * Preinstalled system apps count when they have an icon in the app drawer; the others are parts of the system.
+     * Background data of a shared UID counts only when no app of that UID was used in the period, because Android
+     * cannot tell which of them used it. Datapavan itself ([ownPackage]) is left out.
      */
     fun dormant(apps: List<AppFacts>, usage: UsageFacts, ownPackage: String): List<Dormant> {
         val byUid = apps.groupBy { it.uid }
@@ -110,6 +126,8 @@ object Dormancy {
                     if (app.special.isNotEmpty()) add(StillHolds.SPECIAL_ACCESS)
                     if (app.vpnAuthorised) add(StillHolds.VPN_PERMISSION)
                     if (!sharedInUse && (usage.network(BACKGROUND_DAYS, app.uid)?.background ?: 0) > 0) add(StillHolds.BACKGROUND_DATA)
+                    if (app.unread.isNotEmpty()) add(StillHolds.MAY_SPECIAL_ACCESS)
+                    if (app.vpnUnread) add(StillHolds.MAY_VPN_PERMISSION)
                 }
                 holds.takeIf { it.isNotEmpty() }?.let { Dormant(app, notOpened, it) }
             }

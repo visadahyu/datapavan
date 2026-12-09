@@ -12,6 +12,11 @@ enum class FindingKind(val severity: Severity) {
     REMOTE_CONTROL(Severity.MEDIUM),
     PREINSTALLED_COLLECTOR(Severity.MEDIUM),
     INSTALLS_APPS(Severity.MEDIUM),
+    /**
+     * Recorded by the phone as the installer of installed apps, where Android refuses to say whether it may still install
+     * apps (ADR 0059, point 5): at the severity of [INSTALLS_APPS], which claims the grant and so is never given then.
+     */
+    INSTALLED_APPS(Severity.MEDIUM),
     SENSORS(Severity.LOW),
     TRACKERS(Severity.LOW),
     TRAFFIC_SHARING(Severity.MEDIUM),
@@ -59,6 +64,11 @@ enum class FindingKind(val severity: Severity) {
     DEVELOPER_OPTIONS(Severity.INFO),
     VPN_ACTIVE(Severity.INFO),
     SYSTEM_KEY_DEVELOPMENT(Severity.INFO),
+    /**
+     * Android on this phone refused to show some apps' special access or VPN permission (ADR 0059, point 4): one item
+     * among the phone's own, with each kind's count ([UnreadCounts]); no plan item.
+     */
+    ACCESS_UNREAD(Severity.INFO),
 }
 
 /**
@@ -118,7 +128,8 @@ object Rules {
      * [trackers] is the tracker scan of the app, or null while it is still running. [signature] is
      * the app's signature judged against the list of official certificates (ADR 0018). [sdks] are
      * the categories of the SDKs from `data/sdks` whose code the app contains (ADR 0019). [keys] is
-     * what the phone's system key says about the app (ADR 0023).
+     * what the phone's system key says about the app (ADR 0023). [installed] are the installed apps whose installer
+     * the phone records as this app ([installedBy], ADR 0059, point 5).
      */
     fun forApp(
         app: AppFacts,
@@ -126,6 +137,7 @@ object Rules {
         signature: SignatureVerdict? = null,
         sdks: Set<SdkCategory> = emptySet(),
         keys: KeyFacts? = null,
+        installed: List<String> = emptyList(),
     ): List<FindingKind> = buildList {
         keys?.untrusted?.let { kind ->
             // Code from the system image is what the phone shipped with; anything installed later, or an
@@ -150,7 +162,12 @@ object Rules {
         if (app.isVpnApp && control.isNotEmpty()) add(FindingKind.VPN_WITH_REMOTE_CONTROL)
         if (!app.isVpnApp && !app.isSystem && control.isNotEmpty()) add(FindingKind.REMOTE_CONTROL)
         if (app.isSystem && app.enabled && KnownCollectors.companyOf(app.packageName) != null) add(FindingKind.PREINSTALLED_COLLECTOR)
+        // Install unknown apps, where Android refuses to show it (ADR 0059, point 5): an app the phone records as the
+        // installer of installed apps has installed apps, a finding at the same severity that claims no grant; any other
+        // is information on its page and in the phone's item, never among the apps with findings, since many ordinary
+        // apps ask for it and the unknown source finding already marks an app from outside the stores.
         if (!app.isSystem && SpecialAccess.INSTALL_UNKNOWN_APPS in app.special) add(FindingKind.INSTALLS_APPS)
+        if (!app.isSystem && SpecialAccess.INSTALL_UNKNOWN_APPS in app.unread && installed.isNotEmpty()) add(FindingKind.INSTALLED_APPS)
         if (!app.isSystem && app.sensors.isNotEmpty()) add(FindingKind.SENSORS)
         if (trackers != null && trackers.embedded.isNotEmpty()) add(FindingKind.TRACKERS)
         // The maker's own installers on its phones (keys.fromTrustedStore, `SystemKeys`) are no unknown source either:
@@ -159,10 +176,19 @@ object Rules {
     }.sortedBy { it.severity }
 
     /**
-     * [nowYearMonth] is the current month as `YYYYMM`; a patch more than 12 months older is flagged.
-     * [systemKey] says why the key that signs the package `android` cannot be trusted, or is null.
+     * The installed apps by the app the phone records as their installer (`getInstallerPackageName`, which also names
+     * the installer of a session install; from Android 11 `getInstallSourceInfo`), for [forApp] (ADR 0059, point 5).
      */
-    fun forDevice(device: DeviceFacts, nowYearMonth: Int, systemKey: KeyKind? = null): List<FindingKind> = buildList {
+    fun installedBy(apps: List<AppFacts>): Map<String, List<String>> = apps
+        .mapNotNull { app -> app.installer?.takeIf { it != app.packageName }?.let { it to app.packageName } }
+        .groupBy({ it.first }, { it.second })
+
+    /**
+     * [nowYearMonth] is the current month as `YYYYMM`; a patch more than 12 months older is flagged.
+     * [systemKey] says why the key that signs the package `android` cannot be trusted, or is null. [unread] is what
+     * Android on this phone did not show of the apps' access (ADR 0059, point 4).
+     */
+    fun forDevice(device: DeviceFacts, nowYearMonth: Int, systemKey: KeyKind? = null, unread: UnreadCounts = UnreadCounts()): List<FindingKind> = buildList {
         when (systemKey) {
             KeyKind.AOSP_TEST -> add(FindingKind.SYSTEM_KEY_PUBLIC)
             KeyKind.LEAKED -> add(FindingKind.SYSTEM_KEY_LEAKED)
@@ -274,6 +300,7 @@ object Rules {
             if (patch != null && months(nowYearMonth) - months(patch) > 12) add(FindingKind.OLD_SECURITY_PATCH)
         }
         if (device.vpnActive) add(FindingKind.VPN_ACTIVE)
+        if (unread.any) add(FindingKind.ACCESS_UNREAD)
     }.sortedBy { it.severity }
 
     /** The most severe finding first; apps without findings last, then by label. */

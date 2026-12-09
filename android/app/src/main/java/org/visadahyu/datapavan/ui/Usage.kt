@@ -37,6 +37,7 @@ import org.visadahyu.datapavan.audit.AppFacts
 import org.visadahyu.datapavan.audit.Dormancy
 import org.visadahyu.datapavan.audit.Dormant
 import org.visadahyu.datapavan.audit.openUsageAccess
+import org.visadahyu.datapavan.audit.Plan
 import org.visadahyu.datapavan.audit.QuietRole
 import org.visadahyu.datapavan.audit.StillHolds
 import org.visadahyu.datapavan.audit.Traffic
@@ -179,33 +180,40 @@ internal fun NetworkOverview(usage: UsageFacts, days: Int, apps: List<AppFacts>,
     }
 }
 
-/** Apps not opened for 90 days that still hold something (ADR 0022); the remediation plan orders them in M5. */
+/**
+ * Apps not opened for 90 days that still hold something (ADR 0022); the remediation plan orders them in M5. An app that
+ * may still hold access Android on this phone refused to show is listed too, its line saying so apart, with Android's
+ * pages for it as buttons (ADR 0059, point 7).
+ */
 @Composable
 internal fun DormantSection(dormant: List<Dormant>, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     Column {
         SectionTitle(R.string.section_dormant)
-        Text(
-            pluralStringResource(if (dormant.isEmpty()) R.plurals.dormant_none else R.plurals.dormant_intro, Dormancy.DAYS, Dormancy.DAYS),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        dormant.forEach { (app, notOpened, holds) ->
+        Text(pluralStringResource(dormantIntro(dormant), Dormancy.DAYS, Dormancy.DAYS), style = MaterialTheme.typography.bodyMedium)
+        dormant.forEach { entry ->
+            val (app, notOpened, _) = entry
             Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable(role = Role.Button) { onOpen(app.packageName) }) {
                 Column(Modifier.padding(12.dp)) {
                     Text(app.label ?: app.packageName, style = MaterialTheme.typography.titleMedium)
+                    val line = dormantLine(entry)
+                    val parts = listOfNotNull(
+                        line.holds.map { stringResource(holdName(it)) }.joinedForUser().takeIf { line.holds.isNotEmpty() },
+                        line.may.map { accessName(it) }.joinedForUser().takeIf { line.may.isNotEmpty() },
+                    )
                     Text(
-                        pluralStringResource(
-                            R.plurals.dormant_line, notOpened.days.toInt(), notOpened.days,
-                            holds.sortedBy { it.ordinal }.map { stringResource(holdName(it)) }.joinedForUser(),
-                        ),
+                        pluralStringResource(line.text, notOpened.days.toInt(), notOpened.days, *parts.toTypedArray()),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     if (app.worksUnopened) {
                         Text(stringResource(R.string.use_works_unopened), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (line.may.isNotEmpty()) UnreadButtons(app)
                 }
             }
         }
+        // The labels of the pages the buttons above open, said to be Android's own names where this phone gave none.
+        AndroidLabelsNote(dormant.flatMap { Plan.unreadScreens(it.app) }.distinct().filter { screenAvailable(it) }.mapNotNull(::screenLabel))
         if (dormant.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_MANAGE_UNUSED_APPS)) }) {
                 Text(stringResource(R.string.dormant_unused_apps))
@@ -314,11 +322,12 @@ private fun periodText(usage: UsageFacts, days: Int): String {
 /** Sizes as Settings' data-usage screen shows them, in the user's language. */
 internal fun size(bytes: Long): String = isolate(DataSize.format(bytes))
 
+/** What an unused app still holds, by its kind; what it may hold is named kind by kind ([dormantLine]). */
 @StringRes
 private fun holdName(hold: StillHolds) = when (hold) {
     StillHolds.SENSITIVE_PERMISSION -> R.string.dormant_sensitive
-    StillHolds.SPECIAL_ACCESS -> R.string.dormant_special
-    StillHolds.VPN_PERMISSION -> R.string.dormant_vpn
+    StillHolds.SPECIAL_ACCESS, StillHolds.MAY_SPECIAL_ACCESS -> R.string.dormant_special
+    StillHolds.VPN_PERMISSION, StillHolds.MAY_VPN_PERMISSION -> R.string.dormant_vpn
     StillHolds.BACKGROUND_DATA -> R.string.dormant_background
 }
 

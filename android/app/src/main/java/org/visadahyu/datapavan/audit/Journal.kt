@@ -9,7 +9,8 @@ import org.visadahyu.datapavan.safety.Stores
 
 /**
  * The state that a plan item concerns (ADR 0026, point 8): for an app, whether it is installed and
- * enabled and what it holds; for the phone, debugging and user certificate authorities.
+ * enabled and what it holds; for the phone, debugging and user certificate authorities. What it holds is
+ * what Android showed: the kinds it refused to show are not stored, and the format stays (ADR 0059, point 9).
  */
 data class ItemState(
     val installed: Boolean = true,

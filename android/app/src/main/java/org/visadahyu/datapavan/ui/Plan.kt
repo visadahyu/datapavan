@@ -299,9 +299,10 @@ private fun PlanCard(
             Text(title(item), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(bodyText(item), style = MaterialTheme.typography.bodyMedium)
+            // What Android shows the app holds, then apart what it may also hold, which Android on this phone does not
+            // say; their pages follow the card's own buttons (ADR 0059, point 8).
             item.app?.let { app ->
-                val held = holds(app.grantedDangerous, app.special, app.vpnAuthorised, collector)
-                if (held.isNotEmpty()) Text(stringResource(R.string.plan_holds, held.map { isolate(it) }.joinedForUser()), style = MaterialTheme.typography.bodyMedium)
+                for (line in planHoldsLines(app)) Text(accessText(line, collector, ::isolate), style = MaterialTheme.typography.bodyMedium)
             }
             if (item.also.isNotEmpty()) {
                 Note(stringResource(R.string.plan_also, item.also.map { stringResource(shortName(it)) }.joinedForUser()))
@@ -330,8 +331,11 @@ private fun PlanCard(
             if (before != null && after != null && !reading) {
                 val changes = Journal.changes(before, after)
                 Text(
-                    if (changes.isEmpty()) stringResource(R.string.plan_nothing_yet)
-                    else stringResource(R.string.plan_changed, changesText(changes, collector)),
+                    when (outcomeText(changes.isEmpty(), item)) {
+                        R.string.plan_cannot_see -> stringResource(R.string.plan_cannot_see)
+                        R.string.plan_nothing_yet -> stringResource(R.string.plan_nothing_yet)
+                        else -> stringResource(R.string.plan_changed, changesText(changes, collector))
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -514,6 +518,18 @@ private fun bodyText(item: PlanItem): String = when (val reason = item.reason) {
 }
 
 /**
+ * What a card says once the user is back, by whether nothing it can read changed ([unchanged]): never "Nothing has
+ * changed yet." where its pages include a kind Android on this phone refused to show, but that Datapavan cannot see
+ * whether it changed (ADR 0059, point 8).
+ */
+@StringRes
+internal fun outcomeText(unchanged: Boolean, item: PlanItem): Int = when {
+    !unchanged -> R.string.plan_changed
+    item.app != null && item.screens.any { it in Plan.unreadScreens(item.app) } -> R.string.plan_cannot_see
+    else -> R.string.plan_nothing_yet
+}
+
+/**
  * Whether the card for an app not opened can name the switch that lets Android take its permissions back: only where
  * the plan offers its page ([screens]) and Android has it (11 and later). Elsewhere, as on Android 10 or for a system
  * app, the card names no switch, which the user would look for and not find (the fix round's M2).
@@ -615,18 +631,6 @@ private fun floorName(reason: FloorReason) = when (reason) {
     FloorReason.DEVICE_LOCK -> R.string.floor_device_lock
 }
 
-/**
- * What an app holds, in the user's language: sensors by their short names, other permissions by
- * Android's labels, then special access and VPN permission.
- */
-@Composable
-private fun holds(permissions: List<String>, special: Set<SpecialAccess>, vpn: Boolean, collector: AppCollector): List<String> {
-    val sensors = permissions.mapNotNull(::sensorOf).distinct().sortedBy { it.ordinal }.map { stringResource(sensorName(it)) }
-    return sensors + permissions.filter { sensorOf(it) == null }.map { collector.permissionLabel(it) }.distinct() +
-        special.sortedBy { it.ordinal }.map { specialText(it) } +
-        listOfNotNull(if (vpn) stringResource(R.string.dormant_vpn) else null)
-}
-
 /** A permission's name: a sensor's short name, or Android's label. */
 @Composable
 private fun permissionName(permission: String, collector: AppCollector): String =
@@ -670,14 +674,18 @@ private fun specialNamed(name: String?): String =
 @Composable
 private fun dateText(millis: Long): String = isolate(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(millis)))
 
-private fun screenAvailable(screen: Screen, sdk: Int = Build.VERSION.SDK_INT): Boolean = when (screen) {
+internal fun screenAvailable(screen: Screen, sdk: Int = Build.VERSION.SDK_INT): Boolean = when (screen) {
     Screen.UNUSED_APP_SETTING, Screen.ALL_FILES -> sdk >= Build.VERSION_CODES.R
     else -> true
 }
 
+/** Opens [screen] for the app [packageName], or Android's own list of that kind where [packageName] is null. */
+internal fun openScreen(context: Context, screen: Screen, packageName: String?) = open(context, screenIntent(context, screen, packageName))
+
 /**
- * The system screen for [screen], for the app [packageName] where Android offers a page per app. A
- * notification listener's own page needs its component, which the secure setting names.
+ * The system screen for [screen], for the app [packageName] where Android offers a page per app, else Android's list of
+ * that kind (the phone's item of ADR 0059, point 4, opens the lists). A notification listener's own page needs its
+ * component, which the secure setting names.
  */
 private fun screenIntent(context: Context, screen: Screen, packageName: String?): Intent {
     val pkg = packageName?.let { Uri.fromParts("package", it, null) }
@@ -700,7 +708,11 @@ private fun screenIntent(context: Context, screen: Screen, packageName: String?)
         Screen.INSTALL_UNKNOWN_APPS -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
         Screen.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg)
         Screen.USAGE_ACCESS -> Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, pkg)
-        Screen.ALL_FILES -> if (r) Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg) else appInfo
+        Screen.ALL_FILES -> when {
+            !r -> appInfo
+            pkg == null -> Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+            else -> Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg)
+        }
         Screen.BATTERY -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         Screen.VPN -> Intent(Settings.ACTION_VPN_SETTINGS)
         Screen.DEVELOPER_OPTIONS -> Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)

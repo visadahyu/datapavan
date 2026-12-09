@@ -56,9 +56,10 @@ import org.visadahyu.datapavan.audit.AppFilter
 import org.visadahyu.datapavan.audit.AppQuery
 import org.visadahyu.datapavan.audit.AppSort
 import org.visadahyu.datapavan.audit.AppTrackers
+import org.visadahyu.datapavan.audit.FindingKind
 import org.visadahyu.datapavan.audit.ListedApp
-import org.visadahyu.datapavan.audit.Severity
 import org.visadahyu.datapavan.audit.TrackerInfo
+import org.visadahyu.datapavan.audit.UnreadCounts
 import org.visadahyu.datapavan.audit.UsageFacts
 import org.visadahyu.datapavan.datapack.DataPackRules
 import org.visadahyu.datapavan.text.inAppLanguage
@@ -202,8 +203,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.summary(
     item { plan() }
     item { StrictReviewEntry(audit.apps.map { it.first }, onStart = onReview) }
     item {
-        val phone = if (audit.deviceFindings.any { it.severity != Severity.INFO }) R.string.summary_phone_look else R.string.device_all_clear
-        Shortcut(R.string.section_device, stringResource(phone)) { onTab(Destination.PHONE) }
+        // Never "No phone-wide risks found." alone while some apps' access cannot be read on this phone (ADR 0059, point 4).
+        Shortcut(R.string.section_device, phoneLine(audit.deviceFindings).map { stringResource(it) }.joinToString(" ")) { onTab(Destination.PHONE) }
     }
     item {
         val scan = when {
@@ -248,6 +249,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
                     } to { context.startActivity(action.intent) }
                 }
             },
+            // Each kind Android on this phone refused to show, counted, with Android's own list of it (ADR 0059, point 4).
+            more = { if (kind == FindingKind.ACCESS_UNREAD) UnreadKinds(UnreadCounts.of(audit.apps.map { it.first })) },
         )
     }
     item { IntegrityLine(audit.device) }
@@ -350,10 +353,9 @@ internal fun PlainCard(app: AppFacts, trackers: AppTrackers?, trackerInfo: Map<I
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.plain_title), style = MaterialTheme.typography.titleMedium)
-            val reach = app.sensors.sortedBy { it.ordinal }.map { stringResource(sensorName(it)) } +
-                app.special.sortedBy { it.ordinal }.map { specialText(it) } +
-                listOfNotNull(if (app.vpnAuthorised) stringResource(R.string.dormant_vpn) else null)
-            PlainLine(R.string.plain_reach_title, if (reach.isEmpty()) stringResource(R.string.plain_reach_none) else reach.joinedForUser())
+            // What Android showed, then apart what it refused to show, by Android's labels: never "none" over those
+            // (ADR 0059, points 2 and 3).
+            PlainLine(R.string.plain_reach_title, accessText(reachLine(app)))
             PlainLine(R.string.plain_trackers_title, trackersLine(trackers, trackerInfo))
             PlainLine(R.string.plain_use_title, useLine(app, usage))
             Text(stringResource(R.string.plain_do_title), style = MaterialTheme.typography.labelLarge)

@@ -113,6 +113,7 @@ import org.visadahyu.datapavan.audit.SpecialAccess
 import org.visadahyu.datapavan.audit.SystemKeys
 import org.visadahyu.datapavan.audit.TrackerInfo
 import org.visadahyu.datapavan.audit.TrackerScanner
+import org.visadahyu.datapavan.audit.UnreadCounts
 import org.visadahyu.datapavan.audit.UsageFacts
 import org.visadahyu.datapavan.audit.UsageReader
 import org.visadahyu.datapavan.audit.sameName
@@ -175,9 +176,12 @@ internal class AuditResult(
             owners.notes(owners.publisher(app.packageName, app.signing), operators, dataDate)
                 .takeIf { it.sameGroup.isNotEmpty() || it.shutDown.isNotEmpty() }?.let { app.packageName to it }
         }.toMap()
+        val installed = Rules.installedBy(apps.map { it.first })
         val judged = apps.map { (app, _) ->
             val categories = sdks[app.packageName].orEmpty().map { it.category }.toSet()
-            app to Rules.forApp(app, exodus[app.packageName], signatures[app.packageName], categories, keys[app.packageName])
+            app to Rules.forApp(
+                app, exodus[app.packageName], signatures[app.packageName], categories, keys[app.packageName], installed[app.packageName].orEmpty(),
+            )
         }.sortedWith(Rules.byUrgency)
         return AuditResult(device, deviceFindings, judged, dataDate, signatures, exodus, info, sdks, unavailable, services, notes, keys, floor)
     }
@@ -208,7 +212,12 @@ private suspend fun runAudit(context: Context): AuditResult = coroutineScope {
     val systemKeys = SystemKeys.parse(data.text(SystemKeys.PATH).orEmpty())
     val platform = collected.firstOrNull { it.packageName == PLATFORM_PACKAGE }?.signing
     val keys = collected.associate { it.packageName to systemKeys.facts(it, platform, Build.MANUFACTURER.orEmpty()) }
-    val judged = collected.map { it to Rules.forApp(it, signature = signatures[it.packageName], keys = keys[it.packageName]) }
+    // The apps the phone records each app as the installer of, for install unknown apps where Android refuses to show it
+    // (ADR 0059, point 5).
+    val installed = Rules.installedBy(collected)
+    val judged = collected.map {
+        it to Rules.forApp(it, signature = signatures[it.packageName], keys = keys[it.packageName], installed = installed[it.packageName].orEmpty())
+    }
     val labelled = collector.withLabels(judged.filter { (_, f) -> f.isNotEmpty() }.map { it.first }).associateBy { it.packageName }
     val apps = judged.map { (app, findings) -> (labelled[app.packageName] ?: app) to findings }.sortedWith(Rules.byUrgency)
     val now = Calendar.getInstance().let { it.get(Calendar.YEAR) * 100 + it.get(Calendar.MONTH) + 1 }
@@ -218,9 +227,9 @@ private suspend fun runAudit(context: Context): AuditResult = coroutineScope {
     val floor = collected.mapNotNull { app ->
         (computed[app.packageName] ?: denyList.reason(app.packageName, Build.MANUFACTURER.orEmpty()))?.let { app.packageName to it }
     }.toMap()
-    AuditResult(
-        device.await(), Rules.forDevice(device.await(), now, systemKeys.untrusted(platform)), apps, data.active.date, signatures, keys = keys, floor = floor,
-    )
+    // What Android on this phone refused to show of the apps' access, counted for the phone's item (ADR 0059, point 4).
+    val findings = Rules.forDevice(device.await(), now, systemKeys.untrusted(platform), UnreadCounts.of(collected))
+    AuditResult(device.await(), findings, apps, data.active.date, signatures, keys = keys, floor = floor)
 }
 
 private const val PLATFORM_PACKAGE = "android"
@@ -473,6 +482,8 @@ private fun AuditApp(
                         audit.sdks[app.packageName].orEmpty(), audit.unavailable[app.packageName].orEmpty(),
                         audit.services, audit.owners[app.packageName], audit.keys[app.packageName],
                         installerLabel = audit.apps.firstOrNull { it.first.packageName == app.installer }?.first?.label,
+                        installed = audit.apps.map { it.first }.filter { it.installer == app.packageName && it.packageName != app.packageName }
+                            .map { it.label ?: it.packageName },
                         insets = insets, onBack = { selected = null },
                         plain = {
                             PlainCard(app, audit.trackers?.get(app.packageName), audit.trackerInfo, usage, onPlan = if (inPlan) ({ planning = true }) else null)
@@ -733,12 +744,13 @@ internal fun AppRow(app: AppFacts, findings: List<FindingKind>, onClick: () -> U
 
 /**
  * One app's page (ADR 0027, point 2): the plain-language card, then sections that open and close, the
- * findings open. [plain] is the card, [usage] the network section with the guided check.
+ * findings open. [plain] is the card, [usage] the network section with the guided check. [installed] are the names of
+ * the apps the phone records this app as the installer of.
  */
 @Composable
 private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<Int, TrackerInfo>, signature: SignatureVerdict?,
     sdks: List<Sdk>, unavailable: List<Capability>, services: ServiceStates?, owners: OwnerNotes?, keys: KeyFacts?, installerLabel: String?,
-    insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit) {
+    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit) {
     val (app, findings) = entry
     val context = LocalContext.current
     val collector = remember { AppCollector(context) }
@@ -768,17 +780,27 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
         item { GroupHeader(DetailGroup.FINDINGS, DetailGroup.FINDINGS.name in open, toggle) }
         if (DetailGroup.FINDINGS.name in open) {
             if (findings.isEmpty()) item { Text(stringResource(R.string.detail_no_findings), style = MaterialTheme.typography.bodyMedium) }
-            items(findings) { kind -> FindingCard(kind, company = KnownCollectors.companyOf(app.packageName), action = null) }
+            items(findings) { kind ->
+                // An app the phone records as the installer of others names them (ADR 0059, point 5).
+                val named = if (kind == FindingKind.INSTALLED_APPS) installedNames(installed) else KnownCollectors.companyOf(app.packageName)
+                FindingCard(kind, company = named, action = null)
+            }
             if (FindingKind.PREINSTALLED_COLLECTOR in findings) item { DisableGuide(app.packageName) }
         }
         item { GroupHeader(DetailGroup.ACCESS, DetailGroup.ACCESS.name in open, toggle) }
         if (DetailGroup.ACCESS.name in open) {
             item {
                 SectionTitle(R.string.detail_special)
-                Text(
-                    app.special.sortedBy { it.ordinal }.map { specialText(it) }.ifEmpty { listOf(stringResource(R.string.detail_none)) }.joinToString("\n"),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                // What Android showed, one kind a line, "None" only where nothing is unread either; then each kind Android
+                // on this phone refused to show, with its page (ADR 0059, points 2 and 3).
+                val special = specialLine(app)
+                if (special.text != null || special.read.isNotEmpty()) {
+                    Text(
+                        special.text?.let { stringResource(it) } ?: special.read.map { accessName(it) }.joinToString("\n"),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                UnreadRows(app)
                 Spacer(Modifier.height(8.dp))
                 SectionTitle(R.string.detail_permissions)
                 Text(
@@ -847,10 +869,22 @@ private fun GroupHeader(group: DetailGroup, open: Boolean, onToggle: (DetailGrou
 internal fun appSettings(packageName: String) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
 
+/** The apps an app installed, as its finding names them: the first few by name, then how many more (ADR 0059, point 5). */
+@Composable
+private fun installedNames(names: List<String>): String {
+    val shown = names.sortedBy { it.lowercase(Locale.ROOT) }.take(INSTALLED_NAMED).map(::isolate).joinedForUser()
+    val more = names.size - INSTALLED_NAMED
+    return if (more > 0) stringResource(R.string.finding_and_more, shown, more) else shown
+}
+
+private const val INSTALLED_NAMED = 3
+
 /**
- * A finding card: its title, its body with [arguments] (the phone's own values, [deviceArguments]) or [company], and its
- * action, if any. Where other cards' buttons share the action's words, [spokenAction] (a string whose %1$s is the
- * card's title) is what TalkBack says of the button, its visible words first (WCAG 2.4.4 and 2.5.3; [spokenAction]).
+ * A finding card: its title, its body with [arguments] (the phone's own values, [deviceArguments]) or [company] (for an
+ * app that installed others, their names), [more] below the body where a card has lines and buttons of its own (the
+ * phone's item of ADR 0059, point 4), and its action, if any. Where other cards' buttons share the action's words,
+ * [spokenAction] (a string whose %1$s is the card's title) is what TalkBack says of the button, its visible words first
+ * (WCAG 2.4.4 and 2.5.3; [spokenAction]).
  */
 @Composable
 internal fun FindingCard(
@@ -859,6 +893,7 @@ internal fun FindingCard(
     action: Pair<String, () -> Unit>?,
     arguments: List<String> = emptyList(),
     @StringRes spokenAction: Int? = null,
+    more: (@Composable () -> Unit)? = null,
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
@@ -871,6 +906,7 @@ internal fun FindingCard(
             val values = arguments.map(::isolateLtr).ifEmpty { listOf(company.orEmpty()) }
             val note = bodyNote(kind)?.let { " " + stringResource(it) }.orEmpty()
             Text(stringResource(body(kind), *values.toTypedArray()) + note, style = MaterialTheme.typography.bodyMedium)
+            more?.invoke()
             action?.let { (label, onClick) ->
                 val spoken = spokenAction?.let { stringResource(it, stringResource(title(kind))) }
                 val language = stringResource(R.string.text_language)
@@ -1020,6 +1056,7 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.REMOTE_CONTROL -> R.string.finding_remote_control_title
     FindingKind.PREINSTALLED_COLLECTOR -> R.string.finding_preinstalled_collector_title
     FindingKind.INSTALLS_APPS -> R.string.finding_installs_apps_title
+    FindingKind.INSTALLED_APPS -> R.string.finding_installed_apps_title
     FindingKind.SENSORS -> R.string.finding_sensors_title
     FindingKind.TRACKERS -> R.string.finding_trackers_title
     FindingKind.UNKNOWN_SOURCE -> R.string.finding_unknown_source_title
@@ -1062,6 +1099,7 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.SYSTEM_KEY_PUBLIC -> R.string.finding_system_key_public_title
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_title
     FindingKind.SYSTEM_KEY_DEVELOPMENT -> R.string.finding_system_key_development_title
+    FindingKind.ACCESS_UNREAD -> R.string.finding_access_unread_title
 }
 
 @StringRes
@@ -1070,6 +1108,7 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.REMOTE_CONTROL -> R.string.finding_remote_control_body
     FindingKind.PREINSTALLED_COLLECTOR -> R.string.finding_preinstalled_collector_body
     FindingKind.INSTALLS_APPS -> R.string.finding_installs_apps_body
+    FindingKind.INSTALLED_APPS -> R.string.finding_installed_apps_body
     FindingKind.SENSORS -> R.string.finding_sensors_body
     FindingKind.TRACKERS -> R.string.finding_trackers_body
     FindingKind.UNKNOWN_SOURCE -> R.string.finding_unknown_source_body
@@ -1114,4 +1153,5 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.SYSTEM_KEY_PUBLIC -> R.string.finding_system_key_public_body
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_body
     FindingKind.SYSTEM_KEY_DEVELOPMENT -> R.string.finding_system_key_development_body
+    FindingKind.ACCESS_UNREAD -> R.string.finding_access_unread_body
 }

@@ -200,11 +200,25 @@ object Plan {
         val candidates = (deviceItems(input.device) + appItems(input)).filter { level.includes(it.reason) }
         val (protected, open) = candidates.partition { item -> item.app != null && item.app.packageName in input.floor }
         val leftAlone = protected.mapNotNull { it.app }.distinctBy { it.packageName }.map { it to input.floor.getValue(it.packageName) }
-        val merged = open.groupBy { it.app?.packageName ?: it.key }.values.map(::merge)
+        val merged = open.groupBy { it.app?.packageName ?: it.key }.values.map(::merge).map(::withUnread)
         return PlanResult(merged.sortedWith(order), leftAlone)
     }
 
-    /** The items that the user has not kept as they are, or whose state has changed since they kept them. */
+    /** The page that hands off one kind of special access (ADR 0026, point 1); null for none. */
+    fun screenOf(access: SpecialAccess): Screen? = SPECIAL_SCREENS[access]
+
+    /**
+     * The pages of what Android on this phone refused to show of [app]'s access (ADR 0059, points 3 and 8): each kind's
+     * per-app page, then for a VPN app Android's VPN settings, which list the VPN apps whose permission is allowed.
+     */
+    fun unreadScreens(app: AppFacts): List<Screen> =
+        app.unread.sortedBy { it.ordinal }.mapNotNull { SPECIAL_SCREENS[it] } + listOfNotNull(Screen.VPN.takeIf { app.vpnUnread })
+
+    /**
+     * The items that the user has not kept as they are, or whose state has changed since they kept them. The kept states
+     * hold what Android showed alone (ItemState, ADR 0059, point 9): where an update to Android 11 shows access Android
+     * 10 refused, a kept card whose app holds it differs from its kept state and comes back, once.
+     */
     fun pending(items: List<PlanItem>, kept: Map<String, ItemState>, state: (PlanItem) -> ItemState): List<PlanItem> =
         items.filter { kept[it.key] != state(it) }
 
@@ -255,7 +269,10 @@ object Plan {
 
     private fun PlanReason.notOpened() = this == PlanReason.NOT_OPENED_SENSITIVE || this == PlanReason.NOT_OPENED_OTHER || this == PlanReason.PREINSTALLED
 
-    /** An app not opened for 90 days: sensors, special access and VPN permission in one item, the rest in another. */
+    /**
+     * An app not opened for 90 days: sensors, special access and VPN permission in one item, the rest in another. What it
+     * may still hold where Android refused to show it ([StillHolds.may]) makes no item of its own (ADR 0059, point 7).
+     */
     private fun notOpened(dormant: Dormant): List<Pair<PlanReason, List<Screen>>> {
         val app = dormant.app
         val permissions = buildList {
@@ -274,6 +291,13 @@ object Plan {
             if (other && sensitive.isEmpty()) add(PlanReason.NOT_OPENED_OTHER to permissions)
         }
     }
+
+    /**
+     * A card that exists for another reason, with the pages of what its app may also hold after its own (ADR 0059,
+     * point 8); no card is made for such a kind alone.
+     */
+    private fun withUnread(item: PlanItem): PlanItem =
+        item.app?.let { app -> item.copy(screens = (item.screens + unreadScreens(app)).distinct()) } ?: item
 
     /** One card per app: its most urgent reason, with the others' screens after its own. */
     private fun merge(items: List<PlanItem>): PlanItem {
