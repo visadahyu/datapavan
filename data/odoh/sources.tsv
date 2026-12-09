@@ -47,7 +47,7 @@ crypto-sx-fastly	cdn	AS54113	https://rdap.db.ripe.net/ip/2a04:4e42::307	2026-11-
 cloudflare	host	odoh.cloudflare-dns.com	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 cloudflare	path	/dns-query	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 cloudflare	operator	Cloudflare	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
-cloudflare	configs	002c0001002800200001000100205766261ed7393f4f640ddd1e5758cdafe3aa1fbacfd5f36b34cdc2660c589d24	https://odoh.cloudflare-dns.com/.well-known/odohconfigs	2026-11-20
+cloudflare	configs	002c000100280020000100010020360e4ed7d6a066e19d0f441c30f9e4ac1558a018909d9b9867d0b3fe34eff35e	https://odoh.cloudflare-dns.com/.well-known/odohconfigs	2026-12-09
 cloudflare	ipv4	162.159.62.1	https://dns.quad9.net/dns-query	2026-11-20
 cloudflare	ipv4	162.159.62.1	https://cloudflare-dns.com/dns-query	2026-11-20
 cloudflare	hosting	AS13335	https://stat.ripe.net/data/network-info/data.json?resource=162.159.62.1	2026-11-20
@@ -71,7 +71,7 @@ cloudflare	doh-ipv6	2606:4700::6810:f9f9	https://cloudflare-dns.com/dns-query	20
 crypto-sx	host	odoh.crypto.sx	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 crypto-sx	path	/dns-query	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 crypto-sx	operator	crypto.sx	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
-crypto-sx	configs	002c0001002800200001000100206cab510e9a45f8e7be41a506699dab904edc344762490745144ab75dd8678a47	https://odoh.crypto.sx/.well-known/odohconfigs	2026-11-20
+crypto-sx	configs	002c0001002800200001000100207ad2e08a062454264e34bc15e6f60435fcd17d9b65aa7a1788d1d9a5a17a1b13	https://odoh.crypto.sx/.well-known/odohconfigs	2026-12-09
 crypto-sx	ipv4	104.21.46.152	https://dns.quad9.net/dns-query	2026-11-20
 crypto-sx	ipv4	104.21.46.152	https://cloudflare-dns.com/dns-query	2026-11-20
 crypto-sx	hosting	AS13335	https://stat.ripe.net/data/network-info/data.json?resource=104.21.46.152	2026-11-20
@@ -95,7 +95,7 @@ crypto-sx	doh-ipv6	2606:4700:3034::ac43:8c5e	https://cloudflare-dns.com/dns-quer
 dnscry-pt-fra01	host	fra01.dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-fra01	path	/dns-query	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-fra01	operator	dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
-dnscry-pt-fra01	configs	002c00010028002000010001002040284617e1e84ac768e42d745d386f7601a667d397ce953bdf36f97d772f5152	https://fra01.dnscry.pt/.well-known/odohconfigs	2026-11-20
+dnscry-pt-fra01	configs	002c000100280020000100010020f9749fde0ac0fe55e6b48ae133adc48f7694b405bc11273dcf76d721149f8d10	https://fra01.dnscry.pt/.well-known/odohconfigs	2026-12-09
 dnscry-pt-fra01	ipv4	45.82.120.61	https://dns.quad9.net/dns-query	2026-11-20
 dnscry-pt-fra01	ipv4	45.82.120.61	https://cloudflare-dns.com/dns-query	2026-11-20
 dnscry-pt-fra01	hosting	AS44486	https://stat.ripe.net/data/network-info/data.json?resource=45.82.120.61	2026-11-20
@@ -116,7 +116,7 @@ dnscry-pt-fra01	doh	https://fra01.dnscry.pt/dns-query	https://fra01.dnscry.pt/dn
 dnscry-pt-waw01	host	waw01.dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-waw01	path	/dns-query	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-waw01	operator	dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
-dnscry-pt-waw01	configs	002c000100280020000100010020c97c6150093d569c0eabc51f516842f65bab4347da1f2e5b1d9a5afb3cd7cb07	https://waw01.dnscry.pt/.well-known/odohconfigs	2026-11-20
+dnscry-pt-waw01	configs	002c000100280020000100010020c6e6ecbfdd3fefcf3b9f74df8226d6b1b99d5e05c0c1f9ec641f948b22381227	https://waw01.dnscry.pt/.well-known/odohconfigs	2026-12-09
 dnscry-pt-waw01	ipv4	195.3.221.162	https://dns.quad9.net/dns-query	2026-11-20
 dnscry-pt-waw01	ipv4	195.3.221.162	https://cloudflare-dns.com/dns-query	2026-11-20
 dnscry-pt-waw01	hosting	AS201814	https://stat.ripe.net/data/network-info/data.json?resource=195.3.221.162	2026-11-20
@@ -137,7 +137,7 @@ dnscry-pt-waw01	doh	https://waw01.dnscry.pt/dns-query	https://waw01.dnscry.pt/dn
 dnscry-pt-vie01	host	vie01.dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-vie01	path	/dns-query	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-vie01	operator	dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
-dnscry-pt-vie01	configs	002c0001002800200001000100203385a204ed63f6f176a0b178b151a09294bf90d8e9d63720317fe4dbcb70190b	https://vie01.dnscry.pt/.well-known/odohconfigs	2026-11-20
+dnscry-pt-vie01	configs	002c0001002800200001000100205adcaa87f3cc7ddc4bd20a870531da6651e27f991b4669d7e1cacea406035a12	https://vie01.dnscry.pt/.well-known/odohconfigs	2026-12-09
 dnscry-pt-vie01	ipv4	83.138.55.186	https://dns.quad9.net/dns-query	2026-11-20
 dnscry-pt-vie01	ipv4	83.138.55.186	https://cloudflare-dns.com/dns-query	2026-11-20
 dnscry-pt-vie01	hosting	AS40994	https://stat.ripe.net/data/network-info/data.json?resource=83.138.55.186	2026-11-20
@@ -158,7 +158,7 @@ dnscry-pt-vie01	doh	https://vie01.dnscry.pt/dns-query	https://vie01.dnscry.pt/dn
 dnscry-pt-lis01	host	lis01.dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-lis01	path	/dns-query	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
 dnscry-pt-lis01	operator	dnscry.pt	https://github.com/DNSCrypt/dnscrypt-resolvers/blob/be83948783d10ace1febef4180d640936acd40ea/v3/odoh-servers.md	2026-11-20
-dnscry-pt-lis01	configs	002c0001002800200001000100201e97e8183c21e201c7be2748a5e01a49d3e8de7d1b9844bc43f8a1190b83c858	https://lis01.dnscry.pt/.well-known/odohconfigs	2026-11-20
+dnscry-pt-lis01	configs	002c00010028002000010001002058cf530f5a6e83e739f5eb22c4a5fe8d2d725d2cccee6c2cf3d758ec1d3a4623	https://lis01.dnscry.pt/.well-known/odohconfigs	2026-12-09
 dnscry-pt-lis01	ipv4	143.20.12.32	https://dns.quad9.net/dns-query	2026-11-20
 dnscry-pt-lis01	ipv4	143.20.12.32	https://cloudflare-dns.com/dns-query	2026-11-20
 dnscry-pt-lis01	hosting	AS214913	https://stat.ripe.net/data/network-info/data.json?resource=143.20.12.32	2026-11-20
