@@ -11,6 +11,12 @@
 # opened (ADR 0022). Last, the fixture is signed with AOSP's public platform test key and must be
 # reported as signed with a key that cannot be trusted (ADR 0023). Everything is undone afterwards.
 #
+# Android 10 lets no ordinary app read another app's app-ops (ADR 0059): there the fixture's install
+# unknown apps and its VPN permission, which it holds, must be said to be unreadable on its page and
+# its plain card, never absent, and the phone's page must say that some access cannot be read. On
+# Android 11 and later every check stays as it was, and neither page may say that anything cannot be
+# read.
+#
 # Wireless debugging cannot be checked here: Android switches it straight back off without a Wi-Fi
 # network that allows it. The unit tests cover that rule.
 #
@@ -83,6 +89,41 @@ expect() {
     echo "ok: $1"
 }
 
+# Like expect, for a text that holds $1 anywhere, with the isolates around Android's labels dropped
+# (screen_has_holding): a label read from the phone begins or ends these lines (ADR 0054), and
+# scroll_to matches a text's start. Half a screen at a time from the top, as scroll_to goes.
+expect_holding() {
+    scroll_to_top
+    for _ in $(seq 1 40); do
+        screen_has_holding "$1" && { echo "ok: $1"; return 0; }
+        drag_up
+    done
+    screen_has_holding "$1" || fail "expected a text holding \"$1\" on screen"
+    echo "ok: $1"
+}
+
+# True when no text of the list holds $1, in any case, from the list's top to its end, the isolates
+# around Android's labels dropped. Half a screen at a time, as scroll_to goes; the list ends where a
+# drag leaves the dump as it was, which holds on these pages, whose rows are none of them taller than
+# the screen (scroll_to's note). A dump that cannot be read is not taken as the text's absence.
+nowhere_holding() {
+    local screen previous=""
+    scroll_to_top
+    for _ in $(seq 1 40); do
+        dump_screen || { echo "nowhere_holding: no dump of the screen" >&2; return 1; }
+        # Read whole: under pipefail, a grep -q that stops reading early fails the pipe.
+        screen=$(adb shell cat "$DUMP" 2>/dev/null | LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g') || return 1
+        if grep -qi "text=\"[^\"]*$1" <<<"$screen"; then
+            echo "nowhere_holding: \"$1\" is on screen" >&2
+            return 1
+        fi
+        [ "$screen" = "$previous" ] && return 0
+        previous=$screen
+        drag_up
+    done
+    return 0
+}
+
 # Enables the fixture's accessibility service. While Android is still processing the fresh install,
 # it can write its own list of enabled services back over the setting and drop the fixture (seen on
 # CI's slower emulator). So the setting is written until Android reports the service as enabled in
@@ -105,14 +146,19 @@ enable_fixture_accessibility() {
 
 echo "== Audit verification on Android $(adb shell getprop ro.build.version.release | tr -d '\r')"
 
-# The fixture: a VPN app with an enabled accessibility service, microphone, camera and location,
-# allowed to install apps, installed over adb rather than from a store, and with classes that match
-# a tracker signature (Sentry) and a traffic-sharing SDK (Pawns, data/sdks).
+# The fixture: a VPN app allowed to start a VPN, with an enabled accessibility service, microphone,
+# camera and location, allowed to install apps, installed over adb rather than from a store, and with
+# classes that match a tracker signature (Sentry) and a traffic-sharing SDK (Pawns, data/sdks).
 fixture_apk=$("$ROOT/scripts/fixture-app/build.sh" | tail -1)
 # Each build signs with a new throwaway key, so a fixture left behind would block the install.
 adb uninstall "$FIXTURE" >/dev/null 2>&1 || true
 adb install -r -g "$fixture_apk" >/dev/null
 adb shell appops set "$FIXTURE" REQUEST_INSTALL_PACKAGES allow
+# Its VPN permission, which Android 10 does not show Datapavan either (ADR 0059, point 6).
+allow_vpn "$FIXTURE" || fail "Android did not take the VPN consent for the fixture"
+# Android 10 refuses another app's app-ops to an ordinary app (ADR 0059); Android 11 and later show them.
+ANDROID_10=""
+if sdk_below 30; then ANDROID_10=1; fi
 
 # A user-installed certificate authority needs root to place; Google APIs emulator images allow it.
 adb root >/dev/null 2>&1 || true
@@ -146,6 +192,15 @@ open_tab phone || fail "no phone destination"
 expect "USB debugging is on"
 [ -z "$CA_FILE" ] || expect "Extra certificate authority installed"
 expect "No hardware check on an emulator"
+if [ -n "$ANDROID_10" ]; then
+    # The phone's item for the access Android refused to show (ADR 0059, point 4); its counts depend on
+    # the image's apps, so none is matched.
+    expect_holding "access cannot be read on this phone"
+    expect_holding "that is not preinstalled"
+else
+    nowhere_holding "cannot be read" || fail "the phone's page says that some access cannot be read on Android 11 or later"
+    echo "ok: nothing on the phone's page cannot be read"
+fi
 open_tab network || fail "no network destination"
 expect "Data use"
 expect "Show the last 7 days"
@@ -156,7 +211,13 @@ tap_text "Datapavan test fixture" || fail "the fixture app is not listed"
 within 15 fixture_page || fail "the fixture's page did not open within 15 s"
 scroll_to_top
 expect "VPN app that can control the phone"
-expect "Can install other apps"
+if [ -n "$ANDROID_10" ]; then
+    # Its install unknown apps, which it holds, cannot be read: its plain card says so by Android's
+    # label (ADR 0059, point 3).
+    expect_holding "Cannot be read on this phone: Install unknown apps"
+else
+    expect "Can install other apps"
+fi
 expect "Microphone, camera or location"
 expect "Not from a known app store"
 expect "Contains trackers"
@@ -169,6 +230,15 @@ expect "Pawns SDK by IPRoyal"
 # Installed a moment ago and never opened; a VPN app, so its page explains proxy counting.
 expect "Not opened since"
 expect "If other apps use this app as a proxy"
+if [ -n "$ANDROID_10" ]; then
+    # The Access section: install unknown apps beside Android's label, and the VPN permission allowed
+    # above, which Android 10 does not show either, as one that may still be allowed (points 3 and 6).
+    expect_holding "Install unknown apps: cannot be read on this phone"
+    expect_holding "may still be allowed"
+else
+    nowhere_holding "cannot be read" || fail "the fixture's page says that some access cannot be read on Android 11 or later"
+    echo "ok: nothing on the fixture's page cannot be read"
+fi
 
 # Google Play services on: no capability is marked. Turned off: the advertising-ID class is.
 if adb shell pm list packages -e "$GMS" | tr -d '\r' | grep -q "^package:$GMS\$"; then
