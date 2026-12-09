@@ -423,6 +423,8 @@ struct Counts {
     unnamed_tool: AtomicU64,
     unnamed_plain: AtomicU64,
     unnamed_failed: AtomicU64,
+    /// Those answered through the default tunnel (decision 3).
+    unnamed_tunnel: AtomicU64,
 }
 
 impl Default for Resolver {
@@ -602,7 +604,7 @@ impl Resolver {
         }
         format!(
             "way {way}\nstrict {}\nvalidated {}\nheld {}\nanswers odoh {} doh {} dot {} network {} failed {} local {} \
-             stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nsearch {}\n{latency}",
+             stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\nsearch {}\n{latency}",
             u8::from(config.as_ref().is_some_and(|c| c.strict)),
             u8::from(validated),
             held,
@@ -618,6 +620,7 @@ impl Resolver {
             n(&c.unnamed_tool),
             n(&c.unnamed_plain),
             n(&c.unnamed_failed),
+            n(&c.unnamed_tunnel),
             lock(&self.search).join(" "),
         )
     }
@@ -836,8 +839,10 @@ pub(super) async fn answer(
     }
 }
 
-/// A rung of ADR 0058's decision 4, in its order.
+/// A rung of ADR 0058's decisions 3 and 4, in its order.
 enum Rung {
+    /// Through the default tunnel of this number, to its configuration's DNS server (decision 3).
+    Tunnel(u32),
     /// The network part's encrypted ways, directly, without the pairs through the tool that the direct ladder adds
     /// while a chain is on.
     Encrypted(Arc<DnsConfig>),
@@ -849,16 +854,60 @@ enum Rung {
 }
 
 impl Rung {
-    /// The rung's answer to `asked`, the resolver's (ID 0 or any), or `None`.
+    /// The rung's answer to `asked`, the resolver's (ID 0 or any), or `None`. The tool's answer counts only while the
+    /// chain still goes through that tool, and the plain rung asks only while what let it in at the query's start
+    /// still holds when its turn comes: strict off, the name still the tool's, no app held (the review of 2026-12-09,
+    /// minor 3).
     async fn ask(self, shared: Arc<Shared>, asked: Asked) -> Option<Vec<u8>> {
         match self {
+            Self::Tunnel(t) => through_tunnel(&shared, t, &asked).await,
             Self::Encrypted(config) => resolve_with(&shared, &config, &asked, None, false)
                 .await
                 .map(|(answer, _)| answer),
-            Self::Tool(chain) => super::lookups::real_answer(&shared, &chain, &asked).await,
-            Self::Plain => network(&shared, &asked).await,
+            Self::Tool(chain) => {
+                let answer = super::lookups::real_answer(&shared, &chain, &asked).await?;
+                shared
+                    .chain()
+                    .is_some_and(|now| now.same_tool(&chain))
+                    .then_some(answer)
+            }
+            Self::Plain => {
+                let strict = shared.resolver.config().is_some_and(|config| config.strict);
+                if strict
+                    || shared.tunnels.holds_every_app()
+                    || !shared.tool_connected_to(&asked.name)
+                {
+                    return None;
+                }
+                network(&shared, &asked).await
+            }
         }
     }
+}
+
+/// How long the engine waits for its own query through a tunnel (decision 3): within the lookup's deadline.
+const TUNNEL_WAIT: Duration = LOOKUP_DEADLINE;
+
+/// The answer to `asked` from the DNS server of the tunnel `t`'s configuration, asked through the tunnel by the engine
+/// itself (ADR 0058, decision 3), under a random ID. The tunnel's task starts if it does not run. `None` when it gives
+/// none in time.
+async fn through_tunnel(shared: &Arc<Shared>, t: u32, asked: &Asked) -> Option<Vec<u8>> {
+    /// The query's place in the tunnel's table, given back with the wait, whether the answer came or the lookup gave up.
+    struct Asking<'a>(&'a Shared, super::tunnels::BackKey);
+    impl Drop for Asking<'_> {
+        fn drop(&mut self) {
+            self.0.tunnels.forget_ask(self.1);
+        }
+    }
+    let mut query = asked.upstream(false);
+    getrandom::fill(query.get_mut(..2)?).ok()?;
+    let (answer, key, start) = shared.tunnels.ask_dns(shared, t, &query)?;
+    let _asking = Asking(shared, key);
+    if let Some(t) = start {
+        super::tunnels::start_task(shared, t);
+    }
+    let answer = tokio::time::timeout(TUNNEL_WAIT, answer).await.ok()?.ok()?;
+    asked.answer(&answer, None).map(|_| answer)
 }
 
 /// Runs decision 4's rungs, each with its time after the start: the first at once, each next one once its time has come
@@ -903,18 +952,20 @@ async fn race(
     }
 }
 
-/// The answer to a lookup Android names no app for, `query` (ADR 0058, decision 4), made the app's as [`answer`] makes
-/// it: by the network part's encrypted ways directly; after [`TOOL_AFTER`] with no answer, or once they failed, also by
-/// the tool's path of `tool`, if one; and last, outside strict, for a name the tool's own flows connected to in this
-/// run, by the network's resolver in plain, once neither answered ([`PLAIN_AFTER`]). Every other name never goes in
-/// plain. Local names, and a name under the network's search domains that the internet does not know, go to the
-/// network's resolver as a direct app's do (decision 6). Tracker blocking decides first, as for a lookup of no app
-/// (ADR 0053, 5 b). `None` only for bytes too short to be a query with an ID.
+/// The answer to a lookup Android names no app for, `query`, by its `way` (ADR 0058), made the app's as [`answer`] makes
+/// it. Through the default tunnel (decision 3): by the configuration's DNS server, asked by the engine itself, or from
+/// the tunnel's own answers. By the encrypted way (decision 4): by the network part's encrypted ways directly; after
+/// [`TOOL_AFTER`] with no answer, or once they failed, also by the tool's path, if one; and last, outside strict, for a
+/// name the tool's own flows connected to in this run, by the network's resolver in plain, once neither answered
+/// ([`PLAIN_AFTER`]). Every other name never goes in plain. Either way, local names, and a name under the network's
+/// search domains that the tunnel's server or the internet does not know, go to the network's resolver as a direct
+/// app's do (decision 6). Tracker blocking decides first, as for a lookup of no app (ADR 0053, 5 b). `None` only for
+/// bytes too short to be a query with an ID.
 pub(super) async fn answer_unnamed(
     shared: &Arc<Shared>,
     query: &[u8],
     tcp: bool,
-    tool: Option<Arc<Chain>>,
+    way: &LookupRoute,
 ) -> Option<Vec<u8>> {
     let uid = Some(AID_DNS);
     let Some(asked) = hygiene::read(query) else {
@@ -949,35 +1000,24 @@ pub(super) async fn answer_unnamed(
         |answer: &Vec<u8>| searched && answer.get(3).is_some_and(|flags| flags & 0x0f == NXDOMAIN);
     let now = shared.clock.since_boot();
     let key = asked.as_query();
-    // The encrypted ways' answers kept, as a direct app's are served, then the tool's path's.
-    let kept = lock(&r.cache)
-        .answer(&key, now)
-        .or_else(|| lock(&shared.tool_answers).answer(&key, now))
-        .filter(|a| !unknown(a));
-    if let Some(kept) = kept {
+    if let Some(kept) = kept_for(shared, way, &key, now).filter(|a| !unknown(a)) {
         Counters::add(&r.counts.cached);
         return mine(&kept);
     }
     let strict = config.as_ref().is_some_and(|c| c.strict);
-    let mut rungs = Vec::new();
-    if let Some(config) = &config {
-        rungs.push((Duration::ZERO, Rung::Encrypted(Arc::clone(config))));
-    }
-    if let Some(tool) = tool {
-        rungs.push((TOOL_AFTER, Rung::Tool(tool)));
-    }
-    if !strict && shared.tool_connected_to(&asked.name) {
-        rungs.push((PLAIN_AFTER, Rung::Plain));
-    }
+    let rungs = rungs_for(shared, way, config.as_ref(), &asked.name);
     let kinds: Vec<u8> = rungs
         .iter()
         .map(|(_, rung)| match rung {
             Rung::Encrypted(_) => 0,
             Rung::Tool(_) => 1,
             Rung::Plain => 2,
+            Rung::Tunnel(_) => 3,
         })
         .collect();
-    let Some((upstream, i)) = race(shared, &asked, rungs).await else {
+    let answered = race(shared, &asked, rungs).await;
+    // Every app held meanwhile: held too (decision 1).
+    let Some((upstream, i)) = answered.filter(|_| !shared.tunnels.holds_every_app()) else {
         Counters::add(&r.counts.unnamed_failed);
         Counters::add(&r.counts.failed);
         if strict {
@@ -1004,12 +1044,52 @@ pub(super) async fn answer_unnamed(
             Counters::add(&r.counts.unnamed_tool);
             lock(&shared.tool_answers).insert(&upstream, shared.clock.since_boot());
         }
+        3 => Counters::add(&r.counts.unnamed_tunnel),
         _ => {
             Counters::add(&r.counts.unnamed_plain);
             Counters::add(&r.counts.network);
         }
     }
     mine(&upstream)
+}
+
+/// The answer kept for `key`'s question on the way `way`: the tunnel's own; else the encrypted ways', as a direct app's
+/// are served, then the tool's path's. Each cache's lock is taken alone, one after the other (the review of 2026-12-09,
+/// nit 10).
+fn kept_for(shared: &Shared, way: &LookupRoute, key: &[u8], now: Duration) -> Option<Vec<u8>> {
+    if let LookupRoute::Tunnel(t) = way {
+        return shared.tunnels.cached_answer(*t, key, now);
+    }
+    let encrypted = lock(&shared.resolver.cache).answer(key, now);
+    encrypted.or_else(|| lock(&shared.tool_answers).answer(key, now))
+}
+
+/// The rungs of a lookup of `name` on the way `way`, each with its time after the start: the default tunnel alone
+/// (decision 3); or the encrypted ways at once, the tool's path after [`TOOL_AFTER`], and, outside strict, for a name the
+/// tool's own flows connected to, the network's resolver after [`PLAIN_AFTER`] (decision 4).
+fn rungs_for(
+    shared: &Shared,
+    way: &LookupRoute,
+    config: Option<&Arc<DnsConfig>>,
+    name: &str,
+) -> Vec<(Duration, Rung)> {
+    let mut rungs = Vec::new();
+    match way {
+        LookupRoute::Tunnel(t) => rungs.push((Duration::ZERO, Rung::Tunnel(*t))),
+        LookupRoute::Encrypted(tool) => {
+            if let Some(config) = config {
+                rungs.push((Duration::ZERO, Rung::Encrypted(Arc::clone(config))));
+            }
+            if let Some(tool) = tool {
+                rungs.push((TOOL_AFTER, Rung::Tool(Arc::clone(tool))));
+            }
+            if !config.is_some_and(|c| c.strict) && shared.tool_connected_to(name) {
+                rungs.push((PLAIN_AFTER, Rung::Plain));
+            }
+        }
+        LookupRoute::Route(_) => {}
+    }
+    rungs
 }
 
 /// DNS's response code for a name that does not exist (RFC 1035 4.1.1).
@@ -1571,6 +1651,10 @@ async fn serve_connection(
     shared: Arc<Shared>,
 ) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    // The chain and the tunnels as they stood when the connection opened: a connection whose route was decided then, an
+    // app's, or Android's resolver's opened before the engine could name it, ends once either is set anew, and Android's
+    // resolver opens another, decided again (the review of 2026-12-09, minor 4).
+    let began = shared.chains.load(Ordering::Acquire);
     loop {
         let mut length = [0u8; 2];
         if !matches!(
@@ -1586,6 +1670,11 @@ async fn serve_connection(
         ) {
             break;
         }
+        if !matches!(route, TcpLookups::Unnamed(_))
+            && shared.chains.load(Ordering::Acquire) != began
+        {
+            break;
+        }
         let answer = match &route {
             TcpLookups::Encrypted(uid) => answer(&shared, &query, true, *uid).await,
             TcpLookups::Tool(chain, uid) => {
@@ -1594,12 +1683,12 @@ async fn serve_connection(
             TcpLookups::Unnamed(at) => {
                 let uid = Some(AID_DNS);
                 match shared.lookups_route(uid, crate::packet::TCP, *at) {
-                    LookupRoute::Encrypted(tool) => {
-                        answer_unnamed(&shared, &query, true, tool).await
+                    way @ (LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => {
+                        answer_unnamed(&shared, &query, true, &way).await
                     }
                     LookupRoute::Route(Route::Direct) => answer(&shared, &query, true, uid).await,
-                    // A tunnel's way now, or held: the connection ends, and Android's resolver opens another, which goes
-                    // so (ADR 0058, decisions 1 and 3).
+                    // Held: the connection ends, and Android's resolver opens another, which goes so (ADR 0058,
+                    // decision 1).
                     LookupRoute::Route(_) => break,
                 }
             }
@@ -1651,6 +1740,8 @@ mod tests {
         through: Mutex<Option<Does>>,
         /// How late every direct exchange answers, in milliseconds, where set.
         direct_late: Mutex<Option<u64>>,
+        /// How late every exchange through the tool answers, in milliseconds, where set.
+        through_late: Mutex<Option<u64>>,
         /// Whether a fetch of a target's configurations gives the tables' key rather than the one it holds.
         stale_fetch: std::sync::atomic::AtomicBool,
         changed: AtomicU64,
@@ -1709,6 +1800,7 @@ mod tests {
                 late_relay: Mutex::default(),
                 through: Mutex::default(),
                 direct_late: Mutex::default(),
+                through_late: Mutex::default(),
                 stale_fetch: std::sync::atomic::AtomicBool::new(false),
                 changed: AtomicU64::new(0),
                 clock: super::super::clock::ManualClock::at(1_800_000_000_000),
@@ -1811,6 +1903,13 @@ mod tests {
                 .or_else(|| {
                     (request.through.is_none() && request.carry != Carry::Fetch)
                         .then(|| *lock(&self.direct_late))
+                        .flatten()
+                })
+                .or_else(|| {
+                    request
+                        .through
+                        .is_some()
+                        .then(|| *lock(&self.through_late))
                         .flatten()
                 });
             if let Some(ms) = late {
@@ -2719,7 +2818,7 @@ mod tests {
                 &shared,
                 &app_query("site.example", 1),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2737,7 +2836,7 @@ mod tests {
                 &shared,
                 &app_query("other.example", 1),
                 true,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2748,7 +2847,13 @@ mod tests {
         ways_blocked(&fake);
         *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
         let before = through(&fake);
-        let _ = answer_unnamed(&shared, &app_query("third.example", 1), false, None).await;
+        let _ = answer_unnamed(
+            &shared,
+            &app_query("third.example", 1),
+            false,
+            &LookupRoute::Encrypted(None),
+        )
+        .await;
         assert_eq!(through(&fake), before, "no tool given, nothing through it");
     }
 
@@ -2765,7 +2870,7 @@ mod tests {
                 &shared,
                 &app_query("slow.example", 1),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2788,7 +2893,7 @@ mod tests {
                 &shared,
                 &app_query("six.example", AAAA_KIND),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2811,8 +2916,7 @@ mod tests {
     async fn only_the_tools_own_name_goes_plain_after_both_rungs_fail_outside_strict() {
         let (shared, fake) = resolving("");
         *lock(&shared.chain) = Some(tool_chain());
-        shared.tool_flow_named(10_200, "vpn.tool.example");
-        shared.tool_flow_named(10_123, "app.example");
+        shared.tool_name_for_tests("vpn.tool.example");
         ways_blocked(&fake);
         *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
         let (address, rcode) = read(
@@ -2820,7 +2924,7 @@ mod tests {
                 &shared,
                 &app_query("vpn.tool.example", 1),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2832,8 +2936,15 @@ mod tests {
         assert_eq!(fake.seen(Carry::Network).len(), 1);
         assert!(through(&fake) >= 1, "the tool's path was asked first");
         for name in ["other.example", "app.example"] {
-            let (_, rcode) =
-                read(answer_unnamed(&shared, &app_query(name, 1), false, Some(tool_chain())).await);
+            let (_, rcode) = read(
+                answer_unnamed(
+                    &shared,
+                    &app_query(name, 1),
+                    false,
+                    &LookupRoute::Encrypted(Some(tool_chain())),
+                )
+                .await,
+            );
             assert_eq!(rcode, 2, "{name}: server failure, never in plain");
         }
         assert_eq!(fake.seen(Carry::Network).len(), 1);
@@ -2845,7 +2956,7 @@ mod tests {
                 &shared,
                 &app_query("vpn.tool.example", 28),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2854,14 +2965,14 @@ mod tests {
         // The failed ways are held now (the ladder's back-off): a fresh resolver's encrypted ways answer.
         let (shared, fake) = resolving("");
         *lock(&shared.chain) = Some(tool_chain());
-        shared.tool_flow_named(10_200, "vpn.tool.example");
+        shared.tool_name_for_tests("vpn.tool.example");
         *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
         let (_, rcode) = read(
             answer_unnamed(
                 &shared,
                 &app_query("vpn.tool.example", 16),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2874,7 +2985,7 @@ mod tests {
         // In strict, never in plain.
         let (shared, fake) = resolving("strict 1");
         *lock(&shared.chain) = Some(tool_chain());
-        shared.tool_flow_named(10_200, "vpn.tool.example");
+        shared.tool_name_for_tests("vpn.tool.example");
         ways_blocked(&fake);
         *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
         let (_, rcode) = read(
@@ -2882,7 +2993,7 @@ mod tests {
                 &shared,
                 &app_query("vpn.tool.example", 1),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2905,7 +3016,7 @@ mod tests {
                 &shared,
                 &app_query("printer.home.arpa", 1),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2916,7 +3027,7 @@ mod tests {
                 &shared,
                 &app_query("intranet.office.example", 1),
                 false,
-                Some(tool_chain()),
+                &LookupRoute::Encrypted(Some(tool_chain())),
             )
             .await,
         );
@@ -2930,7 +3041,7 @@ mod tests {
     }
 
     /// DNS over TCP of Android's resolver is decided again at each query (ADR 0058, the audit): a connection opened while
-    /// the chain carried an app is answered by the encrypted way, and once a tunnel's way holds, it ends.
+    /// the chain carried an app is answered by the encrypted way, and once every app is held, it ends.
     #[tokio::test(flavor = "current_thread")]
     async fn a_tcp_connection_of_the_resolver_is_decided_again_at_each_query() -> std::io::Result<()>
     {
@@ -2955,14 +3066,9 @@ mod tests {
         stream.read_exact(&mut answer).await?;
         assert_eq!(read(Some(answer)).1, 0);
         assert_eq!(unnamed_counts(&shared), [1, 0, 0, 0]);
-        // A tunnel now carries an app, and its server answers: the next query ends the connection.
+        // Every app held now: the next query ends the connection, unanswered, and Android's resolver's next one is held.
         shared.tunnels.set(&super::super::TunnelSetting {
-            tunnels: vec![super::super::tunnels::tests::configured(
-                1,
-                "0.0.0.0/0",
-                false,
-            )],
-            routes: [(10_124, 1)].into_iter().collect(),
+            held: true,
             ..super::super::TunnelSetting::default()
         });
         stream.write_all(&ask("two.example")).await?;
@@ -2976,6 +3082,136 @@ mod tests {
         assert_eq!(unnamed_counts(&shared), [1, 0, 0, 0]);
         assert_eq!(fake.seen(Carry::Network).len(), 0);
         Ok(())
+    }
+
+    /// ADR 0058, decisions 3 and 6 (the review of 2026-12-09, major 2): while a tunnel carries an app, the engine answers
+    /// a lookup of Android's resolver through the default tunnel, by the configuration's DNS server, and from the
+    /// tunnel's answers after; a local name by the network's resolver, never through the tunnel; a name under the
+    /// network's search domains that the tunnel's server does not know, by the network's resolver too.
+    #[tokio::test(flavor = "current_thread")]
+    async fn through_the_default_tunnel_local_names_still_go_to_the_network() {
+        let (shared, fake) = resolving("");
+        shared.tunnels.set(&super::super::TunnelSetting {
+            tunnels: vec![super::super::tunnels::tests::configured(
+                1,
+                "0.0.0.0/0",
+                false,
+            )],
+            routes: [(10_124, 1)].into_iter().collect(),
+            known: Some(Arc::new([10_124].into_iter().collect())),
+            ..super::super::TunnelSetting::default()
+        });
+        let at = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let way = shared.lookups_route(Some(AID_DNS), crate::packet::UDP, at);
+        assert!(
+            matches!(way, LookupRoute::Tunnel(1)),
+            "the default tunnel's way"
+        );
+        // The tunnel's server answers, as its way back hands the engine what it asked.
+        let server = |answer: Vec<u8>| {
+            let shared = Arc::clone(&shared);
+            tokio::spawn(async move {
+                for _ in 0..200 {
+                    if shared.tunnels.answer_ask_for_tests(&shared, 1, &answer) {
+                        return true;
+                    }
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                false
+            })
+        };
+        let site = app_query("site.example", 1);
+        let answering = server(answer_with(&site, Ipv4Addr::new(10, 77, 0, 9)));
+        let (address, rcode) = read(answer_unnamed(&shared, &site, false, &way).await);
+        assert_eq!(
+            (address, rcode),
+            (Some(v4(10, 77, 0, 9)), 0),
+            "the configuration's server answered"
+        );
+        assert!(answering.await.unwrap_or(false));
+        assert_eq!(fake.seen(Carry::Network).len(), 0);
+        assert_eq!(
+            fake.seen(Carry::Odoh).len(),
+            0,
+            "never the encrypted way while the tunnel answers"
+        );
+        // Asked again: from the tunnel's answers, nothing asked.
+        let (address, _) = read(answer_unnamed(&shared, &site, false, &way).await);
+        assert_eq!(address, Some(v4(10, 77, 0, 9)));
+        // A local name: the network's resolver, never the tunnel.
+        let (address, _) =
+            read(answer_unnamed(&shared, &app_query("printer.home.arpa", 1), false, &way).await);
+        assert_eq!(address, Some(v4(10, 53, 5, 5)));
+        assert_eq!(fake.seen(Carry::Network).len(), 1);
+        assert!(
+            !shared.tunnels.answer_ask_for_tests(&shared, 1, &site),
+            "nothing asked through the tunnel"
+        );
+        // A name under the network's own domain that the tunnel's server does not know: the network's resolver.
+        shared.resolver.network(true, "office.example");
+        let intranet = app_query("intranet.office.example", 1);
+        let mut unknown = intranet.clone();
+        unknown[2] = 0x81;
+        unknown[3] = 0x83;
+        unknown[10..12].copy_from_slice(&[0, 0]);
+        let answering = server(unknown[..unknown.len() - 22].to_vec());
+        let (address, _) = read(answer_unnamed(&shared, &intranet, false, &way).await);
+        assert!(
+            answering.await.unwrap_or(false),
+            "the tunnel's server asked first"
+        );
+        assert_eq!(address, Some(v4(10, 53, 5, 5)), "then the network's");
+        assert_eq!(fake.seen(Carry::Network).len(), 2);
+    }
+
+    /// Minor 3 of the review of 2026-12-09: the plain rung decides when its turn comes, not at the query's start: strict
+    /// turned on meanwhile, the name no longer the tool's, or every app held, and it asks nothing.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_plain_rung_decides_again_when_its_turn_comes() {
+        let started = Instant::now();
+        for change in ["strict", "name", "held"] {
+            let (shared, fake) = resolving("");
+            *lock(&shared.chain) = Some(tool_chain());
+            shared.tool_name_for_tests("vpn.tool.example");
+            ways_blocked(&fake);
+            // The tool's path answers nothing, slowly: the plain rung's turn comes at its time, three seconds in.
+            *lock(&fake.through) = Some(Does::Fail(Failure::Timeout));
+            *lock(&fake.through_late) = Some(4_400);
+            let changer = {
+                let shared = Arc::clone(&shared);
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(1_500)).await;
+                    match change {
+                        "strict" => shared.resolver.set(Some(lab_config("strict 1"))),
+                        "name" => lock(&shared.tool_names).clear(),
+                        _ => shared.tunnels.set(&super::super::TunnelSetting {
+                            held: true,
+                            ..super::super::TunnelSetting::default()
+                        }),
+                    }
+                })
+            };
+            let (_, rcode) = read(
+                answer_unnamed(
+                    &shared,
+                    &app_query("vpn.tool.example", 1),
+                    false,
+                    &LookupRoute::Encrypted(Some(tool_chain())),
+                )
+                .await,
+            );
+            let _ = changer.await;
+            assert_eq!(rcode, 2, "{change}: no answer");
+            assert_eq!(
+                fake.seen(Carry::Network).len(),
+                0,
+                "{change}: nothing in plain"
+            );
+        }
+        assert!(
+            started.elapsed() >= Duration::from_secs(9),
+            "each waited for the plain rung's turn"
+        );
     }
 
     #[tokio::test(flavor = "current_thread")]

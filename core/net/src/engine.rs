@@ -1681,8 +1681,16 @@ impl Engine {
             .is_some_and(|(before, after)| before.same_tool(after))
         {
             lock(&self.shared.carried).clear();
-            // The names the old tool's own flows connected to are no longer the tool's (ADR 0058, decision 4).
+        }
+        // The names the old tool's own flows connected to are no longer the tool's (ADR 0058, decision 4): only when the
+        // tool's UID changes or the chain goes off, not when the held chain gives way to the confirmed tool at a start or
+        // a password changes (the review of 2026-12-09, minor 7); the new tool's open flows teach theirs at once.
+        let tool_changed = before.as_ref().map(|before| before.tool) != tool;
+        if tool_changed {
             lock(&self.shared.tool_names).clear();
+            if let Some(tool) = tool {
+                self.shared.seed_tool_names(tool);
+            }
         }
         // A tool chained anew that the network part had not handed as one is a tool from now on (R10's late tools).
         if let Some(tool) = tool

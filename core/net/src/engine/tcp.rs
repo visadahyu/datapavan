@@ -656,9 +656,10 @@ async fn upstream(
                 LookupRoute::Route(Route::Refused | Route::Tool(_)) => {
                     (Err(io::ErrorKind::ConnectionRefused.into()), None, false)
                 }
-                // Each query on the connection is decided again by the rule as it stands then (`TcpLookups::Unnamed`):
-                // a TCP connection to the network part's DNS address may stay open for ten seconds between queries.
-                LookupRoute::Encrypted(_) => (
+                // The engine answers them, through the default tunnel or by the encrypted way, local names by the
+                // network's resolver (decisions 3, 4 and 6); each query on the connection is decided again by the rule as
+                // it stands then (`TcpLookups::Unnamed`): a connection may stay open for ten seconds between queries.
+                LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_) => (
                     connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
                     None,
                     false,
@@ -1672,6 +1673,137 @@ mod tests {
         for errno in [ECONNABORTED, EPROTO, ENETDOWN, EHOSTUNREACH] {
             assert!(!lacks(&io::Error::from_raw_os_error(errno)), "{errno}");
         }
+    }
+
+    /// Android as ADR 0058's tests play it: every connection owned by `uid`, each protection and each question to the
+    /// network part counted.
+    struct Owned {
+        uid: u32,
+        protected: std::sync::atomic::AtomicUsize,
+        asked: std::sync::atomic::AtomicUsize,
+    }
+
+    impl super::super::Platform for Owned {
+        fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+            Some(self.uid)
+        }
+        fn protect(&self, _: std::os::fd::RawFd) -> bool {
+            self.protected.fetch_add(1, Ordering::SeqCst);
+            true
+        }
+        fn log(&self, _: &[u8]) {}
+        fn route_of_app(&self, _: u32) -> Option<super::super::tunnels::AppRoute> {
+            self.asked.fetch_add(1, Ordering::SeqCst);
+            None
+        }
+    }
+
+    /// The engine with Android naming `uid` as every connection's owner, the network part's known apps set and the chain
+    /// carrying an app, as the network part hands them while it routes one.
+    fn owned(uid: u32) -> (Arc<Shared>, Arc<Owned>) {
+        let platform = Arc::new(Owned {
+            uid,
+            protected: std::sync::atomic::AtomicUsize::new(0),
+            asked: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let shared = Arc::new(super::super::tests::shared_with(
+            Arc::clone(&platform) as Arc<dyn super::super::Platform>
+        ));
+        shared.tunnels.set(&super::super::TunnelSetting {
+            known: Some(Arc::new([10_077, 10_200].into_iter().collect())),
+            ..super::super::TunnelSetting::default()
+        });
+        *lock(&shared.chain) = Some(Arc::new(super::super::Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: 10_200,
+            apps: Some([10_077].into_iter().collect()),
+            udp: true,
+            log_destinations: false,
+        }));
+        (shared, platform)
+    }
+
+    /// ADR 0058 end to end on TCP, with the network part's known apps set: Android's resolver's DNS over TLS (UID 1051 or
+    /// root) and its DNS over HTTPS (UID 1051) go out directly, the network part never asked; its DNS over TCP to the
+    /// network part's address is answered by the engine's own listener; root's 443 goes by the rule for apps the network
+    /// part was not told of, which asks the network part and refuses it.
+    #[tokio::test(flavor = "current_thread")]
+    async fn androids_own_tcp_flows_are_decided_before_the_rule_for_apps_not_told_of()
+    -> io::Result<()> {
+        use super::super::unnamed::AID_DNS;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        for (uid, port) in [(AID_DNS, 853), (0, 853), (AID_DNS, 443)] {
+            let (shared, platform) = owned(uid);
+            let provider = SocketAddr::from(([127, 0, 0, 1], port));
+            let Some((named, _, _, via, tunnel, _)) = upstream(&shared, app, provider).await else {
+                unreachable!("decided")
+            };
+            assert_eq!(named, Some(uid));
+            assert!(
+                via.is_none() && tunnel.is_none(),
+                "{uid} to {port}: directly"
+            );
+            assert!(
+                platform.protected.load(Ordering::SeqCst) >= 1,
+                "{uid} to {port}: a protected socket was opened"
+            );
+            assert_eq!(
+                platform.asked.load(Ordering::SeqCst),
+                0,
+                "{uid} to {port}: the network part not asked"
+            );
+        }
+        let (shared, platform) = owned(0);
+        let Some((_, refused, ..)) =
+            upstream(&shared, app, SocketAddr::from(([127, 0, 0, 1], 443))).await
+        else {
+            unreachable!("decided")
+        };
+        assert_eq!(
+            refused.err().map(|e| e.kind()),
+            Some(io::ErrorKind::ConnectionRefused)
+        );
+        assert_eq!(
+            platform.protected.load(Ordering::SeqCst),
+            0,
+            "root's 443: nothing left"
+        );
+        assert_eq!(
+            platform.asked.load(Ordering::SeqCst),
+            1,
+            "root's 443: the network part asked"
+        );
+        // DNS over TCP to the network part's address: the engine's own listener answers, by the encrypted way.
+        let (shared, platform) = owned(AID_DNS);
+        let dns = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let Some((_, stream, ..)) = upstream(&shared, app, dns).await else {
+            unreachable!("decided")
+        };
+        let mut stream = stream?;
+        assert!(
+            stream.peer_addr()?.ip().is_loopback(),
+            "the engine's own listener"
+        );
+        let query = [
+            0x12, 0x34, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 3, b'o', b'n', b'e', 0, 0, 1, 0, 1,
+        ];
+        let mut framed = u16::try_from(query.len())
+            .unwrap_or(0)
+            .to_be_bytes()
+            .to_vec();
+        framed.extend_from_slice(&query);
+        stream.write_all(&framed).await?;
+        let mut length = [0u8; 2];
+        tokio::time::timeout(Duration::from_secs(6), stream.read_exact(&mut length))
+            .await
+            .map_err(|_| io::Error::from(io::ErrorKind::TimedOut))??;
+        let mut answer = vec![0u8; usize::from(u16::from_be_bytes(length))];
+        stream.read_exact(&mut answer).await?;
+        assert_eq!(answer[..2], [0x12, 0x34], "the query's own answer");
+        assert_eq!(platform.asked.load(Ordering::SeqCst), 0);
+        Ok(())
     }
 
     /// The listener's port and generation are read together: a listener lost leaves port 0 and a new

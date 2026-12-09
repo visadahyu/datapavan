@@ -235,8 +235,9 @@ internal fun NetworkScreen(
                     actions = tunnelActions,
                 )
                 // ADR 0058, decision 8: where Android does not say which app a lookup is for, while a tunnel or the tool
-                // carries some apps, where every app's lookups go.
-                if (running && !held) {
+                // carries some apps, where every app's lookups go; not while Private DNS is strict, when Android sends
+                // them to its provider itself (the review of 2026-12-09, minor 9).
+                if (running && !held && privateDns !is PrivateDns.Strict) {
                     val tunnelCarries = through.isNotEmpty() || waiting.isNotEmpty()
                     val toolCarries = chain.on && (chain.allApps || chain.apps.isNotEmpty())
                     val defaultName = tunnels.configurations.firstOrNull()?.slot?.let { tunnels.names[it] }

@@ -177,9 +177,10 @@ pub(super) enum UdpWay {
     Lookups(Arc<Chain>),
     /// A direct app's lookups, which the network part's encrypted resolver answers (W8, part 1, ADR 0042).
     Resolved,
-    /// Lookups Android names no app for while an app is routed, which the network part answers by its encrypted ways,
-    /// then through this tool, if one, never as a chained app's (ADR 0058, decision 4).
-    Unnamed(Option<Arc<Chain>>),
+    /// Lookups Android names no app for while an app is routed, which the network part answers by this way: through the
+    /// default tunnel, by its configuration's DNS server (ADR 0058, decision 3), or by its encrypted ways, then through
+    /// the tool, if one, never as a chained app's (decision 4); local names by the network's resolver (decision 6).
+    Unnamed(LookupRoute),
 }
 
 impl UdpWay {
@@ -204,9 +205,7 @@ impl UdpWay {
         match (self, route) {
             (Self::Direct(_) | Self::Resolved, LookupRoute::Route(Route::Direct)) => true,
             (Self::Lookups(one), LookupRoute::Route(Route::Tool(other))) => one.same_tool(other),
-            (Self::Unnamed(tool), now @ LookupRoute::Encrypted(_)) => {
-                LookupRoute::Encrypted(tool.clone()).same_as(now)
-            }
+            (Self::Unnamed(way), now) => way.same_as(now),
             _ => false,
         }
     }
@@ -1454,9 +1453,10 @@ impl Mapping {
         if chains == self.chains {
             return true;
         }
-        // Android's resolver's own mapping is its DNS over HTTPS on QUIC, which goes its own way (ADR 0058, decision 2).
+        // Android's resolver's own mapping is its DNS over HTTPS on QUIC, which goes its own way, decided by its
+        // destinations (ADR 0058, decision 2).
         let route = if self.uid == Some(super::unnamed::AID_DNS) {
-            shared.resolver_mapping_route()
+            shared.resolver_mapping_route(self.peers.keys().copied())
         } else {
             shared.app_route(self.uid)
         };
@@ -3309,10 +3309,10 @@ impl Loop {
                 ));
                 true
             }
-            UdpWay::Unnamed(tool) => {
+            UdpWay::Unnamed(way) => {
                 super::spawn_task(answer_unnamed(
                     payload.to_vec(),
-                    (key, tool.clone()),
+                    (key, way.clone()),
                     (owed, Arc::clone(&self.udp)),
                     Arc::clone(&self.shared),
                     Arc::clone(&self.tun),
@@ -3645,7 +3645,7 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
         let route = match &unnamed {
             Some(LookupRoute::Route(route)) => route.clone(),
             // Only a flow of lookups to the network part's DNS address goes so, never a mapping.
-            Some(LookupRoute::Encrypted(_)) => Route::Refused,
+            Some(LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => Route::Refused,
             None => shared.route(uid, destination),
         };
         if let Route::Tunnel(t) = route {
@@ -5129,14 +5129,14 @@ fn start_answers(
                 ));
             }
         }
-        UdpWay::Unnamed(tool) => {
+        UdpWay::Unnamed(way) => {
             if lock(flows).settled(key, id, &owed) {
                 return;
             }
             for query in questions {
                 super::spawn_task(answer_unnamed(
                     query,
-                    (key, tool.clone()),
+                    (key, way.clone()),
                     ((id, Arc::clone(&owed)), Arc::clone(flows)),
                     Arc::clone(shared),
                     Arc::clone(tun),
@@ -5187,7 +5187,9 @@ async fn way_for(
 ) -> io::Result<UdpWay> {
     let route = match route {
         // Port 53 alone, as decision 1 has it ([`Shared::is_unnamed`]).
-        LookupRoute::Encrypted(tool) => return Ok(UdpWay::Unnamed(tool)),
+        way @ (LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => {
+            return Ok(UdpWay::Unnamed(way));
+        }
         LookupRoute::Route(route) => route,
     };
     match route {
@@ -5262,14 +5264,14 @@ async fn answer_resolved(
 /// the answer to the app; then one lookup fewer of its flow `id` waits, as for a direct app's ([`answer_resolved`]).
 async fn answer_unnamed(
     query: Vec<u8>,
-    (key, tool): ((SocketAddr, SocketAddr), Option<Arc<Chain>>),
+    (key, way): ((SocketAddr, SocketAddr), LookupRoute),
     ((id, owed), flows): ((u64, Arc<Owed>), UdpFlows),
     shared: Arc<Shared>,
     tun: Arc<Tun>,
 ) {
     let (app, destination) = key;
     let uid = Some(super::unnamed::AID_DNS);
-    let answer = super::resolver::answer_unnamed(&shared, &query, false, tool).await;
+    let answer = super::resolver::answer_unnamed(&shared, &query, false, &way).await;
     if let Some(answer) = &answer {
         shared.passed(uid, answer);
     }
@@ -5903,7 +5905,10 @@ mod tests {
             dns(),
         )
         .await?;
-        assert!(matches!(way, UdpWay::Unnamed(Some(_))));
+        assert!(matches!(
+            way,
+            UdpWay::Unnamed(LookupRoute::Encrypted(Some(_)))
+        ));
         let asked = Instant::now();
         let key = (APP, dns());
         let flow = |way: UdpWay| {
@@ -5943,7 +5948,7 @@ mod tests {
         assert!(
             matches!(
                 shared.lookups_route(Some(AID_DNS), UDP, dns()),
-                LookupRoute::Route(Route::Tunnel(1))
+                LookupRoute::Tunnel(1)
             ),
             "the default tunnel"
         );
@@ -6001,6 +6006,13 @@ mod tests {
         }));
         let mut resolver = mapping(Instant::now()).await?;
         resolver.uid = Some(AID_DNS);
+        let doh = SocketAddr::from(([8, 8, 8, 8], 443));
+        resolver.peer(
+            &shared,
+            (APP, doh),
+            Instant::now(),
+            (false, PeerWay::direct(doh)),
+        );
         let mut stranger = mapping(Instant::now()).await?;
         stranger.uid = Some(10_999);
         shared.chains.fetch_add(1, Ordering::Release);
@@ -6015,6 +6027,22 @@ mod tests {
         shared.tunnels.set(&setting(true));
         shared.chains.fetch_add(1, Ordering::Release);
         assert!(!resolver.keeps_its_way(&shared), "held with every app");
+        // Minor 6: a mapping of the resolver's that also reached another destination than its DNS over HTTPS goes as the
+        // rule for apps not told of has it.
+        shared.tunnels.set(&setting(false));
+        let mut wider = mapping(Instant::now()).await?;
+        wider.uid = Some(AID_DNS);
+        let other = SocketAddr::from(([8, 8, 8, 8], 5_353));
+        for peer in [doh, other] {
+            wider.peer(
+                &shared,
+                (APP, peer),
+                Instant::now(),
+                (false, PeerWay::direct(peer)),
+            );
+        }
+        shared.chains.fetch_add(1, Ordering::Release);
+        assert!(!wider.keeps_its_way(&shared), "not only its DNS over HTTPS");
         Ok(())
     }
 

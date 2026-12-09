@@ -94,7 +94,8 @@ pub(super) async fn answer(
 
 /// The tool's path for a lookup Android names no app for (ADR 0058, decision 4): the path of a chained app's questions
 /// other than A and AAAA, for every question, with the real answer (ID 0's or the query's, as the resolver gave it),
-/// never a stand-in, and nothing kept. `None` when the tool gives no answer to `asked`.
+/// never a stand-in. It keeps nothing itself: its caller keeps the answer with the tool's route's
+/// ([`super::resolver::answer_unnamed`]). `None` when the tool gives no answer to `asked`.
 pub(super) async fn real_answer(
     shared: &Arc<Shared>,
     chain: &Arc<Chain>,

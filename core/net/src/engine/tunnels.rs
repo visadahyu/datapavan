@@ -53,7 +53,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, oneshot, watch};
 
 /// The timers' tick, and the pause after which they run before a packet (the spike, "Timers and the
 /// clock").
@@ -100,6 +100,10 @@ const LARGEST: usize = 65_535;
 /// stay within a tenth of the network part's memory budget of 48 MB (ADR 0045); a phone's user needs a few. The screens
 /// hold the import to it, and `Tunnels::set` takes the first this many in order.
 pub const MAX_TUNNELS: usize = 8;
+
+/// How many of the engine's own lookups through a tunnel may wait for their answers at once (ADR 0058, decision 3): as
+/// many as Android's resolver asks at once, a few dozen.
+const ASKS: usize = 64;
 
 /// One configuration the network part sets, under the number the network part gave it.
 #[derive(Clone, Debug)]
@@ -226,7 +230,7 @@ pub struct TunnelState {
 type FlowKey = (u8, SocketAddr, SocketAddr);
 /// What the way back reads: the tunnel, protocol, where the flow went inside the tunnel, and the app's
 /// port, which the configuration's address keeps.
-type BackKey = (u32, u8, SocketAddr, u16);
+pub(super) type BackKey = (u32, u8, SocketAddr, u16);
 /// An echo's key: the app's address, its identifier, and the address it pings.
 type EchoKey = (IpAddr, u16, IpAddr);
 
@@ -448,6 +452,9 @@ struct Table {
     ended: Vec<u64>,
     /// The engine's tunnel, for the tasks the table starts, and the network's changes they follow.
     tun: Option<(Arc<Tun>, watch::Receiver<u64>)>,
+    /// The engine's own lookups through a tunnel that wait for their answers, by the way back's key (ADR 0058,
+    /// decision 3): Android's resolver's, which the engine answers itself.
+    asks: HashMap<BackKey, oneshot::Sender<Vec<u8>>>,
 }
 
 impl Default for Table {
@@ -467,6 +474,7 @@ impl Default for Table {
             generations: 0,
             ended: Vec::new(),
             tun: None,
+            asks: crate::map(),
         }
     }
 }
@@ -768,6 +776,62 @@ impl Tunnels {
         if let Some(tunnel) = lock(&self.table).tunnels.get_mut(&t) {
             tunnel.unanswered = n;
         }
+    }
+
+    /// Sends `query` through the tunnel `t` to its configuration's DNS server, as a lookup of the engine's own (ADR 0058,
+    /// decision 3: Android's resolver's, which the engine answers itself, local names apart): from the configuration's
+    /// address, at a port the way back knows no flow by, into the tunnel's session. Gives what waits for the answer, which
+    /// the way back hands it ([`back`]), the key to give back with [`Tunnels::forget_ask`], and the tunnel whose task
+    /// must start. `None` where the tunnel has no configuration set, no DNS server its `AllowedIPs` let through, or too
+    /// many lookups wait.
+    pub(super) fn ask_dns(
+        &self,
+        shared: &Shared,
+        t: u32,
+        query: &[u8],
+    ) -> Option<(oneshot::Receiver<Vec<u8>>, BackKey, Option<u32>)> {
+        let mut table = lock(&self.table);
+        if table.asks.len() >= ASKS {
+            return None;
+        }
+        let tunnel = table.tunnels.get(&t)?;
+        let config = &tunnel.config;
+        let dns = config
+            .dns
+            .iter()
+            .copied()
+            .filter(|dns| config.peer.allows(*dns) && config.addresses.like(*dns).is_some())
+            .min_by_key(IpAddr::is_ipv6)?;
+        let from = config.addresses.like(dns)?;
+        let to = SocketAddr::new(dns, 53);
+        let mut port = [0u8; 2];
+        let key = (0..8).find_map(|_| {
+            getrandom::fill(&mut port).ok()?;
+            let key = (t, UDP, to, u16::from_be_bytes(port).max(1_024));
+            (!table.back.contains_key(&key) && !table.asks.contains_key(&key)).then_some(key)
+        })?;
+        let packet = packet::udp(SocketAddr::new(from, key.3), to, query)?;
+        let (sender, answer) = oneshot::channel();
+        table.asks.insert(key, sender);
+        let tunnel = table.tunnels.get_mut(&t)?;
+        tunnel.send(&packet, &shared.counters, shared.clock.since_boot());
+        Counters::add(&shared.counters.bytes_up, query.len() as u64);
+        let start = restart(tunnel, t);
+        Some((answer, key, start))
+    }
+
+    /// The engine's own lookup of `key` waits no more ([`Tunnels::ask_dns`]).
+    pub(super) fn forget_ask(&self, key: BackKey) {
+        lock(&self.table).asks.remove(&key);
+    }
+
+    /// The answer the tunnel `t` keeps for `query`'s question, as a tunnelled app's lookup is answered from it.
+    pub(super) fn cached_answer(&self, t: u32, query: &[u8], now: Duration) -> Option<Vec<u8>> {
+        lock(&self.table)
+            .tunnels
+            .get_mut(&t)?
+            .answers
+            .answer(query, now)
     }
 
     /// Whether any app is sent through any tunnel.
@@ -1256,6 +1320,26 @@ fn back(
         return (None, later);
     }
     let now = Instant::now();
+    // The answer to a lookup of the engine's own (ADR 0058, decision 3): handed to what waits for it, kept in the
+    // tunnel's answers as a tunnelled app's, never written to the tun.
+    if let Back::Transport(parsed) = &read
+        && parsed.protocol == UDP
+        && let Some(waiting) =
+            table
+                .asks
+                .remove(&(t, UDP, parsed.source, parsed.destination.port()))
+    {
+        if let Some(payload) = packet::udp_payload(&packet, parsed) {
+            Counters::add(&counters.bytes_down, payload.len() as u64);
+            Counters::add(&counters.tunnel_down, 1);
+            let answer = payload.to_vec();
+            if let Some(tunnel) = table.tunnels.get_mut(&t) {
+                tunnel.answers.insert(&answer, shared.clock.since_boot());
+            }
+            let _ = waiting.send(answer);
+        }
+        return (None, later);
+    }
     let packet = match read {
         Back::Transport(parsed) => {
             let Some(&key) =
@@ -1818,7 +1902,7 @@ pub(super) async fn open_udp(
 
 /// Starts the task of the tunnel `t`, which the caller marked as carried; with no engine's tunnel attached
 /// yet, which the loop attaches before any packet, the mark is taken back.
-fn start_task(shared: &Arc<Shared>, t: u32) {
+pub(super) fn start_task(shared: &Arc<Shared>, t: u32) {
     let attached = lock(&shared.tunnels.table).tun.clone();
     let Some((tun, changes)) = attached else {
         if let Some(tunnel) = lock(&shared.tunnels.table).tunnels.get_mut(&t) {
@@ -2240,6 +2324,30 @@ fn getrandom_id(id: &mut [u8; 2]) {
     hasher.write_u64(0);
     let [a, b, ..] = hasher.finish().to_le_bytes();
     *id = [a, b];
+}
+
+#[cfg(test)]
+impl Tunnels {
+    /// The tests' way to the DNS server of the tunnel `t` answering a lookup of the engine's own that waits through it
+    /// with `answer`, as the way back takes it: whether one waited and was handed it, and nothing went to the tun.
+    pub(super) fn answer_ask_for_tests(&self, shared: &Shared, t: u32, answer: &[u8]) -> bool {
+        let mut table = lock(&self.table);
+        let Some(&key) = table.asks.keys().find(|key| key.0 == t) else {
+            return false;
+        };
+        let Some(from) = table
+            .tunnels
+            .get(&t)
+            .and_then(|tunnel| tunnel.config.addresses.like(key.2.ip()))
+        else {
+            return false;
+        };
+        let Some(packet) = packet::udp(key.2, SocketAddr::new(from, key.3), answer) else {
+            return false;
+        };
+        let (written, _) = back(&mut table, shared, t, packet);
+        written.is_none() && !table.asks.contains_key(&key)
+    }
 }
 
 #[cfg(test)]
@@ -3210,6 +3318,177 @@ pub(super) mod tests {
             .tunnels
             .open((UDP, six, SocketAddr::from((at.dns6, 53))), flow(six));
         assert!(second.is_err());
+    }
+
+    /// A core that keeps every packet it is given to send.
+    struct Kept(Arc<Mutex<Vec<Vec<u8>>>>);
+
+    impl Core for Kept {
+        fn send(&mut self, packet: &[u8]) -> Sent {
+            lock(&self.0).push(packet.to_vec());
+            Sent::Data(vec![4; 32])
+        }
+        fn receive(&mut self, _: SocketAddr, _: &[u8]) -> Received {
+            Received::Keepalive
+        }
+        fn timers(&mut self) -> Timers {
+            Timers::Idle
+        }
+        fn keepalive(&mut self) -> Option<Vec<u8>> {
+            None
+        }
+        fn handshake(&mut self) -> Option<Vec<u8>> {
+            None
+        }
+        fn session_age(&self) -> Option<Duration> {
+            None
+        }
+        fn keeps_alive(&self) -> bool {
+            false
+        }
+    }
+
+    /// ADR 0058, decision 3: a lookup of Android's resolver, which the engine answers itself, enters the default tunnel
+    /// rewritten to the configuration's DNS server, from the configuration's address, the question as asked; the
+    /// server's answer comes back to the engine alone, kept in the tunnel's answers, and nothing reaches the tun.
+    #[test]
+    fn the_resolvers_lookup_enters_the_tunnel_to_the_configurations_dns() {
+        let shared = shared();
+        shared.tunnels.set(&setting(
+            vec![configured(1, "0.0.0.0/0", false)],
+            &[(10_300, 1)],
+            false,
+        ));
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        {
+            let mut table = lock(&shared.tunnels.table);
+            let core = Box::new(Kept(Arc::clone(&sent)));
+            table.tunnels.insert(
+                1,
+                Tunnel::with_core(&configured(1, "0.0.0.0/0", false), core, 9),
+            );
+        }
+        let Some(question) = query("printer.example", crate::answers::A) else {
+            unreachable!("a query")
+        };
+        let Some((mut answer, key, _)) = shared.tunnels.ask_dns(&shared, 1, &question) else {
+            unreachable!("asked")
+        };
+        let packets = lock(&sent).clone();
+        assert_eq!(packets.len(), 1);
+        let Ok(parsed) = packet::parse(&packets[0]) else {
+            unreachable!("a packet")
+        };
+        assert_eq!(
+            parsed.destination,
+            SocketAddr::from(([10, 77, 0, 1], 53)),
+            "the configuration's DNS server"
+        );
+        assert_eq!(
+            parsed.source,
+            SocketAddr::from(([10, 77, 0, 2], key.3)),
+            "the configuration's address"
+        );
+        assert_eq!(
+            packet::udp_payload(&packets[0], &parsed),
+            Some(&question[..])
+        );
+        // The server's answer: the question as asked, one address, a minute to live.
+        let end = 12 + question[12..].iter().position(|&b| b == 0).unwrap_or(0) + 5;
+        let mut reply = question[..2].to_vec();
+        reply.extend_from_slice(&[0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]);
+        reply.extend_from_slice(&question[12..end]);
+        reply.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 10, 77, 0, 9]);
+        assert!(shared.tunnels.answer_ask_for_tests(&shared, 1, &reply));
+        assert_eq!(
+            answer.try_recv().ok(),
+            Some(reply.clone()),
+            "handed to the engine"
+        );
+        assert!(
+            shared
+                .tunnels
+                .cached_answer(1, &question, shared.clock.since_boot())
+                .is_some(),
+            "kept in the tunnel's answers"
+        );
+        assert!(
+            !shared.tunnels.answer_ask_for_tests(&shared, 1, &reply),
+            "once"
+        );
+        // A lookup given up leaves no place behind.
+        let Some((_, key, _)) = shared.tunnels.ask_dns(&shared, 1, &question) else {
+            unreachable!("asked")
+        };
+        shared.tunnels.forget_ask(key);
+        assert!(lock(&shared.tunnels.table).asks.is_empty());
+    }
+
+    /// ADR 0058 and the review of 2026-12-09: the UDP flows of no app's and of Android's resolver's lookups through the
+    /// default tunnel end when the default moves or no app goes through a tunnel any more; an app's own flows keep their
+    /// way while their app's route stays.
+    #[test]
+    fn the_default_moving_ends_the_flows_of_no_app_and_of_the_resolver() {
+        let shared = shared();
+        let two = vec![
+            configured(1, "0.0.0.0/0", false),
+            configured(2, "0.0.0.0/0", false),
+        ];
+        shared
+            .tunnels
+            .set(&setting(two.clone(), &[(10_300, 1)], false));
+        let at = shared.addresses;
+        let open = |port: u16, uid: Option<u32>| {
+            let app = SocketAddr::from((at.tun4, port));
+            let flow = Tflow {
+                tunnel: 1,
+                uid,
+                id: 0,
+                bytes: None,
+                from: SocketAddr::from(([10, 77, 0, 2], port)),
+                to: SocketAddr::from(([10, 77, 0, 1], 53)),
+                lookups: true,
+                last: Instant::now(),
+                last_up: Instant::now(),
+                asking: false,
+                held: Vec::new(),
+                fin_up: false,
+                fin_down: false,
+                reset: false,
+                closed: None,
+            };
+            assert!(
+                shared
+                    .tunnels
+                    .open((UDP, app, SocketAddr::from((at.dns4, 53))), flow)
+                    .is_ok()
+            );
+        };
+        let open_now = |shared: &Shared| lock(&shared.tunnels.table).flows.len();
+        open(5_001, None);
+        open(5_002, Some(super::super::unnamed::AID_DNS));
+        open(5_003, Some(10_300));
+        assert_eq!(open_now(&shared), 3);
+        // The same default set again: nothing ends.
+        shared
+            .tunnels
+            .set(&setting(two.clone(), &[(10_300, 1)], false));
+        assert_eq!(open_now(&shared), 3);
+        // The user's default moves to the second: the flows of no app and of the resolver end, the app's stays.
+        shared.tunnels.set(&TunnelSetting {
+            default: Some(2),
+            ..setting(two.clone(), &[(10_300, 1)], false)
+        });
+        assert_eq!(open_now(&shared), 1, "only the app's own");
+        open(5_004, Some(super::super::unnamed::AID_DNS));
+        // No app goes through a tunnel any more: they end too.
+        shared.tunnels.set(&setting(two, &[], false));
+        assert!(
+            !lock(&shared.tunnels.table).flows.values().any(|flow| flow
+                .uid
+                .is_none_or(|uid| uid == super::super::unnamed::AID_DNS)),
+            "none of no app's or the resolver's left"
+        );
     }
 
     #[test]

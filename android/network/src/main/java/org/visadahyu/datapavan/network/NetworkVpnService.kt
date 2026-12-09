@@ -1264,8 +1264,10 @@ class NetworkVpnService : VpnService() {
         // tunnelled app falls to the held chain too ([applyChain]); every installed app is named, and one installed
         // meanwhile is asked of the network part, which answers the held chain's way ([routeOfApp]).
         if (held) {
-            Engine.nativeTunnelRoutes(IntArray(0), IntArray(0), logDestinations = false)
+            // The hold first, so that no lookup Android names no app for goes another way between the two hand-overs
+            // (ADR 0058, decision 1; the review of 2026-12-09, minor 8).
             handKnownApps(installedUids(), held = true)
+            Engine.nativeTunnelRoutes(IntArray(0), IntArray(0), logDestinations = false)
             routesSet = emptyList()
             routesKnown = true
             return
@@ -1408,10 +1410,11 @@ class NetworkVpnService : VpnService() {
     private fun holdEveryApp() {
         @Suppress("DEPRECATION")
         val uids = packageManager.getInstalledApplications(0).map { it.uid }.distinct()
+        // An app installed meanwhile is asked of the network part, which cannot say: it is held too. The hold first, so
+        // that no lookup Android names no app for goes another way before the routes (ADR 0058, decision 1).
+        handKnownApps(uids.toIntArray(), held = true)
         Engine.nativeTunnelOrder(intArrayOf(HOLD_TUNNEL))
         Engine.nativeTunnelRoutes(uids.toIntArray(), IntArray(uids.size) { HOLD_TUNNEL }, logDestinations = false)
-        // An app installed meanwhile is asked of the network part, which cannot say: it is held too.
-        handKnownApps(uids.toIntArray(), held = true)
         routesSet = uids.map { it to HOLD_TUNNEL }
         Log.w(TAG, "Every app is held until the configurations' state opens")
     }

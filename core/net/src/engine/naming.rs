@@ -46,11 +46,10 @@ impl Shared {
             .get_held(destination.ip(), uid, Instant::now())
             .map(|(name, held_until)| (name.to_owned(), held_until));
         if let Some((name, held_until)) = held {
-            // The chained tool's own direct flow teaches its name to the lookups Android names no app for (ADR 0058,
-            // decision 4's third rung), the names' lock let go.
-            if let Some(uid) = uid {
-                self.tool_flow_named(uid, &name);
-            }
+            // While a chain is on, the chained tool's own direct flow may teach its name to the lookups Android names no
+            // app for, and any other flow's name is never the tool's (ADR 0058, decision 4's third rung), the names'
+            // lock let go.
+            self.tool_flow_named(uid, destination, &name);
             return Begun {
                 id,
                 name: Some(name),
@@ -346,8 +345,10 @@ impl Shared {
     /// for whose flows the name may go to that proxy (S2's review, M2); and a messenger's lookup counts for its hellos
     /// ([`Shared::looked_up`]). Not for an app's own resolver's answer, which names nothing in the shared scope.
     pub(super) fn passed(&self, uid: Option<u32>, answer: &[u8]) {
+        // The chained tool's lookups and Android's resolver's are noted too, by which alone a name is learned as the
+        // tool's (ADR 0058, decision 4's third rung; [`Shared::tool_flow_named`]).
         if let Some(uid) = uid
-            && self.beneath_held()
+            && (self.beneath_held() || self.notes_asker(uid))
         {
             noted(self, uid, answer);
         }

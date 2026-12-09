@@ -76,7 +76,7 @@ impl Carried {
     }
 
     /// Whether a request of `key` was made within [`CARRIED`] before `now`.
-    fn holds(&self, key: u64, now: Duration) -> bool {
+    pub(super) fn holds(&self, key: u64, now: Duration) -> bool {
         self.asked.iter().any(|&(asked, at)| {
             asked == key && at.is_some_and(|at| now.saturating_sub(at) < CARRIED)
         })

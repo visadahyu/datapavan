@@ -8,8 +8,9 @@
 //! - Android's encrypted DNS goes directly (decision 2): it is encrypted to the provider the user chose; its DNS over
 //!   TLS, and from Android 13 its DNS over HTTPS (TCP, or QUIC on UDP, to port 443), which the coordinator added on
 //!   2026-12-09;
-//! - a lookup, while any app goes through a tunnel, goes through the default tunnel to its configuration's DNS server
-//!   (decision 3), and while that tunnel does not answer, or no configuration is set, as below;
+//! - a lookup, while any app goes through a tunnel, is answered by the engine through the default tunnel, by its
+//!   configuration's DNS server (decision 3), local names and the network's own by the network's resolver (decision 6);
+//!   while that tunnel does not answer, or no configuration is set, as below;
 //! - while the chain sends any app through the tool, it goes by the network part's encrypted ways directly, then also
 //!   through the tool, and last, outside strict, to the network's resolver in plain for a name the tool's own flows
 //!   connected to in this run alone (decision 4, its rungs in [`super::resolver::answer_unnamed`]);
@@ -19,14 +20,16 @@
 //! too. The engine counts which UIDs asked the network part's DNS address in the last minute, for the screen's line on
 //! a phone whose resolver names no app (decision 8).
 
-use super::chain::{Chain, Route};
+use super::chain::{Carried, Chain, Route};
 use super::{Shared, lock};
 use crate::packet::{TCP, UDP};
-use std::collections::VecDeque;
+use crate::standins::is_stand_in;
+use std::collections::{HashSet, VecDeque};
+use std::hash::BuildHasher;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Android's resolver's own UID (`AID_DNS`).
 pub(super) const AID_DNS: u32 = 1051;
@@ -47,21 +50,29 @@ pub(super) const ASKERS_WINDOW: Duration = Duration::from_mins(1);
 /// first.
 const TOOL_NAMES: usize = 64;
 
+/// How many names that named another app's flow are kept, as keyed hashes, so that none of them is ever learned as the
+/// tool's: a day's browsing, the oldest let go first.
+const OTHER_NAMES: usize = 4_096;
+
 /// Where a lookup Android names no app for goes.
 #[derive(Clone, Debug)]
 pub(super) enum LookupRoute {
-    /// By a route of the other flows: directly (decisions 2 and 5), through the default tunnel (decision 3), or
-    /// nowhere while every app is held.
+    /// By a route of the other flows: directly (decisions 2 and 5), or nowhere while every app is held. An app's own
+    /// lookups go by their app's route, a tunnel's among them.
     Route(Route),
+    /// Answered by the engine through the default tunnel of this number, by its configuration's DNS server, while it
+    /// answers (decision 3); local names and the network's own by the network's resolver (decision 6).
+    Tunnel(u32),
     /// By the network part's encrypted ways directly, then also through this tool's path, if one (decision 4).
     Encrypted(Option<Arc<Chain>>),
 }
 
 impl LookupRoute {
-    /// Whether a flow that went `self`'s way may go on now that the way is `now`: the same kind, through the same tool
-    /// reached the same way.
+    /// Whether a flow that went `self`'s way may go on now that the way is `now`: the same kind, through the same
+    /// tunnel, or the same tool reached the same way.
     pub(super) fn same_as(&self, now: &Self) -> bool {
         match (self, now) {
+            (Self::Tunnel(one), Self::Tunnel(other)) => one == other,
             (Self::Encrypted(None), Self::Encrypted(None)) => true,
             (Self::Encrypted(Some(one)), Self::Encrypted(Some(other))) => one.same_tool(other),
             _ => false,
@@ -77,39 +88,82 @@ pub(super) struct Askers {
     apps: AtomicU64,
 }
 
-/// The names the tool's own flows connected to directly in this run, learned from the DNS answers that named their
-/// addresses (decision 4's third rung, the maintainer's word of 2026-12-09, «بله، فقط نام ابزار»): in memory only, never
-/// logged nor written, and let go when the chain goes off or its tool changes, when ADR 0047's profile clears what the
-/// network part holds, and with the engine.
-#[derive(Default)]
-pub(super) struct ToolNames(VecDeque<String>);
+/// The names the tool's own flows connected to directly in this run, for decision 4's third rung (the maintainer's word
+/// of 2026-12-09, «بله، فقط نام ابزار»: the tool's own server names alone), and the names that named any other flow, which
+/// are never the tool's. A name is the tool's only where nothing else can have chosen it (the review of 2026-12-09,
+/// critical 1; [`Shared::tool_flow_named`]). In memory only, never logged nor written, and let go when the chain goes
+/// off or its tool's UID changes, when ADR 0047's profile clears what the network part holds, and with the engine.
+pub(super) struct ToolNames {
+    names: VecDeque<String>,
+    /// The names that named a flow of another UID, as keyed hashes, the oldest first.
+    others: HashSet<u64>,
+    order: VecDeque<u64>,
+    hasher: std::hash::RandomState,
+}
+
+impl Default for ToolNames {
+    fn default() -> Self {
+        Self {
+            names: VecDeque::new(),
+            others: HashSet::with_hasher(crate::keys()),
+            order: VecDeque::new(),
+            hasher: crate::keys(),
+        }
+    }
+}
+
+/// A host name as names compare: in lower case, without a trailing dot.
+fn compared(name: &str) -> String {
+    name.trim_end_matches('.').to_ascii_lowercase()
+}
 
 impl ToolNames {
-    /// Notes `name`, the newest.
+    /// Notes `name` as the tool's, the newest, unless it named another flow.
     fn note(&mut self, name: &str) {
-        let name = name.trim_end_matches('.').to_ascii_lowercase();
-        if name.is_empty() {
+        let name = compared(name);
+        if name.is_empty() || self.others.contains(&self.hasher.hash_one(&name)) {
             return;
         }
-        self.0.retain(|kept| *kept != name);
-        if self.0.len() == TOOL_NAMES {
-            self.0.pop_front();
+        self.names.retain(|kept| *kept != name);
+        if self.names.len() == TOOL_NAMES {
+            self.names.pop_front();
         }
-        self.0.push_back(name);
+        self.names.push_back(name);
+    }
+
+    /// Notes that `name` named a flow of another UID than the tool's: never the tool's from now on, and no longer if it
+    /// was.
+    fn named_another(&mut self, name: &str) {
+        let name = compared(name);
+        let hash = self.hasher.hash_one(&name);
+        self.names.retain(|kept| *kept != name);
+        if !self.others.insert(hash) {
+            return;
+        }
+        self.order.push_back(hash);
+        if self.order.len() > OTHER_NAMES
+            && let Some(oldest) = self.order.pop_front()
+        {
+            self.others.remove(&oldest);
+        }
     }
 
     fn holds(&self, name: &str) -> bool {
         let name = name.trim_end_matches('.');
-        self.0.iter().any(|kept| kept.eq_ignore_ascii_case(name))
+        self.names
+            .iter()
+            .any(|kept| kept.eq_ignore_ascii_case(name))
     }
 
     pub(super) fn clear(&mut self) {
-        self.0.clear();
+        self.names.clear();
+        self.others.clear();
+        self.order.clear();
     }
 
     #[cfg(test)]
     pub(super) fn len(&self) -> usize {
-        self.0.len()
+        self.names.len()
     }
 }
 
@@ -126,7 +180,10 @@ impl Shared {
         protocol: u8,
         destination: SocketAddr,
     ) -> bool {
-        let elsewhere = || !super::tunnels::own_address(self, destination.ip());
+        // Neither the network part's own address nor a stand-in, which only the tool reaches (ADR 0038).
+        let elsewhere = || {
+            !super::tunnels::own_address(self, destination.ip()) && !is_stand_in(destination.ip())
+        };
         match (uid, protocol, destination.port()) {
             (Some(AID_DNS), _, port) if self.is_tunnel_dns(destination.ip()) => {
                 port == 53 && (protocol == UDP || protocol == TCP)
@@ -138,14 +195,25 @@ impl Shared {
         }
     }
 
-    /// The way of a UDP mapping of Android's resolver's own UID, which only its DNS over HTTPS on QUIC opens (decision
-    /// 2): directly, or nowhere while every app is held. A mapping asks it again when the chain or the tunnels are set
-    /// anew, as an app's mapping asks its app's route.
-    pub(super) fn resolver_mapping_route(&self) -> Route {
-        if self.tunnels.holds_every_app() {
-            Route::Refused
-        } else {
+    /// The way of a UDP mapping of Android's resolver's own UID, whose `peers` are the destinations it reached: directly
+    /// while each of them is its DNS over HTTPS on QUIC as decision 1 (b) names it (decision 2), else nowhere, as the
+    /// rule for apps the network part was not told of has it. A mapping asks it again when the chain or the tunnels are
+    /// set anew, as an app's mapping asks its app's route.
+    pub(super) fn resolver_mapping_route(
+        &self,
+        mut peers: impl Iterator<Item = SocketAddr>,
+    ) -> Route {
+        if !self.tunnels.holds_every_app()
+            && peers.all(|peer| {
+                matches!(
+                    self.lookup_route(Some(AID_DNS), UDP, peer),
+                    Some(LookupRoute::Route(Route::Direct))
+                )
+            })
+        {
             Route::Direct
+        } else {
+            Route::Refused
         }
     }
 
@@ -172,7 +240,7 @@ impl Shared {
         // Through the default tunnel while it answers (decision 3, as ADR 0035's question 7 sends a flow of no app).
         if let Some(t) = self.tunnels.route_of(None) {
             if self.tunnels.answering(t) {
-                return Some(LookupRoute::Route(Route::Tunnel(t)));
+                return Some(LookupRoute::Tunnel(t));
             }
             return Some(LookupRoute::Encrypted(tool));
         }
@@ -220,21 +288,93 @@ impl Shared {
         within(&self.askers.resolver) && !within(&self.askers.apps)
     }
 
-    /// A flow of the app `uid` begins, named `name` by DNS: the chained tool's own flow that goes directly notes the name
-    /// for decision 4's third rung. Every other app's costs one look at the chain.
-    pub(super) fn tool_flow_named(&self, uid: u32, name: &str) {
-        if self.chain().is_some_and(|chain| chain.tool == uid) {
-            self.tool_named(uid, name);
+    /// A flow of `uid` to `destination` begins, named `name` by DNS, while a chain is on: the chained tool's own flow may
+    /// teach the name to decision 4's third rung ([`Shared::tool_named`]); any other flow's name is never the tool's.
+    /// Without a chain it costs one look at the chain.
+    pub(super) fn tool_flow_named(&self, uid: Option<u32>, destination: SocketAddr, name: &str) {
+        let Some(tool) = self.chain().map(|chain| chain.tool) else {
+            return;
+        };
+        if uid == Some(tool) {
+            self.tool_named(tool, destination, name);
+        } else {
+            lock(&self.tool_names).named_another(name);
         }
     }
 
-    /// The tool's flow named `name`, if it goes directly. Out of line: only the tool's flows reach it.
+    /// The tool's flow to `destination` named `name` teaches it, only where nothing else can have chosen it (the review
+    /// of 2026-12-09, critical 1):
+    /// - the flow goes directly, and is not one the tool opened for a chained app's request, by the address or the name
+    ///   the chain asked it for in the last ten seconds ([`Carried`], R10): a tool's direct rules (a country's sites, the
+    ///   local network) carry chained apps' flows from its own UID;
+    /// - the name is the only one Android's resolver's answers still give the address, none given before it still held,
+    ///   so that an address shared by many names (a CDN in front of the tool's server) or one another app's zone points
+    ///   at teaches nothing, and the answer went to the tool's own lookup; or, on a phone whose resolver names no app
+    ///   (Android 10: every lookup its own UID's), to the resolver's;
+    /// - it never named another UID's flow in this run.
+    ///
+    /// A tool that connects by an address it never looked up teaches nothing, and on Android 10 an app that points a
+    /// zone of its own at the tool's server address, which no other name holds, could still have its name learned: it
+    /// then goes in plain only when the encrypted ways and the tool give no answer, outside strict. Out of line: only the
+    /// tool's flows reach it.
     #[cold]
     #[inline(never)]
-    fn tool_named(&self, uid: u32, name: &str) {
-        if matches!(self.app_route(Some(uid)), Route::Direct) {
+    fn tool_named(&self, tool: u32, destination: SocketAddr, name: &str) {
+        if !matches!(self.app_route(Some(tool)), Route::Direct) {
+            return;
+        }
+        let since_boot = self.clock.since_boot();
+        let carried = {
+            let carried = lock(&self.carried);
+            carried.holds(
+                Carried::key(Some(destination.ip()), "", destination.port()),
+                since_boot,
+            ) || carried.holds(Carried::key(None, name, destination.port()), since_boot)
+        };
+        if carried {
+            return;
+        }
+        let only_resolver = self.only_resolver_asks();
+        let now = Instant::now();
+        let sole = {
+            let names = lock(&self.names);
+            names
+                .sole(destination.ip(), tool, now)
+                .or_else(|| {
+                    only_resolver
+                        .then(|| names.sole(destination.ip(), AID_DNS, now))
+                        .flatten()
+                })
+                .map(compared)
+        };
+        if sole == Some(compared(name)) {
             lock(&self.tool_names).note(name);
         }
+    }
+
+    /// The chained tool's flows open now, named by DNS, teach their names as their beginnings would have, when the chain
+    /// is set with a new tool (the review's minor 7): its server connection made before the chain was set.
+    pub(super) fn seed_tool_names(&self, tool: u32) {
+        let named: Vec<(SocketAddr, String)> = lock(&self.live)
+            .values()
+            .filter(|live| live.flow.uid == Some(tool) && live.flow.named_by == super::NamedBy::Dns)
+            .filter_map(|live| {
+                live.flow
+                    .name
+                    .clone()
+                    .map(|name| (live.flow.destination, name))
+            })
+            .collect();
+        for (destination, name) in named {
+            self.tool_named(tool, destination, &name);
+        }
+    }
+
+    /// Whether a lookup of `uid` is noted for [`crate::names::Names::sole`], which the tool's names are learned by:
+    /// Android's resolver's, and a circumvention tool's, the chained one or one handed, so that a tool chained later
+    /// learns from its lookups before it.
+    pub(super) fn notes_asker(&self, uid: u32) -> bool {
+        uid == AID_DNS || self.is_tool(Some(uid))
     }
 
     /// Whether the tool's own flows connected to `name` in this run.
@@ -245,6 +385,14 @@ impl Shared {
     /// The lines decision 8 and the checks read, after the resolver's (`Engine::dns_status`): `unnamed-only 0|1`.
     pub(super) fn unnamed_status(&self) -> String {
         format!("unnamed-only {}\n", u8::from(self.only_resolver_asks()))
+    }
+}
+
+#[cfg(test)]
+impl Shared {
+    /// The tests' way to a name of the tool's.
+    pub(super) fn tool_name_for_tests(&self, name: &str) {
+        lock(&self.tool_names).note(name);
     }
 }
 
@@ -306,7 +454,7 @@ mod tests {
             (route, wanted),
             (Some(LookupRoute::Route(Route::Direct)), "direct")
                 | (Some(LookupRoute::Route(Route::Refused)), "refused")
-                | (Some(LookupRoute::Route(Route::Tunnel(1))), "tunnel")
+                | (Some(LookupRoute::Tunnel(1)), "tunnel")
         )
     }
 
@@ -365,6 +513,11 @@ mod tests {
         assert!(!shared.is_unnamed(Some(AID_DNS), UDP, dns(&shared, DOH)));
         let tun = SocketAddr::new(IpAddr::V4(shared.addresses.tun4), DOH);
         assert!(!shared.is_unnamed(Some(AID_DNS), UDP, tun));
+        // Minor 5: never to a stand-in, which only the tool reaches.
+        let stand_in = SocketAddr::from(([198, 18, 0, 7], DOT));
+        assert!(!shared.is_unnamed(Some(AID_DNS), TCP, stand_in));
+        assert!(!shared.is_unnamed(Some(ROOT), TCP, stand_in));
+        assert!(!shared.is_unnamed(Some(AID_DNS), UDP, SocketAddr::from(([198, 18, 0, 7], DOH))));
     }
 
     /// Decision 2, as the coordinator extended it on 2026-12-09: Android's DNS over HTTPS, TCP or QUIC to port 443, goes
@@ -385,7 +538,16 @@ mod tests {
             matches!(shared.route(Some(AID_DNS), doh), Route::Refused),
             "the rule for apps not told of"
         );
-        assert!(matches!(shared.resolver_mapping_route(), Route::Direct));
+        assert!(matches!(
+            shared.resolver_mapping_route([doh].into_iter()),
+            Route::Direct
+        ));
+        // Minor 6: a mapping of the resolver's to anything else is refused, as the rule for apps not told of has it.
+        let other = SocketAddr::from(([8, 8, 8, 8], 5_353));
+        assert!(matches!(
+            shared.resolver_mapping_route([doh, other].into_iter()),
+            Route::Refused
+        ));
         *lock(&shared.chain) = Some(Arc::new(chain(None)));
         for protocol in [TCP, UDP] {
             assert!(
@@ -404,7 +566,10 @@ mod tests {
                 "refused"
             ));
         }
-        assert!(matches!(shared.resolver_mapping_route(), Route::Refused));
+        assert!(matches!(
+            shared.resolver_mapping_route([doh].into_iter()),
+            Route::Refused
+        ));
     }
 
     /// Decisions 1 and 3: with the network part's known apps set, a lookup of the resolver goes through the default tunnel
@@ -576,39 +741,156 @@ mod tests {
         assert_eq!(shared.unnamed_status(), "unnamed-only 1\n");
     }
 
-    /// Decision 4's third rung learns only the chained tool's own names, from its flows that go directly; another app's
-    /// and a tunnelled tool's teach nothing, and the names go with the chain and with the profile's clear.
-    #[test]
-    fn only_the_tools_direct_flows_teach_names_within_a_bound() {
-        let shared = shared();
-        shared.tool_flow_named(TOOL, "server.example.");
-        assert!(!shared.tool_connected_to("server.example"), "no chain");
-        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[APP]))));
-        shared.tool_flow_named(APP, "app.example");
-        shared.tool_flow_named(TOOL, "Server.Example.");
-        assert!(shared.tool_connected_to("server.example"));
-        assert!(shared.tool_connected_to("SERVER.example."));
-        assert!(
-            !shared.tool_connected_to("app.example"),
-            "a chained app's name"
+    /// An answer of Android's resolver giving `name` the address `at`, as the engine passes it to the lookup of `asker`:
+    /// learned for every app's flows, and its asker noted where it is the tool or the resolver itself.
+    fn answered(shared: &Shared, asker: u32, name: &str, at: [u8; 4]) {
+        let mut answer = vec![0, 0, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+        for label in name.split('.') {
+            answer.push(u8::try_from(label.len()).unwrap_or(0));
+            answer.extend_from_slice(label.as_bytes());
+        }
+        answer.push(0);
+        answer.extend_from_slice(&[0, 1, 0, 1, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+        answer.extend_from_slice(&at);
+        shared.learn(&answer, None);
+        shared.passed(Some(asker), &answer);
+    }
+
+    /// A flow of `uid` to `at`, port 443, begins, named by DNS as the engine names it.
+    fn connects(shared: &Shared, uid: u32, at: [u8; 4]) {
+        let destination = SocketAddr::from((at, 443));
+        let begun = shared.begin(destination, Some(uid));
+        assert_eq!(
+            begun.named_by,
+            super::super::NamedBy::Dns,
+            "a flow named by DNS"
         );
+    }
+
+    /// Decision 4's third rung learns the chained tool's own server name from its direct flow to the address its own
+    /// lookup was given (the review of 2026-12-09, critical 1): never without a chain, nor a tunnelled tool's; within a
+    /// bound.
+    #[test]
+    fn the_tool_teaches_its_own_server_name() {
+        let shared = shared();
+        answered(&shared, TOOL, "vpn.tool.example", [192, 0, 2, 10]);
+        connects(&shared, TOOL, [192, 0, 2, 10]);
+        assert!(!shared.tool_connected_to("vpn.tool.example"), "no chain");
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[APP]))));
+        answered(&shared, TOOL, "vpn.tool.example", [192, 0, 2, 10]);
+        connects(&shared, TOOL, [192, 0, 2, 10]);
+        assert!(shared.tool_connected_to("vpn.tool.example"));
+        assert!(shared.tool_connected_to("VPN.tool.example."));
         for n in 0..TOOL_NAMES {
-            shared.tool_flow_named(TOOL, &format!("n{n}.example"));
+            shared.tool_name_for_tests(&format!("n{n}.example"));
         }
         assert!(
-            !shared.tool_connected_to("server.example"),
+            !shared.tool_connected_to("vpn.tool.example"),
             "the oldest let go past the bound"
         );
         assert_eq!(lock(&shared.tool_names).len(), TOOL_NAMES);
         lock(&shared.tool_names).clear();
+        // On Android 10 the tool's lookup is the resolver's own: it teaches there, where the resolver alone asks.
+        shared.lookup_asked(Some(AID_DNS));
+        answered(&shared, AID_DNS, "ten.tool.example", [192, 0, 2, 11]);
+        connects(&shared, TOOL, [192, 0, 2, 11]);
+        assert!(shared.tool_connected_to("ten.tool.example"));
+        // Where apps' lookups carry their own UIDs, the resolver's answer teaches nothing.
+        shared.lookup_asked(Some(APP));
+        answered(&shared, AID_DNS, "eleven.tool.example", [192, 0, 2, 12]);
+        connects(&shared, TOOL, [192, 0, 2, 12]);
+        assert!(!shared.tool_connected_to("eleven.tool.example"));
         // A tool sent through a tunnel does not go directly: its names teach nothing.
         shared.tunnels.set(&TunnelSetting {
             tunnels: vec![configured(1, "0.0.0.0/0", false)],
             routes: [(TOOL, 1)].into_iter().collect(),
             ..TunnelSetting::default()
         });
-        shared.tool_flow_named(TOOL, "tunnelled.example");
+        answered(&shared, TOOL, "tunnelled.example", [192, 0, 2, 13]);
+        connects(&shared, TOOL, [192, 0, 2, 13]);
         assert!(!shared.tool_connected_to("tunnelled.example"));
+    }
+
+    /// Critical 1 (a): an address shared by many names, a CDN in front of the tool's server, teaches none of them, though
+    /// the tool's own lookup gave it last.
+    #[test]
+    fn a_shared_address_teaches_nothing() {
+        let shared = shared();
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[APP]))));
+        answered(&shared, OTHER, "site.example", [192, 0, 2, 20]);
+        answered(&shared, TOOL, "front.tool.example", [192, 0, 2, 20]);
+        connects(&shared, TOOL, [192, 0, 2, 20]);
+        assert!(!shared.tool_connected_to("front.tool.example"));
+        assert!(!shared.tool_connected_to("site.example"));
+    }
+
+    /// Critical 1 (b): a flow the tool opens directly for a chained app, by its own routing rules (a country's sites, the
+    /// local network), teaches nothing: tied to what the chain asked the tool for, or named by the chained app's own
+    /// flow first; and a name learned before goes once another app's flow is named by it. On Android 10, where the
+    /// chained app's lookup is the resolver's, as the tool's own.
+    #[test]
+    fn a_direct_flow_the_tool_makes_for_a_chained_app_teaches_nothing() {
+        let shared = shared();
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[APP]))));
+        shared.lookup_asked(Some(AID_DNS));
+        // The chained app's connection asks the tool for the address, which the tool reaches directly.
+        answered(&shared, AID_DNS, "local-site.example", [192, 0, 2, 30]);
+        assert!(
+            shared
+                .tool_target(SocketAddr::from(([192, 0, 2, 30], 443)))
+                .is_some()
+        );
+        connects(&shared, TOOL, [192, 0, 2, 30]);
+        assert!(
+            !shared.tool_connected_to("local-site.example"),
+            "tied to what the chain asked"
+        );
+        // The chained app's own flow named first, the chain's request older than its window.
+        answered(&shared, AID_DNS, "other-site.example", [192, 0, 2, 31]);
+        connects(&shared, APP, [192, 0, 2, 31]);
+        connects(&shared, TOOL, [192, 0, 2, 31]);
+        assert!(
+            !shared.tool_connected_to("other-site.example"),
+            "it named a chained app's flow"
+        );
+        // Learned, then another app's flow is named by it: no longer the tool's.
+        answered(&shared, AID_DNS, "later.example", [192, 0, 2, 32]);
+        connects(&shared, TOOL, [192, 0, 2, 32]);
+        assert!(shared.tool_connected_to("later.example"));
+        connects(&shared, OTHER, [192, 0, 2, 32]);
+        assert!(
+            !shared.tool_connected_to("later.example"),
+            "dropped once another app's flow is named by it"
+        );
+        connects(&shared, TOOL, [192, 0, 2, 32]);
+        assert!(
+            !shared.tool_connected_to("later.example"),
+            "never learned again"
+        );
+    }
+
+    /// Critical 1 (c): a name another app chose for the tool's server address, a zone of its own pointed at it, teaches
+    /// nothing: the tool's own name is still held for the address, or, where lookups carry their apps' UIDs, the answer
+    /// went to that app, not to the tool.
+    #[test]
+    fn a_name_another_app_chose_for_the_tools_address_teaches_nothing() {
+        let shared = shared();
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[APP]))));
+        answered(&shared, TOOL, "vpn.tool.example", [192, 0, 2, 40]);
+        answered(&shared, OTHER, "chosen.example", [192, 0, 2, 40]);
+        connects(&shared, TOOL, [192, 0, 2, 40]);
+        assert!(
+            !shared.tool_connected_to("chosen.example"),
+            "the tool's own name still held"
+        );
+        assert!(
+            !shared.tool_connected_to("vpn.tool.example"),
+            "nor the tool's, while another is the address's last"
+        );
+        // The tool connects by an address it never looked up: the other app's name alone teaches nothing either.
+        answered(&shared, OTHER, "alone.example", [192, 0, 2, 41]);
+        connects(&shared, TOOL, [192, 0, 2, 41]);
+        assert!(!shared.tool_connected_to("alone.example"));
     }
 
     /// A platform for an engine of the tests' own, which runs no thread: every flow its own app's.
@@ -625,8 +907,9 @@ mod tests {
     }
 
     /// The names the tool's own flows connected to are this run's alone: kept in memory, let go when the chain goes off
-    /// or its tool changes, when ADR 0047's profile clears what the network part holds, and never handed to the next
-    /// engine, which starts with none (nothing of them is written anywhere: the hand-over has no place for them).
+    /// or its tool's UID changes, not when the same tool is reached another way, when ADR 0047's profile clears what the
+    /// network part holds, and never handed to the next engine, which starts with none (nothing of them is written
+    /// anywhere: the hand-over has no place for them).
     #[test]
     fn the_tools_names_go_with_the_chain_the_profiles_clear_and_the_engine() -> std::io::Result<()>
     {
@@ -639,15 +922,47 @@ mod tests {
             thread: None,
         };
         let learned = |engine: &Engine| {
-            engine.shared.tool_flow_named(TOOL, "vpn.tool.example");
+            answered(&engine.shared, TOOL, "vpn.tool.example", [192, 0, 2, 50]);
+            connects(&engine.shared, TOOL, [192, 0, 2, 50]);
             engine.shared.tool_connected_to("vpn.tool.example")
         };
+        // The tool's connection open before the chain is set teaches its name once the chain is (minor 7): a tool the
+        // network part handed as one has its lookups noted before.
+        engine.proxies(super::super::ProxySetting {
+            tools: vec![TOOL],
+            ..super::super::ProxySetting::default()
+        });
+        answered(&engine.shared, TOOL, "vpn.tool.example", [192, 0, 2, 50]);
+        let open = super::super::Flow {
+            destination: SocketAddr::from(([192, 0, 2, 50], 443)),
+            name: Some("vpn.tool.example".to_owned()),
+            named_by: super::super::NamedBy::Dns,
+            ..super::super::activity::tests::flow(1, Some(TOOL))
+        };
+        assert!(
+            engine.shared.record(open).is_some(),
+            "the tool's flow is live"
+        );
         engine.chain(Some(chain(Some(&[APP]))));
+        assert!(
+            engine.shared.tool_connected_to("vpn.tool.example"),
+            "seeded from the tool's open flow"
+        );
         assert!(learned(&engine));
         engine.chain(Some(chain(Some(&[APP, OTHER]))));
         assert!(
             engine.shared.tool_connected_to("vpn.tool.example"),
             "the same tool chained again keeps them"
+        );
+        // The held chain's port gives way to the tool's, or its password changes: the same tool's UID keeps them.
+        engine.chain(Some(Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 10_808)),
+            credentials: None,
+            ..chain(Some(&[APP]))
+        }));
+        assert!(
+            engine.shared.tool_connected_to("vpn.tool.example"),
+            "another port, the same tool"
         );
         engine.chain(Some(Chain {
             tool: TOOL + 1,
