@@ -52,6 +52,33 @@ fi
 # Developer options as they were: "null" when the setting was never written, as on a fresh emulator.
 DEVELOPER_BEFORE=$(adb shell settings get global development_settings_enabled | tr -d '\r')
 LAB_ON=""
+# Whether the check had Settings bring its Developer options page in line with the setting (settings_in_line), which the
+# cleanup then does again once the setting is as it was.
+SETTINGS_ALIGNED=""
+# The activity that answers Developer options' intent first, its class in full.
+developer_page() {
+    local list
+    list=$(adb shell cmd package query-activities -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS </dev/null |
+        tr -d '\r') || return 1
+    awk '/name=/ { sub(/.*name=/, ""); print; exit }' <<<"$list"
+}
+developer_page_is() { [ "$(developer_page)" = "$1" ]; }
+# Android 10's and 11's Settings answers Developer options' intent with its page of them only once one of its own pages
+# resumed after the setting turned on, which brings that page's component in line with the setting; before, a page that
+# says Developer options are not available answers and closes at once (DevelopmentSettingsDisabledActivity), and the
+# card's button opened nothing (2026-12-09, seen on dp-api29; dp-api30 answers so too). A user turns them on inside
+# Settings, on its "About phone", and the page answers there; the setting written by adb alone leaves Settings behind.
+# So where that page still answers after the setting changed, Settings' "About phone" is opened, as the user's way
+# passes it, until Settings' answer is the one the setting calls for ($1), and Settings is then stopped, before
+# Developer options are opened by the card.
+settings_in_line() {
+    start_w -a android.settings.DEVICE_INFO_SETTINGS >/dev/null
+    within 10 developer_page_is "$1"
+    local in_line=$?
+    adb shell am force-stop com.android.settings </dev/null
+    return $in_line
+}
+DISABLED_PAGE=com.android.settings.development.DevelopmentSettingsDisabledActivity
 # The check's dumps of the phone's page and of the card's button, kept on this computer, which a failure keeps
 # (adb-ui.sh's keep_evidence): when the device no longer answers adb, its own last dump cannot be read.
 SCREENS=$(mktemp -d)
@@ -64,6 +91,11 @@ cleanup() {
         adb shell settings delete global development_settings_enabled >/dev/null 2>&1 || true
     else
         adb shell settings put global development_settings_enabled "$DEVELOPER_BEFORE" >/dev/null 2>&1 || true
+    fi
+    if [ -n "$SETTINGS_ALIGNED" ]; then
+        start_w -a android.settings.DEVICE_INFO_SETTINGS >/dev/null 2>&1 || true
+        sleep 2
+        adb shell am force-stop com.android.settings >/dev/null 2>&1 || true
     fi
     [ -z "$LAB_ON" ] || adb shell run-as "$DATAPAVAN" rm -f files/attestation-lab >/dev/null 2>&1 || true
     adb uninstall "$PROBE" >/dev/null 2>&1 || true
@@ -191,6 +223,12 @@ fi
 
 # 2. Developer options: 1, then 0, then deleted.
 adb shell settings put global development_settings_enabled 1
+if [ "$(developer_page)" = "$DISABLED_PAGE" ]; then
+    SETTINGS_ALIGNED=1
+    settings_in_line 'com.android.settings.Settings$DevelopmentSettingsDashboardActivity' ||
+        fail "Settings' About phone did not bring its Developer options page in line with the setting at 1: $(developer_page)"
+    echo "  note: Settings answered Developer options' intent with $DISABLED_PAGE until its About phone was opened"
+fi
 phone_page
 grep -q -x 'Developer options are on' <<<"$PAGE_TEXTS" || fail "no \"Developer options are on\" with the setting at 1"
 echo "ok: Developer options are on"
