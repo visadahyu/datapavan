@@ -50,10 +50,14 @@ tunnel while any app is chosen, never directly.
    and never refused for having no package:
    - (a) a lookup Android names no app for: a flow to the network part's own DNS address, on port 53 over UDP or TCP,
      owned by UID 1051;
-   - (b) Android's encrypted DNS: a TCP flow to port 853 of an address that is not the network part's, owned by UID
-     1051 or 0. Port 853 of the network part's own address stays refused (ADR 0038's W8 part 1, point 9).
+   - (b) Android's encrypted DNS: a flow to an address that is not the network part's, owned by UID 1051 on port 853
+     (DNS over TLS) or 443 (DNS over HTTPS, from Android 13, over TCP or QUIC), or by UID 0 on port 853, which owns
+     Android 10's DNS over TLS (seen on dp-api29). Port 853 of the network part's own address stays refused (ADR
+     0038's W8 part 1, point 9).
 
-   While every app is held (ADR 0047, decision 7), they are held too, as now.
+   While every app is held (ADR 0047, decision 7, and the hold while the configurations' state cannot be opened), they
+   are held too, as now. Android 17's local-network rule (ADR 0034, point 5) does not apply to them: Android's resolver
+   can hold no grant.
 2. **Android's encrypted DNS** (1 b) goes directly, as ADR 0038 accepted for the chain before the rule of 2026-11-20:
    it is encrypted to the provider the user chose in Android's settings, and refusing it leaves the phone without
    names.
@@ -84,7 +88,8 @@ tunnel while any app is chosen, never directly.
    - with a tunnel: "Android 10 does not say which app a lookup is for, so every app's lookups go through the tunnel
      <name>, and through Datapavan's encrypted way while it does not answer.";
    - with the tool: "Android 10 does not say which app a lookup is for, so every app's lookups go by Datapavan's
-     encrypted way, and through your tool when it does not answer.";
+     encrypted way, and through your tool when it does not answer. Only your tool's own server names may go to the
+     network unencrypted, when nothing else answers.";
    - both lines end: "Names on this network, such as a printer's, still go to the network."
 
    On a newer phone the lines say "Android on this phone" instead of "Android 10". The new strings go through the
@@ -113,7 +118,10 @@ On Android 10, while some apps are routed:
 - **Plain DNS:** the tool's own server names may go to the network's resolver in plain, outside strict, when no
   encrypted way and no tool answers. No other name does.
 - **Blocking:** a tunnelled app's trackers are blocked only by the address ties, which hold for a company's own
-  networks and not for shared clouds. The option that blocks the tool's own SDK lookups (ADR 0053, 5 c) does nothing.
+  networks and not for shared clouds. A tracker hidden behind a CNAME on a shared cloud goes unblocked for a direct
+  app too: only the lookup's chain names the tracker, while the hello names the site's own subdomain and the address
+  is the cloud's. The option that blocks the tool's own SDK lookups (ADR 0053, 5 c) does
+  nothing.
 - **Proxies:** a fake-TLS proxy's flows are kept as ordinary flows, with the cover name and the proxy's address, also
   with the switch "Log where apps connect through your tool, WireGuard or a proxy" off. On a phone that may be
   searched, that address in the log is evidence.
