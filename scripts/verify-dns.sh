@@ -421,7 +421,10 @@ network_pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
 [ -n "$network_pid" ] || network_pid=$(adb shell pidof "$PKG" | tr -d '\r')
 cpu() { adb shell cat "/proc/$network_pid/stat" | tr -d '\r' | awk '{print $14 + $15}'; }
 # Looks the names $1 (by commas) up in the workload app, in order, in one process (fresh names: no cache answers);
-# prints how many of them it logged an answer or a failure for.
+# sets LOGGED to how many of them it logged an answer or a failure for. Called in this shell, never in a command
+# substitution: its clear's mark (adb-ui.sh's LOG_CLEARED_AT) must reach the reads of the workload's log that follow,
+# or on Android 10 and 11, whose logcat -c leaves lines, they read the warm-up's lines too (101 of the 100 names,
+# 2026-12-09).
 lookups() {
     adb shell am force-stop "$WORKLOAD"
     clear_workload_log
@@ -430,7 +433,7 @@ lookups() {
         grep -qx done <<<"$(workload_log)" && break
         sleep 1
     done
-    grep -cE '^(resolved|resolve) ' <<<"$(workload_log)" || true
+    LOGGED=$(grep -cE '^(resolved|resolve) ' <<<"$(workload_log)" || true)
 }
 # The figures of carry $1 in the dump $2: COUNT P50 P95.
 latency_of() { sed -n "s/^ *dns-latency $1 \([0-9]*\) \([0-9]*\) \([0-9]*\)$/\1 \2 \3/p" <<<"$2"; }
@@ -448,7 +451,7 @@ for choice in "odoh" "preset lab-doh" "preset lab-dot"; do
     dump dns-choice $choice >/dev/null
     # Warm, as the budget on real networks is: the way's first exchange opens its connection, which the network part
     # then keeps.
-    lookups "name-${stamp}${k}0000.dnslab.test,warm-$stamp-$k.home.arpa" >/dev/null
+    lookups "name-${stamp}${k}0000.dnslab.test,warm-$stamp-$k.home.arpa"
     # name-N.dnslab.test answers 10.53.0.(N mod 256) on every way; a local name the lab's resolver does not hold
     # gets NXDOMAIN.
     names=""
@@ -457,7 +460,8 @@ for choice in "odoh" "preset lab-doh" "preset lab-dot"; do
     done
     dump dns-times-clear >/dev/null
     before=$(cpu)
-    logged=$(lookups "${names#,}")
+    lookups "${names#,}"
+    logged=$LOGGED
     after=$(cpu)
     [ "$logged" -eq $((2 * BUDGET_LOOKUPS)) ] ||
         fail "$choice: the workload app logged $logged of its $((2 * BUDGET_LOOKUPS)) lookups within 180 s"
