@@ -4,7 +4,10 @@ The network part's encrypted resolver uses, against plain DNS to this network's 
 network, with clients independent of the app. Each way keeps one connection, as the network part does, and asks a fixed
 list of public names once each after a first query that opens the connection; the names are the same for every way.
 Endpoints and their addresses come from the data pack's tables (data/odoh, data/dns-presets); no name of a server
-is looked up. Nothing is sent but the public names below, and no way is asked more than len(NAMES) + 1 times.
+is looked up. Nothing is sent but the public names below, and no way is asked more than len(NAMES) + 1 times. A target's
+key in the pack only starts the way, as in the network part (ADR 0042): targets change their keys faster than packs
+follow, so after a 401 from the relay the target's key is read again from its /.well-known/odohconfigs, once, and the
+way is measured with it, which the output says.
 
 It holds the budget of ADR 0039 (W8's fix round, review R-M5): the first default pair's warm p50 at most
 P50_OVER ms above plain DNS's and its p95 at most P95_OVER ms above it. It exits 1 when the default pair is over
@@ -106,6 +109,19 @@ def https(url_host, address, path, body_type, make_body):
     return ask
 
 
+def configs_of(host, address):
+    """The ObliviousDoHConfigs a target serves now at /.well-known/odohconfigs, read at its bootstrap address."""
+    context = ssl.create_default_context()
+    c = http.client.HTTPSConnection(host, timeout=5, context=context)
+    c.sock = context.wrap_socket(socket.create_connection((address, 443), timeout=5), server_hostname=host)
+    c.request("GET", "/.well-known/odohconfigs")
+    response = c.getresponse()
+    data = response.read()
+    if response.status != 200:
+        raise RuntimeError(f"HTTP {response.status} for {host}'s odohconfigs")
+    return data
+
+
 def dot(host, address):
     context = ssl.create_default_context()
     tls = context.wrap_socket(socket.create_connection((address, 853), timeout=5), server_hostname=host)
@@ -194,15 +210,27 @@ def main():
         path = f"{relay_path}?targethost={target[1]}&targetpath={target[2]}"
         default = default or f"ODoH {relay_id} -> {target_id}"
 
-        def sealed(name, contents=contents, pk=pk):
-            body, plain_text, exporter = odoh_probe.build(contents, pk, query(name))
-            return body, lambda data: odoh_probe.open_response(data, plain_text, exporter)
+        def oblivious(contents, pk):
+            def sealed(name):
+                body, plain_text, exporter = odoh_probe.build(contents, pk, query(name))
+                return body, lambda data: odoh_probe.open_response(data, plain_text, exporter)
+            return https(relay_host, relay[2].split(",")[0], path, "application/oblivious-dns-message", sealed)
 
-        ask = https(relay_host, relay[2].split(",")[0], path, "application/oblivious-dns-message", sealed)
+        way = f"ODoH {relay_id} -> {target_id}"
         try:
-            results.append((f"ODoH {relay_id} -> {target_id}", timed(ask)))
+            try:
+                results.append((way, timed(oblivious(contents, pk))))
+            except RuntimeError as e:
+                if str(e) != "HTTP 401":
+                    raise
+                # The target could not open the question: its key changed since the pack's (RFC 9230, 401).
+                fresh = odoh_probe.parse_configs(configs_of(target[1], target[3].split(",")[0]))
+                if not fresh:
+                    raise
+                results.append((way, timed(oblivious(*fresh[0]))))
+                print(f"{way}: the target's key had changed since the pack's; read again from it after the 401")
         except Exception as e:  # noqa: BLE001  (a way that fails is reported, not fatal)
-            results.append((f"ODoH {relay_id} -> {target_id}", f"failed: {type(e).__name__}"))
+            results.append((way, f"failed: {type(e).__name__} {e}".rstrip()))
         if target[11] != "-":
             doh_host = target[11].split("/")[2]
             ask = https(doh_host, target[12].split(",")[0], "/" + target[11].split("/", 3)[3],
@@ -224,7 +252,10 @@ def main():
                 ask = dot(preset[5], address)
             results.append((f"preset {preset[0]}", timed(ask)))
         except Exception as e:  # noqa: BLE001
-            results.append((f"preset {preset[0]}", f"failed: {type(e).__name__}"))
+            # A 505 is a server that speaks DoH over HTTP/2 only (Quad9's): this measure's client speaks HTTP/1.1,
+            # the network part's OkHttp speaks both, so the preset is not measured here rather than failed.
+            why = " (HTTP/2 only; not measured by this HTTP/1.1 client)" if str(e) == "HTTP 505" else ""
+            results.append((f"preset {preset[0]}", f"failed: {type(e).__name__} {e}{why}".rstrip()))
     for name, result in results:
         if isinstance(result, tuple):
             print(f"{name}: warm p50 {result[0]:.0f} ms, p95 {result[1]:.0f} ms")
