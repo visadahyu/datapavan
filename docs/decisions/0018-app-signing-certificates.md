@@ -60,7 +60,14 @@ The research behind this record is kept in the maintainer's private repository.
    5.
 4. **Collection happens off the phone**, with `data/app-signers/update.py`:
    - every APK goes through `apksigner verify` across Datapavan's range of Android versions (10 to 17),
-     so that every signer some phone would see is recorded, together with its lineage;
+     so that every signer some phone would see is recorded, together with its lineage. Since 2026-12-09 it
+     reads Android 10 to 16 and Android 17 apart: from Android 17 a phone verifies an APK Signature Scheme
+     v3.2 block, a hybrid of a classical and an ML-DSA signer that Google Play gives new apps by default
+     ("quantum-ready" signing), while older phones verify another classical key, and apksigner prints only
+     the signers of the newest block that applies to the range it is given. Android 17 then reports the
+     ML-DSA key as the app's one current signer, after the older classical key and the hybrid block's
+     classical key in its history (seen on 2026-12-09 on Android 15 and 17 with a fixture signed that way;
+     Datapavan Basic's own copy from Play carries such a block);
    - an OpenPGP signature is checked first wherever the project offers one;
    - repository indexes are used only after their signature is checked against the published
      repository key.

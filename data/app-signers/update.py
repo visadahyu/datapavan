@@ -5,6 +5,7 @@
     data/app-signers/update.py [--cache DIR] [--cache-only]
     data/app-signers/update.py --read-play DIR --api LEVEL
     data/app-signers/update.py --marks-only
+    data/app-signers/update.py --self-test    (no network, no SDK: how apksigner's output is read)
 
 A certificate listed in compromised.tsv gets its date in signers.tsv's last column, the ninth, on every row that
 holds it, whatever the package, since a leak belongs to a key; every other certificate gets `-` (ADR 0049,
@@ -26,8 +27,9 @@ Evidence, from strongest (ADR 0018):
      with the key whose fingerprint the developer publishes;
   4  APKs of official channels that agree across two channels;
   5  a single reading.
-Every APK is read with apksigner across Android 10 to 17, so that every signer some phone sees is
-recorded, with its lineage. Google Play copies cannot be downloaded: from-play.sh installs them on a
+Every APK is read with apksigner across Android 10 to 16 and again for Android 17, so that every signer
+some phone sees is recorded, with its lineage: the v3.2 hybrid block's classical and ML-DSA signers as well
+as the classical key that older phones verify. Google Play copies cannot be downloaded: from-play.sh installs them on a
 test device and copies their APKs, and --read-play records what they carry in play.tsv, which every
 run then reads as the Play channel. Copies read on devices with two Android levels count as two
 fetches. A conflict, such as a published fingerprint that no APK carries, is printed
@@ -48,6 +50,11 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 MIN_SDK, MAX_SDK = 29, 37
+# apksigner prints only the signers of the newest block that applies to the range it is given. From Android 17 (API
+# 37) a phone verifies an APK Signature Scheme v3.2 block when there is one: a hybrid of a classical and an ML-DSA
+# signer, which Google Play gives new apps by default ("quantum-ready" signing), while Android 16 and lower verify
+# the v3 or v3.1 block of another classical key. Each range is read on its own, so that both are recorded.
+SDK_RANGES = ((MIN_SDK, 36), (37, MAX_SDK))
 
 # Repositories whose index update.py reads, with the SHA-256 of the key that signs it and where the
 # repository publishes that key.
@@ -154,25 +161,44 @@ def verify_openpgp(url, path, spec, cache):
         fail(f"{url}: the OpenPGP signature does not verify with key {expected}:\n{output[-600:]}")
 
 
+def signers_in(output):
+    """Each signing certificate in apksigner verify --print-certs --verbose's output, with whether it is Android's debug
+    certificate. Every signer counts, however apksigner names it: "Signer #1", "Signer (minSdkVersion=…)", "V3.0
+    Signer", "V3.2 Hybrid Classical Signer", "V3.2 Hybrid PQC Signer". A source stamp is Google Play's mark on APKs
+    that went through Play, not a signing key."""
+    certificates = {}
+    name = ""
+    for line in output.splitlines():
+        if line.startswith("Source Stamp"):
+            continue
+        if "certificate DN:" in line:
+            name = line
+        digest = re.search(r"certificate SHA-256 digest: ([0-9a-f]{64})", line)
+        if digest:
+            certificates[digest.group(1)] = certificates.get(digest.group(1), False) or "CN=Android Debug" in name
+    return certificates
+
+
 def apk_certificates(path):
     """Package name, and each signing certificate with whether it is a debug certificate."""
     code, badging = run(tool("aapt2"), "dump", "packagename", str(path))
     if code != 0:
         fail(f"{path.name}: aapt2 cannot read it: {badging.strip()}")
     package = badging.strip().splitlines()[-1].strip()
-    code, output = run(tool("apksigner"), "verify", "--print-certs", "--verbose",
-                       "--min-sdk-version", str(MIN_SDK), "--max-sdk-version", str(MAX_SDK), str(path))
-    if code != 0:
-        fail(f"{path.name}: apksigner does not verify it:\n{output}")
-    certificates = {}
-    # A source stamp is Google Play's mark on APKs that went through Play, not a signing key.
-    signers = [line for line in output.splitlines() if not line.startswith("Source Stamp")]
-    for block in re.split(r"(?=^\S*Signer[^\n]*certificate DN:)", "\n".join(signers), flags=re.M):
-        digest = re.search(r"certificate SHA-256 digest: ([0-9a-f]{64})", block)
-        if digest:
-            certificates[digest.group(1)] = "CN=Android Debug" in block
+    certificates, schemes, outputs = {}, [], []
+    for low, high in SDK_RANGES:
+        code, output = run(tool("apksigner"), "verify", "--print-certs", "--verbose",
+                           "--min-sdk-version", str(low), "--max-sdk-version", str(high), str(path))
+        if code != 0:
+            fail(f"{path.name}: apksigner does not verify it for Android API {low} to {high}:\n{output}")
+        outputs.append(output)
+        for digest, debug in signers_in(output).items():
+            certificates[digest] = certificates.get(digest, False) or debug
+        for scheme in re.findall(r"^Verified using (v[\d.]+) scheme \([^)]*\): true", output, flags=re.M):
+            if scheme not in schemes:
+                schemes.append(scheme)
+    output = "\n".join(outputs)
     from_play = "Source Stamp Signer: certificate DN:" in output and "O=Google Inc." in output
-    schemes = re.findall(r"^Verified using (v[\d.]+) scheme \([^)]*\): true", output, flags=re.M)
     # Earlier keys from a rotation lineage identify genuine copies too.
     code, lineage = run(tool("apksigner"), "lineage", "--in", str(path), "--print-certs")
     if code == 0:
@@ -463,5 +489,47 @@ def main():
     print(f"wrote {len(found)} certificates for {len({p for p, _ in found})} packages")
 
 
+def self_test():
+    """signers_in on apksigner 0.9's (build-tools 37) own wording, each case as it printed it on 2026-12-09."""
+    stamp = ("Source Stamp Signer: certificate DN: CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, C=US\n"
+             "Source Stamp Signer: certificate SHA-256 digest: " + "3" * 64 + "\n")
+    cases = {
+        "one signer": ("Signer #1 certificate DN: CN=Example\nSigner #1 certificate SHA-256 digest: " + "a" * 64 + "\n"
+                       "Signer #1 certificate SHA-1 digest: " + "b" * 40 + "\n" + stamp, {"a" * 64: False}),
+        "a debug key": ("Signer #1 certificate DN: C=US, O=Android, CN=Android Debug\n"
+                        "Signer #1 certificate SHA-256 digest: " + "d" * 64 + "\n", {"d" * 64: True}),
+        "a v3.1 rotation (app.hiddify.com on Play)": (
+            "V3.1 Signer: (minSdkVersion=33, maxSdkVersion=2147483647) certificate DN: CN=Hiddify Next\n"
+            "V3.1 Signer: (minSdkVersion=33, maxSdkVersion=2147483647) certificate SHA-256 digest: " + "4" * 64 + "\n"
+            "V3.0 Signer: (minSdkVersion=24, maxSdkVersion=32) certificate DN: CN=Android, O=Google Inc.\n"
+            "V3.0 Signer: (minSdkVersion=24, maxSdkVersion=32) certificate SHA-256 digest: " + "7" * 64 + "\n" + stamp,
+            {"4" * 64: False, "7" * 64: False}),
+        "a v3.2 hybrid block, read for API 37": (
+            "Verified using v3.2 scheme (APK Signature Scheme v3.2): true\n"
+            "V3.2 Hybrid Classical Signer: (minSdkVersion=36 (dev release=true), maxSdkVersion=2147483647) "
+            "certificate DN: CN=Android, O=Google Inc.\n"
+            "V3.2 Hybrid Classical Signer: (minSdkVersion=36 (dev release=true), maxSdkVersion=2147483647) "
+            "certificate SHA-256 digest: " + "f" * 64 + "\n"
+            "V3.2 Hybrid PQC Signer: (minSdkVersion=36 (dev release=true), maxSdkVersion=2147483647) "
+            "certificate DN: CN=Android, O=Google Inc.\n"
+            "V3.2 Hybrid PQC Signer: (minSdkVersion=36 (dev release=true), maxSdkVersion=2147483647) "
+            "certificate SHA-256 digest: " + "e" * 64 + "\n" + stamp,
+            {"f" * 64: False, "e" * 64: False}),
+        "the same APK's v3 block, read for API 29 to 36": (
+            "V3.0 Signer: certificate DN: CN=Android, O=Google Inc.\n"
+            "V3.0 Signer: certificate SHA-256 digest: " + "1" * 64 + "\n" + stamp, {"1" * 64: False}),
+    }
+    failures = [f"{name}: {signers_in(text)} instead of {want}" for name, (text, want) in cases.items()
+                if signers_in(text) != want]
+    if SDK_RANGES != ((MIN_SDK, 36), (37, MAX_SDK)):
+        failures.append(f"SDK_RANGES {SDK_RANGES} does not read Android 16 and lower apart from Android 17")
+    if failures:
+        sys.exit("update.py self-test failed:\n" + "\n".join(failures))
+    print(f"update.py self-test passed ({len(cases)} cases)")
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+    else:
+        main()

@@ -50,6 +50,35 @@ class AppSignersTest {
         assertEquals(SignatureVerdict.Genuine("Closed", "developer", pastKeyOnly = true), list.judge("org.example.closed", rotated, fresh = true))
     }
 
+    /**
+     * APK Signature Scheme v3.2, Google Play's "quantum-ready" signing, as Android reported it on 2026-12-09 for a
+     * fixture signed with three throwaway keys (`dumpsys package`): Android 15 shows only the v3 block's classical key
+     * `k0`, with no history; Android 17 shows the ML-DSA key as the one current signer, after `k0` and the hybrid
+     * block's classical key in its history. With all three recorded, as data/app-signers/update.py now records them,
+     * both copies are genuine without the note on an earlier key. With only the key one Android level sees, the
+     * other level misjudges a genuine copy: that is why update.py reads Android 16 and lower apart from Android 17.
+     */
+    @Test
+    fun `a v3 point 2 hybrid copy is genuine on Android 16 and on Android 17 when its three keys are recorded`() {
+        val k0 = "1".repeat(64)
+        val classical = "2".repeat(64)
+        val pqc = "3".repeat(64)
+        fun hybrid(vararg recorded: String) = AppSigners.parse(
+            "org.example.hybrid\tHybrid\tyes\tGoogle Play's quantum-ready keys",
+            recorded.joinToString("\n") { "org.example.hybrid\t$it\t1\tgoogle\tplay\tno\t2026-12-09\thttps://example.org\t-" },
+        )
+        val android16 = signing(k0)
+        val android17 = signing(pqc, history = listOf(k0, classical, pqc))
+        val all = hybrid(k0, classical, pqc)
+        assertEquals(SignatureVerdict.Genuine("Hybrid", "google", pastKeyOnly = false), all.judge("org.example.hybrid", android16, fresh = true))
+        assertEquals(SignatureVerdict.Genuine("Hybrid", "google", pastKeyOnly = false), all.judge("org.example.hybrid", android17, fresh = true))
+        // What update.py recorded before: the hybrid block's classical key alone. Android 16 and lower then call a
+        // genuine copy modified, and Android 17 says it is signed with a key the app has since replaced.
+        val classicalOnly = hybrid(classical)
+        assertEquals(SignatureVerdict.Modified("Hybrid", k0, debugKey = false), classicalOnly.judge("org.example.hybrid", android16, fresh = true))
+        assertEquals(SignatureVerdict.Genuine("Hybrid", "google", pastKeyOnly = true), classicalOnly.judge("org.example.hybrid", android17, fresh = true))
+    }
+
     @Test
     fun `another key is modified only for a closed, fresh and proven key set`() {
         assertEquals(SignatureVerdict.Modified("Closed", other, debugKey = false), list.judge("org.example.closed", signing(other), fresh = true))
