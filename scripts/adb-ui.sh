@@ -666,6 +666,17 @@ allow_vpn() {
     return 1
 }
 
+# A VPN's owner with the UID $1 as `dumpsys connectivity` names it, as an extended regular expression: Android 11 and
+# later write "OwnerUid: N " in the network's capabilities; Android 10 writes no OwnerUid, and "EstablishingAppUid: N]"
+# there instead (2026-12-09, seen on dp-api29/dp-api30).
+vpn_owner_pattern() { printf '(OwnerUid|EstablishingAppUid): %s[] ]\n' "$1"; }
+
+# True when the text $2, from `dumpsys connectivity`, names the UID $1 as a VPN's owner (vpn_owner_pattern); false when
+# $1 is no UID.
+vpn_owned_by() {
+    [[ ${1:-} =~ ^[0-9]+$ ]] || return 1
+    grep -qE -- "$(vpn_owner_pattern "$1")" <<<"$2"
+}
 # Datapavan Advanced reads ADR 0047's switch, never answered, as on (W9, part 1): the checks of ordinary use turn it off,
 # as a user who answered "No" has it, by its file, in a debug build, with no process of the app running. Basic asks its
 # own question first while it is unanswered (W9, part 3); scripts/verify-profile.sh checks the switch and the question. In

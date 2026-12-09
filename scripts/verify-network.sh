@@ -192,7 +192,7 @@ vpn_up() {
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
     local vpns
     vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && grep -q "OwnerUid: $uid " <<<"$vpns"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
 }
 
 # True when the network part says its tunnel runs with the address set $1 (common or spare) and Android lists its

@@ -144,7 +144,7 @@ fail() {
 vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
 }
 # The network part's process when the tunnel first came up: from then on a step's result is said only while that same
 # process runs, with its engine (running).

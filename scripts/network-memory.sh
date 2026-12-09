@@ -85,7 +85,7 @@ vpn_up() {
     local uid vpns
     uid=$(adb shell cmd package list packages -U "$NM_PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$NM_PKG uid:\([0-9]*\)$/\1/p")
     vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && grep -q "OwnerUid: $uid " <<<"$vpns"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
 }
 
 # The network screen opened as users open it, from the audit's network page, and the tunnel turned on there, with a

@@ -93,10 +93,8 @@ vpn_up() {
     uid=$(uid_of "$PKG")
     vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
     [ -n "$uid" ] || return 1
-    grep -q "OwnerUid: $uid " <<<"$vpns" && return 0
-    # Android 10 names no VPN's owner there: a VPN connected, and the network part's own account that its tunnel runs.
-    [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 30 ] && grep -q 'state: CONNECTED/CONNECTED' <<<"$vpns" &&
-        grep -qx 'running true' <<<"$(network_dump)"
+    # Android 10 names the owner as EstablishingAppUid, not OwnerUid (vpn_owner_pattern; 2026-12-09, seen on dp-api29).
+    vpn_owned_by "$uid" "$vpns"
 }
 
 workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }

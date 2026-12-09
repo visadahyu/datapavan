@@ -319,17 +319,13 @@ pac_state() {
 
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
 uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
-# Android 10 (API 29) lists networks in a dump of another shape, with no OwnerUid, and does not let the shell ask
-# `cmd wifi`: there, the VPN up is a connected VPN network (only Datapavan's on these emulators), and Wi-Fi's state is
-# read from the same dump (the unit S2's run there, once).
+# Android 10 (API 29) lists networks in a dump of another shape, which names a VPN's owner as EstablishingAppUid, not
+# OwnerUid (vpn_owner_pattern; 2026-12-09, seen on dp-api29), and does not let the shell ask `cmd wifi`: there, Wi-Fi's
+# state is read from the same dump (the unit S2's run there, once).
 vpn_up() {
     local uid
-    if [ "$SDK_INT" -lt 30 ]; then
-        grep -qE 'ni\{\[type: VPN\[\], state: CONNECTED/CONNECTED' <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
-        return
-    fi
     uid=$(uid_of "$PKG")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
 }
 vpn_down() { ! vpn_up; }
 wifi_connected() {

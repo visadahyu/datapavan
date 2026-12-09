@@ -88,7 +88,7 @@ same_file() {
 vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
 }
 vpn_down() { ! vpn_up; }
 # The network screen's debug extra starts the tunnel with the user's own action, bounded: `am start -W` can wait for ever.

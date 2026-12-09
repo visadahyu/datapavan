@@ -135,12 +135,13 @@ back_to_window() {
     adb shell input keyevent KEYCODE_BACK </dev/null
     within "${2:-15}" top_is "$1"
 }
-# Whether the VPN that runs is the package $1's: Android names a VPN's owner in its network's dump from Android 11 on
-# (Android 12 and later also in dumpsys vpn_management, which Android 11 has not).
+# Whether the VPN that runs is the package $1's: Android names a VPN's owner in its network's dump, as OwnerUid from
+# Android 11 on and as EstablishingAppUid on Android 10 (vpn_owner_pattern; 2026-12-09, seen on dp-api29); Android 12 and
+# later also in dumpsys vpn_management, which Android 11 has not.
 vpn_owner_is() {
     local uid
     uid=$(adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
 }
 summary_posted() { grep -q "id=7301" <<<"$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep "pkg=$PKG")"; }
 

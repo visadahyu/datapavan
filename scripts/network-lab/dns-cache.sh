@@ -15,6 +15,8 @@ set -euo pipefail
 : "${ANDROID_SERIAL:?set ANDROID_SERIAL to the emulator, never a phone}"
 case "$ANDROID_SERIAL" in emulator-*) ;; *) echo "only on an emulator" >&2; exit 2 ;; esac
 export ANDROID_SERIAL
+# shellcheck source=scripts/adb-ui.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/adb-ui.sh"
 PKG=org.visadahyu.datapavan.advanced
 # The network screen in Datapavan Advanced (ADR 0045); debug builds export it for these checks.
 NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
@@ -48,7 +50,7 @@ adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do
     vpns=$(adb shell dumpsys connectivity | tr -d '\r')
-    grep -qE "OwnerUid: $NETWORK_UID " <<<"$vpns" && break
+    vpn_owned_by "$NETWORK_UID" "$vpns" && break
     sleep 1
 done
 sleep 2

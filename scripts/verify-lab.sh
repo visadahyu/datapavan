@@ -110,7 +110,7 @@ uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/
 vpn_up() {
     local uid
     uid=$(uid_of "$PKG")
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
 }
 uptime_ms() { adb shell cat /proc/uptime | tr -d '\r' | awk '{ printf "%d\n", $1 * 1000 }'; }
 fixture_log() { adb logcat -d -s "$1" | tr -d '\r' | sed -n "s/.*$1: //p"; }

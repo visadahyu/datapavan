@@ -69,9 +69,10 @@ wait_for() {
 }
 
 # The VPN network Android lists, if it is the network part's: one line, empty when there is none. Android 12 and
-# later write "ni{VPN CONNECTED ...", Android 10 and 11 "ni{[type: VPN[] ..."; both name the owner.
+# later write "ni{VPN CONNECTED ...", Android 10 and 11 "ni{[type: VPN[] ..."; each names the owner, as
+# vpn_owner_pattern reads it.
 vpn_line() {
-    adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' | grep "OwnerUid: $uid " | head -1 || true
+    adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' | grep -E "$(vpn_owner_pattern "$uid")" | head -1 || true
 }
 
 # The apps inside the tunnel, as Android's routing rules send them to it: the UID ranges of the rules

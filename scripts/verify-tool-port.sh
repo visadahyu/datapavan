@@ -55,7 +55,7 @@ vpn_up() {
     local uid vpns
     uid=$(uid_of "$PKG")
     vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r')
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$vpns"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
 }
 fail() {
     check_failed "$*"

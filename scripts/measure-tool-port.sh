@@ -31,7 +31,7 @@ vpn_up() {
     uid=$(uid_of "$PKG")
     # Read whole first: grep -q under pipefail would fail the pipe it closes early.
     vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r')
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$vpns"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
 }
 probe() {
     local lines

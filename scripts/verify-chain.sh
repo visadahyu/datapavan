@@ -121,7 +121,7 @@ vpn_up() {
     local uid vpns
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
     vpns=$(adb shell dumpsys connectivity | tr -d '\r')
-    [ -n "$uid" ] && grep -qE "OwnerUid: $uid " <<<"$vpns"
+    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
 }
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null

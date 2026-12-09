@@ -83,8 +83,7 @@ vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
     [ -n "$uid" ] || return 1
-    grep -qE "OwnerUid: $uid " <<<"$(adb shell dumpsys connectivity | tr -d '\r')" && return 0
-    [ "$SDK" -lt 30 ] && grep -q "^ *running true$" <<<"$(dump 2>/dev/null)"
+    vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
 }
 
 # The app's files, as `ls -R` names them from its data folder, the folders the sweep goes through only; lib, code_cache
