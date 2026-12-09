@@ -1,7 +1,8 @@
 # 0058. Lookups Android names no app for
 
 - Status: Proposed (its decision A accepted by the maintainer on 2026-12-09, «الف حالا، ب بعدا»; revised the same
-  day after its audit, whose two critical findings change it; points 3 and 4 wait for the maintainer's word)
+  day after its audit, whose two critical findings change it; point 4's plain rung for the tool's own server names
+  accepted by the maintainer the same evening, «بله، فقط نام ابزار»)
 - Date: 2026-12-09
 - Decided by: the maintainer, 2026-12-09, on the options of F.2's second matrix run: A for 0.2.0, B after it. This
   record was drafted with AI help.
