@@ -1,11 +1,11 @@
 # 0059. Special access Android 10 does not let the audit read
 
-- Status: Proposed
+- Status: Proposed (revised on 2026-12-10 after its audit, whose critical and three major findings it takes)
 - Date: 2026-12-10
 - Decided by: the maintainer, 2026-12-10, on the F.2 full run's finding: said in the app before 0.2.0 («Yes, before
   0.2.0»). This record was drafted with AI help.
-- Builds on: ADRs [0014](0014-v0.1-permissions.md), [0026](0026-remediation-plan-v0.1.md),
-  [0022](0022-network-use-and-unused-apps.md) and [0054](0054-android-labels-read-from-the-phone.md).
+- Builds on: ADRs [0014](0014-v0.1-permissions.md), [0022](0022-network-use-and-unused-apps.md),
+  [0026](0026-remediation-plan-v0.1.md) and [0054](0054-android-labels-read-from-the-phone.md).
 
 ## Context
 
@@ -15,61 +15,102 @@ Android 11 and later all files access. It reads whether a VPN app may start a VP
 
 On Android 10 an ordinary app cannot read any of them for another app. AOSP's `AppOpsService.checkOperationImpl` at
 android-10.0.0_r47 calls `verifyIncomingUid`, which requires `UPDATE_APP_OPS_STATS` for any UID but the caller's;
-android-11.0.0_r48 dropped that call. `Collectors.opMode` caught the `SecurityException` and returned `MODE_ERRORED`,
-so the audit took every such access as not granted. The F.2 full run found it (2026-12-09, dp-api29): the fixture
-holds install unknown apps (`appops get` says `allow`), and its page showed no finding.
+android-11.0.0_r48 dropped that call, and on stock Android 11 to 14 none of these four ops throws. `Collectors.opMode`
+caught the `SecurityException` and returned `MODE_ERRORED`, so the audit took every such access as not granted. The
+F.2 full run found it (2026-12-09, dp-api29): the fixture holds install unknown apps (`appops get` says `allow`), and
+its page showed no finding.
 
 So on Android 10 the audit said nothing of exactly the access that tells of an app watching the user (usage access,
-display over other apps) and of one that installs others, and it said "nothing" as if it had looked. A privacy audit
-may not call unknown absent.
+display over other apps) and of one that installs others, and it said "nothing" as if it had looked: on each app's
+plain card ("No sensor, special access or VPN permission"), in the unused apps' section, and on the plan's cards. A
+privacy audit may not call unknown absent.
 
 ## Decision
 
-1. **Unreadable is its own state.** A check that Android refuses with a `SecurityException` gives "cannot be read",
-   never "not granted", decided by the refusal and not by the version number, so that a maker's system that refuses on
-   a later version is treated the same. An op the system does not know (`IllegalArgumentException`, all files access
-   on Android 10) stays "not on this phone", as now. Only an access the app requests in its manifest is read or said
-   unreadable, as now.
-2. **The phone's page,** where any access was unreadable: one item among the phone's own, never folded away, that
-   says Android 10 does not let Datapavan see which apps have these kinds of access, names each kind by Android's own
-   label read from the phone (ADR 0054) with how many apps ask for it, and gives for each a button to Android's own
-   list of it (display over other apps, usage access, install unknown apps), where the user sees each app's state.
-   Severity: information. It is a fact of the phone, not a finding against an app.
-3. **Each app's page:** its special access lists what was read, and then each kind it requests that could not be
-   read, as "cannot be read on Android 10" beside Android's label, with a button to Android's page for that app and
-   that kind (the plan's existing pages, `Plan.Screen`). "None" is said only when nothing is unread either.
-4. **Install unknown apps,** the one such kind that is a finding on Android 11 and later (`INSTALLS_APPS`): on a
-   non-system app that requests it where it cannot be read, a finding of its own at the lowest severity that is still
-   listed, saying the app asks to install other apps and Android 10 does not say whether it may. It is never
-   `INSTALLS_APPS`, which claims the grant.
-5. **A VPN app's permission to start a VPN,** where it cannot be read: not taken as absent. Where the audit says what
-   an unused app still holds (`Usage.StillHolds`, the dormant apps' lines, the plan's `holds`), it says the app may
-   still be allowed to start a VPN and Android 10 does not say, with a button to Android's VPN settings, which list
-   the VPN apps allowed.
-6. **The plan and the journal:** an unreadable kind is neither held nor removed. The plan offers no item to take it
-   away (nothing says it is there), and the journal records no change into or out of "cannot be read": a phone
-   updated from Android 10 to 11, whose grants become readable, does not report them as new. Their first reading is
-   said as first seen, as for a newly installed app.
-7. **Checks:** `verify-audit.sh` on Android 10 expects the fixture's page to show install unknown apps as cannot be
-   read, the finding of point 4, and the phone's item of point 2; on Android 11 and later it expects what it expects
-   now. Unit tests cover the state from a refusal, the rules of point 4, the plan and the journal of point 6.
-8. **The new strings** go through [ADR 0030](0030-more-languages-reviewed-by-independent-models.md)'s round before the
-   release, with the care warnings' closer reading: they tell a person who may be watched what the phone cannot show.
+1. **Unreadable is a value of its own.** `AppFacts` carries, beside what was read, the kinds of special access the app
+   requests whose state Android refused to give (`unread`), and for a VPN app (`isVpnApp`) alone whether its permission
+   to start a VPN was refused too. A refusal is a `SecurityException` from the check, decided by the refusal and not by
+   the version number, so that a maker's system that refuses on a later version is treated the same. An op the system
+   does not know (`IllegalArgumentException`, all files access on Android 10) stays "not on this phone", as now. Only an
+   access the app requests in its manifest is read or said unread, as now. The mapping from a check's result or its
+   exception to the state is a pure function, so that it is unit-tested.
+2. **No sentence says "none" over an unread kind.** Every place that says what an app holds says what was read and
+   then, apart, what cannot be read on this phone, and says "none" only when nothing is unread either:
+   - the plain card at the top of each app's page (`PlainCard`'s reach line);
+   - the Access section's special access;
+   - the unused apps' section (`Dormancy`, its lines and `dormant_none`);
+   - the plan's "It holds" line on each card (`holds`).
+
+   One unit test builds each of these from an app whose only access is unread and checks that none says "none".
+3. **Each app's page:** the plain card's reach line ends with "cannot be read on this phone:" and Android's labels of
+   the unread kinds (ADR 0054). The Access section lists each unread kind beside Android's label as "cannot be read on
+   this phone", with a button to Android's page for that app and that kind: the plan's existing per-app pages
+   (`Plan.Screen`), and for a VPN app Android's VPN settings, which list the VPN apps whose permission is allowed
+   (Android 10's `VpnSettings.getVpnApps`).
+4. **The phone's page,** where any app's access was unread: one information item among the phone's own, never folded
+   away. It says that Android on this phone does not let Datapavan see which apps have these kinds of access, and names
+   each kind by Android's label with how many installed apps that are not system apps ask for it, the VPN apps among
+   them. Each kind gets a button to Android's own list of it: display over other apps, usage access, install unknown
+   apps, and VPN. While it shows, the overview's phone line does not say "No phone-wide risks found." alone but says
+   too that some access cannot be read on this phone. The device rules take the counts as input; the item's card takes
+   several buttons.
+5. **Install unknown apps,** the one such kind that is a finding on Android 11 and later (`INSTALLS_APPS`), on a
+   non-system app that requests it where it is unread:
+   - where the phone records the app as the installer of an installed app (`getInstallerPackageName`, which also names
+     the installer of a session install), it has installed apps: a finding at the severity of `INSTALLS_APPS`, saying
+     it installed the apps named and Android does not say whether it may still;
+   - otherwise information, said on its page and counted in point 4's item, never listed among the apps with findings.
+     Many ordinary apps ask for it (browsers, file managers, messengers, stores), and the unknown source finding already
+     marks an app from outside the stores.
+
+   It is never `INSTALLS_APPS`, which claims the grant.
+6. **A VPN app's permission,** where it is unread: what Android 10 still says is used. The always-on VPN app
+   (`Settings.Secure` `always_on_vpn_app`), where the phone lets it be read, and the VPN running now, where its app can
+   be named, are allowed by definition and are read as allowed. Otherwise the app may still be allowed, as point 2 says
+   it.
+7. **Unused apps:** `StillHolds` gains "may hold" values for unread special access and, for a VPN app, an unread VPN
+   permission. They put the app in the unused apps' section, with Android's pages as buttons, and its lines say "may
+   still hold ... Android on this phone does not say". They make no plan item of their own (`Plan.notOpened`): nothing
+   says the access is there.
+8. **The plan:** a card that exists for another reason adds "may also hold (Android on this phone does not say)" with
+   the unread kinds, and their per-app pages as further buttons. Where a card's pages include an unread kind, its
+   outcome never says "Nothing has changed yet." but that Datapavan cannot see whether it changed. No card is made for
+   an unread kind alone.
+9. **Kept cards across an update to Android 11.** The kept states keep their format (`ItemState`, `JournalCodec`): the
+   unread kinds are not stored. When the phone is updated and Android starts to show access it refused, a kept card
+   whose app holds such access comes back, as a card whose state changed does now, and its "It holds" line names what
+   Android now shows: the user kept it without knowing. The journal, which records removals alone, is unchanged.
+10. **Words.** The strings say "Android on this phone", not "Android 10", since point 1 is decided by the refusal.
+    They go through [ADR 0030](0030-more-languages-reviewed-by-independent-models.md)'s round before the release, with
+    the care warnings' closer reading: they tell a person who may be watched what the phone cannot show.
+11. **Checks.** `verify-audit.sh`:
+    - on Android 10 (`sdk_below 30`): the fixture's page shows install unknown apps as cannot be read, its plain card
+      says so, the phone's page shows point 4's item (no count matched), and with `allow_vpn` the fixture's VPN line
+      says may still be allowed;
+    - on Android 11 and later: what it expects now, and no "cannot be read" on the fixture's page or the phone's page.
+
+    Unit tests cover point 1's mapping, point 2's test, point 5's rules, point 7's dormancy and point 9's pending cards.
+12. **Docs** with the build: `docs/spikes/2026-10-m2-access.md` (these reads were verified on Android 11, 17 and the
+    A40 only) gets the Android 10 result, and `docs/DESIGN.md`'s audit section its caveat.
 
 ## Considered and not taken
 
-- **Reading the grants another way on Android 10.** `getPackagesForOps` needs `GET_APP_OPS_STATS`, `noteOp` for
-  another UID needs `UPDATE_APP_OPS_STATS`, and `Settings.canDrawOverlays` and `canRequestPackageInstalls` answer for
-  the caller alone. None is open to an app from a store.
+- **Reading the grants another way on Android 10.** `getPackagesForOps` needs `GET_APP_OPS_STATS`; `noteOperation` for
+  another UID calls `verifyIncomingUid`; `Settings.canDrawOverlays` and `canRequestPackageInstalls` answer for the
+  caller alone.
+- **A watcher of the ops** (`startWatchingMode`, open to any app on Android 10, which reports which op of which package
+  changed, never the mode): with a guided check, where the user looks at Android's page and says what it shows, it
+  could keep a dated state that goes stale the moment the switch changes, and an op changed right after an install is
+  itself a strong signal. Frontier work for a later ADR, after 0.2.0.
 - **Through adb** (`appops get`): a computer and the user's debugging. A later part of the project's own expert tool
   may offer it; it is not the audit's floor.
-- **A finding on every app that asks for display over other apps.** Many ordinary apps ask for it, and on Android 11
-  and later the grant alone is no finding either; the phone's item and each page say it.
+- **A finding on every app that asks for display over other apps or to install apps.** Many ordinary apps ask; on
+  Android 11 and later the overlay grant alone is no finding either. Point 4's item and each page say it.
 
 ## Consequences
 
-- On Android 10 the audit says what it cannot see, and the user can look in Android's own lists in one tap each.
-- Apps that ask to install other apps get a low finding on Android 10 that they do not get on Android 11 unless the
-  grant is on.
-- New strings, a new finding kind and a new device item; the overview's counts include the information item as other
-  information items are counted.
+- On Android 10 the audit says what it cannot see, everywhere it would have said "none", and the user can look in
+  Android's own lists in one tap each.
+- An app recorded as the installer of others gets a finding on Android 10 without the grant being read.
+- New strings, a new finding kind, a new device item with several buttons, new "may hold" values; kept cards may
+  return once after an update to Android 11.
