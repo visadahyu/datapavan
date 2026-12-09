@@ -15,8 +15,8 @@ All notable changes to this project are documented here. The format follows
   read on this phone, with a button to Android's own page for each; it never says "none" over them. The phone's page
   counts the apps that ask for each kind, with a button to Android's own list of it, and the overview says so too. An
   app the phone records as the installer of other apps is a finding, at the same level as one that can install apps,
-  without the grant being read. On a phone later updated to Android 11, a card you kept comes back once where Android
-  now shows such access.
+  without the grant being read, and has a card of its own in the plan. On a phone later updated to Android 11, a card
+  you kept comes back once where Android now shows such access.
 
 ## [0.2.0] - 2026-12-09
 
