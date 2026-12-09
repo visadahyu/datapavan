@@ -10,9 +10,11 @@ lists; then one place at a time is left out or changed, and the check must fail 
 certificate taken out, as the files were before its key was made, must pass too, and must fail if any place names a
 key for Advanced; the same copy with a certificate made for the test and thrown away with it, published in every
 place as a first key's commit does, must pass. The code transparency certificate of Basic on Google Play, made on
-2026-12-08 (ADR 0057), is tested the same way: as it is, taken out, and replaced by one made for the test. Part of
-scripts/check.sh.
+2026-12-08 (ADR 0057), is tested the same way: as it is, taken out, and replaced by one made for the test; and Google's
+three certificates for Basic on Google Play (ADR 0031): as they are, one place at a time changed, and all taken out.
+Part of scripts/check.sh.
 """
+import base64
 import hashlib
 import pathlib
 import re
@@ -26,6 +28,9 @@ CHECK = ROOT / "scripts/check-keys.py"
 ADVANCED = "org.visadahyu.datapavan.advanced"
 RECIPE = "docs/fdroid/org.visadahyu.datapavan.advanced.yml"
 TRANSPARENCY = "keys/datapavan-play-transparency.pem"
+PLAY = "org.visadahyu.datapavan.lite"
+PLAY_KEYS = ("keys/google-play-basic.pem", "keys/google-play-basic-hybrid-classical.pem",
+             "keys/google-play-basic-hybrid-mldsa.pem")
 COPIED = ["README.md", "keys", "docs/RELEASE.md", "site/hugo.toml", "docs/fdroid", "data/app-signers", "data/PACK"]
 
 failures = []
@@ -51,9 +56,10 @@ def copy_tree(target):
 
 
 def certificate(pem):
-    """The SHA-256 of a certificate, and the same as 32 colon-separated pairs."""
-    der = subprocess.run(["openssl", "x509", "-in", str(pem), "-outform", "DER"], capture_output=True, check=True).stdout
-    digest = hashlib.sha256(der).hexdigest()
+    """The SHA-256 of a certificate, and the same as 32 colon-separated pairs. Read in Python, as check-keys.py reads
+    it: an OpenSSL without ML-DSA (before 3.5) may refuse the ML-DSA certificate in keys/."""
+    body = re.search(r"-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----", pathlib.Path(pem).read_text(), re.S)
+    digest = hashlib.sha256(base64.b64decode(body.group(1))).hexdigest()
     return digest, ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
 
 
@@ -314,6 +320,40 @@ def main():
             with open(shown / path, "a", encoding="utf-8") as out:
                 out.write(f"\n```\n{t_pairs}\n```\n")
         expect("a code transparency certificate the READMEs show", shown, passes=True)
+
+        # Google's three certificates for Basic on Google Play (ADR 0031), read on 2026-12-09: all three or none.
+        play = [certificate(ROOT / pem) for pem in PLAY_KEYS]
+        mldsa_first = groups_of(play[2][1])[0]
+        for path in ("README.md", "keys/README.md"):
+            planted(after, f"{path} without Google's ML-DSA certificate", lambda r, p=path: edit(
+                r, p, mldsa_first, flipped(mldsa_first)))
+        planted(after, "one of Google's three certificates missing from keys/", lambda r: (r / PLAY_KEYS[1]).unlink())
+        planted(after, "a Google row for Basic on Google Play at grade 2", lambda r: edit(
+            r, "data/app-signers/signers.tsv", f"{play[0][0]}\t1\t", f"{play[0][0]}\t2\t"))
+        planted(after, "Basic on Google Play's key set open", lambda r: edit(
+            r, "data/app-signers/apps.tsv", "Datapavan Basic on Google Play\tyes", "Datapavan Basic on Google Play\tno"))
+        planted(after, "a fourth key recorded for Basic on Google Play", lambda r: open(
+            r / "data/app-signers/signers.tsv", "a").write(f"{PLAY}\t{'e' * 64}\t1\tgoogle\tplay\tno\t2026-12-09\thttps://example.org\t-\n"))
+        planted(after, "a published Google row on another channel", lambda r: edit(
+            r, "data/app-signers/sources.tsv", f"{PLAY}\tplay\tgoogle\tpublished", f"{PLAY}\tgithub\tgoogle\tpublished"))
+        # As the files were before 2026-12-09: no certificate, no row, no fingerprint.
+        unplayed = tmp / "unplayed"
+        shutil.copytree(after, unplayed)
+        for pem in PLAY_KEYS:
+            (unplayed / pem).unlink()
+        for name in ("apps.tsv", "signers.tsv", "sources.tsv", "play.tsv"):
+            path = unplayed / "data/app-signers" / name
+            lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+            path.write_text("".join(line for line in lines if not line.startswith(f"{PLAY}\t")), encoding="utf-8")
+        for path in ("README.md", "keys/README.md"):
+            text = (unplayed / path).read_text(encoding="utf-8")
+            for _, pairs_ in play:
+                for value in [pairs_] + groups_of(pairs_):
+                    text = text.replace(value, "")
+            (unplayed / path).write_text(text, encoding="utf-8")
+        expect("the files with Google's certificates for Basic on Google Play taken out", unplayed, passes=True)
+        planted(unplayed, "a row for Basic on Google Play before its certificates are in keys/", lambda r: open(
+            r / "data/app-signers/apps.tsv", "a").write(f"{PLAY}\tDatapavan Basic on Google Play\tyes\tnote\n"))
     if failures:
         sys.exit("\n".join(["CHECK-KEYS TEST FAILED:"] + failures))
     print("check-keys-test: every planted mismatch was caught")

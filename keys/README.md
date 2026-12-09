@@ -48,6 +48,48 @@ F7:4B:E2:F1:14:76:BE:BC:
 openssl x509 -in keys/datapavan-advanced-release.pem -noout -fingerprint -sha256
 ```
 
+## Google's certificates for Datapavan Basic on Google Play
+
+Basic on Google Play, `org.visadahyu.datapavan.lite`, is signed by Google with keys that Google made and holds (Play
+App Signing, [ADR 0031](../docs/decisions/0031-datapavan-basic-on-google-play.md)). Play enrolled it in its
+"quantum-ready" hybrid signing, so there are three, all made on 2026-11-29 and valid until 2056, all with the subject
+`CN=Android, OU=Android, O=Google Inc., L=Mountain View, ST=California, C=US`. They were read on 2026-12-09 in Play
+Console and from the copy that Play installed on a test phone, which carries all three. These files are that copy's
+certificates.
+
+- [google-play-basic.pem](google-play-basic.pem): RSA 4096. Android 16 and lower verify it, in the APK Signature Scheme
+  v3 block:
+
+  ```
+  1C:E6:F5:D4:44:D8:27:35:
+  05:EA:E3:0B:CE:E0:D1:E3:
+  E5:2A:DC:0F:79:26:23:50:
+  3A:6D:65:B4:C9:D4:BA:57
+  ```
+
+- [google-play-basic-hybrid-classical.pem](google-play-basic-hybrid-classical.pem): RSA 4096, the classical half of
+  the APK Signature Scheme v3.2 block that Android 17 and higher verify:
+
+  ```
+  F6:E1:65:E6:E1:3A:11:03:
+  D8:09:B0:24:0C:DC:9D:80:
+  05:0A:A1:43:E6:6F:09:7D:
+  AA:16:EA:B5:16:BD:96:05
+  ```
+
+- [google-play-basic-hybrid-mldsa.pem](google-play-basic-hybrid-mldsa.pem): ML-DSA-65, the post-quantum half. Android
+  17 names it as the app's signer, after the two classical certificates in its signing history:
+
+  ```
+  4B:EE:65:B0:72:2C:72:28:
+  C6:27:7E:EC:9F:38:9D:7C:
+  00:5E:95:2B:60:54:FC:38:
+  72:77:4A:DF:9A:BD:00:FC
+  ```
+
+Google can sign anything with them, so a copy from Google Play is a matter of reach, not of trust (ADR 0031). Its code
+can be checked against the project's own key, below.
+
 ## The code transparency certificate of Datapavan Basic on Google Play
 
 [datapavan-play-transparency.pem](datapavan-play-transparency.pem): RSA 4096,

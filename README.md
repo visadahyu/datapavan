@@ -82,7 +82,7 @@ emulators only, until phones of other makers join the lab.
   publishes. Findings state what was found, what the code does when it is on, and what Datapavan cannot
   check. *Why:* traffic sent through someone's phone is traced back to that person, and it uses their
   data and battery.
-- **Genuine or modified VPN and circumvention apps.** The official signing certificates of 52 apps: VPN,
+- **Genuine or modified VPN and circumvention apps.** The official signing certificates of 53 apps: VPN,
   proxy and circumvention tools, the messengers often used with them, and Datapavan itself, collected
   from the developers' own channels with a grade for the evidence.
   A copy that someone else signed is called modified only on positive evidence; an unknown key is shown
@@ -226,8 +226,36 @@ microphone, location, contacts, messages or call log. No Datapavan app ever asks
 policy [lists each connection](PRIVACY.md#what-datapavan-advanced-connects-to). Until 0.1.2 the sentence said that
 genuine Datapavan has no internet access, which stays true of Basic.
 
-The copies of Datapavan Basic that Google Play serves, once it is there, carry a list of their code files signed with
-a key that Google never holds ([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md)). The SHA-256
+Datapavan Basic on Google Play has a package of its own, `org.visadahyu.datapavan.lite`, and Google signs it with keys
+of its own ([ADR 0031](docs/decisions/0031-datapavan-basic-on-google-play.md)). Android 16 and lower see this
+certificate:
+
+```
+1C:E6:F5:D4:44:D8:27:35:
+05:EA:E3:0B:CE:E0:D1:E3:
+E5:2A:DC:0F:79:26:23:50:
+3A:6D:65:B4:C9:D4:BA:57
+```
+
+Android 17 and higher see two others, which Google Play's "quantum-ready" signing pairs: a classical certificate and a
+post-quantum (ML-DSA-65) one, the one Android names as the signer:
+
+```
+F6:E1:65:E6:E1:3A:11:03:
+D8:09:B0:24:0C:DC:9D:80:
+05:0A:A1:43:E6:6F:09:7D:
+AA:16:EA:B5:16:BD:96:05
+```
+
+```
+4B:EE:65:B0:72:2C:72:28:
+C6:27:7E:EC:9F:38:9D:7C:
+00:5E:95:2B:60:54:FC:38:
+72:77:4A:DF:9A:BD:00:FC
+```
+
+The copies of Datapavan Basic that Google Play serves, once it is there, also carry a list of their code files signed
+with a key that Google never holds ([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md)). The SHA-256
 fingerprint of its certificate is:
 
 ```

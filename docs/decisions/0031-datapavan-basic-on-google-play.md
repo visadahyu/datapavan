@@ -42,3 +42,24 @@ from the project. It lives only on the backup stick, beside the other offline ke
 once, on the offline computer started from its live system with no network; at each signing since, the stick is opened
 read-only there. It never touches an online computer, CI or an AI assistant. A lost upload key loses no app, since
 Google holds the app's key: Play's support can register a new upload key.
+
+## Record
+
+**2026-12-09, Google's keys published (the second fingerprint of the Consequences, which became three).** Play enrolled
+`org.visadahyu.datapavan.lite` in its "quantum-ready" hybrid signing when the app was made on 2026-11-29, as Google's
+help says it does for new apps. Google made three keys, all RSA 4096 or ML-DSA-65, valid until 2056:
+- a classical key in the APK Signature Scheme v3 block, which Android 16 and lower verify;
+- a classical key and an ML-DSA-65 key in the v3.2 block, which Android 17 and higher verify. Android 17 names the
+  ML-DSA key as the app's signer, after both classical keys in its history.
+
+The keys were read in Play Console (App integrity) and from the copy of 0.1.3-ct1 that Play installed on the lab phone
+(Android 11), which carries all three. Their certificates are in `keys/` (`google-play-basic*.pem`), and their
+fingerprints are in the README's "Checking a copy" and in `keys/README.md`. `data/app-signers` records them as a closed
+set, grade 1, Google's (`apps.tsv` "Datapavan Basic on Google Play", `sources.tsv`, `signers.tsv`, and the phone's
+reading in `play.tsv`). `scripts/check-keys.py` compares each with its file.
+
+The same day `data/app-signers/update.py` was corrected to read Android 16 and lower apart from Android 17. Before
+that, it would have kept only the v3.2 block's classical key (ADR 0018).
+
+The website does not show these keys yet. Its pages name Basic and Advanced, and adding Play's keys there needs the
+translation round of the Play release.

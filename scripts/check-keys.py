@@ -18,8 +18,11 @@ kept in keys/ (the review's K-4): the documents' and pages' fingerprints of 32 c
 the recipes' AllowedAPKSigningKeys, and every row of data/app-signers for an edition's package. An edition's row
 other than its current certificate's must be an earlier certificate kept in keys/, not another key of the project. The compromised marks in signers.tsv's last column must be the
 ones compromised.tsv lists (ADR 0049, decision 3), each on every row that holds its certificate. Once keys/datapavan-play-transparency.pem exists, the
-README and keys/README.md show its fingerprint (ADR 0057). --root runs the check on another copy of these
-files, which scripts/check-keys-test.py uses.
+README and keys/README.md show its fingerprint (ADR 0057). Google's certificates for Basic on Google Play
+(ADR 0031; three, since Play's "quantum-ready" signing pairs a classical and an ML-DSA key for Android 17 with another
+classical key for older versions) are kept in keys/ too: all three or none; once there, both READMEs show each, and
+data/app-signers records exactly those three for org.visadahyu.datapavan.lite, published, grade 1, Google's, in a
+closed key set. --root runs the check on another copy of these files, which scripts/check-keys-test.py uses.
 """
 import argparse
 import base64
@@ -40,6 +43,11 @@ EDITIONS = [
 DOCUMENTS = ("README.md", "keys/README.md", "docs/RELEASE.md")
 # Basic's code transparency certificate on Google Play (ADR 0057), made offline with Play's upload key.
 TRANSPARENCY = "keys/datapavan-play-transparency.pem"
+# Google's certificates for Basic on Google Play (ADR 0031): the v3 block's, for Android 16 and lower, then the v3.2
+# hybrid block's classical and ML-DSA-65 halves, for Android 17 and higher.
+PLAY_PACKAGE, PLAY_LISTED = "org.visadahyu.datapavan.lite", "Datapavan Basic on Google Play"
+PLAY_KEYS = ("keys/google-play-basic.pem", "keys/google-play-basic-hybrid-classical.pem",
+             "keys/google-play-basic-hybrid-mldsa.pem")
 GROUP = re.compile(r'"((?:[0-9A-F]{2}:){7}[0-9A-F]{2})"')
 # A run of colon-separated pairs, once a line or a <br> that ends in a colon is joined to the next.
 PAIRS = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}:)+[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
@@ -158,6 +166,37 @@ def check_edition(name, package, pem, recipe, listed, earlier):
     return digest
 
 
+def check_play():
+    """Google's certificates for Basic on Google Play: all three in keys/ or none. Returns their digests."""
+    present = [pem for pem in PLAY_KEYS if (ROOT / pem).is_file()]
+    if not present:
+        for path in ("apps.tsv", "signers.tsv", "sources.tsv"):
+            if any(r[0] == PLAY_PACKAGE for r in rows(f"data/app-signers/{path}")):
+                problems.append(f"data/app-signers/{path} has a row for {PLAY_PACKAGE}, whose certificates are not in keys/")
+        return []
+    if len(present) != len(PLAY_KEYS):
+        problems.append("keys/ holds " + ", ".join(present) + " but not all of " + ", ".join(PLAY_KEYS))
+    digests = [certificate_digest(pem) for pem in present]
+    for digest in digests:
+        pairs = ":".join(digest[i:i + 2] for i in range(0, 64, 2)).upper()
+        for path in ("README.md", "keys/README.md"):
+            if pairs not in re.sub(r"\s|<br>", "", text(path)):
+                problems.append(f"{path} does not show Google's certificate {pairs} for Basic on Google Play")
+    published = sorted((r[1], r[2], r[5].replace(":", "").lower()) for r in rows("data/app-signers/sources.tsv")
+                       if r[0] == PLAY_PACKAGE and r[3] == "published")
+    if published != sorted(("play", "google", d) for d in digests):
+        problems.append(f"data/app-signers/sources.tsv needs one published Google row on play for {PLAY_PACKAGE} "
+                        "with each certificate in keys/, and no other")
+    signers = sorted((r[1], r[2], r[3], r[5], r[8] if len(r) > 8 else "") for r in rows("data/app-signers/signers.tsv")
+                     if r[0] == PLAY_PACKAGE)
+    if signers != sorted((d, "1", "google", "no", "-") for d in digests):
+        problems.append(f"data/app-signers/signers.tsv needs a grade 1 Google row for {PLAY_PACKAGE} with each "
+                        "certificate in keys/, not marked compromised, and no other")
+    if [(r[1], r[2]) for r in rows("data/app-signers/apps.tsv") if r[0] == PLAY_PACKAGE] != [(PLAY_LISTED, "yes")]:
+        problems.append(f"data/app-signers/apps.tsv needs {PLAY_PACKAGE} named \"{PLAY_LISTED}\" with a closed key set")
+    return digests
+
+
 def check_unpublished(name, package, recipe):
     """Before an edition's certificate is in keys/, nothing may publish a fingerprint for it."""
     for path in ("apps.tsv", "signers.tsv", "sources.tsv"):
@@ -203,6 +242,7 @@ def main():
     current = {certificate_digest(pem) for _, _, pem, _, _ in EDITIONS if (ROOT / pem).is_file()}
     if (ROOT / TRANSPARENCY).is_file():
         current.add(certificate_digest(TRANSPARENCY))
+    current |= {certificate_digest(pem) for pem in PLAY_KEYS if (ROOT / pem).is_file()}
     earlier = set(kept) - current
     digests = []
     for name, package, pem, recipe, listed in EDITIONS:
@@ -220,6 +260,7 @@ def main():
             if pairs not in re.sub(r"\s|<br>", "", text(path)):
                 problems.append(f"{path} does not show the code transparency certificate's fingerprint {pairs}")
         digests.append(("the code transparency key", digest))
+    digests += [(f"Google's {pathlib.Path(pem).stem}", d) for pem, d in zip(PLAY_KEYS, check_play())]
     # One key per edition (ADR 0049, decision 1), and the code transparency key apart from both (ADR 0057).
     if len({d for _, d in digests}) != len(digests):
         problems.append("two of Datapavan's keys in keys/ share one certificate")

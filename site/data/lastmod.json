@@ -1,15 +1,15 @@
 {
  "/": {
-  "date": "2026-12-08",
-  "sha256": "30eb74df9a09d11308acb49d1c1fb53e573611498bdb804997951dd120547da9"
+  "date": "2026-12-09",
+  "sha256": "0649a8fbd49779c568e20873113fe83d42551701f265e905d1d23c1a89a9e733"
  },
  "/accessibility/": {
   "date": "2026-12-05",
   "sha256": "08cbf99ab0e34bca14b7ca12d94cecf1841e1947b808f19630821d99eaa0ea8d"
  },
  "/ar/": {
-  "date": "2026-12-08",
-  "sha256": "86d4cfaff909082575c33a6492c7fcf8c8502faeee6f352e4237fc899f8c64c8"
+  "date": "2026-12-09",
+  "sha256": "38ea50112de953c441ddfc7e5e2e15676c1af97352bb0ca2facef54f46ce4fa4"
  },
  "/ar/accessibility/": {
   "date": "2026-11-26",
@@ -40,8 +40,8 @@
   "sha256": "a5ae44f87bd553715384f76da0e1bb6942675b6c3940eed2c785ba7a9336e877"
  },
  "/de/": {
-  "date": "2026-12-08",
-  "sha256": "84df4a569be03e3d3af705762c7f94989f960adc410e3ca3993ba3f0bd615f55"
+  "date": "2026-12-09",
+  "sha256": "b53cb9c67817d7c2b1fbec51fa8d86541567dd5c70a173425e378f2458204241"
  },
  "/de/accessibility/": {
   "date": "2026-11-26",
@@ -68,8 +68,8 @@
   "sha256": "9004166ae3b856b83757c5ddd62d556f060bbda343a94fe3f2d8145aeb6b9c30"
  },
  "/es/": {
-  "date": "2026-12-08",
-  "sha256": "70fcbff36743be0fd04cce053a3ff34e57d4c251376bf9821f168f9d18e8d4e5"
+  "date": "2026-12-09",
+  "sha256": "1bf0a10f42bccec927f3bdca8325ccbe76eda858f28dbb3c2238d3ebcb33038e"
  },
  "/es/accessibility/": {
   "date": "2026-11-26",
@@ -96,8 +96,8 @@
   "sha256": "bacc389e49ce7b3a9902d57446ab088bea0eb710e4852e628604eed1ee85ed77"
  },
  "/fa/": {
-  "date": "2026-12-08",
-  "sha256": "6453ac4611738963519ae5ce22f7f6a2d9992a7452cc4b88677ac0bce026aa5b"
+  "date": "2026-12-09",
+  "sha256": "a659b3ae33489184e81dba90fcf97998f76fe45cd7a7c07b5d92b4dd8400afce"
  },
  "/fa/accessibility/": {
   "date": "2026-11-26",
@@ -124,8 +124,8 @@
   "sha256": "cfa5bf85256200e957565624b23fad31e5617951e241182a959b3b0e858ff55a"
  },
  "/fr/": {
-  "date": "2026-12-08",
-  "sha256": "73d25ac4482bb1a113c672faca16f38a2c16399f49ceecb0766bc82d1fed67ca"
+  "date": "2026-12-09",
+  "sha256": "7e523a18095fadf575f19d21f3088f53e7a59c75c8bb8754b711505aeae165c8"
  },
  "/fr/accessibility/": {
   "date": "2026-11-26",
@@ -368,8 +368,8 @@
   "sha256": "164873dc3e1aa8f604ea121aa54ee67c6a7b4505a162744d1890a487958b4905"
  },
  "/ru/": {
-  "date": "2026-12-08",
-  "sha256": "6a3c0dfbe9ca8ba5f6d7b9ba8f4d23fe2beb48c1f9a0c2f0550aa1b2bacfb5ad"
+  "date": "2026-12-09",
+  "sha256": "9e327634d4ddb8d1a07e5ab1d923fea8603ca4e1077e2fbd4cd0a00453647694"
  },
  "/ru/accessibility/": {
   "date": "2026-11-26",
@@ -396,8 +396,8 @@
   "sha256": "624712783d78afefe85fec5a975f57e783ca945719f313d0ccd49b4b973dc9df"
  },
  "/zh/": {
-  "date": "2026-12-08",
-  "sha256": "1a4fc47deb4113a53cdaa76f14841a00310fd804669e536b9b0632b9cb3bff56"
+  "date": "2026-12-09",
+  "sha256": "d430e66b50c36fdfc45bd1ef7a424bd2e234d3b456d85aa30b1d6a0b6759c44c"
  },
  "/zh/accessibility/": {
   "date": "2026-11-26",
