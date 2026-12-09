@@ -377,7 +377,8 @@ grep -qE "^http 10\.77\.0\.2 " <<<"$(seen peer)" || fail "the peer saw nothing f
 [ "$(flows_of "$WORKLOAD_UID" direct)" = 0 ] || fail "the routed app has flows that went directly"
 echo "ok: a file picked on the documents screen, confirmed with the app it named, and that app's traffic through it to the peer"
 
-# 2. A picture of a QR code, through the photo picker, in the decoder's isolated process.
+# 2. A picture of a QR code, through the photo picker (the documents screen where Android has none for the app's
+# request), in the decoder's isolated process.
 # An MTU of this run's own, which the confirmation shows, tells this run's picture from any other the picker holds.
 MTU=$((1300 + RANDOM % 150))
 config "$WGLAB_SECOND" 10.77.0.4 fd77::4 "$WGLAB_PORT2" "$WGLAB_PEER2_PUBLIC" "MTU = $MTU" >"$WORK/two.conf"
@@ -406,20 +407,97 @@ else
     at=$(TZ="${zone:-UTC}" date -d "@$taken" +%-I:%M)
     taken_at="$at[^:0-9]"
 fi
-within 20 tap_desc_prefix "Photo taken on [^\"]*$taken_at" || fail "the photo picker shows no picture taken at $at"
-# Android 17's picker does not hand the picture over at the tap, though the app asks for one alone (PickVisualMedia;
-# the picker's log says selectionLimit=1): the tap selects it ("Selected Photo taken on ...") and shows the selection
-# bar, "1 photos or videos selected" with Preview and Done, and the picture goes to the app at Done (seen on
-# dp-api37-16k, 2026-12-09, the picker left open for 30 s after the tap). There Done is tapped once this run's
-# picture shows as the one selected.
-picture_selected() {
-    dump_screen && grep -q "content-desc=\"Selected Photo taken on [^\"]*$taken_at" <<<"$(adb shell cat "$DUMP")"
+# Where Android has no photo picker for the app's request, PickVisualMedia opens the documents screen for image/*
+# instead (the Android 10 and 11 images, seen on dp-api29 and dp-api30 on 2026-12-09), which names each picture by its
+# file: there this run's is picked by its name, $PICTURE, in Pictures, where it was put (documents_pick below). The
+# screen that opened says which: the documents screen's package, or the photo picker's, whatever its package.
+picker=""
+picker_opened() {
+    picker=$(adb shell dumpsys window | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^/ }]*\)\/.*/\1/p' | head -1)
+    [ -n "$picker" ] && [ "$picker" != "$PKG" ]
 }
-if ! sdk_below 37; then
-    within 15 picture_selected || fail "Android 17's photo picker does not show the picture taken at $at as selected"
-    LAST_TAP="the photo picker's Done"
-    tap_text Done || fail "Android 17's photo picker has no Done once the picture was selected"
-fi
+within 20 picker_opened || fail "the network screen's picture button opened no picker"
+# The bounds of the first element whose description starts with $1 in the last dump, as "left top right bottom".
+desc_bounds() {
+    adb shell cat "$DUMP" | grep -o "content-desc=\"$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' |
+        grep -o '[0-9]\+' | tr '\n' ' '
+}
+# Picks the documents screen's item whose text is exactly $1, or, with $1 empty, whose description starts with $2 (a
+# picture in the grid has no text of its own: "<its name>, <size>, <time>"): a tap, and on Android 11 a touch through
+# the emulator's touch screen, whose list takes no tap that `input tap` sends (touch_text, step 1).
+documents_item() {
+    local bounds
+    dump_screen || return 1
+    if [ -n "$1" ]; then bounds=$(text_bounds "$1"); else bounds=$(desc_bounds "$2"); fi
+    [ -n "$bounds" ] || return 1
+    set -- $bounds
+    if [ -n "$android_11" ]; then
+        adb emu event mouse $((($1 + $3) / 2)) $((($2 + $4) / 2)) 0 1 >/dev/null &&
+            adb emu event mouse $((($1 + $3) / 2)) $((($2 + $4) / 2)) 0 0 >/dev/null
+    else
+        adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2))
+    fi
+}
+documents_listed() { dump_screen && grep -qE 'resource-id="com(\.google)?\.android\.documentsui:id/dir_list"' <<<"$(adb shell cat "$DUMP")"; }
+picture_listed() { dump_screen && [ -n "$(desc_bounds "$PICTURE, ")$(text_bounds "$PICTURE")" ]; }
+# Android 10's menu item for the phone's storage, either way it stands.
+storage_choice() { screen_has "Show internal storage" || screen_has "Hide internal storage"; }
+# The picture as a user reaches it on the documents screen: the roots' drawer, the phone's own storage (named as the
+# phone is, Settings' device_name), its Pictures, the picture. Android 10's drawer lists that storage only once "Show
+# internal storage" in its menu is chosen, and lists no Images either (its picker's roots for image/*: Recent, Downloads
+# and Documents; Recent lists no image put there by adb). While that storage shows, each dump written to /sdcard makes
+# the screen load it again, and the dumps of a screen loading lose and repeat its folders ("Pictures" in none of three,
+# seen on dp-api29, 2026-12-09): the dumps go to /data/local/tmp meanwhile, which adb-ui.sh's DATAPAVAN_UI_DUMP names
+# for the real-apps lab, where no app reads them.
+documents_pick() {
+    local device kept=$DUMP
+    DUMP=/data/local/tmp/datapavan-ui.xml
+    device=$(adb shell settings get global device_name | tr -d '\r')
+    within 20 documents_listed || fail "the documents screen did not show its list for the picture"
+    if sdk_below 30; then
+        LAST_TAP="the documents screen's More options"
+        tap_desc "More options" || fail "the documents screen has no menu"
+        within 10 storage_choice || fail "the documents screen's menu has no Show internal storage"
+        if screen_has "Show internal storage"; then
+            LAST_TAP="the documents screen's Show internal storage"
+            tap_text "Show internal storage" || fail "Show internal storage could not be chosen"
+        else
+            adb shell input keyevent KEYCODE_BACK
+        fi
+        sleep 1
+    fi
+    LAST_TAP="the documents screen's Show roots, for the picture"
+    tap_desc "Show roots" || fail "the documents screen has no drawer of its roots for the picture"
+    within 10 screen_has "$device" || fail "the documents screen's roots do not list the phone's storage, $device"
+    LAST_TAP="the documents screen's $device"
+    tap_text "$device" || fail "the phone's storage could not be opened on the documents screen"
+    within 15 screen_has "Pictures" || fail "the phone's storage on the documents screen shows no Pictures"
+    LAST_TAP="the documents screen's Pictures"
+    documents_item "Pictures" "" || fail "Pictures could not be opened on the documents screen"
+    within 15 picture_listed || fail "the documents screen's Pictures do not show $PICTURE"
+    LAST_TAP="$PICTURE on the documents screen"
+    documents_item "" "$PICTURE, " || documents_item "$PICTURE" "" || fail "$PICTURE could not be picked on the documents screen"
+    DUMP=$kept
+}
+case $picker in
+    *documentsui) documents_pick ;;
+    *)
+        within 20 tap_desc_prefix "Photo taken on [^\"]*$taken_at" || fail "the photo picker shows no picture taken at $at"
+        # Android 17's picker does not hand the picture over at the tap, though the app asks for one alone
+        # (PickVisualMedia; the picker's log says selectionLimit=1): the tap selects it ("Selected Photo taken on ...")
+        # and shows the selection bar, "1 photos or videos selected" with Preview and Done, and the picture goes to the
+        # app at Done (seen on dp-api37-16k, 2026-12-09, the picker left open for 30 s after the tap). There Done is
+        # tapped once this run's picture shows as the one selected.
+        picture_selected() {
+            dump_screen && grep -q "content-desc=\"Selected Photo taken on [^\"]*$taken_at" <<<"$(adb shell cat "$DUMP")"
+        }
+        if ! sdk_below 37; then
+            within 15 picture_selected || fail "Android 17's photo picker does not show the picture taken at $at as selected"
+            LAST_TAP="the photo picker's Done"
+            tap_text Done || fail "Android 17's photo picker has no Done once the picture was selected"
+        fi
+        ;;
+esac
 within 30 has_id tunnel-confirm || fail "no confirmation after the picture was picked"
 shown=$(screen_text)
 grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port $WGLAB_PORT2\." <<<"$shown" &&
