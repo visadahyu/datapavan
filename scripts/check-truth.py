@@ -72,7 +72,16 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
     if not tags:
         return ["no release tags (v1.2.3) found: fetch the tags (git fetch --tags)"]
     latest = max(tags, key=version)
-    published = tags[latest]
+    app_version = re.search(r'versionName = "([\d.]+)"', gradle_app)
+    button = re.search(r'^release_tag = "v([\d.]+)"$', hugo, re.M)
+    # From the tag, pushed before signing (docs/RELEASE.md, step 5), to the publication commit, the status lines and
+    # the website's download button still name the release the website offers: the newest tag is then the version the
+    # app is built as, and the release site/hugo.toml offers is an older tag.
+    offered = button.group(1) if button else None
+    current = latest
+    if (offered in tags and version(offered) < version(latest) and app_version and app_version.group(1) == latest):
+        current = offered
+    published = tags[current]
 
     headings = dict(re.findall(rf"^## \[(\d+\.\d+\.\d+)\] - ({DATE})$", changelog, re.M))
     if "## [Unreleased]" not in changelog:
@@ -87,24 +96,23 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
         if apart > 1:
             problems.append(f"CHANGELOG.md dates {tag} {headings[tag]}, but it was published on {date}")
     # The release candidate (docs/RELEASE.md, "Every release", step 1): the app is built at a version newer than the
-    # latest tag, and its changelog section carries the date built into it (checked below), before the tag, which
-    # comes at publication. Any other dated section must be a published release.
-    app_version = re.search(r'versionName = "([\d.]+)"', gradle_app)
+    # latest tag, and its changelog section carries the date built into it (checked below), before its tag, which is
+    # pushed just before signing (step 5). Any other dated section must be a tag's.
     candidate = app_version.group(1) if app_version and version(app_version.group(1)) > version(latest) else None
     for heading in headings:
         if heading not in tags and heading != candidate:
             problems.append(f"CHANGELOG.md has a section for {heading}, which no tag v{heading} published")
 
     for path, text in status_docs.items():
-        mention = re.search(rf"(?<![\d.])v?{re.escape(latest)}(?![\d.]*\d)", text)
+        mention = re.search(rf"(?<![\d.])v?{re.escape(current)}(?![\d.]*\d)", text)
         if not mention:
-            problems.append(f"{path} does not name the current release, {latest}")
+            problems.append(f"{path} does not name the current release, {current}")
             continue
         date = re.search(DATE, sentence_after(text, mention.end()))
         if date and date.group() != published.isoformat():
-            problems.append(f"{path} says {latest} came out on {date.group()}; it was published on {published}")
+            problems.append(f"{path} says {current} came out on {date.group()}; it was published on {published}")
 
-    app = re.search(r'versionName = "([\d.]+)"', gradle_app)
+    app = app_version
     if not app:
         problems.append("android/app/build.gradle.kts has no versionName")
     else:
@@ -115,12 +123,11 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
         if name in headings and (not built or built.group(1) != headings[name]):
             problems.append(f"the app's RELEASE_DATE is not CHANGELOG.md's date for {name}, {headings[name]}")
 
-    button = re.search(r'^release_tag = "v([\d.]+)"$', hugo, re.M)
-    if not button or button.group(1) != latest:
-        problems.append(f"site/hugo.toml's download button is not the current release, v{latest}")
+    if not button or button.group(1) != current:
+        problems.append(f"site/hugo.toml's download button is not the current release, v{current}")
     apk = re.search(r'^release_apk = "(.*)"$', hugo, re.M)
-    if not apk or latest not in apk.group(1):
-        problems.append(f"site/hugo.toml's release_apk is not {latest}'s APK")
+    if not apk or current not in apk.group(1):
+        problems.append(f"site/hugo.toml's release_apk is not {current}'s APK")
     return problems
 
 

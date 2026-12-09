@@ -58,6 +58,18 @@ if built_name != latest:
            truth.check_releases(tags, swap(changelog, candidate_heading, f"## [9.9.9] - {built_date}"), status, gradle, hugo), True)
     expect("a release candidate whose section has another date than the app's",
            truth.check_releases(tags, swap(changelog, candidate_heading, f"## [{built_name}] - 2000-01-01"), status, gradle, hugo), True)
+    # From the candidate's tag, pushed before signing, to the publication commit: the status lines and the download
+    # button still name the release the website offers.
+    tagged = {**tags, built_name: datetime.date.fromisoformat(built_date)}
+    expect("the candidate tagged, not yet published: the status lines and the button on the offered release",
+           truth.check_releases(tagged, changelog, status, gradle, hugo), False)
+    expect("in that window, a status line that names an older release than the one offered",
+           truth.check_releases(tagged, changelog, {**status, "README.md": status["README.md"].replace(latest, "0.0.9")}, gradle, hugo), True)
+    expect("in that window, a download button on an older release than a tag's",
+           truth.check_releases(tagged, changelog, status, gradle, swap(hugo, f'release_tag = "v{latest}"', 'release_tag = "v0.0.1"')), True)
+    expect("a newer tag than the app's version, with the status lines on an older release",
+           truth.check_releases({**tagged, "9.9.9": tags[latest]}, swap(changelog, "## [Unreleased]", f"## [Unreleased]\n\n## [9.9.9] - {tags[latest].isoformat()}"),
+                                status, gradle, hugo), True)
     changelog = changelog.replace(candidate_heading + "\n", "", 1)
     gradle = swap(swap(gradle, f'versionName = "{built_name}"', f'versionName = "{latest}"'),
                   f'\\"{built_date}\\"', f'\\"{latest_heading.rsplit(" ", 1)[1]}\\"')

@@ -579,9 +579,11 @@ the release commit.
   trips through share files.
 - `scripts/check-truth.py` fails if a public document disagrees with its source:
   - the release tags against the changelog, the status lines of the README, SECURITY.md, CHANNELS.md and
-    this file, the app's version and build date, and the website's download button. Between a release
-    candidate's commit and its tag, which comes at publication, the one dated section without a tag may be the
-    version the app is built as, newer than the latest tag, with the date built into it;
+    this file, the app's version and build date, and the website's download button. Before a release
+    candidate's tag, which is pushed just before signing (step 5), the one dated section without a tag may be
+    the version the app is built as, newer than the latest tag, with the date built into it. From that tag to
+    the publication commit (step 8), the status lines and the download button keep naming the release the
+    website offers, the older tag that `site/hugo.toml`'s `release_tag` names;
   - the ADR files against their index and DESIGN.md's table;
   - the roadmap's and DESIGN.md's dates against the newest decision and release;
   - the minimum Android version and the UI languages against the build;
