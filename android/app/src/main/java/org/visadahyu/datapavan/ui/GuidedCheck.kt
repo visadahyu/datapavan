@@ -66,6 +66,7 @@ import org.visadahyu.datapavan.audit.NetworkUse
 import org.visadahyu.datapavan.audit.NotCompared
 import org.visadahyu.datapavan.audit.Traffic
 import org.visadahyu.datapavan.audit.UsageReader
+import org.visadahyu.datapavan.safety.capabilitiesOrNull
 
 private enum class Stage { CHOOSE, PREPARING, AWAY, MEASURING, DONE }
 
@@ -269,7 +270,7 @@ private fun open(context: Context, launch: android.content.Intent?) {
 private fun vpnActive(context: Context): Boolean {
     val cm = context.getSystemService(ConnectivityManager::class.java)
     val network = cm.activeNetwork ?: return false
-    return cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+    return cm.capabilitiesOrNull(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
 }
 
 private fun secondsText(seconds: Int): String =

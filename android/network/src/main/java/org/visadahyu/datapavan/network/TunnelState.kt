@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.visadahyu.datapavan.safety.Stores
+import org.visadahyu.datapavan.safety.capabilitiesOrNull
 
 /**
  * What the network part knows of Android's VPN settings for it (W9, part 2): always-on and "Block connections without
@@ -159,7 +160,7 @@ internal object TunnelState {
         if (NetworkVpnService.running.value) return false
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
         fun vpn(network: android.net.Network?) = network != null &&
-            connectivity.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            connectivity.capabilitiesOrNull(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         @Suppress("DEPRECATION")
         return vpn(connectivity.activeNetwork) || connectivity.allNetworks.any(::vpn)
     }

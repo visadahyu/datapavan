@@ -44,6 +44,7 @@ import java.security.cert.X509Certificate
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import org.visadahyu.datapavan.safety.capabilitiesOrNull
 
 /** The sensor that a runtime permission gives access to, if any. */
 fun sensorOf(permission: String): Sensor? = SENSOR_PERMISSIONS[permission]
@@ -475,7 +476,7 @@ class DeviceCollector(private val context: Context) {
     private fun vpnActive(): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val network = cm.activeNetwork ?: return false
-        return cm.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        return cm.capabilitiesOrNull(network)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
     }
 
     /**
