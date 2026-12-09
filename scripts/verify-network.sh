@@ -286,11 +286,15 @@ traffic() {
     has_flow udp "$HOST:$((PORT + 1))" opened || fail "$round: no UDP flow of the shell"
     echo "ok: $round: UDP through the network part, owner named"
 
-    # ping resolves the name first, through the tunnel's DNS; its ICMP itself is not forwarded yet.
+    # ping resolves the name first, through the tunnel's DNS; its ICMP itself is not forwarded yet. Android 10's
+    # resolver asks under its own UID (AID_DNS, 1051) for every app, and Android 11 and later under the app's
+    # (DnsResolver's fchown, kept from Android 10 on purpose; 2026-12-09, seen on dp-api29): the lookup's owner there.
     answer=$(device 15 "ping -c 1 -W 2 example.com")
     grep -q 'PING example.com (' <<<"$answer" || fail "$round: example.com did not resolve: $answer"
-    flow_listed "^udp [^ ]+ ($(tunnel_dns_pattern)):53 $SHELL_UID opened " ||
-        fail "$round: no DNS flow of the shell to the tunnel's DNS address"
+    asker=$SHELL_UID
+    sdk_below 30 && asker=1051
+    flow_listed "^udp [^ ]+ ($(tunnel_dns_pattern)):53 $asker opened " ||
+        fail "$round: no DNS flow of the shell to the tunnel's DNS address (owner $asker)"
     echo "ok: $round: names resolve through the tunnel"
 
     # W3: a flow to an address from a DNS answer is named after the name the app asked for (UDP opens
