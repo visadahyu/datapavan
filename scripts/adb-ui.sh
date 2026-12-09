@@ -828,7 +828,9 @@ wifi_status() {
         local dumped
         dumped=$(adb shell dumpsys wifi </dev/null | tr -d '\r') || return 1
         sed -n '/^Wi-Fi is \(enabled\|disabled\)$/{s/^Wi-Fi /Wifi /p;q}' <<<"$dumped"
-        sed -n '/^ *mWifiInfo SSID: "[^"]*",.* Supplicant state: COMPLETED,/{s/^ *mWifiInfo SSID: \("[^"]*"\),.*/Wifi is connected to \1/p;q}' <<<"$dumped"
+        # Android 10 writes the SSID unquoted ("mWifiInfo SSID: AndroidWifi, ...", 2026-12-09, seen on dp-api29): either
+        # form is read, and printed quoted, as `cmd wifi status` prints it.
+        sed -n '/^ *mWifiInfo SSID: "\{0,1\}[^",]*"\{0,1\},.* Supplicant state: COMPLETED,/{s/^ *mWifiInfo SSID: "\{0,1\}\([^",]*\)"\{0,1\},.*/Wifi is connected to "\1"/p;q}' <<<"$dumped"
         return 0
     fi
     adb shell cmd wifi status </dev/null

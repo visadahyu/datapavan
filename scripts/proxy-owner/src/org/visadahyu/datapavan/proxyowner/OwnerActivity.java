@@ -22,6 +22,8 @@ import java.util.List;
  *       network "AndroidWifi" (the emulator's) gets that proxy of its own, or none, through
  *       {@code WifiConfiguration.setHttpProxy} and {@code WifiManager.updateNetwork}, which a device owner may do to a
  *       network another app saved;</li>
+ *   <li>{@code wifi-join}: that saved network enabled for auto-join again and chosen, as a user's tap on it in Settings
+ *       does, through {@code WifiManager.enableNetwork}, which Android 10 still lets a device owner call;</li>
  *   <li>{@code global-proxy} ("host", "port"), {@code global-pac} ("url"), {@code global-none}: the global proxy,
  *       through {@code DevicePolicyManager.setRecommendedGlobalProxy};</li>
  *   <li>{@code state}: whether this app is the device owner, and the Wi-Fi network's proxy as saved;</li>
@@ -81,6 +83,7 @@ public class OwnerActivity extends Activity {
             case "wifi-proxy": return wifi(direct());
             case "wifi-pac": return wifi(pac());
             case "wifi-none": return wifi(null);
+            case "wifi-join": return join();
             case "global-proxy":
                 policy.setRecommendedGlobalProxy(admin, direct());
                 return "set";
@@ -151,6 +154,22 @@ public class OwnerActivity extends Activity {
             if (id >= 0) return "network " + id + " mac=" + listed + "->" + setting + " saved=" + describe(saved().getHttpProxy());
         }
         throw new Refused("update-refused");
+    }
+
+    /**
+     * The saved network enabled again and chosen, for Android 10, which has no {@code cmd wifi connect-network}: behind
+     * the proxy record's recorder Android 10 disables the network for auto-join for good
+     * (NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT, dp-api29, 2026-12-09), and Wi-Fi then joins nothing.
+     * {@code enableNetwork} with the others disabled clears that, as a user's choice does, and connects; Android 10
+     * refuses it to an app that targets it unless the app is the device owner (its deprecation's exemption).
+     */
+    @SuppressWarnings("deprecation")
+    private String join() throws Refused {
+        WifiConfiguration network = saved();
+        if (!getSystemService(WifiManager.class).enableNetwork(network.networkId, true)) {
+            throw new Refused("enable-refused network " + network.networkId);
+        }
+        return "network " + network.networkId + " enabled";
     }
 
     static String describe(ProxyInfo proxy) {

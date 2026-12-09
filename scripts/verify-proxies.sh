@@ -103,6 +103,8 @@ owner_do() {
 }
 # Wi-Fi's state as `cmd wifi status` says it, which Android 10 has not: there adb-ui.sh's wifi_status makes its lines from
 # `dumpsys wifi` (2026-12-09, seen on dp-api29).
+# Android 10's `dumpsys wifi` writes the joined network's SSID without quotes, which wifi_status reads too since
+# 2026-12-09 (seen on dp-api29: Wi-Fi was joined behind the recorder and the default network, and wifi_again still failed).
 wifi_connected() { wifi_status | tr -d '\r' | grep -q 'Wifi is connected to "AndroidWifi"'; }
 wifi_enabled() {
     local status
@@ -138,15 +140,24 @@ wifi_selection() {
 # says how), and on CI run 46052462725 Wi-Fi came back on, scanned twice in 60 s and joined nothing, as on 2026-11-19
 # (scripts/emulator-networks.sh). The join enables the network and keeps its proxy, which the shell's configuration
 # leaves unassigned. Once, and the network's state is named where it fails.
+# Android 10 has no `cmd wifi connect-network` (2026-12-09, seen on dp-api29), and once it disabled the saved network for
+# auto-join for good behind the recorder (NETWORK_SELECTION_DISABLED_NO_INTERNET_PERMANENT, Wi-Fi enabled and joining
+# nothing for 60 s; dp-api29, 2026-12-09), left to itself it never joins it again. There the project's device owner
+# enables the saved network and chooses it (its action wifi-join, WifiManager.enableNetwork with the others disabled,
+# which Android 10 leaves to a device owner), as a user's tap on it in Settings does; the row's device owner is set
+# wherever wifi_again runs.
 wifi_again() {
+    local joined
     adb shell svc wifi disable
     sleep 2
     adb shell svc wifi enable
     within 20 wifi_enabled || return 1
-    # Android 10 has no `cmd wifi connect-network` (2026-12-09, seen on dp-api29): there Wi-Fi joins its saved network
-    # itself, or not.
-    sdk_below 30 && echo "  Android 10 cannot be told to join AndroidWifi by name: left to join it itself" >&2
-    adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true
+    if sdk_below 30; then
+        joined=$(owner_do wifi-join)
+        [[ $joined == "wifi-join ok "* ]] || { echo "  the device owner could not join AndroidWifi: $joined" >&2; return 1; }
+    else
+        adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true
+    fi
     within 60 wifi_connected && within 30 wifi_default
 }
 # Every connection out of the emulator rejected but on the loopback, into the VPN's interface and to the recorder's
