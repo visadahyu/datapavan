@@ -41,9 +41,17 @@ Datapavan Advanced 0.2.0 adds its own gates:
 - saying what other apps see of it, and leaving an app out of the tunnel ([ADR 0041](docs/decisions/0041-visibility-and-coexistence.md));
 - the local-network rule;
 - the forwarding path's known gaps closed;
+- tools whose proxy takes no password, or whose UDP relay accepts other apps, handled as ADR 0041 says;
 - its own safety ([ADR 0040](docs/decisions/0040-own-safety-in-an-untrusted-environment.md));
 - a compatibility matrix kept current;
-- a second way to get the apps.
+- four things the user meets directly: a page that says what Advanced cannot see, a speed and battery budget
+  measured per release, wording tested with people who are not experts, and a way for the user to flag a finding
+  they think is wrong;
+- a second way to get the apps;
+- accessibility: Advanced's screens pass every check that [ACCESSIBILITY.md](docs/ACCESSIBILITY.md) lists, a
+  TalkBack walk of every screen in English, Persian and Arabic among them, with nothing left unlabelled, and the test
+  with real users includes at least one person who uses a screen reader every day, and one who uses large text or
+  magnification.
 
 Until an independent security review, both editions are published as previews and say so in words; for 0.2.0 the
 maintainer decided this on 2026-11-30, in place of keeping Advanced to identified testers (ADR 0039, as amended), and
@@ -137,17 +145,21 @@ time, and every release costs an offline signing session and texts reviewed in e
    with UDP, a WireGuard upstream for VPN providers that offer one (Proton VPN, Mullvad and others),
    the user's tool and its proxy port found by Advanced itself (asking Android who owns the port worked
    on 2026-11-08, [spike](docs/spikes/2026-11-packet-engine.md)), a password for the tool's proxy
-   where the tool allows one, apps' own built-in proxies named (Telegram's, for example), proxy-like
-   behaviour flagged, per-tool guides, a DNS resolver of the user's choice with a strict setting, and
-   blocking of tracker domains, off until the user turns it on and undone in one tap. Fuller blocking
-   stays in v0.3.
+   where the tool allows one, apps' own built-in proxies named (Telegram's, for example), per-tool
+   guides, a DNS resolver of the user's choice with a strict setting, and blocking of tracker domains,
+   off until the user turns it on and undone in one tap. Fuller blocking stays in v0.3. Proxy-like
+   behaviour flagged (W8's part 2b) is not in 0.2.0: its thresholds need sessions of real apps on the
+   A40 and the maintainer's word.
+   A public transparency log of the releases (Sigsum, [ADR 0043](docs/decisions/0043-release-integrity-and-repository-controls.md))
+   is not in 0.2.0 either: it comes with 0.2.1, under an ADR that adds checking its proofs in the app and a monitor of
+   the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
 2. **Datapavan Advanced 0.2.1, behaviour:** the sensor log, the cross-checks and the learned traffic shapes; what of them needs no network comes to Datapavan Basic 0.2.1 as well. Their
    feasibility spikes come first, so 0.2.0 does not wait for their results.
 
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-11-30: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-09: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -162,15 +174,19 @@ that go directly ([ADR 0042](docs/decisions/0042-dns-of-apps-that-go-directly.md
 lets the user log one app's proxy from its row or its page), tracker blocking
 ([ADR 0053](docs/decisions/0053-tracker-blocking.md)) and the per-tool guides, translated; an ODoH relay of the
 project's own is proposed in [ADR 0055](docs/decisions/0055-an-odoh-relay-of-the-projects-own.md); Android's own labels, read from the phone in both
-editions ([ADR 0054](docs/decisions/0054-android-labels-read-from-the-phone.md), accepted 2026-11-21), are built on
-`android-labels` on 2026-11-22; W9's part 1, the profile's core of
+editions ([ADR 0054](docs/decisions/0054-android-labels-read-from-the-phone.md), accepted 2026-11-21), are in `main`;
+and so are W9's parts 1 to 3b: part 1, the profile's core of
 [ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md) with its wipes, the PanicKit responder and
-Advanced's own lock, is built on `w9-profile` (2026-11-29; ADR 0047's decision 7 amended that day at the maintainer's
-word); W9's part 2, Advanced's onboarding, its setup checklist, the summary notification and two Quick Settings tiles, is
-built on `w9-onboarding` (2026-11-30); W9's part 3, the profile's reach into apps' own proxies, tracker blocking,
-the one-app and one-tool choice and the tools' own connections, with Basic's own question, is built on `w9-reach`
-(2026-11-30), and its part 3b seals the network part's small settings under key A (`network.SealedSettings`), built on
-`w9-wrap` the same day; and the rest of W9 is not
+Advanced's own lock (`w9-profile`, 2026-11-29; ADR 0047's decision 7 amended that day at the maintainer's word);
+part 2, Advanced's onboarding, its setup checklist, the summary notification and two Quick Settings tiles
+(`w9-onboarding`, 2026-11-30); part 3, the profile's reach into apps' own proxies, tracker blocking, the one-app and
+one-tool choice and the tools' own connections, with Basic's own question (2026-11-30); and part 3b, which seals the
+network part's small settings under key A (`network.SealedSettings`, `w9-wrap`, 2026-11-30). W9's threat model's
+fixes are in `main` too (`w9-threat-b`, `w9-threat-fa`, `w9-threat-fb`, 2026-12-01). W9's part 4, the release's own
+work, brought the translation of every waiting string into the seven other languages (2026-12-03), the TalkBack walk
+of 81 screens (2026-12-05), the network part's memory budget and the release workflow's dry runs; on 2026-12-09 the
+version was set to 0.2.0 for both editions, the release candidate, on `gate2`. Its signing, the battery test on the
+Galaxy A56 and the publication follow
 ([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has what is left).
 How W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in
 [ADR 0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched,
@@ -180,10 +196,15 @@ the Android 10 to 17 emulators, is decided in [ADR 0048](docs/decisions/0048-lab
 lab's own beside Advanced and the shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md)).
 Datapavan Advanced's own offline signing key, a rehearsed key rotation for both editions and encrypted backup sticks
 of every key (a 2-of-3 split until 2026-12-05), all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
-whose build in the product is on `adr-0049` (2026-11-30); code transparency for Basic on Google Play, also in 0.2.0,
-is proposed in [ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md).
+whose build in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published;
+the first backup stick comes before 0.2.0 is signed. Code transparency for Basic on Google Play ships in 0.2.0
+([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md), decided by the maintainer on 2026-11-30, its
+status line still Proposed): its key was made offline on 2026-12-08, and its certificate is published. Datapavan Basic
+has been on Google Play's closed test since 2026-11-30, 0.1.3-ct1 first and 0.2.0-ct2 from 2026-12-09, whose bundle
+carries the code transparency file; Basic 0.2.0 comes to Google Play after the open channels
+([CHANNELS.md](docs/CHANNELS.md)).
 What the phone's own software installed, what the SIM and the operator can do, and guidance on SMS login codes,
-in Basic 0.2.0 and 0.2.1 and Advanced 0.2.0 and 0.2.1, are decided in
+planned for Basic and Advanced 0.2.0 and 0.2.1 but not in 0.2.0, are decided in
 [ADR 0050](docs/decisions/0050-operators-and-sim-cards.md) (see "Mobile operators and SIM cards" below).
 Where the work on suspect apps runs: normal work stays on the maintainer's workstation, and analysis of apps
 suspected of being hostile runs only in an isolated analysis machine with its network closed, decided in
@@ -191,8 +212,8 @@ suspected of being hostile runs only in an isolated analysis machine with its ne
 What the audit of both editions can say, offline and with no new permission, about a phone whose identity was
 changed after it left the factory (the maker and model as the secure hardware confirms them, three contradictions
 where the hardware says the boot is open, developer options, and a page on the phone's identity; the TAC check left
-open) is proposed in [ADR 0056](docs/decisions/0056-the-phones-identity-in-the-audit.md) and built on `identity` on
-2026-11-28.
+open) is decided in [ADR 0056](docs/decisions/0056-the-phones-identity-in-the-audit.md) (by the maintainer on
+2026-11-26 and 2026-11-28, its status line still Proposed) and ships in 0.2.0, in both editions.
 
 The items, in order:
 
@@ -272,12 +293,14 @@ and SMS permissions without asking, and makers and operators can install apps in
 phone number receives its SMS login codes. No app without system privileges can see a SIM's applets or what it
 does, and Datapavan says so.
 
-- **Datapavan Basic 0.2.0:** the apps installed by the phone's own software, with the installer, the package that
+The first two items below were planned for 0.2.0 and are not in it; their release is not yet set.
+
+- **Datapavan Basic, after 0.2.0:** the apps installed by the phone's own software, with the installer, the package that
   actually ran the install and the date, as their own finding, in place of today's "Not from a known app store",
   which wrongly suggests a modified copy for them; the SIM's operator at the time of the audit; and a page, "Your
   number and your SIM", in the app and on the website: passkeys, authenticator apps and each messenger's own second
   step rather than SMS codes, a SIM PIN, and what a SIM and an operator can and cannot do. No new permission.
-- **Datapavan Advanced 0.2.0:** operator and maker apps' traffic shown like any app's, marked by how the app came.
+- **Datapavan Advanced, after 0.2.0:** operator and maker apps' traffic shown like any app's, marked by how the app came.
 - **Datapavan Basic and Advanced 0.2.1:** the SIM Toolkit, with the name the SIM gave it, and the carrier apps a SIM
   switched on, in plain words with their limits, once the lab has measured them.
 - **The lab:** with a lab SIM only, never a personal one, on lab phones under consent for each device and session:
