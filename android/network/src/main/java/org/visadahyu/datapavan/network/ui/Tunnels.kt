@@ -27,7 +27,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,8 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -441,18 +438,6 @@ internal fun ImportConfirmation(
     actions: TunnelActions,
 ) {
     BackHandler(onBack = actions.onCancel)
-    // As the confirmation closes, saved or cancelled, its name field lets go of the focus and the keyboard is asked
-    // away: Android 11 kept the explicit request for the keyboard made when the name was typed after the field was
-    // gone, and showed the keyboard each time the network screen came to the front, with no field on it (2026-12-09,
-    // seen on dp-api30 in the WireGuard import check; not on Android 15 or 17).
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    DisposableEffect(Unit) {
-        onDispose {
-            focus.clearFocus(force = true)
-            keyboard?.hide()
-        }
-    }
     val body = MaterialTheme.typography.bodyMedium
     val d = pending.described
     // Named for screen readers, which say it as the confirmation opens over the network screen (the accessibility
