@@ -559,11 +559,11 @@ within 10 store_has 1 "routes 1$" || fail "the app's way did not move back to th
 echo "ok: the app moved to the second configuration under Each app's way, reached the second peer from 10.77.0.4, and moved back"
 
 # Starts the network part again from its screen's debug extra, the check's stand-in for Android's own start of the VPN
-# at a boot. Android 10 lets no app start a service while its screen is behind the keyguard ("Not allowed to start
-# service ... app is in background", which crashed the network process at step 5b on dp-api29, 2026-12-09); Android's own
-# start needs no such call, so there the app is put on the temporary allowlist for the start.
+# at a boot. Android 10 and 11 let no app start a service while its screen is behind the keyguard ("Not allowed to start
+# service ... app is in background", which crashed the network process at step 5b on dp-api29 and dp-api30, 2026-12-09);
+# Android's own start needs no such call, so there the app is put on the temporary allowlist for the start.
 start_network_part() {
-    if sdk_below 30; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
+    if sdk_below 31; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
     start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 }
 
