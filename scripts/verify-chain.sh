@@ -200,8 +200,10 @@ echo "ok: a wrong password is refused, and nothing goes directly instead"
 # The network part never logs SOCKS credentials (DESIGN.md, 13.2): neither password is in Android's log or in
 # the network part's account of itself. (The passwords reached the network part only through the debug dump's command
 # line.) The log read: the system and crash buffers since this check began, so that another check's lines in the same
-# shard can neither fail nor pass it, and the main buffer since the clear_log before the tool started.
-seen=$( (adb logcat -d -b main -b system -b crash -T "$run_mark"; dump) 2>/dev/null | tr -d '\r')
+# shard can neither fail nor pass it, and the main buffer since the clear_log before the tool started. adbd's own lines
+# are left out: Android 17 logs each shell command adbd runs ("adbd service requested 'shell,v2,raw:dumpsys ... chain
+# ... <password>'", seen on dp-api37-16k, 2026-12-09), which quote the check's own debug command, not the network part.
+seen=$( (adb logcat -d -b main -b system -b crash -T "$run_mark" | grep -v ' adbd *: '; dump) 2>/dev/null | tr -d '\r')
 grep -qF "$PASSWORD" <<<"$seen" && fail "the tool's password is in Android's log or the network part's dump"
 grep -qF "wrong-password" <<<"$seen" && fail "a password the network part was given is in Android's log or the network part's dump"
 echo "ok: no password in Android's log or in the network part's dump"

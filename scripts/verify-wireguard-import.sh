@@ -484,9 +484,11 @@ for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "PrivateKey" "Endpoint = $HOST"; do
 done
 no_capture || fail "a photo is left in the network part's cache: $(capture_left)"
 # The log read: the system and crash buffers since this check began, so that another check's lines in the same shard
-# can neither fail nor pass it, and the main buffer since the check's last clear_log.
+# can neither fail nor pass it, and the main buffer since the check's last clear_log. adbd's own lines are left out:
+# Android 17 logs each shell command adbd runs (seen on dp-api37-16k, 2026-12-09), and the search of the files above
+# hands it the keys on its command line, which is the check's, not the network part's.
 shown_log="$(dump tunnel-store)
-$(adb logcat -d -T "$run_mark" | tr -d '\r')"
+$(adb logcat -d -T "$run_mark" | grep -v ' adbd *: ' | tr -d '\r')"
 for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "$HOST:$WGLAB_PORT" "$HOST:$WGLAB_PORT2"; do
     ! grep -qF -- "$secret" <<<"$shown_log" || fail "the network part's dump or the device's log shows a key or the endpoint"
 done
