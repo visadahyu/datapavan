@@ -5,7 +5,9 @@
 //! (`AID_DNS`), and on every version Android's own encrypted DNS (Private DNS, DNS over TLS on port 853) is owned by it
 //! or by root. Such flows are decided here, before the rule for apps the network part did not name
 //! ([`super::tunnels::Tunnels::newcomer`]), and never refused for having no package (decision 1):
-//! - Android's encrypted DNS goes directly (decision 2): it is encrypted to the provider the user chose;
+//! - Android's encrypted DNS goes directly (decision 2): it is encrypted to the provider the user chose; its DNS over
+//!   TLS, and from Android 13 its DNS over HTTPS (TCP, or QUIC on UDP, to port 443), which the coordinator added on
+//!   2026-12-09;
 //! - a lookup, while any app goes through a tunnel, goes through the default tunnel to its configuration's DNS server
 //!   (decision 3), and while that tunnel does not answer, or no configuration is set, as below;
 //! - while the chain sends any app through the tool, it goes by the network part's encrypted ways directly, then also
@@ -34,6 +36,9 @@ const ROOT: u32 = 0;
 
 /// DNS over TLS's port (RFC 7858).
 const DOT: u16 = 853;
+
+/// DNS over HTTPS's port (RFC 8484), over TCP or QUIC.
+const DOH: u16 = 443;
 
 /// How long a lookup from a UID counts for the screen's line (decision 8).
 pub(super) const ASKERS_WINDOW: Duration = Duration::from_mins(1);
@@ -110,25 +115,37 @@ impl ToolNames {
 
 impl Shared {
     /// Whether a flow of `uid` over `protocol` to `destination` is one of decision 1's, by its shape alone: a lookup of
-    /// Android's resolver's UID to the network part's DNS address on port 53, over UDP or TCP, or its DNS over TLS, of
-    /// that UID or root's, to port 853 of an address that is not the network part's. Port 853 of the network part's own
-    /// address stays refused (ADR 0038's W8 part 1, point 9).
+    /// Android's resolver's UID to the network part's DNS address on port 53, over UDP or TCP; or its encrypted DNS to an
+    /// address that is not the network part's: DNS over TLS (TCP to port 853), of that UID or root's, and DNS over HTTPS
+    /// (TCP, or QUIC on UDP, to port 443), of that UID alone (Android 13 and later, for some providers; the
+    /// coordinator, 2026-12-09). The network part's own addresses stay refused at these ports (ADR 0038's W8 part 1,
+    /// point 9).
     pub(super) fn is_unnamed(
         &self,
         uid: Option<u32>,
         protocol: u8,
         destination: SocketAddr,
     ) -> bool {
-        match uid {
-            Some(AID_DNS) if self.is_tunnel_dns(destination.ip()) => {
-                destination.port() == 53 && (protocol == UDP || protocol == TCP)
+        let elsewhere = || !super::tunnels::own_address(self, destination.ip());
+        match (uid, protocol, destination.port()) {
+            (Some(AID_DNS), _, port) if self.is_tunnel_dns(destination.ip()) => {
+                port == 53 && (protocol == UDP || protocol == TCP)
             }
-            Some(AID_DNS | ROOT) => {
-                protocol == TCP
-                    && destination.port() == DOT
-                    && !super::tunnels::own_address(self, destination.ip())
-            }
+            (Some(AID_DNS), TCP, DOT | DOH)
+            | (Some(AID_DNS), UDP, DOH)
+            | (Some(ROOT), TCP, DOT) => elsewhere(),
             _ => false,
+        }
+    }
+
+    /// The way of a UDP mapping of Android's resolver's own UID, which only its DNS over HTTPS on QUIC opens (decision
+    /// 2): directly, or nowhere while every app is held. A mapping asks it again when the chain or the tunnels are set
+    /// anew, as an app's mapping asks its app's route.
+    pub(super) fn resolver_mapping_route(&self) -> Route {
+        if self.tunnels.holds_every_app() {
+            Route::Refused
+        } else {
+            Route::Direct
         }
     }
 
@@ -329,6 +346,65 @@ mod tests {
         );
         let tun = SocketAddr::new(IpAddr::V4(shared.addresses.tun4), DOT);
         assert!(!shared.is_unnamed(Some(AID_DNS), TCP, tun));
+        // Android's DNS over HTTPS (Android 13 and later): TCP, or QUIC on UDP, to port 443, of the resolver's UID alone.
+        let doh = SocketAddr::from(([8, 8, 8, 8], DOH));
+        assert!(shared.is_unnamed(Some(AID_DNS), TCP, doh));
+        assert!(shared.is_unnamed(Some(AID_DNS), UDP, doh));
+        assert!(
+            !shared.is_unnamed(Some(AID_DNS), UDP, provider()),
+            "UDP to 853"
+        );
+        assert!(!shared.is_unnamed(Some(ROOT), TCP, doh), "root's 443");
+        assert!(!shared.is_unnamed(Some(ROOT), UDP, doh));
+        assert!(!shared.is_unnamed(Some(APP), UDP, doh), "an app's own QUIC");
+        assert!(!shared.is_unnamed(Some(AID_DNS), TCP, SocketAddr::from(([8, 8, 8, 8], 80))));
+        assert!(
+            !shared.is_unnamed(Some(AID_DNS), TCP, dns(&shared, DOH)),
+            "443 of the network part's DNS address"
+        );
+        assert!(!shared.is_unnamed(Some(AID_DNS), UDP, dns(&shared, DOH)));
+        let tun = SocketAddr::new(IpAddr::V4(shared.addresses.tun4), DOH);
+        assert!(!shared.is_unnamed(Some(AID_DNS), UDP, tun));
+    }
+
+    /// Decision 2, as the coordinator extended it on 2026-12-09: Android's DNS over HTTPS, TCP or QUIC to port 443, goes
+    /// directly while apps are routed, a tunnel's or the tool's, also with a chain of every app; the rule for apps the
+    /// network part was not told of would refuse it; it is held while every app is held, and so is its UDP mapping.
+    #[test]
+    fn androids_dns_over_https_goes_directly_while_apps_are_routed() {
+        let shared = shared();
+        let doh = SocketAddr::from(([8, 8, 8, 8], DOH));
+        tunnelled(&shared, false);
+        for protocol in [TCP, UDP] {
+            assert!(is_route(
+                shared.lookup_route(Some(AID_DNS), protocol, doh),
+                "direct"
+            ));
+        }
+        assert!(
+            matches!(shared.route(Some(AID_DNS), doh), Route::Refused),
+            "the rule for apps not told of"
+        );
+        assert!(matches!(shared.resolver_mapping_route(), Route::Direct));
+        *lock(&shared.chain) = Some(Arc::new(chain(None)));
+        for protocol in [TCP, UDP] {
+            assert!(
+                is_route(shared.lookup_route(Some(AID_DNS), protocol, doh), "direct"),
+                "a chain of every app"
+            );
+        }
+        assert!(
+            shared.lookup_route(Some(ROOT), UDP, doh).is_none(),
+            "root's QUIC is no flow of these"
+        );
+        tunnelled(&shared, true);
+        for protocol in [TCP, UDP] {
+            assert!(is_route(
+                shared.lookup_route(Some(AID_DNS), protocol, doh),
+                "refused"
+            ));
+        }
+        assert!(matches!(shared.resolver_mapping_route(), Route::Refused));
     }
 
     /// Decisions 1 and 3: with the network part's known apps set, a lookup of the resolver goes through the default tunnel

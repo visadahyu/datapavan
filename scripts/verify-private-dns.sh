@@ -20,6 +20,12 @@
 #
 #   scripts/verify-private-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #
+#   PRIVATE_DNS_DOH=1            the provider is dns.google instead of the lab: Android 13 and later ask it by DNS over
+#                                HTTPS (TCP, or QUIC on UDP, to port 443), which the lab cannot stand in for (Android
+#                                uses it only for providers it lists, by name and address); the emulator must reach the
+#                                internet, and the lab, its CA and root are not needed. It passes where names resolve and
+#                                no flow of Android's resolver to the provider was refused, and says which ports it used
+#                                (ADR 0058, decision 2, as the coordinator extended it on 2026-12-09)
 #   PRIVATE_DNS_EXPECT=nothing   expects the phone to resolve nothing, for the run before ADR 0058's change that
 #                                confirms the audit's reading; it then passes where no name resolves and the engine
 #                                refused Android's flows to port 853
@@ -34,6 +40,7 @@ TOOL=org.visadahyu.datapavan.testtool
 TOOL_PORT=10870
 LAB="$ROOT/scripts/dnslab.sh"
 EXPECT="${PRIVATE_DNS_EXPECT:-names}"
+DOH="${PRIVATE_DNS_DOH:-}"
 case $EXPECT in names | nothing) ;; *) echo "PRIVATE_DNS_EXPECT is nothing or unset, not $EXPECT" >&2; exit 2 ;; esac
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
@@ -151,12 +158,14 @@ if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
     exit 0
 fi
 
+if [ -z "$DOH" ]; then
 "$LAB" up >"$WORK/fronts" || fail "the DNS lab did not start"
 . <(sed -n 's/^\([a-z-]*\)=\(.*\)$/FRONT_\1=\2/p' "$WORK/fronts" | tr '-' '_')
 "$LAB" data "$WORK/data" >/dev/null || fail "the lab's datasets were not written"
 PROVIDER=${FRONT_resolver_dot%:*}
 [ "${FRONT_resolver_dot##*:}" = 853 ] || fail "the lab's DoT resolver is not on port 853: $FRONT_resolver_dot"
 echo "ok: the DNS lab runs; its DoT resolver, resolver.dnslab.test, at $FRONT_resolver_dot"
+fi
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
 # Built where no check built it yet: its build starts afresh, and the chain's check on another emulator may be building it.
@@ -168,6 +177,7 @@ adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
 adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 adb uninstall "$TOOL" >/dev/null 2>&1 || true
 adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null
+if [ -z "$DOH" ]; then
 # The lab's tables and root in the network part's files, in place of the pack's (debug builds only), so that its own
 # encrypted ways are the lab's.
 adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
@@ -181,6 +191,7 @@ rooted() { [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; }
 within 30 rooted || fail "adb's shell is not root after adb root"
 mount_certificates || fail "the lab's test CA could not be put among the system's certificates"
 echo "ok: the lab's test CA is among the system's certificates for this run"
+fi
 PRIVATE_MODE=$(adb shell settings get global private_dns_mode | tr -d '\r')
 PRIVATE_HOST=$(adb shell settings get global private_dns_specifier | tr -d '\r')
 adb shell settings put global private_dns_mode off
@@ -195,9 +206,11 @@ profile_off "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
-applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
-[ "$applied" = "1 2 2 2" ] || fail "the network part did not read the lab's tables: '$applied'"
-dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
+if [ -z "$DOH" ]; then
+    applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
+    [ "$applied" = "1 2 2 2" ] || fail "the network part did not read the lab's tables: '$applied'"
+    dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
+fi
 
 # The workload app through the tool, the user's way: the chain's stored setting for that app, handed with every
 # installed app's UID.
@@ -207,6 +220,32 @@ within 40 chained || fail "the service's search did not chain through the tool: 
 known=$(dump | sed -n 's/^ *known-apps //p')
 [[ $known =~ ^[0-9]+$ ]] && [ "$known" -gt 0 ] || fail "the engine was handed no known apps with the route: '$known'"
 echo "ok: the workload app goes through the tool, the user's way, and the engine knows $known installed apps"
+
+if [ -n "$DOH" ]; then
+    # Strict Private DNS to dns.google, which Android 13 and later ask by DNS over HTTPS where it can.
+    adb shell settings put global private_dns_specifier dns.google
+    adb shell settings put global private_dns_mode hostname
+    google_read() { grep -q 'private-dns strict dns.google' <<<"$(dump)"; }
+    within 30 google_read || fail "the network part does not read strict Private DNS: $(dump | grep private-dns)"
+    got=""
+    for _ in $(seq 1 12); do
+        got=$(lookup dns.google)
+        case $got in 8.8.8.8 | 8.8.4.4) break ;; esac
+        sleep 5
+    done
+    case $got in 8.8.8.8 | 8.8.4.4) ;; *) fail "under strict Private DNS to dns.google with an app routed, dns.google did not resolve: '$got' (Android: $(android_private_dns))" ;; esac
+    google='(8\.8\.8\.8|8\.8\.4\.4|\[2001:4860:4860::88(88|44)\])'
+    list=$(flows)
+    if grep -qE "^(tcp|udp) [^ ]+ $google:(443|853) (1051|0) refused" <<<"$list"; then
+        fail "the engine refused a flow of Android's resolver to dns.google: $(grep -E "^(tcp|udp) [^ ]+ $google:(443|853) (1051|0) refused" <<<"$list" | head -3 | tr '\n' ';')"
+    fi
+    used=$(grep -E "^(tcp|udp) [^ ]+ $google:(443|853) (1051|0) opened" <<<"$list" | awk '{ split($3, at, ":"); print $1, at[length(at)], $4 }' | sort | uniq -c | tr '\n' ';' || true)
+    [ -n "$used" ] || fail "the engine has no flow of Android's resolver to dns.google opened"
+    echo "ok: under strict Private DNS to dns.google with an app routed, names resolve, and Android's resolver's flows to it went directly, none refused: $used"
+    no_crash_since "$run_mark" || fail "$(crash_said $? verify-private-dns.sh "$PKG")"
+    echo "== Private DNS in strict mode checked on the emulator, by dns.google"
+    exit 0
+fi
 
 # Strict Private DNS, to the lab's DoT resolver by its name.
 adb shell settings put global private_dns_specifier resolver.dnslab.test

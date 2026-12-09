@@ -16,8 +16,10 @@
     <string name="unnamed_lookups_tunnel_android_10">Android 10 does not say which app a lookup is for, so every app\'s lookups go through the tunnel %1$s, and through Datapavan\'s encrypted way while it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
     <!-- As above, on a newer phone whose resolver names no app either. -->
     <string name="unnamed_lookups_tunnel_this_phone">Android on this phone does not say which app a lookup is for, so every app\'s lookups go through the tunnel %1$s, and through Datapavan\'s encrypted way while it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
-    <!-- With the user's circumvention tool carrying apps, and no tunnel, on Android 10. -->
-    <string name="unnamed_lookups_tool_android_10">Android 10 does not say which app a lookup is for, so every app\'s lookups go by Datapavan\'s encrypted way, and through your tool when it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <!-- With the user's circumvention tool carrying apps, and no tunnel, on Android 10. Its second sentence names decision
+         4's last rung (the maintainer's word of 2026-12-09): the tool's own server names, outside strict, go to the
+         network's resolver when neither the encrypted way nor the tool answers; the coordinator's words of 2026-12-09. -->
+    <string name="unnamed_lookups_tool_android_10">Android 10 does not say which app a lookup is for, so every app\'s lookups go by Datapavan\'s encrypted way, and through your tool when it does not answer. Only your tool\'s own server names may go to the network unencrypted, when nothing else answers. Names on this network, such as a printer\'s, still go to the network.</string>
     <!-- As above, on a newer phone whose resolver names no app either. -->
-    <string name="unnamed_lookups_tool_this_phone">Android on this phone does not say which app a lookup is for, so every app\'s lookups go by Datapavan\'s encrypted way, and through your tool when it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <string name="unnamed_lookups_tool_this_phone">Android on this phone does not say which app a lookup is for, so every app\'s lookups go by Datapavan\'s encrypted way, and through your tool when it does not answer. Only your tool\'s own server names may go to the network unencrypted, when nothing else answers. Names on this network, such as a printer\'s, still go to the network.</string>
 </resources>

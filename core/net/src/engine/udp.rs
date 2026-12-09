@@ -1454,7 +1454,13 @@ impl Mapping {
         if chains == self.chains {
             return true;
         }
-        if !Exit::of(shared.app_route(self.uid)).is_some_and(|exit| self.exit.same(&exit)) {
+        // Android's resolver's own mapping is its DNS over HTTPS on QUIC, which goes its own way (ADR 0058, decision 2).
+        let route = if self.uid == Some(super::unnamed::AID_DNS) {
+            shared.resolver_mapping_route()
+        } else {
+            shared.app_route(self.uid)
+        };
+        if !Exit::of(route).is_some_and(|exit| self.exit.same(&exit)) {
             return false;
         }
         self.chains = chains;
@@ -3633,14 +3639,23 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
     loop {
         // Read before the route, so that a chain set meanwhile makes the mapping ask again.
         let chains = shared.chains.load(Ordering::Acquire);
-        let route = shared.route(uid, destination);
+        // Android's DNS over HTTPS on QUIC is decided before the rule for apps the network part did not name, and goes
+        // directly (ADR 0058, decision 2, as the coordinator extended it on 2026-12-09).
+        let unnamed = shared.lookup_route(uid, UDP, destination);
+        let route = match &unnamed {
+            Some(LookupRoute::Route(route)) => route.clone(),
+            // Only a flow of lookups to the network part's DNS address goes so, never a mapping.
+            Some(LookupRoute::Encrypted(_)) => Route::Refused,
+            None => shared.route(uid, destination),
+        };
         if let Route::Tunnel(t) = route {
             return into_tunnel(key, uid, t, context).await;
         }
         // Android 17's local network (W9, the threat model's fixes, M1): a direct datagram there leaves only for an app
         // that holds the grant itself, "Local network directly" included; else it goes nowhere, as refused. Through the
-        // tool too (E7), which would reach it under its own grant.
-        let route = if matches!(route, Route::Direct | Route::Tool(_))
+        // tool too (E7), which would reach it under its own grant. Not Android's resolver's, which holds no package.
+        let route = if unnamed.is_none()
+            && matches!(route, Route::Direct | Route::Tool(_))
             && local_refused(shared, uid, destination).await
         {
             Route::Refused
@@ -5959,6 +5974,47 @@ mod tests {
             shared.lookups_route(Some(10_077), UDP, dns()),
             LookupRoute::Route(Route::Tool(_))
         ));
+        Ok(())
+    }
+
+    /// ADR 0058, decision 2, as the coordinator extended it on 2026-12-09: a mapping of Android's resolver's UID, its DNS
+    /// over HTTPS on QUIC, keeps the direct way when the chain is set anew with the network part's known apps, where the
+    /// rule for apps it was not told of ends another UID's; while every app is held it gives way.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_resolvers_quic_mapping_keeps_the_direct_way() -> io::Result<()> {
+        use super::super::unnamed::AID_DNS;
+        use std::sync::atomic::Ordering;
+        let shared = shared();
+        let setting = |held| super::super::TunnelSetting {
+            known: Some(Arc::new([10_077, 10_200].into_iter().collect())),
+            held,
+            ..super::super::TunnelSetting::default()
+        };
+        shared.tunnels.set(&setting(false));
+        *lock(&shared.chain) = Some(Arc::new(Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 1080)),
+            credentials: None,
+            tool: 10_200,
+            apps: Some([10_077].into_iter().collect()),
+            udp: true,
+            log_destinations: false,
+        }));
+        let mut resolver = mapping(Instant::now()).await?;
+        resolver.uid = Some(AID_DNS);
+        let mut stranger = mapping(Instant::now()).await?;
+        stranger.uid = Some(10_999);
+        shared.chains.fetch_add(1, Ordering::Release);
+        assert!(
+            resolver.keeps_its_way(&shared),
+            "the resolver's DNS over HTTPS keeps the direct way"
+        );
+        assert!(
+            !stranger.keeps_its_way(&shared),
+            "a UID the network part was not told of"
+        );
+        shared.tunnels.set(&setting(true));
+        shared.chains.fetch_add(1, Ordering::Release);
+        assert!(!resolver.keeps_its_way(&shared), "held with every app");
         Ok(())
     }
 
