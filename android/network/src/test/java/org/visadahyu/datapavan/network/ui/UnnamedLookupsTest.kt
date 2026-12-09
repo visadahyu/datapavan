@@ -8,7 +8,8 @@ import org.junit.Test
 class UnnamedLookupsTest {
     @Test
     fun android10SaysSoWhileATunnelOrTheToolCarriesApps() {
-        assertEquals(UnnamedLookups.Line.TUNNEL_ANDROID_10, UnnamedLookups.line(29, onlyResolverAsks = false, tunnelCarries = true, toolCarries = true))
+        assertEquals(UnnamedLookups.Line.TUNNEL_ANDROID_10, UnnamedLookups.line(29, onlyResolverAsks = false, tunnelCarries = true, toolCarries = false))
+        assertEquals(UnnamedLookups.Line.BOTH_ANDROID_10, UnnamedLookups.line(29, onlyResolverAsks = false, tunnelCarries = true, toolCarries = true))
         assertEquals(UnnamedLookups.Line.TOOL_ANDROID_10, UnnamedLookups.line(29, onlyResolverAsks = false, tunnelCarries = false, toolCarries = true))
         assertNull("nothing routed", UnnamedLookups.line(29, onlyResolverAsks = true, tunnelCarries = false, toolCarries = false))
     }
@@ -18,5 +19,6 @@ class UnnamedLookupsTest {
         assertNull(UnnamedLookups.line(30, onlyResolverAsks = false, tunnelCarries = true, toolCarries = true))
         assertEquals(UnnamedLookups.Line.TUNNEL_THIS_PHONE, UnnamedLookups.line(35, onlyResolverAsks = true, tunnelCarries = true, toolCarries = false))
         assertEquals(UnnamedLookups.Line.TOOL_THIS_PHONE, UnnamedLookups.line(35, onlyResolverAsks = true, tunnelCarries = false, toolCarries = true))
+        assertEquals(UnnamedLookups.Line.BOTH_THIS_PHONE, UnnamedLookups.line(35, onlyResolverAsks = true, tunnelCarries = true, toolCarries = true))
     }
 }

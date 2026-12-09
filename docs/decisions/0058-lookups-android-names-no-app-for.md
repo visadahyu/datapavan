@@ -86,14 +86,22 @@ tunnel while any app is chosen, never directly.
    UID 1051 in the last minute, the network screen says so in one line under the routes, while a tunnel or the tool
    carries some apps:
    - with a tunnel: "Android 10 does not say which app a lookup is for, so every app's lookups go through the tunnel
-     <name>, and through Datapavan's encrypted way while it does not answer.";
+     <name>, and through Datapavan's encrypted way while the tunnel does not answer.";
    - with the tool: "Android 10 does not say which app a lookup is for, so every app's lookups go by Datapavan's
      encrypted way, and through your tool when it does not answer. Only your tool's own server names may go to the
      network unencrypted, when nothing else answers.";
-   - both lines end: "Names on this network, such as a printer's, still go to the network."
+   - with a tunnel and the tool both: "Android 10 does not say which app a lookup is for, so every app's lookups go
+     through the tunnel <name>. While the tunnel does not answer, they go by Datapavan's encrypted way, and through your
+     tool when that does not answer either. Only your tool's own server names may go to the network unencrypted, when
+     nothing else answers." (point 3 then falls back to point 4's way, with its plain rung);
+   - every line ends: "Names on this network, such as a printer's, still go to the network."
 
-   On a newer phone the lines say "Android on this phone" instead of "Android 10". The new strings go through the
-   translation round of [ADR 0030](0030-more-languages-reviewed-by-independent-models.md) before the release.
+   The tunnel's line named the tunnel by "it", and there was no line for both; the translation round's review found
+   both (2026-12-10).
+
+   On a newer phone the lines say "Android on this phone" instead of "Android 10". The six strings went through the
+   translation round of [ADR 0030](0030-more-languages-reviewed-by-independent-models.md) on 2026-12-10, in the seven
+   other languages.
 9. **B, after 0.2.0, in its own ADR:** a stand-in address for each such lookup while a tunnel or the tool carries some
    apps, and the route decided at the connection, by the connecting app's UID, with the name resolved then on that
    app's way (directly, in its tunnel, or by the tool). That is RethinkDNS's way, and sing-box's fake-IP; it makes

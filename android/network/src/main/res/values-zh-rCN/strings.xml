@@ -1094,4 +1094,12 @@
     <string name="android_label_battery_optimisation">电池优化</string>
     <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
     <string name="android_label_unused_app_setting">暂停闲置应用的活动</string>
+    <!-- ADR 0058, decision 8: the network screen's line under the routes where Android does not say which app a lookup
+         is for, while a tunnel or the tool carries some apps (UnnamedLookups). -->
+    <string name="unnamed_lookups_tunnel_android_10">Android 10 不会指明查询属于哪个应用，因此所有应用的查询都会经由隧道 %1$s 发送；该隧道不响应时，则以 Datapavan 的加密方式发送。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
+    <string name="unnamed_lookups_tunnel_this_phone">这部手机上的 Android 不会指明查询属于哪个应用，因此所有应用的查询都会经由隧道 %1$s 发送；该隧道不响应时，则以 Datapavan 的加密方式发送。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
+    <string name="unnamed_lookups_tool_android_10">Android 10 不会指明查询属于哪个应用，因此所有应用的查询都会以 Datapavan 的加密方式发送；该方式不响应时，则通过您的工具发送。只有您的工具自身的服务器名称，可能在没有其他方式响应时以未加密的方式发送到网络。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
+    <string name="unnamed_lookups_tool_this_phone">这部手机上的 Android 不会指明查询属于哪个应用，因此所有应用的查询都会以 Datapavan 的加密方式发送；该方式不响应时，则通过您的工具发送。只有您的工具自身的服务器名称，可能在没有其他方式响应时以未加密的方式发送到网络。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
+    <string name="unnamed_lookups_both_android_10">Android 10 不会指明查询属于哪个应用，因此所有应用的查询都会经由隧道 %1$s 发送。该隧道不响应时，则以 Datapavan 的加密方式发送；该方式也不响应时，则通过您的工具发送。只有您的工具自身的服务器名称，可能在没有其他方式响应时以未加密的方式发送到网络。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
+    <string name="unnamed_lookups_both_this_phone">这部手机上的 Android 不会指明查询属于哪个应用，因此所有应用的查询都会经由隧道 %1$s 发送。该隧道不响应时，则以 Datapavan 的加密方式发送；该方式也不响应时，则通过您的工具发送。只有您的工具自身的服务器名称，可能在没有其他方式响应时以未加密的方式发送到网络。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
 </resources>

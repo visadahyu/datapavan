@@ -265,7 +265,7 @@ internal fun NetworkScreen(
 /**
  * The one line under the routes where Android does not say which app a lookup is for (ADR 0058, decision 8): every app's
  * lookups then go the way [line] names, through the default tunnel [tunnelName] or by Datapavan's encrypted way, and
- * names on the network still go to the network.
+ * through the tool where it carries apps, and names on the network still go to the network.
  */
 @Composable
 private fun UnnamedLookupsLine(line: UnnamedLookups.Line?, tunnelName: String) {
@@ -275,6 +275,8 @@ private fun UnnamedLookupsLine(line: UnnamedLookups.Line?, tunnelName: String) {
         UnnamedLookups.Line.TUNNEL_THIS_PHONE -> stringResource(R.string.unnamed_lookups_tunnel_this_phone, isolate(tunnelName))
         UnnamedLookups.Line.TOOL_ANDROID_10 -> stringResource(R.string.unnamed_lookups_tool_android_10)
         UnnamedLookups.Line.TOOL_THIS_PHONE -> stringResource(R.string.unnamed_lookups_tool_this_phone)
+        UnnamedLookups.Line.BOTH_ANDROID_10 -> stringResource(R.string.unnamed_lookups_both_android_10, isolate(tunnelName))
+        UnnamedLookups.Line.BOTH_THIS_PHONE -> stringResource(R.string.unnamed_lookups_both_this_phone, isolate(tunnelName))
     }
     Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unnamed-lookups"))
 }
