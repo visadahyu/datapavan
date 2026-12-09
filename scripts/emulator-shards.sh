@@ -239,11 +239,14 @@ boot_slot() {
     SLOT_PID[$i]=$pid
     STARTED_PIDS+=("$pid")
     timeout 300 adb -s "$serial" wait-for-device || return 1
-    for _ in $(seq 1 150); do
-        [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+    # Each read bounded, and the wait too: on the full F.2 run of 2026-12-09 one emulator of dp-api37-16k hung while it
+    # booted, and an unbounded getprop held the whole run for 39 minutes, its other shards done and not collected.
+    local until=$((SECONDS + 330))
+    while [ "$SECONDS" -lt "$until" ]; do
+        [ "$(timeout -k 5 20 adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null </dev/null | tr -d '\r')" = 1 ] && break
         sleep 2
     done
-    [ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] || return 1
+    [ "$(timeout -k 5 20 adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null </dev/null | tr -d '\r')" = 1 ] || return 1
     # As CI's runner leaves its emulator: a phone's size (the pixel_7 profile), set only where the AVD's display is not
     # already that, and no animations.
     if [ -z "$CI_DISPLAY" ]; then
