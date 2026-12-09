@@ -1393,6 +1393,7 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0056](decisions/0056-the-phones-identity-in-the-audit.md) | The phone's identity in the audit | Accepted |
 | [0057](decisions/0057-code-transparency-on-google-play.md) | Code transparency for Datapavan Basic on Google Play | Accepted |
 | [0058](decisions/0058-lookups-android-names-no-app-for.md) | Lookups Android names no app for | Proposed |
+| [0059](decisions/0059-special-access-android-10-cannot-read.md) | Special access Android 10 does not let the audit read | Proposed |
 
 ## 15. Names
 
