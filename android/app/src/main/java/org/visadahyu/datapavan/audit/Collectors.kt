@@ -81,9 +81,10 @@ class AppCollector(private val context: Context) {
         val launchable = launchablePackages()
         val roles = roleHolders()
         val quiet = quietRoles()
+        val vpns = vpnInUse()
         val packages = installedPackages()
         packages.inParallel { info ->
-            facts(info, accessibility, listeners, admins)?.let { app ->
+            facts(info, accessibility, listeners, admins, vpns)?.let { app ->
                 app.copy(
                     launcherIcon = app.packageName in launchable,
                     worksUnopened = app.packageName in roles || app.isVpnApp || app.special.any { it in BOUND_ACCESS },
@@ -114,7 +115,7 @@ class AppCollector(private val context: Context) {
             return ItemState.UNINSTALLED
         }
         val admins = context.getSystemService(DevicePolicyManager::class.java).activeAdmins.orEmpty().map { it.packageName }.toSet()
-        val app = facts(info, enabledAccessibilityPackages(), enabledNotificationListenerPackages(), admins) ?: return ItemState.UNINSTALLED
+        val app = facts(info, enabledAccessibilityPackages(), enabledNotificationListenerPackages(), admins, vpnInUse()) ?: return ItemState.UNINSTALLED
         return ItemState.of(app)
     }
 
@@ -174,18 +175,32 @@ class AppCollector(private val context: Context) {
         chunked(chunk).map { part -> async(Dispatchers.IO) { part.mapNotNull(transform) } }.awaitAll().flatten()
     }
 
-    private fun facts(info: PackageInfo, accessibility: Set<String>, listeners: Set<String>, admins: Set<String>): AppFacts? {
+    /**
+     * One app's facts. [vpns] are the VPN apps that Android still shows to be allowed where it refuses their op
+     * ([vpnInUse], ADR 0059, point 6).
+     */
+    private fun facts(info: PackageInfo, accessibility: Set<String>, listeners: Set<String>, admins: Set<String>, vpns: Set<String>): AppFacts? {
         val app = info.applicationInfo ?: return null
         val granted = grantedDangerous(info)
+        // Only an access the app requests in its manifest is read, or said unread (ADR 0059, point 1).
+        val requested = info.requestedPermissions.orEmpty().toSet()
+        val (allowed, unread) = OpReads.special(
+            APP_OP_ACCESS.filter { (permission, _, _) -> permission in requested }
+                .associate { (permission, op, access) -> access to opState(op, permission, app.uid, info.packageName) },
+        )
         val special = buildSet {
             if (info.packageName in accessibility) add(SpecialAccess.ACCESSIBILITY)
             if (info.packageName in listeners) add(SpecialAccess.NOTIFICATION_LISTENER)
             if (info.packageName in admins) add(SpecialAccess.DEVICE_ADMIN)
-            for ((permission, op, access) in APP_OP_ACCESS) {
-                if (info.requestedPermissions?.contains(permission) == true && opAllowed(op, permission, app.uid, info.packageName)) add(access)
-            }
+            addAll(allowed)
             if (power.isIgnoringBatteryOptimizations(info.packageName)) add(SpecialAccess.BATTERY_EXEMPT)
         }
+        val isVpnApp = info.services.orEmpty().any { it.permission == Manifest.permission.BIND_VPN_SERVICE }
+        val vpn = OpReads.vpn(
+            OpReads.state({ appOps.unsafeCheckOpNoThrow(OP_ACTIVATE_VPN, app.uid, info.packageName) }, granted = { false }),
+            isVpnApp,
+            inUse = info.packageName in vpns,
+        )
         return AppFacts(
             packageName = info.packageName,
             label = null,
@@ -198,11 +213,38 @@ class AppCollector(private val context: Context) {
             grantedDangerous = granted,
             sensors = SENSOR_PERMISSIONS.filterKeys { it in granted }.values.toSet(),
             special = special,
-            isVpnApp = info.services.orEmpty().any { it.permission == Manifest.permission.BIND_VPN_SERVICE },
-            vpnAuthorised = opMode(OP_ACTIVATE_VPN, app.uid, info.packageName) == AppOpsManager.MODE_ALLOWED,
+            isVpnApp = isVpnApp,
+            vpnAuthorised = vpn.authorised,
             signing = appSigning(info),
             uid = app.uid,
+            unread = unread,
+            vpnUnread = vpn.unread,
         )
+    }
+
+    /**
+     * The VPN apps that Android still shows to be allowed to start a VPN where it refuses their op (ADR 0059, point 6):
+     * the always-on VPN app, where the phone lets it be read (Android 12 and later refuse an app that targets them, as
+     * the M2 spike saw on Android 17), and the app of the VPN running now, where Android names it.
+     */
+    private fun vpnInUse(): Set<String> = buildSet {
+        secure(SETTING_ALWAYS_ON_VPN)?.takeIf { it.isNotBlank() }?.let(::add)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) addAll(runningVpnApps())
+    }
+
+    /**
+     * The packages of the VPN that carries this app's traffic now, by its owner's UID: public from Android 11, and on
+     * stock Android given only to the owner itself, so that it names another app only where a system gives more. Android
+     * 10 has no public way to name it.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun runningVpnApps(): List<String> {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val capabilities = cm.capabilitiesOrNull(cm.activeNetwork) ?: return emptyList()
+        if (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return emptyList()
+        val owner = capabilities.ownerUid
+        if (owner == android.os.Process.INVALID_UID) return emptyList()
+        return pm.getPackagesForUid(owner)?.toList().orEmpty()
     }
 
     private fun launchablePackages(): Set<String> =
@@ -303,19 +345,20 @@ class AppCollector(private val context: Context) {
         null
     }
 
-    private fun opMode(op: String, uid: Int, packageName: String): Int = try {
-        appOps.unsafeCheckOpNoThrow(op, uid, packageName)
-    } catch (_: SecurityException) {
-        AppOpsManager.MODE_ERRORED
-    } catch (_: IllegalArgumentException) {
-        AppOpsManager.MODE_ERRORED
-    }
+    /**
+     * One op of another app, as [OpReads.state] judges its check: allowed by the rule system Settings uses (an explicit
+     * allow, or the default mode with the permission granted), not allowed, refused, or not on this phone. Android 10
+     * refuses every such check of another app (ADR 0059), and the audit no longer takes the refusal as "not granted".
+     */
+    private fun opState(op: String, permission: String, uid: Int, packageName: String): OpState = OpReads.state(
+        check = { appOps.unsafeCheckOpNoThrow(op, uid, packageName) },
+        granted = { pm.checkPermission(permission, packageName) == PackageManager.PERMISSION_GRANTED },
+    )
 
-    /** The rule system Settings uses: an explicit allow, or the default mode with the permission granted. */
-    private fun opAllowed(op: String, permission: String, uid: Int, packageName: String): Boolean = when (opMode(op, uid, packageName)) {
-        AppOpsManager.MODE_ALLOWED -> true
-        AppOpsManager.MODE_DEFAULT -> pm.checkPermission(permission, packageName) == PackageManager.PERMISSION_GRANTED
-        else -> false
+    private fun secure(key: String): String? = try {
+        Settings.Secure.getString(context.contentResolver, key)
+    } catch (_: SecurityException) {
+        null
     }
 
     /**
@@ -332,17 +375,12 @@ class AppCollector(private val context: Context) {
     private fun enabledNotificationListenerPackages(): Set<String> = componentPackages(SETTING_NOTIFICATION_LISTENERS)
 
     /** Packages in a secure setting that lists components as `package/class:package/class`. */
-    private fun componentPackages(key: String): Set<String> {
-        val setting = try {
-            Settings.Secure.getString(context.contentResolver, key)
-        } catch (_: SecurityException) {
-            null
-        }
-        return setting.orEmpty().split(':').mapNotNull { it.substringBefore('/').takeIf(String::isNotBlank) }.toSet()
-    }
+    private fun componentPackages(key: String): Set<String> =
+        secure(key).orEmpty().split(':').mapNotNull { it.substringBefore('/').takeIf(String::isNotBlank) }.toSet()
 
     private companion object {
         const val SETTING_NOTIFICATION_LISTENERS = "enabled_notification_listeners"
+        const val SETTING_ALWAYS_ON_VPN = "always_on_vpn_app"
         const val OP_ACTIVATE_VPN = "android:activate_vpn"
         const val PLATFORM = "android"
         const val PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES or PackageManager.GET_SIGNING_CERTIFICATES

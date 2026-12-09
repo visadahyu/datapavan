@@ -39,7 +39,7 @@ data class AppFacts(
     val special: Set<SpecialAccess>,
     /** Declares a service bound with `BIND_VPN_SERVICE`. */
     val isVpnApp: Boolean,
-    /** The user has accepted this app's VPN dialog. */
+    /** The user has accepted this app's VPN dialog, as Android shows it (ADR 0059, point 6). */
     val vpnAuthorised: Boolean,
     /** The app's signing certificates; null when Android does not report them. */
     val signing: AppSigning? = null,
@@ -54,6 +54,16 @@ data class AppFacts(
     val worksUnopened: Boolean = false,
     /** Declares a keyboard, a live wallpaper or a home screen, whether or not it is in use. */
     val quietRole: QuietRole? = null,
+    /**
+     * The kinds of special access the app requests whose state Android refused to give (ADR 0059, point 1): neither
+     * held nor absent, and never in [special]. Every sentence that says what the app holds says them apart (point 2).
+     */
+    val unread: Set<SpecialAccess> = emptySet(),
+    /**
+     * A VPN app ([isVpnApp]) whose permission to start a VPN Android refused to give, and that nothing Android still
+     * says shows allowed (ADR 0059, point 6): it may still be allowed. Never with [vpnAuthorised].
+     */
+    val vpnUnread: Boolean = false,
 )
 
 /**
