@@ -4,3 +4,15 @@ How known VPN, proxy and circumvention apps run on Android (their modes, local p
 options and UDP support), collected by the Datapavan project from each app's own source code and
 documentation, and dedicated to the public domain under CC0 1.0
 (https://creativecommons.org/publicdomain/zero/1.0/). Recorded in ADR 0015 and DESIGN.md 13.2.
+
+tools.tsv, sources.tsv, guides.tsv, guide-steps.tsv
+    Written by the project: the table, its evidence, and the guides' pages and steps in Datapavan's own
+    words.
+
+guide-labels.tsv
+    The tools' own labels that the guides quote, as each tool's source code has them at the commit that
+    guides.tsv names: short names of buttons, menus and settings, so that a step can name what the user
+    sees. They are the tools' authors' words, quoted as facts about each tool's screens, not the
+    project's: the project claims no right in them, and the dedication above covers this file's
+    selection and its other columns only. ADR 0015's decision 12 asks for a legal review of such uses
+    before the first public release. That review has not happened yet, and is still open.

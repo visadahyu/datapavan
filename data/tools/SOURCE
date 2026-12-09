@@ -5,7 +5,8 @@ evidence: 866
 guides: 49 pages (21 with steps, read at release tags), 272 steps, 268 labels, each with its source line
 method: read by hand from each app's own source code at a named tag or commit, its official documentation or
   its store listing, one row of sources.tsv per value; a third-party report is used only where no primary
-  source exists, and says so. Every package of data/app-signers/apps.tsv has a row.
+  source exists, and says so. Every package of data/app-signers/apps.tsv has a row,
+  except Datapavan Advanced's and Basic on Google Play's, which are not tools another app runs through.
 not-settled: values marked 'unknown' or ending in '?' need a device test. v2rayNG, NekoBox, Hiddify and
   Orbot in proxy mode were tested on devices on 2026-11-11 (docs/spikes/2026-11-real-tools.md): the port
   bound, the SOCKS5 greeting and UDP ASSOCIATE agree with the table. Notes in

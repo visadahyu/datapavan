@@ -13,7 +13,7 @@ trackers.tsv
     trackers.tsv is a derivative database: a selection of the fields of each tracker (id, name,
     categories, website, code signature, network signature), converted by update.py from the API at
     https://reports.exodus-privacy.eu.org/api/trackers. It is offered under the ODbL 1.0, also as
-    part of the Datapavan app and its enterprise edition. Corrections to the data belong in the
+    part of the Datapavan apps, Datapavan Basic and Datapavan Advanced. Corrections to the data belong in the
     εxodus database itself; see https://github.com/Exodus-Privacy/exodus.
 
 update.py

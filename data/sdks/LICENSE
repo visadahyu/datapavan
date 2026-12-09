@@ -10,8 +10,9 @@ sdks.tsv, sources.tsv
 signatures.tsv
     Written by update.py, which reads each identifier in the artefact it names (an SDK the vendor
     publishes) and records the artefact's SHA-256. Identifiers are names of code, which are facts about
-    published files; the legal review before the first public release covers this list and its
-    wording (ADR 0015, decision 12).
+    published files. ADR 0015's decision 12 asks for a legal review of this list and its wording before
+    the first public release. That review has not happened yet: the list shipped in 0.1.0 to 0.2.0
+    without it, and the review is still open.
 
 update.py
     The collector: Apache-2.0, like the rest of this repository.

@@ -4,14 +4,21 @@ Official signing certificates of VPN, proxy and circumvention apps, collected by
 and dedicated to the public domain under CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/).
 Recorded in ADR 0015 and ADR 0018.
 
-apps.tsv, sources.tsv
+apps.tsv, sources.tsv, compromised.tsv
     Written by the project.
 
 signers.tsv
     Written by update.py from the sources each row names: fingerprints that developers publish,
     F-Droid's metadata, the indexes of F-Droid, IzzyOnDroid, the Guardian Project and FlClash, and APKs
     from official channels. Only certificate fingerprints are taken, which are facts about published
-    files; the legal review before the first public release covers this (ADR 0015, decision 12).
+    files. ADR 0015's decision 12 asks for a legal review of this use before the first public release.
+    That review has not happened yet: the list shipped in 0.1.0 to 0.2.0 without it, and the review is
+    still open.
 
-update.py
-    The collector: Apache-2.0, like the rest of this repository.
+play.tsv
+    Written by update.py --read-play from APKs that from-play.sh copied from a test device after Google
+    Play installed them: the certificates and hashes those copies carry, facts about the files Play
+    served, as signers.tsv's.
+
+update.py, from-play.sh
+    The collector and the Play reader: Apache-2.0, like the rest of this repository.
