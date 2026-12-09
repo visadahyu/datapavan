@@ -652,9 +652,15 @@ interface=$(awk -v address="$(tunnel_address)" '$4 ~ ("^" address "/") && !found
 # VPN network in dumpsys connectivity, whose link properties carry the MTU the tunnel was built with.
 link_mtu=$( { adb shell ip -o link show dev "$interface" </dev/null 2>/dev/null || true; } | tr -d '\r' | sed -n 's/.* mtu \([0-9]*\) .*/\1/p')
 if [ -z "$link_mtu" ]; then
+    link_mtu=$( { adb shell cat "/sys/class/net/$interface/mtu" </dev/null 2>/dev/null || true; } | tr -d '\r' | sed -n 's/^\([0-9][0-9]*\)$/\1/p')
+fi
+if [ -z "$link_mtu" ]; then
     connectivity=$(adb shell dumpsys connectivity </dev/null | tr -d '\r')
     vpn_line=$(grep -m1 "InterfaceName: $interface " <<<"$connectivity" || true)
     link_mtu=$(sed -n 's/.* MTU: \([0-9]*\).*/\1/p' <<<"$vpn_line")
+    # Android 10 records no MTU in a VPN network's link properties ("MTU: 0", 2026-12-09, seen on dp-api29): that is
+    # no reading of the interface.
+    [ "$link_mtu" != 0 ] || link_mtu=""
 fi
 if is_emulator && [ "$chosen" != 1500 ]; then
     fail "on the emulator, whose networks are 1,500, the network part chose a tunnel MTU of $chosen (first hop: IPv4 $first4, IPv6 $first6)"
