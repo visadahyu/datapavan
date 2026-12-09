@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # W7's emulator check (part 1, ADR 0035): the network part's WireGuard tunnels on a real Android, against the lab's two
 # peers of the Linux kernel's WireGuard on this computer (Compose project datapavan-wglab, their ports
-# published on this computer's loopback alone, which the emulator reaches as 10.0.2.2). Through the debug
-# dump's way in, a configuration is set from a file in the network part's private storage and the workload app
-# (scripts/workload-app) is routed through it: its lookup of a name only the peer's DNS server knows, its TCP
+# published on this computer's loopback alone, which the emulator reaches as 10.0.2.2). The user's way, through the
+# store the screens keep (ADR 0058's checks; the debug dump's way in to it), a configuration is kept from a file in the
+# network part's private storage and the workload app (scripts/workload-app) is routed through it, the engine handed
+# every installed app's UID with the routes: its lookup of a name only the peer's DNS server knows, its TCP
 # and its UDP reach the peer, which sees them come from the configuration's address, and the apps it names
 # reach the network part's side. An app not routed still goes directly. adb's shell, routed too, reaches the peer over
 # IPv6 inside the tunnel, TCP and UDP. A second configuration routes the shell to the second peer at the same
@@ -12,7 +13,9 @@
 # Then the peers stop answering: the routed apps' packets and lookups go on well past the tunnel saying so, and none
 # leaves directly (a sentinel on this computer sees nothing, and the network part has no direct flow of theirs); the
 # peers come back, and the app's traffic goes through again. A tunnel whose configuration is removed keeps its apps
-# waiting. Nothing the network part shows or logs names a key or the endpoint.
+# waiting. Nothing the network part shows or logs names a key or the endpoint. On Android 10, whose resolver sends every
+# app's lookup from its own UID (1051), the lookups go through the default tunnel, and by the network part's encrypted
+# way while its server does not answer (ADR 0058, decision 3).
 #
 # Only where no lab peer can start here at all (no Docker, Docker not answering, or no wireguard module) is the
 # check skipped, with a line that says so, and it passes: it then proves nothing, and the run says it. With
@@ -110,19 +113,25 @@ workload() {
         sleep 1
     done
 }
-# Writes the configuration $2 into the network part's private storage as $1, sets it as the tunnel $3, and removes the
-# file whatever the answer; the dump's lines are kept in $WORK/set.
+# Writes the configuration $2 into the network part's private storage as $1, keeps it in the store as the slot $3, the
+# user's way, which hands it to the engine, and removes the file whatever the answer; the dump's lines are kept in
+# $WORK/set.
 set_tunnel() {
     adb shell run-as "$PKG" sh -c "'mkdir -p files && cat > files/$1'" <<<"$2"
-    dump tunnel-add "$3" "$1" >"$WORK/set" || true
+    dump tunnel-store-add "$1" - - >"$WORK/set" || true
     adb shell run-as "$PKG" rm -f "files/$1"
     local answer
-    answer=$(grep -E '^ *tunnel-(set|refused) ' "$WORK/set" | sed 's/^ *//' || true)
-    [ "$answer" = "tunnel-set $3" ] || fail "the configuration was not set: ${answer:-no answer}"
+    answer=$(grep -E '^ *tunnel-store-(added|refused) ' "$WORK/set" | sed 's/^ *//' || true)
+    [ "$answer" = "tunnel-store-added $3" ] || fail "the configuration was not kept as slot $3: ${answer:-no answer}"
 }
+# Sends the app of the package $1 through the slot $2, or its other way with 0, in the store, as the routes' screen does.
 route() {
-    grep -q "tunnel-routed $1 $2" <<<"$(dump tunnel-route "$1" "$2")" || fail "the app $1 was not routed to $2"
+    grep -q "tunnel-store-routed $1 $2" <<<"$(dump tunnel-store-route "$1" "$2")" || fail "the app $1 was not routed to $2"
 }
+SHELL_PACKAGE=com.android.shell
+# The engine's counts of the lookups Android names no app for, by the rung that answered: encrypted tool plain failed.
+unnamed_counts() { sed -n 's/^ *dns-unnamed encrypted \([0-9]*\) tool \([0-9]*\) plain \([0-9]*\) failed \([0-9]*\)$/\1 \2 \3 \4/p' <<<"$(dump)"; }
+unnamed_sum() { unnamed_counts | awk '{ print $1 + $2 + $3 + $4 }'; }
 config() {
     # $1 key, $2 IPv4, $3 IPv6, $4 port on this computer, $5 the peer's public key, $6 more [Interface] lines
     printf '[Interface]\nPrivateKey = %s\nAddress = %s/32, %s/128\nDNS = 10.77.0.1\n%s\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = %s:%s\n' \
@@ -211,7 +220,9 @@ vpn_up || fail "the network part's tunnel did not come up"
 # for part 2's import to offer, and the engine routes by the network part's own choice alone.
 set_tunnel wg1.conf "$(config "$WGLAB_PLAIN" 10.77.0.2 fd77::2 "$WGLAB_PORT" "$WGLAB_PEER_PUBLIC" "IncludedApplications = $WORKLOAD")" 1
 grep -q "tunnel-apps 1 only $WORKLOAD" "$WORK/set" || fail "the configuration's apps did not reach the network part's side: $(tr '\n' ' ' <"$WORK/set")"
-route "$WORKLOAD_UID" 1
+route "$WORKLOAD" 1
+known=$(dump | sed -n 's/^ *known-apps //p')
+[[ $known =~ ^[0-9]+$ ]] && [ "$known" -gt 0 ] || fail "the engine was not handed the installed apps with the route: '$known'"
 workload --es name lab.test --es tcp 10.77.0.1:80 --es udp 10.77.0.1:7
 lines=$(workload_log)
 grep -qx "resolved lab.test 10.77.0.1" <<<"$lines" || fail "the lookup did not go to the peer's DNS server"
@@ -222,7 +233,7 @@ for what in dns http udp-echo; do
     grep -qE "^$what 10\.77\.0\.2 " <<<"$peer_saw" || fail "the peer saw no $what from the configuration's address 10.77.0.2"
 done
 [ "$(flows_of "$WORKLOAD_UID" direct)" = 0 ] || fail "the routed app has flows that went directly"
-echo "ok: the routed app's lookup, TCP and UDP reached the peer, which saw them from 10.77.0.2; the configuration's apps reached the network part's side"
+echo "ok: the routed app's lookup$(sdk_below 30 && echo ", Android's resolver's on Android 10, through the default tunnel"), TCP and UDP reached the peer, which saw them from 10.77.0.2; the configuration's apps reached the network part's side; the engine knows $known installed apps"
 
 # Another app goes directly beside it: the shell, routed nowhere, reaches this computer's test server.
 direct=$(device 10 "printf 'GET /ping HTTP/1.0\r\n\r\n' | toybox nc -w 6 $HOST $PORT")
@@ -230,7 +241,7 @@ grep -q pong <<<"$direct" || fail "the shell did not reach this computer directl
 [ "$(flows_of "$SHELL_UID" direct)" -gt 0 ] || fail "the network part has no direct flow of the shell"
 echo "ok: an app not routed goes directly beside the routed one"
 
-route "$SHELL_UID" 1
+route "$SHELL_PACKAGE" 1
 six=$(device 12 "printf 'GET /ping HTTP/1.0\r\n\r\n' | toybox nc -w 8 fd77::1 80")
 grep -q "pong datapavan wglab peer wglab-peer1 fd77::2" <<<"$six" || fail "IPv6 TCP through the tunnel did not reach the peer as fd77::2: $six"
 six_udp=$(device 10 "echo who | toybox nc -u -w 3 fd77::1 8")
@@ -238,7 +249,7 @@ grep -q "^fd77::2 [0-9]* wglab-peer1" <<<"$six_udp" || fail "IPv6 UDP through th
 echo "ok: IPv6 inside the tunnel, TCP and UDP, from the configuration's fd77::2"
 
 set_tunnel wg2.conf "$(config "$WGLAB_SECOND" 10.77.0.4 fd77::4 "$WGLAB_PORT2" "$WGLAB_PEER2_PUBLIC")" 2
-route "$SHELL_UID" 2
+route "$SHELL_PACKAGE" 2
 second=$(device 10 "echo who | toybox nc -u -w 3 10.77.0.1 8")
 grep -q "^10.77.0.4 [0-9]* wglab-peer2" <<<"$second" || fail "the shell did not reach the second peer as 10.77.0.4: $second"
 echoes() { grep -c "^udp-echo $1 " <<<"$(seen "$2")" || true; }
@@ -297,6 +308,7 @@ fi
 SENTINEL_MARK=$(wc -l <"$WORK/sentinel.log")
 shell_direct=$(flows_of "$SHELL_UID" direct)
 tunnelled=$(flows_of "$WORKLOAD_UID" tunnel:1)
+unnamed_before=$(unnamed_sum)
 for service in peer peer2; do in_peer "$service" wg set wg0 listen-port 51899; done
 attempt() {
     workload --es name "gone-$1.lab.test" --es tcp "$HOST:$((PORT + 3))" --es udp "$HOST:$((PORT + 3))"
@@ -324,7 +336,15 @@ done
 [ "$(flows_of "$WORKLOAD_UID" tunnel:1)" -gt "$tunnelled" ] || fail "the workload app's attempts did not reach its tunnel"
 if grep -q "^resolved gone-" <<<"$(workload_log)"; then fail "a lookup was answered while the peers did not answer"; fi
 [ "$(awk '{print $4}' <<<"$(state_of 1)")" = 1 ] || fail "the first tunnel stopped saying its server does not answer"
-echo "ok: with the peers not answering, the routed apps' packets and lookups waited, past the tunnel saying so, and nothing of theirs left directly"
+if sdk_below 30; then
+    # Android 10: the lookups are its resolver's, which go by the network part's encrypted way while the default tunnel
+    # does not answer (ADR 0058, decision 3), never to the network's resolver in plain.
+    [ "$(unnamed_sum)" -gt "${unnamed_before:-0}" ] ||
+        fail "Android 10: with the default tunnel not answering, the resolver's lookups did not go by the encrypted way: $(unnamed_counts)"
+    [ "$(unnamed_counts | awk '{ print $3 }')" = 0 ] || fail "Android 10: a lookup went to the network's resolver in plain: $(unnamed_counts)"
+    echo "ok: Android 10: with the peers not answering, the resolver's lookups went by the encrypted way (encrypted tool plain failed: $(unnamed_counts))"
+fi
+echo "ok: with the peers not answering, the routed apps' packets$(sdk_below 30 || echo ' and lookups') waited, past the tunnel saying so, and nothing of theirs left directly"
 for service in peer peer2; do in_peer "$service" wg set wg0 listen-port 51820; done
 back=""
 for _ in $(seq 1 6); do
@@ -338,7 +358,7 @@ echo "ok: the peers came back, and the workload app's traffic went through its t
 
 # A tunnel whose configuration is removed keeps the apps routed to it waiting: the network part shows it as routed and
 # not configured, and the workload app's traffic does not leave directly.
-grep -q "tunnel-removed 1" <<<"$(dump tunnel-remove 1)" || fail "the first tunnel was not removed"
+grep -q "tunnel-store-removed 1" <<<"$(dump tunnel-store-remove 1)" || fail "the first tunnel was not removed"
 state=$(state_of 1)
 [ "$(awk '{print $8}' <<<"$state")" = 0 ] || fail "a removed tunnel with its apps still routed is not shown as waiting for its configuration: $state"
 SENTINEL_MARK=$(wc -l <"$WORK/sentinel.log")
@@ -347,7 +367,7 @@ sleep 3
 [ -z "$(sentinel_since)" ] || fail "with its tunnel removed, the routed app reached this computer directly"
 [ "$(flows_of "$WORKLOAD_UID" direct)" = 0 ] || fail "with its tunnel removed, the workload app has flows that went directly"
 # The control: the shell, routed nowhere now, reaches the sentinel, which so sees what leaves directly.
-route "$SHELL_UID" 0
+route "$SHELL_PACKAGE" 0
 device 10 "echo control | toybox nc -w 4 $HOST $((PORT + 3))" >/dev/null
 grep -q '^tcp$' <<<"$(sentinel_since)" || fail "the sentinel did not see the control's direct connection: the steps above prove nothing"
 echo "ok: with its configuration removed, the routed app waited and nothing of it left directly; the control's direct connection reached the sentinel"
@@ -362,7 +382,7 @@ for secret in "$WGLAB_PLAIN" "$WGLAB_SECOND" "$HOST:$WGLAB_PORT" "$HOST:$WGLAB_P
 done
 echo "ok: neither the network part's dump nor the device's log names a key or the endpoint"
 
-dump tunnel-remove 2 >/dev/null
+dump tunnel-store-remove 2 >/dev/null
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-wireguard.sh "$PKG")"
 echo "ok: no crash"
 echo "== WireGuard upstream checked on the emulator"

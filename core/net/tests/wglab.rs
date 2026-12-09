@@ -184,6 +184,7 @@ fn engine(tunnels: Vec<Configured>, routes: &[(u32, u32)]) -> io::Result<(Engine
         log_destinations: false,
         default: None,
         known: None,
+        held: false,
     });
     Ok((engine, UnixDatagram::from_std(app_end)?))
 }

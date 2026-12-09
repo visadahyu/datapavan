@@ -20,7 +20,8 @@
 //! What the resolver learns (holds, which pair answers best) lives in memory only, for the network the network part is
 //! on, and goes with it; the answers it keeps go too.
 
-use super::chain::Chain;
+use super::chain::{Chain, Route};
+use super::unnamed::{AID_DNS, LookupRoute};
 use super::upstream::protect;
 use super::{Shared, lock};
 use crate::Number;
@@ -55,6 +56,14 @@ pub const STALE_WINDOW: Duration = Duration::from_hours(24);
 pub const NETWORK_WAIT: Duration = Duration::from_secs(3);
 /// How long a chained app's question may try the ways through the tool in all.
 pub const TOOL_DEADLINE: Duration = Duration::from_secs(8);
+/// How long a lookup Android names no app for waits on the encrypted ways before the tool's path is asked beside them
+/// (ADR 0058, decision 4): about a second, so that the whole stays under the five seconds after which Android's
+/// resolver asks again.
+pub const TOOL_AFTER: Duration = Duration::from_secs(1);
+/// How long it waits with no way answering before the network's resolver is asked, in plain, for a name the tool's own
+/// flows connected to (decision 4's third rung), unless every way before it failed sooner: the encrypted ways and the
+/// tool have had their chance, and the answer still comes before Android asks again.
+pub const PLAIN_AFTER: Duration = Duration::from_secs(3);
 /// How long a fetch of a target's key waits after the 401 that called for it: a random time in this range, so
 /// that what the fetch shows of the phone (its address, where the fetch is direct) is not tied in time to the name
 /// the 401 met (W8's fix round, review S-C2).
@@ -359,6 +368,9 @@ pub(super) enum TcpLookups {
     Encrypted(Option<u32>),
     /// A chained app's: as its UDP lookups are (ADR 0038).
     Tool(Arc<Chain>, Option<u32>),
+    /// Android's resolver's own, to this address of the network part's (ADR 0058, decision 1): each query decided again
+    /// by the rule as it stands then, since a connection may stay open between queries.
+    Unnamed(SocketAddr),
 }
 
 /// The resolver's state in the engine.
@@ -406,6 +418,11 @@ struct Counts {
     local: AtomicU64,
     stale: AtomicU64,
     cached: AtomicU64,
+    /// The lookups Android names no app for, by the rung of ADR 0058's decision 4 that answered, or none.
+    unnamed_encrypted: AtomicU64,
+    unnamed_tool: AtomicU64,
+    unnamed_plain: AtomicU64,
+    unnamed_failed: AtomicU64,
 }
 
 impl Default for Resolver {
@@ -585,7 +602,7 @@ impl Resolver {
         }
         format!(
             "way {way}\nstrict {}\nvalidated {}\nheld {}\nanswers odoh {} doh {} dot {} network {} failed {} local {} \
-             stale {} cached {}\nsearch {}\n{latency}",
+             stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nsearch {}\n{latency}",
             u8::from(config.as_ref().is_some_and(|c| c.strict)),
             u8::from(validated),
             held,
@@ -597,6 +614,10 @@ impl Resolver {
             n(&c.local),
             n(&c.stale),
             n(&c.cached),
+            n(&c.unnamed_encrypted),
+            n(&c.unnamed_tool),
+            n(&c.unnamed_plain),
+            n(&c.unnamed_failed),
             lock(&self.search).join(" "),
         )
     }
@@ -815,6 +836,182 @@ pub(super) async fn answer(
     }
 }
 
+/// A rung of ADR 0058's decision 4, in its order.
+enum Rung {
+    /// The network part's encrypted ways, directly, without the pairs through the tool that the direct ladder adds
+    /// while a chain is on.
+    Encrypted(Arc<DnsConfig>),
+    /// The tool's path, as a chained app's questions other than A and AAAA go (ADR 0038), with the real answer.
+    Tool(Arc<Chain>),
+    /// The network's resolver in plain, outside strict, for a name the tool's own flows connected to in this run (the
+    /// maintainer's word of 2026-12-09).
+    Plain,
+}
+
+impl Rung {
+    /// The rung's answer to `asked`, the resolver's (ID 0 or any), or `None`.
+    async fn ask(self, shared: Arc<Shared>, asked: Asked) -> Option<Vec<u8>> {
+        match self {
+            Self::Encrypted(config) => resolve_with(&shared, &config, &asked, None, false)
+                .await
+                .map(|(answer, _)| answer),
+            Self::Tool(chain) => super::lookups::real_answer(&shared, &chain, &asked).await,
+            Self::Plain => network(&shared, &asked).await,
+        }
+    }
+}
+
+/// Runs decision 4's rungs, each with its time after the start: the first at once, each next one once its time has come
+/// or every rung started has failed, until one answers, within [`LOOKUP_DEADLINE`] in all, below the five seconds
+/// after which Android asks again. The answer, and its rung's place.
+async fn race(
+    shared: &Arc<Shared>,
+    asked: &Asked,
+    rungs: Vec<(Duration, Rung)>,
+) -> Option<(Vec<u8>, usize)> {
+    let start = tokio::time::Instant::now();
+    let deadline = start + LOOKUP_DEADLINE;
+    let mut rungs = rungs.into_iter().enumerate().peekable();
+    let mut running = JoinSet::new();
+    loop {
+        while let Some((_, (after, _))) = rungs.peek() {
+            if !running.is_empty() && tokio::time::Instant::now() < start + *after {
+                break;
+            }
+            let Some((i, (_, rung))) = rungs.next() else {
+                break;
+            };
+            let (shared, asked) = (Arc::clone(shared), asked.clone());
+            running.spawn(async move { (i, rung.ask(shared, asked).await) });
+        }
+        if running.is_empty() {
+            return None;
+        }
+        let next = rungs
+            .peek()
+            .map_or(deadline, |(_, (after, _))| (start + *after).min(deadline));
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep_until(deadline) => return None,
+            Some(done) = running.join_next() => {
+                if let Ok((i, Some(answer))) = done {
+                    return Some((answer, i));
+                }
+            }
+            () = tokio::time::sleep_until(next) => {}
+        }
+    }
+}
+
+/// The answer to a lookup Android names no app for, `query` (ADR 0058, decision 4), made the app's as [`answer`] makes
+/// it: by the network part's encrypted ways directly; after [`TOOL_AFTER`] with no answer, or once they failed, also by
+/// the tool's path of `tool`, if one; and last, outside strict, for a name the tool's own flows connected to in this
+/// run, by the network's resolver in plain, once neither answered ([`PLAIN_AFTER`]). Every other name never goes in
+/// plain. Local names, and a name under the network's search domains that the internet does not know, go to the
+/// network's resolver as a direct app's do (decision 6). Tracker blocking decides first, as for a lookup of no app
+/// (ADR 0053, 5 b). `None` only for bytes too short to be a query with an ID.
+pub(super) async fn answer_unnamed(
+    shared: &Arc<Shared>,
+    query: &[u8],
+    tcp: bool,
+    tool: Option<Arc<Chain>>,
+) -> Option<Vec<u8>> {
+    let uid = Some(AID_DNS);
+    let Some(asked) = hygiene::read(query) else {
+        return crate::answers::failure(query);
+    };
+    if let Some(blocked) = shared.lookup_blocked(uid, query) {
+        return Some(blocked);
+    }
+    let limit = (!tcp).then(|| asked.udp_limit());
+    let mine = |upstream: &[u8]| {
+        let mut out = asked.answer(upstream, limit)?;
+        if shared.uncached_answers.load(Ordering::Relaxed) {
+            crate::dns::uncache(&mut out);
+        }
+        shared.answer_blocked(uid, query, &mut out);
+        Some(out)
+    };
+    let r = &shared.resolver;
+    let config = r.config();
+    if is_local(&asked.name) {
+        Counters::add(&r.counts.local);
+        return match network(shared, &asked).await {
+            Some(answer) => {
+                shared.learn(&answer, None);
+                mine(&answer)
+            }
+            None => asked.failure(),
+        };
+    }
+    let searched = r.searched(&asked.name);
+    let unknown =
+        |answer: &Vec<u8>| searched && answer.get(3).is_some_and(|flags| flags & 0x0f == NXDOMAIN);
+    let now = shared.clock.since_boot();
+    let key = asked.as_query();
+    // The encrypted ways' answers kept, as a direct app's are served, then the tool's path's.
+    let kept = lock(&r.cache)
+        .answer(&key, now)
+        .or_else(|| lock(&shared.tool_answers).answer(&key, now))
+        .filter(|a| !unknown(a));
+    if let Some(kept) = kept {
+        Counters::add(&r.counts.cached);
+        return mine(&kept);
+    }
+    let strict = config.as_ref().is_some_and(|c| c.strict);
+    let mut rungs = Vec::new();
+    if let Some(config) = &config {
+        rungs.push((Duration::ZERO, Rung::Encrypted(Arc::clone(config))));
+    }
+    if let Some(tool) = tool {
+        rungs.push((TOOL_AFTER, Rung::Tool(tool)));
+    }
+    if !strict && shared.tool_connected_to(&asked.name) {
+        rungs.push((PLAIN_AFTER, Rung::Plain));
+    }
+    let kinds: Vec<u8> = rungs
+        .iter()
+        .map(|(_, rung)| match rung {
+            Rung::Encrypted(_) => 0,
+            Rung::Tool(_) => 1,
+            Rung::Plain => 2,
+        })
+        .collect();
+    let Some((upstream, i)) = race(shared, &asked, rungs).await else {
+        Counters::add(&r.counts.unnamed_failed);
+        Counters::add(&r.counts.failed);
+        if strict {
+            told(shared, |l| l.failing(Instant::now()));
+        }
+        return asked.failure();
+    };
+    let kind = kinds.get(i).copied().unwrap_or(0);
+    if kind != 2 && unknown(&upstream) {
+        Counters::add(&r.counts.local);
+        if let Some(answer) = network(shared, &asked).await {
+            shared.learn(&answer, None);
+            return mine(&answer);
+        }
+        return mine(&upstream);
+    }
+    shared.learn(&upstream, None);
+    match kind {
+        0 => {
+            Counters::add(&r.counts.unnamed_encrypted);
+            lock(&r.cache).insert(&upstream, shared.clock.since_boot());
+        }
+        1 => {
+            Counters::add(&r.counts.unnamed_tool);
+            lock(&shared.tool_answers).insert(&upstream, shared.clock.since_boot());
+        }
+        _ => {
+            Counters::add(&r.counts.unnamed_plain);
+            Counters::add(&r.counts.network);
+        }
+    }
+    mine(&upstream)
+}
+
 /// DNS's response code for a name that does not exist (RFC 1035 4.1.1).
 const NXDOMAIN: u8 = 3;
 
@@ -830,12 +1027,25 @@ impl Counters {
 /// Asks the encrypted ways for `asked` by the ladder, directly or (with `tool`) every step through the user's
 /// tool: the resolver's answer (ID 0) and the step that gave it, or `None` when none answered by the deadline.
 /// The two pairs of ODoH are hedged: the second is asked [`HEDGE`] after the first, unless the first failed
-/// sooner. Any other step is asked once the one before it failed.
+/// sooner. Any other step is asked once the one before it failed. Directly, the ladder holds the pairs through the
+/// tool while a chain is on.
 async fn resolve(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
     asked: &Asked,
     tool: Option<&Arc<Chain>>,
+) -> Option<(Vec<u8>, Step)> {
+    resolve_with(shared, config, asked, tool, shared.chain().is_some()).await
+}
+
+/// [`resolve`], with the pairs through the tool in the direct ladder only where `tool_pairs` says: never for a lookup
+/// Android names no app for, whose tool's path is a rung of its own (ADR 0058, decision 4).
+async fn resolve_with(
+    shared: &Arc<Shared>,
+    config: &Arc<DnsConfig>,
+    asked: &Asked,
+    tool: Option<&Arc<Chain>>,
+    tool_pairs: bool,
 ) -> Option<(Vec<u8>, Step)> {
     // Through the tool: every step, in order, none held (the tool's network is not the network beneath), and
     // nothing recorded. Directly, the ladder's epoch with its plan: what each step gives is recorded only while the
@@ -843,7 +1053,7 @@ async fn resolve(
     let (plan, epoch) = if tool.is_some() {
         (config.setup(false).steps_through_tool(), None)
     } else {
-        let setup = config.setup(shared.chain().is_some());
+        let setup = config.setup(tool_pairs);
         let ladder = lock(&shared.resolver.ladder);
         (ladder.plan(&setup, Instant::now()), Some(ladder.epoch()))
     };
@@ -1381,6 +1591,18 @@ async fn serve_connection(
             TcpLookups::Tool(chain, uid) => {
                 super::lookups::answer(&shared, chain, &query, *uid).await
             }
+            TcpLookups::Unnamed(at) => {
+                let uid = Some(AID_DNS);
+                match shared.lookups_route(uid, crate::packet::TCP, *at) {
+                    LookupRoute::Encrypted(tool) => {
+                        answer_unnamed(&shared, &query, true, tool).await
+                    }
+                    LookupRoute::Route(Route::Direct) => answer(&shared, &query, true, uid).await,
+                    // A tunnel's way now, or held: the connection ends, and Android's resolver opens another, which goes
+                    // so (ADR 0058, decisions 1 and 3).
+                    LookupRoute::Route(_) => break,
+                }
+            }
         };
         let Some(answer) = answer else { continue };
         let Ok(length) = u16::try_from(answer.len()) else {
@@ -1425,6 +1647,10 @@ mod tests {
         /// The relay that answers late, by host, and the target key pairs, by target host.
         keys: HashMap<String, ([u8; 32], Vec<u8>)>,
         late_relay: Mutex<Option<(String, u64)>>,
+        /// What every exchange through the tool does, whatever its carry, where set (ADR 0058's rungs).
+        through: Mutex<Option<Does>>,
+        /// How late every direct exchange answers, in milliseconds, where set.
+        direct_late: Mutex<Option<u64>>,
         /// Whether a fetch of a target's configurations gives the tables' key rather than the one it holds.
         stale_fetch: std::sync::atomic::AtomicBool,
         changed: AtomicU64,
@@ -1481,6 +1707,8 @@ mod tests {
                     .map(|(host, ikm)| ((*host).to_owned(), target(ikm)))
                     .collect(),
                 late_relay: Mutex::default(),
+                through: Mutex::default(),
+                direct_late: Mutex::default(),
                 stale_fetch: std::sync::atomic::AtomicBool::new(false),
                 changed: AtomicU64::new(0),
                 clock: super::super::clock::ManualClock::at(1_800_000_000_000),
@@ -1500,10 +1728,13 @@ mod tests {
         }
 
         fn reply(&self, request: &Exchange) -> Reply {
-            let does = lock(&self.does)
-                .get(&(request.carry as u8))
-                .copied()
-                .unwrap_or(Does::Answer);
+            let through = request.through.as_ref().and_then(|_| *lock(&self.through));
+            let does = through.unwrap_or_else(|| {
+                lock(&self.does)
+                    .get(&(request.carry as u8))
+                    .copied()
+                    .unwrap_or(Does::Answer)
+            });
             match does {
                 Does::Fail(failure) => return Reply::Failed(failure),
                 Does::Answer => {}
@@ -1576,7 +1807,12 @@ mod tests {
             let late = lock(&self.late_relay)
                 .clone()
                 .filter(|(host, _)| *host == request.host)
-                .map(|(_, ms)| ms);
+                .map(|(_, ms)| ms)
+                .or_else(|| {
+                    (request.through.is_none() && request.carry != Carry::Fetch)
+                        .then(|| *lock(&self.direct_late))
+                        .flatten()
+                });
             if let Some(ms) = late {
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(ms));
@@ -1669,6 +1905,9 @@ mod tests {
         let address = crate::dns::response(&answer).and_then(|r| r.addresses.first().map(|a| a.0));
         (address, rcode)
     }
+
+    /// An AAAA question's type.
+    const AAAA_KIND: u16 = 28;
 
     fn v4(a: u8, b: u8, c: u8, d: u8) -> IpAddr {
         IpAddr::V4(Ipv4Addr::new(a, b, c, d))
@@ -2429,6 +2668,314 @@ mod tests {
             "through the tool"
         );
         assert_eq!(fake.seen(Carry::Network).len(), 0);
+    }
+
+    /// The tool of ADR 0058's tests, chaining one app.
+    fn tool_chain() -> Arc<Chain> {
+        Arc::new(Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 10_808)),
+            credentials: None,
+            tool: 10_200,
+            apps: Some([10_123].into_iter().collect()),
+            udp: true,
+            log_destinations: false,
+        })
+    }
+
+    /// Every encrypted way fails directly, as where the network blocks them.
+    fn ways_blocked(fake: &Fake) {
+        for carry in [Carry::Odoh, Carry::Doh, Carry::Dot] {
+            fake.does(carry, Does::Fail(Failure::Refused));
+        }
+    }
+
+    fn through(fake: &Fake) -> usize {
+        lock(&fake.seen)
+            .iter()
+            .filter(|e| e.through.is_some())
+            .count()
+    }
+
+    fn unnamed_counts(shared: &Shared) -> [u64; 4] {
+        let c = &shared.resolver.counts;
+        [
+            &c.unnamed_encrypted,
+            &c.unnamed_tool,
+            &c.unnamed_plain,
+            &c.unnamed_failed,
+        ]
+        .map(|n| n.load(Ordering::Relaxed))
+    }
+
+    /// ADR 0058, decision 4's first rung: a lookup Android names no app for goes by the encrypted ways directly, without
+    /// the pairs through the tool that the direct ladder adds while a chain is on, with the real answer, and nothing
+    /// reaches the tool nor the network's resolver.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_lookup_of_no_app_goes_by_the_encrypted_ways_first_without_the_tools_pairs() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        let (address, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("site.example", 1),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(rcode, 0);
+        assert!(
+            address.is_some_and(|a| !crate::standins::is_stand_in(a)),
+            "a real address, never a stand-in: {address:?}"
+        );
+        assert_eq!(through(&fake), 0, "nothing through the tool");
+        assert_eq!(fake.seen(Carry::Network).len(), 0);
+        assert_eq!(unnamed_counts(&shared), [1, 0, 0, 0]);
+        // Over TCP too, whole.
+        let (_, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("other.example", 1),
+                true,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(rcode, 0);
+        assert_eq!(through(&fake), 0);
+        // With every encrypted way failing, the direct ladder of a direct app would reach its pairs through the tool;
+        // this lookup's ladder has none of them: the tool is asked by its own rung alone, for this one question.
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let before = through(&fake);
+        let _ = answer_unnamed(&shared, &app_query("third.example", 1), false, None).await;
+        assert_eq!(through(&fake), before, "no tool given, nothing through it");
+    }
+
+    /// Decision 4's second rung: once the encrypted ways have not answered for about a second, the tool's path is asked
+    /// beside them, and its real answer, no stand-in, reaches the app; at once where they failed sooner.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_tools_path_answers_after_a_second_with_the_real_answer() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.direct_late) = Some(2_500);
+        let began = Instant::now();
+        let (address, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("slow.example", 1),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        let took = began.elapsed();
+        assert_eq!(rcode, 0);
+        assert!(address.is_some_and(|a| !crate::standins::is_stand_in(a)));
+        assert!(
+            took >= TOOL_AFTER && took < Duration::from_millis(2_400),
+            "after about a second: {took:?}"
+        );
+        assert!(through(&fake) >= 1);
+        assert_eq!(unnamed_counts(&shared), [0, 1, 0, 0]);
+        // An AAAA question gets the tool's real answer too, never the chained apps' empty one.
+        *lock(&fake.direct_late) = None;
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Answer);
+        let began = Instant::now();
+        let (_, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("six.example", AAAA_KIND),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(rcode, 0);
+        assert!(
+            began.elapsed() < TOOL_AFTER,
+            "the encrypted ways failed: the tool at once"
+        );
+        assert_eq!(
+            fake.seen(Carry::Network).len(),
+            0,
+            "never to the network's resolver"
+        );
+    }
+
+    /// Decision 4's third rung (the maintainer, 2026-12-09): a name the tool's own flows connected to goes to the
+    /// network's resolver in plain only once neither the encrypted ways nor the tool's path answered, and only outside
+    /// strict; any other name never; and it is learned from the tool's direct flows alone.
+    #[tokio::test(flavor = "current_thread")]
+    async fn only_the_tools_own_name_goes_plain_after_both_rungs_fail_outside_strict() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        shared.tool_flow_named(10_200, "vpn.tool.example");
+        shared.tool_flow_named(10_123, "app.example");
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let (address, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("vpn.tool.example", 1),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(
+            (address, rcode),
+            (Some(v4(10, 53, 5, 5)), 0),
+            "the network's resolver, once both failed"
+        );
+        assert_eq!(fake.seen(Carry::Network).len(), 1);
+        assert!(through(&fake) >= 1, "the tool's path was asked first");
+        for name in ["other.example", "app.example"] {
+            let (_, rcode) =
+                read(answer_unnamed(&shared, &app_query(name, 1), false, Some(tool_chain())).await);
+            assert_eq!(rcode, 2, "{name}: server failure, never in plain");
+        }
+        assert_eq!(fake.seen(Carry::Network).len(), 1);
+        assert_eq!(unnamed_counts(&shared), [0, 0, 1, 2]);
+        // An encrypted way that answers, or the tool's path, leaves the network's resolver unasked.
+        *lock(&fake.through) = Some(Does::Answer);
+        let (_, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("vpn.tool.example", 28),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(rcode, 0);
+        assert_eq!(fake.seen(Carry::Network).len(), 1, "the tool answered");
+        // The failed ways are held now (the ladder's back-off): a fresh resolver's encrypted ways answer.
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        shared.tool_flow_named(10_200, "vpn.tool.example");
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let (_, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("vpn.tool.example", 16),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(rcode, 0);
+        assert_eq!(
+            fake.seen(Carry::Network).len(),
+            0,
+            "an encrypted way answered"
+        );
+        // In strict, never in plain.
+        let (shared, fake) = resolving("strict 1");
+        *lock(&shared.chain) = Some(tool_chain());
+        shared.tool_flow_named(10_200, "vpn.tool.example");
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let (_, rcode) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("vpn.tool.example", 1),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(rcode, 2);
+        assert_eq!(
+            fake.seen(Carry::Network).len(),
+            0,
+            "strict sends nothing in plain"
+        );
+    }
+
+    /// Decision 6: local names, and a name under the network's search domains that the internet does not know, go to
+    /// the network's resolver, as a direct app's do, also under strict.
+    #[tokio::test(flavor = "current_thread")]
+    async fn local_names_of_a_lookup_of_no_app_go_to_the_network_even_in_strict() {
+        let (shared, fake) = resolving("strict 1");
+        *lock(&shared.chain) = Some(tool_chain());
+        let (address, _) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("printer.home.arpa", 1),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(address, Some(v4(10, 53, 5, 5)));
+        shared.resolver.network(true, "office.example");
+        let (address, _) = read(
+            answer_unnamed(
+                &shared,
+                &app_query("intranet.office.example", 1),
+                false,
+                Some(tool_chain()),
+            )
+            .await,
+        );
+        assert_eq!(
+            address,
+            Some(v4(10, 53, 5, 5)),
+            "unknown to the internet, the network's own"
+        );
+        assert_eq!(fake.seen(Carry::Network).len(), 2);
+        assert_eq!(through(&fake), 0);
+    }
+
+    /// DNS over TCP of Android's resolver is decided again at each query (ADR 0058, the audit): a connection opened while
+    /// the chain carried an app is answered by the encrypted way, and once a tunnel's way holds, it ends.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_tcp_connection_of_the_resolver_is_decided_again_at_each_query() -> std::io::Result<()>
+    {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        let at = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let mut stream = connect_lookups(&shared, TcpLookups::Unnamed(at)).await?;
+        let ask = |name: &str| {
+            let query = app_query(name, 1);
+            let mut framed = u16::try_from(query.len())
+                .unwrap_or(0)
+                .to_be_bytes()
+                .to_vec();
+            framed.extend_from_slice(&query);
+            framed
+        };
+        stream.write_all(&ask("one.example")).await?;
+        let mut length = [0u8; 2];
+        stream.read_exact(&mut length).await?;
+        let mut answer = vec![0u8; usize::from(u16::from_be_bytes(length))];
+        stream.read_exact(&mut answer).await?;
+        assert_eq!(read(Some(answer)).1, 0);
+        assert_eq!(unnamed_counts(&shared), [1, 0, 0, 0]);
+        // A tunnel now carries an app, and its server answers: the next query ends the connection.
+        shared.tunnels.set(&super::super::TunnelSetting {
+            tunnels: vec![super::super::tunnels::tests::configured(
+                1,
+                "0.0.0.0/0",
+                false,
+            )],
+            routes: [(10_124, 1)].into_iter().collect(),
+            ..super::super::TunnelSetting::default()
+        });
+        stream.write_all(&ask("two.example")).await?;
+        let mut rest = Vec::new();
+        let read_back =
+            tokio::time::timeout(Duration::from_secs(3), stream.read_to_end(&mut rest)).await;
+        assert!(
+            matches!(read_back, Ok(Ok(0))),
+            "closed with no answer: {read_back:?}"
+        );
+        assert_eq!(unnamed_counts(&shared), [1, 0, 0, 0]);
+        assert_eq!(fake.seen(Carry::Network).len(), 0);
+        Ok(())
     }
 
     #[tokio::test(flavor = "current_thread")]

@@ -149,8 +149,10 @@ internal object Engine {
      * Every installed app's UID, while the network part routes any app (a configuration or the tool), or null when it
      * routes none (W7, part 2, fix round, the maintainer's word of 2026-11-20): a flow of a UID outside them, an app
      * installed since, waits while the engine asks [NetworkVpnService.routeOfApp], and goes nowhere until it answers.
+     * [held] says the network part holds every app (ADR 0047, decision 7, or a state that cannot be opened): the
+     * lookups Android names no app for are then held too (ADR 0058, decision 1).
      */
-    external fun nativeKnownApps(uids: IntArray?)
+    external fun nativeKnownApps(uids: IntArray?, held: Boolean)
 
     /**
      * Debug builds: the engine's answers for the apps the network part did not name, one per line, `uid

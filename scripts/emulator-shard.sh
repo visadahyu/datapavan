@@ -77,8 +77,9 @@ checks_of() {
         # The network part's encrypted resolver for direct apps' names against the DNS lab (W8, part 1; a shard of its
         # own since the fix round, review R-M4): the network part asks the lab's resolver as the network's through a
         # debug command, so any emulator serves; skipped, and saying so, where Docker does not run, unless
-        # DNSLAB_REQUIRED=1, as on CI.
-        dns) echo verify-dns.sh ;;
+        # DNSLAB_REQUIRED=1, as on CI. Then Android's Private DNS in strict mode with an app routed the user's way, to the
+        # lab's DNS over TLS (ADR 0058, decision 2), which makes the lab's test CA one of the system's for the run alone.
+        dns) echo verify-dns.sh verify-private-dns.sh ;;
         # Apps' built-in proxies named (W8, part 2a, ADR 0052): the proxy lab's own check, then the project's proxy
         # fixture through the lab's SOCKS5, HTTP and MTProto proxies on this computer, skipped, and saying so, where
         # Docker cannot start the lab, unless PROXYLAB_REQUIRED=1, as on CI. Then the tool's port held by another app
@@ -277,6 +278,17 @@ case "${1:-}" in
                     last=$(tail -n 1 "$log")
                     rm -f "$log"
                     if [ "${DNSLAB_REQUIRED:-}" = 1 ] && [ "$last" != "== the DNS check passed" ]; then
+                        echo "$check ended without its last line, with DNSLAB_REQUIRED=1: '$last'" >&2
+                        exit 1
+                    fi
+                    ;;
+                verify-private-dns.sh)
+                    # As verify-dns.sh: with DNSLAB_REQUIRED=1, only the check's last line passes the shard.
+                    log=$(mktemp)
+                    "$ROOT/scripts/$check" | tee "$log"
+                    last=$(tail -n 1 "$log")
+                    rm -f "$log"
+                    if [ "${DNSLAB_REQUIRED:-}" = 1 ] && [ "$last" != "== Private DNS in strict mode checked on the emulator" ]; then
                         echo "$check ended without its last line, with DNSLAB_REQUIRED=1: '$last'" >&2
                         exit 1
                     fi

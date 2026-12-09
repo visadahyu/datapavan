@@ -92,6 +92,24 @@ pub(super) async fn answer(
     }
 }
 
+/// The tool's path for a lookup Android names no app for (ADR 0058, decision 4): the path of a chained app's questions
+/// other than A and AAAA, for every question, with the real answer (ID 0's or the query's, as the resolver gave it),
+/// never a stand-in, and nothing kept. `None` when the tool gives no answer to `asked`.
+pub(super) async fn real_answer(
+    shared: &Arc<Shared>,
+    chain: &Arc<Chain>,
+    asked: &hygiene::Asked,
+) -> Option<Vec<u8>> {
+    let upstream = if shared.resolver.on() {
+        resolver::through_tool(shared, chain, asked).await?
+    } else {
+        through_tool(shared, chain, &asked.upstream(false))
+            .await
+            .ok()?
+    };
+    asked.answer(&upstream, None).map(|_| upstream)
+}
+
 /// Asks the resolvers in turn, through the tool.
 async fn through_tool(
     shared: &Arc<Shared>,

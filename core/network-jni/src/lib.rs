@@ -1125,15 +1125,18 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeTunnelR
     });
 }
 
-/// `Engine.nativeKnownApps(uids)`: every installed app's UID, while the network part routes any app, or null when it
-/// routes none (`TunnelSetting::known`): a flow of a UID outside it waits for the network part to say where it goes,
-/// and goes nowhere until then. Kept for the engines to come, as the routes are.
-// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeKnownApps(uids: IntArray?)`.
+/// `Engine.nativeKnownApps(uids, held)`: every installed app's UID, while the network part routes any app, or null when
+/// it routes none (`TunnelSetting::known`): a flow of a UID outside it waits for the network part to say where it goes,
+/// and goes nowhere until then; and whether the network part holds every app (`TunnelSetting::held`), which holds the
+/// lookups Android names no app for too (ADR 0058, decision 1). Kept for the engines to come, as the routes are.
+// SAFETY: exported under the JNI name of the Kotlin method
+// `external fun nativeKnownApps(uids: IntArray?, held: Boolean)`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeKnownApps<'caller>(
     unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     uids: JIntArray<'caller>,
+    held: jboolean,
 ) {
     entry(unowned_env, &mut |env| -> Result<_, Error> {
         let known = if uids.as_raw().is_null() {
@@ -1145,7 +1148,10 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeKnownAp
             known.extend(values.into_iter().filter_map(|uid| u32::try_from(uid).ok()));
             Some(Arc::new(known))
         };
-        set_tunnels(|tunnels| tunnels.known = known);
+        set_tunnels(|tunnels| {
+            tunnels.known = known;
+            tunnels.held = held;
+        });
         Ok(())
     });
 }

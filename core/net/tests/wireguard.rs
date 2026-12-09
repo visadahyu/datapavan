@@ -230,6 +230,7 @@ fn one(
         log_destinations: true,
         default: None,
         known: None,
+        held: false,
     })
 }
 
@@ -710,6 +711,7 @@ async fn two_tunnels_carry_two_apps_and_the_first_takes_flows_of_no_app() -> Out
         log_destinations: true,
         default: None,
         known: None,
+        held: false,
     };
     let (engine, tunnel) = engine(&setting)?;
     let web = SocketAddr::from((WEB4, 443));
@@ -1379,6 +1381,7 @@ async fn an_endpoints_name_is_resolved_by_the_platform_and_the_state_says_how() 
             log_destinations: false,
             default: None,
             known: None,
+            held: false,
         };
         // A multicast and a loopback address first, as a hostile resolver might answer: never taken.
         let platform = Switchable::new(
@@ -1430,6 +1433,7 @@ async fn a_name_that_does_not_resolve_is_not_asked_again_per_packet() -> Outcome
         log_destinations: false,
         default: None,
         known: None,
+        held: false,
     };
     // Android's resolver refuses the name, as a censor's resolver answers a blocked provider's.
     let platform = Switchable::new(FIRST, Some(("other.example".into(), Vec::new(), false)));

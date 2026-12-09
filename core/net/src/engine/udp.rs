@@ -16,6 +16,7 @@ use super::errors::{Queued, Tally, Told};
 use super::logbook::FlowBytes;
 use super::lookups;
 use super::naming::Begun;
+use super::unnamed::LookupRoute;
 use super::upstream::{connect_udp, local_refused, owner, protect};
 use super::whose::{Named, Record, Settled, Step, Verdict, Waiter};
 use super::{
@@ -150,11 +151,15 @@ pub(super) struct UdpFlow {
 impl UdpFlow {
     /// Whether the chain, set again or not, still sends the flow's app to `destination` the flow's way:
     /// a lookup an app sends once the chain takes it never reaches the network's resolver directly, and
-    /// one sent once the chain lets it go is not answered through the tool.
+    /// one sent once the chain lets it go is not answered through the tool. A lookup Android names no app for is
+    /// decided by its own rule (ADR 0058, decision 1), which the tunnels' setting moves as well as the chain's.
     fn keeps_its_way(&mut self, shared: &Shared, destination: SocketAddr) -> bool {
         let chains = shared.chains.load(Ordering::Acquire);
         if chains != self.chains {
-            if !self.way.keeps(&shared.route(self.uid, destination)) {
+            if !self
+                .way
+                .keeps(&shared.lookups_route(self.uid, UDP, destination))
+            {
                 return false;
             }
             self.chains = chains;
@@ -172,6 +177,9 @@ pub(super) enum UdpWay {
     Lookups(Arc<Chain>),
     /// A direct app's lookups, which the network part's encrypted resolver answers (W8, part 1, ADR 0042).
     Resolved,
+    /// Lookups Android names no app for while an app is routed, which the network part answers by its encrypted ways,
+    /// then through this tool, if one, never as a chained app's (ADR 0058, decision 4).
+    Unnamed(Option<Arc<Chain>>),
 }
 
 impl UdpWay {
@@ -180,7 +188,7 @@ impl UdpWay {
     fn try_send(&self, payload: &[u8]) -> io::Result<usize> {
         match self {
             Self::Direct(socket) => socket.try_send(payload),
-            Self::Lookups(_) | Self::Resolved => Ok(payload.len()),
+            Self::Lookups(_) | Self::Resolved | Self::Unnamed(_) => Ok(payload.len()),
         }
     }
 
@@ -191,11 +199,14 @@ impl UdpWay {
     }
 
     /// Whether lookups on `route` may go this way: directly while the app goes directly, through the
-    /// same tool, reached the same way, while it is chained.
-    fn keeps(&self, route: &Route) -> bool {
+    /// same tool, reached the same way, while it is chained, and Android's resolver's by the same rung of ADR 0058.
+    fn keeps(&self, route: &LookupRoute) -> bool {
         match (self, route) {
-            (Self::Direct(_) | Self::Resolved, Route::Direct) => true,
-            (Self::Lookups(one), Route::Tool(other)) => one.same_tool(other),
+            (Self::Direct(_) | Self::Resolved, LookupRoute::Route(Route::Direct)) => true,
+            (Self::Lookups(one), LookupRoute::Route(Route::Tool(other))) => one.same_tool(other),
+            (Self::Unnamed(tool), now @ LookupRoute::Encrypted(_)) => {
+                LookupRoute::Encrypted(tool.clone()).same_as(now)
+            }
             _ => false,
         }
     }
@@ -3162,7 +3173,7 @@ impl Loop {
                 match table.flows.get_mut(&key) {
                     Some(UdpEntry::Open(flow)) => {
                         let cached = match flow.way {
-                            UdpWay::Lookups(_) | UdpWay::Resolved => None,
+                            UdpWay::Lookups(_) | UdpWay::Resolved | UdpWay::Unnamed(_) => None,
                             UdpWay::Direct(_) => cached_answer(&self.shared, key.1, payload),
                         };
                         // The flow ends once every lookup it carried has its answer.
@@ -3286,6 +3297,16 @@ impl Loop {
                 super::spawn_task(answer_resolved(
                     payload.to_vec(),
                     (key, uid),
+                    (owed, Arc::clone(&self.udp)),
+                    Arc::clone(&self.shared),
+                    Arc::clone(&self.tun),
+                ));
+                true
+            }
+            UdpWay::Unnamed(tool) => {
+                super::spawn_task(answer_unnamed(
+                    payload.to_vec(),
+                    (key, tool.clone()),
                     (owed, Arc::clone(&self.udp)),
                     Arc::clone(&self.shared),
                     Arc::clone(&self.tun),
@@ -4926,17 +4947,22 @@ async fn open_lookups(
     (tun, shared, flows, changes): Context<'_>,
 ) -> Made {
     let (app, destination) = key;
+    // Whose lookups reach the network part's DNS address, for the screen's line (ADR 0058, decision 8).
+    shared.lookup_asked(uid);
     // Read before the route, so that a chain set meanwhile is seen below.
     let chains = shared.chains.load(Ordering::Acquire);
-    let route = shared.route(uid, destination);
-    // A tunnelled app's lookups go to its configuration's DNS server through its tunnel (W7).
-    if let Route::Tunnel(t) = route {
+    // Android's resolver's own lookups by ADR 0058's rule, before the rule for apps the network part did not name;
+    // every other app's by its route.
+    let route = shared.lookups_route(uid, UDP, destination);
+    // A tunnelled app's lookups go to its configuration's DNS server through its tunnel (W7), and Android's resolver's
+    // through the default tunnel (ADR 0058, decision 3).
+    if let LookupRoute::Route(Route::Tunnel(t)) = route {
         into_tunnel(key, uid, t, (tun, shared, flows, changes)).await;
         return Made::Done;
     }
     // On the direct path a flow of lookups holds a socket of its own, and so a place in the budget, for
     // as long as it waits for answers; a chained app's lookups, which the network part answers, hold none.
-    let place = if let Route::Direct = route {
+    let place = if let LookupRoute::Route(Route::Direct) = route {
         let room = lock(flows).room(uid, shared);
         let Some(place) = room else {
             refused(key, uid, shared, flows);
@@ -4973,7 +4999,7 @@ async fn open_lookups(
         // The chain may have taken the app, or let it go, while the socket was made: what waited,
         // some of it sent since, goes by the new route.
         let now = shared.chains.load(Ordering::Acquire);
-        if now != chains && !way.keeps(&shared.route(uid, destination)) {
+        if now != chains && !way.keeps(&shared.lookups_route(uid, UDP, destination)) {
             return Made::Reroute;
         }
         // What the rule says the app sent leaves; if Android named another app, or none, while the way
@@ -5006,7 +5032,7 @@ async fn open_lookups(
                 cached.extend(packet::udp(destination, app, &answer));
                 continue;
             }
-            if let UdpWay::Lookups(_) | UdpWay::Resolved = way {
+            if let UdpWay::Lookups(_) | UdpWay::Resolved | UdpWay::Unnamed(_) = way {
                 owed.add(payload);
                 questions.push(payload.to_vec());
                 continue;
@@ -5088,6 +5114,20 @@ fn start_answers(
                 ));
             }
         }
+        UdpWay::Unnamed(tool) => {
+            if lock(flows).settled(key, id, &owed) {
+                return;
+            }
+            for query in questions {
+                super::spawn_task(answer_unnamed(
+                    query,
+                    (key, tool.clone()),
+                    ((id, Arc::clone(&owed)), Arc::clone(flows)),
+                    Arc::clone(shared),
+                    Arc::clone(tun),
+                ));
+            }
+        }
         UdpWay::Direct(socket) => {
             tokio::spawn(answers(
                 socket,
@@ -5123,13 +5163,18 @@ fn cached_answer(shared: &Shared, destination: SocketAddr, query: &[u8]) -> Opti
 }
 
 /// How a new flow of lookups to the network part's own DNS address goes, by its app's `route`: a protected socket
-/// to the network's resolver, or the network part's own answers to a chained app's lookups. A flow whose app
-/// Android cannot name while a chain is on goes nowhere.
+/// to the network's resolver, or the network part's own answers to a chained app's lookups, and to Android's resolver's
+/// by ADR 0058's encrypted way. A flow whose app Android cannot name while a chain is on goes nowhere.
 async fn way_for(
     shared: &Arc<Shared>,
-    route: Route,
+    route: LookupRoute,
     destination: SocketAddr,
 ) -> io::Result<UdpWay> {
+    let route = match route {
+        // Port 53 alone, as decision 1 has it ([`Shared::is_unnamed`]).
+        LookupRoute::Encrypted(tool) => return Ok(UdpWay::Unnamed(tool)),
+        LookupRoute::Route(route) => route,
+    };
     match route {
         // The network part's encrypted resolver answers DNS at port 53 alone: DNS over QUIC or anything else at the
         // network part's DNS address is refused, so that Android's resolver asks on port 53 (W8, part 1, point 9).
@@ -5186,6 +5231,30 @@ async fn answer_resolved(
     let answer = super::resolver::answer(&shared, &query, false, uid).await;
     // A messenger's lookups through the network part count for its hellos (ADR 0052, the fix round's S-M3), and the
     // app's for the network's own proxy (S2's review, M2).
+    if let Some(answer) = &answer {
+        shared.passed(uid, answer);
+    }
+    if let Some(packet) = answer.and_then(|answer| packet::udp(destination, app, &answer)) {
+        shared.lookup_answered(uid, packet.len());
+        send_to_app(&tun, &shared, &packet).await;
+    }
+    owed.given_up(&query);
+    lock(&flows).settled(key, id, &owed);
+}
+
+/// Answers one lookup Android names no app for by ADR 0058's way (decision 4: the encrypted ways directly, then also
+/// the tool's path, then for a name the tool's own flows connected to the network's resolver outside strict) and sends
+/// the answer to the app; then one lookup fewer of its flow `id` waits, as for a direct app's ([`answer_resolved`]).
+async fn answer_unnamed(
+    query: Vec<u8>,
+    (key, tool): ((SocketAddr, SocketAddr), Option<Arc<Chain>>),
+    ((id, owed), flows): ((u64, Arc<Owed>), UdpFlows),
+    shared: Arc<Shared>,
+    tun: Arc<Tun>,
+) {
+    let (app, destination) = key;
+    let uid = Some(super::unnamed::AID_DNS);
+    let answer = super::resolver::answer_unnamed(&shared, &query, false, tool).await;
     if let Some(answer) = &answer {
         shared.passed(uid, answer);
     }
@@ -5782,6 +5851,114 @@ mod tests {
         let mut table = table_of(&shared, Some(10_077), asked).await?;
         table.put(key, lookup_flow(Some(10_078), 2).await?);
         assert!(!table.lookup_passes(key, asked, &shared));
+        Ok(())
+    }
+
+    /// ADR 0058: a flow of Android's resolver's lookups, answered by the encrypted way while the chain carries an app, with
+    /// the network part's known apps set, passes the resolver's lookups while its way holds; it gives way once the chain's
+    /// tool changes or a tunnel takes such lookups (decisions 3 and 4), and passes nothing once the socket is named as
+    /// another app's, whose lookups then open a flow of their own by that app's route.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_flow_of_the_resolvers_lookups_keeps_its_way_by_its_own_rule() -> io::Result<()> {
+        use super::super::unnamed::AID_DNS;
+        use std::sync::atomic::Ordering;
+        let shared = shared();
+        let tool = |port: u16| {
+            Arc::new(Chain {
+                proxy: SocketAddr::from(([127, 0, 0, 1], port)),
+                credentials: None,
+                tool: 10_200,
+                apps: Some([10_077].into_iter().collect()),
+                udp: true,
+                log_destinations: false,
+            })
+        };
+        shared.tunnels.set(&super::super::TunnelSetting {
+            known: Some(Arc::new([10_077, 10_078, 10_200].into_iter().collect())),
+            ..super::super::TunnelSetting::default()
+        });
+        *lock(&shared.chain) = Some(tool(1080));
+        let LookupRoute::Encrypted(Some(chained)) = shared.lookups_route(Some(AID_DNS), UDP, dns())
+        else {
+            unreachable!("decision 4's way")
+        };
+        let way = way_for(
+            &Arc::new(super::super::tests::shared()),
+            LookupRoute::Encrypted(Some(chained)),
+            dns(),
+        )
+        .await?;
+        assert!(matches!(way, UdpWay::Unnamed(Some(_))));
+        let asked = Instant::now();
+        let key = (APP, dns());
+        let flow = |way: UdpWay| {
+            UdpEntry::Open(UdpFlow {
+                id: 2,
+                way,
+                uid: Some(AID_DNS),
+                owed: Arc::default(),
+                chains: shared.chains.load(Ordering::Acquire),
+            })
+        };
+        let mut table = table_of(&shared, Some(AID_DNS), asked).await?;
+        table.put(key, flow(way.clone()));
+        assert!(table.lookup_passes(key, asked, &shared), "its way holds");
+        // The chain set again with the same tool: its way still holds.
+        shared.chains.fetch_add(1, Ordering::Release);
+        assert!(table.lookup_passes(key, asked, &shared));
+        // Another tool: the flow gives way.
+        *lock(&shared.chain) = Some(tool(1081));
+        shared.chains.fetch_add(1, Ordering::Release);
+        assert!(!table.lookup_passes(key, asked, &shared), "another tool");
+        // A tunnel carries an app, and answers: the resolver's lookups go through the default tunnel instead.
+        *lock(&shared.chain) = Some(tool(1080));
+        let mut table = table_of(&shared, Some(AID_DNS), asked).await?;
+        table.put(key, flow(way.clone()));
+        shared.tunnels.set(&super::super::TunnelSetting {
+            tunnels: vec![super::super::tunnels::tests::configured(
+                1,
+                "0.0.0.0/0",
+                false,
+            )],
+            routes: [(10_078, 1)].into_iter().collect(),
+            known: Some(Arc::new([10_077, 10_078, 10_200].into_iter().collect())),
+            ..super::super::TunnelSetting::default()
+        });
+        shared.chains.fetch_add(1, Ordering::Release);
+        assert!(
+            matches!(
+                shared.lookups_route(Some(AID_DNS), UDP, dns()),
+                LookupRoute::Route(Route::Tunnel(1))
+            ),
+            "the default tunnel"
+        );
+        assert!(
+            !table.lookup_passes(key, asked, &shared),
+            "a tunnel's way now"
+        );
+        // The same socket named as an app's: the resolver's flow passes nothing of it, and the app's lookups go by its
+        // own route, the tool's.
+        let mut table = table_of(&shared, Some(AID_DNS), asked).await?;
+        table.put(key, flow(way));
+        table.answered(
+            APP,
+            (
+                3,
+                Named {
+                    uid: Some(10_077),
+                    asked,
+                },
+            ),
+            &shared,
+        );
+        assert!(
+            !table.lookup_passes(key, asked, &shared),
+            "another app's lookups"
+        );
+        assert!(matches!(
+            shared.lookups_route(Some(10_077), UDP, dns()),
+            LookupRoute::Route(Route::Tool(_))
+        ));
         Ok(())
     }
 

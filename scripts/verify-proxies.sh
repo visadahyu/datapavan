@@ -376,15 +376,29 @@ proxied "$TELEGRAM_UID" "$PROXYLAB_PORT_MTG" "mtproto inferred on - - - .*"
 # first.
 fixture "$FIXTURE.telegram" lookup asked --es name lookup.proxylab.test
 fixture "$FIXTURE.telegram" faketls accepted --es host "$HOST" --es port "$PROXYLAB_PORT_MTG" --es secret "$PROXYLAB_MTG_SECRET"
-proxied "$TELEGRAM_UID" "$PROXYLAB_PORT_MTG" "mtproto inferred on - - cover\.proxylab\.test .*"
-if grep -E "^tcp [^ ]+ ${HOST//./\\.}:$PROXYLAB_PORT_MTG $TELEGRAM_UID " <<<"$(dump | sed -n 's/^ *flow //p')" | grep -q "cover\.proxylab\.test"; then
-    fail "the fake-TLS cover named Telegram's flow"
+if sdk_below 30; then
+    # Android 10 (ADR 0058, decision 7 and its costs): the fixture's lookup is its resolver's, owned by UID 1051, so the
+    # network part never sees the messenger's own lookups and infers no fake-TLS proxy: the flow stays an ordinary one,
+    # with the cover name and the proxy's address.
+    cover_flow() {
+        grep -qE "^tcp [^ ]+ ${HOST//./\\.}:$PROXYLAB_PORT_MTG $TELEGRAM_UID .*cover\.proxylab\.test" <<<"$(dump | sed -n 's/^ *flow //p')"
+    }
+    within 10 cover_flow || fail "Android 10: the fake-TLS flow is not kept as an ordinary flow named by its cover"
+    if grep -qE "^tcp [^ ]+ ${HOST//./\\.}:$PROXYLAB_PORT_MTG $TELEGRAM_UID mtproto inferred on - - cover\.proxylab\.test " <<<"$(proxies)"; then
+        fail "Android 10: a fake-TLS proxy was inferred, though the network part saw none of the messenger's own lookups"
+    fi
+    echo "ok: Android 10: no fake-TLS proxy inferred; its flow is kept as an ordinary one, with the cover name"
+else
+    proxied "$TELEGRAM_UID" "$PROXYLAB_PORT_MTG" "mtproto inferred on - - cover\.proxylab\.test .*"
+    if grep -E "^tcp [^ ]+ ${HOST//./\\.}:$PROXYLAB_PORT_MTG $TELEGRAM_UID " <<<"$(dump | sed -n 's/^ *flow //p')" | grep -q "cover\.proxylab\.test"; then
+        fail "the fake-TLS cover named Telegram's flow"
+    fi
 fi
 fixture "$FIXTURE.whatsapp" whatsapp echoed --es host "$HOST" --es port "$PROXYLAB_PORT_ECHO"
 proxied "$WHATSAPP_UID" "$PROXYLAB_PORT_ECHO" "whatsapp inferred on - - - .*"
 fixture "$FIXTURE.signal" hello echoed --es host "$HOST" --es port "$PROXYLAB_PORT_TLS" --es name signal-proxy.proxylab.test
 proxied "$SIGNAL_UID" "$PROXYLAB_PORT_TLS" "signal inferred n - - - signal-proxy\.proxylab\.test"
-echo "ok: Telegram's MTProto proxy (obfuscated and fake TLS, the cover naming nothing), WhatsApp's and Signal's inferred"
+echo "ok: Telegram's MTProto proxy (obfuscated$(sdk_below 30 || echo ' and fake TLS, the cover naming nothing')), WhatsApp's and Signal's inferred"
 
 # The switch the rows point to is on the network screen, though this phone has no circumvention tool and no WireGuard
 # configuration: an app's own proxy was seen (the fix round's R-M4).
@@ -492,8 +506,18 @@ kept=$(records_new "$at_off" "$log" "proxy=socks5:read:pn:")
 # written before the flow was named would carry it unmarked.
 ! grep -qE "^tcp $TELEGRAM_UID .*proxy=mtproto" <<<"$log" ||
     fail "the log got a record of Telegram's inferred proxy within its window of take-back"
-! grep -qE "^tcp $TELEGRAM_UID " <<<"$log" ||
-    fail "the log got a record of a Telegram flow to its inferred proxy, unmarked, within the window of take-back: $(grep -E "^tcp $TELEGRAM_UID " <<<"$log" | head -2)"
+# On Android 10 the fake-TLS flow was never inferred (ADR 0058's cost): it is an ordinary flow, with the cover name and
+# the proxy's address, and its record is in the log as such; every other Telegram flow went to its inferred proxy.
+if sdk_below 30; then
+    grep -qE "^tcp $TELEGRAM_UID ${HOST//./\\.}:$PROXYLAB_PORT_MTG .*cover\.proxylab\.test" <<<"$log" ||
+        fail "Android 10: the fake-TLS flow, never inferred, is not in the log as an ordinary flow with its cover name"
+    [ -z "$(grep -E "^tcp $TELEGRAM_UID " <<<"$log" | grep -vE "cover\.proxylab\.test" || true)" ] ||
+        fail "the log got a record of a Telegram flow to its inferred proxy, unmarked, within the window of take-back: $(grep -E "^tcp $TELEGRAM_UID " <<<"$log" | grep -v cover | head -2)"
+    echo "ok: Android 10: the fake-TLS flow, never inferred, is logged as an ordinary flow with the cover name and the proxy's address"
+else
+    ! grep -qE "^tcp $TELEGRAM_UID " <<<"$log" ||
+        fail "the log got a record of a Telegram flow to its inferred proxy, unmarked, within the window of take-back: $(grep -E "^tcp $TELEGRAM_UID " <<<"$log" | head -2)"
+fi
 echo "ok: with the switch off, \"Now\" shows the proxies' first hops and nothing asked, the log keeps their kind alone, and an inferred one's records wait for their window"
 
 # R7 (the proxy record's unit B): with the switch off, a plain request to Android's setting is left out of the record as

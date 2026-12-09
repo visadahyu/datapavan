@@ -1265,7 +1265,7 @@ class NetworkVpnService : VpnService() {
         // meanwhile is asked of the network part, which answers the held chain's way ([routeOfApp]).
         if (held) {
             Engine.nativeTunnelRoutes(IntArray(0), IntArray(0), logDestinations = false)
-            Engine.nativeKnownApps(installedUids())
+            handKnownApps(installedUids(), held = true)
             routesSet = emptyList()
             routesKnown = true
             return
@@ -1343,10 +1343,22 @@ class NetworkVpnService : VpnService() {
         // first flow (routeOfApp), never sent on a default way before the network part says where (the maintainer,
         // 2026-11-20).
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        Engine.nativeKnownApps(if (state.routes.isNotEmpty() || chain.on) installedUids() else null)
+        handKnownApps(if (state.routes.isNotEmpty() || chain.on) installedUids() else null, held = false)
         if (locked) waitForUnlock() else stopWaitingForUnlock()
         Notices.show(this, Notices.Kind.UNLOCK, locked)
         tryAgainLater(unavailable)
+    }
+
+    /** How many apps' UIDs were last handed to the engine as known, or `none`, for the debug builds' dump. Main thread. */
+    private var knownHanded = "none"
+
+    /**
+     * Hands the engine every installed app's UID, [uids], or none, and whether every app is held, which holds the lookups
+     * Android names no app for too (ADR 0058, decision 1; [Engine.nativeKnownApps]), and notes it.
+     */
+    private fun handKnownApps(uids: IntArray?, held: Boolean) {
+        Engine.nativeKnownApps(uids, held)
+        knownHanded = (uids?.size?.toString() ?: "none") + if (held) " held" else ""
     }
 
     /** Every installed app's UID. */
@@ -1399,7 +1411,7 @@ class NetworkVpnService : VpnService() {
         Engine.nativeTunnelOrder(intArrayOf(HOLD_TUNNEL))
         Engine.nativeTunnelRoutes(uids.toIntArray(), IntArray(uids.size) { HOLD_TUNNEL }, logDestinations = false)
         // An app installed meanwhile is asked of the network part, which cannot say: it is held too.
-        Engine.nativeKnownApps(uids.toIntArray())
+        handKnownApps(uids.toIntArray(), held = true)
         routesSet = uids.map { it to HOLD_TUNNEL }
         Log.w(TAG, "Every app is held until the configurations' state opens")
     }
@@ -2895,20 +2907,28 @@ class NetworkVpnService : VpnService() {
      * [USER PASSWORD]` turns chaining on through the SOCKS5 proxy at HOST and PORT, and `unchain` turns
      * it off. Each prints `chain on` or `chain off`; credentials are never printed.
      *
-     * `chain-stored on|off` turns the chain's stored setting on, for every app, or off, as the screen's switch does, and
-     * hands it, so that the service's own search finds the tool and chains through it, for scripts/verify-tool-port.sh's
-     * check of the search a refusal wakes (the review's E10); it prints `chain-stored on` or `chain-stored off`, and the
-     * tool the chain last went through as `chain-tool PORT` once a search found it (no host, no package).
+     * `chain-stored on|off [all|PACKAGE,PACKAGE]` turns the chain's stored setting on, for every app or for the apps
+     * named by package, or off, as the screen's switch does, and hands every route as that switch's change does
+     * ([applyRoutes]: the known apps with them), so that the service's own search finds the tool and chains through it,
+     * for scripts/verify-tool-port.sh's check of the search a refusal wakes (the review's E10) and for ADR 0058's checks,
+     * which route apps the user's way; it prints `chain-stored on` or `chain-stored off`, and the tool the chain last
+     * went through as `chain-tool PORT` once a search found it (no host, no package).
      */
     private fun debugChain(args: List<String>, writer: PrintWriter) {
-        val stored = args.indexOf("chain-stored").takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
+        val storedAt = args.indexOf("chain-stored").takeIf { it >= 0 }
+        val stored = storedAt?.let { args.getOrNull(it + 1) }
         if (stored == "on" || stored == "off") {
             val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-            settings.allApps = true
+            // The apps as the chain screen keeps them, by package (ADR 0058's checks), or every app.
+            val chosen = storedAt.let { args.getOrNull(it + 2) }
+                ?.takeIf { stored == "on" && it != "all" && it.matches(Regex("[A-Za-z0-9._,]+")) }
+                ?.split(',')?.filter { it.isNotEmpty() }?.toSet()
+            settings.allApps = chosen == null
+            if (chosen != null) settings.apps = chosen
             settings.on = stored == "on"
             main.post {
                 if (!active) return@post
-                applyChain()
+                applyRoutes()
                 refreshChain()
             }
             writer.println("chain-stored $stored")
@@ -3140,9 +3160,71 @@ class NetworkVpnService : VpnService() {
             )
             writer.println("tunnel-routed $app $tunnel")
         }
+        debugStoreRoutes(args, writer)
         Engine.nativeTunnelStates().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("tunnel $it") }
         Engine.nativeFlowRoutes().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("flow-route $it") }
+        writer.println("known-apps $knownHanded")
         debugStore(args, writer)
+    }
+
+    /**
+     * Debug builds only, for ADR 0058's emulator checks, which route apps the user's way: kept in the store, as the
+     * screens keep them, and handed from there by [applyTunnels] with every installed app's UID, never by the dump's own
+     * routes alone (`tunnel-route`, which hands no known apps). `tunnel-store-add FILE local|- PACKAGE,PACKAGE|-` keeps
+     * the configuration in the file FILE of the network part's files directory, "Local network directly" on with
+     * `local`, with the apps named sent through it, and prints `tunnel-store-added SLOT` and a `tunnel-apps SLOT
+     * only|except PACKAGE` line for each app the configuration names, or `tunnel-store-refused WHY`;
+     * `tunnel-store-route PACKAGE SLOT` sends the app through the slot's configuration, or its other way with 0, and
+     * prints `tunnel-store-routed PACKAGE SLOT`; `tunnel-store-remove SLOT` removes the slot's configuration with its
+     * apps left waiting, and prints `tunnel-store-removed SLOT`. Each hands the store's routes at once, on this thread,
+     * the main one. The file's bytes are zeroed once kept. `known-apps-hand on|off` hands every installed app's UID, or
+     * none, as the store's routes hand them, for a check that sets the chain through the dump's `chain` (its tool's
+     * password is the check's, not the network part's), and prints `known-apps-handed N|none`.
+     */
+    private fun debugStoreRoutes(args: List<String>, writer: PrintWriter) {
+        fun after(command: String, n: Int) = args.indexOf(command).takeIf { it >= 0 }?.let { args.drop(it + 1).take(n) }
+        val store = org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this)
+        val packages = Regex("[A-Za-z0-9._]+(,[A-Za-z0-9._]+)*")
+        var changed = false
+        after("tunnel-store-add", 3)?.takeIf { it.size == 3 }?.let { (name, local, apps) ->
+            val file = name.takeIf { it.matches(Regex("[A-Za-z0-9._-]+")) }?.let { java.io.File(filesDir, it) } // Stores: LAB_INPUT
+            val text = file?.takeIf { it.isFile }?.readBytes()
+            if (text == null) {
+                writer.println("tunnel-store-refused no-file")
+                return@let
+            }
+            try {
+                val chosen = apps.takeIf { it != "-" && it.matches(packages) }?.split(',')?.toSet().orEmpty()
+                val described = Engine.nativeTunnelParse(text).lineSequence().toList()
+                val slot = store.add("lab", text, local = local == "local", apps = chosen)
+                if (slot == null) {
+                    writer.println("tunnel-store-refused full")
+                    return@let
+                }
+                writer.println("tunnel-store-added $slot")
+                // The apps' lines alone, as `tunnel-add` prints them: the rest names the endpoint and the addresses.
+                described.drop(1).filter { it.startsWith("only ") || it.startsWith("except ") }.forEach { writer.println("tunnel-apps $slot $it") }
+                changed = true
+            } finally {
+                text.fill(0)
+            }
+        }
+        after("tunnel-store-route", 2)?.takeIf { it.size == 2 && it[0].matches(packages) }?.let { (app, slot) ->
+            val to = slot.toIntOrNull() ?: return@let
+            store.route(app, to.takeIf { it != 0 })
+            writer.println("tunnel-store-routed $app $to")
+            changed = true
+        }
+        after("tunnel-store-remove", 1)?.firstOrNull()?.toIntOrNull()?.let { slot ->
+            store.remove(slot, appsWait = true)
+            writer.println("tunnel-store-removed $slot")
+            changed = true
+        }
+        if (changed && active) applyTunnels()
+        after("known-apps-hand", 1)?.firstOrNull()?.takeIf { it == "on" || it == "off" }?.let { how ->
+            handKnownApps(if (how == "on") installedUids() else null, held = false)
+            writer.println("known-apps-handed $knownHanded")
+        }
     }
 
     /**

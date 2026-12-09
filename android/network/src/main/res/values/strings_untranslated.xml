@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    ADR 0058, decision 8 (accepted by the maintainer on 2026-12-09): the network screen's one line under the routes where
+    Android does not say which app a lookup is for, while a tunnel or the tool carries some apps. On Android 10 the
+    resolver sends every app's lookup from its own UID; on a newer phone the line shows only where the engine saw the
+    lookups come from it alone in the last minute, and says "Android on this phone" instead of "Android 10". Each ends
+    with the local names, which still go to the network (decision 6). The words are the ADR's. In English only until
+    ADR 0030's next round translates them, with their review, into the seven other languages; they then move into
+    strings.xml, where scripts/check-translations.py holds them to every language. Until then the plain-language gate
+    holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs
+    it gone (docs/RELEASE.md, "Strings"; scripts/prepare-signing.sh).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- With a tunnel carrying apps, on Android 10. %1$s is the default WireGuard configuration's name, as the routes
+         name it. "Datapavan's encrypted way" is the encrypted resolver of the names' section. -->
+    <string name="unnamed_lookups_tunnel_android_10">Android 10 does not say which app a lookup is for, so every app\'s lookups go through the tunnel %1$s, and through Datapavan\'s encrypted way while it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <!-- As above, on a newer phone whose resolver names no app either. -->
+    <string name="unnamed_lookups_tunnel_this_phone">Android on this phone does not say which app a lookup is for, so every app\'s lookups go through the tunnel %1$s, and through Datapavan\'s encrypted way while it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <!-- With the user's circumvention tool carrying apps, and no tunnel, on Android 10. -->
+    <string name="unnamed_lookups_tool_android_10">Android 10 does not say which app a lookup is for, so every app\'s lookups go by Datapavan\'s encrypted way, and through your tool when it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <!-- As above, on a newer phone whose resolver names no app either. -->
+    <string name="unnamed_lookups_tool_this_phone">Android on this phone does not say which app a lookup is for, so every app\'s lookups go by Datapavan\'s encrypted way, and through your tool when it does not answer. Names on this network, such as a printer\'s, still go to the network.</string>
+</resources>

@@ -169,6 +169,14 @@ class DnsSettingsTest {
         assertEquals(emptyList<String>(), DnsStatus.parse("way none\nsearch \n").search)
     }
 
+    /** ADR 0058, decision 8: whether only Android's resolver asked in the last minute, which the engine's line says. */
+    @Test
+    fun theStateReadsWhetherOnlyTheResolverAsked() {
+        assertTrue(DnsStatus.parse("way none\nunnamed encrypted 3 tool 0 plain 0 failed 1\nunnamed-only 1\n").onlyResolverAsks)
+        assertFalse(DnsStatus.parse("way none\nunnamed encrypted 3 tool 0 plain 0 failed 1\nunnamed-only 0\n").onlyResolverAsks)
+        assertFalse(DnsStatus.parse("way none\n").onlyResolverAsks)
+    }
+
     @Test
     fun theStateReadsTheFallbackAndFailing() {
         val fallback = DnsStatus.parse("way fallback 12\nstrict 0\nvalidated 1\nheld 7\nanswers odoh 0\n")

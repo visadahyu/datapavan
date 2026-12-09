@@ -15,7 +15,9 @@
 #                 network's own domain that no target knows); resolver-dot is its DoT on 853
 #   portal        a captive portal (/generate_204)
 #   censor        the one way in: a front per server (py/censor.py)
-#   ns-*          the backends behind the target-a, target-b, doh and dot servers (py/dnsserver.py)
+#   ns-*          the backends behind the target-a, target-b, doh and dot servers (py/dnsserver.py); each also
+#                 knows resolver.dnslab.test, the network resolver's DoT by its name on the lab's bridge
+#                 (DNSLAB_RESOLVER_ADDR), for Android's Private DNS in strict mode (scripts/verify-private-dns.sh)
 #
 # doh-proxy and nginx look their backend up once, at their start: Compose restarts them when it recreates the
 # backend (depends_on ... restart: true).
@@ -51,16 +53,20 @@ services:
               "--extra", "nas.office.example=192.168.1.60"]
   ns-target-a:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-a", "--probe", "10.53.1.1"]
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-a", "--probe", "10.53.1.1",
+              "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
   ns-target-b:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-b", "--probe", "10.53.2.2"]
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-b", "--probe", "10.53.2.2",
+              "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
   ns-doh:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "doh", "--probe", "10.53.3.3"]
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "doh", "--probe", "10.53.3.3",
+              "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
   ns-dot:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "dot", "--probe", "10.53.4.4"]
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "dot", "--probe", "10.53.4.4",
+              "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
 
   target-a:
     build: ./doh-proxy

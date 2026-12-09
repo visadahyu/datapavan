@@ -18,6 +18,11 @@
 #   5. the pause on the network screen lifts every block, "Block again now" ends it;
 #   6. the browser is left out by default and said so, and blocked once included;
 #   7. no notification names an app or a name of the run.
+# On Android 10 its resolver sends every app's lookup from its own UID (1051), which blocking does not cover: such a
+# lookup is answered as one of no app (ADR 0058, Context; ADR 0053, 5 b), and the block shows at the app's connection,
+# by its hello (ADR 0058, decision 7). There the steps read each block and allowance from the app's hello rather than
+# its lookup, a lookup of the blocked name gets its address, and the cache's step and CNAME cloaking, which only a
+# lookup shows, are read as answered.
 # Where the lab cannot start here (no python3), the check is skipped, with a line that says so; with BLOCKING_REQUIRED=1,
 # which CI sets, that fails.
 #
@@ -102,6 +107,33 @@ run_fixture() {
     result_of "$2"
 }
 lookup() { run_fixture "$1" lookup --es name "$2"; }
+# Android 10 (ADR 0058): every app's lookup is its resolver's.
+ANDROID_10=""
+SHOWN=lookup
+# The tally the dump gives a blocked app, `blocked UID NAME LOOKUPS CONNECTIONS`: a lookup blocked, or on Android 10 a
+# connection.
+TALLIED="[1-9]"
+if sdk_below 30; then
+    ANDROID_10=1
+    SHOWN="hello (Android 10)"
+    TALLIED="[0-9]+ [1-9]"
+fi
+# Whether the app $1 is blocked from the name $2: its lookup gets no address, or on Android 10 its hello to the lab's
+# address with that name gets a reset; and whether it is allowed: its lookup gets the lab's address, or its hello its
+# echo.
+blocked_for() {
+    if [ -n "$ANDROID_10" ]; then
+        case "$(run_fixture "$1" hello --es name "$2" --es host "$HOST" --es port "$TCP_PORT")" in reset | closed) return 0 ;; *) return 1 ;; esac
+    fi
+    [ "$(lookup "$1" "$2")" = none ]
+}
+allowed_for() {
+    if [ -n "$ANDROID_10" ]; then
+        [[ $(run_fixture "$1" hello --es name "$2" --es host "$HOST" --es port "$TCP_PORT") == ok\ * ]]
+        return
+    fi
+    [ "$(lookup "$1" "$2")" = "ok $HOST" ]
+}
 # How many lines of the lab's events match the pattern $1.
 events() { grep -cE "$1" "$WORK/events.log" || true; }
 
@@ -173,11 +205,20 @@ ok "blocking is on ($line), and the browser is left out and said so"
 
 # 1. A blocked lookup: no address, and the lab never asked.
 asked=$(events "^dns $TRACKER ")
-[ "$(lookup "$A" "$TRACKER")" = none ] || fail "A's lookup of the blocked name got an address"
-[ "$(lookup "$B" "$TRACKER")" = none ] || fail "B's lookup of the blocked name got an address"
-[ "$(events "^dns $TRACKER ")" = "$asked" ] || fail "the lab was asked the blocked name"
-grep -qE "^ *blocked $A_UID $TRACKER [1-9]" <<<"$(dump)" || fail "the network part counted no blocked lookup of A"
-ok "a blocked name gets no address, and nothing leaves the phone for it"
+if [ -n "$ANDROID_10" ]; then
+    # Android 10: the lookup is its resolver's, answered as one of no app; A's connection is blocked by its hello.
+    [ "$(lookup "$A" "$TRACKER")" = "ok $HOST" ] || fail "Android 10: A's lookup of the blocked name, its resolver's, was not answered"
+    [ "$(events "^dns $TRACKER ")" -gt "$asked" ] || fail "Android 10: the lab was not asked the name of the resolver's lookup"
+    blocked_for "$A" "$TRACKER" || fail "Android 10: A's hello with the blocked name was not refused"
+    grep -qE "^ *blocked $A_UID $TRACKER $TALLIED" <<<"$(dump)" || fail "Android 10: the network part counted no block of A"
+    ok "Android 10: a blocked name's lookup is answered as one of no app, and the app's connection is refused by its hello"
+else
+    [ "$(lookup "$A" "$TRACKER")" = none ] || fail "A's lookup of the blocked name got an address"
+    [ "$(lookup "$B" "$TRACKER")" = none ] || fail "B's lookup of the blocked name got an address"
+    [ "$(events "^dns $TRACKER ")" = "$asked" ] || fail "the lab was asked the blocked name"
+    grep -qE "^ *blocked $A_UID $TRACKER [1-9]" <<<"$(dump)" || fail "the network part counted no blocked lookup of A"
+    ok "a blocked name gets no address, and nothing leaves the phone for it"
+fi
 
 # 4. The undo, timed: one tap on B's row in "Now", which its bytes to the lab's control name put there.
 [[ $(run_fixture "$B" hello --es name "$PLAIN" --es host "$HOST" --es port "$TCP_PORT") == ok\ * ]] ||
@@ -187,22 +228,29 @@ tap_text "Allow trackers in this app" || fail "B's row in \"Now\" has no \"Allow
 tapped=$SECONDS
 through=""
 for _ in $(seq 1 20); do
-    [ "$(lookup "$B" "$TRACKER")" = "ok $HOST" ] && { through=$((SECONDS - tapped)); break; }
+    allowed_for "$B" "$TRACKER" && { through=$((SECONDS - tapped)); break; }
 done
 [ -n "$through" ] || fail "B's lookup did not get through after the allow"
 grep -qE "^ *blocking-allowed $B " <<<"$(dump)" || fail "the network part does not hold B's allowance"
-ok "one tap allowed B: its lookup went through ${through} s after the tap"
+ok "one tap allowed B: its $SHOWN went through ${through} s after the tap"
 
-# 1 (cont.). Two apps, one name, within a second: each gets its own answer, and A still none after.
+# 1 (cont.). Two apps, one name, within a second: each gets its own answer, and A still none after. On Android 10 both
+# lookups are its resolver's, and both answered.
 clear_log
 start_fixture "$A" lookup --es name "$TRACKER"
 start_fixture "$B" lookup --es name "$TRACKER"
 for _ in $(seq 1 30); do [ "$(fixture_log | grep -c '^done$')" -ge 2 ] && break; sleep 0.5; done
 results=$(fixture_log | grep '^lookup ' | sort)
-[ "$(grep -c '^lookup none$' <<<"$results")" = 1 ] && [ "$(grep -c "^lookup ok $HOST\$" <<<"$results")" = 1 ] ||
-    fail "two apps, one name, within a second: '$results'"
-[ "$(lookup "$A" "$TRACKER")" = none ] || fail "A got B's answer after it: Android's cache carried it"
-ok "two apps, one name, within a second: the blocked one got none, the allowed one the address"
+if [ -n "$ANDROID_10" ]; then
+    [ "$(grep -c "^lookup ok $HOST\$" <<<"$results")" = 2 ] || fail "Android 10: two apps, one name, within a second: '$results'"
+    blocked_for "$A" "$TRACKER" || fail "Android 10: A's hello got through after B's allowed one"
+    ok "Android 10: two apps, one name, within a second: both lookups answered as of no app, and A's connection still refused"
+else
+    [ "$(grep -c '^lookup none$' <<<"$results")" = 1 ] && [ "$(grep -c "^lookup ok $HOST\$" <<<"$results")" = 1 ] ||
+        fail "two apps, one name, within a second: '$results'"
+    [ "$(lookup "$A" "$TRACKER")" = none ] || fail "A got B's answer after it: Android's cache carried it"
+    ok "two apps, one name, within a second: the blocked one got none, the allowed one the address"
+fi
 
 # 2. The connections, by the blocked name at the lab's address.
 opened=$(events '^tcp-open ')
@@ -225,10 +273,15 @@ quic=$(run_fixture "$B" quic --es host "$HOST" --es port "$UDP_PORT" --es first 
 [[ $quic == ok\ * ]] || fail "B's allowed QUIC hello: '$quic'"
 ok "the allowed app's hello and QUIC hello went through, echoed"
 
-# 3. CNAME cloaking.
-[ "$(lookup "$A" "$CLOAKED")" = none ] || fail "A's lookup of a name whose CNAME leads to the blocked one got an address"
-[ "$(lookup "$B" "$CLOAKED")" = "ok $HOST" ] || fail "B's lookup of the cloaked name did not resolve"
-ok "a name whose CNAME chain leads to the blocked name is blocked"
+# 3. CNAME cloaking, which only a lookup shows: on Android 10 the lookup is its resolver's, and answered.
+if [ -n "$ANDROID_10" ]; then
+    [ "$(lookup "$A" "$CLOAKED")" = "ok $HOST" ] || fail "Android 10: the resolver's lookup of the cloaked name was not answered"
+    ok "Android 10: a cloaked name's lookup is its resolver's, answered as one of no app (ADR 0058's cost)"
+else
+    [ "$(lookup "$A" "$CLOAKED")" = none ] || fail "A's lookup of a name whose CNAME leads to the blocked one got an address"
+    [ "$(lookup "$B" "$CLOAKED")" = "ok $HOST" ] || fail "B's lookup of the cloaked name did not resolve"
+    ok "a name whose CNAME chain leads to the blocked name is blocked"
+fi
 
 # 4 (cont.). One tap blocks B again.
 network_now "$PKG" "$B" "$WORK/now.xml" >/dev/null
@@ -236,7 +289,7 @@ tap_text "Block trackers again" || fail "B's row in \"Now\" has no \"Block track
 tapped=$SECONDS
 stopped=""
 for _ in $(seq 1 20); do
-    [ "$(lookup "$B" "$TRACKER")" = none ] && { stopped=$((SECONDS - tapped)); break; }
+    blocked_for "$B" "$TRACKER" && { stopped=$((SECONDS - tapped)); break; }
 done
 [ -n "$stopped" ] || fail "B's lookup still got through after \"Block trackers again\""
 ok "one tap blocked B again: its lookup got none ${stopped} s after the tap"
@@ -245,21 +298,21 @@ ok "one tap blocked B again: its lookup got none ${stopped} s after the tap"
 start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Pause blocking for 10 minutes" || fail "the network screen has no \"Pause blocking for 10 minutes\""
 paused=""
-for _ in $(seq 1 20); do [ "$(lookup "$A" "$TRACKER")" = "ok $HOST" ] && { paused=yes; break; }; done
+for _ in $(seq 1 20); do allowed_for "$A" "$TRACKER" && { paused=yes; break; }; done
 [ -n "$paused" ] || fail "the pause did not lift A's block"
 start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Block again now" || fail "the network screen has no \"Block again now\" while paused"
 again=""
-for _ in $(seq 1 20); do [ "$(lookup "$A" "$TRACKER")" = none ] && { again=yes; break; }; done
+for _ in $(seq 1 20); do blocked_for "$A" "$TRACKER" && { again=yes; break; }; done
 [ -n "$again" ] || fail "\"Block again now\" did not end the pause"
 ok "the pause lifted every block, and \"Block again now\" ended it"
 
 # 6. The browser: left out by default, blocked once included.
-[ "$(lookup "$BROWSER" "$TRACKER")" = "ok $HOST" ] || fail "the browser was blocked though browsers are left out"
+allowed_for "$BROWSER" "$TRACKER" || fail "the browser was blocked though browsers are left out"
 start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 tap_text "Also block in browsers" || fail "the network screen has no \"Also block in browsers\""
 included=""
-for _ in $(seq 1 20); do [ "$(lookup "$BROWSER" "$TRACKER")" = none ] && { included=yes; break; }; done
+for _ in $(seq 1 20); do blocked_for "$BROWSER" "$TRACKER" && { included=yes; break; }; done
 [ -n "$included" ] || fail "the browser was not blocked once included"
 ok "the browser is left out by default, and blocked once included"
 
@@ -283,8 +336,8 @@ main_pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
 adb shell run-as "$PKG" rm -f no_backup/tracker-scan.tsv </dev/null
 profile_while_running "$PKG" on || fail "the profile could not be turned on in the running network process"
 sleep 3
-[ "$(lookup "$A" "$TRACKER")" = none ] || fail "under the profile A's lookup of the blocked name got an address"
-grep -qE "^ *blocked $A_UID $TRACKER [1-9]" <<<"$(dump)" || fail "under the profile the network part tallied no blocked lookup of A"
+blocked_for "$A" "$TRACKER" || fail "under the profile A's $SHOWN of the blocked name got through"
+grep -qE "^ *blocked $A_UID $TRACKER $TALLIED" <<<"$(dump)" || fail "under the profile the network part tallied no blocked $SHOWN of A"
 [ "$(blocking_counts)" -gt 0 ] || fail "under the profile blocking's counters did not count the blocked lookup"
 dump log-flush >/dev/null
 [ -z "$(dump log-today | sed -n 's/^ *log-record //p')" ] || fail "under the profile the log holds records"

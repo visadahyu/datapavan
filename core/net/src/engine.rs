@@ -87,6 +87,7 @@ mod proxied;
 mod tcp;
 mod tunnels;
 mod udp;
+mod unnamed;
 mod upstream;
 mod whose;
 
@@ -1171,6 +1172,12 @@ struct Shared {
     /// How many times the chain was set, on or off: a UDP mapping asks again whether its way still
     /// holds only when this changed.
     chains: AtomicU64,
+    /// The names the chained tool's own direct flows connected to in this run, for the third rung of the lookups Android
+    /// names no app for (ADR 0058, decision 4): in memory only, a leaf lock.
+    tool_names: Mutex<unnamed::ToolNames>,
+    /// When the lookups to the network part's DNS address last came from Android's resolver and from apps (ADR 0058,
+    /// decision 8).
+    askers: unnamed::Askers,
     /// The stand-in addresses of the names chained apps looked up (ADR 0038).
     stand_ins: Mutex<StandIns>,
     /// The network resolver's answers, kept for the apps that go directly while a chain is on.
@@ -1274,6 +1281,8 @@ impl Shared {
     /// and the substitution's memory.
     fn forget_names(&self) {
         lock(&self.direct_answers).clear();
+        // The names the tool's own flows connected to, which name its servers (ADR 0058, decision 4).
+        lock(&self.tool_names).clear();
         lock(&self.tool_answers).clear();
         self.resolver.forget_answers();
         let open: Vec<Ipv4Addr> = lock(&self.live)
@@ -1453,6 +1462,8 @@ impl Engine {
             chain: Mutex::new(chain),
             carried: Mutex::default(),
             chains: AtomicU64::new(0),
+            tool_names: Mutex::default(),
+            askers: unnamed::Askers::default(),
             stand_ins: Mutex::new(stand_ins),
             direct_answers: Mutex::default(),
             tool_answers: Mutex::default(),
@@ -1628,7 +1639,7 @@ impl Engine {
     /// no lookup.
     #[must_use]
     pub fn dns_status(&self) -> String {
-        self.shared.resolver.status()
+        self.shared.resolver.status() + &self.shared.unnamed_status()
     }
 
     /// Forgets the durations of the exchanges the encrypted resolver kept, of every carry, so that the `latency`
@@ -1670,6 +1681,8 @@ impl Engine {
             .is_some_and(|(before, after)| before.same_tool(after))
         {
             lock(&self.shared.carried).clear();
+            // The names the old tool's own flows connected to are no longer the tool's (ADR 0058, decision 4).
+            lock(&self.shared.tool_names).clear();
         }
         // A tool chained anew that the network part had not handed as one is a tool from now on (R10's late tools).
         if let Some(tool) = tool
@@ -2349,6 +2362,8 @@ mod tests {
             chain: Mutex::new(None),
             carried: Mutex::default(),
             chains: AtomicU64::new(0),
+            tool_names: Mutex::default(),
+            askers: unnamed::Askers::default(),
             stand_ins: Mutex::default(),
             direct_answers: Mutex::default(),
             tool_answers: Mutex::default(),

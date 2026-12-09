@@ -42,12 +42,18 @@ impl Shared {
                 held_until: Duration::MAX,
             };
         }
-        if let Some((name, held_until)) =
-            lock(&self.names).get_held(destination.ip(), uid, Instant::now())
-        {
+        let held = lock(&self.names)
+            .get_held(destination.ip(), uid, Instant::now())
+            .map(|(name, held_until)| (name.to_owned(), held_until));
+        if let Some((name, held_until)) = held {
+            // The chained tool's own direct flow teaches its name to the lookups Android names no app for (ADR 0058,
+            // decision 4's third rung), the names' lock let go.
+            if let Some(uid) = uid {
+                self.tool_flow_named(uid, &name);
+            }
             return Begun {
                 id,
-                name: Some(name.to_owned()),
+                name: Some(name),
                 named_by: NamedBy::Dns,
                 network: None,
                 held_until,

@@ -28,6 +28,14 @@
 # its screen, the test tool counted as a tool by debug builds' rule alone. Nothing
 # is left running: the tunnel, the tool and the server stop at the end, and the tool is uninstalled.
 #
+# The engine is handed every installed app's UID with the chain, as the store's routes hand them (ADR 0058's checks): the
+# dump's chain through the debug builds' `known-apps-hand`, the chain screen's by the store itself. On Android 10, whose
+# resolver sends every app's lookup from its own UID (1051), such a lookup goes by the network part's encrypted way, and
+# through the tool when it does not answer, never as a chained app's (ADR 0058, decision 4): a name only the tool
+# resolves does not resolve there until ADR 0058's B. There the name's step checks that the lookup went by the encrypted
+# way, with no stand-in and nothing to the network's resolver; the requests through the tool go by the test server's
+# address; and the steps that only a name behind a stand-in shows (the tool asked for a name, two STUN names) say NOT RUN.
+#
 #   scripts/verify-chain.sh [path/to/Datapavan-Advanced-debug.apk]
 set -euo pipefail
 
@@ -96,6 +104,16 @@ device() {
     timeout "$seconds" adb shell "$@" 2>&1 | tr -d '\r' || true
 }
 ping_from_shell() { device 10 "printf 'GET /ping HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n' | toybox nc -w 6 $1 $PORT"; }
+# Android 10 (ADR 0058): its resolver's lookups are no app's, and a name only the tool resolves does not resolve.
+ANDROID_10=""
+if sdk_below 30; then ANDROID_10=1; fi
+# What a request through the tool names: network.test, which only the tool resolves, or on Android 10 the test server's
+# address.
+NAMED=network.test
+# The engine's counts of the lookups Android names no app for (encrypted tool plain failed), and of the network's
+# resolver's answers.
+unnamed_counts() { dump | sed -n 's/^ *dns-unnamed encrypted \([0-9]*\) tool \([0-9]*\) plain \([0-9]*\) failed \([0-9]*\)$/\1 \2 \3 \4/p'; }
+network_answers() { dump | sed -n 's/^ *dns-answers .* network \([0-9]*\) .*/\1/p'; }
 
 fail() {
     check_failed "$*"
@@ -140,6 +158,7 @@ adb uninstall "$TOOL" >/dev/null 2>&1 || true
 adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null
 TOOL_UID=$(adb shell cmd package list packages -U "$TOOL" | tr -d '\r' | sed -n "s/^package:$TOOL uid:\([0-9]*\)$/\1/p")
 [ -n "$TOOL_UID" ] || fail "the test tool did not install"
+[ -z "$ANDROID_10" ] || NAMED=$HOST
 
 clear_log
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" \
@@ -169,6 +188,8 @@ echo "ok: the network part found the tool, its port, its owner and that it wants
 
 chained=$(dump chain 127.0.0.1 "$TOOL_PORT" "$TOOL_UID" udp "$SHELL_UID" datapavan "$PASSWORD")
 grep -q "chain on" <<<"$chained" || fail "the chain did not turn on; the network part's dump said: ${chained:-nothing}"
+# Every installed app's UID with it, as the store's routes hand them (ADR 0058's checks).
+grep -qE "known-apps-handed [1-9][0-9]*$" <<<"$(dump known-apps-hand on)" || fail "the engine was not handed the installed apps"
 
 answer=$(ping_from_shell "$HOST")
 grep -q pong <<<"$answer" || fail "TCP by address through the tool: no answer ($answer)"
@@ -179,17 +200,35 @@ grep -qE "^tcp [^ ]+ $HOST:$PORT $SHELL_UID opened" <<<"$list" || fail "the shel
 grep -qE "^tcp [^ ]+ $HOST:$PORT $TOOL_UID opened" <<<"$list" || fail "the tool's own connection is not counted under the tool"
 echo "ok: TCP by address through the tool; the tool's own connection went directly, counted under it"
 
-answer=$(ping_from_shell network.test)
-grep -q pong <<<"$answer" || fail "TCP by name through the tool: no answer ($answer)"
-grep -q "^connect network.test $PORT$" <<<"$(tool_log)" || fail "the tool was not given the name"
-grep -qE "^tcp [^ ]+ 198\.1[89]\.[0-9]+\.[0-9]+:$PORT $SHELL_UID opened dns .* network\.test$" <<<"$(flows)" ||
-    fail "the shell did not connect to a stand-in named network.test"
-echo "ok: the shell's lookup got a stand-in, and its name went to the tool"
+if [ -n "$ANDROID_10" ]; then
+    # Android 10 (ADR 0058, decision 4): the shell's lookup is its resolver's, which goes by the encrypted way, and
+    # through the tool when that does not answer, with the real answer: no stand-in, never the network's resolver; the
+    # name only the tool resolves does not resolve until ADR 0058's B.
+    unnamed_before=$(unnamed_counts)
+    network_before=$(network_answers)
+    answer=$(ping_from_shell network.test)
+    ! grep -q pong <<<"$answer" || fail "Android 10: TCP by a name only the tool resolves got through: the lookup was answered as a chained app's"
+    ! grep -q "^connect network.test $PORT$" <<<"$(tool_log)" || fail "Android 10: the tool was given the name"
+    ! grep -qE "^tcp [^ ]+ 198\.1[89]\.[0-9]+\.[0-9]+:$PORT " <<<"$(flows)" || fail "Android 10: the shell connected to a stand-in"
+    unnamed_after=$(unnamed_counts)
+    [ "$(awk '{ print $1 + $2 + $3 + $4 }' <<<"$unnamed_after")" -gt "$(awk '{ print $1 + $2 + $3 + $4 }' <<<"${unnamed_before:-0 0 0 0}")" ] ||
+        fail "Android 10: the shell's lookup did not go by the encrypted way: $unnamed_before, then $unnamed_after"
+    [ "$(awk '{ print $3 }' <<<"$unnamed_after")" = 0 ] || fail "Android 10: a lookup went to the network's resolver in plain: $unnamed_after"
+    [ "$(network_answers)" = "$network_before" ] || fail "Android 10: the network's resolver answered a lookup ($network_before, then $(network_answers))"
+    echo "ok: Android 10: the shell's lookup went by the encrypted way (encrypted tool plain failed: $unnamed_after), with no stand-in and nothing to the network's resolver; a name only the tool resolves does not resolve until ADR 0058's B"
+else
+    answer=$(ping_from_shell network.test)
+    grep -q pong <<<"$answer" || fail "TCP by name through the tool: no answer ($answer)"
+    grep -q "^connect network.test $PORT$" <<<"$(tool_log)" || fail "the tool was not given the name"
+    grep -qE "^tcp [^ ]+ 198\.1[89]\.[0-9]+\.[0-9]+:$PORT $SHELL_UID opened dns .* network\.test$" <<<"$(flows)" ||
+        fail "the shell did not connect to a stand-in named network.test"
+    echo "ok: the shell's lookup got a stand-in, and its name went to the tool"
+fi
 
-echo=$(device 5 "echo chained-udp | toybox nc -u -w 2 network.test $((PORT + 1))")
+echo=$(device 5 "echo chained-udp | toybox nc -u -w 2 $NAMED $((PORT + 1))")
 grep -q chained-udp <<<"$echo" || fail "UDP through the tool's relay: no echo ($echo)"
 grep -q "^associate$" <<<"$(tool_log)" || fail "the tool was not asked for a UDP relay"
-echo "ok: UDP through the tool's relay, by name"
+echo "ok: UDP through the tool's relay, by $([ -n "$ANDROID_10" ] && echo "address (Android 10)" || echo name)"
 
 chained=$(dump chain 127.0.0.1 "$TOOL_PORT" "$TOOL_UID" udp "$SHELL_UID" datapavan wrong-password)
 grep -q "chain on" <<<"$chained" || fail "the chain with a wrong password did not turn on; the network part's dump said: ${chained:-nothing}"
@@ -232,6 +271,7 @@ echo "ok: with the tool stopped, the shell's TCP and UDP failed, and a sentinel 
 
 unchained=$(dump unchain)
 grep -q "chain off" <<<"$unchained" || fail "the chain did not turn off; the network part's dump said: ${unchained:-nothing}"
+grep -q "known-apps-handed none" <<<"$(dump known-apps-hand off)" || fail "the engine's known apps were not taken back"
 
 # The user's own path, on the chain screen in English. The tool starts without a password; the network part finds it
 # and offers its own user name and password, which go into the tool as a user would set them.
@@ -425,7 +465,7 @@ scroll_to_top
 scroll_to "Only the apps I choose" && marked "Only the apps I choose" || fail "the choice of apps changed when the chain turned on"
 scroll_to_top
 sleep 2
-through=$(tool_log | grep -c "^connect network.test $PORT$")
+through=$(tool_log | grep -c "^connect $NAMED $PORT$" || true)
 associations=$(tool_log | grep -c "^associate$" || true)
 # Runs the workload app once with the extras given, and prints its log lines of that run.
 work() {
@@ -435,15 +475,20 @@ work() {
     for _ in $(seq 1 "${WORK_WAIT:-30}"); do [ "$(workload_log | grep -c "^done$")" -gt "$runs" ] && break; sleep 1; done
     workload_log | awk -v runs="$runs" '$0 == "done" { done++; next } done == runs'
 }
-log=$(work --es name network.test --es tcp "network.test:$PORT" --es udp "network.test:$((PORT + 1))")
-grep -qE "^resolved network\.test 198\.1[89]\." <<<"$log" || fail "the workload app's lookup got no stand-in: $log"
-grep -q "^tcp network.test:$PORT pong$" <<<"$log" || fail "the workload app's TCP did not get through: $log"
+log=$(work --es name network.test --es tcp "$NAMED:$PORT" --es udp "$NAMED:$((PORT + 1))")
+if [ -n "$ANDROID_10" ]; then
+    # Android 10: the picked app's lookup is its resolver's, which gets no stand-in (ADR 0058, decision 4).
+    ! grep -qE "^resolved network\.test 198\.1[89]\." <<<"$log" || fail "Android 10: the resolver's lookup got a stand-in: $log"
+else
+    grep -qE "^resolved network\.test 198\.1[89]\." <<<"$log" || fail "the workload app's lookup got no stand-in: $log"
+fi
+grep -q "^tcp $NAMED:$PORT pong$" <<<"$log" || fail "the workload app's TCP did not get through: $log"
 # TCP only until the user allows UDP (ADR 0041, decision 5): the echo server on this computer would
 # answer a datagram that went through the tool or directly, so no echo means it went nowhere.
-grep -q "^udp network.test:$((PORT + 1)) echo$" <<<"$log" && fail "the workload app's UDP got through before the user allowed it"
+grep -q "^udp $NAMED:$((PORT + 1)) echo$" <<<"$log" && fail "the workload app's UDP got through before the user allowed it"
 [ "$(tool_log | grep -c "^associate$")" = "$associations" ] || fail "the tool was asked for a UDP relay before the user allowed it"
-[ "$(tool_log | grep -c "^connect network.test $PORT$")" -gt "$through" ] || fail "the workload app's TCP did not go through the tool"
-grep -qE "^tcp [^ ]+ 198\.1[89]\.[0-9]+\.[0-9]+:$PORT $WORKLOAD_UID opened" <<<"$(flows)" ||
+[ "$(tool_log | grep -c "^connect $NAMED $PORT$")" -gt "$through" ] || fail "the workload app's TCP did not go through the tool"
+grep -qE "^tcp [^ ]+ (198\.1[89]\.[0-9]+\.[0-9]+|${HOST//./\\.}):$PORT $WORKLOAD_UID opened" <<<"$(flows)" ||
     fail "the workload app's flow is not listed under its own UID"
 through=$(tool_log | grep -c "^connect $HOST $PORT$")
 grep -q pong <<<"$(ping_from_shell "$HOST")" || fail "adb's shell, not picked, did not reach the server"
@@ -484,7 +529,7 @@ ask_through_tool() {
 }
 open_own || fail "the test tool did not open its own connection: $(tool_log | grep '^own' | tail -3 | tr '\n' ' ')"
 ask_through_tool "$HOST:$PORT"
-ask_through_tool "network.test:$RESIDUAL_PORT"
+ask_through_tool "$NAMED:$RESIDUAL_PORT"
 grep -q 'activity-read true' <<<"$(dump activity-read)" || fail "the tracker of the apps' states did not read"
 activity_line() { grep "^activity-app $1 " <<<"$(dump | sed 's/^ *//')" || true; }
 # A tool's own places as the dump gives them, one a line (audit-D M5): ADDRESS:PORT, `v` for shown there only or `-`,
@@ -524,10 +569,10 @@ echo "ok: the live view keeps no destination of the picked app, marks the tool, 
 # those before it, as network_now reads its second dump; a row that ended without the place, or is still open after
 # them, fails the caller's check, named. The dumps are kept in the files $2 and $2.N, then $2.all and $2.all.N.
 now_row() {
-    local app=$1 file=$2 want=${3:-} read i more="" expanded="" dumps=("$2") at=$2
+    local app=$1 file=$2 want=${3:-} also=${4:-} read i more="" expanded="" dumps=("$2") at=$2
     read=$(network_now "$PKG" "$app" "$file")
     for i in $(seq 1 16); do
-        [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && break
+        [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && { [ -z "$also" ] || grep -qxF "$also" <<<"$read"; } && break
         more=$(sed -n 's/^more-places //p' <<<"$read" | head -1)
         if [ -n "$want" ] && [ -n "$more" ] && [ -z "$expanded" ]; then
             expanded=1
@@ -556,7 +601,7 @@ now_row() {
     printf '%s\n' "$read"
 }
 chained_screen=$(now_row "$WORKLOAD" "$SCREENS/now.xml")
-tool_screen=$(now_row "$TOOL" "$SCREENS/tool.xml" "$HOST")
+tool_screen=$(now_row "$TOOL" "$SCREENS/tool.xml" "$HOST" tool-live-only)
 grep -qx through-tool <<<"$chained_screen" || fail "\"Now\" does not show the picked app as sent through the tool: $(tr '\n' ';' <<<"$chained_screen" | cut -c1-800)"
 ! grep -q '^place ' <<<"$chained_screen" || fail "\"Now\" names a place of the picked app: $(grep '^place ' <<<"$chained_screen")"
 for name in network.test "$HOST"; do
@@ -666,11 +711,16 @@ new_tool_flow_to "$HOST:$PORT" "$flows_before" || fail "the debug engine kept no
 [ "$(stripped_records "$records")" -gt "$stripped" ] || fail "with the tool chosen, the log holds no record of the tool's flow for the picked app's request by address"
 ! grep -qF "$HOST:$PORT " <<<"$records" ||
     fail "with the tool chosen, the log holds where the tool connected for the picked app's request by address: $(grep -F "$HOST:$PORT " <<<"$records" | head -2 | tr '\n' ';')"
-ask_through_tool "network.test:$RESIDUAL_PORT"
-dump log-flush >/dev/null
-grep -qF "$HOST:$RESIDUAL_PORT " <<<"$(tool_records)" ||
-    fail "the request by a name only the tool resolves is not logged as the tool's own, as the choice's words say it may be"
-echo "ok: with the tool chosen on its row, its own connection is logged with its address, the one for the picked app's request by address is not, and the request by a name only the tool resolves is logged as its own"
+if [ -n "$ANDROID_10" ]; then
+    echo "ok: with the tool chosen on its row, its own connection is logged with its address, and the one for the picked app's request by address is not"
+    echo "NOT RUN on Android 10: a request by a name only the tool resolves, logged as the tool's own: the name does not resolve there until ADR 0058's B"
+else
+    ask_through_tool "network.test:$RESIDUAL_PORT"
+    dump log-flush >/dev/null
+    grep -qF "$HOST:$RESIDUAL_PORT " <<<"$(tool_records)" ||
+        fail "the request by a name only the tool resolves is not logged as the tool's own, as the choice's words say it may be"
+    echo "ok: with the tool chosen on its row, its own connection is logged with its address, the one for the picked app's request by address is not, and the request by a name only the tool resolves is logged as its own"
+fi
 # The switch on, the choice off and no longer handed (n7): the tool's connections are logged with their addresses, the
 # one for the picked app too.
 grep -q "tool-log $TOOL off" <<<"$(dump tool-log "$TOOL" off)" || fail "the tool's own choice was not turned off"
@@ -697,8 +747,8 @@ screen_says "The proxy of Datapavan test tool asks for a password, so other apps
     fail "the chain screen did not say that the tool's proxy now asks for a password"
 tap_text "$UDP_SWITCH" || fail "the chain screen has no switch for UDP"
 sleep 2
-log=$(work --es udp "network.test:$((PORT + 1))")
-grep -q "^udp network.test:$((PORT + 1)) echo$" <<<"$log" || fail "the workload app's UDP did not get through once allowed: $log"
+log=$(work --es udp "$NAMED:$((PORT + 1))")
+grep -q "^udp $NAMED:$((PORT + 1)) echo$" <<<"$log" || fail "the workload app's UDP did not get through once allowed: $log"
 [ "$(tool_log | grep -c "^associate$")" -gt "$associations" ] || fail "the tool was not asked for a UDP relay once UDP was allowed"
 echo "ok: the screen says the proxy asks for a password; with UDP allowed, the picked app's UDP goes through the tool"
 
@@ -723,6 +773,9 @@ echo "ok: the screen says the proxy asks for a password; with UDP allowed, the p
 # 0 again, which says nothing of this step either way, so the step runs once more, and a second such
 # start fails the run as that, never as a pass or as unit 9b's failure.
 stun_holds() { tool_log | sed -n 's/^stun hold \([0-9]*\) ended: .*/\1/p' | tail -1; }
+if [ -n "$ANDROID_10" ]; then
+    echo "NOT RUN on Android 10: two STUN names on one port through the tool (unit 9b): the names behind stand-ins do not resolve there until ADR 0058's B"
+else
 for attempt in 1 2; do
     holds=$(stun_holds)
     before=$(counter_since 48)
@@ -745,6 +798,7 @@ told=${after#* }
 [ "$told" -gt "$identified" ] ||
     fail "both STUN answers came, but none was told by its transaction ID (48th counter $identified, then $told, the engine's counters since ${after%% *}): the step did not reach unit 9b"
 echo "ok: two STUN names asked at once on one port through the tool, each answered from its own stand-in, told by their IDs ($identified, then $told; $(sed -n 's/.* both after \([0-9]*\) sendings$/\1/p' <<<"$log") sendings; both at the tool before its first answer: $(sed -n 's/.* both asked (\(.*\))$/\1/p' <<<"$hold"))"
+fi
 
 # The screen looked for the tool again when the workload app left it. A search that says a listening
 # tool does not answer is W6's open finding (CI, 2026-11-12): not a failure yet, but its steps are shown.
@@ -814,7 +868,7 @@ own_shown_only() {
 }
 within 10 own_shown_only || fail "the tool's own connection, not chained, is not shown there only, for its window: $(tool_places | tr '\n' ';')"
 grep -q " tool=0 through-tool=0 " <<<"$(activity_line "$TOOL_UID")" || fail "the live view marks the tool as chained: $(activity_line "$TOOL_UID")"
-tool_screen=$(now_row "$TOOL" "$SCREENS/tool-unchained.xml" "$HOST")
+tool_screen=$(now_row "$TOOL" "$SCREENS/tool-unchained.xml" "$HOST" tool-live-only)
 adb shell input keyevent KEYCODE_BACK
 for line in tool-unchained tool-live-only "place $HOST"; do
     grep -qx "$line" <<<"$tool_screen" || fail "\"Now\" does not show the tool, not chained, as such ($line): $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"

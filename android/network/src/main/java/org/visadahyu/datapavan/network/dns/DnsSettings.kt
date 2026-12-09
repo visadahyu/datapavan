@@ -340,6 +340,11 @@ data class DnsStatus(
     val held: Int,
     /** The network's search domains in use: names under them go to its resolver when the internet does not know them. */
     val search: List<String> = emptyList(),
+    /**
+     * Whether in the last minute the lookups to the network part's DNS address came from Android's resolver alone, as on
+     * a phone whose resolver does not say which app a lookup is for (ADR 0058, decision 8).
+     */
+    val onlyResolverAsks: Boolean = false,
 ) {
     companion object {
         fun parse(text: String): DnsStatus {
@@ -354,6 +359,7 @@ data class DnsStatus(
                 validated = lines["validated"] != "0",
                 held = lines["held"]?.toIntOrNull() ?: 0,
                 search = lines["search"].orEmpty().split(' ').filter { it.isNotEmpty() },
+                onlyResolverAsks = lines["unnamed-only"] == "1",
             )
         }
     }

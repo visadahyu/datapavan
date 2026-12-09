@@ -68,7 +68,8 @@ pub(super) async fn local_refused(
 
 /// Asks Android whose a flow is, off the event loop: the answer comes over Binder. An app the network part did not name
 /// when it last handed its routes over is asked of the network part too, before the flow's route is decided
-/// ([`where_to`]).
+/// ([`where_to`]); never for a lookup Android names no app for, which the engine decides itself (ADR 0058, decision 1),
+/// and for which the network part, finding no package, could say nothing.
 pub(super) async fn owner(
     shared: &Arc<Shared>,
     protocol: u8,
@@ -79,7 +80,9 @@ pub(super) async fn owner(
     let uid = super::on_pool(move || platform.owner(protocol, local, remote))
         .await
         .flatten();
-    if let Some(uid) = uid {
+    if let Some(uid) = uid
+        && !shared.is_unnamed(Some(uid), protocol, remote)
+    {
         where_to(shared, uid).await;
     }
     uid

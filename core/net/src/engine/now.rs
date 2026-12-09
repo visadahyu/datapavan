@@ -1934,6 +1934,7 @@ mod tests {
             log_destinations: false,
             default: None,
             known: None,
+            held: false,
         });
         tools_of(&shared, &[TOOL]);
         let Some(bytes) = shared.record_tunnelled(to_server(1, TOOL), 3) else {
@@ -2494,6 +2495,7 @@ mod tests {
             log_destinations: log,
             default: None,
             known: None,
+            held: false,
         };
         shared.tunnels.set(&set(true));
         let Some(kept) = shared.record_tunnelled(flow(1, Some(UID)), 3) else {

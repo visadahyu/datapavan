@@ -135,6 +135,9 @@ pub struct TunnelSetting {
     /// until then, never on a default way (the maintainer, 2026-11-20). None: the network part routes no app, or names
     /// none, and no flow asks.
     pub known: Option<Arc<HashSet<u32>>>,
+    /// Whether the network part holds every app (ADR 0047, decision 7; or the configurations' state that cannot be
+    /// opened): the lookups Android names no app for are held too, never sent another way (ADR 0058, decision 1).
+    pub held: bool,
 }
 
 impl Default for TunnelSetting {
@@ -145,6 +148,7 @@ impl Default for TunnelSetting {
             log_destinations: false,
             default: None,
             known: None,
+            held: false,
         }
     }
 }
@@ -478,6 +482,8 @@ pub(super) struct Tunnels {
     /// Whether the network part named the apps it knows ([`TunnelSetting::known`]): a flow of another must wait for its
     /// app.
     asks: AtomicBool,
+    /// Whether the network part holds every app ([`TunnelSetting::held`]).
+    held: AtomicBool,
     /// Woken when the setting changed, for the engine's loop to start what must start.
     pub(super) changed: Notify,
 }
@@ -546,6 +552,7 @@ impl Tunnels {
     pub(super) fn set(&self, setting: &TunnelSetting) {
         let ended = {
             let mut table = lock(&self.table);
+            let default_before = table.default_route();
             let mut tunnels = std::mem::replace(&mut table.tunnels, crate::map());
             let mut order = Vec::new();
             let mut replaced = Vec::new();
@@ -618,10 +625,19 @@ impl Tunnels {
                 table.answers.retain(|uid, _| !known.contains(uid));
             }
             self.asks.store(setting.known.is_some(), Ordering::Release);
+            self.held.store(setting.held, Ordering::Release);
             self.any.store(!table.routes.is_empty(), Ordering::Release);
+            // The UDP flows of no app's and of Android's resolver's lookups (ADR 0058, decision 3) went through the
+            // default tunnel, and are in no app's routes: they end when the default changes, or no app goes through a
+            // tunnel any more, so that their next datagram takes the new way.
+            let default_moved = table.default_route() != default_before;
             // Flows of a tunnel gone or set anew end, whose source may no longer be the configuration's.
             table.end_where(|(_, flow, protocol)| {
-                replaced.contains(&flow.tunnel) || (protocol == UDP && moved.contains(&flow.uid))
+                replaced.contains(&flow.tunnel)
+                    || (protocol == UDP && moved.contains(&flow.uid))
+                    || (protocol == UDP
+                        && default_moved
+                        && flow.uid.is_none_or(|uid| uid == super::unnamed::AID_DNS))
             })
         };
         // Ended in the log by the engine's thread, when it next turns (`Loop::tunnels_changed`): the log's clock is
@@ -650,6 +666,7 @@ impl Tunnels {
             log_destinations: table.log_destinations,
             default: table.default,
             known: table.known.clone(),
+            held: self.held.load(Ordering::Acquire),
         }
     }
 
@@ -729,6 +746,28 @@ impl Tunnels {
         drop(table);
         crate::sort_by(&mut answers, |a, b| a.0.cmp(&b.0));
         answers
+    }
+
+    /// Whether the network part holds every app ([`TunnelSetting::held`]).
+    pub(super) fn holds_every_app(&self) -> bool {
+        self.held.load(Ordering::Acquire)
+    }
+
+    /// Whether the tunnel `t` has its configuration set and its server answers, as its state says (`not_answering`):
+    /// the way of Android's resolver's lookups while any app goes through a tunnel (ADR 0058, decision 3).
+    pub(super) fn answering(&self, t: u32) -> bool {
+        lock(&self.table)
+            .tunnels
+            .get(&t)
+            .is_some_and(|tunnel| tunnel.unanswered < UNANSWERED)
+    }
+
+    /// The tests' way to a tunnel whose server answered, or left `n` handshakes unanswered.
+    #[cfg(test)]
+    pub(super) fn unanswered_for_tests(&self, t: u32, n: u32) {
+        if let Some(tunnel) = lock(&self.table).tunnels.get_mut(&t) {
+            tunnel.unanswered = n;
+        }
     }
 
     /// Whether any app is sent through any tunnel.
@@ -906,6 +945,15 @@ impl Tunnels {
 }
 
 impl Table {
+    /// The tunnel flows of no app take while any app goes through one, as [`Tunnels::route_of`] gives it, or `None`.
+    fn default_route(&self) -> Option<u32> {
+        (!self.routes.is_empty()).then(|| {
+            self.default
+                .or_else(|| self.order.first().copied())
+                .unwrap_or(0)
+        })
+    }
+
     /// Ends the flows `ended` says, and gives back their numbers in the log.
     fn end_where(&mut self, ended: impl Fn((&FlowKey, &Tflow, u8)) -> bool) -> Vec<u64> {
         let gone: Vec<FlowKey> = self
@@ -1013,7 +1061,7 @@ fn is_local(address: IpAddr) -> bool {
 }
 
 /// Whether `address` is one of the network part's own in the tunnel: its address, the fake peer, its DNS address.
-fn own_address(shared: &Shared, address: IpAddr) -> bool {
+pub(super) fn own_address(shared: &Shared, address: IpAddr) -> bool {
     let at = shared.addresses;
     [
         IpAddr::V4(at.tun4),
@@ -2428,6 +2476,7 @@ pub(super) mod tests {
             log_destinations: log,
             default: None,
             known: None,
+            held: false,
         }
     }
 

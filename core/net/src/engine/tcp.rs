@@ -9,6 +9,7 @@ use super::logbook::FlowBytes;
 use super::naming::Begun;
 use super::proxied::{Handshake, Sniff};
 use super::resolver::{TcpLookups, connect_lookups};
+use super::unnamed::LookupRoute;
 use super::upstream::{connect_tcp, local_refused, owner};
 use super::{Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, is_unreachable, lock};
 use crate::nat::{Listener, Lookup, Nat};
@@ -639,6 +640,46 @@ async fn upstream(
                 None,
                 false,
             ));
+        }
+        // A lookup Android names no app for, and its DNS over TLS, are decided before the rule for apps the network
+        // part did not name, and never refused for having no package (ADR 0058, decision 1): nor by Android 17's
+        // local-network rule, which asks for an app's own grant that Android's own resolver, of no package, cannot hold.
+        if let Some(unnamed) = shared.lookup_route(uid, TCP, destination) {
+            let lookup = shared.is_tunnel_dns(destination.ip());
+            if lookup {
+                shared.lookup_asked(uid);
+            }
+            let (upstream, tunnel, proxied) = match unnamed {
+                LookupRoute::Route(Route::Tunnel(t)) => {
+                    (Err(io::ErrorKind::Other.into()), Some(t), false)
+                }
+                LookupRoute::Route(Route::Refused | Route::Tool(_)) => {
+                    (Err(io::ErrorKind::ConnectionRefused.into()), None, false)
+                }
+                // Each query on the connection is decided again by the rule as it stands then (`TcpLookups::Unnamed`):
+                // a TCP connection to the network part's DNS address may stay open for ten seconds between queries.
+                LookupRoute::Encrypted(_) => (
+                    connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
+                    None,
+                    false,
+                ),
+                LookupRoute::Route(Route::Direct) if lookup && shared.resolver.on() => (
+                    connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
+                    None,
+                    false,
+                ),
+                // Android's DNS over TLS to the provider the user chose, directly (decision 2), or a lookup as before
+                // the encrypted resolver (decision 5).
+                LookupRoute::Route(Route::Direct) => {
+                    let (upstream, proxied) =
+                        beneath::finish(shared, direct(uid).await, uid, (app, destination)).await;
+                    (upstream, None, proxied)
+                }
+            };
+            return Some((uid, upstream, Some(share), None, tunnel, proxied));
+        }
+        if shared.is_tunnel_dns(destination.ip()) && destination.port() == 53 {
+            shared.lookup_asked(uid);
         }
         let (upstream, via, proxied) = match shared.route(uid, destination) {
             // Android 17's local network (M1), directly or through the tool, which would reach it under its own grant

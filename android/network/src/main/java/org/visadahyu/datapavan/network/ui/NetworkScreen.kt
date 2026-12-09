@@ -46,6 +46,7 @@ import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.PrivateDns
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.ui.isolate
 
 /**
  * The network part's one screen: what it is for, whether it is on, the switch, while it is on what Private DNS
@@ -233,6 +234,18 @@ internal fun NetworkScreen(
                     choices = choices,
                     actions = tunnelActions,
                 )
+                // ADR 0058, decision 8: where Android does not say which app a lookup is for, while a tunnel or the tool
+                // carries some apps, where every app's lookups go.
+                if (running && !held) {
+                    val tunnelCarries = through.isNotEmpty() || waiting.isNotEmpty()
+                    val toolCarries = chain.on && (chain.allApps || chain.apps.isNotEmpty())
+                    val defaultName = tunnels.configurations.firstOrNull()?.slot?.let { tunnels.names[it] }
+                        ?: stringResource(R.string.tunnel_closed_name)
+                    UnnamedLookupsLine(
+                        UnnamedLookups.line(android.os.Build.VERSION.SDK_INT, dns.status?.onlyResolverAsks == true, tunnelCarries, toolCarries),
+                        defaultName,
+                    )
+                }
                 LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut, chain.on, chainTool, chain.tools.keys)
             }
             LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
@@ -246,6 +259,23 @@ internal fun NetworkScreen(
             ScreenshotSetting()
         }
     }
+}
+
+/**
+ * The one line under the routes where Android does not say which app a lookup is for (ADR 0058, decision 8): every app's
+ * lookups then go the way [line] names, through the default tunnel [tunnelName] or by Datapavan's encrypted way, and
+ * names on the network still go to the network.
+ */
+@Composable
+private fun UnnamedLookupsLine(line: UnnamedLookups.Line?, tunnelName: String) {
+    val text = when (line) {
+        null -> return
+        UnnamedLookups.Line.TUNNEL_ANDROID_10 -> stringResource(R.string.unnamed_lookups_tunnel_android_10, isolate(tunnelName))
+        UnnamedLookups.Line.TUNNEL_THIS_PHONE -> stringResource(R.string.unnamed_lookups_tunnel_this_phone, isolate(tunnelName))
+        UnnamedLookups.Line.TOOL_ANDROID_10 -> stringResource(R.string.unnamed_lookups_tool_android_10)
+        UnnamedLookups.Line.TOOL_THIS_PHONE -> stringResource(R.string.unnamed_lookups_tool_this_phone)
+    }
+    Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("unnamed-lookups"))
 }
 
 /** Why the network part reads fewer names while Private DNS encrypts the lookups, and what it still names. */
