@@ -149,6 +149,15 @@ unmount_certificates() {
     MOUNTED=""
 }
 
+# A Play image is a user build (ro.debuggable 0) and refuses adb root, which the lab's CA needs (dp-api37-16k in the F.2
+# full run, 2026-12-09). There, from Android 13, the check takes PRIVATE_DNS_DOH's way, which needs no CA, and says so;
+# below Android 13 Android asks no DoH provider, and the check fails.
+if [ -z "$DOH" ] && [ "$(adb shell getprop ro.debuggable </dev/null | tr -d '\r')" != 1 ]; then
+    sdk_below 33 && fail "this image refuses adb root (ro.debuggable is not 1), which the lab's CA needs, and below Android 13 Android asks no DoH provider"
+    DOH=1
+    echo "  note: this image refuses adb root, which the lab's CA needs: the provider is dns.google, by DNS over HTTPS (PRIVATE_DNS_DOH=1's way)"
+fi
+
 if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
     if [ "${DNSLAB_REQUIRED:-}" = 1 ]; then
         echo "PRIVATE DNS CHECK FAILED: it would skip, with DNSLAB_REQUIRED=1: no Docker answers here" >&2
