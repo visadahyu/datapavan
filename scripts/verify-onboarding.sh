@@ -124,7 +124,7 @@ dump() { adb shell dumpsys activity service "$PKG/$SERVICE" "$@" </dev/null | tr
 running() { grep -q '^ *running true$' <<<"$(dump 2>/dev/null)"; }
 stopped() { ! running; }
 setup_file() { adb shell run-as "$PKG" cat no_backup/setup </dev/null 2>/dev/null | tr -d '\r' | paste -sd ' ' -; }
-tile_log() { adb logcat -d -s DatapavanTile </dev/null | tr -d '\r' | sed -n 's/.*DatapavanTile: //p'; }
+tile_log() { tag_log DatapavanTile; }
 last_tile() { tile_log | grep "^tile $1 state" | tail -1; }
 # The window with the focus, as "package/class", from the window manager's dump, which Android 11 to 17 all print
 # (adb-ui.sh's resumed_and_focused reads topResumedActivity, which Android 11's dump lacks).

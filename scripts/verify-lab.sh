@@ -113,7 +113,7 @@ vpn_up() {
     [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
 }
 uptime_ms() { adb shell cat /proc/uptime | tr -d '\r' | awk '{ printf "%d\n", $1 * 1000 }'; }
-fixture_log() { adb logcat -d -s "$1" | tr -d '\r' | sed -n "s/.*$1: //p"; }
+fixture_log() { tag_log "$1"; }
 
 # Starts the fixture package $1 (its activity $2, its log tag $3) afresh with the action $4 and the extras after, and
 # prints its result line once it has one, waiting up to $5 seconds.

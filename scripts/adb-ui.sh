@@ -81,6 +81,11 @@ within() {
 # Clears the main buffer, where the apps' own tags write, or the buffers named in $1 (as main,system); never crash, nor
 # the lists that hold it (all, default), for which it says so and returns 2. scripts/check.sh fails on any other
 # logcat -c in scripts/.
+#
+# A cleared buffer is not always empty: on the Android 11 image `logcat -b main -c` left its last 1-2 s of lines, and a
+# fixture's "done" or "lookup" line of the step before was read as this step's (2026-12-09, seen on dp-api30). So before
+# it clears main, it keeps in LOG_CLEARED_AT the time of the newest line main holds (log_newest), and tag_log reads only
+# the lines after it.
 clear_log() {
     local buffers=${1:-main} buffer
     for buffer in ${buffers//,/ }; do
@@ -91,9 +96,29 @@ clear_log() {
                 ;;
         esac
     done
+    case ,$buffers, in *,main,*) LOG_CLEARED_AT=$(log_newest main) ;; esac
     adb logcat -b "$buffers" -c </dev/null
 }
 
+# The time of the newest of the last 200 lines of the buffer $1, as logcat -v epoch writes it (seconds.milliseconds), or 0
+# when it holds none or cannot be read. A line written after it is later than it; the newest of 200, not the last line,
+# since writers' lines can reach the buffer a little out of their order.
+log_newest() {
+    local log
+    log=$(adb logcat -d -b "$1" -v epoch -t 200 </dev/null 2>/dev/null) || log=""
+    tr -d '\r' <<<"$log" | awk '$1 ~ /^[0-9]+\.[0-9]+$/ && (newest == "" || $1 + 0 > newest + 0) { newest = $1 }
+        END { print (newest == "" ? 0 : newest) }'
+}
+
+# The messages the tag $1 wrote since this shell's last clear_log (LOG_CLEARED_AT, all of them when there was none), one
+# a line, the tag and what precedes it dropped: a fixture's lines of this step alone, also where the clear left lines
+# of the step before (clear_log).
+tag_log() {
+    local log
+    log=$(adb logcat -d -v epoch -s "$1" </dev/null) || return
+    tr -d '\r' <<<"$log" | awk -v mark="${LOG_CLEARED_AT:-0}" '$1 ~ /^[0-9]+\.[0-9]+$/ && $1 + 0 > mark + 0' |
+        sed -n "s/.*$1: //p"
+}
 
 # The isolated parser processes (ADR 0045, decision 9) of the package $1 that Android started since the mark $2
 # (log_mark), as "pid uid" lines, from the activity manager's am_proc_start lines in the events buffer ([user, pid, uid,

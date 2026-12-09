@@ -58,7 +58,7 @@ cleanup() {
 check_evidence_on cleanup
 
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
-fixture_log() { adb logcat -d -s DatapavanBlockingFixture | tr -d '\r' | sed -n 's/.*DatapavanBlockingFixture: //p'; }
+fixture_log() { tag_log DatapavanBlockingFixture; }
 fail() {
     check_failed "$*"
     echo "BLOCKING CHECK FAILED: $*" >&2

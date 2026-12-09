@@ -43,8 +43,8 @@ PASSWORD="$(python3 -I -c 'import secrets;print(secrets.token_urlsafe(15))')"
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" </dev/null | tr -d '\r'; }
 counter() { dump | awk -v n="$1" '/^ *counters /{sub(/^ *counters /, ""); split($0, c, " ")} END{print c[n] + 0}'; }
 uid_of() { adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
-stranger_log() { adb logcat -d -s DatapavanStranger </dev/null | tr -d '\r' | sed -n 's/.*DatapavanStranger: //p'; }
-tool_log() { adb logcat -d -s DatapavanTestTool </dev/null | tr -d '\r' | sed -n 's/.*DatapavanTestTool: //p'; }
+stranger_log() { tag_log DatapavanStranger; }
+tool_log() { tag_log DatapavanTestTool; }
 tool_asked() { grep -qE "^connect $TARGET 9( |$)" <<<"$(tool_log)"; }
 device() {
     local seconds=$1

@@ -66,7 +66,7 @@ cleanup() {
 check_evidence_on cleanup
 
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
-workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
+workload_log() { tag_log DatapavanWorkload; }
 device() {
     local seconds=$1
     shift

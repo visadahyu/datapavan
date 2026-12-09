@@ -260,8 +260,8 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The lines an app of ours logged under tag $1 since the log was cleared.
-lines_of() { adb logcat -d -s "$1" | tr -d '\r' | sed -n "s/.*$1: //p"; }
+# The lines an app of ours logged under tag $1 since the log was cleared (adb-ui.sh's tag_log: only those after the clear).
+lines_of() { tag_log "$1"; }
 # Starts app $1's activity $2 with the action $3 and the extras after it, and waits for "done" under tag $4; prints
 # the action's line.
 run_app() {

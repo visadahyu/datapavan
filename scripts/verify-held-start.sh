@@ -85,7 +85,7 @@ route_count() {
     count=$(awk -v uid="$1" -v route="$2" '$1 == "flow-route" && $2 == uid && $3 == route { print $4 }' <<<"$(dump)")
     echo "${count:-0}"
 }
-workload_log() { adb logcat -d -s DatapavanWorkload </dev/null | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
+workload_log() { tag_log DatapavanWorkload; }
 # Runs the workload app once with the extras given, and prints its log lines of that run (as verify-chain.sh's work).
 work() {
     local runs

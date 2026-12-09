@@ -94,10 +94,10 @@ owner_do() {
     clear_log
     adb shell am start -W -n "$OWNER/$OWNER.OwnerActivity" --es action "$1" "${@:2}" >/dev/null
     for _ in $(seq 1 30); do
-        adb logcat -d -s DatapavanProxyOwner | tr -d '\r' | grep -q 'DatapavanProxyOwner: done$' && break
+        grep -qx done <<<"$(tag_log DatapavanProxyOwner)" && break
         sleep 1
     done
-    line=$(adb logcat -d -s DatapavanProxyOwner | tr -d '\r' | sed -n "s/.*DatapavanProxyOwner: \($1 \(ok\|failed\) .*\)/\1/p" | tail -1)
+    line=$(tag_log DatapavanProxyOwner | sed -n "s/^\($1 \(ok\|failed\) .*\)/\1/p" | tail -1)
     echo "${line:-$1 no-answer}"
 }
 # Wi-Fi's state as `cmd wifi status` says it, which Android 10 has not: there adb-ui.sh's wifi_status makes its lines from
@@ -216,7 +216,7 @@ check_evidence_on cleanup
 check_day_guard
 
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
-fixture_log() { adb logcat -d -s DatapavanProxyFixture | tr -d '\r' | sed -n 's/.*DatapavanProxyFixture: //p'; }
+fixture_log() { tag_log DatapavanProxyFixture; }
 proxies() { dump | sed -n 's/^ *flow-proxy //p'; }
 fail() {
     check_failed "$*"

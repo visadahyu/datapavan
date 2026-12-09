@@ -76,9 +76,9 @@ ok() { echo "ok: $*"; }
 dump() { adb shell dumpsys activity service "$PKG/$SERVICE" "$@" | tr -d '\r'; }
 state() { dump profile-state; }
 state_of() { sed -n "s/^ *$1 //p" <<<"$(state)"; }
-fixture_log() { adb logcat -d -s DatapavanPanicFixture | tr -d '\r' | sed -n 's/.*DatapavanPanicFixture: //p'; }
-# Whether the tunnel is up: Android names its owner from Android 11 on; Android 10 does not, and the service's own dump
-# says whether it runs.
+fixture_log() { tag_log DatapavanPanicFixture; }
+# Whether the tunnel is up: Android names its owner, as OwnerUid from Android 11 on and as EstablishingAppUid on Android
+# 10 (vpn_owner_pattern; 2026-12-09, seen on dp-api29).
 vpn_up() {
     local uid
     uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
@@ -482,15 +482,19 @@ within 10 tap_id panic-connect-yes || fail "no connection's screen for $A"
 [ "$(answer_of connect "$A")" = ok ] || fail "the connection did not answer yes: $(answer_of connect "$A")"
 [ "$(state_of profile-panic)" = "$A" ] || fail "the pin is not $A: $(state_of profile-panic)"
 # Datapavan's own CONNECT to the trigger app, as the library's setTriggerPackageName sends it, reached .a.
-within 10 sh -c "adb logcat -d -s DatapavanPanicFixture | tr -d '\r' | grep -q 'connected $PKG'" || fail "Datapavan did not send $A its own CONNECT"
+connect_sent() { grep -q "connected $PKG" <<<"$(fixture_log)"; }
+within 10 connect_sent || fail "Datapavan did not send $A its own CONNECT"
 sleep 2
 fixture "$B" connect result "$PKG"
 [ "$(answer_of connect "$B")" = canceled ] || fail "a second app's CONNECT was not refused while $A is connected"
 [ "$(state_of profile-panic)" = "$A" ] || fail "a second app's CONNECT replaced the pin"
 ok "$A connected by its CONNECT and the user's tap behind the lock; $B's CONNECT refused"
 # $1 says what is sent, $2 the responder's debug line that must answer it with LOCK, the rest sends it (review K4: the
-# lock alone is met by the fixture's screen coming to the front, which a responder that does nothing passes too).
-answered_lock() { adb logcat -d -s DatapavanPanic </dev/null | tr -d '\r' | grep -qF "$1 answer=LOCK"; }
+# lock alone is met by the fixture's screen coming to the front, which a responder that does nothing passes too). The
+# responder's lines since the fixture's clear_log alone (adb-ui.sh's tag_log), as for its wipes below.
+panic_log() { tag_log DatapavanPanic; }
+answered_lock() { grep -qF "$1 answer=LOCK" <<<"$(panic_log)"; }
+answered_wipe() { grep -qF "TRIGGER caller=$1 pinned=true forwarded=false answer=WIPE" <<<"$(panic_log)"; }
 only_locks() {
     local what=$1 read=$2 before
     open_network
@@ -499,7 +503,7 @@ only_locks() {
     shift 2
     "$@"
     within 10 answered_lock "$read" ||
-        fail "the responder did not answer $what by the lock: $(adb logcat -d -s DatapavanPanic </dev/null | tr -d '\r' | tail -2)"
+        fail "the responder did not answer $what by the lock: $(panic_log | tail -2)"
     sleep 3
     [ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "$what did not lock Advanced"
     [ "$(hash_of "$PKG")" = "$before" ] || fail "$what changed a file"
@@ -511,8 +515,8 @@ only_locks "the connected app's plain startActivity" "TRIGGER caller=- pinned=fa
 only_locks "the connected app's trigger relayed with FLAG_ACTIVITY_FORWARD_RESULT" "TRIGGER caller=$A pinned=true forwarded=true" \
     fixture "$A" trigger relay "$PKG"
 # The flag survived to the responder, which read the connected app as the sender and refused it for the flag.
-adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q "TRIGGER caller=$A pinned=true forwarded=true answer=LOCK" ||
-    fail "the responder did not see FLAG_ACTIVITY_FORWARD_RESULT on the relayed trigger: $(adb logcat -d -s DatapavanPanic | tr -d '\r' | tail -3)"
+grep -q "TRIGGER caller=$A pinned=true forwarded=true answer=LOCK" <<<"$(panic_log)" ||
+    fail "the responder did not see FLAG_ACTIVITY_FORWARD_RESULT on the relayed trigger: $(panic_log | tail -3)"
 ok "FLAG_ACTIVITY_FORWARD_RESULT survives to the responder, which names the connected app as the sender and refuses it"
 adb uninstall "$A" >/dev/null
 adb install "$ROOT/build/panic-fixture/panic-fixture-a-impostor.apk" >/dev/null
@@ -531,8 +535,7 @@ copied=$(clip_now)
 ok "a value copied from a field of the network screen is on the clipboard, marked sensitive under the profile"
 fixture "$A" trigger result "$PKG"
 [ "$(answer_of trigger "$A")" = ok ] || fail "the connected app's trigger got no answer: $(answer_of trigger "$A")"
-within 20 sh -c "adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q 'TRIGGER caller=$A pinned=true forwarded=false answer=WIPE'" ||
-    fail "the connected app's trigger was not answered by the wipe"
+within 20 answered_wipe "$A" || fail "the connected app's trigger was not answered by the wipe"
 sleep 2
 within 30 sh -c "! adb shell run-as $PKG ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "the wipe's markers stayed"
 sleep 3
@@ -670,8 +673,7 @@ within 10 tap_id panic-connect-yes || fail "no connection's screen in Basic"
 seed_audit "$BASIC"
 fixture "$A" trigger result "$BASIC"
 [ "$(answer_of trigger "$A")" = ok ] || fail "Basic's connected trigger got no answer: $(answer_of trigger "$A")"
-within 20 sh -c "adb logcat -d -s DatapavanPanic | tr -d '\r' | grep -q 'TRIGGER caller=$A pinned=true forwarded=false answer=WIPE'" ||
-    fail "Basic's connected trigger was not answered by the wipe"
+within 20 answered_wipe "$A" || fail "Basic's connected trigger was not answered by the wipe"
 sleep 2
 within 30 sh -c "! adb shell run-as $BASIC ls no_backup </dev/null | tr -d '\r' | grep -q '^wipe-'" || fail "Basic's wipe's markers stayed"
 sleep 3

@@ -89,7 +89,7 @@ check_evidence_on cleanup
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
 way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 held() { sed -n 's/^ *dns-held //p' <<<"$(dump)"; }
-workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
+workload_log() { tag_log DatapavanWorkload; }
 # Clears what the workload app logged before: the main buffer alone (adb-ui.sh's clear_log). logcat -c with no buffer
 # named clears the crash buffer too, which took the stack of the network part's crash in CI run 47075547223 from its
 # failure and its evidence.

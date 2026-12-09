@@ -97,7 +97,7 @@ vpn_up() {
     vpn_owned_by "$uid" "$vpns"
 }
 
-workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
+workload_log() { tag_log DatapavanWorkload; }
 
 # The number a workload app logged after "$1 $2 ", or nothing yet.
 logged() { workload_log | sed -n "s/^$1 $2 \([0-9]*\).*/\1/p" | tail -1; }

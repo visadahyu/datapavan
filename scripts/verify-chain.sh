@@ -87,8 +87,8 @@ dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.networ
 # counters began again at 0 (unit 9b, fix round 2).
 counter_since() { dump | awk -v n="$1" '/^ *counters-since /{since=$2} /^ *counters /{sub(/^ *counters /, ""); split($0, c, " ")} END{print since, c[n]}'; }
 flows() { dump | sed -n 's/^ *flow //p'; }
-tool_log() { adb logcat -d -s DatapavanTestTool | tr -d '\r' | sed -n 's/.*DatapavanTestTool: //p'; }
-workload_log() { adb logcat -d -s DatapavanWorkload | tr -d '\r' | sed -n 's/.*DatapavanWorkload: //p'; }
+tool_log() { tag_log DatapavanTestTool; }
+workload_log() { tag_log DatapavanWorkload; }
 # Runs a shell command on the device, killing it after $1 seconds: nc -u waits for more answers.
 device() {
     local seconds=$1
@@ -115,7 +115,7 @@ fail() {
 }
 
 # The steps of the network part's searches for the tool, which a debug build logs (Tools.search).
-search_log() { adb logcat -d -s NetworkChain | tr -d '\r' | sed -n 's/.*NetworkChain: //p'; }
+search_log() { tag_log NetworkChain; }
 
 vpn_up() {
     local uid vpns
