@@ -150,7 +150,8 @@ tag_log() {
 parser_starts() {
     local log name=${1//./\\.}
     log=$(adb_again logcat -d -b events -T "$2" </dev/null 2>/dev/null) || return 2
-    tr -d '\r' <<<"$log" | sed -n "s/.* am_proc_start: \[[0-9]*,\([0-9]*\),\([0-9]*\),$name:parser,.*/\1 \2/p" | sort -u
+    # An isolated service's process is named "<package>:parser:<the service's class>" (seen on Android 10, 2026-12-09).
+    tr -d '\r' <<<"$log" | sed -n "s/.* am_proc_start: \[[0-9]*,\([0-9]*\),\([0-9]*\),$name:parser\(:[^,]*\)\{0,1\},.*/\1 \2/p" | sort -u
 }
 
 # The device's time now, in the form logcat -T takes and CHECK_SINCE has with .000 (seconds since 1970; toybox's date
