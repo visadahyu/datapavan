@@ -77,4 +77,12 @@
          rest. Never "can install", which claims the grant. -->
     <string name="finding_installed_apps_title">Installed other apps</string>
     <string name="finding_installed_apps_body">Android records that this app installed %1$s. Android on this phone does not say whether it may still install apps. Malware spreads this way. Allow it only for app stores you trust.</string>
+    <!-- The plan's card for the app above (decision 5; the coordinator's decision of 2026-12-10): never "can install
+         apps", which claims the grant. %1$s in the title is the app's name; in the body, the names of up to three of
+         the apps it installed, as in finding_installed_apps_body. Its button opens Android's page for this app,
+         labelled as Android names it. -->
+    <string name="plan_installed_title">%1$s installed other apps</string>
+    <string name="plan_installed_body">It installed %1$s. Android on this phone does not say whether it may still install apps. If its page shows it allowed, turn it off unless it is how you install apps.</string>
+    <!-- The same card's short name, in "Also:" on a card of the same app, and in the journal. -->
+    <string name="plan_short_installed">Installed other apps</string>
 </resources>

@@ -74,6 +74,7 @@ import org.visadahyu.datapavan.audit.PlanItem
 import org.visadahyu.datapavan.audit.PlanLevel
 import org.visadahyu.datapavan.audit.PlanReason
 import org.visadahyu.datapavan.audit.PlanResult
+import org.visadahyu.datapavan.audit.Rules
 import org.visadahyu.datapavan.audit.Screen
 import org.visadahyu.datapavan.audit.SpecialAccess
 import org.visadahyu.datapavan.audit.sensorOf
@@ -152,6 +153,12 @@ internal fun PlanScreen(
     var reading by remember { mutableStateOf(false) }
 
     val result = remember(input, level) { Plan.items(input, level) }
+    // The names of the apps each app is recorded as the installer of, for the card of ADR 0059's point 5.
+    val installed = remember(input) {
+        val apps = input.apps.map { it.first }
+        val names = apps.associate { it.packageName to (it.label ?: it.packageName) }
+        Rules.installedBy(apps).mapValues { (_, packages) -> packages.map(names::getValue) }
+    }
     val pending = remember(result, journal) { Plan.pending(result.items, journal.kept(), state) }
     val session = pending.take(Plan.SESSION_CARDS)
     // Every level's items, so that a card is found again by its key.
@@ -236,7 +243,7 @@ internal fun PlanScreen(
             PlanStage.CARD -> if (item != null) {
                 item {
                     PlanCard(
-                        item, index, keys.size, before, after, reading, careAccepted || item.care == null,
+                        item, installed[item.app?.packageName].orEmpty(), index, keys.size, before, after, reading, careAccepted || item.care == null,
                         onAccept = { careAccepted = true },
                         onOpen = { screen ->
                             opened = (opened + screen).distinct()
@@ -277,9 +284,11 @@ private fun LevelChoice(level: PlanLevel, usageMissing: Boolean, onLevel: (PlanL
     }
 }
 
+/** One card; [installed] are the names of the apps its app is recorded as the installer of. */
 @Composable
 private fun PlanCard(
     item: PlanItem,
+    installed: List<String>,
     index: Int,
     count: Int,
     before: ItemState?,
@@ -298,7 +307,7 @@ private fun PlanCard(
             Text(stringResource(R.string.plan_card_progress, index + 1, count), style = MaterialTheme.typography.labelMedium)
             Text(title(item), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
-            Text(bodyText(item), style = MaterialTheme.typography.bodyMedium)
+            Text(bodyText(item, installed), style = MaterialTheme.typography.bodyMedium)
             // What Android shows the app holds, then apart what it may also hold, which Android on this phone does not
             // say; their pages follow the card's own buttons (ADR 0059, point 8).
             item.app?.let { app ->
@@ -489,6 +498,7 @@ private fun title(item: PlanItem): String {
         PlanReason.CONTROL_ACCESS -> stringResource(R.string.plan_control_title, name)
         PlanReason.DOUBTFUL_COPY -> stringResource(R.string.plan_copy_title, name)
         PlanReason.INSTALLS_APPS -> stringResource(R.string.plan_installs_title, name)
+        PlanReason.INSTALLED_APPS -> stringResource(R.string.plan_installed_title, name)
         PlanReason.TRAFFIC_SHARING -> stringResource(R.string.plan_sharing_title, name)
         PlanReason.NOT_OPENED_SENSITIVE, PlanReason.NOT_OPENED_OTHER -> {
             val days = item.notOpenedDays ?: 0
@@ -498,15 +508,19 @@ private fun title(item: PlanItem): String {
     }
 }
 
-/** A card's text; the cards that send the user to a page or switch name it as Android does (ADR 0054). */
+/**
+ * A card's text; the cards that send the user to a page or switch name it as Android does (ADR 0054). [installed] are the
+ * names of the apps the card's app is recorded as the installer of (ADR 0059, point 5).
+ */
 @Composable
-private fun bodyText(item: PlanItem): String = when (val reason = item.reason) {
+private fun bodyText(item: PlanItem, installed: List<String>): String = when (val reason = item.reason) {
     PlanReason.WIRELESS_DEBUGGING -> stringResource(R.string.plan_wireless_body_quoted, quotedLabel("developer_options"), quotedLabel("wireless_debugging"))
     PlanReason.CERTIFICATE_AUTHORITY -> stringResource(R.string.plan_authority_body_quoted, quotedLabel("encryption_credentials"))
     PlanReason.USB_DEBUGGING -> stringResource(R.string.plan_usb_body_quoted, quotedLabel("developer_options"), quotedLabel("usb_debugging"))
     PlanReason.CONTROL_ACCESS -> stringResource(R.string.plan_control_body)
     PlanReason.DOUBTFUL_COPY -> stringResource(R.string.plan_copy_body)
     PlanReason.INSTALLS_APPS -> stringResource(R.string.plan_installs_body)
+    PlanReason.INSTALLED_APPS -> stringResource(R.string.plan_installed_body, installedNames(installed))
     PlanReason.TRAFFIC_SHARING -> stringResource(R.string.plan_sharing_body)
     PlanReason.NOT_OPENED_SENSITIVE -> if (offersUnusedSwitch(item.screens, Build.VERSION.SDK_INT)) {
         stringResource(R.string.plan_not_opened_sensitive_body_quoted, quotedLabel("unused_app_setting"))
@@ -558,6 +572,7 @@ private fun shortName(reason: PlanReason) = when (reason) {
     PlanReason.CONTROL_ACCESS -> R.string.plan_short_control
     PlanReason.DOUBTFUL_COPY -> R.string.plan_short_copy
     PlanReason.INSTALLS_APPS -> R.string.plan_short_installs
+    PlanReason.INSTALLED_APPS -> R.string.plan_short_installed
     PlanReason.TRAFFIC_SHARING -> R.string.plan_short_sharing
     PlanReason.NOT_OPENED_SENSITIVE, PlanReason.NOT_OPENED_OTHER -> R.string.plan_short_not_opened
     PlanReason.PREINSTALLED -> R.string.plan_short_preinstalled

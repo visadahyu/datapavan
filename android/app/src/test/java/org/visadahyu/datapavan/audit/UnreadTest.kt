@@ -116,8 +116,15 @@ class UnreadTest {
         assertFalse(FindingKind.INSTALLED_APPS in Rules.forApp(app(unread = setOf(overlay)), installed = listOf("org.example.one")))
         // An app the phone names as its own installer installed nothing.
         assertTrue(Rules.installedBy(listOf(app("self", installer = "self"))).isEmpty())
-        // No plan card claims it: the plan has no item for it.
-        assertTrue(Plan.items(input(listOf(store) + others, usage = null).copy(apps = listOf(store to findings)), PlanLevel.STRICT).items.isEmpty())
+        // A plan card of its own (the coordinator's decision, 2026-12-10), with the app's install page, at the medium
+        // level as INSTALLS_APPS; none for an app that installed nothing the phone records.
+        val withInstalls = input(emptyList(), usage = null).copy(apps = listOf(store to findings))
+        val card = Plan.items(withInstalls, PlanLevel.MEDIUM).items.single()
+        assertEquals(PlanReason.INSTALLED_APPS, card.reason)
+        assertEquals(PlanClass.B, card.reason.planClass)
+        assertEquals(listOf(Screen.INSTALL_UNKNOWN_APPS), card.screens)
+        assertTrue(Plan.items(withInstalls, PlanLevel.LIGHT).items.isEmpty())
+        assertTrue(Plan.items(input(listOf(store), usage = null), PlanLevel.STRICT).items.isEmpty())
     }
 
     @Test

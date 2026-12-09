@@ -869,9 +869,12 @@ private fun GroupHeader(group: DetailGroup, open: Boolean, onToggle: (DetailGrou
 internal fun appSettings(packageName: String) =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
 
-/** The apps an app installed, as its finding names them: the first few by name, then how many more (ADR 0059, point 5). */
+/**
+ * The apps an app installed, as its finding and its plan card name them: the first few by name, then how many more
+ * (ADR 0059, point 5).
+ */
 @Composable
-private fun installedNames(names: List<String>): String {
+internal fun installedNames(names: List<String>): String {
     val shown = names.sortedBy { it.lowercase(Locale.ROOT) }.take(INSTALLED_NAMED).map(::isolate).joinedForUser()
     val more = names.size - INSTALLED_NAMED
     return if (more > 0) stringResource(R.string.finding_and_more, shown, more) else shown

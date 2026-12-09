@@ -19,6 +19,13 @@ enum class PlanReason(val planClass: PlanClass) {
     /** Not opened for 90 days, and holds a sensor permission, special access or VPN permission. */
     NOT_OPENED_SENSITIVE(PlanClass.B),
     INSTALLS_APPS(PlanClass.B),
+
+    /**
+     * Recorded by the phone as the installer of installed apps, where Android on this phone does not say whether it may
+     * still install apps (ADR 0059, point 5; the coordinator's decision on the build, 2026-12-10): a card in words of its
+     * own, never INSTALLS_APPS', which claim the grant.
+     */
+    INSTALLED_APPS(PlanClass.B),
     TRAFFIC_SHARING(PlanClass.B),
     USB_DEBUGGING(PlanClass.B),
 
@@ -258,6 +265,7 @@ object Plan {
                     add(PlanReason.DOUBTFUL_COPY to listOf(Screen.APP_INFO))
                 }
                 if (FindingKind.INSTALLS_APPS in findings) add(PlanReason.INSTALLS_APPS to listOf(Screen.INSTALL_UNKNOWN_APPS))
+                if (FindingKind.INSTALLED_APPS in findings) add(PlanReason.INSTALLED_APPS to listOf(Screen.INSTALL_UNKNOWN_APPS))
                 if (FindingKind.TRAFFIC_SHARING in findings) add(PlanReason.TRAFFIC_SHARING to listOf(Screen.APP_INFO))
                 dormant[app.packageName]?.let { addAll(notOpened(it)) }
                 if (app.isSystem && app.enabled && (FindingKind.PREINSTALLED_COLLECTOR in findings || app.launcherIcon && unopened != null)) {
