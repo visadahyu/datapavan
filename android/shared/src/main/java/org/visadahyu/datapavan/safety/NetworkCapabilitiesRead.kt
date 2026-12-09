@@ -1,8 +1,10 @@
 package org.visadahyu.datapavan.safety
 
+import android.Manifest
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import androidx.annotation.RequiresPermission
 
 /**
  * [ConnectivityManager.getNetworkCapabilities], or null where Android refuses it with a [SecurityException].
@@ -19,6 +21,8 @@ import android.net.NetworkCapabilities
  * not: a process left so cannot follow the network beneath its tunnel, so the service fails at once there, and
  * Android starts it again in a fresh process, rather than running blind.
  */
+// The permission is the editions' (both manifests hold it); this library's manifest declares none, so its callers check it.
+@RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
 fun ConnectivityManager.capabilitiesOrNull(network: Network?): NetworkCapabilities? =
     if (network == null) null else refusedAsNull { getNetworkCapabilities(network) }
 
