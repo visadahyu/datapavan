@@ -837,4 +837,49 @@
     <string name="android_label_unused_app_setting">Pausar actividad de la aplicación si no se usa</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">Permitir ajustes restringidos</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <string name="plain_reach_unread">%1$s. No se puede leer en este teléfono: %2$s</string>
+    <string name="plain_reach_unread_only">No se puede leer en este teléfono: %1$s</string>
+    <string name="access_unread_line">%1$s: no se puede leer en este teléfono</string>
+    <string name="access_vpn_unread">Permiso de VPN: no se puede leer en este teléfono. Puede que siga permitido.</string>
+    <string name="access_unread_note">En este teléfono, Android no deja que Datapavan los vea. Cada botón abre la página del propio Android, que los muestra.</string>
+    <string name="finding_access_unread_title">El acceso de algunas apps no se puede leer en este teléfono</string>
+    <string name="finding_access_unread_body">En este teléfono, Android no deja que Datapavan vea qué apps tienen estos tipos de acceso. Cada botón abre la lista del propio Android, que las muestra. Busca ahí una app que no esperes.</string>
+    <plurals name="access_unread_count">
+        <item quantity="one">%1$s: %2$d app no preinstalada lo pide.</item>
+        <item quantity="many">%1$s: %2$d apps no preinstaladas lo piden.</item>
+        <item quantity="other">%1$s: %2$d apps no preinstaladas lo piden.</item>
+    </plurals>
+    <plurals name="access_unread_vpn_count">
+        <item quantity="one">%1$s: %2$d app de VPN no preinstalada.</item>
+        <item quantity="many">%1$s: %2$d apps de VPN no preinstaladas.</item>
+        <item quantity="other">%1$s: %2$d apps de VPN no preinstaladas.</item>
+    </plurals>
+    <string name="summary_phone_unread">El acceso de algunas apps no se puede leer en este teléfono.</string>
+    <plurals name="dormant_intro_may">
+        <item quantity="one">Android retira los permisos de la mayoría de las apps que dejas de usar, pero no de todas, y nunca el acceso especial. Estas apps llevan %1$d día o más sin abrirse. Cada una aún tiene algo, o puede que lo tenga: en este teléfono, Android no lo muestra todo.</item>
+        <item quantity="many">Android retira los permisos de la mayoría de las apps que dejas de usar, pero no de todas, y nunca el acceso especial. Estas apps llevan %1$d días o más sin abrirse. Cada una aún tiene algo, o puede que lo tenga: en este teléfono, Android no lo muestra todo.</item>
+        <item quantity="other">Android retira los permisos de la mayoría de las apps que dejas de usar, pero no de todas, y nunca el acceso especial. Estas apps llevan %1$d días o más sin abrirse. Cada una aún tiene algo, o puede que lo tenga: en este teléfono, Android no lo muestra todo.</item>
+    </plurals>
+    <plurals name="dormant_line_may">
+        <item quantity="one">Sin abrir desde hace %1$d día. Aún tiene: %2$s. Puede que aún tenga: %3$s. En este teléfono, Android no lo indica.</item>
+        <item quantity="many">Sin abrir desde hace %1$d días. Aún tiene: %2$s. Puede que aún tenga: %3$s. En este teléfono, Android no lo indica.</item>
+        <item quantity="other">Sin abrir desde hace %1$d días. Aún tiene: %2$s. Puede que aún tenga: %3$s. En este teléfono, Android no lo indica.</item>
+    </plurals>
+    <plurals name="dormant_line_may_only">
+        <item quantity="one">Sin abrir desde hace %1$d día. Puede que aún tenga: %2$s. En este teléfono, Android no lo indica.</item>
+        <item quantity="many">Sin abrir desde hace %1$d días. Puede que aún tenga: %2$s. En este teléfono, Android no lo indica.</item>
+        <item quantity="other">Sin abrir desde hace %1$d días. Puede que aún tenga: %2$s. En este teléfono, Android no lo indica.</item>
+    </plurals>
+    <string name="plan_may_also_hold">Puede que también tenga (en este teléfono, Android no lo indica): %1$s</string>
+    <string name="plan_may_hold">Puede que tenga (en este teléfono, Android no lo indica): %1$s</string>
+    <string name="plan_cannot_see">Datapavan no puede ver si ha cambiado algo: en este teléfono, Android no lo indica.</string>
+    <string name="finding_installed_apps_title">Instaló otras apps</string>
+    <string name="finding_installed_apps_body">Android registra que esta app instaló %1$s. En este teléfono, Android no indica si aún tiene permiso para instalar apps. El malware se propaga así. Permítelo solo a las tiendas de apps en las que confías.</string>
+    <string name="plan_installed_title">%1$s instaló otras apps</string>
+    <string name="plan_installed_body">Instaló %1$s. En este teléfono, Android no indica si aún tiene permiso para instalar apps. Si su página muestra que está permitido, desactiva esto a menos que sea tu forma de instalar apps.</string>
+    <string name="plan_short_installed">Instaló otras apps</string>
+    <string name="journal_cannot_see">Se abrió. Datapavan no puede ver si ha cambiado algo: en este teléfono, Android no lo indica.</string>
 </resources>

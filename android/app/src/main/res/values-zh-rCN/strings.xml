@@ -824,4 +824,39 @@
     <string name="android_label_unused_app_setting">暂停闲置应用的活动</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">允许受限制的设置</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <string name="plain_reach_unread">%1$s。在这部手机上无法读取：%2$s</string>
+    <string name="plain_reach_unread_only">在这部手机上无法读取：%1$s</string>
+    <string name="access_unread_line">%1$s：在这部手机上无法读取</string>
+    <string name="access_vpn_unread">VPN 权限：在这部手机上无法读取。它可能仍被允许。</string>
+    <string name="access_unread_note">这部手机上的 Android 不允许 Datapavan 查看这些内容。每个按钮都会打开 Android 自己的页面，其中会显示这些内容。</string>
+    <string name="finding_access_unread_title">部分应用的访问权限在这部手机上无法读取</string>
+    <string name="finding_access_unread_body">这部手机上的 Android 不允许 Datapavan 查看哪些应用拥有这几类访问权限。每个按钮都会打开 Android 自己的列表，其中会显示这些应用。请在那里查找您意料之外的应用。</string>
+    <plurals name="access_unread_count">
+        <item quantity="other">%1$s：有 %2$d 个非预装应用请求此权限。</item>
+    </plurals>
+    <plurals name="access_unread_vpn_count">
+        <item quantity="other">%1$s：%2$d 个非预装 VPN 应用。</item>
+    </plurals>
+    <string name="summary_phone_unread">部分应用的访问权限在这部手机上无法读取。</string>
+    <plurals name="dormant_intro_may">
+        <item quantity="other">对于您不再使用的大多数应用，Android 会收回其权限，但并非所有应用都如此，而且从不收回特殊权限。这些应用已有 %1$d 天或更久未打开。每个应用都仍持有某些内容，或者可能持有：这部手机上的 Android 不会显示全部内容。</item>
+    </plurals>
+    <plurals name="dormant_line_may">
+        <item quantity="other">%1$d 天未打开。仍持有：%2$s。可能仍持有：%3$s。这部手机上的 Android 没有说明。</item>
+    </plurals>
+    <plurals name="dormant_line_may_only">
+        <item quantity="other">%1$d 天未打开。可能仍持有：%2$s。这部手机上的 Android 没有说明。</item>
+    </plurals>
+    <string name="plan_may_also_hold">它可能还持有（这部手机上的 Android 没有说明）：%1$s</string>
+    <string name="plan_may_hold">它可能持有（这部手机上的 Android 没有说明）：%1$s</string>
+    <string name="plan_cannot_see">Datapavan 看不到是否有任何更改：这部手机上的 Android 没有说明。</string>
+    <string name="finding_installed_apps_title">安装过其他应用</string>
+    <string name="finding_installed_apps_body">Android 记录显示，此应用安装了 %1$s。这部手机上的 Android 没有说明它是否仍被允许安装应用。恶意软件会通过这种方式传播。只应允许您信任的应用商店这样做。</string>
+    <string name="plan_installed_title">%1$s 安装过其他应用</string>
+    <string name="plan_installed_body">它安装了 %1$s。这部手机上的 Android 没有说明它是否仍被允许安装应用。如果它的页面显示已允许，那么除非您就是这样安装应用的，否则请关闭此功能。</string>
+    <string name="plan_short_installed">安装过其他应用</string>
+    <string name="journal_cannot_see">已打开。Datapavan 看不到是否有任何更改：这部手机上的 Android 没有说明。</string>
 </resources>

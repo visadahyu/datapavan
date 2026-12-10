@@ -882,4 +882,64 @@
     <string name="android_label_unused_app_setting">إيقاف نشاط التطبيق مؤقتًا عند عدم استخدامه</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">السماح بالإعدادات المحظورة</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <string name="plain_reach_unread">%1$s. لا يمكن قراءة ما يلي على هذا الهاتف: %2$s</string>
+    <string name="plain_reach_unread_only">لا يمكن قراءة ما يلي على هذا الهاتف: %1$s</string>
+    <string name="access_unread_line">%1$s: لا يمكن قراءته على هذا الهاتف</string>
+    <string name="access_vpn_unread">إذن VPN: لا يمكن قراءته على هذا الهاتف. قد يظل مسموحًا به.</string>
+    <string name="access_unread_note">لا يسمح Android على هذا الهاتف لتطبيق Datapavan برؤية هذه الأنواع من الوصول. يفتح كل زر صفحة Android نفسه، التي تعرضها.</string>
+    <string name="finding_access_unread_title">لا يمكن قراءة وصول بعض التطبيقات على هذا الهاتف</string>
+    <string name="finding_access_unread_body">لا يسمح Android على هذا الهاتف لتطبيق Datapavan بأن يرى أي التطبيقات لديها هذه الأنواع من الوصول. يفتح كل زر قائمة Android نفسه، التي تعرضها. ابحث فيها عن تطبيق لا تتوقعه.</string>
+    <plurals name="access_unread_count">
+        <item quantity="zero">%1$s: يطلبه %2$d تطبيق غير مثبَّت مسبقًا.</item>
+        <item quantity="one">%1$s: يطلبه تطبيق واحد غير مثبَّت مسبقًا.</item>
+        <item quantity="two">%1$s: يطلبه تطبيقان غير مثبَّتين مسبقًا.</item>
+        <item quantity="few">%1$s: يطلبه %2$d تطبيقات غير مثبَّتة مسبقًا.</item>
+        <item quantity="many">%1$s: يطلبه %2$d تطبيقًا غير مثبَّت مسبقًا.</item>
+        <item quantity="other">%1$s: يطلبه %2$d تطبيق غير مثبَّت مسبقًا.</item>
+    </plurals>
+    <plurals name="access_unread_vpn_count">
+        <item quantity="zero">%1$s: %2$d تطبيق VPN غير مثبَّت مسبقًا.</item>
+        <item quantity="one">%1$s: تطبيق VPN واحد غير مثبَّت مسبقًا.</item>
+        <item quantity="two">%1$s: تطبيقا VPN غير مثبَّتين مسبقًا.</item>
+        <item quantity="few">%1$s: %2$d تطبيقات VPN غير مثبَّتة مسبقًا.</item>
+        <item quantity="many">%1$s: %2$d تطبيق VPN غير مثبَّت مسبقًا.</item>
+        <item quantity="other">%1$s: %2$d تطبيق VPN غير مثبَّت مسبقًا.</item>
+    </plurals>
+    <string name="summary_phone_unread">لا يمكن قراءة وصول بعض التطبيقات على هذا الهاتف.</string>
+    <plurals name="dormant_intro_may">
+        <item quantity="zero">يسحب Android الأذونات من معظم التطبيقات التي تتوقف عن استخدامها، لكن ليس من كل التطبيقات، ولا يسحب الوصول الخاص أبدًا. لم تُفتح هذه التطبيقات منذ %1$d يوم أو أكثر. لا يزال لدى كلٍّ منها شيء، أو قد يكون لديه: لا يعرض Android على هذا الهاتف كل ذلك.</item>
+        <item quantity="one">يسحب Android الأذونات من معظم التطبيقات التي تتوقف عن استخدامها، لكن ليس من كل التطبيقات، ولا يسحب الوصول الخاص أبدًا. لم تُفتح هذه التطبيقات منذ يوم واحد أو أكثر. لا يزال لدى كلٍّ منها شيء، أو قد يكون لديه: لا يعرض Android على هذا الهاتف كل ذلك.</item>
+        <item quantity="two">يسحب Android الأذونات من معظم التطبيقات التي تتوقف عن استخدامها، لكن ليس من كل التطبيقات، ولا يسحب الوصول الخاص أبدًا. لم تُفتح هذه التطبيقات منذ يومين أو أكثر. لا يزال لدى كلٍّ منها شيء، أو قد يكون لديه: لا يعرض Android على هذا الهاتف كل ذلك.</item>
+        <item quantity="few">يسحب Android الأذونات من معظم التطبيقات التي تتوقف عن استخدامها، لكن ليس من كل التطبيقات، ولا يسحب الوصول الخاص أبدًا. لم تُفتح هذه التطبيقات منذ %1$d أيام أو أكثر. لا يزال لدى كلٍّ منها شيء، أو قد يكون لديه: لا يعرض Android على هذا الهاتف كل ذلك.</item>
+        <item quantity="many">يسحب Android الأذونات من معظم التطبيقات التي تتوقف عن استخدامها، لكن ليس من كل التطبيقات، ولا يسحب الوصول الخاص أبدًا. لم تُفتح هذه التطبيقات منذ %1$d يومًا أو أكثر. لا يزال لدى كلٍّ منها شيء، أو قد يكون لديه: لا يعرض Android على هذا الهاتف كل ذلك.</item>
+        <item quantity="other">يسحب Android الأذونات من معظم التطبيقات التي تتوقف عن استخدامها، لكن ليس من كل التطبيقات، ولا يسحب الوصول الخاص أبدًا. لم تُفتح هذه التطبيقات منذ %1$d يوم أو أكثر. لا يزال لدى كلٍّ منها شيء، أو قد يكون لديه: لا يعرض Android على هذا الهاتف كل ذلك.</item>
+    </plurals>
+    <plurals name="dormant_line_may">
+        <item quantity="zero">لم يُفتح منذ %1$d يوم. لا يزال لديه: %2$s. قد يظل لديه: %3$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="one">لم يُفتح منذ يوم واحد. لا يزال لديه: %2$s. قد يظل لديه: %3$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="two">لم يُفتح منذ يومين. لا يزال لديه: %2$s. قد يظل لديه: %3$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="few">لم يُفتح منذ %1$d أيام. لا يزال لديه: %2$s. قد يظل لديه: %3$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="many">لم يُفتح منذ %1$d يومًا. لا يزال لديه: %2$s. قد يظل لديه: %3$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="other">لم يُفتح منذ %1$d يوم. لا يزال لديه: %2$s. قد يظل لديه: %3$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+    </plurals>
+    <plurals name="dormant_line_may_only">
+        <item quantity="zero">لم يُفتح منذ %1$d يوم. قد يظل لديه: %2$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="one">لم يُفتح منذ يوم واحد. قد يظل لديه: %2$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="two">لم يُفتح منذ يومين. قد يظل لديه: %2$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="few">لم يُفتح منذ %1$d أيام. قد يظل لديه: %2$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="many">لم يُفتح منذ %1$d يومًا. قد يظل لديه: %2$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+        <item quantity="other">لم يُفتح منذ %1$d يوم. قد يظل لديه: %2$s. لا يذكر Android على هذا الهاتف ذلك.</item>
+    </plurals>
+    <string name="plan_may_also_hold">قد يكون لديه أيضًا (لا يذكر Android على هذا الهاتف ذلك): %1$s</string>
+    <string name="plan_may_hold">قد يكون لديه (لا يذكر Android على هذا الهاتف ذلك): %1$s</string>
+    <string name="plan_cannot_see">لا يستطيع Datapavan أن يرى ما إذا كان شيء قد تغيّر: لا يذكر Android على هذا الهاتف ذلك.</string>
+    <string name="finding_installed_apps_title">ثبّت تطبيقات أخرى</string>
+    <string name="finding_installed_apps_body">يسجّل Android أن هذا التطبيق ثبّت %1$s. لا يذكر Android على هذا الهاتف ما إذا كان لا يزال مسموحًا له بتثبيت تطبيقات. تنتشر البرامج الضارة بهذه الطريقة. لا تسمح بذلك إلا لمتاجر التطبيقات التي تثق بها.</string>
+    <string name="plan_installed_title">%1$s ثبّت تطبيقات أخرى</string>
+    <string name="plan_installed_body">ثبّت هذا التطبيق %1$s. لا يذكر Android على هذا الهاتف ما إذا كان لا يزال مسموحًا له بتثبيت تطبيقات. إذا كانت صفحته تُظهر أنه مسموح به، فأوقِف ذلك إلا إذا كانت هذه هي طريقتك في تثبيت التطبيقات.</string>
+    <string name="plan_short_installed">ثبّت تطبيقات أخرى</string>
+    <string name="journal_cannot_see">تم الفتح. لا يستطيع Datapavan أن يرى ما إذا كان شيء قد تغيّر: لا يذكر Android على هذا الهاتف ذلك.</string>
 </resources>

@@ -849,4 +849,49 @@
     <string name="android_label_unused_app_setting">Suspendre l\'activité si inutilisée</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">Autoriser les paramètres restreints</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <string name="plain_reach_unread">%1$s. Impossible à lire sur ce téléphone : %2$s</string>
+    <string name="plain_reach_unread_only">Impossible à lire sur ce téléphone : %1$s</string>
+    <string name="access_unread_line">%1$s : impossible à lire sur ce téléphone</string>
+    <string name="access_vpn_unread">Autorisation VPN : impossible à lire sur ce téléphone. Elle est peut-être encore accordée.</string>
+    <string name="access_unread_note">Sur ce téléphone, Android ne permet pas à Datapavan de les voir. Chaque bouton ouvre la page d\'Android lui-même, qui les affiche.</string>
+    <string name="finding_access_unread_title">L\'accès de certaines applis est impossible à lire sur ce téléphone</string>
+    <string name="finding_access_unread_body">Sur ce téléphone, Android ne permet pas à Datapavan de voir quelles applis ont ces types d\'accès. Chaque bouton ouvre la liste d\'Android lui-même, qui les affiche. Cherchez-y une appli inattendue.</string>
+    <plurals name="access_unread_count">
+        <item quantity="one">%1$s : %2$d appli non préinstallée le demande.</item>
+        <item quantity="many">%1$s : %2$d applis non préinstallées le demandent.</item>
+        <item quantity="other">%1$s : %2$d applis non préinstallées le demandent.</item>
+    </plurals>
+    <plurals name="access_unread_vpn_count">
+        <item quantity="one">%1$s : %2$d appli VPN non préinstallée.</item>
+        <item quantity="many">%1$s : %2$d applis VPN non préinstallées.</item>
+        <item quantity="other">%1$s : %2$d applis VPN non préinstallées.</item>
+    </plurals>
+    <string name="summary_phone_unread">L\'accès de certaines applis est impossible à lire sur ce téléphone.</string>
+    <plurals name="dormant_intro_may">
+        <item quantity="one">Android retire les autorisations de la plupart des applis que vous n\'utilisez plus, mais pas de toutes, et jamais les accès spéciaux. Ces applis n\'ont pas été ouvertes depuis %1$d jour ou plus. Chacune détient encore quelque chose, ou en détient peut-être : sur ce téléphone, Android ne montre pas tout.</item>
+        <item quantity="many">Android retire les autorisations de la plupart des applis que vous n\'utilisez plus, mais pas de toutes, et jamais les accès spéciaux. Ces applis n\'ont pas été ouvertes depuis %1$d jours ou plus. Chacune détient encore quelque chose, ou en détient peut-être : sur ce téléphone, Android ne montre pas tout.</item>
+        <item quantity="other">Android retire les autorisations de la plupart des applis que vous n\'utilisez plus, mais pas de toutes, et jamais les accès spéciaux. Ces applis n\'ont pas été ouvertes depuis %1$d jours ou plus. Chacune détient encore quelque chose, ou en détient peut-être : sur ce téléphone, Android ne montre pas tout.</item>
+    </plurals>
+    <plurals name="dormant_line_may">
+        <item quantity="one">Pas ouverte depuis %1$d jour. Détient encore : %2$s. Détient peut-être encore : %3$s. Sur ce téléphone, Android ne le dit pas.</item>
+        <item quantity="many">Pas ouverte depuis %1$d jours. Détient encore : %2$s. Détient peut-être encore : %3$s. Sur ce téléphone, Android ne le dit pas.</item>
+        <item quantity="other">Pas ouverte depuis %1$d jours. Détient encore : %2$s. Détient peut-être encore : %3$s. Sur ce téléphone, Android ne le dit pas.</item>
+    </plurals>
+    <plurals name="dormant_line_may_only">
+        <item quantity="one">Pas ouverte depuis %1$d jour. Détient peut-être encore : %2$s. Sur ce téléphone, Android ne le dit pas.</item>
+        <item quantity="many">Pas ouverte depuis %1$d jours. Détient peut-être encore : %2$s. Sur ce téléphone, Android ne le dit pas.</item>
+        <item quantity="other">Pas ouverte depuis %1$d jours. Détient peut-être encore : %2$s. Sur ce téléphone, Android ne le dit pas.</item>
+    </plurals>
+    <string name="plan_may_also_hold">Elle détient peut-être aussi (sur ce téléphone, Android ne le dit pas) : %1$s</string>
+    <string name="plan_may_hold">Elle détient peut-être (sur ce téléphone, Android ne le dit pas) : %1$s</string>
+    <string name="plan_cannot_see">Datapavan ne peut pas voir si quelque chose a changé : sur ce téléphone, Android ne le dit pas.</string>
+    <string name="finding_installed_apps_title">A installé d\'autres applis</string>
+    <string name="finding_installed_apps_body">Android a enregistré que cette appli a installé %1$s. Sur ce téléphone, Android ne dit pas si elle est encore autorisée à installer des applis. C\'est ainsi que les logiciels malveillants se propagent. Ne l\'autorisez que pour des boutiques de confiance.</string>
+    <string name="plan_installed_title">%1$s a installé d\'autres applis</string>
+    <string name="plan_installed_body">Elle a installé %1$s. Sur ce téléphone, Android ne dit pas si elle est encore autorisée à installer des applis. Si sa page montre que c\'est autorisé, désactivez cela, sauf si c\'est ainsi que vous installez vos applis.</string>
+    <string name="plan_short_installed">A installé d\'autres applis</string>
+    <string name="journal_cannot_see">Ouvert. Datapavan ne peut pas voir si quelque chose a changé : sur ce téléphone, Android ne le dit pas.</string>
 </resources>

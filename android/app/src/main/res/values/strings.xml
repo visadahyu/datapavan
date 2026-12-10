@@ -946,4 +946,84 @@
     <string name="android_label_unused_app_setting">Pause app activity if unused</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">Allow restricted settings</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <!-- The plain card's line "What it can reach" (plain_reach_title) where Android showed some access and refused to
+         show some: %1$s is what it showed, as plain_reach_none's list names it; %2$s Android's labels of the kinds it
+         refused to show, and "VPN permission" (dormant_vpn), joined by list_separator (decision 3). -->
+    <string name="plain_reach_unread">%1$s. Cannot be read on this phone: %2$s</string>
+    <!-- The same line where Android showed nothing and refused to show some: never "none" (decision 2). %1$s as above. -->
+    <string name="plain_reach_unread_only">Cannot be read on this phone: %1$s</string>
+    <!-- On an app's page, under "Special access", one kind Android refused to show; %1$s is Android's label of the kind,
+         read from the phone. A button with the same label, to Android's page for this app and kind, follows (decision 3). -->
+    <string name="access_unread_line">%1$s: cannot be read on this phone</string>
+    <!-- On a VPN app's page, under "Special access": Android refused to show whether the app may start a VPN, and
+         neither the always-on VPN nor the VPN running now shows it allowed (decision 6). A button to Android's VPN
+         settings follows. -->
+    <string name="access_vpn_unread">VPN permission: cannot be read on this phone. It may still be allowed.</string>
+    <!-- Under the lines above, once. -->
+    <string name="access_unread_note">Android on this phone does not let Datapavan see these. Each button opens Android\'s own page, which shows them.</string>
+    <!-- The phone's page: an item of information where Android refused to show the access of some apps that are not
+         system apps (decision 4). Its lines
+         (access_unread_count, access_unread_vpn_count) and a button to Android's own list of each kind follow. -->
+    <string name="finding_access_unread_title">Some apps\' access cannot be read on this phone</string>
+    <string name="finding_access_unread_body">Android on this phone does not let Datapavan see which apps have these kinds of access. Each button opens Android\'s own list, which shows them. Look there for an app you do not expect.</string>
+    <!-- One kind in the item above: %1$s is Android's label of the kind, read from the phone; %2$d how many installed
+         apps that are not system apps ask for it in their manifest, never 0: a kind no such app asks for is not listed. -->
+    <plurals name="access_unread_count">
+        <item quantity="one">%1$s: %2$d app that is not preinstalled asks for it.</item>
+        <item quantity="other">%1$s: %2$d apps that are not preinstalled ask for it.</item>
+    </plurals>
+    <!-- The VPN permission in the item above: %1$s is Android's label of its VPN settings, read from the phone; %2$d how
+         many VPN apps that are not system apps Android did not show as allowed or not. -->
+    <plurals name="access_unread_vpn_count">
+        <item quantity="one">%1$s: %2$d VPN app that is not preinstalled.</item>
+        <item quantity="other">%1$s: %2$d VPN apps that are not preinstalled.</item>
+    </plurals>
+    <!-- The overview's phone line, after device_all_clear or summary_phone_look, while the item above shows: never
+         "No phone-wide risks found." alone (decision 4). -->
+    <string name="summary_phone_unread">Some apps\' access cannot be read on this phone.</string>
+    <!-- The unused apps' section's opening where some app listed may still hold access Android refused to show
+         (decision 7). %1$d is a number of days, 90. -->
+    <plurals name="dormant_intro_may">
+        <item quantity="one">Android takes permissions back from most apps you stop using, but not from every app, and never special access. These apps were not opened for %1$d day or more. Each still holds something, or may: Android on this phone does not show all of it.</item>
+        <item quantity="other">Android takes permissions back from most apps you stop using, but not from every app, and never special access. These apps were not opened for %1$d days or more. Each still holds something, or may: Android on this phone does not show all of it.</item>
+    </plurals>
+    <!-- One unused app: %1$d is a number of days; %2$s what it still holds, as in dormant_line; %3$s Android's labels of
+         the kinds it may still hold, and "VPN permission" (dormant_vpn), joined by list_separator (decision 7). -->
+    <plurals name="dormant_line_may">
+        <item quantity="one">Not opened for %1$d day. Still holds: %2$s. May still hold: %3$s. Android on this phone does not say.</item>
+        <item quantity="other">Not opened for %1$d days. Still holds: %2$s. May still hold: %3$s. Android on this phone does not say.</item>
+    </plurals>
+    <!-- One unused app whose only access is one Android refused to show: %1$d is a number of days; %2$s as %3$s above. -->
+    <plurals name="dormant_line_may_only">
+        <item quantity="one">Not opened for %1$d day. May still hold: %2$s. Android on this phone does not say.</item>
+        <item quantity="other">Not opened for %1$d days. May still hold: %2$s. Android on this phone does not say.</item>
+    </plurals>
+    <!-- A plan card, under plan_holds: %1$s is Android's labels of the kinds Android refused to show for the card's
+         app, and "VPN permission" (dormant_vpn), joined by list_separator; their pages follow as buttons (decision 8). -->
+    <string name="plan_may_also_hold">May also hold (Android on this phone does not say): %1$s</string>
+    <!-- The same, on a card whose app holds nothing Android showed. -->
+    <string name="plan_may_hold">May hold (Android on this phone does not say): %1$s</string>
+    <!-- A plan card once the user is back, where nothing it can read changed and its pages include a kind Android
+         refused to show: in place of plan_nothing_yet (decision 8). -->
+    <string name="plan_cannot_see">Datapavan cannot see whether it changed: Android on this phone does not say.</string>
+    <!-- An app the phone records as the installer of installed apps, where Android refused to show whether it may still
+         install apps (decision 5). %1$s is the names of up to three of those apps, with finding_and_more's count of the
+         rest. Never "can install", which claims the grant. -->
+    <string name="finding_installed_apps_title">Installed other apps</string>
+    <string name="finding_installed_apps_body">Android records that this app installed %1$s. Android on this phone does not say whether it may still install apps. Malware spreads this way. Allow it only for app stores you trust.</string>
+    <!-- The plan's card for the app above (decision 5; the coordinator's decision of 2026-12-10): never "can install
+         apps", which claims the grant. %1$s in the title is the app's name; in the body, the names of up to three of
+         the apps it installed, as in finding_installed_apps_body. Its button opens Android's page for this app,
+         labelled as Android names it. -->
+    <string name="plan_installed_title">%1$s installed other apps</string>
+    <string name="plan_installed_body">It installed %1$s. Android on this phone does not say whether it may still install apps. If its page shows it allowed, turn it off unless it is how you install apps.</string>
+    <!-- The same card's short name, in "Also:" on a card of the same app, and in the journal. -->
+    <string name="plan_short_installed">Installed other apps</string>
+    <!-- In the journal, a card the user opened and came back from where nothing Datapavan reads changed, and a page
+         opened was of a kind Android refuses to show of that app: in place of journal_nothing_changed ("Opened, nothing
+         changed"), the coordinator's decision of 2026-12-10. -->
+    <string name="journal_cannot_see">Opened. Datapavan cannot see whether it changed: Android on this phone does not say.</string>
 </resources>
