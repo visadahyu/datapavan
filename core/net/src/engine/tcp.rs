@@ -682,6 +682,13 @@ async fn upstream(
         if shared.is_tunnel_dns(destination.ip()) && destination.port() == 53 {
             shared.lookup_asked(uid);
         }
+        // Option B's prototype dials a direct app's connection to its stand-in by name (engine/standins_b.rs).
+        #[cfg(feature = "standins-b")]
+        if let Some((upstream, proxied)) =
+            super::standins_b::dial_direct(shared, uid, (app, destination)).await
+        {
+            return Some((uid, upstream, Some(share), None, None, proxied));
+        }
         let (upstream, via, proxied) = match shared.route(uid, destination) {
             // Android 17's local network (M1), directly or through the tool, which would reach it under its own grant
             // (E7): an app without its own grant is refused before anything leaves.
@@ -1722,6 +1729,45 @@ mod tests {
             log_destinations: false,
         }));
         (shared, platform)
+    }
+
+    /// Option B's prototype end to end on TCP (its plan's point 5): a held SYN to a B stand-in, of an app whose route is
+    /// direct (here the chained tool's own), leaves for the address option A's way gave the stand-in's name, from a
+    /// protected socket, directly and through no tool.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_to_a_b_stand_in_leaves_for_its_names_address() -> io::Result<()> {
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let (shared, platform) = owned(10_200);
+        let mut query = vec![0x77, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        query.extend_from_slice(b"\x04site\x07example\x00\x00\x01\x00\x01");
+        let mut answer = query.clone();
+        answer[2] = 0x81;
+        answer[3] = 0x80;
+        answer[7] = 1;
+        answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1]);
+        shared
+            .resolver
+            .keep_for_tests(&answer, shared.clock.since_boot());
+        let stand_in = lock(&shared.stand_ins)
+            .address_b("site.example", true)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        let Some((named, stream, _, via, tunnel, false)) =
+            upstream(&shared, app, SocketAddr::new(IpAddr::V4(stand_in), port)).await
+        else {
+            unreachable!("decided")
+        };
+        assert_eq!(named, Some(10_200));
+        assert!(via.is_none() && tunnel.is_none(), "directly");
+        assert_eq!(
+            stream?.peer_addr()?,
+            SocketAddr::from(([127, 0, 0, 1], port))
+        );
+        assert!(platform.protected.load(Ordering::SeqCst) >= 1);
+        let (_accepted, _) = listener.accept().await?;
+        Ok(())
     }
 
     /// ADR 0058 end to end on TCP, with the network part's known apps set: Android's resolver's DNS over TLS (UID 1051 or

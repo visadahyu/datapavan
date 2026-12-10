@@ -13,17 +13,24 @@
 //! no data where A gets addresses, so that the app connects over IPv4 to its stand-in (ADR 0038). Every other question
 //! goes A's way, HTTPS and SVCB without their address hints.
 
+use super::beneath::{self, Tried};
+use super::chain::Route;
 use super::resolver;
-use super::unnamed::LookupRoute;
-use super::{Engine, Shared, lock};
+use super::tcp::Blocked;
+use super::unnamed::{AID_DNS, LookupRoute};
+use super::upstream::{connect_tcp, local_refused};
+use super::{Counters, Engine, Shared, lock};
 use crate::answers::{self, A, AAAA, TYPE_PTR};
+use crate::packet::UDP;
 use crate::standins::{CAPACITY, is_stand_in};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
-use std::net::IpAddr;
+use std::io;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use tokio::net::TcpStream;
 
 /// The internet's class.
 const CLASS_IN: u16 = 1;
@@ -137,6 +144,14 @@ struct Counts {
     ptr: AtomicU64,
     /// How often the gate turned, on or off.
     turns: AtomicU64,
+    /// Direct apps' connections to B's stand-ins: dialled by name, failed (no address answered, or none was given),
+    /// met with a stand-in the map no longer held, and addresses skipped by Android 17's local-network rule or by
+    /// tracker blocking's address ties.
+    dialled: AtomicU64,
+    failed: AtomicU64,
+    unknown: AtomicU64,
+    refused_local: AtomicU64,
+    refused_tie: AtomicU64,
 }
 
 /// B's state in the running engine.
@@ -292,7 +307,7 @@ impl Shared {
         let _ = writeln!(
             out,
             "standins-b mode {} fetch {} held {held} b {marked} full {} off {} asked {} given {} real {} ptr {} turns {} \
-             asked-by {}",
+             asked-by {} dialled {} failed {} unknown {} refused-local {} refused-tie {}",
             b.mode().word(),
             if b.fetch() { "on" } else { "off" },
             n(&c.full),
@@ -307,6 +322,11 @@ impl Shared {
             } else {
                 askers.join(",")
             },
+            n(&c.dialled),
+            n(&c.failed),
+            n(&c.unknown),
+            n(&c.refused_local),
+            n(&c.refused_tie),
         );
         out
     }
@@ -469,6 +489,116 @@ pub(super) fn gave_stand_in(answer: &[u8]) -> bool {
             .first()
             .is_some_and(|&(ip, _)| is_stand_in(ip))
     })
+}
+
+/// A direct app's TCP connection to a stand-in the map holds with B's mark, dialled by its name (the plan's point 5),
+/// as `tcp::upstream` asks once Android named its app `uid`: whatever B's mode or gate is now (the plan's audit, M4),
+/// for an app whose route is direct, the chained tool's own included. `None` for any other connection, which goes by
+/// its route as before: a chained app's to the tool by name, a tunnelled app's refused until B's tunnels are built, a
+/// stand-in the map does not hold, or holds for the chain alone, refused (`Shared::route`).
+///
+/// The name is resolved as option A would resolve it now ([`resolve_direct`], the plan's audit, C1), and each address,
+/// IPv4 first, is checked again before anything leaves for it (M3): Android 17's local-network rule for the app's own
+/// grant, tracker blocking's address ties, and the network's own proxy, which takes the dialled address. An address a
+/// check refuses is skipped; the first that answers is the connection. With none, the app gets the first refusal (a
+/// reset, or tracker blocking's) or the last failure. The second value says whether it went through the network's
+/// proxy.
+pub(super) async fn dial_direct(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    (app, destination): (SocketAddr, SocketAddr),
+) -> Option<(io::Result<TcpStream>, bool)> {
+    if !is_stand_in(destination.ip()) || !lock(&shared.stand_ins).is_b(destination.ip()) {
+        return None;
+    }
+    if !matches!(shared.app_route(uid), Route::Direct) {
+        return None;
+    }
+    let b = &shared.standins_b;
+    let refused = || io::Error::from(io::ErrorKind::ConnectionRefused);
+    if shared.tunnels.holds_every_app() {
+        return Some((Err(refused()), false));
+    }
+    let Some(name) = lock(&shared.stand_ins).name(destination.ip()) else {
+        count(&b.counts.unknown);
+        return Some((Err(refused()), false));
+    };
+    let addresses = resolve_direct(shared, uid, &name).await;
+    let mut refusal: Option<io::Error> = None;
+    let mut failure: Option<io::Error> = None;
+    for ip in addresses {
+        let target = SocketAddr::new(ip, destination.port());
+        if shared.to_local_network(target) && local_refused(shared, uid, target).await {
+            count(&b.counts.refused_local);
+            refusal.get_or_insert_with(refused);
+            continue;
+        }
+        if let Some(entry) = shared.address_verdict(uid, ip) {
+            Counters::add(&shared.counters.blocked_addresses, 1);
+            count(&b.counts.refused_tie);
+            refusal.get_or_insert_with(|| Blocked::error(entry));
+            continue;
+        }
+        let tried = match shared.beneath_for(target) {
+            None => Tried::Done(connect_tcp(shared, target).await),
+            Some(held) => beneath::first(shared, held, target).await,
+        };
+        match beneath::finish(shared, tried, uid, (app, target)).await {
+            (Ok(stream), proxied) => {
+                count(&b.counts.dialled);
+                return Some((Ok(stream), proxied));
+            }
+            (Err(error), _) => failure = Some(error),
+        }
+    }
+    count(&b.counts.failed);
+    Some((Err(failure.or(refusal).unwrap_or_else(refused)), false))
+}
+
+/// The addresses of `name` for a direct app `uid`'s connection, IPv4 first, as option A resolves a lookup Android names
+/// no app for now (the plan's audit, C1): from the answer A's own way gave and keeps, the default tunnel's, the
+/// encrypted ways' or the tool's, and once that ran out, from that way again by exactly A's rungs and A's plain rule
+/// (plain only for local names and the tool's learned names, outside strict); with nothing routed any more, by the way
+/// A sends such a lookup then. Never a new path to the network's resolver. AAAA is asked only for a name with no IPv4
+/// address. The app's own blocking rows then apply to the answer, its CNAME chain included.
+pub(super) async fn resolve_direct(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    name: &str,
+) -> Vec<IpAddr> {
+    let dns = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+    let Some(way) = shared.lookup_route(Some(AID_DNS), UDP, dns) else {
+        return Vec::new();
+    };
+    for kind in [A, AAAA] {
+        let Some(asked) = crate::hygiene::query_for(name, kind) else {
+            return Vec::new();
+        };
+        let query = asked.as_query();
+        let answer = match &way {
+            LookupRoute::Tunnel(_) | LookupRoute::Encrypted(_) => {
+                resolver::answer_unnamed(shared, &query, true, &way).await
+            }
+            LookupRoute::Route(Route::Direct) if shared.resolver.on() => {
+                resolver::answer(shared, &query, true, Some(AID_DNS)).await
+            }
+            LookupRoute::Route(Route::Direct) => resolver::network(shared, &asked)
+                .await
+                .and_then(|upstream| asked.answer(&upstream, None)),
+            LookupRoute::Route(_) => return Vec::new(),
+        };
+        let Some(mut answer) = answer else {
+            continue;
+        };
+        shared.answer_blocked(uid, &query, &mut answer);
+        let addresses: Vec<IpAddr> = crate::dns::response(&answer)
+            .map(|read| read.addresses.into_iter().map(|(ip, _)| ip).collect())
+            .unwrap_or_default();
+        if !addresses.is_empty() {
+            return addresses;
+        }
+    }
+    Vec::new()
 }
 
 impl Engine {
@@ -772,7 +902,7 @@ mod tests {
         assert!(
             shared
                 .standins_b_status()
-                .ends_with("off 2 asked 1 given 1 real 0 ptr 0 turns 2 asked-by 10123\n"),
+                .contains("off 2 asked 1 given 1 real 0 ptr 0 turns 2 asked-by 10123 "),
             "{}",
             shared.standins_b_status()
         );
@@ -902,6 +1032,248 @@ mod tests {
         let six = answer(&shared, &app_query("nowhere.example", AAAA), false, &way).await;
         assert_eq!(read(six.as_ref()), (vec![], 0));
         assert_eq!(a_failed(&shared), "2", "nothing asked");
+    }
+
+    /// Step 4's world: a chain that sends [`CHAINED`] through a tool, so that a lookup Android names no app for goes
+    /// option A's encrypted way; `site.example` answered there with `address`, kept; and its B stand-in at `port`.
+    fn dialling(shared: &Arc<Shared>, address: [u8; 4], port: u16) -> SocketAddr {
+        use super::super::Chain;
+        let chain = Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: TOOL,
+            apps: Some(std::iter::once(CHAINED).collect()),
+            udp: true,
+            log_destinations: false,
+        };
+        *lock(&shared.chain) = Some(Arc::new(chain));
+        let query = app_query("site.example", A);
+        keep(shared, &upstream(&query, A, &address));
+        let stand_in = lock(&shared.stand_ins)
+            .address_b("site.example", true)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        SocketAddr::new(IpAddr::V4(stand_in), port)
+    }
+
+    const DIRECT: u32 = 10_123;
+    const CHAINED: u32 = 10_124;
+    const TOOL: u32 = 10_200;
+    const APP_END: SocketAddr =
+        SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(10, 1, 10, 1)), 40_000);
+
+    /// The plan's audit, M4 and C1: a direct app's connection to a B stand-in is dialled by its name in every mode, `off`
+    /// included, to the address option A's own way gave and kept (nothing asked again), and the chained tool's own as
+    /// well; a chained app's goes the tool's way; a stand-in of the chain alone, or one the map does not hold, is not
+    /// dialled, nor UDP to a B stand-in, nor a tunnelled app's, until their steps are built.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_direct_apps_connection_is_dialled_by_name_in_every_mode() -> io::Result<()> {
+        let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let shared = Arc::new(shared());
+        let stand_in = dialling(&shared, [127, 0, 0, 1], port);
+        for mode in ["mode off", "mode forced", "mode auto"] {
+            shared.standins_b_command(mode);
+            let Some((Ok(_stream), false)) =
+                dial_direct(&shared, Some(DIRECT), (APP_END, stand_in)).await
+            else {
+                unreachable!("{mode}: dialled directly")
+            };
+            let (_accepted, _) = listener.accept().await?;
+        }
+        let Some((Ok(_stream), false)) =
+            dial_direct(&shared, Some(TOOL), (APP_END, stand_in)).await
+        else {
+            unreachable!("the tool's own: dialled directly")
+        };
+        assert_eq!(
+            a_failed(&shared),
+            "0",
+            "nothing asked again: A's kept answer"
+        );
+        assert!(
+            dial_direct(&shared, Some(CHAINED), (APP_END, stand_in))
+                .await
+                .is_none()
+        );
+        assert!(matches!(
+            shared.route(Some(CHAINED), stand_in),
+            Route::Tool(_)
+        ));
+        assert!(
+            matches!(shared.route(Some(DIRECT), stand_in), Route::Refused),
+            "UDP waits for step 6"
+        );
+        let chained_only = lock(&shared.stand_ins)
+            .address_b("chained.example", false)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        let unknown = SocketAddr::from(([198, 19, 255, 1], port));
+        for other in [SocketAddr::new(IpAddr::V4(chained_only), port), unknown] {
+            assert!(
+                dial_direct(&shared, Some(DIRECT), (APP_END, other))
+                    .await
+                    .is_none()
+            );
+            assert!(matches!(shared.route(Some(DIRECT), other), Route::Refused));
+        }
+        assert!(
+            shared.standins_b_status().contains("dialled 4 failed 0"),
+            "{}",
+            shared.standins_b_status()
+        );
+        // Every app held (ADR 0047, decision 7): nothing is dialled.
+        shared.tunnels.set(&super::super::TunnelSetting {
+            held: true,
+            ..super::super::TunnelSetting::default()
+        });
+        let Some((Err(error), false)) =
+            dial_direct(&shared, Some(DIRECT), (APP_END, stand_in)).await
+        else {
+            unreachable!("held")
+        };
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused);
+        Ok(())
+    }
+
+    /// The plan's audit, C1: a name whose answer A's way no longer keeps is asked again by A's own rungs, and when they
+    /// give nothing the app gets a reset; nothing leaves for it.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_name_no_way_answers_gets_a_reset() -> io::Result<()> {
+        let shared = Arc::new(shared());
+        let _ = dialling(&shared, [127, 0, 0, 1], 9);
+        let stand_in = lock(&shared.stand_ins)
+            .address_b("gone.example", true)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        let Some((Err(error), false)) = dial_direct(
+            &shared,
+            Some(DIRECT),
+            (APP_END, SocketAddr::new(IpAddr::V4(stand_in), 443)),
+        )
+        .await
+        else {
+            unreachable!("refused")
+        };
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused);
+        assert_ne!(a_failed(&shared), "0", "asked again by A's rungs");
+        assert!(shared.standins_b_status().contains("dialled 0 failed 1"));
+        Ok(())
+    }
+
+    /// A platform that answers whether an app holds Android 17's local-network grant.
+    struct Granting(bool);
+
+    impl super::super::Platform for Granting {
+        fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+            None
+        }
+
+        fn protect(&self, _: std::os::fd::RawFd) -> bool {
+            true
+        }
+
+        fn log(&self, _: &[u8]) {}
+
+        fn local_allowed(&self, _: u32) -> Option<bool> {
+            Some(self.0)
+        }
+    }
+
+    /// The plan's audit, M3: Android 17's local-network rule reads the dialled address. A name that resolves to the
+    /// phone's own network is refused for an app without the grant, nothing leaving; for one with it, the address is
+    /// dialled (here a private address no network of the test's holds, within a short bound).
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_local_network_rule_reads_the_dialled_address() {
+        use super::super::ProxySetting;
+        use crate::local::{OnLink, Transport};
+        for granted in [false, true] {
+            let mut shared = super::super::tests::shared_with(Arc::new(Granting(granted)));
+            shared.limits.connect_timeout = std::time::Duration::from_millis(200);
+            let shared = Arc::new(shared);
+            let stand_in = dialling(&shared, [10, 255, 255, 7], 631);
+            shared.apply_proxies(ProxySetting {
+                on_link: OnLink::new([(IpAddr::from([10, 255, 255, 0]), 24)], Transport::Wifi),
+                local_rule: true,
+                ..ProxySetting::default()
+            });
+            assert!(shared.to_local_network(SocketAddr::from(([10, 255, 255, 7], 631))));
+            let Some((Err(error), false)) =
+                dial_direct(&shared, Some(DIRECT), (APP_END, stand_in)).await
+            else {
+                unreachable!("no connection either way")
+            };
+            let status = shared.standins_b_status();
+            if granted {
+                assert!(
+                    status.contains("failed 1 unknown 0 refused-local 0"),
+                    "dialled: {status}"
+                );
+            } else {
+                assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused);
+                assert!(
+                    status.contains("failed 1 unknown 0 refused-local 1"),
+                    "{status}"
+                );
+            }
+        }
+    }
+
+    /// The plan's audit, M3: tracker blocking's address ties read the dialled address. A name that resolves to an
+    /// address tied to blocked names alone, in a company's own network, is refused for an app blocking covers, before
+    /// anything leaves, and counted as blocking counts it.
+    #[tokio::test(flavor = "current_thread")]
+    async fn an_address_tie_reads_the_dialled_address() {
+        let mut shared = shared();
+        shared.organisations = crate::organisations::Organisations::open(Box::new(
+            crate::organisations::tests::sample(),
+        ))
+        .ok();
+        shared.owners = crate::owners::Owners::bundled();
+        let shared = Arc::new(shared);
+        shared.set_blocking(super::super::BlockSetting {
+            on: true,
+            table: Some(Arc::new(crate::blocking::tests::table(&[(
+                "graph.facebook.com",
+                "block",
+            )]))),
+            covered: vec![DIRECT],
+            ..super::super::BlockSetting::default()
+        });
+        let meta = [157, 240, 1, 35];
+        shared.learn(
+            &upstream(&app_query("graph.facebook.com", A), A, &meta),
+            None,
+        );
+        let stand_in = dialling(&shared, meta, 443);
+        let Some((Err(error), false)) =
+            dial_direct(&shared, Some(DIRECT), (APP_END, stand_in)).await
+        else {
+            unreachable!("refused by blocking")
+        };
+        assert!(
+            super::super::tcp::Blocked::of(&error).is_some(),
+            "blocking's refusal: {error}"
+        );
+        assert!(shared.standins_b_status().contains("refused-tie 1"));
+    }
+
+    /// The plan's audit, M3: the network's own proxy takes the dialled address. With the proxy first (the user's choice),
+    /// the connection goes through it by the real address, never by the stand-in, and nothing goes directly.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_networks_proxy_takes_the_dialled_address() -> io::Result<()> {
+        use super::super::beneath::tests::{Lab, OPENED, Proxy, Reply, engine, set_with};
+        let proxy = Proxy::new(Reply::Bytes(OPENED)).await?;
+        let (shared, _lab) = engine(Lab::default(), proxy.at);
+        set_with(&shared, proxy.at, "", true);
+        let stand_in = dialling(&shared, [203, 0, 113, 9], 443);
+        let Some((Ok(_stream), true)) =
+            dial_direct(&shared, Some(DIRECT), (APP_END, stand_in)).await
+        else {
+            unreachable!("through the network's proxy")
+        };
+        assert_eq!(
+            proxy.heads(),
+            ["CONNECT 203.0.113.9:443 HTTP/1.1\r\nHost: 203.0.113.9:443\r\n\r\n"]
+        );
+        Ok(())
     }
 
     /// The setting a handover carries makes the next engine's state as it was.

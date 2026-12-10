@@ -1491,7 +1491,7 @@ async fn key_from_target(
 
 /// The network's resolver's answer to `asked` (ID 0 asked, any back): through Android's resolver on the network
 /// beneath where the network part's Kotlin side carries it, else from a protected socket to the network's DNS server.
-async fn network(shared: &Arc<Shared>, asked: &Asked) -> Option<Vec<u8>> {
+pub(super) async fn network(shared: &Arc<Shared>, asked: &Asked) -> Option<Vec<u8>> {
     // A random ID, as `plain` sends (W8's fix round, review S-m1): plain DNS has only it and the source port
     // against an answer forged off the path. The app's own ID comes back in `Asked::answer`.
     let mut body = asked.upstream(false);
@@ -2772,6 +2772,34 @@ mod tests {
             "through the tool"
         );
         assert_eq!(fake.seen(Carry::Network).len(), 0);
+    }
+
+    /// Option B's prototype (its plan's audit, C1): a direct app's connection to a stand-in is resolved by option A's own
+    /// rungs and plain rule, the network's resolver in plain only for the tool's own name, never for another.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn bs_direct_dial_resolves_by_as_rungs_and_plain_rule() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        shared.tool_name_for_tests("vpn.tool.example");
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let resolve = |name: &'static str| {
+            let shared = Arc::clone(&shared);
+            async move { super::super::standins_b::resolve_direct(&shared, Some(10_123), name).await }
+        };
+        assert_eq!(resolve("other.example").await, Vec::<IpAddr>::new());
+        assert_eq!(
+            fake.seen(Carry::Network).len(),
+            0,
+            "never to the network's resolver in plain"
+        );
+        assert_eq!(resolve("vpn.tool.example").await, [v4(10, 53, 5, 5)]);
+        assert_eq!(
+            fake.seen(Carry::Network).len(),
+            1,
+            "the tool's own name alone"
+        );
     }
 
     /// The tool of ADR 0058's tests, chaining one app.
