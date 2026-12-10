@@ -156,9 +156,9 @@ the pack out.
 signify-openbsd -G -c "Datapavan data-signing key 1" -p datapavan-data-1.pub -s datapavan-data-1.sec
 ```
 
-The secret key is encrypted with a passphrase (bcrypt-pbkdf). It stays on the offline media and their
-backup, and never enters the repository, CI or an online computer. The public key's second line goes into `data/PACK`
-as a `key` line, and the whole `.pub` file is published with the releases, so that anyone can check a
+The secret key is encrypted with a passphrase (bcrypt-pbkdf). It stays on the offline media and, once they are made,
+their encrypted backups, and never enters the repository, CI or an online computer. The public key's second line goes
+into `data/PACK` as a `key` line, and the whole `.pub` file is published with the releases, so that anyone can check a
 pack with `signify` itself.
 
 **Rotation.** A new key is announced in a pack signed by the old one, which names both keys. The next
