@@ -12,8 +12,16 @@
 //! answer with none passes as A gives it, and so does every answer for a name of [`Shared::always_real`]'s. AAAA gets
 //! no data where A gets addresses, so that the app connects over IPv4 to its stand-in (ADR 0038). Every other question
 //! goes A's way, HTTPS and SVCB without their address hints.
+//!
+//! **The connections** to a stand-in the map holds with B's mark go by the connecting app's route, whatever the mode is
+//! now: a direct app's TCP is dialled by name ([`dial_direct`]); a tunnelled app's TCP and UDP go into its tunnel to
+//! the name's IPv4 address, resolved in that tunnel ([`tunnel_to`]), the tunnel's swap writing the address in the
+//! stand-in's place both ways, with a source port of the engine's choosing where two stand-ins of one address would
+//! share the way back (`tunnels::Tunnels::admit_b`); a chained app's go to the tool by name, as before. Direct UDP is
+//! refused until it is built.
 
 use super::beneath::{self, Tried};
+use super::blocks::Path;
 use super::chain::Route;
 use super::resolver;
 use super::tcp::Blocked;
@@ -21,7 +29,7 @@ use super::unnamed::{AID_DNS, LookupRoute};
 use super::upstream::{connect_tcp, local_refused};
 use super::{Counters, Engine, Shared, lock};
 use crate::answers::{self, A, AAAA, TYPE_PTR};
-use crate::packet::UDP;
+use crate::packet::{TCP, UDP};
 use crate::standins::{CAPACITY, is_stand_in};
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -152,6 +160,12 @@ struct Counts {
     unknown: AtomicU64,
     refused_local: AtomicU64,
     refused_tie: AtomicU64,
+    /// Tunnelled apps' connections to B's stand-ins: sent into their tunnel to the name's address, refused for a name
+    /// with IPv6 addresses alone (the tunnel's swap keeps a packet's IP version), and refused for want of a source port
+    /// the way back holds no other flow by (the plan's audit, M2).
+    tunnelled: AtomicU64,
+    v6only: AtomicU64,
+    collision: AtomicU64,
 }
 
 /// B's state in the running engine.
@@ -214,6 +228,11 @@ impl StandInsB {
     /// The map took no name, being full of names used within the floor.
     pub(super) fn count_full(&self) {
         count(&self.counts.full);
+    }
+
+    /// A tunnelled flow found no source port the way back holds no other flow by (`tunnels::Tunnels::admit_b`).
+    pub(super) fn count_collision(&self) {
+        count(&self.counts.collision);
     }
 
     /// A lookup of the app `uid`'s own reached the network part's DNS address, which turns `auto` off for a minute: its
@@ -307,7 +326,8 @@ impl Shared {
         let _ = writeln!(
             out,
             "standins-b mode {} fetch {} held {held} b {marked} full {} off {} asked {} given {} real {} ptr {} turns {} \
-             asked-by {} dialled {} failed {} unknown {} refused-local {} refused-tie {}",
+             asked-by {} dialled {} failed {} unknown {} refused-local {} refused-tie {} tunnelled {} v6only {} \
+             collision {}",
             b.mode().word(),
             if b.fetch() { "on" } else { "off" },
             n(&c.full),
@@ -327,6 +347,9 @@ impl Shared {
             n(&c.unknown),
             n(&c.refused_local),
             n(&c.refused_tie),
+            n(&c.tunnelled),
+            n(&c.v6only),
+            n(&c.collision),
         );
         out
     }
@@ -493,9 +516,9 @@ pub(super) fn gave_stand_in(answer: &[u8]) -> bool {
 
 /// A direct app's TCP connection to a stand-in the map holds with B's mark, dialled by its name (the plan's point 5),
 /// as `tcp::upstream` asks once Android named its app `uid`: whatever B's mode or gate is now (the plan's audit, M4),
-/// for an app whose route is direct, the chained tool's own included. `None` for any other connection, which goes by
-/// its route as before: a chained app's to the tool by name, a tunnelled app's refused until B's tunnels are built, a
-/// stand-in the map does not hold, or holds for the chain alone, refused (`Shared::route`).
+/// for an app whose route is direct, the chained tool's own included. `None` for any other connection: a chained app's
+/// goes to the tool by name, a tunnelled app's into its tunnel ([`tunnel_of`], [`through_tunnel`]), and a stand-in the
+/// map does not hold, or holds for the chain alone, is refused (`Shared::route`).
 ///
 /// The name is resolved as option A would resolve it now ([`resolve_direct`], the plan's audit, C1), and each address,
 /// IPv4 first, is checked again before anything leaves for it (M3): Android 17's local-network rule for the app's own
@@ -527,32 +550,246 @@ pub(super) async fn dial_direct(
     let mut refusal: Option<io::Error> = None;
     let mut failure: Option<io::Error> = None;
     for ip in addresses {
-        let target = SocketAddr::new(ip, destination.port());
-        if shared.to_local_network(target) && local_refused(shared, uid, target).await {
-            count(&b.counts.refused_local);
-            refusal.get_or_insert_with(refused);
-            continue;
+        match dial_address(shared, uid, (app, SocketAddr::new(ip, destination.port()))).await {
+            Ok(dialled) => {
+                count(&b.counts.dialled);
+                return Some((Ok(dialled.0), dialled.1));
+            }
+            Err(Missed::Refused(error)) => {
+                refusal.get_or_insert(error);
+            }
+            Err(Missed::Failed(error)) => failure = Some(error),
         }
+    }
+    count(&b.counts.failed);
+    Some((Err(failure.or(refusal).unwrap_or_else(refused)), false))
+}
+
+/// Why an address of a stand-in's name was not dialled ([`dial_address`]).
+enum Missed {
+    /// A check refused it before anything left: Android 17's local-network rule (a refusal) or tracker blocking's
+    /// address ties (its row's).
+    Refused(io::Error),
+    /// It was dialled, and did not answer.
+    Failed(io::Error),
+}
+
+/// A connection of the app `uid` from `app` to `target`, an address of a stand-in's name, from the engine's own socket,
+/// each check that reads a destination address run on `target` before anything leaves for it (the plan's audit, M3):
+/// Android 17's local-network rule for the app's own grant, tracker blocking's address ties, and the network's own
+/// proxy, which takes `target`. The stream, and whether it went through that proxy.
+async fn dial_address(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    (app, target): (SocketAddr, SocketAddr),
+) -> Result<(TcpStream, bool), Missed> {
+    let b = &shared.standins_b;
+    if shared.to_local_network(target) && local_refused(shared, uid, target).await {
+        count(&b.counts.refused_local);
+        return Err(Missed::Refused(io::ErrorKind::ConnectionRefused.into()));
+    }
+    if let Some(entry) = shared.address_verdict(uid, target.ip()) {
+        Counters::add(&shared.counters.blocked_addresses, 1);
+        count(&b.counts.refused_tie);
+        return Err(Missed::Refused(Blocked::error(entry)));
+    }
+    let tried = match shared.beneath_for(target) {
+        None => Tried::Done(connect_tcp(shared, target).await),
+        Some(held) => beneath::first(shared, held, target).await,
+    };
+    match beneath::finish(shared, tried, uid, (app, target)).await {
+        (Ok(stream), proxied) => Ok((stream, proxied)),
+        (Err(error), _) => Err(Missed::Failed(error)),
+    }
+}
+
+/// The tunnel a connection of the app `uid` to `destination` goes into when `destination` is a stand-in the map holds
+/// with B's mark and the app's route is a tunnel (the plan's point 5): whatever B's mode or gate is now (the plan's
+/// audit, M4). `None` for any other connection, which goes by `Shared::route` as before: a stand-in of the chain alone,
+/// or one the map does not hold, is refused.
+pub(super) fn tunnel_of(shared: &Shared, uid: Option<u32>, destination: SocketAddr) -> Option<u32> {
+    if !is_stand_in(destination.ip()) || !lock(&shared.stand_ins).is_b(destination.ip()) {
+        return None;
+    }
+    match shared.app_route(uid) {
+        Route::Tunnel(t) => Some(t),
+        Route::Direct | Route::Tool(_) | Route::Refused => None,
+    }
+}
+
+/// Where a tunnelled app's connection to a B stand-in goes once its name was resolved in its tunnel ([`tunnel_to`]).
+#[derive(Debug)]
+pub(super) enum Tunnelled {
+    /// Into the tunnel, to this IPv4 address, which the tunnel's swap writes in the stand-in's place.
+    Tunnel(IpAddr),
+    /// Past the tunnel, to this address on the local network, by the tunnel's "local network directly" (ADR 0035,
+    /// question 8).
+    Direct(IpAddr),
+    /// Nowhere: the error the app's refusal is made from, tracker blocking's row in it where blocking refused it.
+    Refused(io::Error),
+}
+
+/// Where the app `uid`'s connection over `protocol` to the B stand-in `destination` goes through its tunnel `t`, its
+/// name resolved inside that tunnel as a tunnelled app's own lookup is on Android 11 (the plan's point 4): the tunnel's
+/// kept answer, else asked through the tunnel of the engine itself, then the app's own blocking rows. UDP asks the
+/// name's verdict first, as `tcp::upstream` asked TCP's (`blocked_before`; the plan's audit, m1).
+///
+/// Each IPv4 address is checked before anything leaves for it (M3): tracker blocking's address ties first; a local one
+/// the tunnel's "local network directly" sends past the tunnel goes there, where the dial checks it again; else the
+/// first the tunnel's peer allows, else the first, which the tunnel refuses as it refuses any address outside its
+/// `AllowedIPs`. IPv4 alone, for TCP and UDP alike: the stand-in is IPv4, and the tunnel's swap keeps a packet's IP
+/// version (`packet::set_ends`), so a name with IPv6 addresses alone is refused, and counted (the plan's audit, m2, as
+/// corrected at this step). Every app held, nothing is asked.
+pub(super) async fn tunnel_to(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    t: u32,
+    destination: SocketAddr,
+    protocol: u8,
+) -> Tunnelled {
+    let b = &shared.standins_b;
+    let refused = || io::Error::from(io::ErrorKind::ConnectionRefused);
+    if shared.tunnels.holds_every_app() {
+        return Tunnelled::Refused(refused());
+    }
+    let Some(name) = lock(&shared.stand_ins).name(destination.ip()) else {
+        count(&b.counts.unknown);
+        return Tunnelled::Refused(refused());
+    };
+    if protocol == UDP
+        && let Some(entry) = shared.verdict(uid, &name, Path::Connection)
+    {
+        return Tunnelled::Refused(Blocked::error(entry));
+    }
+    let (four, six) = resolve_in_tunnel(shared, uid, t, &name).await;
+    if four.is_empty() {
+        count(if six {
+            &b.counts.v6only
+        } else {
+            &b.counts.failed
+        });
+        return Tunnelled::Refused(refused());
+    }
+    let mut refusal: Option<io::Error> = None;
+    let mut outside: Option<IpAddr> = None;
+    for ip in four {
         if let Some(entry) = shared.address_verdict(uid, ip) {
             Counters::add(&shared.counters.blocked_addresses, 1);
             count(&b.counts.refused_tie);
             refusal.get_or_insert_with(|| Blocked::error(entry));
             continue;
         }
-        let tried = match shared.beneath_for(target) {
-            None => Tried::Done(connect_tcp(shared, target).await),
-            Some(held) => beneath::first(shared, held, target).await,
-        };
-        match beneath::finish(shared, tried, uid, (app, target)).await {
-            (Ok(stream), proxied) => {
-                count(&b.counts.dialled);
-                return Some((Ok(stream), proxied));
-            }
-            (Err(error), _) => failure = Some(error),
+        if shared.tunnels.local_directly(t, ip, shared) {
+            return Tunnelled::Direct(ip);
         }
+        if shared.tunnels.allows(t, ip) {
+            count(&b.counts.tunnelled);
+            return Tunnelled::Tunnel(ip);
+        }
+        outside.get_or_insert(ip);
     }
-    count(&b.counts.failed);
-    Some((Err(failure.or(refusal).unwrap_or_else(refused)), false))
+    match outside {
+        Some(ip) => Tunnelled::Tunnel(ip),
+        None => Tunnelled::Refused(refusal.unwrap_or_else(refused)),
+    }
+}
+
+/// The IPv4 addresses of `name` in the tunnel `t` for the app `uid` ([`tunnel_to`]), and, where its A answer had none
+/// and failed not, whether its AAAA answer has any: asked once, so that a name with IPv6 addresses alone is told from
+/// one that failed.
+async fn resolve_in_tunnel(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    t: u32,
+    name: &str,
+) -> (Vec<IpAddr>, bool) {
+    let ask = |kind: u16| async move {
+        let asked = crate::hygiene::query_for(name, kind)?;
+        let query = asked.as_query();
+        let kept = shared
+            .tunnels
+            .cached_answer(t, &query, shared.clock.since_boot());
+        let mut answer = match kept {
+            Some(answer) => answer,
+            None => resolver::through_tunnel(shared, t, &asked).await?,
+        };
+        shared.answer_blocked(uid, &query, &mut answer);
+        let rcode = answer.get(3).map_or(255, |flags| flags & 0x0f);
+        let addresses: Vec<IpAddr> = crate::dns::response(&answer)
+            .map(|read| read.addresses.into_iter().map(|(ip, _)| ip).collect())
+            .unwrap_or_default();
+        Some((addresses, rcode))
+    };
+    match ask(A).await {
+        Some((addresses, rcode)) => {
+            let four: Vec<IpAddr> = addresses.into_iter().filter(IpAddr::is_ipv4).collect();
+            if !four.is_empty() || rcode != 0 {
+                return (four, false);
+            }
+        }
+        None => return (Vec::new(), false),
+    }
+    let six = ask(AAAA)
+        .await
+        .is_some_and(|(addresses, _)| addresses.iter().any(IpAddr::is_ipv6));
+    (Vec::new(), six)
+}
+
+/// A held SYN's way as `tcp::open` has it from `tcp::upstream`, for a tunnelled app's connection to a B stand-in
+/// ([`tunnel_of`]) settled here, before the SYN's port in the engine's table is let go, so that the app's repeated SYN
+/// is absorbed meanwhile (the plan's audit, m3); the wait, at most the tunnel's lookup deadline, also holds the app's
+/// place in its share. Into the tunnel, with the name's address for `tunnels::open_tcp` to swap in; past the tunnel to
+/// the local network, dialled here as a direct app's address is, every check run on it; or refused, the tunnel let go,
+/// for `tcp::open` to record and answer with a reset. Any other way passes as it is, with no address.
+pub(super) async fn through_tunnel(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    (app, destination): (SocketAddr, SocketAddr),
+    (upstream, tunnel, proxied): (io::Result<TcpStream>, Option<u32>, bool),
+) -> (io::Result<TcpStream>, Option<u32>, bool, Option<IpAddr>) {
+    let Some(t) = tunnel.filter(|_| is_stand_in(destination.ip())) else {
+        return (upstream, tunnel, proxied, None);
+    };
+    let b = &shared.standins_b;
+    match tunnel_to(shared, uid, t, destination, TCP).await {
+        Tunnelled::Tunnel(ip) => (upstream, Some(t), proxied, Some(ip)),
+        Tunnelled::Direct(ip) => {
+            match dial_address(shared, uid, (app, SocketAddr::new(ip, destination.port()))).await {
+                Ok((stream, proxied)) => {
+                    count(&b.counts.dialled);
+                    (Ok(stream), None, proxied, None)
+                }
+                Err(Missed::Refused(error) | Missed::Failed(error)) => {
+                    count(&b.counts.failed);
+                    (Err(error), None, false, None)
+                }
+            }
+        }
+        Tunnelled::Refused(error) => (Err(error), None, false, None),
+    }
+}
+
+/// For `udp::into_tunnel`, before what waits is settled: the address a tunnelled app's UDP flow to the B stand-in
+/// `destination` goes to in its tunnel `t` ([`tunnel_to`]), `Ok(None)` for any other destination, or the error its
+/// refusal is made from. Until direct UDP to a B stand-in is built (the plan's step 6), an address the tunnel's "local
+/// network directly" would send past it is refused, and counted as failed, so that no stand-in ever leaves unrewritten.
+pub(super) async fn udp_tunnel(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    t: u32,
+    destination: SocketAddr,
+) -> io::Result<Option<IpAddr>> {
+    if !is_stand_in(destination.ip()) {
+        return Ok(None);
+    }
+    match tunnel_to(shared, uid, t, destination, UDP).await {
+        Tunnelled::Tunnel(ip) => Ok(Some(ip)),
+        Tunnelled::Direct(_) => {
+            count(&shared.standins_b.counts.failed);
+            Err(io::ErrorKind::ConnectionRefused.into())
+        }
+        Tunnelled::Refused(error) => Err(error),
+    }
 }
 
 /// The addresses of `name` for a direct app `uid`'s connection, IPv4 first, as option A resolves a lookup Android names
@@ -1064,7 +1301,7 @@ mod tests {
     /// The plan's audit, M4 and C1: a direct app's connection to a B stand-in is dialled by its name in every mode, `off`
     /// included, to the address option A's own way gave and kept (nothing asked again), and the chained tool's own as
     /// well; a chained app's goes the tool's way; a stand-in of the chain alone, or one the map does not hold, is not
-    /// dialled, nor UDP to a B stand-in, nor a tunnelled app's, until their steps are built.
+    /// dialled, nor UDP to a B stand-in until its step is built; a tunnelled app's goes into its tunnel (`tunnel_of`).
     #[tokio::test(flavor = "current_thread")]
     async fn a_direct_apps_connection_is_dialled_by_name_in_every_mode() -> io::Result<()> {
         let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
@@ -1274,6 +1511,276 @@ mod tests {
             ["CONNECT 203.0.113.9:443 HTTP/1.1\r\nHost: 203.0.113.9:443\r\n\r\n"]
         );
         Ok(())
+    }
+
+    const TUNNELLED: u32 = 10_300;
+
+    /// Step 5's world: the tunnel 1 of `allowed`, "local network directly" as `local`, for [`TUNNELLED`], with a core
+    /// that keeps what it is given; `name`'s A answer of `addresses`, if any, kept in the tunnel's answers; and its B
+    /// stand-in at `port`.
+    fn tunnelling(
+        shared: &Arc<Shared>,
+        (allowed, local): (&str, bool),
+        (name, addresses): (&str, &[[u8; 4]]),
+        port: u16,
+    ) -> SocketAddr {
+        use super::super::tunnels::tests::{keep_in_tunnel, kept_tunnel};
+        let _ = kept_tunnel(shared, allowed, local);
+        if !addresses.is_empty() {
+            keep_in_tunnel(shared, 1, &answer_of(&app_query(name, A), addresses));
+        }
+        let stand_in = lock(&shared.stand_ins)
+            .address_b(name, true)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        SocketAddr::new(IpAddr::V4(stand_in), port)
+    }
+
+    /// A resolver's answer to the A query `query`: one record for each of `addresses`, to live 60 s.
+    fn answer_of(query: &[u8], addresses: &[[u8; 4]]) -> Vec<u8> {
+        let mut out = query.to_vec();
+        out[2] = 0x81;
+        out[3] = 0x80;
+        out[7] = u8::try_from(addresses.len()).unwrap_or(0);
+        for address in addresses {
+            out.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+            out.extend_from_slice(address);
+        }
+        out
+    }
+
+    /// The plan's point 5 and its audit's M4: a tunnelled app's connection to a B stand-in goes into its tunnel in every
+    /// mode, `off` included, to the address the tunnel's own answer gives the name, for TCP and UDP; `Shared::route`
+    /// still refuses it, and so does B for a direct app's (dialled by name instead), a stand-in of the chain alone, and
+    /// one the map does not hold.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_tunnelled_apps_connection_goes_into_its_tunnel_in_every_mode() {
+        let shared = Arc::new(shared());
+        let stand_in = tunnelling(
+            &shared,
+            ("0.0.0.0/0", false),
+            ("site.example", &[SITE]),
+            443,
+        );
+        for mode in ["mode off", "mode forced", "mode auto"] {
+            shared.standins_b_command(mode);
+            assert_eq!(
+                tunnel_of(&shared, Some(TUNNELLED), stand_in),
+                Some(1),
+                "{mode}"
+            );
+        }
+        assert!(matches!(
+            shared.route(Some(TUNNELLED), stand_in),
+            Route::Refused
+        ));
+        assert_eq!(tunnel_of(&shared, Some(DIRECT), stand_in), None);
+        let chained_only = lock(&shared.stand_ins)
+            .address_b("chained.example", false)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        for other in [
+            SocketAddr::new(IpAddr::V4(chained_only), 443),
+            SocketAddr::from(([198, 19, 255, 1], 443)),
+            SocketAddr::from((SITE, 443)),
+        ] {
+            assert_eq!(tunnel_of(&shared, Some(TUNNELLED), other), None, "{other}");
+        }
+        for protocol in [TCP, UDP] {
+            let to = tunnel_to(&shared, Some(TUNNELLED), 1, stand_in, protocol).await;
+            assert!(
+                matches!(to, Tunnelled::Tunnel(ip) if ip == IpAddr::from(SITE)),
+                "{protocol}: {to:?}"
+            );
+        }
+        assert!(
+            shared
+                .standins_b_status()
+                .contains("tunnelled 2 v6only 0 collision 0"),
+            "{}",
+            shared.standins_b_status()
+        );
+    }
+
+    /// The plan's audit, M3 and m2 as corrected: the tunnel's answer is checked address by address. An address the
+    /// tunnel's peer allows is taken before one it does not; one outside alone is given, for the tunnel to refuse as it
+    /// refuses any; a local one goes past the tunnel where "local network directly" is on; a name with IPv6 addresses
+    /// alone is refused, and counted; one no answer is had for, or a stand-in the map does not hold, is refused.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_tunnels_answer_is_checked_address_by_address() {
+        let to = |shared: Arc<Shared>, destination: SocketAddr| async move {
+            tunnel_to(&shared, Some(TUNNELLED), 1, destination, TCP).await
+        };
+        let shared = Arc::new(shared());
+        let stand_in = tunnelling(
+            &shared,
+            ("10.77.0.0/24, 93.184.216.0/24", false),
+            ("site.example", &[[10, 1, 2, 3], SITE]),
+            443,
+        );
+        let given = to(Arc::clone(&shared), stand_in).await;
+        assert!(
+            matches!(given, Tunnelled::Tunnel(ip) if ip == IpAddr::from(SITE)),
+            "{given:?}"
+        );
+        let shared = Arc::new(super::super::tests::shared());
+        let stand_in = tunnelling(
+            &shared,
+            ("10.0.0.0/8", false),
+            ("site.example", &[SITE]),
+            443,
+        );
+        let given = to(Arc::clone(&shared), stand_in).await;
+        assert!(
+            matches!(given, Tunnelled::Tunnel(ip) if ip == IpAddr::from(SITE)),
+            "{given:?}"
+        );
+        assert!(
+            shared.standins_b_status().contains("tunnelled 0"),
+            "outside: not counted"
+        );
+        let shared = Arc::new(super::super::tests::shared());
+        let printer = [192, 168, 1, 10];
+        let stand_in = tunnelling(
+            &shared,
+            ("0.0.0.0/0", true),
+            ("printer.example", &[printer]),
+            631,
+        );
+        let given = to(Arc::clone(&shared), stand_in).await;
+        assert!(
+            matches!(given, Tunnelled::Direct(ip) if ip == IpAddr::from(printer)),
+            "{given:?}"
+        );
+        let shared = Arc::new(super::super::tests::shared());
+        let stand_in = tunnelling(&shared, ("0.0.0.0/0", false), ("six.example", &[]), 443);
+        let keep = |answer: &[u8]| super::super::tunnels::tests::keep_in_tunnel(&shared, 1, answer);
+        keep(&no_data_kept(&app_query("six.example", A)));
+        let six = app_query("six.example", AAAA);
+        keep(&upstream(
+            &six,
+            AAAA,
+            &[
+                0x20, 1, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x88, 0x88,
+            ],
+        ));
+        let given = to(Arc::clone(&shared), stand_in).await;
+        assert!(matches!(given, Tunnelled::Refused(_)), "{given:?}");
+        assert!(
+            shared.standins_b_status().contains("v6only 1"),
+            "{}",
+            shared.standins_b_status()
+        );
+        // "No such name", kept: refused, counted as failed.
+        let shared = Arc::new(super::super::tests::shared());
+        let stand_in = tunnelling(&shared, ("0.0.0.0/0", false), ("gone.example", &[]), 443);
+        let mut gone = no_data_kept(&app_query("gone.example", A));
+        gone[3] = 0x83;
+        super::super::tunnels::tests::keep_in_tunnel(&shared, 1, &gone);
+        let given = to(Arc::clone(&shared), stand_in).await;
+        assert!(matches!(given, Tunnelled::Refused(_)), "{given:?}");
+        let unknown = to(
+            Arc::clone(&shared),
+            SocketAddr::from(([198, 19, 255, 1], 443)),
+        )
+        .await;
+        assert!(matches!(unknown, Tunnelled::Refused(_)), "{unknown:?}");
+        assert!(
+            shared.standins_b_status().contains("failed 1 unknown 1 "),
+            "{}",
+            shared.standins_b_status()
+        );
+    }
+
+    /// The plan's audit, m1 and M3: tracker blocking reads a stand-in's name for a tunnelled app's UDP, as
+    /// `blocked_before` reads it for TCP, and the resolved address for both: a name tied to blocked names alone is
+    /// refused by blocking's row. Every app held, nothing is asked.
+    #[tokio::test(flavor = "current_thread")]
+    async fn blocking_reads_the_name_for_udp_and_the_address_for_both() {
+        let mut shared = shared();
+        shared.organisations = crate::organisations::Organisations::open(Box::new(
+            crate::organisations::tests::sample(),
+        ))
+        .ok();
+        shared.owners = crate::owners::Owners::bundled();
+        let shared = Arc::new(shared);
+        shared.set_blocking(super::super::BlockSetting {
+            on: true,
+            table: Some(Arc::new(crate::blocking::tests::table(&[(
+                "graph.facebook.com",
+                "block",
+            )]))),
+            covered: vec![TUNNELLED],
+            ..super::super::BlockSetting::default()
+        });
+        let meta = [157, 240, 1, 35];
+        shared.learn(
+            &upstream(&app_query("graph.facebook.com", A), A, &meta),
+            None,
+        );
+        let named = tunnelling(
+            &shared,
+            ("0.0.0.0/0", false),
+            ("graph.facebook.com", &[meta]),
+            3_478,
+        );
+        let Tunnelled::Refused(error) = tunnel_to(&shared, Some(TUNNELLED), 1, named, UDP).await
+        else {
+            unreachable!("refused by its name")
+        };
+        assert!(Blocked::of(&error).is_some(), "{error}");
+        assert!(shared.standins_b_status().contains("refused-tie 0"));
+        super::super::tunnels::tests::keep_in_tunnel(
+            &shared,
+            1,
+            &answer_of(&app_query("other.example", A), &[meta]),
+        );
+        let tied = lock(&shared.stand_ins)
+            .address_b("other.example", true)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        for protocol in [TCP, UDP] {
+            let destination = SocketAddr::new(IpAddr::V4(tied), 443);
+            let Tunnelled::Refused(error) =
+                tunnel_to(&shared, Some(TUNNELLED), 1, destination, protocol).await
+            else {
+                unreachable!("refused by the address")
+            };
+            assert!(Blocked::of(&error).is_some(), "{protocol}: {error}");
+        }
+        assert!(shared.standins_b_status().contains("refused-tie 2"));
+        shared.tunnels.set(&super::super::TunnelSetting {
+            held: true,
+            ..shared.tunnels.setting()
+        });
+        let Tunnelled::Refused(error) = tunnel_to(&shared, Some(TUNNELLED), 1, named, TCP).await
+        else {
+            unreachable!("held")
+        };
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionRefused);
+    }
+
+    /// Until direct UDP to a B stand-in is built (the plan's step 6), a tunnelled app's datagram whose name's address
+    /// "local network directly" would send past the tunnel is refused, so that no stand-in leaves unrewritten; a
+    /// destination that is no stand-in passes untouched.
+    #[tokio::test(flavor = "current_thread")]
+    async fn udp_past_the_tunnel_waits_for_step_six() {
+        let shared = Arc::new(shared());
+        let printer = [192, 168, 1, 10];
+        let stand_in = tunnelling(
+            &shared,
+            ("0.0.0.0/0", true),
+            ("printer.example", &[printer]),
+            631,
+        );
+        assert!(
+            udp_tunnel(&shared, Some(TUNNELLED), 1, stand_in)
+                .await
+                .is_err()
+        );
+        assert!(shared.standins_b_status().contains("failed 1"));
+        let site = SocketAddr::from((SITE, 443));
+        assert!(matches!(
+            udp_tunnel(&shared, Some(TUNNELLED), 1, site).await,
+            Ok(None)
+        ));
     }
 
     /// The setting a handover carries makes the next engine's state as it was.

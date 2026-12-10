@@ -891,7 +891,7 @@ const TUNNEL_WAIT: Duration = LOOKUP_DEADLINE;
 /// The answer to `asked` from the DNS server of the tunnel `t`'s configuration, asked through the tunnel by the engine
 /// itself (ADR 0058, decision 3), under a random ID. The tunnel's task starts if it does not run. `None` when it gives
 /// none in time.
-async fn through_tunnel(shared: &Arc<Shared>, t: u32, asked: &Asked) -> Option<Vec<u8>> {
+pub(super) async fn through_tunnel(shared: &Arc<Shared>, t: u32, asked: &Asked) -> Option<Vec<u8>> {
     /// The query's place in the tunnel's table, given back with the wait, whether the answer came or the lookup gave up.
     struct Asking<'a>(&'a Shared, super::tunnels::BackKey);
     impl Drop for Asking<'_> {

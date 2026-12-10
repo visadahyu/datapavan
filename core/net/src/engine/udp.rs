@@ -3646,7 +3646,15 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
             Some(LookupRoute::Route(route)) => route.clone(),
             // Only a flow of lookups to the network part's DNS address goes so, never a mapping.
             Some(LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => Route::Refused,
-            None => shared.route(uid, destination),
+            None => {
+                // Option B's prototype sends a tunnelled app's datagrams to its stand-in into its tunnel
+                // (engine/standins_b.rs).
+                #[cfg(feature = "standins-b")]
+                let tunnelled = super::standins_b::tunnel_of(shared, uid, destination);
+                #[cfg(not(feature = "standins-b"))]
+                let tunnelled = None;
+                tunnelled.map_or_else(|| shared.route(uid, destination), Route::Tunnel)
+            }
         };
         if let Route::Tunnel(t) = route {
             return into_tunnel(key, uid, t, context).await;
@@ -3687,6 +3695,13 @@ async fn into_tunnel(
     t: u32,
     (tun, shared, flows, _): Context<'_>,
 ) {
+    // Option B's prototype: a stand-in's name is resolved in the tunnel before what waits is sorted; what the app sends
+    // meanwhile waits behind it (engine/standins_b.rs).
+    #[cfg(feature = "standins-b")]
+    let real = match super::standins_b::udp_tunnel(shared, uid, t, key.1).await {
+        Ok(real) => real,
+        Err(error) => return b_refused(key, uid, &error, (tun, shared, flows)).await,
+    };
     let waiting: Vec<Vec<u8>> = {
         let mut table = lock(flows);
         let settled = table.settle(key, uid, shared.limits.udp_reask);
@@ -3699,7 +3714,49 @@ async fn into_tunnel(
             .collect()
     };
     if !waiting.is_empty() {
+        #[cfg(feature = "standins-b")]
+        super::tunnels::open_udp(shared, tun, (key, uid, t), waiting, real).await;
+        #[cfg(not(feature = "standins-b"))]
         super::tunnels::open_udp(shared, tun, (key, uid, t), waiting).await;
+    }
+}
+
+/// A tunnelled app's UDP flow to a B stand-in that its tunnel cannot carry ([`super::standins_b::udp_tunnel`]), refused
+/// as a flow the route refuses is: recorded, what the rule says the app sent dropped, and the app told the destination
+/// cannot be reached; where tracker blocking refused the name, recorded as blocked and counted so, and told "port
+/// unreachable", as the network part refuses QUIC elsewhere (ADR 0053, decision 4).
+#[cfg(feature = "standins-b")]
+async fn b_refused(
+    key: (SocketAddr, SocketAddr),
+    uid: Option<u32>,
+    error: &io::Error,
+    (tun, shared, flows): (&Arc<Tun>, &Arc<Shared>, &UdpFlows),
+) {
+    let (_, mut flow) = begin_udp(shared, key.0, key.1, uid);
+    let Some(entry) = super::tcp::Blocked::of(error) else {
+        flow.outcome = Outcome::Unreachable;
+        return udp_failed(key, flow, tun, shared, flows).await;
+    };
+    flow.outcome = Outcome::Blocked;
+    flow.blocked = shared
+        .row_sdk(entry)
+        .map(|sdk| Box::new(super::BlockedBy { sdk }));
+    shared.record(flow);
+    shared.count_block(uid, entry, false);
+    let waiting = {
+        let mut table = lock(flows);
+        let settled = table.settle(key, uid, shared.limits.udp_reask);
+        table.forget(key.0);
+        count_drops(shared, settled.drops());
+        settled.leave
+    };
+    let refusal = waiting.first().and_then(|Waiter { item: first, .. }| {
+        packet::parse(first)
+            .ok()
+            .and_then(|parsed| packet::unreachable(first, &parsed, Unreachable::Port))
+    });
+    if let Some(refusal) = refusal {
+        send_to_app(tun, shared, &refusal).await;
     }
 }
 
@@ -5814,6 +5871,86 @@ mod tests {
             owed: Arc::default(),
             chains: 0,
         }))
+    }
+
+    /// Option B's prototype end to end on UDP through a tunnel (its plan's point 5; its audit's m1): a datagram of an app
+    /// sent through a tunnel to a B stand-in is routed to that tunnel, its name resolved there before what waits is
+    /// sorted, and enters the tunnel for the name's address; one to a name tracker blocking refuses for the app is
+    /// refused before anything leaves, recorded as blocked, and the app told "port unreachable".
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_datagram_to_a_b_stand_in_enters_its_apps_tunnel_for_its_names_address()
+    -> io::Result<()> {
+        use super::super::tunnels::tests::{keep_in_tunnel, kept_tunnel};
+        let shared = Arc::new(shared());
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        shared.set_blocking(super::super::BlockSetting {
+            on: true,
+            table: Some(Arc::new(crate::blocking::tests::table(&[(
+                "tracker.example",
+                "block",
+            )]))),
+            covered: vec![10_300],
+            ..super::super::BlockSetting::default()
+        });
+        let uid = Some(10_300);
+        let asked = Instant::now();
+        let (engine_end, app_end) = std::os::unix::net::UnixDatagram::pair()?;
+        engine_end.set_nonblocking(true)?;
+        app_end.set_nonblocking(true)?;
+        let tun = Arc::new(Tun::new(std::os::fd::OwnedFd::from(engine_end))?);
+        let app_end = tokio::net::UnixDatagram::from_std(app_end)?;
+        let (_changed, changes) = watch::channel(0u64);
+        for name in ["site.example", "tracker.example"] {
+            let mut answer = vec![0, 0, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+            for label in name.split('.') {
+                answer.push(u8::try_from(label.len()).unwrap_or(0));
+                answer.extend_from_slice(label.as_bytes());
+            }
+            answer.extend_from_slice(&[0, 0, 1, 0, 1]);
+            answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 93, 184, 216, 34]);
+            keep_in_tunnel(&shared, 1, &answer);
+            let address = lock(&shared.stand_ins)
+                .address_b(name, true)
+                .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+            let key = (APP, SocketAddr::new(IpAddr::V4(address), 3_478));
+            let mut table = table_of(&shared, uid, asked).await?;
+            table.put(
+                key,
+                UdpEntry::Opening(Holding {
+                    floor: None,
+                    held: vec![Waiter {
+                        came: asked,
+                        then: None,
+                        item: packet::udp(APP, key.1, b"binding").unwrap_or_default(),
+                    }],
+                }),
+            );
+            let flows: UdpFlows = Arc::new(Mutex::new(table));
+            open_mapped(key, uid, (&tun, &shared, &flows, &changes)).await;
+        }
+        let packets = lock(&sent).clone();
+        assert_eq!(packets.len(), 1, "the tracker's never entered");
+        let parsed =
+            packet::parse(&packets[0]).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+        assert_eq!(
+            (parsed.source, parsed.destination),
+            (
+                SocketAddr::from(([10, 77, 0, 2], APP.port())),
+                SocketAddr::from(([93, 184, 216, 34], 3_478))
+            )
+        );
+        assert_eq!(
+            packet::udp_payload(&packets[0], &parsed),
+            Some(&b"binding"[..])
+        );
+        let mut told = vec![0u8; 2_048];
+        let n = tokio::time::timeout(Duration::from_secs(2), app_end.recv(&mut told)).await??;
+        // IPv4's "destination unreachable", "port unreachable".
+        assert_eq!((told[20], told[21], n > 28), (3, 3, true));
+        let flow = lock(&shared.flows).back().cloned();
+        assert_eq!(flow.map(|flow| flow.outcome), Some(Outcome::Blocked));
+        Ok(())
     }
 
     /// A mapping's datagram passes by it as the one rule says, to the nanosecond: less than
