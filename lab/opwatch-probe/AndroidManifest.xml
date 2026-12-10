@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The op watcher probe (ADR 0059's later step): it plays Datapavan's part on Android 10. It watches four
+    app-ops of every app (display over other apps, usage access, install unknown apps, start a VPN) and logs
+    each callback, what it can read of the mode, and the other signals of the research of 2026-12-10.
+    lab/opwatch-probe/run.sh drives it on the dp-api29 emulator. Never shipped.
+
+    Built with build.sh -peer, the same code becomes a second app, org.visadahyu.lab.opwatch.peer: the "other
+    app" for the steps the fixture cannot play (Settings' per-app pages, the VPN consent dialog, an overlay).
+    So the permissions below are both the watcher's and the other app's.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.opwatch">
+
+    <!-- The watcher lives in a foreground service while Settings is in front. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Experiment 6: a development permission, granted only with pm grant. -->
+    <uses-permission android:name="android.permission.GET_APP_OPS_STATS" />
+    <!-- Experiments 5 and 8: usage access, the canary's op and the usage events' gate. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- The other app's parts: an overlay (experiment 9), and pages in Settings that list only apps that ask. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <application android:label="Op watch probe (lab)" android:hasCode="true">
+        <activity android:name="org.visadahyu.lab.opwatch.OpWatch" android:exported="true" />
+        <service
+            android:name="org.visadahyu.lab.opwatch.Watcher"
+            android:exported="true"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A lab measurement: which apps' special access Android reports to this app" />
+        </service>
+        <!-- Declared only, never started: the VPN consent dialog is asked for this app. -->
+        <service
+            android:name="org.visadahyu.lab.opwatch.ProbeVpnService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
