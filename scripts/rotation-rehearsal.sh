@@ -174,11 +174,16 @@ build_all() {
     echo "BASIC_N=$BASIC_N ADVANCED_N=$ADVANCED_N VERSION=$VERSION" >"$WORK/versions"
     grep -q "^org.visadahyu.datapavan.advanced	" "$src/data/app-signers/apps.tsv" ||
         printf 'org.visadahyu.datapavan.advanced\tDatapavan Advanced\tyes\tThe rotation rehearsal\n' >>"$src/data/app-signers/apps.tsv"
+    # Advanced's changelog of this versionCode: the release's own where it is written (0.2.0's, since 32c710af), else a
+    # line of the rehearsal's, committed apart, as a new file. Overwritten, the release's own went into the first commit
+    # and left the second nothing to commit, which stopped the rehearsal (2026-12-10).
     mkdir -p "$src/docs/changelogs/advanced"
-    echo "The rotation rehearsal's changelog of Datapavan Advanced." >"$src/docs/changelogs/advanced/$ADVANCED_N.txt"
+    [ -f "$src/docs/changelogs/advanced/$ADVANCED_N.txt" ] ||
+        echo "The rotation rehearsal's changelog of Datapavan Advanced." >"$src/docs/changelogs/advanced/$ADVANCED_N.txt"
     git -C "$src" -c user.name=rehearsal -c user.email=rehearsal@invalid commit -q --no-gpg-sign -am "Rotation rehearsal: throwaway keys"
     git -C "$src" add docs/changelogs
-    git -C "$src" -c user.name=rehearsal -c user.email=rehearsal@invalid commit -q --no-gpg-sign -m "Rotation rehearsal: Advanced's changelog"
+    git -C "$src" diff --cached --quiet ||
+        git -C "$src" -c user.name=rehearsal -c user.email=rehearsal@invalid commit -q --no-gpg-sign -m "Rotation rehearsal: Advanced's changelog"
 
     # The builds: (step, version offset, data state).
     for state in "n-d1 0 D1" "n1-d1 1 D1" "n1-d2 1 D2" "n-d3 0 D3" "n2-d3 2 D3"; do
