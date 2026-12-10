@@ -3,5 +3,8 @@
     <!-- Window theme before Compose draws: light by default, dark in values-night. -->
     <style name="Theme.Network" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_background</item>
+        <!-- The keyboard resizes the window, so that Compose reads its insets on Android 10 too: with the default
+             adjustPan, a screen drawn edge to edge kept a keyboard-high empty band after the keyboard closed. -->
+        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 </resources>
