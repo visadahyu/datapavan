@@ -78,7 +78,7 @@ Datapavan Advanced 从 0.2.0 起，通过手机上的防火墙，把您的应用
 | VPN（由您授予） | **本地**防火墙。流量在手机上过滤，绝不会发送给我们 | Datapavan Advanced，从 0.2.0 起 |
 | 互联网 | 通过本地防火墙转发其他应用的流量。Datapavan Basic 从不请求此权限 | Datapavan Advanced，从 0.2.0 起 |
 | 通知（由您授予，从 Android 13 起） | 有关 WireGuard 配置的两条通知：当在“不在这部手机上保留任何内容”下保存的配置在等待您解锁手机时，以及当 Datapavan 无法再打开它保存的内容、在您做出选择之前暂停您的应用的连接时。一条在 Datapavan 无法再打开它自己的设置时发出，例如在手机的密钥库被重置之后，此时它会在您做出选择之前暂停您的应用的连接。如果您开启它，有一条会在直接连接的应用所要的名称发往您网络的 DNS 服务器期间显示，因为没有任何加密方式响应。如果您选择它，并且仅在未开启“不在这部手机上保留任何内容”时，还有摘要：过去 10 分钟内有多少个您没有在使用的应用发送了数据，以及发送了多少，它在锁屏上隐藏，也不会发送到已配对的 Wear OS 手表。这些通知都不指明任何应用、服务商或配置 | Datapavan Advanced，从 0.2.0 起 |
-| 本地网络（由您授予，从 Android 17 起） | 从 Android 17 起，Android 会把应用发往您本地网络（打印机、电视、路由器的页面）的流量当作 Datapavan Advanced 的流量来检查，因为这些流量经由 Datapavan 的 VPN 离开手机。有了此权限，Datapavan 会为自身拥有该权限的应用转发这些流量，并为其他应用拒绝这些流量，就像 Android 会做的那样。Datapavan 会在设置过程中和“Now”中请求此权限 | Datapavan Advanced，从 0.2.0 起 |
+| 本地网络（由您授予，从 Android 17 起，Android 将其列在“附近的设备”下） | 从 Android 17 起，Android 会把应用发往您本地网络（打印机、电视、路由器的页面）的流量当作 Datapavan Advanced 的流量来检查，因为这些流量经由 Datapavan 的 VPN 离开手机。有了此权限，Datapavan 会为自身拥有该权限的应用转发这些流量，并为其他应用拒绝这些流量，就像 Android 会做的那样。Datapavan 会在设置过程中和“Now”中请求此权限 | Datapavan Advanced，从 0.2.0 起 |
 | 更改网络状态 | 仅限 Android 10 和 11：在 VPN 之下的网络（WLAN 或移动数据网络）变化时跟随它，因为 Datapavan 自己的连接在它自己的 VPN 内进行。从 Android 12 起不请求此权限 | Datapavan Advanced，从 0.2.0 起 |
 
 ## 跟踪器列表的可选更新（计划中）
