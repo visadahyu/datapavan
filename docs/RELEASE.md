@@ -491,6 +491,14 @@ without main's first start (Basic's question, Advanced's onboarding). The commit
 and since the rebase they are on no branch: `c3e6d49c` below cannot be fetched or checked. Both are to run again on
 the release commit.
 
+- **2026-12-10, on gate2's `168f384a` (0.2.0's candidate, ADRs 0058 and 0059 in); both editions, on the Android 10,
+  12, 14 (for 13) and 17 emulators, one at a time: PASS on steps 1 to 7, and on both editions' signed check.** Steps 1
+  to 6 passed for both editions on every emulator, 49 checks; step 4 showed the race as meant (N+2 over a forged
+  lineage A, C refused over N+1, accepted over N); step 7's throwaway keystore, split 2-of-3, was recovered by each
+  pair. `verify-signed-release.sh` on `dp-api35-ci` passed for Basic and for Advanced, whose network part's memory now
+  holds its budget: the open item of 2026-12-02 is closed. The rehearsal needed two fixes of its own first: its clone
+  overwrote Advanced's own changelog of 0.2.0 and stopped at its second commit (`bfc07b55`), and it lacked the
+  organisation table's submodule (`168f384a`). To run again on the release commit if these procedures change.
 - **2026-12-02, on the rebased code, before the review's fixes, to run again on the release commit; commit
   `5fb177f9` of branch `adr-0049` (published); both editions, on the Android 10, 12, 14 (for 13) and 17 emulators,
   one at a time, alone on the computer: PASS on steps 1 to 6 and on Basic's signed check; Advanced's signed check
