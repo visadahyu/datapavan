@@ -636,15 +636,21 @@ echo "ok: with the switch off, the log keeps the tool's connections and the pick
 # apart, at the part of it that its list shows (shown_part): a list still moving after a swipe, or a row that changed
 # between the dump and the tap, takes the tap elsewhere (CI run 47075547223, docs/ci-flakes.md). Says on stderr why it
 # gave up.
+# It scrolls by drag_up's half screens, which do not fling, never by swipe_up: on CI run 48520252798 one swipe_up flung
+# "Now" from its top past the tool's row, drawn and expanded, to the list's end, where the link, the row's last line, lay
+# just above the screen (the last dump: the row's bottom edge at the list's top, then "What this view cannot see";
+# docs/ci-flakes.md), as scroll_to's own swipes once passed a row. Each dump of the search is kept, as
+# $SCREENS/tap-TAG.N.xml, for the failure's evidence.
 tap_tag() {
-    local bounds previous="" height left top right bottom moved=""
-    for _ in $(seq 1 10); do
+    local bounds previous="" height left top right bottom moved="" step
+    for step in $(seq 1 20); do
         has_id "$1" && break
-        swipe_up
+        adb shell cat "$DUMP" >"$SCREENS/tap-$1.$step.xml" 2>/dev/null || true
+        drag_up
     done
     height=$(adb shell wm size | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
     for _ in 1 2 3 4 5 6; do
-        has_id "$1" || { echo "tap_tag: no $1 on the screen" >&2; return 1; }
+        has_id "$1" || { echo "tap_tag: no $1 on the screen, after $step dumps down from where it began" >&2; return 1; }
         bounds=$(adb shell cat "$DUMP" | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 |
             grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ' | sed 's/ $//')
         [ -n "$bounds" ] || return 1
@@ -652,7 +658,7 @@ tap_tag() {
         if [ -z "$moved" ] && [ "$bottom" -gt $((height * 7 / 8)) ]; then
             moved=1
             previous=""
-            swipe_up
+            drag_up
             continue
         fi
         if [ "$bounds" = "$previous" ]; then
