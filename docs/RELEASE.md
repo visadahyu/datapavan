@@ -58,13 +58,14 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
 
 ## Once, before 0.2.0: Advanced's key, the backups and Play's keys
 
-From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks before Advanced's
-first release is signed (step 8; backup 1 is not made yet on 2026-12-10), a rotation is rehearsed before it is needed
-([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and Basic's bundle for Google Play carries a code
-transparency file ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in
-person and the offline system, in the strategy repository's start files, one command each. Bundletool's jars go to stick
-A beside the JDK (`scripts/bundletool.sh --copy`), with their hashes. Every new passphrase is six random words or more,
-written on paper, never typed on an online computer; no dice and no printed word list (the maintainer, 2026-12-05).
+From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup 1
+is not made yet on 2026-12-10, and 0.2.0 is signed before it at the maintainer's word, so until then each key has one
+copy), a rotation is rehearsed before it is needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and
+Basic's bundle for Google Play carries a code transparency file
+([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in person and the
+offline system, in the strategy repository's start files, one command each. Bundletool's jars go to stick A beside the
+JDK (`scripts/bundletool.sh --copy`), with their hashes. Every new passphrase is six random words or more, written on
+paper, never typed on an online computer; no dice and no printed word list (the maintainer, 2026-12-05).
 
 5. **Play's upload key and the code transparency key** (ADR 0031, ADR 0057), in one session, on Basic's key stick
    beside Basic's other keys, each with its own passphrase:
