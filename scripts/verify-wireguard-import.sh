@@ -392,15 +392,15 @@ adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file
 picker_mark=$(log_mark)
 clear_log
 network_screen
-# An open defect of Android 11's, recorded in the handoff of 2026-12-09: once a name was typed into the confirmation,
-# the network screen shows the keyboard each time it comes to the front, with no field on it (dp-api30:
-# mShowExplicitlyRequested=true with no served view; neither letting the field go as the confirmation closed nor
-# stateAlwaysHidden held). Until it is fixed, the check sends the keyboard away there before it scrolls, and says so.
+# No keyboard on the network screen once the confirmation has closed: on Android 11, once a name was typed into it,
+# the screen showed the keyboard each time it came to the front, with no field on it (dp-api30, 2026-12-09:
+# mShowExplicitlyRequested=true with no served view). The confirmation now asks Android to hide it while the name
+# field still has the focus, before it closes (Tunnels.kt, ImportConfirmation); checked on every version, after a
+# moment for a keyboard that is still going.
 keyboard_shown() { grep -q 'mInputShown=true' <<<"$(adb shell dumpsys input_method </dev/null | tr -d '\r')"; }
-if [ -n "$android_11" ] && keyboard_shown; then
-    echo "  note: Android 11 showed the keyboard on the network screen with no field on it (an open defect); sent away"
-    adb shell input keyevent KEYCODE_BACK
-    sleep 1
+if keyboard_shown; then
+    sleep 2
+    ! keyboard_shown || fail "the network screen shows the keyboard with no field on it, after the confirmation closed"
 fi
 tap_tag tunnel-add-picture || fail "the network screen has no way to choose a picture"
 # The picker names each picture by when it was taken, which for a pushed file is its time: this run's is the one

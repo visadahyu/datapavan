@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.ui
 
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -437,7 +440,21 @@ internal fun ImportConfirmation(
     view: TunnelsView,
     actions: TunnelActions,
 ) {
-    BackHandler(onBack = actions.onCancel)
+    // Save, Cancel and Back first ask Android itself to put the keyboard away, while the name field still holds the
+    // focus, and only then close the confirmation. On Android 11 an explicit request for the keyboard, made when the
+    // name was typed, outlived the field: the network screen showed the keyboard each time it came to the front, with
+    // no field on it (2026-12-09, dp-api30). Asked once the confirmation had gone, the field's input session was gone
+    // too and nothing was hidden.
+    val hostView = LocalView.current
+    val focus = LocalFocusManager.current
+    val closing: (() -> Unit) -> () -> Unit = { action ->
+        {
+            hostView.context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(hostView.windowToken, 0)
+            focus.clearFocus(force = true)
+            action()
+        }
+    }
+    BackHandler(onBack = closing(actions.onCancel))
     val body = MaterialTheme.typography.bodyMedium
     val d = pending.described
     // Named for screen readers, which say it as the confirmation opens over the network screen (the accessibility
@@ -502,11 +519,11 @@ internal fun ImportConfirmation(
                 }
             }
             Button(
-                onClick = actions.onSave,
+                onClick = closing(actions.onSave),
                 enabled = TunnelStore.cleanName(pending.name).isNotEmpty(),
                 modifier = Modifier.testTag("tunnel-save"),
             ) { Text(stringResource(R.string.import_save)) }
-            OutlinedButton(onClick = actions.onCancel, modifier = Modifier.testTag("tunnel-cancel")) {
+            OutlinedButton(onClick = closing(actions.onCancel), modifier = Modifier.testTag("tunnel-cancel")) {
                 Text(stringResource(R.string.tunnels_cancel))
             }
         }
