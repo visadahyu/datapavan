@@ -107,7 +107,9 @@ grep -qi 'profileable' <<<"$manifest" && fail "the release APK is profileable"
 # The edition's allowlist (ADR 0045, decision 9), checked again on the signed APK, apart from the build's
 # own check (app/build.gradle.kts, basicPermissions and networkPermissions), so that a change to one is
 # caught by the other; and, by name, what the edition never requests (ADR 0045, decisions 1 and 3).
+# The two screen signals of ADR 0040 (decisions 1 and 4), in both editions since 2026-12-01 (ADR 0014).
 allowed="android.permission.QUERY_ALL_PACKAGES android.permission.PACKAGE_USAGE_STATS android.permission.ACCESS_NETWORK_STATE android.permission.HIDE_OVERLAY_WINDOWS"
+allowed="$allowed android.permission.DETECT_SCREEN_CAPTURE android.permission.DETECT_SCREEN_RECORDING"
 if [ "$EDITION" = basic ]; then
     never="INTERNET"
 else
