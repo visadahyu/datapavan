@@ -7,6 +7,8 @@
 # medium level the fixture's other reasons and USB debugging join; both are kept as they are, and the
 # next session must then have nothing to do. Last, the journal is deleted. Everything is undone
 # afterwards. The check three days after a session needs a clock that moves; the unit tests cover it.
+# On Android 10, which shows Datapavan neither the fixture's install unknown apps nor its VPN
+# permission, its card says it may also hold them, and no reason claims the grant (ADR 0059).
 #
 # Only for emulators: it changes device settings.
 #
@@ -101,6 +103,11 @@ expect "Light"
 expect "· $NAME can read the screen or act for you"
 tap "Start"
 expect "1 of 1"
+if sdk_below 30; then
+    # Android 10 shows Datapavan neither the fixture's install unknown apps nor its VPN permission: the card says it may
+    # also hold them, apart from what it holds (ADR 0059, point 8).
+    expect "May also hold (Android on this phone does not say)"
+fi
 expect "If someone else may have installed this app"
 tap "I understand, continue"
 tap "Accessibility"
@@ -150,7 +157,12 @@ tap "Medium"
 expect "· USB debugging is on"
 tap "Start"
 expect "1 of 2"
-expect "Also: Can install apps, Traffic-sharing SDK"
+if sdk_below 30; then
+    # No card claims what Android 10 does not show: the fixture installed nothing the phone records (ADR 0059, point 5).
+    expect "Also: Traffic-sharing SDK"
+else
+    expect "Also: Can install apps, Traffic-sharing SDK"
+fi
 tap "Keep as it is"
 expect "2 of 2"
 expect "USB debugging is on"
