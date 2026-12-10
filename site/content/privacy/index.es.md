@@ -5,10 +5,10 @@ title: "Política de privacidad"
 Esta es una traducción. El [texto en inglés](https://datapavan.org/privacy/) es el que se aplica.
 
 - **Vigente desde:** 2026-11-07
-- **Actualización:** 2026-12-01, con las líneas de Datapavan Advanced para la 0.2.0, que aún no se ha publicado, lo que
-  la auditoría lee sobre la identidad del teléfono (ADR 0056), la pregunta que ambas ediciones hacen primero (ADR 0047) y
+- **Actualización:** 2026-12-09, con las líneas de Datapavan Advanced para la 0.2.0, que aún no se ha publicado, lo que
+  la auditoría lee sobre la identidad del teléfono (ADR 0056), la pregunta que ambas ediciones hacen primero (ADR 0047),
   las señales sobre la propia copia de Datapavan, con las capturas y grabaciones de pantalla de las que Android le avisa
-  (ADR 0040)
+  (ADR 0040), y las notificaciones y los permisos de red de Advanced
 - **Responsable:** el mantenedor de Datapavan (mehdashti), hasta que se constituya la Fundación Visadahyu
 
 **Datapavan no recopila ningún dato sobre ti.**
@@ -205,9 +205,9 @@ se guarda ni se envía: cada auditoría lo vuelve a leer.
   se lee, también cuando no contiene ningún código o cancelas; una imagen que eliges de tu galería se queda allí,
   y Datapavan indica que contiene la clave de la configuración.
 
-## La versión 0.1 no puede abrir conexiones de red
+## Datapavan Basic no puede abrir conexiones de red
 
-Datapavan Basic 0.1 no solicita el permiso INTERNET, así que el propio Android le impide abrir
+Datapavan Basic, en ninguna de sus versiones, solicita el permiso INTERNET, así que el propio Android le impide abrir
 conexiones de red. La compilación falla si algún componente intenta añadir ese permiso. Como cualquier
 app, aún puede pasar información a otra app cuando se lo pides, por ejemplo cuando abres un enlace.
 
@@ -307,7 +307,9 @@ eliges una imagen.
 | Detectar capturas y grabaciones de pantalla | Desde Android 14, Android avisa a Datapavan cuando se hace una captura de su pantalla y, desde Android 15, cuando se está grabando su pantalla, para que Datapavan pueda indicarlo. Datapavan nunca recibe la imagen ni la grabación, y solo guarda un recuento en memoria mientras funciona. La vista previa de la captura de Android indica entonces que Datapavan detectó la captura. No permite ninguna conexión | Ambas ediciones, desde la 0.2.0 |
 | VPN (lo permites tú) | El firewall **local**. El tráfico se filtra en el teléfono y nunca se nos envía | Datapavan Advanced, desde la 0.2.0 |
 | Internet | Reenviar el tráfico de otras apps a través del firewall local. Datapavan Basic nunca lo pide | Datapavan Advanced, desde la 0.2.0 |
-| Notificaciones (lo permites tú, desde Android 13) | Dos avisos sobre las configuraciones de WireGuard: cuando una guardada con «No guardar nada en este teléfono» espera a que desbloquees el teléfono, y cuando Datapavan ya no puede abrir lo que guardó y retiene tus apps hasta que elijas; no nombran ningún proveedor ni ninguna configuración | Datapavan Advanced, desde la 0.2.0 |
+| Notificaciones (lo permites tú, desde Android 13) | Dos avisos sobre las configuraciones de WireGuard: cuando una guardada con «No guardar nada en este teléfono» espera a que desbloquees el teléfono, y cuando Datapavan ya no puede abrir lo que guardó y retiene tus apps hasta que elijas. Uno cuando Datapavan ya no puede abrir sus propios ajustes, como ocurre cuando se restablece el almacén de claves del teléfono, y retiene tus apps hasta que elijas. Si lo activas, uno mientras los nombres que piden las apps que van directamente van al servidor DNS de tu red, porque no responde ninguna vía cifrada. Si lo eliges, y solo sin «No guardar nada en este teléfono», el resumen: cuántas apps que no estabas usando enviaron datos en los últimos 10 minutos, y cuántos, oculto en la pantalla de bloqueo y no enviado a un reloj Wear OS vinculado. Ninguno de ellos nombra ninguna app, ningún proveedor ni ninguna configuración | Datapavan Advanced, desde la 0.2.0 |
+| Red local (lo permites tú, desde Android 17) | Desde Android 17, Android comprueba el tráfico que las apps envían a tu red local (una impresora, un televisor, la página del router) como tráfico de Datapavan Advanced, porque sale del teléfono por la VPN de Datapavan. Con este permiso, Datapavan reenvía ese tráfico para las apps que tienen ellas mismas el permiso, y lo rechaza para las demás, como haría Android. Datapavan lo pide durante la configuración y en «Now» | Datapavan Advanced, desde la 0.2.0 |
+| Cambiar el estado de la red | Solo en Android 10 y 11: seguir la red que hay debajo de la VPN, Wi-Fi o datos móviles, cuando cambia, porque las conexiones propias de Datapavan van dentro de su propia VPN. Desde Android 12 no se solicita | Datapavan Advanced, desde la 0.2.0 |
 
 ## Actualizaciones opcionales de las listas de rastreadores (previstas)
 

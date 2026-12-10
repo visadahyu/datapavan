@@ -5,10 +5,10 @@ title: "Hinweise zum Datenschutz"
 Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapavan.org/privacy/).
 
 - **Gültig ab:** 2026-11-07
-- **Aktualisiert:** 2026-12-01, mit den Zeilen zu Datapavan Advanced für Version 0.2.0, die noch nicht veröffentlicht
+- **Aktualisiert:** 2026-12-09, mit den Zeilen zu Datapavan Advanced für Version 0.2.0, die noch nicht veröffentlicht
   ist, mit dem, was die Prüfung über die Identität des Telefons liest (ADR 0056), der Frage, die beide Editionen zuerst
-  stellen (ADR 0047), und den Anzeichen zur eigenen Kopie von Datapavan, mit den Screenshots und Aufzeichnungen, die
-  Android ihr meldet (ADR 0040)
+  stellen (ADR 0047), den Anzeichen zur eigenen Kopie von Datapavan, mit den Screenshots und Aufzeichnungen, die
+  Android ihr meldet (ADR 0040), und den Benachrichtigungen und Netzwerkberechtigungen von Advanced
 - **Verantwortlich:** der Maintainer von Datapavan (mehdashti), bis die Visadahyu-Stiftung gegründet ist
 
 **Datapavan sammelt keine Daten über Sie.**
@@ -221,9 +221,9 @@ Nichts davon wird behalten oder gesendet: Jede Prüfung liest es neu.
   auch wenn es keinen Code enthält oder Sie abbrechen; ein Bild, das Sie aus Ihrer Galerie wählen, bleibt dort, und
   Datapavan weist darauf hin, dass es den Schlüssel der Konfiguration enthält.
 
-## Version 0.1 kann keine Netzwerkverbindungen öffnen
+## Datapavan Basic kann keine Netzwerkverbindungen öffnen
 
-Datapavan Basic 0.1 fordert die Berechtigung INTERNET nicht an, daher verhindert Android selbst, dass sie
+Datapavan Basic fordert in keiner Version die Berechtigung INTERNET an, daher verhindert Android selbst, dass sie
 Netzwerkverbindungen öffnet. Der Build schlägt fehl, wenn eine Komponente versucht, diese Berechtigung hinzuzufügen.
 Wie jede App kann sie trotzdem Informationen an eine andere App übergeben, wenn Sie sie darum bitten, zum Beispiel
 wenn Sie einen Link öffnen.
@@ -329,7 +329,9 @@ Kamera-Berechtigung: Die eigene Kamera-App des Telefons nimmt das Foto dafür au
 | Screenshots und Bildschirmaufzeichnungen erkennen | Ab Android 14 meldet Android Datapavan, wenn ein Screenshot seines Bildschirms aufgenommen wird, und ab Android 15, wenn sein Bildschirm aufgezeichnet wird, damit Datapavan darauf hinweisen kann. Datapavan bekommt nie das Bild oder die Aufzeichnung und behält nur eine Zahl im Arbeitsspeicher, solange es läuft. Die Screenshot-Vorschau von Android sagt dann, dass Datapavan den Screenshot erkannt hat. Diese Berechtigung erlaubt keine Verbindung | Beide Editionen, ab 0.2.0 |
 | VPN (von Ihnen erteilt) | Die **lokale** Firewall. Der Datenverkehr wird auf dem Telefon gefiltert und nie an uns gesendet | Datapavan Advanced, ab 0.2.0 |
 | Internet | Den Datenverkehr anderer Apps durch die lokale Firewall weiterleiten. Datapavan Basic fragt nie danach | Datapavan Advanced, ab 0.2.0 |
-| Benachrichtigungen (von Ihnen erteilt, ab Android 13) | Zwei Hinweise zu den WireGuard-Konfigurationen: wenn eine, die unter „Nichts auf diesem Telefon behalten“ gespeichert ist, darauf wartet, dass Sie das Telefon entsperren, und wenn Datapavan nicht mehr öffnen kann, was es gespeichert hat, und Ihre Apps zurückhält, bis Sie wählen; sie nennen keinen Anbieter und keine Konfiguration | Datapavan Advanced, ab 0.2.0 |
+| Benachrichtigungen (von Ihnen erteilt, ab Android 13) | Zwei Hinweise zu den WireGuard-Konfigurationen: wenn eine, die unter „Nichts auf diesem Telefon behalten“ gespeichert ist, darauf wartet, dass Sie das Telefon entsperren, und wenn Datapavan nicht mehr öffnen kann, was es gespeichert hat, und Ihre Apps zurückhält, bis Sie wählen. Einer, wenn Datapavan seine eigenen Einstellungen nicht mehr öffnen kann, etwa nachdem der Schlüsselspeicher des Telefons zurückgesetzt wurde, und Ihre Apps zurückhält, bis Sie wählen. Wenn Sie ihn einschalten, einer, solange die Namen, nach denen Apps fragen, die direkt gehen, an den Resolver Ihres Netzwerks gehen, weil kein verschlüsselter Weg antwortet. Wenn Sie die Zusammenfassung wählen, und nur ohne „Nichts auf diesem Telefon behalten“: wie viele Apps, die Sie nicht benutzt haben, in den letzten 10 Minuten Daten gesendet haben, und wie viel, auf dem Sperrbildschirm ausgeblendet und nicht an eine gekoppelte Wear-OS-Uhr gesendet. Keiner davon nennt eine App, einen Anbieter oder eine Konfiguration | Datapavan Advanced, ab 0.2.0 |
+| Lokales Netzwerk (von Ihnen erteilt, ab Android 17) | Ab Android 17 prüft Android den Datenverkehr, den Apps an Ihr lokales Netzwerk senden (einen Drucker, einen Fernseher, die Seite des Routers), als Datenverkehr von Datapavan Advanced, weil er das Telefon über das VPN von Datapavan verlässt. Mit dieser Berechtigung leitet Datapavan diesen Datenverkehr für die Apps weiter, die die Berechtigung selbst haben, und verweigert ihn den anderen, wie Android es tun würde. Datapavan fragt bei der Einrichtung und in „Now“ danach | Datapavan Advanced, ab 0.2.0 |
+| Netzwerkstatus ändern | Nur unter Android 10 und 11: dem Netzwerk unter dem VPN (WLAN oder mobile Daten) folgen, wenn es wechselt, weil die eigenen Verbindungen von Datapavan in seinem eigenen VPN laufen. Ab Android 12 wird diese Berechtigung nicht angefordert | Datapavan Advanced, ab 0.2.0 |
 
 ## Optionale Aktualisierungen der Tracker-Listen (geplant)
 
