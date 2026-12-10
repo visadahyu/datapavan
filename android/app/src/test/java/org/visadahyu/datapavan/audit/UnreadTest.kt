@@ -4,6 +4,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.ui.AccessPart
+import org.visadahyu.datapavan.ui.planHoldsLines
 
 /**
  * What the audit says where Android on this phone refuses to show another app's access (ADR 0059): point 4's counts,
@@ -159,26 +162,38 @@ class UnreadTest {
     }
 
     @Test
-    fun `a kept card comes back once when an update shows access Android refused to show`() {
-        // Android 10: a VPN app with accessibility, whose install unknown apps and VPN permission are unread.
+    fun `a card kept on Android 10 comes back once after an update shows what Android refused, and its holds line names it`() {
+        // Android 10: a VPN app with accessibility, whose install unknown apps and VPN permission Android refuses to show.
         val on10 = app("vpn.tool", isVpnApp = true, special = setOf(SpecialAccess.ACCESSIBILITY), unread = setOf(install), vpnUnread = true)
-        val item = Plan.items(input(listOf(on10), usage = null), PlanLevel.LIGHT).items.single()
-        val journal = Journal().withEntry(JournalEntry(1, 2, item.reason, on10.packageName, emptyList(), ItemState.of(on10), ItemState.of(on10), Outcome.KEPT))
-        // The kept state holds what Android showed alone, and the journal's format is unchanged: it reads back the same.
-        val kept = JournalCodec.decode(JournalCodec.encode(journal)).kept()
-        assertEquals(journal.kept(), kept)
-        assertEquals(ItemState(permissions = emptySet(), special = setOf(SpecialAccess.ACCESSIBILITY), vpn = false), kept.getValue(item.key))
-        // Still refused: the card stays kept.
-        assertTrue(Plan.pending(listOf(item), kept) { ItemState.of(on10) }.isEmpty())
-        // Updated to Android 11, which shows both granted: the card comes back, its holds line naming them.
+        // The same app after the update to Android 11, which shows both, granted.
         val on11 = on10.copy(special = setOf(SpecialAccess.ACCESSIBILITY, install), unread = emptySet(), vpnAuthorised = true, vpnUnread = false)
-        val back = Plan.items(input(listOf(on11), usage = null), PlanLevel.LIGHT).items.single()
-        assertEquals(item.key, back.key)
-        assertEquals(listOf(back), Plan.pending(listOf(back), kept) { ItemState.of(on11) })
+        val session = { app: AppFacts, journal: Journal ->
+            Plan.session(Plan.items(input(listOf(app), usage = null), PlanLevel.LIGHT).items, journal.kept()) { ItemState.of(it.app) }
+        }
+        // The user keeps the card on Android 10, as the plan's screen records it, in the journal's file.
+        val card = session(on10, Journal()).single()
+        val kept = Journal().withSession(JournalSession(1, PlanLevel.LIGHT))
+            .withEntry(JournalEntry(1, 2, card.reason, on10.packageName, emptyList(), ItemState.of(on10), ItemState.of(on10), Outcome.KEPT))
+        val file = JournalCodec.encode(kept)
+        // The kept state holds what Android showed alone: the file names no kind Android refused to show.
+        assertFalse(SpecialAccess.INSTALL_UNKNOWN_APPS.name in file)
+        val journal = JournalCodec.decode(file)
+        assertEquals(kept, journal)
+        // Still on Android 10, the card stays kept.
+        assertTrue(session(on10, journal).isEmpty())
+        // After the update the user kept it without knowing what it held: it comes back, and its holds line names what
+        // Android now shows, with nothing said to be unread.
+        val back = session(on11, journal).single()
+        assertEquals(card.key, back.key)
+        val lines = planHoldsLines(back.app!!)
+        assertEquals(listOf(R.string.plan_holds), lines.map { it.text })
+        assertTrue(AccessPart.Special(install) in lines.single().read)
+        assertTrue(AccessPart.Vpn in lines.single().read)
+        assertTrue(lines.single().unread.isEmpty())
         // Kept again as it now is, it stays kept: it came back once.
-        assertTrue(Plan.pending(listOf(back), mapOf(back.key to ItemState.of(on11))) { ItemState.of(on11) }.isEmpty())
-        // Shown on Android 11 as not granted, nothing differs from the kept state: it stays kept.
-        val shownAbsent = on10.copy(unread = emptySet(), vpnUnread = false)
-        assertTrue(Plan.pending(listOf(item), kept) { ItemState.of(shownAbsent) }.isEmpty())
+        val keptAgain = journal.withEntry(JournalEntry(2, 3, back.reason, on11.packageName, emptyList(), ItemState.of(on11), ItemState.of(on11), Outcome.KEPT))
+        assertTrue(session(on11, JournalCodec.decode(JournalCodec.encode(keptAgain))).isEmpty())
+        // Shown on Android 11 as not granted, nothing differs from what was kept: it stays kept.
+        assertTrue(session(on10.copy(unread = emptySet(), vpnUnread = false), journal).isEmpty())
     }
 }

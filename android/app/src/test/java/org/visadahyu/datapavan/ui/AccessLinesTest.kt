@@ -2,13 +2,16 @@ package org.visadahyu.datapavan.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.audit.APP_OP_ACCESS
 import org.visadahyu.datapavan.audit.AppFacts
 import org.visadahyu.datapavan.audit.Dormancy
 import org.visadahyu.datapavan.audit.FindingKind
 import org.visadahyu.datapavan.audit.NetworkUse
+import org.visadahyu.datapavan.audit.Plan
 import org.visadahyu.datapavan.audit.PlanItem
 import org.visadahyu.datapavan.audit.PlanReason
 import org.visadahyu.datapavan.audit.Screen
@@ -166,5 +169,21 @@ class AccessLinesTest {
         assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = card.copy(app = read)))
         // The phone's own cards.
         assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = PlanItem(PlanReason.USB_DEBUGGING, null, listOf(Screen.DEVELOPER_OPTIONS))))
+    }
+
+    @Test
+    fun `every kind read from app-ops has a page with Android's label, and each unread part a page`() {
+        for ((_, _, access) in APP_OP_ACCESS) {
+            val screen = Plan.screenOf(access)
+            assertNotNull("$access", screen)
+            assertNotNull("$access", screenLabel(screen!!))
+        }
+        val apps = listOf(
+            app(),
+            app(unread = setOf(SpecialAccess.INSTALL_UNKNOWN_APPS)),
+            app(isVpnApp = true, vpnUnread = true),
+            app(unread = APP_OP_ACCESS.map { it.third }.toSet(), isVpnApp = true, vpnUnread = true),
+        )
+        for (each in apps) assertEquals("$each", unreadParts(each).size, Plan.unreadScreens(each).size)
     }
 }
