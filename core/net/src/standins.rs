@@ -10,15 +10,25 @@
 //!
 //! The map lives in memory only. It is the list of names the user opened through the tool, so the network part
 //! never writes it down (ADR 0038).
+//!
+//! Option B's prototype (ADR 0058, point 9; the `standins-b` feature, in the lab's debug build alone) gives the same
+//! stand-ins to the lookups Android names no app for, marked so that any app's connection to one is dialled by name
+//! on its own way, and keeps each name at least [`FLOOR`] after its last use, read on the boot clock the engine gives
+//! the map ([`StandIns::set_clock`]): a full map whose least recently used name is younger takes no new name.
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr};
+#[cfg(feature = "standins-b")]
+use std::sync::Arc;
+#[cfg(feature = "standins-b")]
+use std::time::Duration;
 
 /// The range's first address, 198.18.0.0 (RFC 2544).
 const BASE: u32 = u32::from_be_bytes([198, 18, 0, 0]);
 /// The number of addresses in 198.18.0.0/15.
 const SIZE: u32 = 1 << 17;
-/// The most names held at once: about 2 MB at most, against the network part's memory budget of 48 MB.
+/// The most names held at once: about 2 MB at most by estimate (option B's experiment 11 measures it), against the
+/// network part's footprint budget of 36 MB (docs/network-memory.md).
 pub const CAPACITY: usize = 16_384;
 
 /// Whether `ip` is in the stand-ins' range.
@@ -32,17 +42,70 @@ pub fn is_stand_in(ip: IpAddr) -> bool {
     }
 }
 
+/// How long, at least, option B's prototype keeps a name after its last use while the map is full: the caches above
+/// Android's resolver hold an answer that long or less (Java's 2 s, Chromium's minute), so that an app that reuses a
+/// stand-in from one meets its own name, not another's (the frontier research of 2026-12-10, section 1, point 2).
+#[cfg(feature = "standins-b")]
+pub const FLOOR: Duration = Duration::from_mins(2);
+
+/// The boot clock the engine gives the map in option B's prototype: the time since the phone started, sleep included.
+/// A map with none, as the tests' and main's, keeps no floor.
+#[cfg(feature = "standins-b")]
+#[derive(Clone, Default)]
+pub struct BootClock(Option<Arc<dyn Fn() -> Duration + Send + Sync>>);
+
+#[cfg(feature = "standins-b")]
+impl BootClock {
+    /// The clock that `read` reads.
+    pub fn new(read: impl Fn() -> Duration + Send + Sync + 'static) -> Self {
+        Self(Some(Arc::new(read)))
+    }
+
+    fn now(&self) -> Option<Duration> {
+        self.0.as_ref().map(|read| read())
+    }
+}
+
+#[cfg(feature = "standins-b")]
+impl std::fmt::Debug for BootClock {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(if self.0.is_some() {
+            "BootClock"
+        } else {
+            "BootClock(none)"
+        })
+    }
+}
+
+/// What the map holds of a name.
+#[derive(Debug)]
+struct Held {
+    name: String,
+    /// Its last use in the map's own order.
+    used: u64,
+    /// Its last use on the boot clock, in option B's prototype; zero with no clock.
+    #[cfg(feature = "standins-b")]
+    at: Duration,
+    /// Whether a lookup Android names no app for was given it (option B), so that any app's connection to it is
+    /// dialled by name, not only a chained app's.
+    #[cfg(feature = "standins-b")]
+    b: bool,
+}
+
 /// Names and their stand-in addresses.
 #[derive(Debug)]
 pub struct StandIns {
     capacity: usize,
     by_name: HashMap<String, u32>,
     /// Each held offset into the range: its name, and when it was last used.
-    by_offset: HashMap<u32, (String, u64)>,
+    by_offset: HashMap<u32, Held>,
     /// The held offsets by last use, oldest first.
     by_use: BTreeMap<u64, u32>,
     clock: u64,
     cursor: u32,
+    /// The boot clock, in option B's prototype.
+    #[cfg(feature = "standins-b")]
+    boot: BootClock,
 }
 
 impl Default for StandIns {
@@ -62,6 +125,8 @@ impl StandIns {
             by_use: BTreeMap::new(),
             clock: 0,
             cursor: 0,
+            #[cfg(feature = "standins-b")]
+            boot: BootClock::default(),
         }
     }
 
@@ -75,14 +140,29 @@ impl StandIns {
             let Some((_, oldest)) = self.by_use.pop_first() else {
                 break;
             };
-            if let Some((old, _)) = self.by_offset.remove(&oldest) {
-                self.by_name.remove(&old);
+            if let Some(old) = self.by_offset.remove(&oldest) {
+                self.by_name.remove(&old.name);
             }
         }
+        self.insert(name)
+    }
+
+    /// Holds the new `name` at the next free offset, as used now.
+    fn insert(&mut self, name: &str) -> Ipv4Addr {
         let offset = self.next_free();
         self.clock += 1;
         self.by_name.insert(name.to_owned(), offset);
-        self.by_offset.insert(offset, (name.to_owned(), self.clock));
+        self.by_offset.insert(
+            offset,
+            Held {
+                name: name.to_owned(),
+                used: self.clock,
+                #[cfg(feature = "standins-b")]
+                at: self.boot.now().unwrap_or_default(),
+                #[cfg(feature = "standins-b")]
+                b: false,
+            },
+        );
         self.by_use.insert(self.clock, offset);
         Self::at(offset)
     }
@@ -97,7 +177,7 @@ impl StandIns {
                 .flatten();
         };
         let offset = u32::from(v4).wrapping_sub(BASE);
-        let name = self.by_offset.get(&offset)?.0.clone();
+        let name = self.by_offset.get(&offset)?.name.clone();
         self.touch(offset);
         Some(name)
     }
@@ -116,8 +196,8 @@ impl StandIns {
             .collect();
         for (used, offset) in dropped {
             self.by_use.remove(&used);
-            if let Some((name, _)) = self.by_offset.remove(&offset) {
-                self.by_name.remove(&name);
+            if let Some(held) = self.by_offset.remove(&offset) {
+                self.by_name.remove(&held.name);
             }
         }
     }
@@ -135,12 +215,110 @@ impl StandIns {
     }
 
     fn touch(&mut self, offset: u32) {
-        if let Some((_, used)) = self.by_offset.get_mut(&offset) {
-            self.by_use.remove(used);
+        #[cfg(feature = "standins-b")]
+        let now = self.boot.now();
+        if let Some(held) = self.by_offset.get_mut(&offset) {
+            self.by_use.remove(&held.used);
             self.clock += 1;
-            *used = self.clock;
+            held.used = self.clock;
+            #[cfg(feature = "standins-b")]
+            if let Some(now) = now {
+                held.at = now;
+            }
             self.by_use.insert(self.clock, offset);
         }
+    }
+
+    /// Gives the map the boot clock it keeps the floor by (option B's prototype).
+    #[cfg(feature = "standins-b")]
+    pub fn set_clock(&mut self, boot: BootClock) {
+        self.boot = boot;
+    }
+
+    /// The stand-in for `name` (lower case, without a final dot), given now if it has none, marked `b` when a lookup
+    /// Android names no app for asks for it (option B's prototype; a mark once set stays): `None` when the map is full
+    /// and its least recently used name was used within [`FLOOR`], so that no name an app may still hold is given away.
+    /// With no clock, as [`StandIns::address`].
+    #[cfg(feature = "standins-b")]
+    pub fn address_b(&mut self, name: &str, b: bool) -> Option<Ipv4Addr> {
+        if let Some(&offset) = self.by_name.get(name) {
+            self.touch(offset);
+            if let Some(held) = self.by_offset.get_mut(&offset) {
+                held.b |= b;
+            }
+            return Some(Self::at(offset));
+        }
+        let now = self.boot.now();
+        while self.by_offset.len() >= self.capacity {
+            let Some((&used, &oldest)) = self.by_use.first_key_value() else {
+                break;
+            };
+            let young = now.is_some_and(|now| {
+                self.by_offset
+                    .get(&oldest)
+                    .is_some_and(|held| now.saturating_sub(held.at) < FLOOR)
+            });
+            if young {
+                return None;
+            }
+            self.by_use.remove(&used);
+            if let Some(old) = self.by_offset.remove(&oldest) {
+                self.by_name.remove(&old.name);
+            }
+        }
+        let address = self.insert(name);
+        if let Some(held) = self.by_offset.get_mut(&(u32::from(address) - BASE)) {
+            held.b = b;
+        }
+        Some(address)
+    }
+
+    /// Whether the map holds `ip` with option B's mark, its use left as it was.
+    #[cfg(feature = "standins-b")]
+    #[must_use]
+    pub fn is_b(&self, ip: IpAddr) -> bool {
+        let IpAddr::V4(v4) = ip.to_canonical() else {
+            return false;
+        };
+        self.by_offset
+            .get(&u32::from(v4).wrapping_sub(BASE))
+            .is_some_and(|held| held.b)
+    }
+
+    /// When `name` was last used on the boot clock, if the map holds it, its use left as it was.
+    #[cfg(feature = "standins-b")]
+    #[must_use]
+    pub fn last_use(&self, name: &str) -> Option<Duration> {
+        let offset = self.by_name.get(name)?;
+        self.by_offset.get(offset).map(|held| held.at)
+    }
+
+    /// How many names held carry option B's mark.
+    #[cfg(feature = "standins-b")]
+    #[must_use]
+    pub fn b_len(&self) -> usize {
+        self.by_offset.values().filter(|held| held.b).count()
+    }
+
+    /// Whether the map's three indexes agree: every name's offset holds that name, every use names a held offset of
+    /// that use, and none holds more. For the fuzz target and the tests.
+    #[cfg(feature = "standins-b")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn consistent(&self) -> bool {
+        self.by_name.len() == self.by_offset.len()
+            && self.by_use.len() == self.by_offset.len()
+            && self.by_offset.len() <= self.capacity
+            && self.by_name.iter().all(|(name, offset)| {
+                self.by_offset
+                    .get(offset)
+                    .is_some_and(|held| held.name == *name)
+            })
+            && self.by_use.iter().all(|(used, offset)| {
+                self.by_offset
+                    .get(offset)
+                    .is_some_and(|held| held.used == *used)
+            })
     }
 
     /// The next offset in turn that holds no name, skipping the range's first and last addresses.
@@ -238,6 +416,88 @@ mod tests {
         }
         // Around once (two ends skipped), and on to the fourth address.
         assert_eq!(last, Ipv4Addr::new(198, 18, 0, 4));
+    }
+
+    /// Option B's prototype: a map on a clock the test moves, in seconds.
+    #[cfg(feature = "standins-b")]
+    fn on_a_clock(capacity: usize) -> (StandIns, Arc<std::sync::atomic::AtomicU64>) {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let seconds = Arc::new(AtomicU64::new(0));
+        let mut map = StandIns::with_capacity(capacity);
+        let read = Arc::clone(&seconds);
+        map.set_clock(BootClock::new(move || {
+            Duration::from_secs(read.load(Ordering::Relaxed))
+        }));
+        (map, seconds)
+    }
+
+    /// Option B's prototype: a full map gives no name away that was used within the floor, a lookup or a connection
+    /// alike, and lets the oldest go once it is older; B's mark, once set, stays.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn the_floor_keeps_a_young_name_and_the_mark_stays() {
+        use std::sync::atomic::Ordering;
+        let (mut map, seconds) = on_a_clock(2);
+        let at = |s: u64| seconds.store(s, Ordering::Relaxed);
+        let a = map.address_b("a.example", true);
+        at(10);
+        let b = map.address_b("b.example", false);
+        assert!(a.is_some() && b.is_some());
+        assert!(map.is_b(IpAddr::V4(a.unwrap_or(Ipv4Addr::UNSPECIFIED))));
+        assert!(!map.is_b(IpAddr::V4(b.unwrap_or(Ipv4Addr::UNSPECIFIED))));
+        at(60);
+        assert_eq!(
+            map.address_b("c.example", true),
+            None,
+            "a, used at 0, is younger than 2 min"
+        );
+        // A connection's use counts too: b used now is no longer the oldest, and a, at 121 s, gives way.
+        assert!(
+            map.name(IpAddr::V4(b.unwrap_or(Ipv4Addr::UNSPECIFIED)))
+                .is_some()
+        );
+        assert_eq!(map.last_use("b.example"), Some(Duration::from_secs(60)));
+        at(121);
+        let c = map.address_b("c.example", true);
+        assert!(c.is_some());
+        assert_eq!(map.last_use("a.example"), None, "the oldest went");
+        assert!(map.last_use("b.example").is_some());
+        assert!(map.address_b("b.example", true).is_some());
+        assert!(map.address_b("b.example", false).is_some());
+        assert!(
+            map.is_b(IpAddr::V4(b.unwrap_or(Ipv4Addr::UNSPECIFIED))),
+            "a mark once set stays"
+        );
+        assert_eq!(map.b_len(), 2);
+        assert!(map.consistent());
+        // ADR 0038's own path lets the oldest go whatever its age.
+        at(122);
+        let _ = map.address("d.example");
+        assert_eq!(map.len(), 2);
+        assert!(map.consistent());
+    }
+
+    /// Option B's prototype: with no clock, as the tests' maps and main's, there is no floor; and ADR 0047's clear
+    /// drops B's names as it drops the chain's, but for the open flows'.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn without_a_clock_there_is_no_floor_and_a_clear_drops_bs_names() {
+        let mut map = StandIns::with_capacity(1);
+        let first = map.address_b("a.example", true);
+        assert!(first.is_some());
+        let second = map.address_b("b.example", true);
+        assert!(second.is_some());
+        assert_eq!(map.last_use("a.example"), None);
+        let (mut map, _seconds) = on_a_clock(4);
+        let open = map
+            .address_b("open.example", true)
+            .unwrap_or(Ipv4Addr::UNSPECIFIED);
+        let _ = map.address_b("gone.example", true);
+        map.forget_all_but(|address| address == open);
+        assert_eq!(map.len(), 1);
+        assert!(map.is_b(IpAddr::V4(open)));
+        assert!(!map.is_b(IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
+        assert!(map.consistent());
     }
 
     #[test]

@@ -1432,6 +1432,14 @@ impl Engine {
             beneath = setting.beneath;
         }
         let clock = platform.clock();
+        // Option B's floor reads the boot clock (crate::standins::FLOOR).
+        #[cfg(feature = "standins-b")]
+        let stand_ins = {
+            let mut stand_ins = stand_ins;
+            let boot = Arc::clone(&clock);
+            stand_ins.set_clock(crate::standins::BootClock::new(move || boot.since_boot()));
+            stand_ins
+        };
         // The live view counts from now on; a handed-over view keeps the moment its first engine began.
         activity.counts.begin(clock.wall_ms());
         let quarter = clock.wall_ms() / logbook::SEGMENT_MS;

@@ -1,0 +1,92 @@
+//! Fuzzing of the stand-in map (`datapavan_net::standins`, ADR 0038), with option B's prototype's floor and marks
+//! where the fuzz crate builds the engine with them (its default `standins-b` feature): any sequence of what the engine
+//! does with the map. Its indexes always agree, it never holds more names than its capacity, every address it gives is
+//! in 198.18.0.0/15 and names its name back while held; and in the prototype, a name used within the floor is never let
+//! go for a new one, a full map whose oldest name is that young takes no new name, and a stand-in given to a lookup of
+//! Android's resolver keeps its mark.
+#![no_main]
+
+use datapavan_net::standins::{self, StandIns};
+use libfuzzer_sys::fuzz_target;
+use std::net::{IpAddr, Ipv4Addr};
+#[cfg(feature = "standins-b")]
+use std::sync::Arc;
+#[cfg(feature = "standins-b")]
+use std::sync::atomic::{AtomicU64, Ordering};
+#[cfg(feature = "standins-b")]
+use std::time::Duration;
+
+/// One of 24 names, so that the fuzzer meets the same ones again.
+fn name(n: u8) -> String {
+    format!("n{}.example", n % 24)
+}
+
+fuzz_target!(|data: &[u8]| {
+    let Some((&first, ops)) = data.split_first() else {
+        return;
+    };
+    // A small map, so that the fuzzer reaches a full one.
+    let capacity = usize::from(first % 8) + 1;
+    let mut map = StandIns::with_capacity(capacity);
+    // The boot clock the engine gives the map, in seconds the fuzzer moves on.
+    #[cfg(feature = "standins-b")]
+    let seconds = Arc::new(AtomicU64::new(0));
+    #[cfg(feature = "standins-b")]
+    {
+        let seconds = Arc::clone(&seconds);
+        map.set_clock(standins::BootClock::new(move || {
+            Duration::from_secs(seconds.load(Ordering::Relaxed))
+        }));
+    }
+    for op in ops.chunks(2) {
+        let (kind, arg) = (op[0], op.get(1).copied().unwrap_or(0));
+        match kind % 6 {
+            0 => {
+                let address = map.address(&name(arg));
+                assert!(standins::is_stand_in(IpAddr::V4(address)));
+                assert_eq!(map.name(IpAddr::V4(address)), Some(name(arg)));
+            }
+            1 => {
+                if let Some(held) = map.name(IpAddr::V4(Ipv4Addr::new(198, 18, 0, arg))) {
+                    assert!(held.starts_with('n') && held.ends_with(".example"));
+                }
+            }
+            2 => map.forget_all_but(|address| address.octets()[3] % 2 == arg % 2),
+            #[cfg(feature = "standins-b")]
+            3 => {
+                let wanted = name(arg);
+                let now = Duration::from_secs(seconds.load(Ordering::Relaxed));
+                let young: Vec<String> = (0..24)
+                    .map(name)
+                    .filter(|n| {
+                        map.last_use(n)
+                            .is_some_and(|at| now.saturating_sub(at) < standins::FLOOR)
+                    })
+                    .collect();
+                let mark = arg % 2 == 0;
+                match map.address_b(&wanted, mark) {
+                    Some(address) => {
+                        assert!(standins::is_stand_in(IpAddr::V4(address)));
+                        assert!(!mark || map.is_b(IpAddr::V4(address)), "the mark is kept");
+                        assert_eq!(map.name(IpAddr::V4(address)), Some(wanted.clone()));
+                    }
+                    None => assert_eq!(map.len(), capacity, "only a full map takes no name"),
+                }
+                for held in young {
+                    assert!(
+                        map.last_use(&held).is_some(),
+                        "a name used within the floor was let go"
+                    );
+                }
+            }
+            #[cfg(feature = "standins-b")]
+            4 => {
+                seconds.fetch_add(u64::from(arg), Ordering::Relaxed);
+            }
+            _ => {}
+        }
+        assert!(map.len() <= capacity);
+        #[cfg(feature = "standins-b")]
+        assert!(map.consistent(), "the map's indexes agree");
+    }
+});

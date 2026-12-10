@@ -3760,6 +3760,9 @@ async fn a_datagram_that_names_a_new_app_ends_the_old_apps_flow_of_lookups() -> 
 /// A stand-in the app keeps sending to, whose name gives way in the map to a newer one, still reaches
 /// its name after a pause, when its datagram asks Android again and its way is made anew: the peer keeps
 /// the way it had (sixth review of unit 9, finding 7). The map here holds one name.
+// Not in option B's lab build (the standins-b feature): its floor keeps a name 2 minutes after its last use
+// (`datapavan_net::standins::FLOOR`), so the map's one name does not give way within a test; main's build runs it.
+#[cfg(not(feature = "standins-b"))]
 #[tokio::test(flavor = "current_thread")]
 async fn a_live_stand_in_keeps_its_way_once_its_name_leaves_the_map() -> Outcome {
     let echo = udp_echo().await?;
@@ -4087,6 +4090,9 @@ async fn a_flow_of_lookups_still_opening_when_a_datagram_names_the_new_app_does_
 /// the engine before that fix as well: the answer naming the new app ends the old app's mapping before
 /// the way is looked for, so the fallback never meets another app's peer here; the engine's own test
 /// `only_the_same_app_keeps_a_live_stand_ins_way` reaches that case (eighth review, finding 4).
+// Not in option B's lab build (the standins-b feature): its floor keeps a name 2 minutes after its last use
+// (`datapavan_net::standins::FLOOR`), so the map's one name does not give way within a test; main's build runs it.
+#[cfg(not(feature = "standins-b"))]
 #[tokio::test(flavor = "current_thread")]
 async fn another_app_gets_no_way_from_the_old_apps_stand_in() -> Outcome {
     const PORT: u16 = 50_309;

@@ -334,6 +334,9 @@ rust_gates() {
     # check is enough; the sanitizers and cargo-fuzz stay in CI.
     echo "== Rust: the fuzz targets build against the engine"
     (cd "$ROOT/core/fuzz" && cargo check --locked --bins --quiet)
+    # The fuzz crate builds the engine with option B's prototype by default (its stand-in map's target checks the floor
+    # there); without it, the targets must build against main's engine too.
+    (cd "$ROOT/core/fuzz" && cargo check --locked --bins --quiet --no-default-features)
     # Basic's native code (core/jni) holds no network crate (ADR 0045, decision 9): Android keeps an app
     # without INTERNET off the network, and this keeps the code from even trying. Read whole: under
     # pipefail, a grep that stops reading early fails the pipe.

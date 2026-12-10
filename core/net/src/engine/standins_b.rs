@@ -7,9 +7,10 @@
 //! B is off by default there too: the debug dump's `standins-b` commands set its mode ([`Engine::standins_b`]), and the
 //! handover carries the setting to the next engine.
 
-use super::{Engine, Shared};
+use super::{Engine, Shared, lock};
+use crate::standins::CAPACITY;
 use std::fmt::Write as _;
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 /// When the engine answers lookups with stand-ins. The mode decides lookups only: a connection to a stand-in the map
 /// holds with B's mark is dialled whatever the mode is now (the plan's audit, M4).
@@ -69,11 +70,20 @@ impl Default for Setting {
     }
 }
 
+/// What B counts, for the dump's status line: counts only, never a name.
+#[derive(Debug, Default)]
+struct Counts {
+    /// Lookups the map took no name for, being full of names used within the floor (`crate::standins::FLOOR`), on
+    /// either path: B's and ADR 0038's.
+    full: AtomicU64,
+}
+
 /// B's state in the running engine.
 #[derive(Debug)]
 pub(super) struct StandInsB {
     mode: AtomicU8,
     fetch: AtomicBool,
+    counts: Counts,
 }
 
 impl Default for StandInsB {
@@ -87,6 +97,7 @@ impl StandInsB {
         Self {
             mode: AtomicU8::new(setting.mode as u8),
             fetch: AtomicBool::new(setting.fetch),
+            counts: Counts::default(),
         }
     }
 
@@ -113,18 +124,36 @@ impl StandInsB {
     fn set_fetch(&self, fetch: bool) {
         self.fetch.store(fetch, Ordering::Relaxed);
     }
+
+    /// The map took no name, being full of names used within the floor.
+    pub(super) fn count_full(&self) {
+        self.counts.full.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// The names `fill` puts in the map for experiment 11: under `.invalid` (RFC 6761), which no resolver answers, each of
+/// 25 characters, about the length of a site's name.
+fn filled(i: usize) -> String {
+    format!("b{i:05}.fill-names.invalid")
 }
 
 impl Shared {
-    /// B's status for the dump: one line, counts only, never a name.
+    /// B's status for the dump: one line, counts only, never a name. `held` is every name the map holds, `b` those
+    /// with B's mark.
     pub(super) fn standins_b_status(&self) -> String {
         let b = &self.standins_b;
+        let (held, marked) = {
+            let map = lock(&self.stand_ins);
+            (map.len(), map.b_len())
+        };
+        let n = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "standins-b mode {} fetch {}",
+            "standins-b mode {} fetch {} held {held} b {marked} full {}",
             b.mode().word(),
             if b.fetch() { "on" } else { "off" },
+            n(&b.counts.full),
         );
         out
     }
@@ -132,8 +161,9 @@ impl Shared {
 
 impl Shared {
     /// The lab's `standins-b` command `command`, as the debug dump gives it after its word, and the status after it:
-    /// `mode off|auto|forced|forced-all`, `fetch on|off`, or `status` (or nothing). Any other command is answered
-    /// `standins-b unknown`, and changes nothing.
+    /// `mode off|auto|forced|forced-all`, `fetch on|off`, `fill N` (N names of experiment 11 put in the map with B's
+    /// mark, 1 to its capacity, until the floor stops it), `clear` (every name let go), or `status` (or nothing). Any
+    /// other command is answered `standins-b unknown`, and changes nothing.
     fn standins_b_command(&self, command: &str) -> String {
         let words: Vec<&str> = command.split_whitespace().collect();
         match words.as_slice() {
@@ -144,6 +174,19 @@ impl Shared {
             },
             ["fetch", "on"] => self.standins_b.set_fetch(true),
             ["fetch", "off"] => self.standins_b.set_fetch(false),
+            ["fill", n] => match n.parse::<usize>() {
+                Ok(n) if (1..=CAPACITY).contains(&n) => {
+                    let mut map = lock(&self.stand_ins);
+                    for i in 0..n {
+                        if map.address_b(&filled(i), true).is_none() {
+                            self.standins_b.count_full();
+                            break;
+                        }
+                    }
+                }
+                _ => return "standins-b unknown\n".to_owned(),
+            },
+            ["clear"] => lock(&self.stand_ins).forget_all_but(|_| false),
             _ => return "standins-b unknown\n".to_owned(),
         }
         self.standins_b_status()
@@ -179,7 +222,10 @@ mod tests {
         let shared = shared();
         assert_eq!(shared.standins_b.mode(), Mode::Off);
         assert!(shared.standins_b.fetch());
-        assert_eq!(shared.standins_b_status(), "standins-b mode off fetch on\n");
+        assert_eq!(
+            shared.standins_b_status(),
+            "standins-b mode off fetch on held 0 b 0 full 0\n"
+        );
     }
 
     /// The commands set the mode and the fetch, and answer with the status; any other changes nothing.
@@ -188,15 +234,15 @@ mod tests {
         let shared = shared();
         assert_eq!(
             shared.standins_b_command("mode forced"),
-            "standins-b mode forced fetch on\n"
+            "standins-b mode forced fetch on held 0 b 0 full 0\n"
         );
         assert_eq!(
             shared.standins_b_command(" fetch  off "),
-            "standins-b mode forced fetch off\n"
+            "standins-b mode forced fetch off held 0 b 0 full 0\n"
         );
         assert_eq!(
             shared.standins_b_command("mode forced-all"),
-            "standins-b mode forced-all fetch off\n"
+            "standins-b mode forced-all fetch off held 0 b 0 full 0\n"
         );
         for unknown in [
             "mode on",
@@ -210,7 +256,7 @@ mod tests {
         assert_eq!(shared.standins_b.mode(), Mode::ForcedAll);
         assert_eq!(
             shared.standins_b_command(""),
-            "standins-b mode forced-all fetch off\n"
+            "standins-b mode forced-all fetch off held 0 b 0 full 0\n"
         );
     }
 
@@ -232,11 +278,15 @@ mod tests {
         let engine = Engine::start(OwnedFd::from(end), config(), Arc::new(NoPlatform), None)?;
         assert_eq!(
             engine.standins_b("mode auto"),
-            "standins-b mode auto fetch on\n"
+            "standins-b mode auto fetch on held 0 b 0 full 0\n"
         );
         assert_eq!(
             engine.standins_b("fetch off"),
-            "standins-b mode auto fetch off\n"
+            "standins-b mode auto fetch off held 0 b 0 full 0\n"
+        );
+        assert_eq!(
+            engine.standins_b("fill 3"),
+            "standins-b mode auto fetch off held 3 b 3 full 0\n"
         );
         let handover = engine.hand_over();
         let (end, _next_app) = std::os::unix::net::UnixDatagram::pair()?;
@@ -248,9 +298,83 @@ mod tests {
             None,
             (Some(handover), None),
         )?;
-        assert_eq!(next.standins_b(""), "standins-b mode auto fetch off\n");
+        assert_eq!(
+            next.standins_b(""),
+            "standins-b mode auto fetch off held 3 b 3 full 0\n",
+            "the map, with its marks, crosses too"
+        );
         next.stop();
         Ok(())
+    }
+
+    /// `fill` puts names of experiment 11 in the map with B's mark, and stops at the floor; `clear` lets every name go.
+    #[test]
+    fn fill_stops_at_the_floor_and_clear_empties_the_map() {
+        use crate::standins::{BootClock, StandIns};
+        let shared = shared();
+        assert_eq!(
+            shared.standins_b_command("fill 5"),
+            "standins-b mode off fetch on held 5 b 5 full 0\n"
+        );
+        assert_eq!(
+            shared.standins_b_command("clear"),
+            "standins-b mode off fetch on held 0 b 0 full 0\n"
+        );
+        for refused in ["fill 0", "fill 16385", "fill x", "fill -1", "clear now"] {
+            assert_eq!(shared.standins_b_command(refused), "standins-b unknown\n");
+        }
+        // A map of three names on a clock that stands still: every name is younger than the floor.
+        let mut map = StandIns::with_capacity(3);
+        map.set_clock(BootClock::new(|| std::time::Duration::from_secs(5)));
+        *lock(&shared.stand_ins) = map;
+        assert_eq!(
+            shared.standins_b_command("fill 5"),
+            "standins-b mode off fetch on held 3 b 3 full 1\n"
+        );
+    }
+
+    /// The floor holds on ADR 0038's path too (the plan's audit, m15): a chained app's lookup of a new name, when the map
+    /// is full of young names, is told the server failed, and counted; a name the map holds is answered as before.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_chained_apps_lookup_meets_the_floor() {
+        use super::super::Chain;
+        use crate::standins::{BootClock, StandIns};
+        use std::net::SocketAddr;
+        use std::sync::Arc;
+        let shared = Arc::new(shared());
+        let mut map = StandIns::with_capacity(1);
+        map.set_clock(BootClock::new(|| std::time::Duration::from_secs(5)));
+        *lock(&shared.stand_ins) = map;
+        let chain = Arc::new(Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: 10_200,
+            apps: None,
+            udp: true,
+            log_destinations: false,
+        });
+        let query = |name: &[u8]| {
+            let mut q = vec![0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
+            q.extend_from_slice(name);
+            q.extend_from_slice(&[0, 1, 0, 1]);
+            q
+        };
+        let held = query(b"\x04held\x07example\x00");
+        let first = super::super::lookups::answer(&shared, &chain, &held, Some(10_123)).await;
+        assert_eq!(
+            first.as_ref().and_then(|a| a.get(3)).map(|f| f & 0x0f),
+            Some(0)
+        );
+        let again = super::super::lookups::answer(&shared, &chain, &held, Some(10_123)).await;
+        assert_eq!(again, first, "the name held keeps its stand-in");
+        let new = query(b"\x03new\x07example\x00");
+        let refused = super::super::lookups::answer(&shared, &chain, &new, Some(10_123)).await;
+        assert_eq!(
+            refused.as_ref().and_then(|a| a.get(3)).map(|f| f & 0x0f),
+            Some(2),
+            "a server failure"
+        );
+        assert!(shared.standins_b_status().ends_with("held 1 b 0 full 1\n"));
     }
 
     /// The setting a handover carries makes the next engine's state as it was.

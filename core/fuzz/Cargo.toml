@@ -10,6 +10,12 @@ publish = false
 [package.metadata]
 cargo-fuzz = true
 
+[features]
+# Option B's prototype (core/net's standins-b feature), fuzzed by default: this crate never ships, and the stand-in map's
+# target checks its floor and marks there. scripts/check.sh also checks the targets build without it, as main's engine.
+default = ["standins-b"]
+standins-b = ["datapavan-net/standins-b"]
+
 [dependencies]
 libfuzzer-sys = "=0.4.13"
 datapavan-engine = { path = "../engine" }
@@ -178,6 +184,13 @@ bench = false
 [[bin]]
 name = "forward"
 path = "fuzz_targets/forward.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "standins"
+path = "fuzz_targets/standins.rs"
 test = false
 doc = false
 bench = false

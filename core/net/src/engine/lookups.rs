@@ -43,6 +43,14 @@ pub(super) async fn answer(
     if answers::answered_here(&question) {
         match question.kind {
             A => {
+                // Option B's prototype keeps the floor on this path too (its plan's audit, m15): a full map whose oldest
+                // name is younger gives no stand-in, and the app is told the server failed, as for a stopped tool.
+                #[cfg(feature = "standins-b")]
+                let Some(address) = lock(&shared.stand_ins).address_b(&question.name, false) else {
+                    shared.standins_b.count_full();
+                    return answers::failure(query);
+                };
+                #[cfg(not(feature = "standins-b"))]
                 let address = lock(&shared.stand_ins).address(&question.name);
                 return answers::address(query, &question, address);
             }
