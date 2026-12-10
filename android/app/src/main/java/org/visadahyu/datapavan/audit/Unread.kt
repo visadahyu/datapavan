@@ -41,14 +41,15 @@ object OpReads {
     }
 
     /**
-     * A VPN permission from its op's [state]. Where Android refused it, what it still says is used (point 6): the
-     * always-on VPN app and the app of the VPN running now are allowed by definition ([inUse]); any other VPN app
-     * ([isVpnApp]) may still be allowed, which is said apart; an app that declares no VPN service is said nothing of.
+     * A VPN permission from its op's [state]. Where Android refused it, what it still says is used (point 6): a VPN
+     * app ([isVpnApp]) that is the always-on VPN app or the app of the VPN running now ([inUse]) is allowed by
+     * definition; any other VPN app may still be allowed, which is said apart; an app that declares no VPN service is
+     * said nothing of, even where a setting names it (the review's m6).
      */
     fun vpn(state: OpState, isVpnApp: Boolean, inUse: Boolean): VpnPermission = when (state) {
         OpState.ALLOWED -> VpnPermission(authorised = true, unread = false)
         OpState.NOT_ALLOWED, OpState.NOT_ON_THIS_PHONE -> VpnPermission(authorised = false, unread = false)
-        OpState.UNREAD -> if (inUse) VpnPermission(authorised = true, unread = false) else VpnPermission(authorised = false, unread = isVpnApp)
+        OpState.UNREAD -> if (inUse && isVpnApp) VpnPermission(authorised = true, unread = false) else VpnPermission(authorised = false, unread = isVpnApp)
     }
 
     /** The kinds of special access held, and apart those Android refused to show, from each requested kind's state. */

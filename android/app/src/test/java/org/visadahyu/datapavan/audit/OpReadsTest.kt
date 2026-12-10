@@ -52,6 +52,8 @@ class OpReadsTest {
         assertEquals(VpnPermission(authorised = false, unread = true), OpReads.vpn(OpState.UNREAD, isVpnApp = true, inUse = false))
         // An app that declares no VPN service is said nothing of; a read state is not overruled by being in use.
         assertEquals(VpnPermission(authorised = false, unread = false), OpReads.vpn(OpState.UNREAD, isVpnApp = false, inUse = false))
+        // Nor is it allowed where a setting names it: always_on_vpn_app can hold any package.
+        assertEquals(VpnPermission(authorised = false, unread = false), OpReads.vpn(OpState.UNREAD, isVpnApp = false, inUse = true))
         assertEquals(VpnPermission(authorised = false, unread = false), OpReads.vpn(OpState.NOT_ALLOWED, isVpnApp = true, inUse = true))
     }
 }

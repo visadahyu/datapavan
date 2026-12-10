@@ -199,7 +199,7 @@ class AppCollector(private val context: Context) {
         val vpn = OpReads.vpn(
             OpReads.state({ appOps.unsafeCheckOpNoThrow(OP_ACTIVATE_VPN, app.uid, info.packageName) }, granted = { false }),
             isVpnApp,
-            inUse = info.packageName in vpns,
+            inUse = isVpnApp && info.packageName in vpns,
         )
         return AppFacts(
             packageName = info.packageName,
