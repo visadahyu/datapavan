@@ -68,6 +68,24 @@ open_data_sources() {
     within 10 screen_has "Datapavan compares your apps" || fail "the data sources screen did not open within 10 s"
 }
 
+# Picks the file picker's item whose text is exactly $1. Android 11's documents list takes no tap that `input tap`
+# sends, so there the item is touched through the emulator's own touch screen, as verify-wireguard-import.sh's
+# documents_item does (the full F.2 run's reruns, 2026-12-10: the pack listed in Downloads, the tap left it unpicked);
+# elsewhere tap_text.
+documents_tap_text() {
+    local bounds
+    if is_emulator && sdk_below 31 && ! sdk_below 30; then
+        screen_has "$1" || return 1
+        bounds=$(text_bounds "$1")
+        [ -n "$bounds" ] || return 1
+        set -- $bounds
+        adb emu event mouse $((($1 + $3) / 2)) $((($2 + $4) / 2)) 0 1 >/dev/null &&
+            adb emu event mouse $((($1 + $3) / 2)) $((($2 + $4) / 2)) 0 0 >/dev/null
+    else
+        tap_text "$1"
+    fi
+}
+
 # Imports $1 from Downloads through the system file picker. The picker opens where it was last used,
 # so it may already show Downloads. Every dataset adds its licence above the button, so it can be
 # further down than one call of tap_text scrolls.
@@ -87,7 +105,7 @@ import_pack() {
         tap_text "Downloads" || fail "the file picker shows no Downloads"
         within 10 screen_has "$1" || echo "  the file picker did not show $1 within 10 s of opening Downloads"
     fi
-    tap_text "$1" || fail "the file picker does not show $1"
+    documents_tap_text "$1" || fail "the file picker does not show $1"
     sleep 2
 }
 
