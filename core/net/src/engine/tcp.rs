@@ -1795,6 +1795,46 @@ mod tests {
         Ok(())
     }
 
+    /// Option B's prototype, step 7, end to end on TCP (ADR 0058, decision 4's third rung): the chained tool's own SYN to
+    /// a B stand-in, dialled to the address option A's way gave its name, teaches the tool's name, as its connection to
+    /// that address would under A; a name another app's flow was named by is never the tool's, though the tool's own
+    /// connection reaches it too.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_tools_syn_to_a_b_stand_in_teaches_its_name() -> io::Result<()> {
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let (shared, _) = owned(10_200);
+        shared.lookup_asked(Some(super::super::unnamed::AID_DNS));
+        let stand_in = |name: &str| {
+            let mut answer = vec![0x77, 1, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+            for label in name.split('.') {
+                answer.push(u8::try_from(label.len()).unwrap_or(0));
+                answer.extend_from_slice(label.as_bytes());
+            }
+            answer.extend_from_slice(&[0, 0, 1, 0, 1, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+            answer.extend_from_slice(&[127, 0, 0, 1]);
+            shared
+                .resolver
+                .keep_for_tests(&answer, shared.clock.since_boot());
+            let address = lock(&shared.stand_ins)
+                .address_b(name, true)
+                .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+            SocketAddr::new(IpAddr::V4(address), port)
+        };
+        let (flow, _) = opened_through(&shared, stand_in("vpn.tool.example")).await?;
+        assert_eq!(flow.outcome, Outcome::Opened);
+        let (_accepted, _) = listener.accept().await?;
+        assert!(shared.tool_connected_to("vpn.tool.example"));
+        let site = stand_in("site.example");
+        let _ = shared.begin(site, Some(10_077));
+        let (flow, _) = opened_through(&shared, site).await?;
+        assert_eq!(flow.outcome, Outcome::Opened);
+        let (_accepted, _) = listener.accept().await?;
+        assert!(!shared.tool_connected_to("site.example"));
+        Ok(())
+    }
+
     /// Option B's prototype end to end through a tunnel (its plan's point 5; its audit's m3): a held SYN to a B stand-in
     /// of an app sent through a tunnel is given that tunnel by `upstream`; its name is asked in the tunnel while its port
     /// is still held, so that the SYN the app sends again meanwhile is absorbed; once the tunnel's server answers, the SYN

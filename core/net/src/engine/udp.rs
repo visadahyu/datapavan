@@ -6473,6 +6473,64 @@ mod tests {
         Ok(())
     }
 
+    /// Option B's prototype, step 7, end to end on UDP (ADR 0058, decision 4's third rung): the chained tool's own
+    /// datagram to a B stand-in (QUIC, Hysteria, `WireGuard` to its server by name), sent to the address option A's way gave
+    /// its name, teaches the tool's name, as its datagram to that address would under A; another app's datagram to one
+    /// names its name, as does another app's flow that begins to one, and neither is ever the tool's, though the tool's
+    /// own datagram reaches it too.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_tools_datagram_to_a_b_stand_in_teaches_its_name() -> io::Result<()> {
+        use super::super::standins_b::tests::{dialling, named};
+        let mut servers = Vec::new();
+        for _ in 0..3 {
+            servers.push(UdpSocket::bind("127.0.0.1:0").await?);
+        }
+        let ports: Vec<u16> = servers
+            .iter()
+            .map(|server| server.local_addr().map(|at| at.port()))
+            .collect::<io::Result<_>>()?;
+        let lab = BLab::new(shared()).await?;
+        lab.shared
+            .lookup_asked(Some(super::super::unnamed::AID_DNS));
+        let reached = |n: usize| {
+            let server = &servers[n];
+            async move {
+                let mut got = [0u8; 64];
+                let wait = Duration::from_secs(2);
+                tokio::time::timeout(wait, server.recv_from(&mut got)).await??;
+                io::Result::Ok(())
+            }
+        };
+        // The chained tool is another app: this app's datagram names its name.
+        let site = dialling(&lab.shared, [127, 0, 0, 1], ports[0]);
+        lab.open(site, b"app").await;
+        reached(0).await?;
+        // This app is the chained tool now.
+        *lock(&lab.shared.chain) = Some(Arc::new(super::super::Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: B_APP,
+            apps: Some(std::iter::once(10_124).collect()),
+            udp: true,
+            log_destinations: false,
+        }));
+        let tool = named(&lab.shared, "vpn.tool.example", &[127, 0, 0, 1], ports[1]);
+        lab.open(tool, b"tool").await;
+        reached(1).await?;
+        assert!(lab.shared.tool_connected_to("vpn.tool.example"));
+        assert!(!lab.shared.tool_connected_to("site.example"));
+        // Another app's flow begins to a third name's stand-in first: the tool's datagram to it teaches nothing.
+        let other = named(&lab.shared, "other.example", &[127, 0, 0, 1], ports[2]);
+        let _ = lab.shared.begin(other, Some(10_124));
+        lab.open(other, b"tool").await;
+        reached(2).await?;
+        assert!(!lab.shared.tool_connected_to("other.example"));
+        let status = lab.shared.standins_b_status();
+        assert!(status.contains("udp-direct 3 udp-collision 0"), "{status}");
+        Ok(())
+    }
+
     /// A mapping's datagram passes by it as the one rule says, to the nanosecond: less than
     /// `udp_reask` after the answer it was opened on; while the app never pauses for that long, until
     /// thirty times it; and not after a pause (ADR 0044, the windows; eighth review of unit 9, finding

@@ -307,6 +307,36 @@ impl Shared {
         }
     }
 
+    /// Option B's prototype (`engine/standins_b.rs`, step 7): a flow of `uid` begins to a stand-in the map holds with B's
+    /// mark for `name`, while a chain is on. Any app's flow but the chained tool's names it, so that it is never the
+    /// tool's from then on, as [`Shared::tool_flow_named`] does for a flow named by DNS. The tool's own teaches nothing
+    /// here: only where B dials it, once option A's way gave the name an address ([`Shared::tool_dialled_b`]).
+    #[cfg(feature = "standins-b")]
+    pub(super) fn b_flow_named(&self, uid: Option<u32>, name: &str) {
+        let Some(tool) = self.chain().map(|chain| chain.tool) else {
+            return;
+        };
+        if uid != Some(tool) {
+            lock(&self.tool_names).named_another(name);
+        }
+    }
+
+    /// Option B's prototype (`engine/standins_b.rs`, step 7): the app `uid`'s TCP or UDP flow to `destination`, a stand-in
+    /// the map holds with B's mark for `name`, goes directly, and option A's way gave the name addresses for it. The
+    /// chained tool's own then teaches the name to decision 4's third rung as its flow to those addresses would under A
+    /// ([`Shared::tool_named`]), so that A's plain rule holds under B; a flow to a stand-in otherwise returns before the
+    /// names are read ([`Shared::begin`]). Not where A's way gave nothing (B's `fetch off` gives a stand-in before any
+    /// answer): A's tool would have had no address to connect to, and a name learned so would go in plain where A never
+    /// sends it.
+    #[cfg(feature = "standins-b")]
+    pub(super) fn tool_dialled_b(&self, uid: Option<u32>, destination: SocketAddr, name: &str) {
+        if let Some(tool) = self.chain().map(|chain| chain.tool)
+            && uid == Some(tool)
+        {
+            self.tool_named(tool, destination, name);
+        }
+    }
+
     /// The tool's flow to `destination` named `name` teaches it, only where nothing else can have chosen it (the review
     /// of 2026-12-09, critical 1):
     /// - the flow goes directly, and is not one the tool opened for a chained app's request, by the address or the name
@@ -337,6 +367,18 @@ impl Shared {
             ) || carried.holds(Carried::key(None, name, destination.port()), since_boot)
         };
         if carried {
+            return;
+        }
+        // Option B's prototype (engine/standins_b.rs, step 7): a stand-in the map holds with B's mark stands for one name
+        // alone, so no address shared by many names, nor another app's zone, can name it. It was given to a lookup Android
+        // names no app for, which teaches only where the resolver's answers would below: on a phone whose resolver names
+        // no app.
+        #[cfg(feature = "standins-b")]
+        if is_stand_in(destination.ip()) {
+            let b = lock(&self.stand_ins).is_b(destination.ip());
+            if b && self.only_resolver_asks() {
+                lock(&self.tool_names).note(name);
+            }
             return;
         }
         let only_resolver = self.only_resolver_asks();
@@ -1018,5 +1060,36 @@ mod tests {
         );
         next.stop();
         Ok(())
+    }
+
+    /// Option B's prototype, step 7: the tool's connection to a B stand-in, open before the chain is set, teaches its name
+    /// once the chain is, as its beginning would have (minor 7), where only Android's resolver asks; one to a stand-in of
+    /// the chain alone teaches nothing.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn the_tools_open_flow_to_a_b_stand_in_teaches_once_the_chain_is_set() {
+        let engine = super::super::Engine {
+            shared: Arc::new(super::super::tests::shared_with(Arc::new(Quiet))),
+            stop: tokio::sync::watch::channel(false).0,
+            network: tokio::sync::watch::channel(0).0,
+            swaps: tokio::sync::mpsc::unbounded_channel().0,
+            thread: None,
+        };
+        engine.shared.lookup_asked(Some(AID_DNS));
+        for (n, name, b) in [(1, "vpn.tool.example", true), (2, "chained.example", false)] {
+            let at = lock(&engine.shared.stand_ins)
+                .address_b(name, b)
+                .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+            let open = super::super::Flow {
+                destination: SocketAddr::from((at, 443)),
+                name: Some(name.to_owned()),
+                named_by: super::super::NamedBy::Dns,
+                ..super::super::activity::tests::flow(n, Some(TOOL))
+            };
+            assert!(engine.shared.record(open).is_some(), "{name}: live");
+        }
+        engine.chain(Some(chain(Some(&[APP]))));
+        assert!(engine.shared.tool_connected_to("vpn.tool.example"));
+        assert!(!engine.shared.tool_connected_to("chained.example"));
     }
 }

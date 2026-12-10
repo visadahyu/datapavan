@@ -20,6 +20,11 @@
 //! share the way back (`tunnels::Tunnels::admit_b`); a direct app's UDP, and a tunnelled app's whose answer "local
 //! network directly" sends past its tunnel, leave from the app socket's mapping for the name's IPv4 address, whose
 //! answers and errors reach the app from the stand-in ([`udp_way`]); a chained app's go to the tool by name, as before.
+//!
+//! **The tool's names:** the chained tool's own direct TCP and UDP to a B stand-in teach its name to option A's plain
+//! rung (ADR 0058, decision 4) where B dials it, once A's way gave the name addresses, as its flow to those addresses
+//! would under A; any other app's flow to one names its name, never the tool's then (`Shared::tool_dialled_b`,
+//! `Shared::b_flow_named`).
 
 use super::beneath::{self, Tried};
 use super::blocks::Path;
@@ -545,7 +550,8 @@ pub(super) fn gave_stand_in(answer: &[u8]) -> bool {
 /// grant, tracker blocking's address ties, and the network's own proxy, which takes the dialled address. An address a
 /// check refuses is skipped; the first that answers is the connection. With none, the app gets the first refusal (a
 /// reset, or tracker blocking's) or the last failure. The second value says whether it went through the network's
-/// proxy.
+/// proxy. Once A's way gave the name addresses, the chained tool's own connection teaches it to decision 4's third rung,
+/// as its connection to those addresses would under A (`Shared::tool_dialled_b`, step 7).
 pub(super) async fn dial_direct(
     shared: &Arc<Shared>,
     uid: Option<u32>,
@@ -567,6 +573,9 @@ pub(super) async fn dial_direct(
         return Some((Err(refused()), false));
     };
     let addresses = resolve_direct(shared, uid, &name).await;
+    if !addresses.is_empty() {
+        shared.tool_dialled_b(uid, destination, &name);
+    }
     let mut refusal: Option<io::Error> = None;
     let mut failure: Option<io::Error> = None;
     for ip in addresses {
@@ -818,7 +827,8 @@ pub(super) enum UdpB {
 ///   direct destination meets Android 17's rule at each new flow.
 ///
 /// Each address meets the checks that read a destination address before anything leaves for it ([`sendable`]): the
-/// first that passes is the flow's; with none, the app gets the first refusal. Every app held, nothing leaves.
+/// first that passes is the flow's; with none, the app gets the first refusal. Every app held, nothing leaves. Once A's
+/// way gave a direct app's name addresses, the chained tool's own flow teaches it, as [`dial_direct`] does.
 pub(super) async fn udp_way(
     shared: &Arc<Shared>,
     uid: Option<u32>,
@@ -861,6 +871,9 @@ pub(super) async fn udp_way(
             return Some(UdpB::Refused(Blocked::error(entry)));
         }
         let addresses = resolve_direct(shared, uid, &name).await;
+        if !addresses.is_empty() {
+            shared.tool_dialled_b(uid, destination, &name);
+        }
         let four: Vec<IpAddr> = addresses.iter().copied().filter(IpAddr::is_ipv4).collect();
         if four.is_empty() {
             count(if addresses.is_empty() {

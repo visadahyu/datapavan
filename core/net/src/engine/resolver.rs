@@ -2802,6 +2802,112 @@ mod tests {
         );
     }
 
+    /// Option B's prototype, step 7 (ADR 0058, decision 4's third rung): the chained tool's own TCP and UDP to a B
+    /// stand-in, dialled to the address option A's way gave its name, teach the name as the tool's flow to that address
+    /// would under A, so that a lookup Android names no app for then asks it of the network's resolver in plain once
+    /// nothing else answers. No other name goes so: one another app's flow was named by, one the tool's flow carried for
+    /// a chained app's request, one A's way gave no address (B's `fetch off` gives a stand-in before any answer), nor one
+    /// the tool reached while an app's own lookup says the phone's resolver names apps.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn bs_tool_teaches_the_plain_rung_its_own_names_alone() -> std::io::Result<()> {
+        use super::super::standins_b::{UdpB, dial_direct, udp_way};
+        const TOOL: u32 = 10_200;
+        const OTHER: u32 = 10_321;
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        shared.lookup_asked(Some(AID_DNS));
+        // `name`'s B stand-in at the listener's port; with `kept`, its answer on A's way, the loopback, kept.
+        let stand_in = |name: &str, kept: bool| {
+            if kept {
+                let answer = answer_with(&app_query(name, 1), Ipv4Addr::LOCALHOST);
+                shared
+                    .resolver
+                    .keep_for_tests(&answer, shared.clock.since_boot());
+            }
+            let at = lock(&shared.stand_ins)
+                .address_b(name, true)
+                .unwrap_or(Ipv4Addr::UNSPECIFIED);
+            SocketAddr::new(IpAddr::V4(at), port)
+        };
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        let dialled = |uid: u32, to: SocketAddr| {
+            let shared = Arc::clone(&shared);
+            async move {
+                matches!(
+                    dial_direct(&shared, Some(uid), (app, to)).await,
+                    Some((Ok(_), false))
+                )
+            }
+        };
+        assert!(dialled(TOOL, stand_in("tcp.tool.example", true)).await);
+        let (_accepted, _) = listener.accept().await?;
+        let udp = udp_way(
+            &shared,
+            Some(TOOL),
+            stand_in("udp.tool.example", true),
+            None,
+        )
+        .await;
+        assert!(matches!(udp, Some(UdpB::Direct(..))), "{udp:?}");
+        // Another app's flow, dialled and begun: it names its name, which the tool's own then never teaches.
+        let site = stand_in("site.example", true);
+        assert!(dialled(OTHER, site).await);
+        let (_accepted, _) = listener.accept().await?;
+        let _ = shared.begin(site, Some(OTHER));
+        assert!(dialled(TOOL, site).await);
+        let (_accepted, _) = listener.accept().await?;
+        // A chained app's connection asks the tool for the name, whose direct flow carries it.
+        let carried = stand_in("carried.example", true);
+        assert!(shared.tool_target(carried).is_some());
+        assert!(dialled(TOOL, carried).await);
+        let (_accepted, _) = listener.accept().await?;
+        // No address on A's way: the tool's connection is refused, and its datagrams too.
+        assert!(!dialled(TOOL, stand_in("unanswered.example", false)).await);
+        let unanswered =
+            udp_way(&shared, Some(TOOL), stand_in("unsent.example", false), None).await;
+        assert!(
+            matches!(unanswered, Some(UdpB::Refused(_))),
+            "{unanswered:?}"
+        );
+        // An app's own lookup in the last minute: the resolver's answers teach nothing, nor do B's stand-ins.
+        shared.lookup_asked(Some(OTHER));
+        assert!(dialled(TOOL, stand_in("late.example", true)).await);
+        let (_accepted, _) = listener.accept().await?;
+        assert_eq!(fake.seen(Carry::Network).len(), 0, "nothing in plain yet");
+        let dns = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let Some(way) = shared.lookup_route(Some(AID_DNS), packet::UDP, dns) else {
+            unreachable!("a lookup's way")
+        };
+        let mut plain = Vec::new();
+        for name in [
+            "tcp.tool.example",
+            "udp.tool.example",
+            "site.example",
+            "carried.example",
+            "unanswered.example",
+            "unsent.example",
+            "late.example",
+        ] {
+            let before = fake.seen(Carry::Network).len();
+            let _ = answer_unnamed(&shared, &app_query(name, AAAA_KIND), false, &way).await;
+            if fake.seen(Carry::Network).len() > before {
+                plain.push(name);
+            }
+            assert_eq!(
+                shared.tool_connected_to(name),
+                plain.last() == Some(&name),
+                "{name}"
+            );
+        }
+        assert_eq!(plain, ["tcp.tool.example", "udp.tool.example"]);
+        Ok(())
+    }
+
     /// The tool of ADR 0058's tests, chaining one app.
     fn tool_chain() -> Arc<Chain> {
         Arc::new(Chain {
