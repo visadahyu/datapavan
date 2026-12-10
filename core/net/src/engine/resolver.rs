@@ -626,7 +626,7 @@ impl Resolver {
     }
 
     /// Whether `name` is under one of the network's search domains that the network part accepts.
-    fn searched(&self, name: &str) -> bool {
+    pub(super) fn searched(&self, name: &str) -> bool {
         lock(&self.search).iter().any(|domain| under(name, domain))
     }
 }
@@ -1684,7 +1684,12 @@ async fn serve_connection(
                 let uid = Some(AID_DNS);
                 match shared.lookups_route(uid, crate::packet::TCP, *at) {
                     way @ (LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => {
-                        answer_unnamed(&shared, &query, true, &way).await
+                        // Option B's prototype answers them while its gate is on (engine/standins_b.rs).
+                        #[cfg(feature = "standins-b")]
+                        let answer = super::standins_b::answer(&shared, &query, true, &way).await;
+                        #[cfg(not(feature = "standins-b"))]
+                        let answer = answer_unnamed(&shared, &query, true, &way).await;
+                        answer
                     }
                     LookupRoute::Route(Route::Direct) => answer(&shared, &query, true, uid).await,
                     // Held: the connection ends, and Android's resolver opens another, which goes so (ADR 0058,

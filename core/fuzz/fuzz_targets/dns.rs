@@ -34,6 +34,12 @@ fuzz_target!(|data: &[u8]| {
     if !dns::uncache(&mut uncached) {
         assert_eq!(uncached, data);
     }
+    // Option B's prototype reads any answer, and gives a stand-in only for one with an address that is not local.
+    #[cfg(feature = "standins-b")]
+    if answers::wants_stand_in(data) {
+        let read = dns::response(data).expect("an answer B gives a stand-in for reads");
+        assert!(read.addresses.iter().any(|&(ip, _)| !answers::local(ip)));
+    }
     if let Some(response) = dns::response(data) {
         assert!(!response.question.is_empty() && response.question.len() <= 253);
         assert!(response.question.bytes().all(|b| b.is_ascii_graphic() && !b.is_ascii_uppercase()));

@@ -179,6 +179,52 @@ pub fn failure(query: &[u8]) -> Option<Vec<u8>> {
     header(query, question(query).as_ref(), SERVER_FAILURE, 0)
 }
 
+/// Whether option B's prototype (ADR 0058, point 9; the `standins-b` feature) gives a stand-in for the name of `answer`,
+/// the real answer option A's own way gave a lookup Android names no app for: a response with no error whose records
+/// give the name an address, not every one of them local. Any other answer, a failure, "no such name", "no data",
+/// tracker blocking's, or one of local addresses only (a printer's, a NAS's, a cast receiver's), goes to the app as it
+/// is.
+#[cfg(feature = "standins-b")]
+#[must_use]
+pub fn wants_stand_in(answer: &[u8]) -> bool {
+    let Some(flags) = u16_at(answer, 2) else {
+        return false;
+    };
+    if flags & 0x8000 == 0 || flags & 0x000f != 0 {
+        return false;
+    }
+    crate::dns::response(answer).is_some_and(|read| {
+        !read.addresses.is_empty() && !read.addresses.iter().all(|&(ip, _)| local(ip))
+    })
+}
+
+/// Whether `ip` is an address of the phone's own network or none on the internet: private (RFC 1918), shared (RFC
+/// 6598), link-local, unique local (RFC 4193), loopback, unspecified, broadcast, or a stand-in already.
+#[cfg(feature = "standins-b")]
+#[must_use]
+pub fn local(ip: std::net::IpAddr) -> bool {
+    use std::net::IpAddr;
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => {
+            let [a, b, ..] = v4.octets();
+            v4.is_private()
+                || v4.is_loopback()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || (a == 100 && b & 0xc0 == 64)
+                || crate::standins::is_stand_in(IpAddr::V4(v4))
+        }
+        IpAddr::V6(v6) => {
+            let first = v6.segments()[0];
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || first & 0xfe00 == 0xfc00
+                || first & 0xffc0 == 0xfe80
+        }
+    }
+}
+
 /// The IPv4 address of a reverse lookup's name (`d.c.b.a.in-addr.arpa`), if it is one.
 #[must_use]
 pub fn reverse_v4(name: &str) -> Option<Ipv4Addr> {
@@ -355,6 +401,68 @@ pub fn rebuilt(answer: &[u8]) -> Option<Vec<u8>> {
 mod tests {
     use super::*;
     use crate::dns;
+
+    /// Option B's prototype: a stand-in only for an answer with no error that gives an address not every one of which is
+    /// local; any other passes as it is.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn option_b_gives_a_stand_in_for_addresses_not_all_local() {
+        use std::net::IpAddr;
+        let answer = |rcode: u8, records: &[(u16, &[u8])]| {
+            let mut out = vec![0x12, 0x34, 0x81, 0x80 | rcode, 0, 1, 0, 0, 0, 0, 0, 0];
+            out[7] = u8::try_from(records.len()).unwrap_or(0);
+            out.extend_from_slice(b"\x04site\x07example\x00\x00\x01\x00\x01");
+            for &(kind, data) in records {
+                out.extend_from_slice(&[0xc0, 12]);
+                out.extend_from_slice(&kind.to_be_bytes());
+                out.extend_from_slice(&[
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                    60,
+                    0,
+                    u8::try_from(data.len()).unwrap_or(0),
+                ]);
+                out.extend_from_slice(data);
+            }
+            out
+        };
+        let public: &[u8] = &[93, 184, 216, 34];
+        let private: &[u8] = &[10, 0, 0, 1];
+        let public6: &[u8] = &[0x26, 0x06, 0x28, 0, 2, 0x20, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1];
+        let unique_local: &[u8] = &[0xfd, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
+        assert!(wants_stand_in(&answer(0, &[(A, public)])));
+        assert!(wants_stand_in(&answer(0, &[(A, private), (A, public)])));
+        assert!(wants_stand_in(&answer(0, &[(AAAA, public6)])));
+        assert!(!wants_stand_in(&answer(0, &[(A, private)])));
+        assert!(!wants_stand_in(&answer(0, &[(AAAA, unique_local)])));
+        assert!(!wants_stand_in(&answer(0, &[])), "no data");
+        assert!(!wants_stand_in(&answer(3, &[])), "no such name");
+        assert!(!wants_stand_in(&answer(2, &[(A, public)])), "a failure");
+        let mut query = answer(0, &[(A, public)]);
+        query[2] = 0x01;
+        assert!(!wants_stand_in(&query), "a query");
+        assert!(!wants_stand_in(&[0x12]));
+        for ip in [
+            "100.64.0.1",
+            "169.254.1.1",
+            "127.0.0.1",
+            "198.18.0.1",
+            "fe80::1",
+            "::1",
+        ] {
+            assert!(
+                local(ip.parse::<IpAddr>().unwrap_or(IpAddr::from([8, 8, 8, 8]))),
+                "{ip}"
+            );
+        }
+        assert!(
+            !local(IpAddr::from([100, 128, 0, 1])),
+            "past the shared range"
+        );
+    }
 
     fn query(name: &[u8], kind: u16) -> Vec<u8> {
         let mut q = vec![0xab, 0xcd, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];

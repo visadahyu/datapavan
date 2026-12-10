@@ -6,11 +6,59 @@
 //!
 //! B is off by default there too: the debug dump's `standins-b` commands set its mode ([`Engine::standins_b`]), and the
 //! handover carries the setting to the next engine.
+//!
+//! **The lookups** ([`answer`]): while the gate is on, an A question gets a stand-in, given only once option A's own
+//! way gave a real answer with addresses (the fetch, the design), so that B sends no name anywhere A would not; an
+//! answer with none passes as A gives it, and so does every answer for a name of [`Shared::always_real`]'s. AAAA gets
+//! no data where A gets addresses, so that the app connects over IPv4 to its stand-in (ADR 0038). Every other question
+//! goes A's way, HTTPS and SVCB without their address hints.
 
+use super::resolver;
+use super::unnamed::LookupRoute;
 use super::{Engine, Shared, lock};
-use crate::standins::CAPACITY;
+use crate::answers::{self, A, AAAA, TYPE_PTR};
+use crate::standins::{CAPACITY, is_stand_in};
+use std::collections::VecDeque;
 use std::fmt::Write as _;
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+
+/// The internet's class.
+const CLASS_IN: u16 = 1;
+
+/// HTTPS's and SVCB's types (RFC 9460), whose address hints B removes, as ADR 0038 does for chained apps, so that every
+/// connection of the name goes to its stand-in.
+const TYPE_SVCB: u16 = 64;
+const TYPE_HTTPS: u16 = 65;
+
+/// How many UIDs whose own lookups turned `auto` off are kept, the latest last (the plan's audit, M4).
+const ASKERS: usize = 8;
+
+/// The most names the lab adds to [`Shared::always_real`]'s.
+const REAL_NAMES: usize = 256;
+
+/// The zones whose names always get option A's real answer, seeded from mihomo's default `fake-ip-filter`: time
+/// servers, apps' and systems' connectivity checks, and the consoles' and calls' relays, which apps reach by address
+/// or check against their own lookups. A name is listed when it is one of these or under one.
+const ALWAYS_REAL: &[&str] = &[
+    "pool.ntp.org",
+    "time.android.com",
+    "msftconnecttest.com",
+    "msftncsi.com",
+    "connectivitycheck.gstatic.com",
+    "connectivitycheck.android.com",
+    "captive.apple.com",
+    "detectportal.firefox.com",
+    "nmcheck.gnome.org",
+    "network-test.debian.org",
+    "srv.nintendo.net",
+    "stun.playstation.net",
+    "xboxlive.com",
+    "stun.twilio.com",
+    "turn.twilio.com",
+];
 
 /// When the engine answers lookups with stand-ins. The mode decides lookups only: a connection to a stand-in the map
 /// holds with B's mark is dialled whatever the mode is now (the plan's audit, M4).
@@ -53,12 +101,14 @@ impl Mode {
 }
 
 /// B's switch as it is set, handed over to the next engine with the rest of the engine's state.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Setting {
     mode: Mode,
     /// Whether a lookup's real answer is fetched, on option A's own way, before its stand-in is given: the design.
     /// Off is a measurement of experiment 4 alone, under which the stand-in is given at once.
     fetch: bool,
+    /// The names the lab added to those that always get real answers.
+    real: Vec<String>,
 }
 
 impl Default for Setting {
@@ -66,6 +116,7 @@ impl Default for Setting {
         Self {
             mode: Mode::Off,
             fetch: true,
+            real: Vec::new(),
         }
     }
 }
@@ -76,6 +127,16 @@ struct Counts {
     /// Lookups the map took no name for, being full of names used within the floor (`crate::standins::FLOOR`), on
     /// either path: B's and ADR 0038's.
     full: AtomicU64,
+    /// Lookups that reached B with its gate off, and on.
+    off: AtomicU64,
+    asked: AtomicU64,
+    /// Of those, the A questions given a stand-in, and the A and AAAA questions answered with A's real answer.
+    given: AtomicU64,
+    real: AtomicU64,
+    /// Reverse lookups of a stand-in, answered from the map.
+    ptr: AtomicU64,
+    /// How often the gate turned, on or off.
+    turns: AtomicU64,
 }
 
 /// B's state in the running engine.
@@ -84,6 +145,12 @@ pub(super) struct StandInsB {
     mode: AtomicU8,
     fetch: AtomicBool,
     counts: Counts,
+    /// The gate as the last lookup found it, so that its turns are counted.
+    gate: AtomicBool,
+    /// The UIDs whose own lookups to the network part's DNS address turned `auto` off, the latest last: UIDs only.
+    askers: Mutex<VecDeque<u32>>,
+    /// The names the lab added to those that always get real answers.
+    real: Mutex<Vec<String>>,
 }
 
 impl Default for StandInsB {
@@ -98,6 +165,9 @@ impl StandInsB {
             mode: AtomicU8::new(setting.mode as u8),
             fetch: AtomicBool::new(setting.fetch),
             counts: Counts::default(),
+            gate: AtomicBool::new(false),
+            askers: Mutex::default(),
+            real: Mutex::new(setting.real),
         }
     }
 
@@ -106,6 +176,7 @@ impl StandInsB {
         Setting {
             mode: self.mode(),
             fetch: self.fetch(),
+            real: lock(&self.real).clone(),
         }
     }
 
@@ -127,8 +198,47 @@ impl StandInsB {
 
     /// The map took no name, being full of names used within the floor.
     pub(super) fn count_full(&self) {
-        self.counts.full.fetch_add(1, Ordering::Relaxed);
+        count(&self.counts.full);
     }
+
+    /// A lookup of the app `uid`'s own reached the network part's DNS address, which turns `auto` off for a minute: its
+    /// UID is kept, for the measurement of `auto` (the plan's audit, M4).
+    pub(super) fn note_asker(&self, uid: u32) {
+        let mut askers = lock(&self.askers);
+        askers.retain(|&kept| kept != uid);
+        if askers.len() == ASKERS {
+            askers.pop_front();
+        }
+        askers.push_back(uid);
+    }
+}
+
+fn count(counter: &AtomicU64) {
+    counter.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Whether `name` is `zone` or under it.
+fn under(name: &str, zone: &str) -> bool {
+    name.strip_suffix(zone)
+        .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+}
+
+/// Whether a label names a STUN or TURN server, as mihomo's filter reads them (`stun`, `turn`, `stuns`, `stun2` ...), or
+/// is a first label that names a time server (`time`, `ntp`, `time1` ...).
+fn relay_or_time(name: &str) -> bool {
+    let numbered = |label: &str, stems: &[&str]| {
+        stems.iter().any(|stem| {
+            label
+                .strip_prefix(stem)
+                .is_some_and(|rest| rest.bytes().all(|b| b.is_ascii_digit()))
+        })
+    };
+    name.split('.')
+        .any(|label| numbered(label, &["stun", "stuns", "turn", "turns"]))
+        || name
+            .split('.')
+            .next()
+            .is_some_and(|first| numbered(first, &["time", "ntp"]))
 }
 
 /// The names `fill` puts in the map for experiment 11: under `.invalid` (RFC 6761), which no resolver answers, each of
@@ -138,6 +248,35 @@ fn filled(i: usize) -> String {
 }
 
 impl Shared {
+    /// Whether B answers a lookup now: by the mode, and in `auto` while lookups to the network part's DNS address came
+    /// from Android's resolver alone in the last minute. Each turn of the gate is counted.
+    fn standins_b_gate(&self) -> bool {
+        let b = &self.standins_b;
+        let on = match b.mode() {
+            Mode::Off => false,
+            Mode::Auto => self.only_resolver_asks(),
+            Mode::Forced | Mode::ForcedAll => true,
+        };
+        if b.gate.swap(on, Ordering::Relaxed) != on {
+            count(&b.counts.turns);
+        }
+        on
+    }
+
+    /// Whether `name` gets option A's real answer whatever the mode: a local name or one under the network's search
+    /// domains, a name the tool's own flows connected to (ADR 0058, decision 4), a STUN, TURN or time server's, one of
+    /// [`ALWAYS_REAL`]'s zones, or one the lab added.
+    pub(super) fn always_real(&self, name: &str) -> bool {
+        resolver::is_local(name)
+            || self.resolver.searched(name)
+            || self.tool_connected_to(name)
+            || relay_or_time(name)
+            || ALWAYS_REAL.iter().any(|zone| under(name, zone))
+            || lock(&self.standins_b.real)
+                .iter()
+                .any(|zone| under(name, zone))
+    }
+
     /// B's status for the dump: one line, counts only, never a name. `held` is every name the map holds, `b` those
     /// with B's mark.
     pub(super) fn standins_b_status(&self) -> String {
@@ -147,13 +286,27 @@ impl Shared {
             (map.len(), map.b_len())
         };
         let n = |counter: &AtomicU64| counter.load(Ordering::Relaxed);
+        let askers: Vec<String> = lock(&b.askers).iter().map(u32::to_string).collect();
+        let c = &b.counts;
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "standins-b mode {} fetch {} held {held} b {marked} full {}",
+            "standins-b mode {} fetch {} held {held} b {marked} full {} off {} asked {} given {} real {} ptr {} turns {} \
+             asked-by {}",
             b.mode().word(),
             if b.fetch() { "on" } else { "off" },
-            n(&b.counts.full),
+            n(&c.full),
+            n(&c.off),
+            n(&c.asked),
+            n(&c.given),
+            n(&c.real),
+            n(&c.ptr),
+            n(&c.turns),
+            if askers.is_empty() {
+                "-".to_owned()
+            } else {
+                askers.join(",")
+            },
         );
         out
     }
@@ -187,10 +340,135 @@ impl Shared {
                 _ => return "standins-b unknown\n".to_owned(),
             },
             ["clear"] => lock(&self.stand_ins).forget_all_but(|_| false),
+            ["real", name] if crate::hygiene::query_for(name, A).is_some() => {
+                let mut real = lock(&self.standins_b.real);
+                let name = name.to_ascii_lowercase();
+                if !real.contains(&name) {
+                    if real.len() == REAL_NAMES {
+                        real.remove(0);
+                    }
+                    real.push(name);
+                }
+            }
             _ => return "standins-b unknown\n".to_owned(),
         }
         self.standins_b_status()
     }
+}
+
+/// The answer to `query`, a lookup Android names no app for, sent over UDP or `tcp` to the network part's DNS address,
+/// whose way is option A's `way` (a tunnel's or the encrypted one): B's, while its gate is on, else A's
+/// (`resolver::answer_unnamed`) as it is. See the module's comment.
+pub(super) async fn answer(
+    shared: &Arc<Shared>,
+    query: &[u8],
+    tcp: bool,
+    way: &LookupRoute,
+) -> Option<Vec<u8>> {
+    let a =
+        |query: Vec<u8>| async move { resolver::answer_unnamed(shared, &query, tcp, way).await };
+    if !shared.standins_b_gate() {
+        count(&shared.standins_b.counts.off);
+        return a(query.to_vec()).await;
+    }
+    let Some(question) = answers::question(query).filter(|q| q.class == CLASS_IN) else {
+        return a(query.to_vec()).await;
+    };
+    let b = &shared.standins_b;
+    count(&b.counts.asked);
+    match question.kind {
+        TYPE_PTR => {
+            let Some(v4) =
+                answers::reverse_v4(&question.name).filter(|v4| is_stand_in(IpAddr::V4(*v4)))
+            else {
+                return a(query.to_vec()).await;
+            };
+            count(&b.counts.ptr);
+            let name = lock(&shared.stand_ins).name(IpAddr::V4(v4));
+            match name {
+                Some(name) => answers::name(query, &question, &name),
+                None => answers::no_data(query, &question),
+            }
+        }
+        A | AAAA if shared.always_real(&question.name) => {
+            count(&b.counts.real);
+            a(query.to_vec()).await
+        }
+        AAAA if !b.fetch() => answers::no_data(query, &question),
+        AAAA => {
+            let real = a(query.to_vec()).await?;
+            if answers::wants_stand_in(&real) {
+                answers::no_data(query, &question)
+            } else {
+                count(&b.counts.real);
+                Some(real)
+            }
+        }
+        A => {
+            let real = if b.fetch() {
+                let real = a(query.to_vec()).await?;
+                if !answers::wants_stand_in(&real) && !six_only(&real, query, a).await {
+                    count(&b.counts.real);
+                    return Some(real);
+                }
+                Some(real)
+            } else {
+                None
+            };
+            let address = lock(&shared.stand_ins).address_b(&question.name, true);
+            if let Some(address) = address {
+                count(&b.counts.given);
+                return answers::address(query, &question, address);
+            }
+            // The map is full of names used within the floor: A's own answer.
+            b.count_full();
+            if real.is_some() {
+                real
+            } else {
+                a(query.to_vec()).await
+            }
+        }
+        TYPE_HTTPS | TYPE_SVCB => {
+            let answer = a(query.to_vec()).await?;
+            answers::rebuilt(&answer).or(Some(answer))
+        }
+        _ => a(query.to_vec()).await,
+    }
+}
+
+/// Whether `real`, A's answer to the A question `query`, is "no data" for a name that has IPv6 addresses only: asked
+/// once more as AAAA on A's own way (`ask`), so that such a name gets its IPv4 stand-in too.
+async fn six_only<F, T>(real: &[u8], query: &[u8], ask: F) -> bool
+where
+    F: FnOnce(Vec<u8>) -> T,
+    T: Future<Output = Option<Vec<u8>>>,
+{
+    let no_data = real.get(3).map(|flags| flags & 0x0f) == Some(0)
+        && crate::dns::response(real).is_none_or(|read| read.addresses.is_empty());
+    if !no_data {
+        return false;
+    }
+    let Some(question) = answers::question(query) else {
+        return false;
+    };
+    let mut aaaa = query.to_vec();
+    let Some(kind) = aaaa.get_mut(question.end - 4..question.end - 2) else {
+        return false;
+    };
+    kind.copy_from_slice(&AAAA.to_be_bytes());
+    ask(aaaa)
+        .await
+        .is_some_and(|answer| answers::wants_stand_in(&answer))
+}
+
+/// Whether `answer`, B's answer to a lookup, gives a stand-in: such an answer is not one Android's resolver passed on
+/// with real addresses, so the engine notes nothing of it for its names (`Shared::passed`).
+pub(super) fn gave_stand_in(answer: &[u8]) -> bool {
+    crate::dns::response(answer).is_some_and(|read| {
+        read.addresses
+            .first()
+            .is_some_and(|&(ip, _)| is_stand_in(ip))
+    })
 }
 
 impl Engine {
@@ -205,6 +483,15 @@ impl Engine {
 mod tests {
     use super::super::tests::shared;
     use super::*;
+
+    /// The status's leading fields: the mode, the fetch, and the map's counts.
+    fn head(status: &str) -> String {
+        status
+            .split_whitespace()
+            .take(11)
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
 
     #[test]
     fn the_modes_words_go_both_ways() {
@@ -223,8 +510,8 @@ mod tests {
         assert_eq!(shared.standins_b.mode(), Mode::Off);
         assert!(shared.standins_b.fetch());
         assert_eq!(
-            shared.standins_b_status(),
-            "standins-b mode off fetch on held 0 b 0 full 0\n"
+            head(&shared.standins_b_status()),
+            "standins-b mode off fetch on held 0 b 0 full 0"
         );
     }
 
@@ -233,16 +520,16 @@ mod tests {
     fn the_commands_set_the_mode_and_the_fetch() {
         let shared = shared();
         assert_eq!(
-            shared.standins_b_command("mode forced"),
-            "standins-b mode forced fetch on held 0 b 0 full 0\n"
+            head(&shared.standins_b_command("mode forced")),
+            "standins-b mode forced fetch on held 0 b 0 full 0"
         );
         assert_eq!(
-            shared.standins_b_command(" fetch  off "),
-            "standins-b mode forced fetch off held 0 b 0 full 0\n"
+            head(&shared.standins_b_command(" fetch  off ")),
+            "standins-b mode forced fetch off held 0 b 0 full 0"
         );
         assert_eq!(
-            shared.standins_b_command("mode forced-all"),
-            "standins-b mode forced-all fetch off held 0 b 0 full 0\n"
+            head(&shared.standins_b_command("mode forced-all")),
+            "standins-b mode forced-all fetch off held 0 b 0 full 0"
         );
         for unknown in [
             "mode on",
@@ -255,8 +542,8 @@ mod tests {
         }
         assert_eq!(shared.standins_b.mode(), Mode::ForcedAll);
         assert_eq!(
-            shared.standins_b_command(""),
-            "standins-b mode forced-all fetch off held 0 b 0 full 0\n"
+            head(&shared.standins_b_command("")),
+            "standins-b mode forced-all fetch off held 0 b 0 full 0"
         );
     }
 
@@ -277,16 +564,16 @@ mod tests {
         end.set_nonblocking(true)?;
         let engine = Engine::start(OwnedFd::from(end), config(), Arc::new(NoPlatform), None)?;
         assert_eq!(
-            engine.standins_b("mode auto"),
-            "standins-b mode auto fetch on held 0 b 0 full 0\n"
+            head(&engine.standins_b("mode auto")),
+            "standins-b mode auto fetch on held 0 b 0 full 0"
         );
         assert_eq!(
-            engine.standins_b("fetch off"),
-            "standins-b mode auto fetch off held 0 b 0 full 0\n"
+            head(&engine.standins_b("fetch off")),
+            "standins-b mode auto fetch off held 0 b 0 full 0"
         );
         assert_eq!(
-            engine.standins_b("fill 3"),
-            "standins-b mode auto fetch off held 3 b 3 full 0\n"
+            head(&engine.standins_b("fill 3")),
+            "standins-b mode auto fetch off held 3 b 3 full 0"
         );
         let handover = engine.hand_over();
         let (end, _next_app) = std::os::unix::net::UnixDatagram::pair()?;
@@ -299,8 +586,8 @@ mod tests {
             (Some(handover), None),
         )?;
         assert_eq!(
-            next.standins_b(""),
-            "standins-b mode auto fetch off held 3 b 3 full 0\n",
+            head(&next.standins_b("")),
+            "standins-b mode auto fetch off held 3 b 3 full 0",
             "the map, with its marks, crosses too"
         );
         next.stop();
@@ -313,12 +600,12 @@ mod tests {
         use crate::standins::{BootClock, StandIns};
         let shared = shared();
         assert_eq!(
-            shared.standins_b_command("fill 5"),
-            "standins-b mode off fetch on held 5 b 5 full 0\n"
+            head(&shared.standins_b_command("fill 5")),
+            "standins-b mode off fetch on held 5 b 5 full 0"
         );
         assert_eq!(
-            shared.standins_b_command("clear"),
-            "standins-b mode off fetch on held 0 b 0 full 0\n"
+            head(&shared.standins_b_command("clear")),
+            "standins-b mode off fetch on held 0 b 0 full 0"
         );
         for refused in ["fill 0", "fill 16385", "fill x", "fill -1", "clear now"] {
             assert_eq!(shared.standins_b_command(refused), "standins-b unknown\n");
@@ -328,8 +615,8 @@ mod tests {
         map.set_clock(BootClock::new(|| std::time::Duration::from_secs(5)));
         *lock(&shared.stand_ins) = map;
         assert_eq!(
-            shared.standins_b_command("fill 5"),
-            "standins-b mode off fetch on held 3 b 3 full 1\n"
+            head(&shared.standins_b_command("fill 5")),
+            "standins-b mode off fetch on held 3 b 3 full 1"
         );
     }
 
@@ -374,7 +661,247 @@ mod tests {
             Some(2),
             "a server failure"
         );
-        assert!(shared.standins_b_status().ends_with("held 1 b 0 full 1\n"));
+        assert!(head(&shared.standins_b_status()).ends_with("held 1 b 0 full 1"));
+    }
+
+    /// An app's query for `name` of type `kind`, through Android's resolver.
+    fn app_query(name: &str, kind: u16) -> Vec<u8> {
+        let mut query = vec![0x77, 0x01, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
+        for label in name.split('.') {
+            query.push(u8::try_from(label.len()).unwrap_or(0));
+            query.extend_from_slice(label.as_bytes());
+        }
+        query.push(0);
+        query.extend_from_slice(&kind.to_be_bytes());
+        query.extend_from_slice(&[0, 1]);
+        query
+    }
+
+    /// A resolver's answer to `query`: one record of `kind` holding `data`, to live 60 s.
+    fn upstream(query: &[u8], kind: u16, data: &[u8]) -> Vec<u8> {
+        let mut out = query.to_vec();
+        out[2] = 0x81;
+        out[3] = 0x80;
+        out[7] = 1;
+        out.extend_from_slice(&[0xc0, 12]);
+        out.extend_from_slice(&kind.to_be_bytes());
+        out.extend_from_slice(&[0, 1, 0, 0, 0, 60]);
+        out.extend_from_slice(&u16::try_from(data.len()).unwrap_or(0).to_be_bytes());
+        out.extend_from_slice(data);
+        out
+    }
+
+    /// "No data" for `query`, with an SOA that keeps it 60 s (RFC 2308).
+    fn no_data_kept(query: &[u8]) -> Vec<u8> {
+        let mut out = query.to_vec();
+        out[2] = 0x81;
+        out[3] = 0x80;
+        out[9] = 1;
+        out.extend_from_slice(&[0xc0, 12, 0, 6, 0, 1, 0, 0, 0, 60, 0, 22, 0, 0]);
+        for field in [1u32, 60, 60, 60, 60] {
+            out.extend_from_slice(&field.to_be_bytes());
+        }
+        out
+    }
+
+    /// Keeps `answer` as the encrypted ways' answer, which option A's own way then gives from its cache.
+    fn keep(shared: &Shared, answer: &[u8]) {
+        shared
+            .resolver
+            .keep_for_tests(answer, shared.clock.since_boot());
+    }
+
+    /// The addresses an answer gives, each with its time to live, and its response code.
+    fn read(answer: Option<&Vec<u8>>) -> (Vec<(IpAddr, u32)>, u8) {
+        let answer = answer.cloned().unwrap_or_default();
+        let rcode = answer.get(3).map_or(255, |flags| flags & 0x0f);
+        let addresses = crate::dns::response(&answer).map(|read| read.addresses);
+        (addresses.unwrap_or_default(), rcode)
+    }
+
+    /// Whether `answer` gives one stand-in, to live 0 s.
+    fn stands_in(answer: Option<&Vec<u8>>) -> Option<IpAddr> {
+        let (addresses, rcode) = read(answer);
+        match addresses[..] {
+            [(ip, 0)] if rcode == 0 && is_stand_in(ip) => Some(ip),
+            _ => None,
+        }
+    }
+
+    /// The resolver's count of lookups Android names no app for that failed on option A's way.
+    fn a_failed(shared: &Shared) -> String {
+        let status = shared.resolver.status();
+        let line = status
+            .lines()
+            .find(|line| line.starts_with("unnamed encrypted"))
+            .unwrap_or_default()
+            .to_owned();
+        line.rsplit(' ').next().unwrap_or_default().to_owned()
+    }
+
+    const SITE: [u8; 4] = [93, 184, 216, 34];
+
+    /// The plan's audit, M4: the gate follows the mode, and `auto` follows who asked the network part's DNS address
+    /// in the last minute; its turns, and the UIDs that turned it off, are counted, never a name.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_gate_follows_the_mode_and_auto_follows_the_askers() {
+        let shared = Arc::new(shared());
+        let way = LookupRoute::Encrypted(None);
+        let query = app_query("site.example", A);
+        keep(&shared, &upstream(&query, A, &SITE));
+        let off = answer(&shared, &query, false, &way).await;
+        assert_eq!(
+            read(off.as_ref()).0,
+            [(IpAddr::from(SITE), 60)],
+            "A's answer while off"
+        );
+        shared.standins_b_command("mode auto");
+        shared.lookup_asked(Some(super::super::unnamed::AID_DNS));
+        let on = answer(&shared, &query, false, &way).await;
+        assert!(
+            stands_in(on.as_ref()).is_some(),
+            "auto, with Android's resolver alone asking"
+        );
+        shared.lookup_asked(Some(10_123));
+        let off = answer(&shared, &query, false, &way).await;
+        assert_eq!(
+            read(off.as_ref()).0,
+            [(IpAddr::from(SITE), 60)],
+            "an app's own lookup turned it off"
+        );
+        assert!(
+            shared
+                .standins_b_status()
+                .ends_with("off 2 asked 1 given 1 real 0 ptr 0 turns 2 asked-by 10123\n"),
+            "{}",
+            shared.standins_b_status()
+        );
+    }
+
+    /// B's answers, its fetch on: a stand-in, to live 0 s and marked, only where A's own way gave addresses that are
+    /// not all local, an IPv6-only name's included; AAAA gets no data where A gives addresses; A's failure, its local
+    /// answer and every always-real name pass as A gives them; HTTPS loses its address hints and keeps the rest; a
+    /// stand-in's reverse lookup gets its name.
+    #[tokio::test(flavor = "current_thread")]
+    async fn b_gives_a_stand_in_only_where_as_way_gave_addresses() {
+        let shared = Arc::new(shared());
+        shared.standins_b_command("mode forced");
+        let way = LookupRoute::Encrypted(None);
+        let ask = |query: Vec<u8>| {
+            let (shared, way) = (Arc::clone(&shared), way.clone());
+            async move { answer(&shared, &query, false, &way).await }
+        };
+        let site = app_query("site.example", A);
+        keep(&shared, &upstream(&site, A, &SITE));
+        let given = stands_in(ask(site.clone()).await.as_ref());
+        assert!(given.is_some());
+        assert!(lock(&shared.stand_ins).is_b(given.unwrap_or(IpAddr::from([0, 0, 0, 0]))));
+        assert_eq!(
+            stands_in(ask(site.clone()).await.as_ref()),
+            given,
+            "the same stand-in again"
+        );
+        let six = app_query("site.example", AAAA);
+        keep(
+            &shared,
+            &upstream(
+                &six,
+                AAAA,
+                &[
+                    0x26, 0x06, 0x28, 0, 0x02, 0x20, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1,
+                ],
+            ),
+        );
+        assert_eq!(read(ask(six).await.as_ref()), (vec![], 0), "AAAA: no data");
+        // Nothing kept and no way set: A's own answer is a server failure, and B passes it, giving no stand-in.
+        let failing = ask(app_query("nowhere.example", A)).await;
+        assert_eq!(read(failing.as_ref()), (vec![], 2));
+        let printer = app_query("printer.example", A);
+        keep(&shared, &upstream(&printer, A, &[192, 168, 1, 10]));
+        assert_eq!(
+            read(ask(printer).await.as_ref()).0,
+            [(IpAddr::from([192, 168, 1, 10]), 60)]
+        );
+        let only_six = app_query("six.example", A);
+        keep(&shared, &no_data_kept(&only_six));
+        let only_six_aaaa = app_query("six.example", AAAA);
+        keep(
+            &shared,
+            &upstream(
+                &only_six_aaaa,
+                AAAA,
+                &[
+                    0x20, 1, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x88, 0x88,
+                ],
+            ),
+        );
+        assert!(
+            stands_in(ask(only_six).await.as_ref()).is_some(),
+            "an IPv6-only name"
+        );
+        for name in ["stun.l.google.com", "vpn.tool.example", "lab.example"] {
+            let query = app_query(name, A);
+            keep(&shared, &upstream(&query, A, &SITE));
+        }
+        shared.tool_name_for_tests("vpn.tool.example");
+        shared.standins_b_command("real lab.example");
+        for name in ["stun.l.google.com", "vpn.tool.example", "lab.example"] {
+            let real = ask(app_query(name, A)).await;
+            assert_eq!(
+                read(real.as_ref()).0,
+                [(IpAddr::from(SITE), 60)],
+                "{name} is always real"
+            );
+        }
+        // HTTPS: priority 1, the root as target, `alpn` h2 and an IPv4 hint.
+        let https = app_query("site.example", TYPE_HTTPS);
+        let data = [
+            0, 1, 0, 0, 1, 0, 3, 2, b'h', b'2', 0, 4, 0, 4, 93, 184, 216, 34,
+        ];
+        keep(&shared, &upstream(&https, TYPE_HTTPS, &data));
+        let hinted = ask(https).await.unwrap_or_default();
+        assert!(hinted.windows(3).any(|w| w == [2, b'h', b'2']), "alpn kept");
+        assert!(!hinted.windows(4).any(|w| w == SITE), "the hint removed");
+        let IpAddr::V4(stand_in) = given.unwrap_or(IpAddr::from([0, 0, 0, 0])) else {
+            unreachable!("an IPv4 stand-in")
+        };
+        let [a, b, c, d] = stand_in.octets();
+        let reverse = ask(app_query(
+            &format!("{d}.{c}.{b}.{a}.in-addr.arpa"),
+            TYPE_PTR,
+        ))
+        .await;
+        assert!(
+            reverse
+                .unwrap_or_default()
+                .ends_with(b"\x04site\x07example\x00")
+        );
+        assert!(
+            shared.standins_b_status().contains("given 3 real 5 ptr 1"),
+            "{}",
+            shared.standins_b_status()
+        );
+    }
+
+    /// The plan's audit, C1: B sends no name anywhere A would not. With its fetch on, a lookup asks exactly A's own way,
+    /// whose failure it passes; with it off, the stand-in is given at once and nothing is asked.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_fetch_asks_as_way_alone_and_off_asks_nothing() {
+        let shared = Arc::new(shared());
+        shared.standins_b_command("mode forced");
+        let way = LookupRoute::Encrypted(None);
+        let query = app_query("nowhere.example", A);
+        assert_eq!(a_failed(&shared), "0");
+        let a = resolver::answer_unnamed(&shared, &query, false, &way).await;
+        assert_eq!(a_failed(&shared), "1");
+        let b = answer(&shared, &query, false, &way).await;
+        assert_eq!(b, a, "A's own answer, from A's own way");
+        assert_eq!(a_failed(&shared), "2");
+        shared.standins_b_command("fetch off");
+        assert!(stands_in(answer(&shared, &query, false, &way).await.as_ref()).is_some());
+        let six = answer(&shared, &app_query("nowhere.example", AAAA), false, &way).await;
+        assert_eq!(read(six.as_ref()), (vec![], 0));
+        assert_eq!(a_failed(&shared), "2", "nothing asked");
     }
 
     /// The setting a handover carries makes the next engine's state as it was.

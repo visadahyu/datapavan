@@ -5271,8 +5271,18 @@ async fn answer_unnamed(
 ) {
     let (app, destination) = key;
     let uid = Some(super::unnamed::AID_DNS);
+    // Option B's prototype answers them while its gate is on (engine/standins_b.rs); its stand-ins teach no names.
+    #[cfg(feature = "standins-b")]
+    let answer = super::standins_b::answer(&shared, &query, false, &way).await;
+    #[cfg(not(feature = "standins-b"))]
     let answer = super::resolver::answer_unnamed(&shared, &query, false, &way).await;
-    if let Some(answer) = &answer {
+    #[cfg(feature = "standins-b")]
+    let passes = answer
+        .as_ref()
+        .filter(|answer| !super::standins_b::gave_stand_in(answer));
+    #[cfg(not(feature = "standins-b"))]
+    let passes = answer.as_ref();
+    if let Some(answer) = passes {
         shared.passed(uid, answer);
     }
     if let Some(packet) = answer.and_then(|answer| packet::udp(destination, app, &answer)) {

@@ -275,6 +275,11 @@ impl Shared {
             Some(_) => at(&self.askers.apps),
             None => {}
         }
+        // Option B's prototype keeps the UIDs whose own lookups turn its `auto` gate off (engine/standins_b.rs).
+        #[cfg(feature = "standins-b")]
+        if let Some(uid) = uid.filter(|&uid| uid != AID_DNS) {
+            self.standins_b.note_asker(uid);
+        }
     }
 
     /// Whether in the last minute lookups to the network part's DNS address came from Android's resolver's UID alone, as
