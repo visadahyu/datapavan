@@ -515,6 +515,24 @@ impl PeerWay {
         }
     }
 
+    /// Option B's prototype (`engine/standins_b.rs`): where a datagram to the peer the app knows as `shown` leaves for
+    /// on the direct path, its answers' address: the peer itself, or for a B stand-in its name's address. Through the
+    /// tool, the header names where it goes.
+    #[cfg(feature = "standins-b")]
+    fn dialled(&self, shown: SocketAddr) -> SocketAddr {
+        match self.from {
+            Some(from) if self.header.is_none() => from,
+            _ => shown,
+        }
+    }
+
+    /// Option B's prototype: whether it is the way of a B stand-in the app knows as `shown` on the direct path, whose
+    /// datagrams leave for its name's address.
+    #[cfg(feature = "standins-b")]
+    fn is_b(&self, shown: SocketAddr) -> bool {
+        self.header.is_none() && self.from.is_some_and(|from| from != shown)
+    }
+
     /// The way to `target` through the tool. A name's answers come from an address the tool chose.
     fn through_tool(target: Target) -> Self {
         let header = Some(socks5::datagram(&target, &[]).into());
@@ -1246,6 +1264,26 @@ impl Sources {
             None => PeerWay::through_tool(Target::Address(from)),
         }
     }
+
+    /// Option B's prototype (`engine/standins_b.rs`): the way of a peer that came in on the direct path from `from`,
+    /// which the app knows as `shown`. Shown as a B stand-in, it is that name's other port: the app's datagrams to it
+    /// go to `from`, where its answers come from, and it keeps the name in the log.
+    #[cfg(feature = "standins-b")]
+    fn direct_from(&self, shown: SocketAddr, from: SocketAddr) -> PeerWay {
+        let name = (shown.ip() != from.ip())
+            .then(|| {
+                self.names
+                    .iter()
+                    .find(|(_, addresses)| addresses.iter().any(|&(ip, _)| ip == shown.ip()))
+            })
+            .flatten()
+            .map(|(name, _)| name.clone());
+        PeerWay {
+            header: None,
+            from: Some(from),
+            name,
+        }
+    }
 }
 
 impl Mapping {
@@ -1475,6 +1513,31 @@ impl Mapping {
         };
         if std::mem::take(&mut peer.came_in) {
             peer.quic = Some((peer.opened, Box::new(quic::Initial::new())));
+        }
+    }
+
+    /// Option B's prototype (`engine/standins_b.rs`): the peer the app knows by `to`, the address a datagram of the
+    /// mapping went to on the direct path: itself, or the B stand-in whose name's address it is.
+    #[cfg(feature = "standins-b")]
+    fn shown_by(&self, to: SocketAddr) -> SocketAddr {
+        if self.peers.contains_key(&to) {
+            return to;
+        }
+        self.sources.aliases.get(&to).copied().unwrap_or(to)
+    }
+
+    /// Option B's prototype (`engine/standins_b.rs`, the plan's audit, M1): whether a new peer of the mapping on the
+    /// direct path, which the app knows as `destination` and which leaves by `way`, would share the address and port
+    /// its answers come from with another peer: a B stand-in whose name's address another peer has, as its own or as
+    /// another stand-in's, or an address a B stand-in has. The mapping's one socket could not tell their answers apart,
+    /// so the later is refused, never given the other's answers. Through the tool, the tool's relay tells them.
+    #[cfg(feature = "standins-b")]
+    fn b_collides(&self, destination: SocketAddr, way: &PeerWay) -> bool {
+        match way.from {
+            Some(from) if way.is_b(destination) => {
+                self.peers.contains_key(&from) || self.sources.aliases.contains_key(&from)
+            }
+            _ => way.header.is_none() && self.sources.aliases.contains_key(&destination),
         }
     }
 }
@@ -2945,6 +3008,11 @@ impl UdpTable {
         peer.last = now;
         let quic = read_quic(&mut peer.quic, payload);
         let header = peer.way.header.clone();
+        // Option B's prototype: a B stand-in's datagrams leave for its name's address (engine/standins_b.rs).
+        #[cfg(feature = "standins-b")]
+        let to = peer.way.dialled(destination);
+        #[cfg(not(feature = "standins-b"))]
+        let to = destination;
         let sent = match gated(shared, peer, quic.as_ref(), (packet, parsed, payload), now) {
             Gated::Hold => {
                 return Some(ToPeer {
@@ -2956,18 +3024,8 @@ impl UdpTable {
             }
             Gated::Refuse(entry) => Err(super::tcp::Blocked::error(entry)),
             Gated::Pass(held) => {
-                release(
-                    shared,
-                    peer,
-                    (&socket, header.as_deref()),
-                    (destination, held),
-                );
-                try_send_to(
-                    &socket,
-                    header.as_deref(),
-                    payload,
-                    (destination, parsed.hops),
-                )
+                release(shared, peer, (&socket, header.as_deref()), (to, held));
+                try_send_to(&socket, header.as_deref(), payload, (to, parsed.hops))
             }
         };
         if sent.is_ok() {
@@ -3105,10 +3163,31 @@ impl UdpTable {
             self.heard((app, id));
             return let_in;
         }
-        if scope.sources.shown(from.ip()).is_none() {
-            return LetIn::Filtered;
+        // Option B's prototype: what comes from a B stand-in's name's address is the stand-in's, and another port of
+        // that address comes in as the stand-in's other port (engine/standins_b.rs, the plan's audit, M1).
+        #[cfg(feature = "standins-b")]
+        if let Some(&shown) = scope.sources.aliases.get(&from) {
+            let let_in = scope.answered_by(shown, answer, now);
+            self.heard((app, id));
+            return let_in;
         }
-        scope.come_in(shared, (app, from), now, |_| PeerWay::direct(from))
+        #[cfg(feature = "standins-b")]
+        {
+            let Some(ip) = scope.sources.shown(from.ip()) else {
+                return LetIn::Filtered;
+            };
+            let shown = SocketAddr::new(ip, from.port());
+            scope.come_in(shared, (app, shown), now, |sources| {
+                sources.direct_from(shown, from)
+            })
+        }
+        #[cfg(not(feature = "standins-b"))]
+        {
+            if scope.sources.shown(from.ip()).is_none() {
+                return LetIn::Filtered;
+            }
+            scope.come_in(shared, (app, from), now, |_| PeerWay::direct(from))
+        }
     }
 
     /// Which peer of the mapping `id` of `app` an `answer` from the tool's relay is for, by its
@@ -3642,21 +3721,32 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
         // Android's DNS over HTTPS on QUIC is decided before the rule for apps the network part did not name, and goes
         // directly (ADR 0058, decision 2, as the coordinator extended it on 2026-12-09).
         let unnamed = shared.lookup_route(uid, UDP, destination);
+        // Option B's prototype: the way of a direct app's datagrams to a B stand-in, to its name's address
+        // (engine/standins_b.rs).
+        #[cfg(feature = "standins-b")]
+        let mut b_way = None;
         let route = match &unnamed {
             Some(LookupRoute::Route(route)) => route.clone(),
             // Only a flow of lookups to the network part's DNS address goes so, never a mapping.
             Some(LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => Route::Refused,
-            None => {
-                // Option B's prototype sends a tunnelled app's datagrams to its stand-in into its tunnel
-                // (engine/standins_b.rs).
-                #[cfg(feature = "standins-b")]
-                let tunnelled = super::standins_b::tunnel_of(shared, uid, destination);
-                #[cfg(not(feature = "standins-b"))]
-                let tunnelled = None;
-                tunnelled.map_or_else(|| shared.route(uid, destination), Route::Tunnel)
-            }
+            // Option B's prototype routes a B stand-in by its app's route: into its tunnel, or directly to its name's
+            // address, or refused, before what waits is sorted (engine/standins_b.rs).
+            #[cfg(feature = "standins-b")]
+            None => match b_route(key, uid, context).await {
+                BRoute::Main => shared.route(uid, destination),
+                BRoute::Direct(way) => {
+                    b_way = Some(way);
+                    Route::Direct
+                }
+                BRoute::Done => return,
+            },
+            #[cfg(not(feature = "standins-b"))]
+            None => shared.route(uid, destination),
         };
         if let Route::Tunnel(t) = route {
+            #[cfg(feature = "standins-b")]
+            return into_tunnel(key, uid, t, None, context).await;
+            #[cfg(not(feature = "standins-b"))]
             return into_tunnel(key, uid, t, context).await;
         }
         // Android 17's local network (W9, the threat model's fixes, M1): a direct datagram there leaves only for an app
@@ -3679,29 +3769,93 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
             return;
         };
         let wanted = Wanted { uid, exit, chains };
-        if let Made::Done = open_peer(key, wanted, context).await {
+        #[cfg(feature = "standins-b")]
+        let made = open_peer(key, wanted, b_way, context).await;
+        #[cfg(not(feature = "standins-b"))]
+        let made = open_peer(key, wanted, context).await;
+        if let Made::Done = made {
             return;
         }
     }
 }
 
+/// Option B's prototype (`engine/standins_b.rs`): what a datagram to a B stand-in does ([`b_route`]).
+#[cfg(feature = "standins-b")]
+enum BRoute {
+    /// The destination is no B stand-in, or the app's is chained: `Shared::route` decides, as before.
+    Main,
+    /// It leaves directly, a peer of its app socket's mapping that leaves by this way.
+    Direct(PeerWay),
+    /// It went into its app's tunnel, or was refused.
+    Done,
+}
+
+/// Option B's prototype (`engine/standins_b.rs`, the plan's point 5 and its audit's M1): the route of what the app
+/// `uid` sent to `key`'s destination where that is a B stand-in, by its app's route, whatever B's mode is now
+/// ([`super::standins_b::udp_way`]): into its tunnel to its name's address, resolved there; directly, as a peer whose
+/// datagrams leave for its name's address and whose answers and errors reach the app from the stand-in, a live peer
+/// keeping its own; or refused, the app told so, before what waits is sorted, so that what the app sends meanwhile
+/// waits behind it.
+#[cfg(feature = "standins-b")]
+async fn b_route(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: Context<'_>) -> BRoute {
+    use super::standins_b::{UdpB, udp_way};
+    let (tun, shared, flows, _) = context;
+    let kept = kept_b(flows, key, uid);
+    let real = kept.as_ref().and_then(|way| way.from);
+    match udp_way(shared, uid, key.1, real).await {
+        None => BRoute::Main,
+        Some(UdpB::Tunnel(t, real)) => {
+            into_tunnel(key, uid, t, Some(real), context).await;
+            BRoute::Done
+        }
+        Some(UdpB::Refused(error)) => {
+            b_refused(key, uid, &error, (tun, shared, flows)).await;
+            BRoute::Done
+        }
+        Some(UdpB::Direct(real, name)) => BRoute::Direct(match (kept, name) {
+            (Some(way), None) => way,
+            (_, name) => PeerWay {
+                header: None,
+                from: Some(real),
+                name,
+            },
+        }),
+    }
+}
+
+/// Option B's prototype (`engine/standins_b.rs`): the way of the live peer that the mapping of `key`'s app socket, the
+/// app `uid`'s on the direct path, has for `key`'s destination, a B stand-in, if it has one.
+#[cfg(feature = "standins-b")]
+fn kept_b(
+    flows: &UdpFlows,
+    (app, destination): (SocketAddr, SocketAddr),
+    uid: Option<u32>,
+) -> Option<PeerWay> {
+    if !crate::standins::is_stand_in(destination.ip()) {
+        return None;
+    }
+    let table = lock(flows);
+    let mapping = table
+        .mappings
+        .get(&app)
+        .filter(|mapping| mapping.uid == uid && matches!(mapping.exit, Exit::Direct))?;
+    let way = &mapping.peers.get(&destination)?.way;
+    way.is_b(destination).then(|| way.clone())
+}
+
 /// What the rule says the app `uid` sent to `key`'s destination, whose app goes through the tunnel `t`
 /// (W7): it goes into the tunnel, and the destination's flow with it ([`super::tunnels::open_udp`]); those
 /// the rule drops are dropped and counted, and another app's wait on. Nothing awaits between the sorting
-/// and the flow being noted, so that no datagram the app sends meanwhile overtakes those that waited.
+/// and the flow being noted, so that no datagram the app sends meanwhile overtakes those that waited. Option B's
+/// prototype gives a B stand-in's `real` address, its name's in the tunnel, which the tunnel's swap writes in its place
+/// (`b_route`).
 async fn into_tunnel(
     key: (SocketAddr, SocketAddr),
     uid: Option<u32>,
     t: u32,
+    #[cfg(feature = "standins-b")] real: Option<IpAddr>,
     (tun, shared, flows, _): Context<'_>,
 ) {
-    // Option B's prototype: a stand-in's name is resolved in the tunnel before what waits is sorted; what the app sends
-    // meanwhile waits behind it (engine/standins_b.rs).
-    #[cfg(feature = "standins-b")]
-    let real = match super::standins_b::udp_tunnel(shared, uid, t, key.1).await {
-        Ok(real) => real,
-        Err(error) => return b_refused(key, uid, &error, (tun, shared, flows)).await,
-    };
     let waiting: Vec<Vec<u8>> = {
         let mut table = lock(flows);
         let settled = table.settle(key, uid, shared.limits.udp_reask);
@@ -3721,10 +3875,11 @@ async fn into_tunnel(
     }
 }
 
-/// A tunnelled app's UDP flow to a B stand-in that its tunnel cannot carry ([`super::standins_b::udp_tunnel`]), refused
-/// as a flow the route refuses is: recorded, what the rule says the app sent dropped, and the app told the destination
-/// cannot be reached; where tracker blocking refused the name, recorded as blocked and counted so, and told "port
-/// unreachable", as the network part refuses QUIC elsewhere (ADR 0053, decision 4).
+/// An app's UDP flow to a B stand-in that neither its tunnel nor its mapping may carry
+/// ([`super::standins_b::udp_way`]), refused as a flow the route refuses is: recorded, what the rule says the app sent
+/// dropped, and the app told the destination cannot be reached; where tracker blocking refused the name, recorded as
+/// blocked and counted so, and told "port unreachable", as the network part refuses QUIC elsewhere (ADR 0053, decision
+/// 4).
 #[cfg(feature = "standins-b")]
 async fn b_refused(
     key: (SocketAddr, SocketAddr),
@@ -3876,10 +4031,16 @@ async fn decide(
 async fn open_peer(
     key: (SocketAddr, SocketAddr),
     wanted: Wanted,
+    #[cfg(feature = "standins-b")] b_way: Option<PeerWay>,
     (tun, shared, flows, changes): Context<'_>,
 ) -> Made {
     let (app, destination) = key;
-    let opened = match way_toward(key, &wanted, shared, flows) {
+    // Option B's prototype: a B stand-in's way, to its name's address ([`b_route`]).
+    #[cfg(feature = "standins-b")]
+    let toward = b_way.or_else(|| way_toward(key, &wanted, shared, flows));
+    #[cfg(not(feature = "standins-b"))]
+    let toward = way_toward(key, &wanted, shared, flows);
+    let opened = match toward {
         None => Err(io::ErrorKind::HostUnreachable.into()),
         Some(way) => Box::pin(mapping_for(key, &wanted, (tun, shared, flows, changes)))
             .await
@@ -3989,7 +4150,8 @@ enum Leaving {
     /// They were sent, or none was the mapping's app's to send; with the task of a stand-in's own
     /// association opened for them, to be started.
     Left(Option<(u64, MappingTask)>),
-    /// The stand-in's own association could not be opened.
+    /// The stand-in's own association could not be opened; in option B's prototype, or its answers would come from
+    /// where another peer's come from on the direct path (`Mapping::b_collides`).
     Failed(io::Error),
     /// The mapping ended meanwhile, or leaves another way now.
     Made(Made),
@@ -4029,6 +4191,13 @@ fn leave_by(
         return Leaving::Made(Made::Done);
     };
     let existing = mapping.peers.get(&destination).map(|peer| peer.via);
+    // Option B's prototype: a new peer whose answers would come from where another peer's come from on the direct path
+    // is refused, never handed the other's answers (engine/standins_b.rs, the plan's audit, M1).
+    #[cfg(feature = "standins-b")]
+    if existing.is_none() && mapping.b_collides(destination, &way) {
+        shared.standins_b.count_udp_collision();
+        return Leaving::Failed(io::ErrorKind::HostUnreachable.into());
+    }
     let alone = !mapping.main_open && mapping.owns() == 0;
     let own = match (existing, opened) {
         (Some(_), _) | (None, None) => None,
@@ -4101,6 +4270,10 @@ fn leave_by(
         }
         _ => (None, socket, None),
     };
+    #[cfg(feature = "standins-b")]
+    if existing.is_none() && way.is_b(destination) {
+        shared.standins_b.count_udp_direct();
+    }
     if let Some(scope) = mapping.scope(via) {
         scope.into_peer(shared, key, now, (false, way));
     }
@@ -4147,6 +4320,11 @@ fn send_waiting(
             shared.relay_asked(&peer.opened, &target);
         }
         let quic = read_quic(&mut peer.quic, payload);
+        // Option B's prototype: a B stand-in's datagrams leave for its name's address (engine/standins_b.rs).
+        #[cfg(feature = "standins-b")]
+        let to = peer.way.dialled(destination);
+        #[cfg(not(feature = "standins-b"))]
+        let to = destination;
         let step = gated(
             shared,
             peer,
@@ -4159,8 +4337,8 @@ fn send_waiting(
             Gated::Hold => continue,
             Gated::Refuse(entry) => Err(super::tcp::Blocked::error(entry)),
             Gated::Pass(held) => {
-                release(shared, peer, (out, header.as_deref()), (destination, held));
-                try_send_to(out, header.as_deref(), payload, (destination, parsed.hops))
+                release(shared, peer, (out, header.as_deref()), (to, held));
+                try_send_to(out, header.as_deref(), payload, (to, parsed.hops))
             }
         };
         if sent.is_ok() {
@@ -4812,7 +4990,7 @@ fn read_mapped(
     };
     for error in queued {
         let destination = error.destination;
-        let (bytes, sent) = match lock(flows).mapping(app, id) {
+        let (bytes, sent, shown) = match lock(flows).mapping(app, id) {
             None => return ended(read),
             Some(mapping) => {
                 // While a chain sends the app elsewhere, nothing comes in on its direct path: its
@@ -4820,9 +4998,15 @@ fn read_mapped(
                 if !mapping.keeps_its_way(shared) {
                     return ended(read);
                 }
+                // Option B's prototype: an error about a datagram to a B stand-in's name's address is the
+                // stand-in's (engine/standins_b.rs).
+                #[cfg(feature = "standins-b")]
+                let shown = mapping.shown_by(destination);
+                #[cfg(not(feature = "standins-b"))]
+                let shown = destination;
                 // One error at most for each datagram the app sent the destination (ADR 0044, unit
                 // 11b): none for a destination the mapping never sent to, as a forged one would be.
-                let Some(peer) = mapping.peers.get_mut(&destination) else {
+                let Some(peer) = mapping.peers.get_mut(&shown) else {
                     read.told.dropped();
                     continue;
                 };
@@ -4830,14 +5014,18 @@ fn read_mapped(
                     read.told.dropped();
                     continue;
                 };
-                (peer.bytes.clone(), sent)
+                (peer.bytes.clone(), sent, shown)
             }
         };
         // A router's "time exceeded", "fragmentation needed" or "packet too big" (with its MTU), and an
         // unreachable with its code, reach the app from whoever sent them, as without the network part (ADR 0044,
         // the proposal for decision 5, and unit 11b). One for which no error to the app can be built is
         // dropped, and counted.
-        match told_to((app, destination), &error, &sent) {
+        #[cfg(feature = "standins-b")]
+        let told = told_to((app, shown), destination, &error, &sent);
+        #[cfg(not(feature = "standins-b"))]
+        let told = told_to((app, shown), &error, &sent);
+        match told {
             Some(packet) => {
                 if let Some(bytes) = &bytes {
                     bytes.down(shared, 0, packet.len());
@@ -4857,33 +5045,40 @@ fn read_mapped(
             Err(error) if errors::from_icmp(&error) => continue,
             Err(_) => return ended(read),
         };
-        let (bytes, learns) = match lock(flows).let_in((app, id), (from, &buffer[..n]), shared) {
-            LetIn::Gone => return ended(read),
-            LetIn::Filtered => {
-                Counters::add(&shared.counters.udp_filtered, 1);
-                continue;
-            }
-            LetIn::Unmatched => {
-                Counters::add(&shared.counters.udp_unmatched, 1);
-                continue;
-            }
-            LetIn::Unidentified => {
-                Counters::add(&shared.counters.udp_unidentified, 1);
-                continue;
-            }
-            LetIn::Capped => {
-                Counters::add(&shared.counters.udp_came_in_capped, 1);
-                continue;
-            }
-            LetIn::Peer(shown, bytes, learns) => {
-                read.from_last = Some(shown);
-                (bytes, learns)
-            }
-        };
+        let (source, bytes, learns) =
+            match lock(flows).let_in((app, id), (from, &buffer[..n]), shared) {
+                LetIn::Gone => return ended(read),
+                LetIn::Filtered => {
+                    Counters::add(&shared.counters.udp_filtered, 1);
+                    continue;
+                }
+                LetIn::Unmatched => {
+                    Counters::add(&shared.counters.udp_unmatched, 1);
+                    continue;
+                }
+                LetIn::Unidentified => {
+                    Counters::add(&shared.counters.udp_unidentified, 1);
+                    continue;
+                }
+                LetIn::Capped => {
+                    Counters::add(&shared.counters.udp_came_in_capped, 1);
+                    continue;
+                }
+                LetIn::Peer(shown, bytes, learns) => {
+                    read.from_last = Some(shown);
+                    // An answer reaches the app from the peer that sent it; in option B's prototype, a B stand-in's
+                    // from the stand-in, as the app knows it (engine/standins_b.rs, the plan's audit, M1).
+                    #[cfg(feature = "standins-b")]
+                    let source = shown;
+                    #[cfg(not(feature = "standins-b"))]
+                    let source = from;
+                    (source, bytes, learns)
+                }
+            };
         read.packets.extend(deliver(
             shared,
             (app, uid),
-            (from, &buffer[..n], arrived),
+            (source, &buffer[..n], arrived),
             bytes.as_deref(),
             learns,
         ));
@@ -4996,13 +5191,21 @@ fn unreachable_to(app: SocketAddr, destination: SocketAddr, told: Unreachable) -
 /// router found (1 for "time exceeded"), and its UDP header, by whose ports the app's kernel finds its
 /// socket; its payload, as before, not at all. The app's kernel takes a "packet too big" for the path to
 /// the destination whoever reports it.
+///
+/// In option B's prototype, a B stand-in's datagrams went to its name's address, `real`: the error quotes the datagram
+/// as the app sent it, to the stand-in, and one its host sent comes from the stand-in (`engine/standins_b.rs`, the
+/// plan's audit, M1).
 fn told_to(
     (app, destination): (SocketAddr, SocketAddr),
+    #[cfg(feature = "standins-b")] real: SocketAddr,
     error: &Queued,
     sent: &Sent,
 ) -> Option<Vec<u8>> {
     let expired = error.told == Told::TimeExceeded;
     let quoted = packet::quoted(sent, (app.ip(), destination.ip()), UDP, expired, &[])?;
+    #[cfg(feature = "standins-b")]
+    let from = errors::sender(error.offender, real.ip(), destination.ip());
+    #[cfg(not(feature = "standins-b"))]
     let from = errors::sender(error.offender, destination.ip(), destination.ip());
     errors::to_app(error.told, &quoted, (from, app.ip()), error.hops)
 }
@@ -5029,6 +5232,9 @@ async fn open_lookups(
     // A tunnelled app's lookups go to its configuration's DNS server through its tunnel (W7), and Android's resolver's
     // through the default tunnel (ADR 0058, decision 3).
     if let LookupRoute::Route(Route::Tunnel(t)) = route {
+        #[cfg(feature = "standins-b")]
+        into_tunnel(key, uid, t, None, (tun, shared, flows, changes)).await;
+        #[cfg(not(feature = "standins-b"))]
         into_tunnel(key, uid, t, (tun, shared, flows, changes)).await;
         return Made::Done;
     }
@@ -5950,6 +6156,320 @@ mod tests {
         assert_eq!((told[20], told[21], n > 28), (3, 3, true));
         let flow = lock(&shared.flows).back().cloned();
         assert_eq!(flow.map(|flow| flow.outcome), Some(Outcome::Blocked));
+        Ok(())
+    }
+
+    /// Option B's prototype on the direct path (step 6): the table of a direct app's socket, as [`table_of`] makes it,
+    /// whose mapping's socket on the loopback keeps its ICMP errors as a mapping's does; the tunnel's ends; and the
+    /// engine with a chain, so that option A's way is the encrypted one, where the tests keep their names' answers.
+    #[cfg(feature = "standins-b")]
+    struct BLab {
+        shared: Arc<Shared>,
+        flows: UdpFlows,
+        socket: Arc<UdpSocket>,
+        tun: Arc<Tun>,
+        app_end: tokio::net::UnixDatagram,
+        changes: watch::Receiver<u64>,
+        _network: watch::Sender<u64>,
+        asked: Instant,
+    }
+
+    #[cfg(feature = "standins-b")]
+    const B_APP: u32 = super::super::standins_b::tests::DIRECT;
+
+    #[cfg(feature = "standins-b")]
+    impl BLab {
+        async fn new(shared: Shared) -> io::Result<Self> {
+            let shared = Arc::new(shared);
+            let asked = Instant::now();
+            let table = table_of(&shared, Some(B_APP), asked).await?;
+            let socket = Arc::clone(&table.mappings[&APP].socket);
+            errors::keep(&*socket, true)?;
+            let (engine_end, app_end) = std::os::unix::net::UnixDatagram::pair()?;
+            engine_end.set_nonblocking(true)?;
+            app_end.set_nonblocking(true)?;
+            let (network, changes) = watch::channel(0u64);
+            Ok(Self {
+                shared,
+                flows: Arc::new(Mutex::new(table)),
+                socket,
+                tun: Arc::new(Tun::new(std::os::fd::OwnedFd::from(engine_end))?),
+                app_end: tokio::net::UnixDatagram::from_std(app_end)?,
+                changes,
+                _network: network,
+                asked,
+            })
+        }
+
+        /// The app sends `payload` to `to`, a destination its mapping does not know yet, or after a pause: it waits for
+        /// its way, which is opened.
+        async fn open(&self, to: SocketAddr, payload: &[u8]) {
+            let key = (APP, to);
+            let held = Waiter {
+                came: self.asked,
+                then: None,
+                item: packet::udp(APP, to, payload).unwrap_or_default(),
+            };
+            lock(&self.flows).put(
+                key,
+                UdpEntry::Opening(Holding {
+                    floor: None,
+                    held: vec![held],
+                }),
+            );
+            let context = (&self.tun, &self.shared, &self.flows, &self.changes);
+            open_mapped(key, Some(B_APP), context).await;
+        }
+
+        /// The app sends `payload` to `to`, a peer of its mapping: whether it left.
+        fn send(&self, to: SocketAddr, payload: &[u8]) -> bool {
+            let packet = packet::udp(APP, to, payload).unwrap_or_default();
+            let Ok(parsed) = packet::parse(&packet) else {
+                return false;
+            };
+            let payload = packet::udp_payload(&packet, &parsed).unwrap_or_default();
+            let datagram = (&packet[..], &parsed, payload);
+            let mut table = lock(&self.flows);
+            let sent = table.toward_peer((APP, to), datagram, Instant::now(), &self.shared);
+            sent.is_some_and(|sent| sent.sent.is_ok())
+        }
+
+        /// What the mapping lets in now for the app, `queued` among its errors, once its socket has something.
+        async fn read(&self, queued: Vec<Queued>) -> io::Result<Vec<Vec<u8>>> {
+            let ready = self.socket.ready(Interest::READABLE | Interest::ERROR);
+            tokio::time::timeout(Duration::from_secs(2), ready).await??;
+            let mut queued = queued;
+            queued.extend(errors::take(&self.socket, &mut []));
+            let mut buffer = vec![0u8; 2_048];
+            let ends = (APP, 1, Some(B_APP));
+            let (packets, end, _) = mapped_receive(
+                &self.socket,
+                &mut buffer,
+                ends,
+                (queued, &|| false),
+                &self.shared,
+                &self.flows,
+            );
+            assert!(!end, "the mapping ended");
+            Ok(packets)
+        }
+
+        /// The next packet the engine sent the app.
+        async fn told(&self) -> io::Result<Vec<u8>> {
+            let mut packet = vec![0u8; 2_048];
+            let n = tokio::time::timeout(Duration::from_secs(2), self.app_end.recv(&mut packet))
+                .await??;
+            packet.truncate(n);
+            Ok(packet)
+        }
+    }
+
+    /// A datagram's ends and payload.
+    #[cfg(feature = "standins-b")]
+    fn ends_of(datagram: &[u8]) -> (SocketAddr, SocketAddr, Vec<u8>) {
+        let Ok(parsed) = packet::parse(datagram) else {
+            unreachable!("a datagram")
+        };
+        let payload = packet::udp_payload(datagram, &parsed).unwrap_or_default();
+        (parsed.source, parsed.destination, payload.to_vec())
+    }
+
+    /// Option B's prototype, step 6, end to end on the direct path (its plan's point 5; its audit's M1): a direct app's
+    /// datagrams to a B stand-in leave from its socket's mapping for the name's address, the first as its way opens and
+    /// the next as a peer's; the server's answer reaches the app from the stand-in, never from the address, so that an
+    /// app on a connected socket takes it and QUIC does not fall back to TCP; another port of that address comes in as
+    /// the stand-in's other port, under its name; and once the peers end, nothing from the address is let in.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_b_stand_ins_datagrams_leave_for_its_names_address_and_its_answers_come_from_it()
+    -> io::Result<()> {
+        let server = UdpSocket::bind("127.0.0.1:0").await?;
+        let real = server.local_addr()?;
+        let lab = BLab::new(shared()).await?;
+        let stand_in =
+            super::super::standins_b::tests::dialling(&lab.shared, [127, 0, 0, 1], real.port());
+        lab.open(stand_in, b"ping").await;
+        let mut got = [0u8; 64];
+        let wait = Duration::from_secs(2);
+        let (n, mapped) = tokio::time::timeout(wait, server.recv_from(&mut got)).await??;
+        assert_eq!(&got[..n], b"ping", "to the name's address");
+        assert!(lab.send(stand_in, b"again"));
+        let (n, _) = tokio::time::timeout(wait, server.recv_from(&mut got)).await??;
+        assert_eq!(&got[..n], b"again");
+        server.send_to(b"pong", mapped).await?;
+        let answers = lab.read(Vec::new()).await?;
+        let [answer] = answers.as_slice() else {
+            unreachable!("one answer: {answers:?}")
+        };
+        assert_eq!(
+            ends_of(answer),
+            (stand_in, APP, b"pong".to_vec()),
+            "from the stand-in"
+        );
+        let alternate = UdpSocket::bind("127.0.0.1:0").await?;
+        alternate.send_to(b"alternate", mapped).await?;
+        let answers = lab.read(Vec::new()).await?;
+        let other = SocketAddr::new(stand_in.ip(), alternate.local_addr()?.port());
+        let [came] = answers.as_slice() else {
+            unreachable!("one: {answers:?}")
+        };
+        assert_eq!(ends_of(came).0, other, "the stand-in's other port");
+        {
+            let mut table = lock(&lab.flows);
+            let Some(mapping) = table.mappings.get_mut(&APP) else {
+                unreachable!("the mapping")
+            };
+            let way = &mapping.peers[&other].way;
+            assert_eq!(way.from, Some(alternate.local_addr()?));
+            assert_eq!(way.name.as_deref(), Some("site.example"));
+            mapping.sweep(Instant::now() + Duration::from_secs(1), &lab.shared);
+        }
+        server.send_to(b"late", mapped).await?;
+        let late = lab.read(Vec::new()).await?;
+        assert_eq!(late, Vec::<Vec<u8>>::new(), "let in once its peers ended");
+        let status = lab.shared.standins_b_status();
+        assert!(status.contains("udp-direct 1 udp-collision 0"), "{status}");
+        Ok(())
+    }
+
+    /// Option B's prototype, step 6 (its audit's M1): an error from the path about a B stand-in's datagram reaches the
+    /// app as about its datagram to the stand-in. A router's comes from the router; the host's own "port unreachable",
+    /// which the loopback sends here once the server is gone, from the stand-in; each quoting the datagram as the app
+    /// sent it, to the stand-in, from its own port. The datagram after the pause leaves as the live peer's, its address
+    /// kept.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn an_error_about_a_b_stand_ins_datagram_reaches_the_app_as_the_stand_ins()
+    -> io::Result<()> {
+        let server = UdpSocket::bind("127.0.0.1:0").await?;
+        let real = server.local_addr()?;
+        let lab = BLab::new(shared()).await?;
+        let stand_in =
+            super::super::standins_b::tests::dialling(&lab.shared, [127, 0, 0, 1], real.port());
+        lab.open(stand_in, b"ping").await;
+        let mut got = [0u8; 64];
+        tokio::time::timeout(Duration::from_secs(2), server.recv_from(&mut got)).await??;
+        // The router's: read as the mapping reads its queue, the socket's own empty.
+        let expired = vec![from_path(real, Told::TimeExceeded, Some(ROUTER), None)];
+        let mut buffer = vec![0u8; 2_048];
+        let (errors, _, _) = mapped_receive(
+            &lab.socket,
+            &mut buffer,
+            (APP, 1, Some(B_APP)),
+            (expired, &|| false),
+            &lab.shared,
+            &lab.flows,
+        );
+        let [exceeded] = errors.as_slice() else {
+            unreachable!("one error: {errors:?}")
+        };
+        assert_eq!(&exceeded[12..16], &[203, 0, 113, 7], "from the router");
+        assert_eq!(&exceeded[20..22], &[11, 0]);
+        let (_, _, from, to, _) = quote_of(exceeded);
+        assert_eq!(
+            (from, to),
+            (APP, stand_in),
+            "the app's datagram to the stand-in"
+        );
+        drop(server);
+        lab.open(stand_in, b"knock").await;
+        let errors = lab.read(Vec::new()).await?;
+        let [refused] = errors.as_slice() else {
+            unreachable!("one error: {errors:?}")
+        };
+        let IpAddr::V4(shown) = stand_in.ip() else {
+            unreachable!("IPv4")
+        };
+        assert_eq!(&refused[12..16], &shown.octets(), "from the stand-in");
+        assert_eq!(&refused[20..22], &[3, 3], "port unreachable");
+        let (_, _, from, to, _) = quote_of(refused);
+        assert_eq!((from, to), (APP, stand_in));
+        Ok(())
+    }
+
+    /// Option B's prototype, step 6 (its audit's M1): two stand-ins of one socket whose names share one address and
+    /// port are kept apart. The first's datagrams leave and its answers come back to it; the second, whose answers the
+    /// mapping's one socket could not tell from the first's, is refused, the app told the host cannot be reached, and
+    /// counted; so is the address itself, sent to by the app. Nothing of either leaves.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn two_b_stand_ins_of_one_address_on_one_socket_are_kept_apart() -> io::Result<()> {
+        use super::super::standins_b::tests::{dialling, named};
+        let server = UdpSocket::bind("127.0.0.1:0").await?;
+        let real = server.local_addr()?;
+        let lab = BLab::new(shared()).await?;
+        let first = dialling(&lab.shared, [127, 0, 0, 1], real.port());
+        let second = named(&lab.shared, "other.example", &[127, 0, 0, 1], real.port());
+        lab.open(first, b"first").await;
+        let mut got = [0u8; 64];
+        let wait = Duration::from_secs(2);
+        let (n, mapped) = tokio::time::timeout(wait, server.recv_from(&mut got)).await??;
+        assert_eq!(&got[..n], b"first");
+        for (to, what) in [(second, "the second name"), (real, "the address")] {
+            lab.open(to, what.as_bytes()).await;
+            let told = lab.told().await?;
+            assert_eq!(&told[20..22], &[3, 1], "{what}: host unreachable");
+            assert_eq!(quote_of(&told).3, to, "{what}");
+        }
+        let quiet = Duration::from_millis(100);
+        let nothing = tokio::time::timeout(quiet, server.recv_from(&mut got)).await;
+        assert!(nothing.is_err(), "nothing of theirs left");
+        server.send_to(b"to the first", mapped).await?;
+        let answers = lab.read(Vec::new()).await?;
+        let [answer] = answers.as_slice() else {
+            unreachable!("one answer: {answers:?}")
+        };
+        assert_eq!(ends_of(answer).0, first);
+        let status = lab.shared.standins_b_status();
+        assert!(status.contains("udp-direct 1 udp-collision 2"), "{status}");
+        Ok(())
+    }
+
+    /// Option B's prototype, step 6 (its audit's M1; the plan's test 8): what B refuses on the direct path never
+    /// leaves. A name with IPv6 addresses alone is refused, counted, recorded, and the app told the host cannot be
+    /// reached; a name tracker blocking refuses for the app is refused by its row before its address is asked, recorded
+    /// as blocked, and gets "port unreachable".
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn what_b_refuses_on_the_direct_path_never_leaves() -> io::Result<()> {
+        use super::super::standins_b::tests::{dialling, named};
+        let server = UdpSocket::bind("127.0.0.1:0").await?;
+        let real = server.local_addr()?;
+        let lab = BLab::new(shared()).await?;
+        lab.shared.set_blocking(super::super::BlockSetting {
+            on: true,
+            table: Some(Arc::new(crate::blocking::tests::table(&[(
+                "tracker.example",
+                "block",
+            )]))),
+            covered: vec![B_APP],
+            ..super::super::BlockSetting::default()
+        });
+        let _ = dialling(&lab.shared, [127, 0, 0, 1], real.port());
+        let six = [
+            0x20, 1, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x88, 0x88,
+        ];
+        let six = named(&lab.shared, "six.example", &six, real.port());
+        lab.open(six, b"quic").await;
+        let told = lab.told().await?;
+        assert_eq!(&told[20..22], &[3, 1], "host unreachable");
+        let flow = lock(&lab.shared.flows).back().cloned();
+        assert_eq!(flow.map(|flow| flow.outcome), Some(Outcome::Unreachable));
+        let tracker = named(&lab.shared, "tracker.example", &[127, 0, 0, 1], real.port());
+        lab.open(tracker, b"tracking").await;
+        let told = lab.told().await?;
+        assert_eq!(&told[20..22], &[3, 3], "port unreachable");
+        let flow = lock(&lab.shared.flows).back().cloned();
+        assert_eq!(flow.map(|flow| flow.outcome), Some(Outcome::Blocked));
+        let mut got = [0u8; 64];
+        let quiet = Duration::from_millis(100);
+        let nothing = tokio::time::timeout(quiet, server.recv_from(&mut got)).await;
+        assert!(nothing.is_err(), "nothing left");
+        let status = lab.shared.standins_b_status();
+        assert!(
+            status.contains("v6only 1") && status.contains("udp-direct 0"),
+            "{status}"
+        );
         Ok(())
     }
 
