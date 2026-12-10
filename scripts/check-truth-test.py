@@ -37,11 +37,16 @@ def swap(text, old, new):
 # Releases.
 tags = truth.release_tags()
 latest = max(tags, key=truth.version)
-published = tags[latest].isoformat()
 changelog = read("CHANGELOG.md")
 status = {p: read(p) for p in truth.RELEASE_STATUS}
 gradle = read("android/app/build.gradle.kts")
 hugo = read("site/hugo.toml")
+# From a candidate's tag, pushed before signing, to its publication commit, the status lines and the download button
+# still name the release the website offers, an older tag (docs/RELEASE.md, step 5): the tests of the status lines and
+# the button plant into that release. Otherwise it is the latest tag.
+offered = truth.re.search(r'release_tag = "v([\d.]+)"', hugo).group(1)
+shown = offered if offered in tags and truth.version(offered) < truth.version(latest) else latest
+published = tags[shown].isoformat()
 expect("releases as they are", truth.check_releases(tags, changelog, status, gradle, hugo), False)
 
 # The tests below plant into the files as they stood at the latest release. Between a release candidate's commit
@@ -78,11 +83,11 @@ else:
     expect("a dated section that no tag published",
            truth.check_releases(tags, swap(changelog, "## [Unreleased]", "## [Unreleased]\n\n## [9.9.9] - 2000-01-01"), status, gradle, hugo), True)
 expect("no tags", truth.check_releases({}, changelog, status, gradle, hugo), True)
-wrong_day = (tags[latest] - datetime.timedelta(days=3)).isoformat()
+wrong_day = (tags[shown] - datetime.timedelta(days=3)).isoformat()
 expect("a status line with the wrong date",
        truth.check_releases(tags, changelog, {**status, "SECURITY.md": swap(status["SECURITY.md"], published, wrong_day)}, gradle, hugo), True)
 expect("a status line that names an older release",
-       truth.check_releases(tags, changelog, {**status, "README.md": status["README.md"].replace(latest, "0.0.9")}, gradle, hugo), True)
+       truth.check_releases(tags, changelog, {**status, "README.md": status["README.md"].replace(shown, "0.0.9")}, gradle, hugo), True)
 expect("a release missing from the changelog",
        truth.check_releases(tags, swap(changelog, f"## [{latest}]", "## [9.9.9]"), status, gradle, hugo), True)
 heading = next(line for line in changelog.splitlines() if line.startswith(f"## [{latest}] - "))
@@ -95,7 +100,7 @@ expect("an app built with another date than the changelog's",
        truth.check_releases(tags, changelog, status, swap(gradle, f'\\"{built}\\"', f'\\"{published}\\"') if built != published
                             else swap(gradle, f'\\"{built}\\"', '\\"2000-01-01\\"'), hugo), True)
 expect("an app older than the release", truth.check_releases(tags, changelog, status, swap(gradle, f'versionName = "{latest}"', 'versionName = "0.0.1"'), hugo), True)
-expect("a download button on an older release", truth.check_releases(tags, changelog, status, gradle, swap(hugo, f'release_tag = "v{latest}"', 'release_tag = "v0.0.1"')), True)
+expect("a download button on an older release", truth.check_releases(tags, changelog, status, gradle, swap(hugo, f'release_tag = "v{shown}"', 'release_tag = "v0.0.1"')), True)
 
 # Decisions.
 decisions = truth.adr_files(truth.ROOT / "docs/decisions")
