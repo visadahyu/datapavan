@@ -105,18 +105,18 @@ class AppCollector(private val context: Context) {
     }
 
     /**
-     * What one app holds now, read again when the user comes back from a system screen of the
-     * remediation plan (ADR 0026); [ItemState.UNINSTALLED] once it is gone.
+     * One app's facts, read again when the user comes back from a system screen of the remediation plan (ADR 0026);
+     * null once it is gone. The plan takes what the app holds from them (ItemState.of), and a VPN permission Android
+     * no longer shows as it was (Journal.reread, the review's M2 of ADR 0059).
      */
-    fun state(packageName: String): ItemState {
+    fun reread(packageName: String): AppFacts? {
         val info = try {
             packageInfo(packageName)
         } catch (_: PackageManager.NameNotFoundException) {
-            return ItemState.UNINSTALLED
+            return null
         }
         val admins = context.getSystemService(DevicePolicyManager::class.java).activeAdmins.orEmpty().map { it.packageName }.toSet()
-        val app = facts(info, enabledAccessibilityPackages(), enabledNotificationListenerPackages(), admins, vpnInUse()) ?: return ItemState.UNINSTALLED
-        return ItemState.of(app)
+        return facts(info, enabledAccessibilityPackages(), enabledNotificationListenerPackages(), admins, vpnInUse())
     }
 
     /**

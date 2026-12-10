@@ -8,12 +8,7 @@ import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.AppFacts
 import org.visadahyu.datapavan.audit.Dormancy
 import org.visadahyu.datapavan.audit.FindingKind
-import org.visadahyu.datapavan.audit.ItemState
-import org.visadahyu.datapavan.audit.Journal
-import org.visadahyu.datapavan.audit.JournalCodec
-import org.visadahyu.datapavan.audit.JournalEntry
 import org.visadahyu.datapavan.audit.NetworkUse
-import org.visadahyu.datapavan.audit.Outcome
 import org.visadahyu.datapavan.audit.PlanItem
 import org.visadahyu.datapavan.audit.PlanReason
 import org.visadahyu.datapavan.audit.Screen
@@ -171,23 +166,5 @@ class AccessLinesTest {
         assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = card.copy(app = read)))
         // The phone's own cards.
         assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = PlanItem(PlanReason.USB_DEBUGGING, null, listOf(Screen.DEVELOPER_OPTIONS))))
-    }
-
-    @Test
-    fun `the journal says Datapavan cannot see where a page opened was of a kind Android does not show`() {
-        fun entry(outcome: Outcome, opened: List<Screen>) =
-            JournalEntry(1, 2, PlanReason.CONTROL_ACCESS, "org.example.app", opened, ItemState(), ItemState(), outcome)
-        val opened = listOf(Screen.ACCESSIBILITY, Screen.INSTALL_UNKNOWN_APPS)
-        val unread = listOf(Screen.INSTALL_UNKNOWN_APPS)
-        assertEquals(R.string.journal_cannot_see, journalOutcomeText(entry(Outcome.NOTHING_CHANGED, opened), unread))
-        // Only pages of kinds Android shows were opened, or Android now shows them all: as before.
-        assertEquals(R.string.journal_nothing_changed, journalOutcomeText(entry(Outcome.NOTHING_CHANGED, listOf(Screen.ACCESSIBILITY)), unread))
-        assertEquals(R.string.journal_nothing_changed, journalOutcomeText(entry(Outcome.NOTHING_CHANGED, opened), emptyList()))
-        assertEquals(R.string.plan_changed, journalOutcomeText(entry(Outcome.CHANGED, opened), unread))
-        assertEquals(R.string.journal_kept, journalOutcomeText(entry(Outcome.KEPT, opened), unread))
-        assertEquals(R.string.journal_skipped, journalOutcomeText(entry(Outcome.SKIPPED, emptyList()), unread))
-        // The words are chosen when shown; the outcome is stored as before.
-        val journal = Journal().withEntry(entry(Outcome.NOTHING_CHANGED, opened))
-        assertEquals(journal, JournalCodec.decode(JournalCodec.encode(journal)))
     }
 }

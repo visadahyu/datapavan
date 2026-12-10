@@ -524,7 +524,7 @@ private fun AuditApp(
                 Pane(stringResource(R.string.journal_title)) {
                     JournalScreen(
                         journal, audit.apps.associate { (app, _) -> app.packageName to (app.label ?: app.packageName) }, audit::stateOf,
-                        unread = { entry -> audit.apps.firstOrNull { it.first.packageName == entry.packageName }?.first?.let { Plan.unreadScreens(it) }.orEmpty() },
+                        app = { entry -> audit.apps.firstOrNull { it.first.packageName == entry.packageName }?.first },
                         insets = insets,
                         onBack = { journaling = false },
                         onDelete = {

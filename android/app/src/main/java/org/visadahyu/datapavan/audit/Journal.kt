@@ -106,6 +106,27 @@ data class Journal(val sessions: List<JournalSession> = emptyList(), val entries
             if (after.authorities < before.authorities) add(Change(ChangeKind.AUTHORITY_REMOVED))
         }
 
+        /**
+         * The state the user came back to: what the app holds read again ([now]), with its facts ([app]; null for the
+         * phone's own items and an app gone). Where Android on this phone now refuses to show the app's VPN permission,
+         * it is as it was, never removed: at android-10.0.0_r47 losing the always-on setting, which showed it allowed,
+         * does not take the consent back (Vpn.setAlwaysOnPackageInternal); only Forget does (ADR 0059, the review's M2).
+         */
+        fun reread(before: ItemState, now: ItemState, app: AppFacts?): ItemState =
+            if (app?.vpnUnread == true) now.copy(vpn = before.vpn) else now
+
+        /** Whether the VPN permission held [before] can no longer be seen in [app] read again: a card cannot see whether it changed. */
+        fun vpnUnseen(before: ItemState, app: AppFacts?): Boolean = before.vpn && app?.vpnUnread == true
+
+        /**
+         * Whether a card that ended with nothing Datapavan reads changed may have changed where Datapavan cannot see (ADR
+         * 0059, point 8): a page it opened is of a kind Android on this phone refuses to show of its app now ([app]), or
+         * the VPN permission it held before can no longer be seen (the review's M2). The outcome stays as it is stored.
+         */
+        fun cannotSee(entry: JournalEntry, app: AppFacts?): Boolean =
+            entry.outcome == Outcome.NOTHING_CHANGED && app != null &&
+                (entry.opened.any { it in Plan.unreadScreens(app) } || entry.before.vpn && app.vpnUnread)
+
         /** Whether [change], recorded when the state was [after], has come back in [current], for example after an update. */
         fun cameBack(change: Change, after: ItemState, current: ItemState): Boolean = when (change.kind) {
             ChangeKind.UNINSTALLED -> current.installed

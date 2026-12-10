@@ -227,7 +227,15 @@ object Plan {
      * 10 refused, a kept card whose app holds it differs from its kept state and comes back, once.
      */
     fun pending(items: List<PlanItem>, kept: Map<String, ItemState>, state: (PlanItem) -> ItemState): List<PlanItem> =
-        items.filter { kept[it.key] != state(it) }
+        items.filter { item -> kept[item.key]?.let { stillAsKept(it, state(item), item.app) } != true }
+
+    /**
+     * Whether an item is as the user kept it. A VPN permission Android on this phone now refuses to show of [app] is not
+     * compared: where the always-on setting that showed it allowed is gone, the card does not come back for that alone
+     * (ADR 0059, the review's M2).
+     */
+    fun stillAsKept(kept: ItemState, now: ItemState, app: AppFacts?): Boolean =
+        kept == if (app?.vpnUnread == true) now.copy(vpn = kept.vpn) else now
 
     /** The items of one session. */
     fun session(items: List<PlanItem>, kept: Map<String, ItemState>, state: (PlanItem) -> ItemState): List<PlanItem> =

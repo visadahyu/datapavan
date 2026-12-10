@@ -56,6 +56,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.AppCollector
+import org.visadahyu.datapavan.audit.AppFacts
 import org.visadahyu.datapavan.audit.Care
 import org.visadahyu.datapavan.audit.Change
 import org.visadahyu.datapavan.audit.ChangeKind
@@ -151,6 +152,8 @@ internal fun PlanScreen(
     var more by rememberSaveable { mutableStateOf(false) }
     var left by rememberSaveable { mutableStateOf(false) }
     var reading by remember { mutableStateOf(false) }
+    // This session's cards whose VPN permission Android stopped showing while the user was away (the review's M2).
+    var unseen by rememberSaveable { mutableStateOf(listOf<String>()) }
 
     val result = remember(input, level) { Plan.items(input, level) }
     // The names of the apps each app is recorded as the installer of, for the card of ADR 0059's point 5.
@@ -185,9 +188,13 @@ internal fun PlanScreen(
             stage = PlanStage.SUMMARY
             return@LaunchedEffect
         }
-        if (before == null) before = withContext(Dispatchers.IO) { read(context, item) }
+        if (before == null) before = withContext(Dispatchers.IO) { read(context, item).first }
         if (reading) {
-            after = withContext(Dispatchers.IO) { read(context, item) }
+            val (now, app) = withContext(Dispatchers.IO) { read(context, item) }
+            val start = before ?: now
+            // A VPN permission Android no longer shows is as it was, and the card cannot see whether it changed.
+            after = Journal.reread(start, now, app)
+            if (Journal.vpnUnseen(start, app)) unseen = (unseen + item.key).distinct()
             reading = false
         }
     }
@@ -232,6 +239,7 @@ internal fun PlanScreen(
                             sessionStart = System.currentTimeMillis()
                             onJournal(journal.withSession(JournalSession(sessionStart, level)))
                             keys = session.map { it.key }
+                            unseen = emptyList()
                             more = pending.size > session.size
                             index = 0
                             stage = PlanStage.CARD
@@ -243,7 +251,8 @@ internal fun PlanScreen(
             PlanStage.CARD -> if (item != null) {
                 item {
                     PlanCard(
-                        item, installed[item.app?.packageName].orEmpty(), index, keys.size, before, after, reading, careAccepted || item.care == null,
+                        item, installed[item.app?.packageName].orEmpty(), index, keys.size, before, after, item.key in unseen, reading,
+                        careAccepted || item.care == null,
                         onAccept = { careAccepted = true },
                         onOpen = { screen ->
                             opened = (opened + screen).distinct()
@@ -293,6 +302,7 @@ private fun PlanCard(
     count: Int,
     before: ItemState?,
     after: ItemState?,
+    vpnUnseen: Boolean,
     reading: Boolean,
     careDone: Boolean,
     onAccept: () -> Unit,
@@ -340,7 +350,7 @@ private fun PlanCard(
             if (before != null && after != null && !reading) {
                 val changes = Journal.changes(before, after)
                 Text(
-                    when (outcomeText(changes.isEmpty(), item)) {
+                    when (outcomeText(changes.isEmpty(), item, vpnUnseen)) {
                         R.string.plan_cannot_see -> stringResource(R.string.plan_cannot_see)
                         R.string.plan_nothing_yet -> stringResource(R.string.plan_nothing_yet)
                         else -> stringResource(R.string.plan_changed, changesText(changes, collector))
@@ -397,15 +407,15 @@ private fun LeftAlone(result: PlanResult) {
 
 /**
  * The journal (ADR 0026, point 8): every session's cards, newest first, with what changed, what has
- * come back since, and the screens that undo it. [current] is what each entry concerns now; [unread] the pages of
- * what Android on this phone refuses to show of its app now (ADR 0059).
+ * come back since, and the screens that undo it. [current] is what each entry concerns now; [app] the facts of its app
+ * now, which say what Android on this phone refuses to show of it (ADR 0059).
  */
 @Composable
 internal fun JournalScreen(
     journal: Journal,
     labels: Map<String, String>,
     current: (JournalEntry) -> ItemState,
-    unread: (JournalEntry) -> List<Screen>,
+    app: (JournalEntry) -> AppFacts?,
     insets: PaddingValues,
     onBack: () -> Unit,
     onDelete: () -> Unit,
@@ -434,7 +444,7 @@ internal fun JournalScreen(
             }
             items(entries, key = { "entry:${it.session}:${it.key}" }) { entry ->
                 val name = entry.packageName?.let { labels[it] ?: it } ?: stringResource(R.string.journal_phone)
-                JournalCard(entry, isolate(name), latest[entry.key] == entry, current(entry), unread(entry), collector)
+                JournalCard(entry, isolate(name), latest[entry.key] == entry, current(entry), Journal.cannotSee(entry, app(entry)), collector)
             }
         }
         if (journal.entries.isNotEmpty() || journal.sessions.isNotEmpty()) {
@@ -454,7 +464,7 @@ internal fun JournalScreen(
 }
 
 @Composable
-private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, current: ItemState, unread: List<Screen>, collector: AppCollector) {
+private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, current: ItemState, cannotSee: Boolean, collector: AppCollector) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
@@ -462,7 +472,7 @@ private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, curr
             Text(stringResource(shortName(entry.reason)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val changes = entry.changes
             Text(
-                when (val text = journalOutcomeText(entry, unread)) {
+                when (val text = journalOutcomeText(entry, cannotSee)) {
                     R.string.plan_changed -> stringResource(R.string.plan_changed, changesText(changes, collector))
                     else -> stringResource(text)
                 },
@@ -489,21 +499,27 @@ private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, curr
 
 /**
  * The journal's words for how a card ended, chosen when the journal is shown from the outcome it stores (JournalCodec,
- * unchanged): where nothing it could read changed and the pages opened include one of a kind Android on this phone
- * refuses to show of the app now ([unread]), that Datapavan cannot see whether it changed, never that nothing did (ADR
- * 0059, point 8; the coordinator's decision of 2026-12-10).
+ * unchanged): where nothing it could read changed and it may have changed where Datapavan cannot see ([cannotSee],
+ * Journal.cannotSee), that Datapavan cannot see whether it changed, never that nothing did (ADR 0059, point 8; the
+ * coordinator's decision of 2026-12-10).
  */
 @StringRes
-internal fun journalOutcomeText(entry: JournalEntry, unread: List<Screen>): Int = when (entry.outcome) {
+internal fun journalOutcomeText(entry: JournalEntry, cannotSee: Boolean): Int = when (entry.outcome) {
     Outcome.CHANGED -> R.string.plan_changed
-    Outcome.NOTHING_CHANGED -> if (entry.opened.any { it in unread }) R.string.journal_cannot_see else R.string.journal_nothing_changed
+    Outcome.NOTHING_CHANGED -> if (cannotSee) R.string.journal_cannot_see else R.string.journal_nothing_changed
     Outcome.KEPT -> R.string.journal_kept
     Outcome.SKIPPED -> R.string.journal_skipped
 }
 
-/** Reads again what [item] concerns, off the main thread. */
-private fun read(context: Context, item: PlanItem): ItemState =
-    item.app?.let { AppCollector(context).state(it.packageName) } ?: DeviceCollector(context).planState()
+/**
+ * Reads again what [item] concerns, off the main thread, with its app's facts: null for the phone's own items and an
+ * app gone (the review's M2 of ADR 0059).
+ */
+private fun read(context: Context, item: PlanItem): Pair<ItemState, AppFacts?> {
+    val app = item.app ?: return DeviceCollector(context).planState() to null
+    val facts = AppCollector(context).reread(app.packageName)
+    return (facts?.let { ItemState.of(it) } ?: ItemState.UNINSTALLED) to facts
+}
 
 @Composable
 private fun entryName(entry: JournalEntry, items: Map<String, PlanItem>): String =
@@ -554,13 +570,14 @@ private fun bodyText(item: PlanItem, installed: List<String>): String = when (va
 
 /**
  * What a card says once the user is back, by whether nothing it can read changed ([unchanged]): never "Nothing has
- * changed yet." where its pages include a kind Android on this phone refused to show, but that Datapavan cannot see
- * whether it changed (ADR 0059, point 8).
+ * changed yet." where its pages include a kind Android on this phone refused to show, or where the VPN permission its
+ * app held can no longer be seen ([vpnUnseen], the review's M2), but that Datapavan cannot see whether it changed (ADR
+ * 0059, point 8).
  */
 @StringRes
-internal fun outcomeText(unchanged: Boolean, item: PlanItem): Int = when {
+internal fun outcomeText(unchanged: Boolean, item: PlanItem, vpnUnseen: Boolean = false): Int = when {
     !unchanged -> R.string.plan_changed
-    item.app != null && item.screens.any { it in Plan.unreadScreens(item.app) } -> R.string.plan_cannot_see
+    vpnUnseen || item.app != null && item.screens.any { it in Plan.unreadScreens(item.app) } -> R.string.plan_cannot_see
     else -> R.string.plan_nothing_yet
 }
 
