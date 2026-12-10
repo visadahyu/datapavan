@@ -893,59 +893,6 @@
     <string name="privacy_no_network_advanced">Datapavan Advanced uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project. The privacy policy on datapavan.org lists each connection.</string>
     <string name="network_entry_body">See where each app on your phone connects, as it happens. For this, Datapavan works as a VPN on this phone. It uses the internet only for your apps\' traffic and to look up names. It sends nothing to the project.</string>
     <string name="privacy_kept_advanced">On the phone it keeps the plan\'s journal, your sensor review, the tracker scan\'s results, data packs you imported, your settings and the panic app you connected, if any. Datapavan Advanced also keeps your circumvention tool\'s settings, your WireGuard configurations and tracker blocking\'s settings. It keeps the apps you left out of its firewall, the apps and tools whose connections you chose to log, and, if you set one, a value that checks its own code. It keeps the connection log if you choose to keep one, and in memory each app\'s recent traffic for “Now”. They are never backed up or sent, and uninstalling deletes them.</string>
-    <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
-         from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
-         them to AOSP; an _apiN string is the text from Android's API level N on. -->
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">Usage access</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">App usage data</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
-    <string name="android_label_permit_usage_access">Permit usage access</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
-    <string name="android_label_permit_usage_access_api36">Permit access to app usage data</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
-    <string name="android_label_install_unknown_apps">Install unknown apps</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
-    <string name="android_label_install_unknown_apps_api37">Install unknown apps</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
-    <string name="android_label_device_admin">Device admin apps</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
-    <string name="android_label_device_admin_api36">Device admin</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
-    <string name="android_label_device_admin_api37">Device admin</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
-    <string name="android_label_accessibility">Accessibility</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
-    <string name="android_label_accessibility_api36">Accessibility</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">Battery optimization</string>
-    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_developer_options">Developer options</string>
-    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
-    <string name="android_label_usb_debugging">USB debugging</string>
-    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
-    <string name="android_label_wireless_debugging">Wireless debugging</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_encryption_credentials">Encryption &amp; credentials</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
-    <string name="android_label_encryption_credentials_api37">Encryption &amp; credentials</string>
-    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
-    <string name="android_label_disable">Disable</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
-    <string name="android_label_overlay">Display over other apps</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
-    <string name="android_label_overlay_api36">Display over other apps</string>
-    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
-    <string name="android_label_all_files_access">All files access</string>
-    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
-    <string name="android_label_notification_access">Notification read, reply &amp; control</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">Pause app activity if unused</string>
-    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
-    <string name="android_label_restricted_settings">Allow restricted settings</string>
     <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
          to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
          labels fill the placeholders (ADR 0054). -->
@@ -1029,4 +976,57 @@
          opened was of a kind Android refuses to show of that app: in place of journal_nothing_changed ("Opened, nothing
          changed"), the coordinator's decision of 2026-12-10. -->
     <string name="journal_cannot_see">Opened. Datapavan cannot see whether anything changed: Android on this phone does not say.</string>
+    <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
+         from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
+         them to AOSP; an _apiN string is the text from Android's API level N on. -->
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">Usage access</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">App usage data</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
+    <string name="android_label_permit_usage_access">Permit usage access</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
+    <string name="android_label_permit_usage_access_api36">Permit access to app usage data</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">Install unknown apps</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">Install unknown apps</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
+    <string name="android_label_device_admin">Device admin apps</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
+    <string name="android_label_device_admin_api36">Device admin</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
+    <string name="android_label_device_admin_api37">Device admin</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
+    <string name="android_label_accessibility">Accessibility</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
+    <string name="android_label_accessibility_api36">Accessibility</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">Battery optimization</string>
+    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_developer_options">Developer options</string>
+    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
+    <string name="android_label_usb_debugging">USB debugging</string>
+    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
+    <string name="android_label_wireless_debugging">Wireless debugging</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_encryption_credentials">Encryption &amp; credentials</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
+    <string name="android_label_encryption_credentials_api37">Encryption &amp; credentials</string>
+    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
+    <string name="android_label_disable">Disable</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">Display over other apps</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">Display over other apps</string>
+    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
+    <string name="android_label_all_files_access">All files access</string>
+    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
+    <string name="android_label_notification_access">Notification read, reply &amp; control</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">Pause app activity if unused</string>
+    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
+    <string name="android_label_restricted_settings">Allow restricted settings</string>
 </resources>
