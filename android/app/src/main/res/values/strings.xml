@@ -988,8 +988,8 @@
     <!-- The unused apps' section's opening where some app listed may still hold access Android refused to show
          (decision 7). %1$d is a number of days, 90. -->
     <plurals name="dormant_intro_may">
-        <item quantity="one">Android takes permissions back from most apps you stop using, but not from every app, and never special access. These apps were not opened for %1$d day or more. Each still holds something, or may: Android on this phone does not show all of it.</item>
-        <item quantity="other">Android takes permissions back from most apps you stop using, but not from every app, and never special access. These apps were not opened for %1$d days or more. Each still holds something, or may: Android on this phone does not show all of it.</item>
+        <item quantity="one">Android takes permissions back from most apps you stop using, but not from every app, and never special access. These apps were not opened for %1$d day or more. Each still holds something, or may still hold something: Android on this phone does not show all of it.</item>
+        <item quantity="other">Android takes permissions back from most apps you stop using, but not from every app, and never special access. These apps were not opened for %1$d days or more. Each still holds something, or may still hold something: Android on this phone does not show all of it.</item>
     </plurals>
     <!-- One unused app: %1$d is a number of days; %2$s what it still holds, as in dormant_line; %3$s Android's labels of
          the kinds it may still hold, and "VPN permission" (dormant_vpn), joined by list_separator (decision 7). -->
@@ -1009,7 +1009,7 @@
     <string name="plan_may_hold">May hold (Android on this phone does not say): %1$s</string>
     <!-- A plan card once the user is back, where nothing it can read changed and its pages include a kind Android
          refused to show: in place of plan_nothing_yet (decision 8). -->
-    <string name="plan_cannot_see">Datapavan cannot see whether it changed: Android on this phone does not say.</string>
+    <string name="plan_cannot_see">Datapavan cannot see whether anything changed: Android on this phone does not say.</string>
     <!-- An app the phone records as the installer of installed apps, where Android refused to show whether it may still
          install apps (decision 5). %1$s is the names of up to three of those apps, with finding_and_more's count of the
          rest. Never "can install", which claims the grant. -->
@@ -1028,5 +1028,5 @@
     <!-- In the journal, a card the user opened and came back from where nothing Datapavan reads changed, and a page
          opened was of a kind Android refuses to show of that app: in place of journal_nothing_changed ("Opened, nothing
          changed"), the coordinator's decision of 2026-12-10. -->
-    <string name="journal_cannot_see">Opened. Datapavan cannot see whether it changed: Android on this phone does not say.</string>
+    <string name="journal_cannot_see">Opened. Datapavan cannot see whether anything changed: Android on this phone does not say.</string>
 </resources>
