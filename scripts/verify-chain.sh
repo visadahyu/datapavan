@@ -675,6 +675,13 @@ tool_not_handed() { grep -qE "^proxy-logged-tools -$" <<<"$(dump | sed 's/^ *//'
 # the network part's own encrypted DNS through the tool added five resolvers' places above the test server's while the
 # link was looked for, and the tap, at the link's place in the dump before it, landed on the row, which opens the tool's
 # history (docs/ci-flakes.md). So "Now" is paused first, as a user would before tapping a line that moves.
+# The tool's places show for their window only: on CI run 48456443771, as on 46639384334's first attempt, the place read
+# above had left "Now" by the time it was paused (the link in the last row's dump, gone from the screen that followed;
+# docs/ci-flakes.md). So the tool's own connection is made anew first, and its place waited for, before the pause.
+close_own || fail "the test tool did not close its own connection"
+open_own || fail "the test tool did not open its own connection again"
+own_place() { [ -n "$(places_at "$(tool_places)" "$HOST")" ]; }
+within 10 own_place || fail "the tool's own connection, made anew, shows no place in \"Now\": $(tool_places | tr '\n' ';')"
 scroll_to_top
 tap_tag now-pause || fail "\"Now\" offers no pause of its updates"
 within 10 screen_has "Resume updates" || fail "\"Now\" did not pause its updates for the tap on the tool's link"
