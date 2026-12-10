@@ -227,8 +227,10 @@ case $cmd in
     devices) echo "List of devices attached"; exit 0 ;;
     install) echo Success; exit 0 ;;
     logcat)
-        if [ "${1:-}" = -c ]; then : >"$S/logcat"; exit 0; fi
-        [ "${1:-}" != -d ] || exit 0
+        # A clear or a dump wherever its flag stands: lab/run.sh clears with "logcat -b main -c", which a test of the
+        # first word alone took for the stream, whose tail never ends (the gate's hang on this computer, 2026-12-10).
+        case " $* " in *" -c "*) : >"$S/logcat"; exit 0 ;; esac
+        case " $* " in *" -d "*) exit 0 ;; esac
         touch "$S/logcat"
         exec tail -n +1 -F "$S/logcat" 2>/dev/null ;;
     emu)
