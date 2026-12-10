@@ -1,6 +1,7 @@
 # 0059. Special access Android 10 does not let the audit read
 
-- Status: Proposed (revised on 2026-12-10 after its audit, whose critical and three major findings it takes)
+- Status: Accepted (by the maintainer on 2026-12-10, «Yes, accept both», after the frontier research of that day;
+  revised the same day after its audit, whose critical and three major findings it takes)
 - Date: 2026-12-10
 - Decided by: the maintainer, 2026-12-10, on the F.2 full run's finding: said in the app before 0.2.0 («Yes, before
   0.2.0»). This record was drafted with AI help.

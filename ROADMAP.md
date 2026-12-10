@@ -216,9 +216,10 @@ open) is decided in [ADR 0056](docs/decisions/0056-the-phones-identity-in-the-au
 2026-11-26 and 2026-11-28, and accepted on 2026-12-09) and ships in 0.2.0, in both editions.
 Two gaps found by F.2's emulator matrix on 2026-12-09 are closed before 0.2.0: lookups Android names no app for, on
 Android 10 and under strict Private DNS, which the network part refused once any app was routed
-([ADR 0058](docs/decisions/0058-lookups-android-names-no-app-for.md), proposed, its decision A by the maintainer on
-2026-12-09), and the special access Android 10 does not let the audit read, which it took as not granted
-([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), proposed, by the maintainer on 2026-12-10).
+([ADR 0058](docs/decisions/0058-lookups-android-names-no-app-for.md), accepted on 2026-12-10, its decision A by the maintainer
+on 2026-12-09), and the special access Android 10 does not let the audit read, which it took as not granted
+([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), accepted by the maintainer on 2026-12-10).
+Their later steps, B and a watcher of the ops, are studied in the maintainer's notes of 2026-12-10, to be built after 0.2.0.
 
 The items, in order:
 

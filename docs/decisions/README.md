@@ -70,8 +70,8 @@ point 5).
 | [0055](0055-an-odoh-relay-of-the-projects-own.md) | An Oblivious DoH relay of the project's own, and a bounded exception to ADR 0016 | Proposed |
 | [0056](0056-the-phones-identity-in-the-audit.md) | The phone's identity in the audit | Accepted |
 | [0057](0057-code-transparency-on-google-play.md) | Code transparency for Datapavan Basic on Google Play | Accepted |
-| [0058](0058-lookups-android-names-no-app-for.md) | Lookups Android names no app for | Proposed |
-| [0059](0059-special-access-android-10-cannot-read.md) | Special access Android 10 does not let the audit read | Proposed |
+| [0058](0058-lookups-android-names-no-app-for.md) | Lookups Android names no app for | Accepted |
+| [0059](0059-special-access-android-10-cannot-read.md) | Special access Android 10 does not let the audit read | Accepted |
 
 ## Template
 
