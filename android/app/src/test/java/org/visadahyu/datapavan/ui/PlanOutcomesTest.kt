@@ -117,4 +117,27 @@ class PlanOutcomesTest {
         val shown = tool.copy(vpnAuthorised = false)
         assertEquals(listOf(card.key), Plan.session(Plan.items(input(shown), PlanLevel.LIGHT).items, journal.kept()) { ItemState.of(it.app) }.map { it.key })
     }
+
+    @Test
+    fun `a session's summary says nothing changed only where Datapavan could see every page`() {
+        val apps = mapOf("a" to app("a", unread = setOf(SpecialAccess.INSTALL_UNKNOWN_APPS)), "b" to app("b"))
+        val cannotSee = { entry: JournalEntry -> Journal.cannotSee(entry, entry.packageName?.let(apps::get)) }
+        val unseen = entry(Outcome.NOTHING_CHANGED, listOf(Screen.INSTALL_UNKNOWN_APPS), packageName = "a")
+        val nothing = entry(Outcome.NOTHING_CHANGED, listOf(Screen.ACCESSIBILITY), packageName = "b")
+        val skipped = entry(Outcome.SKIPPED, emptyList(), packageName = "c")
+        val kept = entry(Outcome.KEPT, emptyList(), packageName = "d")
+        val changed = entry(Outcome.CHANGED, listOf(Screen.APP_INFO), before = ItemState(), after = ItemState.UNINSTALLED, packageName = "e")
+        val summary = sessionSummary(listOf(unseen, nothing, skipped, kept), cannotSee)
+        assertEquals(listOf(unseen), summary.cannotSee)
+        // Not left for later, and the session does not say that nothing changed.
+        assertEquals(listOf(nothing, skipped), summary.later)
+        assertEquals(listOf(kept), summary.kept)
+        assertFalse(summary.nothingChanged)
+        // Where Datapavan saw every page it opened, nothing changed, as before.
+        val seen = sessionSummary(listOf(nothing, skipped, kept), cannotSee)
+        assertTrue(seen.cannotSee.isEmpty())
+        assertTrue(seen.nothingChanged)
+        assertFalse(sessionSummary(listOf(nothing, changed), cannotSee).nothingChanged)
+        assertEquals(listOf(changed), sessionSummary(listOf(nothing, changed), cannotSee).changed)
+    }
 }

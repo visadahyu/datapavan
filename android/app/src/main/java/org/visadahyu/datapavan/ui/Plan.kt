@@ -154,6 +154,8 @@ internal fun PlanScreen(
     var reading by remember { mutableStateOf(false) }
     // This session's cards whose VPN permission Android stopped showing while the user was away (the review's M2).
     var unseen by rememberSaveable { mutableStateOf(listOf<String>()) }
+    // Each app's facts as the audit read them, for what Android on this phone does not show of it (ADR 0059).
+    val apps = remember(input) { input.apps.associate { it.first.packageName to it.first } }
 
     val result = remember(input, level) { Plan.items(input, level) }
     // The names of the apps each app is recorded as the installer of, for the card of ADR 0059's point 5.
@@ -263,7 +265,12 @@ internal fun PlanScreen(
                     )
                 }
             }
-            PlanStage.SUMMARY -> item { Summary(journal.entriesOf(sessionStart), byKey, more, onDone = onDone) }
+            PlanStage.SUMMARY -> item {
+                val summary = sessionSummary(journal.entriesOf(sessionStart)) { entry ->
+                    entry.key in unseen || Journal.cannotSee(entry, entry.packageName?.let(apps::get))
+                }
+                Summary(summary, byKey, more, onDone = onDone)
+            }
         }
     }
 }
@@ -369,24 +376,52 @@ private fun PlanCard(
     }
 }
 
+/**
+ * One session's cards by how they ended, for its summary (ADR 0026, point 7): those that changed something, those where
+ * nothing Datapavan reads changed but something may have where it cannot see ([cannotSee], ADR 0059, the review's
+ * M1), those kept, and those left for later, which no longer take the second.
+ */
+internal data class SessionSummary(
+    val changed: List<JournalEntry>,
+    val cannotSee: List<JournalEntry>,
+    val kept: List<JournalEntry>,
+    val later: List<JournalEntry>,
+) {
+    /** "Nothing changed in this session." only where no card changed and none may have where Datapavan cannot see. */
+    val nothingChanged: Boolean get() = changed.isEmpty() && cannotSee.isEmpty()
+}
+
+/** [entries] grouped as [SessionSummary] says; [cannotSee] tells a card that ended with nothing read changed apart. */
+internal fun sessionSummary(entries: List<JournalEntry>, cannotSee: (JournalEntry) -> Boolean): SessionSummary {
+    val unseen = entries.filter { it.outcome == Outcome.NOTHING_CHANGED && cannotSee(it) }
+    return SessionSummary(
+        changed = entries.filter { it.outcome == Outcome.CHANGED },
+        cannotSee = unseen,
+        kept = entries.filter { it.outcome == Outcome.KEPT },
+        later = entries.filter { (it.outcome == Outcome.SKIPPED || it.outcome == Outcome.NOTHING_CHANGED) && it !in unseen },
+    )
+}
+
 /** What the session changed, kept and skipped, with the way into the journal. */
 @Composable
-private fun Summary(entries: List<JournalEntry>, items: Map<String, PlanItem>, more: Boolean, onDone: () -> Unit) {
+private fun Summary(summary: SessionSummary, items: Map<String, PlanItem>, more: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val collector = remember { AppCollector(context) }
     Column {
         SectionTitle(R.string.plan_summary_title)
-        val changed = entries.filter { it.outcome == Outcome.CHANGED }
-        if (changed.isEmpty()) Text(stringResource(R.string.plan_summary_nothing), style = MaterialTheme.typography.bodyMedium)
-        changed.forEach { entry ->
+        if (summary.nothingChanged) Text(stringResource(R.string.plan_summary_nothing), style = MaterialTheme.typography.bodyMedium)
+        summary.changed.forEach { entry ->
             Text(
                 stringResource(R.string.plan_summary_line, entryName(entry, items), changesText(entry.changes, collector)),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
-        val kept = entries.filter { it.outcome == Outcome.KEPT }
+        if (summary.cannotSee.isNotEmpty()) {
+            Text(stringResource(R.string.plan_summary_cannot_see, summary.cannotSee.map { entryName(it, items) }.joinedForUser()), style = MaterialTheme.typography.bodyMedium)
+        }
+        val kept = summary.kept
         if (kept.isNotEmpty()) Text(stringResource(R.string.plan_summary_kept, kept.map { entryName(it, items) }.joinedForUser()), style = MaterialTheme.typography.bodyMedium)
-        val skipped = entries.filter { it.outcome == Outcome.SKIPPED || it.outcome == Outcome.NOTHING_CHANGED }
+        val skipped = summary.later
         if (skipped.isNotEmpty()) Text(stringResource(R.string.plan_summary_skipped, skipped.map { entryName(it, items) }.joinedForUser()), style = MaterialTheme.typography.bodyMedium)
         if (more) Note(stringResource(R.string.plan_session_more))
         Note(stringResource(R.string.plan_summary_journal))
