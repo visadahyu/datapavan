@@ -787,6 +787,47 @@
     <string name="privacy_no_network_advanced">Datapavan Advanced از اینترنت فقط برای ترافیک برنامه‌هایتان و جست‌وجوی نام‌ها استفاده می‌کند. هیچ چیزی برای پروژه نمی‌فرستد. سیاست حریم خصوصی در datapavan.org تک‌تک اتصال‌ها را فهرست می‌کند.</string>
     <string name="network_entry_body">ببینید هر برنامه روی گوشی شما در همان لحظه به کجا وصل می‌شود. برای این کار، Datapavan روی این گوشی به‌عنوان یک وی‌پی‌ان کار می‌کند. از اینترنت فقط برای ترافیک برنامه‌هایتان و جست‌وجوی نام‌ها استفاده می‌کند. هیچ چیزی برای پروژه نمی‌فرستد.</string>
     <string name="privacy_kept_advanced">روی گوشی، دفترچه طرح، بررسی حسگرهای شما، نتیجه جست‌وجوی ردیاب‌ها، بسته‌های داده‌ای که وارد کرده‌اید، تنظیمات شما و برنامه اضطراری‌ای را که وصل کرده‌اید، اگر باشد، نگه می‌دارد. Datapavan Advanced این‌ها را هم نگه می‌دارد: تنظیمات فیلترشکن شما، پیکربندی‌های WireGuard شما و تنظیمات مسدودسازی ردیاب‌ها. برنامه‌هایی را که از فایروالش کنار گذاشته‌اید، برنامه‌ها و ابزارهایی را که انتخاب کرده‌اید اتصال‌هایشان ثبت شود، و اگر کد خودش را تعیین کرده باشید، مقداری را که آن کد را بررسی می‌کند نگه می‌دارد. سابقهٔ اتصال‌ها را، اگر نگه داشتنش را انتخاب کنید، و ترافیک اخیر هر برنامه را برای «Now» در حافظه نگه می‌دارد. از این‌ها هرگز پشتیبان گرفته نمی‌شود و جایی فرستاده نمی‌شوند، و با حذف برنامه پاک می‌شوند.</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <string name="plain_reach_unread">%1$s. روی این گوشی قابل خواندن نیست: %2$s</string>
+    <string name="plain_reach_unread_only">روی این گوشی قابل خواندن نیست: %1$s</string>
+    <string name="access_unread_line">%1$s: روی این گوشی قابل خواندن نیست</string>
+    <string name="access_vpn_unread">مجوز وی‌پی‌ان: روی این گوشی قابل خواندن نیست. ممکن است هنوز مجاز باشد.</string>
+    <string name="access_unread_note">اندروید این گوشی اجازه نمی‌دهد Datapavan این‌ها را ببیند. هر دکمه صفحه خود اندروید را باز می‌کند که آن‌ها را نشان می‌دهد.</string>
+    <string name="finding_access_unread_title">دسترسی بعضی برنامه‌ها روی این گوشی قابل خواندن نیست</string>
+    <string name="finding_access_unread_body">اندروید این گوشی اجازه نمی‌دهد Datapavan ببیند کدام برنامه‌ها این نوع دسترسی‌ها را دارند. هر دکمه فهرست خود اندروید را باز می‌کند که آن‌ها را نشان می‌دهد. آنجا دنبال برنامه‌ای بگردید که انتظارش را ندارید.</string>
+    <plurals name="access_unread_count">
+        <item quantity="one">%1$s: برنامه Datapavan نمی‌تواند این را برای %2$d برنامه‌ای ببیند که از پیش نصب نشده است.</item>
+        <item quantity="other">%1$s: برنامه Datapavan نمی‌تواند این را برای %2$d برنامه‌ای ببیند که از پیش نصب نشده‌اند.</item>
+    </plurals>
+    <plurals name="access_unread_vpn_count">
+        <item quantity="one">%1$s: برنامه Datapavan نمی‌تواند ببیند %2$d برنامه وی‌پی‌ان که از پیش نصب نشده است اجازه دارد وی‌پی‌ان راه‌اندازی کند یا نه.</item>
+        <item quantity="other">%1$s: برنامه Datapavan نمی‌تواند ببیند %2$d برنامه وی‌پی‌ان که از پیش نصب نشده‌اند اجازه دارند وی‌پی‌ان راه‌اندازی کنند یا نه.</item>
+    </plurals>
+    <string name="summary_phone_unread">دسترسی بعضی برنامه‌ها روی این گوشی قابل خواندن نیست.</string>
+    <plurals name="dormant_intro_may">
+        <item quantity="one">اندروید مجوزهای بیشتر برنامه‌هایی را که دیگر استفاده نمی‌کنید پس می‌گیرد، اما نه از همه برنامه‌ها، و هرگز دسترسی‌های ویژه را. این برنامه‌ها %1$d روز یا بیشتر باز نشده‌اند. هر کدام هنوز چیزی در اختیار دارد، یا ممکن است هنوز چیزی در اختیار داشته باشد: اندروید این گوشی همه آن را نشان نمی‌دهد.</item>
+        <item quantity="other">اندروید مجوزهای بیشتر برنامه‌هایی را که دیگر استفاده نمی‌کنید پس می‌گیرد، اما نه از همه برنامه‌ها، و هرگز دسترسی‌های ویژه را. این برنامه‌ها %1$d روز یا بیشتر باز نشده‌اند. هر کدام هنوز چیزی در اختیار دارد، یا ممکن است هنوز چیزی در اختیار داشته باشد: اندروید این گوشی همه آن را نشان نمی‌دهد.</item>
+    </plurals>
+    <plurals name="dormant_line_may">
+        <item quantity="one">%1$d روز باز نشده است. هنوز دارد: %2$s. ممکن است هنوز داشته باشد: %3$s. اندروید این گوشی نمی‌گوید.</item>
+        <item quantity="other">%1$d روز باز نشده است. هنوز دارد: %2$s. ممکن است هنوز داشته باشد: %3$s. اندروید این گوشی نمی‌گوید.</item>
+    </plurals>
+    <plurals name="dormant_line_may_only">
+        <item quantity="one">%1$d روز باز نشده است. ممکن است هنوز داشته باشد: %2$s. اندروید این گوشی نمی‌گوید.</item>
+        <item quantity="other">%1$d روز باز نشده است. ممکن است هنوز داشته باشد: %2$s. اندروید این گوشی نمی‌گوید.</item>
+    </plurals>
+    <string name="plan_may_also_hold">ممکن است این‌ها را هم داشته باشد (اندروید این گوشی نمی‌گوید): %1$s</string>
+    <string name="plan_may_hold">ممکن است این‌ها را داشته باشد (اندروید این گوشی نمی‌گوید): %1$s</string>
+    <string name="plan_cannot_see">برنامه Datapavan نمی‌تواند ببیند چیزی تغییر کرده است یا نه: اندروید این گوشی نمی‌گوید.</string>
+    <string name="finding_installed_apps_title">برنامه‌های دیگری نصب کرده است</string>
+    <string name="finding_installed_apps_body">اندروید ثبت کرده که این برنامه %1$s را نصب کرده است. اندروید این گوشی نمی‌گوید که آیا هنوز اجازه دارد برنامه نصب کند. بدافزارها از همین راه پخش می‌شوند. این اجازه را فقط به فروشگاه‌های مورد اعتماد بدهید.</string>
+    <string name="plan_installed_title">اندروید ثبت کرده که %1$s برنامه‌های دیگری نصب کرده است</string>
+    <string name="plan_installed_body">اندروید ثبت کرده که این برنامه %1$s را نصب کرده است. اندروید این گوشی نمی‌گوید که آیا هنوز اجازه دارد برنامه نصب کند. اگر صفحه‌اش نشان می‌دهد که مجاز است، خاموشش کنید، مگر اینکه راه نصب برنامه‌های شما همین باشد. وقتی صفحه نشان داد که خاموش است، «همین‌طور بماند» را بزنید. اندروید این ثبت را نگه می‌دارد، پس تا این کار را نکنید این کارت برمی‌گردد.</string>
+    <string name="plan_short_installed">برنامه‌های دیگری نصب کرده است</string>
+    <string name="journal_cannot_see">باز شد. برنامه Datapavan نمی‌تواند ببیند چیزی تغییر کرده است یا نه: اندروید این گوشی نمی‌گوید.</string>
+    <string name="plan_summary_cannot_see">برنامه Datapavan نمی‌تواند ببیند این‌ها تغییر کرده‌اند یا نه: %1$s</string>
     <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
     <string name="android_label_usage_access">دسترسی به داده‌های مصرف</string>
     <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
@@ -837,44 +878,4 @@
     <string name="android_label_unused_app_setting">مکث فعالیت‌ها در برنامه درصورت عدم‌استفاده</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">اجازه دادن به تنظیمات محدودشده</string>
-    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
-         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
-         labels fill the placeholders (ADR 0054). -->
-    <string name="plain_reach_unread">%1$s. روی این گوشی قابل خواندن نیست: %2$s</string>
-    <string name="plain_reach_unread_only">روی این گوشی قابل خواندن نیست: %1$s</string>
-    <string name="access_unread_line">%1$s: روی این گوشی قابل خواندن نیست</string>
-    <string name="access_vpn_unread">مجوز وی‌پی‌ان: روی این گوشی قابل خواندن نیست. ممکن است هنوز مجاز باشد.</string>
-    <string name="access_unread_note">اندروید این گوشی اجازه نمی‌دهد Datapavan این‌ها را ببیند. هر دکمه صفحه خود اندروید را باز می‌کند که آن‌ها را نشان می‌دهد.</string>
-    <string name="finding_access_unread_title">دسترسی بعضی برنامه‌ها روی این گوشی قابل خواندن نیست</string>
-    <string name="finding_access_unread_body">اندروید این گوشی اجازه نمی‌دهد Datapavan ببیند کدام برنامه‌ها این نوع دسترسی‌ها را دارند. هر دکمه فهرست خود اندروید را باز می‌کند که آن‌ها را نشان می‌دهد. آنجا دنبال برنامه‌ای بگردید که انتظارش را ندارید.</string>
-    <plurals name="access_unread_count">
-        <item quantity="one">%1$s: %2$d برنامه‌ای که از پیش نصب نشده است آن را درخواست می‌کند.</item>
-        <item quantity="other">%1$s: %2$d برنامه‌ای که از پیش نصب نشده‌اند آن را درخواست می‌کنند.</item>
-    </plurals>
-    <plurals name="access_unread_vpn_count">
-        <item quantity="one">%1$s: %2$d برنامه وی‌پی‌ان که از پیش نصب نشده است.</item>
-        <item quantity="other">%1$s: %2$d برنامه وی‌پی‌ان که از پیش نصب نشده‌اند.</item>
-    </plurals>
-    <string name="summary_phone_unread">دسترسی بعضی برنامه‌ها روی این گوشی قابل خواندن نیست.</string>
-    <plurals name="dormant_intro_may">
-        <item quantity="one">اندروید مجوزهای بیشتر برنامه‌هایی را که دیگر استفاده نمی‌کنید پس می‌گیرد، اما نه از همه برنامه‌ها، و هرگز دسترسی‌های ویژه را. این برنامه‌ها %1$d روز یا بیشتر باز نشده‌اند. هر کدام هنوز چیزی در اختیار دارد، یا ممکن است داشته باشد: اندروید این گوشی همه آن را نشان نمی‌دهد.</item>
-        <item quantity="other">اندروید مجوزهای بیشتر برنامه‌هایی را که دیگر استفاده نمی‌کنید پس می‌گیرد، اما نه از همه برنامه‌ها، و هرگز دسترسی‌های ویژه را. این برنامه‌ها %1$d روز یا بیشتر باز نشده‌اند. هر کدام هنوز چیزی در اختیار دارد، یا ممکن است داشته باشد: اندروید این گوشی همه آن را نشان نمی‌دهد.</item>
-    </plurals>
-    <plurals name="dormant_line_may">
-        <item quantity="one">%1$d روز باز نشده است. هنوز دارد: %2$s. ممکن است هنوز داشته باشد: %3$s. اندروید این گوشی نمی‌گوید.</item>
-        <item quantity="other">%1$d روز باز نشده است. هنوز دارد: %2$s. ممکن است هنوز داشته باشد: %3$s. اندروید این گوشی نمی‌گوید.</item>
-    </plurals>
-    <plurals name="dormant_line_may_only">
-        <item quantity="one">%1$d روز باز نشده است. ممکن است هنوز داشته باشد: %2$s. اندروید این گوشی نمی‌گوید.</item>
-        <item quantity="other">%1$d روز باز نشده است. ممکن است هنوز داشته باشد: %2$s. اندروید این گوشی نمی‌گوید.</item>
-    </plurals>
-    <string name="plan_may_also_hold">ممکن است این‌ها را هم داشته باشد (اندروید این گوشی نمی‌گوید): %1$s</string>
-    <string name="plan_may_hold">ممکن است این‌ها را داشته باشد (اندروید این گوشی نمی‌گوید): %1$s</string>
-    <string name="plan_cannot_see">برنامه Datapavan نمی‌تواند ببیند چیزی تغییر کرده است یا نه: اندروید این گوشی نمی‌گوید.</string>
-    <string name="finding_installed_apps_title">برنامه‌های دیگری نصب کرده است</string>
-    <string name="finding_installed_apps_body">اندروید ثبت کرده که این برنامه %1$s را نصب کرده است. اندروید این گوشی نمی‌گوید که آیا هنوز اجازه دارد برنامه نصب کند. بدافزارها از همین راه پخش می‌شوند. این اجازه را فقط به فروشگاه‌های مورد اعتماد بدهید.</string>
-    <string name="plan_installed_title">%1$s برنامه‌های دیگری نصب کرده است</string>
-    <string name="plan_installed_body">این برنامه %1$s را نصب کرده است. اندروید این گوشی نمی‌گوید که آیا هنوز اجازه دارد برنامه نصب کند. اگر صفحه‌اش نشان می‌دهد که مجاز است، خاموشش کنید، مگر اینکه راه نصب برنامه‌های شما همین باشد.</string>
-    <string name="plan_short_installed">برنامه‌های دیگری نصب کرده است</string>
-    <string name="journal_cannot_see">باز شد. برنامه Datapavan نمی‌تواند ببیند چیزی تغییر کرده است یا نه: اندروید این گوشی نمی‌گوید.</string>
 </resources>

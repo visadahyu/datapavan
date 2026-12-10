@@ -976,6 +976,11 @@
          opened was of a kind Android refuses to show of that app: in place of journal_nothing_changed ("Opened, nothing
          changed"), the coordinator's decision of 2026-12-10. -->
     <string name="journal_cannot_see">Opened. Datapavan cannot see whether anything changed: Android on this phone does not say.</string>
+    <!-- A session's summary: the cards where nothing Datapavan reads changed, and a page opened was of a kind Android on
+         this phone does not show, or the VPN permission can no longer be seen (the review's M1). %1$s is the cards'
+         names joined by list_separator, as in plan_summary_kept. They are not in "Left for later", and "Nothing changed
+         in this session." is not said while this line shows. -->
+    <string name="plan_summary_cannot_see">Datapavan cannot see whether these changed: %1$s</string>
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

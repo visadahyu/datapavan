@@ -788,6 +788,47 @@
     <string name="privacy_no_network_advanced">Datapavan Advanced nutzt das Internet nur für den Datenverkehr Ihrer Apps und um Namen nachzuschlagen. Es sendet nichts an das Projekt. Die Datenschutzerklärung auf datapavan.org führt jede Verbindung auf.</string>
     <string name="network_entry_body">Sehen Sie in Echtzeit, wohin jede App auf Ihrem Telefon eine Verbindung aufbaut. Dafür arbeitet Datapavan auf diesem Telefon als VPN. Es nutzt das Internet nur für den Datenverkehr Ihrer Apps und um Namen nachzuschlagen. Es sendet nichts an das Projekt.</string>
     <string name="privacy_kept_advanced">Auf dem Telefon behält es das Protokoll des Plans, Ihre Prüfung der Sensoren, die Ergebnisse der Tracker-Suche, importierte Datenpakete, Ihre Einstellungen und die verbundene Panik-App, falls vorhanden. Datapavan Advanced behält außerdem die Einstellungen Ihres Umgehungs-Tools, Ihre WireGuard-Konfigurationen und die Einstellungen der Tracker-Blockierung. Es behält die Apps, die Sie von seiner Firewall ausgenommen haben, die Apps und Tools, deren Verbindungen Sie protokollieren lassen, und, falls Sie einen festgelegt haben, einen Wert, mit dem es seinen eigenen Code prüft. Es behält das Verbindungsprotokoll, wenn Sie sich entscheiden, eines zu führen, und im Arbeitsspeicher den jüngsten Datenverkehr jeder App für „Now“. Sie werden nie gesichert oder gesendet, und Deinstallieren löscht sie.</string>
+    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
+         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
+         labels fill the placeholders (ADR 0054). -->
+    <string name="plain_reach_unread">%1$s. Auf diesem Telefon nicht lesbar: %2$s</string>
+    <string name="plain_reach_unread_only">Auf diesem Telefon nicht lesbar: %1$s</string>
+    <string name="access_unread_line">%1$s: auf diesem Telefon nicht lesbar</string>
+    <string name="access_vpn_unread">VPN-Berechtigung: auf diesem Telefon nicht lesbar. Möglicherweise ist sie noch erlaubt.</string>
+    <string name="access_unread_note">Auf diesem Telefon lässt Android Datapavan diese nicht sehen. Jede Schaltfläche öffnet die eigene Seite von Android, die sie zeigt.</string>
+    <string name="finding_access_unread_title">Der Zugriff einiger Apps ist auf diesem Telefon nicht lesbar</string>
+    <string name="finding_access_unread_body">Auf diesem Telefon lässt Android Datapavan nicht sehen, welche Apps diese Arten von Zugriff haben. Jede Schaltfläche öffnet die eigene Liste von Android, die sie zeigt. Suchen Sie dort nach einer App, die Sie nicht erwarten.</string>
+    <plurals name="access_unread_count">
+        <item quantity="one">%1$s: Datapavan kann das bei %2$d App, die nicht vorinstalliert ist, nicht sehen.</item>
+        <item quantity="other">%1$s: Datapavan kann das bei %2$d Apps, die nicht vorinstalliert sind, nicht sehen.</item>
+    </plurals>
+    <plurals name="access_unread_vpn_count">
+        <item quantity="one">%1$s: Datapavan kann nicht sehen, ob %2$d VPN-App, die nicht vorinstalliert ist, ein VPN starten darf.</item>
+        <item quantity="other">%1$s: Datapavan kann nicht sehen, ob %2$d VPN-Apps, die nicht vorinstalliert sind, ein VPN starten dürfen.</item>
+    </plurals>
+    <string name="summary_phone_unread">Der Zugriff einiger Apps ist auf diesem Telefon nicht lesbar.</string>
+    <plurals name="dormant_intro_may">
+        <item quantity="one">Android entzieht den meisten Apps, die Sie nicht mehr nutzen, die Berechtigungen, aber nicht jeder App und nie spezielle Zugriffe. Diese Apps wurden %1$d Tag oder länger nicht geöffnet. Jede hat noch etwas oder hat vielleicht noch etwas: Auf diesem Telefon zeigt Android nicht alles davon.</item>
+        <item quantity="other">Android entzieht den meisten Apps, die Sie nicht mehr nutzen, die Berechtigungen, aber nicht jeder App und nie spezielle Zugriffe. Diese Apps wurden %1$d Tage oder länger nicht geöffnet. Jede hat noch etwas oder hat vielleicht noch etwas: Auf diesem Telefon zeigt Android nicht alles davon.</item>
+    </plurals>
+    <plurals name="dormant_line_may">
+        <item quantity="one">%1$d Tag nicht geöffnet. Hat noch: %2$s. Hat vielleicht noch: %3$s. Auf diesem Telefon sagt Android das nicht.</item>
+        <item quantity="other">%1$d Tage nicht geöffnet. Hat noch: %2$s. Hat vielleicht noch: %3$s. Auf diesem Telefon sagt Android das nicht.</item>
+    </plurals>
+    <plurals name="dormant_line_may_only">
+        <item quantity="one">%1$d Tag nicht geöffnet. Hat vielleicht noch: %2$s. Auf diesem Telefon sagt Android das nicht.</item>
+        <item quantity="other">%1$d Tage nicht geöffnet. Hat vielleicht noch: %2$s. Auf diesem Telefon sagt Android das nicht.</item>
+    </plurals>
+    <string name="plan_may_also_hold">Die App hat vielleicht auch (auf diesem Telefon sagt Android das nicht): %1$s</string>
+    <string name="plan_may_hold">Die App hat vielleicht (auf diesem Telefon sagt Android das nicht): %1$s</string>
+    <string name="plan_cannot_see">Datapavan kann nicht sehen, ob sich etwas geändert hat: Auf diesem Telefon sagt Android das nicht.</string>
+    <string name="finding_installed_apps_title">Hat andere Apps installiert</string>
+    <string name="finding_installed_apps_body">Android verzeichnet, dass diese App %1$s installiert hat. Auf diesem Telefon sagt Android nicht, ob sie noch Apps installieren darf. So verbreitet sich Schadsoftware. Erlauben Sie das nur App-Stores, denen Sie vertrauen.</string>
+    <string name="plan_installed_title">Android verzeichnet, dass %1$s andere Apps installiert hat</string>
+    <string name="plan_installed_body">Android verzeichnet, dass die App %1$s installiert hat. Auf diesem Telefon sagt Android nicht, ob sie noch Apps installieren darf. Zeigt ihre Seite das als erlaubt, schalten Sie das aus, wenn Sie Apps nicht auf diesem Weg installieren. Sobald die Seite das als ausgeschaltet zeigt, tippen Sie auf „So lassen“. Android behält seinen Eintrag, daher erscheint diese Karte wieder, bis Sie das tun.</string>
+    <string name="plan_short_installed">Hat andere Apps installiert</string>
+    <string name="journal_cannot_see">Geöffnet. Datapavan kann nicht sehen, ob sich etwas geändert hat: Auf diesem Telefon sagt Android das nicht.</string>
+    <string name="plan_summary_cannot_see">Datapavan kann nicht sehen, ob sich diese geändert haben: %1$s</string>
     <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
     <string name="android_label_usage_access">Zugriff auf Nutzungsdaten</string>
     <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
@@ -838,44 +879,4 @@
     <string name="android_label_unused_app_setting">App-Aktivität bei Nichtnutzung stoppen</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">Eingeschränkte Einstellungen zulassen</string>
-    <!-- ADR 0059: where Android on this phone refuses to show another app's special access or a VPN app's permission
-         to start a VPN, the audit says so apart from what it read, and never says "none" over it. Android's own
-         labels fill the placeholders (ADR 0054). -->
-    <string name="plain_reach_unread">%1$s. Auf diesem Telefon nicht lesbar: %2$s</string>
-    <string name="plain_reach_unread_only">Auf diesem Telefon nicht lesbar: %1$s</string>
-    <string name="access_unread_line">%1$s: auf diesem Telefon nicht lesbar</string>
-    <string name="access_vpn_unread">VPN-Berechtigung: auf diesem Telefon nicht lesbar. Möglicherweise ist sie noch erlaubt.</string>
-    <string name="access_unread_note">Auf diesem Telefon lässt Android Datapavan diese nicht sehen. Jede Schaltfläche öffnet die eigene Seite von Android, die sie zeigt.</string>
-    <string name="finding_access_unread_title">Der Zugriff einiger Apps ist auf diesem Telefon nicht lesbar</string>
-    <string name="finding_access_unread_body">Auf diesem Telefon lässt Android Datapavan nicht sehen, welche Apps diese Arten von Zugriff haben. Jede Schaltfläche öffnet die eigene Liste von Android, die sie zeigt. Suchen Sie dort nach einer App, die Sie nicht erwarten.</string>
-    <plurals name="access_unread_count">
-        <item quantity="one">%1$s: %2$d App, die nicht vorinstalliert ist, fragt danach.</item>
-        <item quantity="other">%1$s: %2$d Apps, die nicht vorinstalliert sind, fragen danach.</item>
-    </plurals>
-    <plurals name="access_unread_vpn_count">
-        <item quantity="one">%1$s: %2$d VPN-App, die nicht vorinstalliert ist.</item>
-        <item quantity="other">%1$s: %2$d VPN-Apps, die nicht vorinstalliert sind.</item>
-    </plurals>
-    <string name="summary_phone_unread">Der Zugriff einiger Apps ist auf diesem Telefon nicht lesbar.</string>
-    <plurals name="dormant_intro_may">
-        <item quantity="one">Android entzieht den meisten Apps, die Sie nicht mehr nutzen, die Berechtigungen, aber nicht jeder App und nie spezielle Zugriffe. Diese Apps wurden %1$d Tag oder länger nicht geöffnet. Jede hat noch etwas oder hat vielleicht noch etwas: Auf diesem Telefon zeigt Android nicht alles davon.</item>
-        <item quantity="other">Android entzieht den meisten Apps, die Sie nicht mehr nutzen, die Berechtigungen, aber nicht jeder App und nie spezielle Zugriffe. Diese Apps wurden %1$d Tage oder länger nicht geöffnet. Jede hat noch etwas oder hat vielleicht noch etwas: Auf diesem Telefon zeigt Android nicht alles davon.</item>
-    </plurals>
-    <plurals name="dormant_line_may">
-        <item quantity="one">%1$d Tag nicht geöffnet. Hat noch: %2$s. Hat vielleicht noch: %3$s. Auf diesem Telefon sagt Android das nicht.</item>
-        <item quantity="other">%1$d Tage nicht geöffnet. Hat noch: %2$s. Hat vielleicht noch: %3$s. Auf diesem Telefon sagt Android das nicht.</item>
-    </plurals>
-    <plurals name="dormant_line_may_only">
-        <item quantity="one">%1$d Tag nicht geöffnet. Hat vielleicht noch: %2$s. Auf diesem Telefon sagt Android das nicht.</item>
-        <item quantity="other">%1$d Tage nicht geöffnet. Hat vielleicht noch: %2$s. Auf diesem Telefon sagt Android das nicht.</item>
-    </plurals>
-    <string name="plan_may_also_hold">Die App hat vielleicht auch (auf diesem Telefon sagt Android das nicht): %1$s</string>
-    <string name="plan_may_hold">Die App hat vielleicht (auf diesem Telefon sagt Android das nicht): %1$s</string>
-    <string name="plan_cannot_see">Datapavan kann nicht sehen, ob sich etwas geändert hat: Auf diesem Telefon sagt Android das nicht.</string>
-    <string name="finding_installed_apps_title">Hat andere Apps installiert</string>
-    <string name="finding_installed_apps_body">Android verzeichnet, dass diese App %1$s installiert hat. Auf diesem Telefon sagt Android nicht, ob sie noch Apps installieren darf. So verbreitet sich Schadsoftware. Erlauben Sie das nur App-Stores, denen Sie vertrauen.</string>
-    <string name="plan_installed_title">%1$s hat andere Apps installiert</string>
-    <string name="plan_installed_body">Die App hat %1$s installiert. Auf diesem Telefon sagt Android nicht, ob sie noch Apps installieren darf. Zeigt ihre Seite das als erlaubt, schalten Sie das aus, wenn Sie Apps nicht auf diesem Weg installieren.</string>
-    <string name="plan_short_installed">Hat andere Apps installiert</string>
-    <string name="journal_cannot_see">Geöffnet. Datapavan kann nicht sehen, ob sich etwas geändert hat: Auf diesem Telefon sagt Android das nicht.</string>
 </resources>
