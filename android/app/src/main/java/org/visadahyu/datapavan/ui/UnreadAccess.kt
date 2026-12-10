@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -70,14 +71,14 @@ internal fun UnreadRows(app: AppFacts) {
 
 /**
  * The buttons of an unused app that may still hold access Android on this phone refused to show (ADR 0059, point 7):
- * Android's page for the app and each such kind.
+ * Android's page for the app and each such kind, below the part of its card that opens its page (the review's m8).
  */
 @Composable
-internal fun UnreadButtons(app: AppFacts) {
+internal fun UnreadButtons(app: AppFacts, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val screens = Plan.unreadScreens(app).filter { screenAvailable(it) && screenLabel(it) != null }
     if (screens.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (screen in screens) {
             val key = screenLabel(screen) ?: continue
             TextButton(onClick = { openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }

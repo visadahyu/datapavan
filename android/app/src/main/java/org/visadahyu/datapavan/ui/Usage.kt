@@ -193,10 +193,12 @@ internal fun DormantSection(dormant: List<Dormant>, onOpen: (String) -> Unit) {
         Text(pluralStringResource(dormantIntro(dormant), Dormancy.DAYS, Dormancy.DAYS), style = MaterialTheme.typography.bodyMedium)
         dormant.forEach { entry ->
             val (app, notOpened, _) = entry
-            Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clickable(role = Role.Button) { onOpen(app.packageName) }) {
-                Column(Modifier.padding(12.dp)) {
+            val line = dormantLine(entry)
+            // The card's text opens the app's page; Android's pages are buttons of their own below it, outside that
+            // part, so that TalkBack reads the app and its line, then each page (ADR 0059, the review's m8).
+            Card(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(app.packageName) }.padding(12.dp)) {
                     Text(app.label ?: app.packageName, style = MaterialTheme.typography.titleMedium)
-                    val line = dormantLine(entry)
                     val parts = listOfNotNull(
                         line.holds.map { stringResource(holdName(it)) }.joinedForUser().takeIf { line.holds.isNotEmpty() },
                         line.may.map { accessName(it) }.joinedForUser().takeIf { line.may.isNotEmpty() },
@@ -208,8 +210,8 @@ internal fun DormantSection(dormant: List<Dormant>, onOpen: (String) -> Unit) {
                     if (app.worksUnopened) {
                         Text(stringResource(R.string.use_works_unopened), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (line.may.isNotEmpty()) UnreadButtons(app)
                 }
+                if (line.may.isNotEmpty()) UnreadButtons(app, Modifier.padding(bottom = 4.dp))
             }
         }
         // The labels of the pages the buttons above open, said to be Android's own names where this phone gave none.
