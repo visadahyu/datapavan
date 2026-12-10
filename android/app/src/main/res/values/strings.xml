@@ -1015,11 +1015,13 @@
     <string name="finding_installed_apps_title">Installed other apps</string>
     <string name="finding_installed_apps_body">Android records that this app installed %1$s. Android on this phone does not say whether it may still install apps. Malware spreads this way. Allow it only for app stores you trust.</string>
     <!-- The plan's card for the app above (decision 5; the coordinator's decision of 2026-12-10): never "can install
-         apps", which claims the grant. %1$s in the title is the app's name; in the body, the names of up to three of
-         the apps it installed, as in finding_installed_apps_body. Its button opens Android's page for this app,
-         labelled as Android names it. -->
-    <string name="plan_installed_title">%1$s installed other apps</string>
-    <string name="plan_installed_body">It installed %1$s. Android on this phone does not say whether it may still install apps. If its page shows it allowed, turn it off unless it is how you install apps.</string>
+         apps", which claims the grant, and it says what Android records, as finding_installed_apps_body does: the record
+         can name any app (the review's m2). %1$s in the title is the app's name; in the body, the names of up to three
+         of the apps it installed, as in finding_installed_apps_body. "Keep as it is" is the card's button, plan_keep:
+         the record stays, so the card comes back until the user keeps it (the review's m3). Its other button opens
+         Android's page for this app, labelled as Android names it. -->
+    <string name="plan_installed_title">Android records that %1$s installed other apps</string>
+    <string name="plan_installed_body">Android records that it installed %1$s. Android on this phone does not say whether it may still install apps. If its page shows this allowed, turn it off unless it is how you install apps. Once the page shows it off, tap Keep as it is. Android keeps its record, so this card comes back until you do.</string>
     <!-- The same card's short name, in "Also:" on a card of the same app, and in the journal. -->
     <string name="plan_short_installed">Installed other apps</string>
     <!-- In the journal, a card the user opened and came back from where nothing Datapavan reads changed, and a page
