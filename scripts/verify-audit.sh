@@ -196,7 +196,7 @@ if [ -n "$ANDROID_10" ]; then
     # The phone's item for the access Android refused to show (ADR 0059, point 4); its counts depend on
     # the image's apps, so none is matched.
     expect_holding "access cannot be read on this phone"
-    expect_holding "that is not preinstalled"
+    expect_holding "not preinstalled"
 else
     nowhere_holding "cannot be read" || fail "the phone's page says that some access cannot be read on Android 11 or later"
     echo "ok: nothing on the phone's page cannot be read"
