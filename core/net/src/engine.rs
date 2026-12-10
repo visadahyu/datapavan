@@ -84,6 +84,9 @@ mod now;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges};
 mod proxied;
+// Option B of ADR 0058's point 9, a prototype for the lab's debug build alone (-Pdatapavan.standInsB=true).
+#[cfg(feature = "standins-b")]
+mod standins_b;
 mod tcp;
 mod tunnels;
 mod udp;
@@ -1062,6 +1065,9 @@ pub struct Handover {
     blocking: BlockSetting,
     /// The network beneath's own proxy (S2), with what was learned of it.
     beneath: Option<Arc<Beneath>>,
+    /// Option B's switch, in the lab's build alone (`standins_b`).
+    #[cfg(feature = "standins-b")]
+    standins_b: standins_b::Setting,
     /// The last flow number given: the next engine goes on from it, so that a number names one flow for the whole
     /// run. The segments handed over in `activity`, and the matches by number since unit A of the proxy record (a
     /// segment cut before its naming, a first hop held past its flow), would otherwise mistake an old flow for a new
@@ -1210,6 +1216,9 @@ struct Shared {
     /// The network beneath's own proxy (the proxy record's unit S2): a leaf lock, taken only to clone the `Arc`, once
     /// for each new TCP connection.
     beneath: Mutex<Option<Arc<Beneath>>>,
+    /// Option B's switch and counts, in the lab's build alone (`standins_b`).
+    #[cfg(feature = "standins-b")]
+    standins_b: standins_b::StandInsB,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1389,6 +1398,8 @@ impl Engine {
             direct,
             mut blocking,
             mut beneath,
+            #[cfg(feature = "standins-b")]
+            standins_b,
             next_id,
             taken_back,
         } = handover.unwrap_or_else(|| Handover {
@@ -1405,6 +1416,8 @@ impl Engine {
             direct: Vec::new(),
             blocking: BlockSetting::default(),
             beneath: None,
+            #[cfg(feature = "standins-b")]
+            standins_b: standins_b::Setting::default(),
             next_id: 0,
             taken_back: proxied::TakenBack::default(),
         });
@@ -1477,6 +1490,8 @@ impl Engine {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::new(beneath),
+            #[cfg(feature = "standins-b")]
+            standins_b: standins_b::StandInsB::new(standins_b),
         });
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
         // resolver while the encrypted one is set.
@@ -1600,6 +1615,8 @@ impl Engine {
             direct,
             blocking: shared.blocking(),
             beneath: lock(&shared.beneath).clone(),
+            #[cfg(feature = "standins-b")]
+            standins_b: shared.standins_b.setting(),
             next_id: shared.next_id.load(Ordering::Relaxed),
             taken_back,
         }
@@ -2152,7 +2169,7 @@ fn is_unreachable(error: &io::Error) -> bool {
 mod tests {
     use super::*;
 
-    struct NoPlatform;
+    pub(super) struct NoPlatform;
 
     impl Platform for NoPlatform {
         fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
@@ -2385,6 +2402,8 @@ mod tests {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::default(),
+            #[cfg(feature = "standins-b")]
+            standins_b: standins_b::StandInsB::default(),
         }
     }
 

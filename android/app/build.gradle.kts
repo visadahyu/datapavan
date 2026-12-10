@@ -760,7 +760,8 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
 
     /**
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
-     * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace).
+     * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
+     * and option B's prototype (`nativeStandInsB`, the dump's word `standins-b`; -Pdatapavan.standInsB).
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
@@ -1022,7 +1023,11 @@ androidComponents {
             callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace"))
+            // The labs' words, which only their debug builds may hold: the A40 lab's trace, and option B's prototype, its
+            // export and the dump's command word (its plan's audit, m14).
+            absentNames.set(
+                if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", "nativeStandInsB", "standins-b"),
+            )
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

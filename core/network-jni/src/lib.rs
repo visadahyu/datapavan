@@ -37,6 +37,8 @@ use zeroize::Zeroize;
 
 #[cfg(feature = "lab-trace")]
 mod labtrace;
+#[cfg(feature = "standins-b")]
+mod standinsb;
 
 /// The one entry of every JNI function that returns a `T` (the cold paths' second pass, ADR 0053): the jni crate's
 /// `with_env`, which attaches the thread's environment and catches a panic where one unwinds (debug builds; a release

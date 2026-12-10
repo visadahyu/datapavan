@@ -2211,6 +2211,8 @@ class NetworkVpnService : VpnService() {
             ProfileLab.dump(this, args.orEmpty().toList(), writer)
             return
         }
+        // Debug builds: option B's prototype switch (src/debug/.../StandInsB.kt); the release twin answers nothing.
+        if (debuggable && StandInsB.dump(args.orEmpty().toList(), writer)) return
         // Debug builds: ADR 0047's switch, written to its file by the checks, applied in this process while the tunnel
         // runs, as the switch's own write has the receiver apply it (W9, part 3; adb-ui.sh's profile_while_running): the
         // receiver is not exported, and a shell may not send it. Waits at most 4 s, within dumpsys's 5.
