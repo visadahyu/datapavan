@@ -103,11 +103,14 @@ public final class WorkActivity extends Activity {
     }
 
     private static void resolve(String name) {
+        long began = System.nanoTime();
         try {
             Log.i(TAG, "resolved " + name + " " + InetAddress.getByName(name).getHostAddress());
         } catch (Exception e) {
             Log.i(TAG, "resolve " + name + " failed: " + e);
         }
+        // How long the lookup took, on a line of its own, after the answer's, which the checks read by its last word.
+        Log.i(TAG, "resolve-ms " + name + " " + (System.nanoTime() - began) / 1_000_000);
     }
 
     private static void tcp(String target) {
