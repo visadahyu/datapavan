@@ -121,11 +121,17 @@ data class Journal(val sessions: List<JournalSession> = emptyList(), val entries
         /**
          * Whether a card that ended with nothing Datapavan reads changed may have changed where Datapavan cannot see (ADR
          * 0059, point 8): a page it opened is of a kind Android on this phone refuses to show of its app now ([app]), or
-         * the VPN permission it held before can no longer be seen (the review's M2). The outcome stays as it is stored.
+         * the VPN permission it held before can no longer be seen (the review's M2). Where the app is gone, a page of a
+         * kind read from app-ops, where the audit saw Android refuse any app's on this phone ([refusedHere], the review's
+         * m1). The outcome stays as it is stored, so after an update to Android 11 the words change back (ADR 0059,
+         * Consequences).
          */
-        fun cannotSee(entry: JournalEntry, app: AppFacts?): Boolean =
-            entry.outcome == Outcome.NOTHING_CHANGED && app != null &&
-                (entry.opened.any { it in Plan.unreadScreens(app) } || entry.before.vpn && app.vpnUnread)
+        fun cannotSee(entry: JournalEntry, app: AppFacts?, refusedHere: Boolean = false): Boolean =
+            entry.outcome == Outcome.NOTHING_CHANGED && when {
+                app != null -> entry.opened.any { it in Plan.unreadScreens(app) } || entry.before.vpn && app.vpnUnread
+                entry.packageName != null -> refusedHere && entry.opened.any { it in Plan.APP_OP_SCREENS }
+                else -> false
+            }
 
         /** Whether [change], recorded when the state was [after], has come back in [current], for example after an update. */
         fun cameBack(change: Change, after: ItemState, current: ItemState): Boolean = when (change.kind) {

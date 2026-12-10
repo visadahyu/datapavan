@@ -52,6 +52,12 @@ object OpReads {
         OpState.UNREAD -> if (inUse && isVpnApp) VpnPermission(authorised = true, unread = false) else VpnPermission(authorised = false, unread = isVpnApp)
     }
 
+    /**
+     * Whether Android on this phone refused to show any app's access, a system app's included: where an app is gone, the
+     * journal takes it as having refused that app's too (the review's m1).
+     */
+    fun refusedHere(apps: List<AppFacts>): Boolean = apps.any { it.unread.isNotEmpty() || it.vpnUnread }
+
     /** The kinds of special access held, and apart those Android refused to show, from each requested kind's state. */
     fun special(states: Map<SpecialAccess, OpState>): Pair<Set<SpecialAccess>, Set<SpecialAccess>> =
         states.filterValues { it == OpState.ALLOWED }.keys to states.filterValues { it == OpState.UNREAD }.keys

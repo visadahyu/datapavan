@@ -68,6 +68,7 @@ import org.visadahyu.datapavan.audit.Journal
 import org.visadahyu.datapavan.audit.JournalCodec
 import org.visadahyu.datapavan.audit.JournalEntry
 import org.visadahyu.datapavan.audit.JournalSession
+import org.visadahyu.datapavan.audit.OpReads
 import org.visadahyu.datapavan.audit.Outcome
 import org.visadahyu.datapavan.audit.Plan
 import org.visadahyu.datapavan.audit.PlanInput
@@ -156,6 +157,7 @@ internal fun PlanScreen(
     var unseen by rememberSaveable { mutableStateOf(listOf<String>()) }
     // Each app's facts as the audit read them, for what Android on this phone does not show of it (ADR 0059).
     val apps = remember(input) { input.apps.associate { it.first.packageName to it.first } }
+    val refusedHere = remember(input) { OpReads.refusedHere(input.apps.map { it.first }) }
 
     val result = remember(input, level) { Plan.items(input, level) }
     // The names of the apps each app is recorded as the installer of, for the card of ADR 0059's point 5.
@@ -267,7 +269,7 @@ internal fun PlanScreen(
             }
             PlanStage.SUMMARY -> item {
                 val summary = sessionSummary(journal.entriesOf(sessionStart)) { entry ->
-                    entry.key in unseen || Journal.cannotSee(entry, entry.packageName?.let(apps::get))
+                    entry.key in unseen || Journal.cannotSee(entry, entry.packageName?.let(apps::get), refusedHere)
                 }
                 Summary(summary, byKey, more, onDone = onDone)
             }
@@ -443,7 +445,8 @@ private fun LeftAlone(result: PlanResult) {
 /**
  * The journal (ADR 0026, point 8): every session's cards, newest first, with what changed, what has
  * come back since, and the screens that undo it. [current] is what each entry concerns now; [app] the facts of its app
- * now, which say what Android on this phone refuses to show of it (ADR 0059).
+ * now, which say what Android on this phone refuses to show of it, or null where it is gone; [refusedHere] whether the
+ * audit saw Android refuse any app's access on this phone (ADR 0059).
  */
 @Composable
 internal fun JournalScreen(
@@ -451,6 +454,7 @@ internal fun JournalScreen(
     labels: Map<String, String>,
     current: (JournalEntry) -> ItemState,
     app: (JournalEntry) -> AppFacts?,
+    refusedHere: Boolean,
     insets: PaddingValues,
     onBack: () -> Unit,
     onDelete: () -> Unit,
@@ -479,7 +483,7 @@ internal fun JournalScreen(
             }
             items(entries, key = { "entry:${it.session}:${it.key}" }) { entry ->
                 val name = entry.packageName?.let { labels[it] ?: it } ?: stringResource(R.string.journal_phone)
-                JournalCard(entry, isolate(name), latest[entry.key] == entry, current(entry), Journal.cannotSee(entry, app(entry)), collector)
+                JournalCard(entry, isolate(name), latest[entry.key] == entry, current(entry), Journal.cannotSee(entry, app(entry), refusedHere), collector)
             }
         }
         if (journal.entries.isNotEmpty() || journal.sessions.isNotEmpty()) {

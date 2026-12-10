@@ -211,6 +211,12 @@ object Plan {
         return PlanResult(merged.sortedWith(order), leftAlone)
     }
 
+    /**
+     * The pages of the kinds read from app-ops, a VPN app's permission among them: those Android 10 refuses to show of
+     * another app (ADR 0059).
+     */
+    val APP_OP_SCREENS: Set<Screen> get() = APP_OP_ACCESS.mapNotNull { SPECIAL_SCREENS[it.third] }.toSet() + Screen.VPN
+
     /** The page that hands off one kind of special access (ADR 0026, point 1); null for none. */
     fun screenOf(access: SpecialAccess): Screen? = SPECIAL_SCREENS[access]
 

@@ -140,4 +140,23 @@ class PlanOutcomesTest {
         assertFalse(sessionSummary(listOf(nothing, changed), cannotSee).nothingChanged)
         assertEquals(listOf(changed), sessionSummary(listOf(nothing, changed), cannotSee).changed)
     }
+
+    @Test
+    fun `an app gone says cannot see where the page opened was of an app-op kind and Android refused one here`() {
+        val opened = listOf(Screen.APP_INFO, Screen.OVERLAY)
+        val gone = entry(Outcome.NOTHING_CHANGED, opened)
+        assertTrue(Journal.cannotSee(gone, app = null, refusedHere = true))
+        // No refusal seen on this phone, or no page of an app-op kind opened: as before.
+        assertFalse(Journal.cannotSee(gone, app = null, refusedHere = false))
+        assertFalse(Journal.cannotSee(entry(Outcome.NOTHING_CHANGED, listOf(Screen.APP_INFO, Screen.ACCESSIBILITY)), app = null, refusedHere = true))
+        // The phone's own cards open no app's page.
+        assertFalse(Journal.cannotSee(entry(Outcome.NOTHING_CHANGED, listOf(Screen.DEVELOPER_OPTIONS), packageName = null), app = null, refusedHere = true))
+        // The VPN permission's page is of an app-op kind too.
+        assertTrue(Journal.cannotSee(entry(Outcome.NOTHING_CHANGED, listOf(Screen.VPN)), app = null, refusedHere = true))
+        assertEquals(setOf(Screen.OVERLAY, Screen.USAGE_ACCESS, Screen.INSTALL_UNKNOWN_APPS, Screen.ALL_FILES, Screen.VPN), Plan.APP_OP_SCREENS)
+        // A refusal seen on this phone: any app's, a system app's included.
+        assertTrue(OpReads.refusedHere(listOf(app(), app("system", unread = setOf(SpecialAccess.OVERLAY)))))
+        assertTrue(OpReads.refusedHere(listOf(app(isVpnApp = true, vpnUnread = true))))
+        assertFalse(OpReads.refusedHere(listOf(app(special = setOf(SpecialAccess.OVERLAY)))))
+    }
 }

@@ -95,6 +95,7 @@ import org.visadahyu.datapavan.audit.KnownCollectors
 import org.visadahyu.datapavan.audit.ModelCheck
 import org.visadahyu.datapavan.audit.Outcome
 import org.visadahyu.datapavan.audit.OwnerNotes
+import org.visadahyu.datapavan.audit.OpReads
 import org.visadahyu.datapavan.audit.Owners
 import org.visadahyu.datapavan.audit.PartitionBuild
 import org.visadahyu.datapavan.audit.Plan
@@ -525,6 +526,7 @@ private fun AuditApp(
                     JournalScreen(
                         journal, audit.apps.associate { (app, _) -> app.packageName to (app.label ?: app.packageName) }, audit::stateOf,
                         app = { entry -> audit.apps.firstOrNull { it.first.packageName == entry.packageName }?.first },
+                        refusedHere = OpReads.refusedHere(audit.apps.map { it.first }),
                         insets = insets,
                         onBack = { journaling = false },
                         onDelete = {

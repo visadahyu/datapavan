@@ -57,6 +57,17 @@ private val SENSOR_PERMISSIONS = mapOf(
 )
 
 /**
+ * The special access read from another app's app-ops, by the permission it requests and the op: what Android 10 refuses
+ * to show of another app (ADR 0059). Each has a page of its own in the plan (Plan.screenOf), a test holds.
+ */
+internal val APP_OP_ACCESS = listOf(
+    Triple(Manifest.permission.SYSTEM_ALERT_WINDOW, AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, SpecialAccess.OVERLAY),
+    Triple(Manifest.permission.PACKAGE_USAGE_STATS, AppOpsManager.OPSTR_GET_USAGE_STATS, SpecialAccess.USAGE_ACCESS),
+    Triple(Manifest.permission.REQUEST_INSTALL_PACKAGES, "android:request_install_packages", SpecialAccess.INSTALL_UNKNOWN_APPS),
+    Triple("android.permission.MANAGE_EXTERNAL_STORAGE", "android:manage_external_storage", SpecialAccess.ALL_FILES),
+)
+
+/**
  * Reads what an unprivileged app can learn about the installed apps. Every API used here was
  * checked in the M2 spike (docs/spikes/2026-10-m2-access.md). Components are found by their
  * binding permission, because intent queries miss services that are not exported.
@@ -391,14 +402,6 @@ class AppCollector(private val context: Context) {
 
         /** Special access through which the system keeps an app running without it being opened. */
         val BOUND_ACCESS = setOf(SpecialAccess.ACCESSIBILITY, SpecialAccess.NOTIFICATION_LISTENER, SpecialAccess.DEVICE_ADMIN)
-
-        val APP_OP_ACCESS = listOf(
-            Triple(Manifest.permission.SYSTEM_ALERT_WINDOW, AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, SpecialAccess.OVERLAY),
-            Triple(Manifest.permission.PACKAGE_USAGE_STATS, AppOpsManager.OPSTR_GET_USAGE_STATS, SpecialAccess.USAGE_ACCESS),
-            Triple(Manifest.permission.REQUEST_INSTALL_PACKAGES, "android:request_install_packages", SpecialAccess.INSTALL_UNKNOWN_APPS),
-            Triple("android.permission.MANAGE_EXTERNAL_STORAGE", "android:manage_external_storage", SpecialAccess.ALL_FILES),
-        )
-
     }
 }
 

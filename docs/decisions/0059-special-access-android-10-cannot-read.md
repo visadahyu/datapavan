@@ -114,3 +114,5 @@ privacy audit may not call unknown absent.
 - An app recorded as the installer of others gets a finding on Android 10 without the grant being read.
 - New strings, a new finding kind, a new device item with several buttons, new "may hold" values; kept cards may
   return once after an update to Android 11.
+- A known limit: the journal stores no refusal, so after an update to Android 11 an entry made on Android 10 that said
+  Datapavan cannot see whether a card changed says "Opened, nothing changed" again.
