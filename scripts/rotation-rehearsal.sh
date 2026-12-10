@@ -152,6 +152,10 @@ build_all() {
         git clone -q --no-local "$ROOT" "$src"
         git -C "$src" checkout -q "$commit"
     fi
+    # The organisation table's submodule (ADR 0036), which Advanced's release build carries, from this checkout's own copy:
+    # no network, and the commit the tree pins (a clone has none of it, and the build stopped there on 2026-12-10).
+    git -C "$src" config submodule.data/asn-table.url "$ROOT/data/asn-table"
+    git -C "$src" -c protocol.file.allow=always submodule update -q --init data/asn-table
     [ ! -f "$ROOT/android/local.properties" ] || cp "$ROOT/android/local.properties" "$src/android/"
     mkdir -p "$WORK/keys" "$WORK/unsigned" "$WORK/signed"
 
