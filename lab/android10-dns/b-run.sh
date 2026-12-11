@@ -291,9 +291,11 @@ lab_way() { sed -n 's/^ *dns-way //p' <<<"$(dump)" | grep -qE '^(odoh|doh|dot) l
 # 50 s in experiment 7's first run of 2026-12-11).
 lab_way_asked() { shell_lookup "$(fresh)"; lab_way; }
 # The network part's tables read from the DNS lab; experiment 5's apps part runs before it. Waits until a way of the
-# lab answers. An engine whose own resolvers failed first (none answers on this computer's emulator) stayed on its
-# fallback for over 50 s after the lab's tables were applied, a new network told or not (the smoke runs of
-# 2026-12-11); a tunnel started again reads them at once. B's mode is then off: callers set it after.
+# lab answers. The service's exchanger builds its trust once, at its first exchange, with the lab's CA only if the
+# network part's files held it then (NetworkVpnService.labRoots, debug builds alone): tables applied after the shipped
+# ones had been used fail at TLS, and the engine falls back, until the service starts again, which reads the CA anew
+# (the probe of 2026-12-11: with the CA alone pushed before the start, the same apply took at the first lookup). B's
+# mode is then off: callers set it after.
 use_lab_dns() {
     [ "$LAB_DNS" = 0 ] || return 0
     dnslab_push "$WORK"
@@ -566,7 +568,8 @@ experiment_5_apps() {
         return 0
     fi
     result "5 present chrome $(app_present "$CHROME") youtube $(app_present com.google.android.youtube) maps $(app_present com.google.android.apps.maps) gms $(app_present com.google.android.gms)"
-    own_way() { sed -n 's/^ *dns-way //p' <<<"$(dump)" | grep -qE '^(odoh|doh|dot) '; }
+    # After a lookup of the shell's: the way is shown only once a lookup went through it (`lab_way_asked`).
+    own_way() { shell_lookup "$(fresh)"; sed -n 's/^ *dns-way //p' <<<"$(dump)" | grep -qE '^(odoh|doh|dot) '; }
     if ! within 30 own_way; then
         result "5 apps skipped: the engine's own resolvers do not answer here (dns-way $(sed -n 's/^ *dns-way //p' <<<"$(dump)" | head -1)), and real sites need them"
         return 0
