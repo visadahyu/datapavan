@@ -643,7 +643,8 @@ ok "once the network was validated, the holds made before went ($made held befor
 # step was held once, may still meet one coming due and fail a try; Android asks again, and the steps that try held
 # are passed by then. Android's own state where it cannot validate the network here; else the debug commands. First
 # the control: the same lookups, each with the ways started afresh before it, so that none is held, as on every
-# unvalidated network before: they fail, so that what answers them after is the holds.
+# unvalidated network before: none is answered within its deadline (Android's later tries may be, by what the first
+# try's failures held), so that what answers the lookups after within theirs is the holds.
 if [ "$validated_again" = android ]; then
     dump dns-validated off dns-portal off >/dev/null
     state="told by the debug commands, Android having validated the network"
@@ -669,14 +670,23 @@ timed() {
     took=$((($(date +%s%N) - started) / 100000000))
     echo "$got/$((took / 10)).$((took % 10))s"
 }
+# Whether a timed result came within one lookup's deadline, 4.5 s: Android asks again after a lookup fails, and a
+# later try can be answered by what the first one's failures held, so only the time tells the first try's answer.
+in_time() {
+    local tenths=${1#*/}
+    tenths=${tenths%s}
+    [ "${tenths/./}" -lt 45 ]
+}
 control=""
 for i in 1 2 3; do
     fresh_resolver
     control="$control $(timed "name-${stamp}1$i.dnslab.test")"
 done
-case $control in
-    *10.53.*) fail "the control, the ways afresh before each lookup with ODoH dropped: a lookup was answered, so the case below would not tell the holds' work ($control)" ;;
-esac
+for got in $control; do
+    if [[ "$got" == 10.53.* ]] && in_time "$got"; then
+        fail "the control, the ways afresh before each lookup with ODoH dropped: a lookup was answered within its deadline, so the case below would not tell the holds' work ($control)"
+    fi
+done
 fresh_resolver
 first=$(timed "name-${stamp}20.dnslab.test")
 ANSWERED_AFTER=6
@@ -688,7 +698,7 @@ for i in $(seq 1 "$ANSWERED_AFTER"); do
     doh_mark=$(mark doh)
     dot_mark=$(mark dot)
     got=$(timed "$name")
-    if [[ "$got" == 10.53.0.* ]] && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; }; then
+    if [[ "$got" == 10.53.0.* ]] && in_time "$got" && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; }; then
         answered=$((answered + 1))
         results="$results ok/${got#*/}"
         last_failed=""

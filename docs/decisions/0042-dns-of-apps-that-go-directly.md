@@ -398,18 +398,25 @@ not report as one holds the steps it breaks for their back-off, as any network t
 says it is behind a portal holds what it resets for a minute at most where any other would for six: it can make the
 ways it resets be asked again every minute, at the cost of one quick failure each time, since a reset fails at once.
 
-**Checked:** the ladder's unit tests (failures count on a network neither validated nor behind a portal; none behind a
-portal, a 401's included; the holds but a 401's go on the edge to validated, and not when Android says the same again,
-when a portal comes or goes, or when validation is lost; what was learned and the way now stay; the epoch), which
-killed six mutants of the rule made by hand (the old rule, no clearing, a 401's hold cleared too, no new epoch, what
-was learned cleared, a clearing on every "validated"); the resolver's tests through the fake Kotlin side
-(a network not validated holds the ways that fail and asks them again once validated; behind a portal nothing is
-held); and the emulator check, `scripts/verify-dns.sh`, whose step 7 now sets the portal itself and checks the three
-states and the edge, and whose new step 7b drops ODoH on a network not validated and not behind a portal, in strict:
-behind a portal, its control, every lookup fails as before; outside it, the six lookups after the first were answered
-by a preset on dp-api29 (Android 10, started with `-dns-server`, Android's own state: 0.5 to 2.9 s each, from the
-app's start to its answer) and on dp-api35-ci (Android 15, whose network Android validates, told by the debug
-commands: 0.1 to 3.4 s, in each of two runs).
+**Checked:** the ladder's unit tests (failures count on a network neither validated nor behind a portal, and behind
+a portal, where a reset holds 5 s doubling to a minute and a 401 six hours; the holds but a 401's go on the edge to
+validated after a portal, a portal on a network Android had validated included, and at the first validation of a
+network or of a new ladder, and not when Android says the same again, when a portal comes or goes, or when validation is
+lost and found again with no portal; a later failure never cuts a running hold short; what was learned and the way now
+stay; the epoch), which killed every mutant of the rule made by hand: six of the first rule (the old rule, no clearing,
+a 401's hold cleared too, no new epoch, what was learned cleared, a clearing on every "validated"), then thirteen of the
+review's fixes (the brief reset behind a portal, the running-hold rule, every edge clearing, clearing only after a
+portal, the flag of the next validation never set by a portal, never set back, never set by a change of network or for a
+new ladder); the resolver's tests through the fake Kotlin side (a network not validated, and one behind a portal, hold
+the ways that fail, and the sign-in frees them); and the emulator check, `scripts/verify-dns.sh`. Its step 7 sets the
+portal itself: behind it, the resets held six ways and none was held 40 s after the fronts passed again; off it, still
+not validated, six held; once validated after the portal, none. Its step 7b drops ODoH on a network not validated and
+not behind a portal, in strict. Its control asks the same lookups with the ways started afresh before each, and none is
+answered within its deadline, 4.5 s (Android's later tries may be, by what the first try's failures held: 10 to 21 s).
+After it, the lookups after the first were answered by a preset within their deadline: on dp-api29 (Android 10) 5 of 6,
+at 0.9 to 3.1 s, one at 6.4 s; on dp-api35-ci (Android 15) 6 of 6, at 0.8 to 3.8 s; both told by the debug commands,
+on 2026-12-11 at the review's fixes. Before them, on the first rule, the same step answered 6 of 6 on dp-api29 started
+with `-dns-server` (Android's own state) and on dp-api35-ci in each of two runs.
 
 ## Consequences
 
