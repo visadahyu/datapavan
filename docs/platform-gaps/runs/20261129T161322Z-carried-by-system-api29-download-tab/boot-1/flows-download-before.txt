@@ -1,0 +1,4 @@
+tcp 10.1.10.1:43714 10.1.10.3:853 0 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:60658 [fd00:1:fd00:1:fd00:1:fd00:3]:853 0 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:60662 [fd00:1:fd00:1:fd00:1:fd00:3]:853 0 refused - - encrypted - - -
+tcp 10.1.10.1:43718 10.1.10.3:853 0 refused - - encrypted - - -

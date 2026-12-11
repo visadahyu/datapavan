@@ -1,0 +1,9 @@
+image system-images;android-30;google_apis;x86_64
+image_revision 16
+archive_sha1 6ae21030eaadc041078444d3798e4b399f3e787d
+image_files_sha256 20bb805481b2910d773422a1b6447eb0f13891ffffe5fa82155d238b5477b27a
+fingerprint google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys
+security_patch 2021-08-05
+play_update 2020-09
+resolver com.google.android.resolv@300900700
+emulator 37.3.10.0

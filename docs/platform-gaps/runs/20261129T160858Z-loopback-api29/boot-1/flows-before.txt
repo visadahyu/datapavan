@@ -1,0 +1,6 @@
+tcp 10.1.10.1:41912 10.1.10.3:853 0 refused - - encrypted - - -
+tcp - other:443 10116 - - - - - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:46004 [fd00:1:fd00:1:fd00:1:fd00:3]:853 0 refused - - encrypted - - -
+udp 10.1.10.1:49217 10.1.10.3:53 1051 opened - - - - - -
+tcp 10.1.10.1:41920 10.1.10.3:853 0 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:46010 [fd00:1:fd00:1:fd00:1:fd00:3]:853 0 refused - - encrypted - - -

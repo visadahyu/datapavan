@@ -1,0 +1,19 @@
+behaviour webview
+android 11
+api 30
+date 2026-11-29T16:40:09Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T164009Z-webview-api30/boot-1
+beside_before load=7.41,6.47,5.96 mem_available_mb=43111 emulators=0 busy=other:21%
+beside_after load=6.83,6.43,5.97 mem_available_mb=37341 emulators=1 busy=qemu-system-x86:22%,other:13%
+alone yes
+capture_sha256 3a16a19b1b23430d710e5831a0a6162da4bd5ef10dd77c7ccde8aaa14da0f430

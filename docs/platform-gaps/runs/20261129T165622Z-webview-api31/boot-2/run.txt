@@ -1,0 +1,19 @@
+behaviour webview
+android 12
+api 31
+date 2026-11-29T16:56:22Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T165622Z-webview-api31/boot-2
+beside_before load=30.18,20.39,12.54 mem_available_mb=40745 emulators=0 busy=other:1013%
+beside_after load=30.13,21.66,13.30 mem_available_mb=36991 emulators=1 busy=rustc:614%,qemu-system-x86:73%,other:119%
+alone yes
+capture_sha256 762fda3353b8d96478da82dba95ba015d26dc9a4e227a666dd6f9999b6fe8883

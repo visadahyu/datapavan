@@ -1,0 +1,5 @@
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:50140 [fd00:1:fd00:1:fd00:1:fd00:3]:853 1051 refused - - encrypted - - -
+udp - other:443 - - - - - - - -
+tcp 10.1.10.1:33376 10.1.10.3:853 1051 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:50156 [fd00:1:fd00:1:fd00:1:fd00:3]:853 1051 refused - - encrypted - - -
+tcp 10.1.10.1:33384 10.1.10.3:853 1051 refused - - encrypted - - -

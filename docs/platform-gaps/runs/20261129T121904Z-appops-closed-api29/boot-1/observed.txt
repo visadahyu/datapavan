@@ -1,0 +1,5 @@
+instrument-adb code=-1
+appops-state fixture RECORD_AUDIO yes
+appops-state probe RECORD_AUDIO yes
+appops-history none (Android 10's dumpsys appops has no history view)
+appops-history-parameters mode=HISTORICAL_MODE_DISABLED;baseIntervalMillis=1000;intervalMultiplier=10

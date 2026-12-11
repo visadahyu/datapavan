@@ -1,0 +1,19 @@
+behaviour webview
+android 17
+api 37
+date 2026-11-29T19:23:04Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T192304Z-webview-api37/boot-1
+beside_before load=12.75,15.91,13.91 mem_available_mb=41471 emulators=0 busy=other:122%
+beside_after load=18.92,17.02,14.38 mem_available_mb=36576 emulators=1 busy=qemu-system-x86:192%,other:42%
+alone yes
+capture_sha256 fd48c9de53709e0b7441d24eb4e866b52fd2fdcc7f129423e907493cab2c1181

@@ -1,0 +1,19 @@
+behaviour vpn-seen
+android 11
+api 30
+date 2026-11-29T16:17:37Z
+probe_commit 962ba9e1898f
+tools_sha256 53bf6bfeb60d69f53b10cc71bf1ac1c2223fdb203fd6f4f8e8ffe710e3b9ca85
+purpose m1
+trials 1
+boot 1/2
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T161737Z-vpn-seen-api30/boot-1
+beside_before load=3.24,6.53,8.61 mem_available_mb=43397 emulators=0 busy=other:10%
+beside_after load=5.93,6.72,8.58 mem_available_mb=38106 emulators=1 busy=qemu-system-x86:33%,other:11%
+alone yes
+capture_sha256 69c70c7c3bc50e2b7fe6b116b77e86264681dd4408ab8252bac8203ba2290266

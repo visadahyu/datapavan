@@ -1,0 +1,19 @@
+behaviour loopback
+android 10
+api 29
+date 2026-11-29T16:08:58Z
+probe_commit 962ba9e1898f
+tools_sha256 53bf6bfeb60d69f53b10cc71bf1ac1c2223fdb203fd6f4f8e8ffe710e3b9ca85
+purpose m1
+trials 1
+boot 4/4
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T160858Z-loopback-api29/boot-4
+beside_before load=10.05,10.78,10.25 mem_available_mb=43029 emulators=0 busy=-
+beside_after load=10.10,10.73,10.25 mem_available_mb=37400 emulators=1 busy=qemu-system-x86:48%,other:111%
+alone yes
+capture_sha256 26c4f3356a87c6aa3467478dad0f54aa6518ce2a641b1fcc1c0a0f07b156fdc6

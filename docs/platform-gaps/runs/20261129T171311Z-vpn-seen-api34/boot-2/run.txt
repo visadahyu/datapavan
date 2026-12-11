@@ -1,0 +1,19 @@
+behaviour vpn-seen
+android 14
+api 34
+date 2026-11-29T17:13:11Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T171311Z-vpn-seen-api34/boot-2
+beside_before load=22.05,20.85,17.80 mem_available_mb=43663 emulators=0 busy=other:138%
+beside_after load=16.01,19.42,17.44 mem_available_mb=38466 emulators=1 busy=qemu-system-x86:213%,other:37%
+alone yes
+capture_sha256 37e71d8941cb64a4142b189ea6c91e3bbf71f5a72dea93add135f0814e92627a

@@ -1,0 +1,18 @@
+seeded contacts 1
+seeded calllog 0
+seeded sms 1
+seeded media 1
+notification android DEVELOPER
+notification android NETWORK_STATUS
+notification android USB
+notification com.android.dialer null
+notification com.android.dialer phone_missed_call
+notification com.google.android.apps.messaging bugle_default_channel
+appops-fixture READ_CONTACTS: allow; time=+16s960ms ago
+appops-fixture READ_CALL_LOG: allow; time=+16s957ms ago
+appops-fixture READ_SMS: allow; time=+16s955ms ago
+appops-fixture RECORD_AUDIO: allow; time=+15s905ms ago; duration=+1s26ms
+appops-fixture READ_CLIPBOARD: allow; time=+16s962ms ago
+appops-fixture READ_EXTERNAL_STORAGE: allow; time=+16s935ms ago
+appops-fixture READ_MEDIA_IMAGES: allow; time=+16s935ms ago
+dashboard none (Android 10 has no privacy dashboard)

@@ -1,0 +1,16 @@
+behaviour indicators
+android 17
+api 37
+date 2026-11-29T19:27:42Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T192742Z-indicators-api37/boot-1
+beside_before load=16.81,18.92,15.90 mem_available_mb=44302 emulators=0 busy=rustc:336%,other:110%
+beside_after load=8.79,8.28,10.65 mem_available_mb=31560 emulators=1 busy=other:1118%
+alone yes
+capture_sha256 71668f5368079debea3dba32970b7332e10da34777c8dfa2b9cfb691ae0ca430
