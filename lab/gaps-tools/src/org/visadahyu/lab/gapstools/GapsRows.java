@@ -54,6 +54,12 @@ public final class GapsRows {
     private static final String FIXTURE_LABEL = "Gaps fixture (lab)";
     /** What lab/run.sh writes for a screen it could not dump after three tries: unknown, never read as a page. */
     static final String NO_DUMP = "(no dump)";
+    /**
+     * A part's key, never a column, that says why its "not held" stops nothing (M2's page, "Changed before any run,
+     * 2026-12-11, after the smoke runs"): one-vpn's owner whose only outcomes that name A are documented, and advanced's
+     * whose dialog does not say what the amendment of ADR 0048 says it shows.
+     */
+    static final String NO_STOP = "no-stop";
     private static final String READ = "2026-11-14";
     private static final String UNDATED = "-";
     /** The keys of a part's map that are not columns: the facts two runs are compared by. */
@@ -356,7 +362,7 @@ public final class GapsRows {
         for (Map<String, String> part : parts) {
             // A result against the source towards more exposure cannot be told by the tools from one more closed:
             // every "not held" stops the row, and is read privately (M1's pre-registration).
-            if ("not held".equals(part.get("result")) && (gates || ended)) {
+            if ("not held".equals(part.get("result")) && (gates || ended) && !part.containsKey(NO_STOP)) {
                 run.triggers.add(run.fact("behaviour") + " " + part.getOrDefault("part", "-") + ": not held");
             }
         }

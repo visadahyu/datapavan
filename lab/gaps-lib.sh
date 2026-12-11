@@ -97,7 +97,9 @@ vpn_agents() {
 #                   element that holds both, or, where that element holds two checkables (the row and its switch),
 #                   the one whose resource-id ends in ":id/switch_widget"; prints "<on|off> <enabled true|false> x y"
 #   dialog          an AlertDialog's positive button (resource-id android:id/button1); prints "x y<TAB>title<TAB>message",
-#                   the title and message as one line each, or nothing
+#                   the title and message as one line each ("-" for one not there), each found by its resource-id's
+#                   own part, ":id/alertTitle" and ":id/message", whatever package it is under (Android's, Settings' or
+#                   a support library's)
 # Fails (status 1) when nothing is found, or when the element found would hold two preferences' titles
 # (android:id/title) or two such targets: a tap never lands outside the row it was meant for.
 ui_find() {
@@ -151,11 +153,139 @@ elif what == "dialog":
     button = next((n for n in root.iter("node") if n.get("resource-id") == "android:id/button1"), None)
     if button is None or centre(button) is None:
         sys.exit(1)
-    def text(rid):
-        node = next((n for n in root.iter("node") if n.get("resource-id") == rid), None)
+    def text(own):
+        node = next((n for n in root.iter("node") if n.get("resource-id", "").endswith(own) and (n.get("text") or "").strip()), None)
         return " ".join((node.get("text") or "").split()) if node is not None else ""
-    print(centre(button) + "\t" + (text("android:id/alertTitle") or "-") + "\t" + (text("android:id/message") or "-"))
+    print(centre(button) + "\t" + (text(":id/alertTitle") or "-") + "\t" + (text(":id/message") or "-"))
 else:
     sys.exit(2)
 PY
+}
+
+# Every content description of the screen, in order and once each, from the XML dumps given (M2's one-vpn): the icons
+# that carry no text, as the status bar's VPN key and the shade's, which a screen reader reads by them.
+ui_descs() {
+    python3 -I - "$@" <<'PY'
+import re, sys, html
+seen = []
+for name in sys.argv[1:]:
+    for t in re.findall(r'content-desc="([^"]*)"', open(name, encoding="utf-8").read()):
+        t = html.unescape(t).replace("\n", " ").strip()
+        if t and t not in seen:
+            seen.append(t)
+if seen:
+    print("\n".join(seen))
+PY
+}
+
+# What Datapavan Advanced shows in the uiautomator dump $1 (M2's one-vpn, the part advanced), by the test tags its
+# screens give as resource-ids: "onboarding=<yes|no> lock=<yes|no>", onboarding when one of its steps' pages is on the
+# screen (setup-what, setup-profile, setup-retention, setup-tool, setup-start, setup-checklist), the lock when its gate
+# asks for a code or to set one (lock-code, lock-open, lock-set-code, lock-set-again, lock-set-save, frozen). Fails
+# (status 1) when the dump cannot be read.
+advanced_screen() {
+    python3 -I - "$@" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (ET.ParseError, OSError):
+    sys.exit(1)
+ids = {n.get("resource-id", "") for n in root.iter("node")}
+onboarding = {"setup-what", "setup-profile", "setup-retention", "setup-tool", "setup-start", "setup-checklist"}
+lock = {"lock-code", "lock-open", "lock-set-code", "lock-set-again", "lock-set-save", "frozen"}
+print("onboarding=" + ("yes" if ids & onboarding else "no") + " lock=" + ("yes" if ids & lock else "no"))
+PY
+}
+
+# The device's time in milliseconds of the UTC epoch, the clock of the apps' own "time=" (System.currentTimeMillis),
+# from what `date +%s:%N` printed on the device ($1), as the start ($2 = start) or the end (end) of a step (M2's
+# one-vpn): "<ms> res=ms"; where the device's date has no %N, whole seconds, the start at the second's first
+# millisecond and the end at its last, "<ms> res=s"; "- res=none" when $1 holds no time.
+device_ms() {
+    local raw=${1//$'\r'/} s rest
+    s=${raw%%:*}
+    rest=${raw#*:}
+    [[ $s =~ ^[0-9]{9,11}$ ]] || { echo "- res=none"; return 0; }
+    if [[ $raw == *:* ]] && [[ $rest =~ ^[0-9]{9}$ ]]; then echo "$s${rest:0:3} res=ms"; return 0; fi
+    [ "$2" = end ] && echo "${s}999 res=s" || echo "${s}000 res=s"
+}
+
+# The state of the screen capture $1, a PNG of `screencap -p` (M2's one-vpn): "empty" (no file, no bytes, or not a PNG
+# that can be read), "black" (every pixel's colour 0, as Android gives a capture of a window that FLAG_SECURE protects,
+# whatever its alpha), or "content"; and its size, "<state> bytes=<n>".
+png_state() {
+    python3 -I - "$1" <<'PY'
+import struct, sys, zlib
+path = sys.argv[1]
+try:
+    data = open(path, "rb").read()
+except OSError:
+    data = b""
+def done(state):
+    print(state + " bytes=" + str(len(data)))
+    sys.exit(0)
+if len(data) < 8 or data[:8] != b"\x89PNG\r\n\x1a\n":
+    done("empty")
+try:
+    pos, idat, head = 8, b"", None
+    while pos + 8 <= len(data):
+        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + length]
+        if kind == b"IHDR":
+            head = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            idat += body
+        elif kind == b"IEND":
+            break
+        pos += 12 + length
+    width, height, depth, colour, _, _, interlace = head
+    channels = {0: 1, 2: 3, 4: 2, 6: 4}[colour]
+    if depth != 8 or interlace != 0:
+        done("content")
+    raw = zlib.decompress(idat)
+    stride = width * channels
+    previous = bytearray(stride)
+    pos = 0
+    black = True
+    for _ in range(height):
+        kind = raw[pos]
+        line = bytearray(raw[pos + 1:pos + 1 + stride])
+        pos += 1 + stride
+        for i in range(stride):
+            a = line[i - channels] if i >= channels else 0
+            b = previous[i]
+            c = previous[i - channels] if i >= channels else 0
+            if kind == 1:
+                line[i] = (line[i] + a) & 255
+            elif kind == 2:
+                line[i] = (line[i] + b) & 255
+            elif kind == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif kind == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        colours = channels if colour in (0, 2) else channels - 1
+        for i in range(0, stride, channels):
+            if any(line[i:i + colours]):
+                black = False
+                break
+        if not black:
+            break
+        previous = line
+    done("black" if black else "content")
+except Exception:
+    done("empty")
+PY
+}
+
+# How the run's lines name a boot's observer (lab/run.sh's "== boot i of n, observed by ..."): Advanced, the reference
+# observer, or for one-vpn's boots, which have none, "no observer".
+observer_words() {
+    case $1 in
+        advanced) echo Advanced ;;
+        reference) echo "the reference observer" ;;
+        *) echo "no observer (the behaviour's VPNs are its fixtures)" ;;
+    esac
 }

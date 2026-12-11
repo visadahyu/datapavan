@@ -332,9 +332,11 @@ decision 4 after that day:
   as two readers, one for an older target SDK and one that names the two lab VPNs in its queries as a visibility
   control. All three are lab apps as decision 1 says: never shipped, no INTERNET permission, kept out of every release by
   its check.
-- **What Advanced shows** (decision 3): when another app or the user has taken the slot, Advanced's next start says
-  "Datapavan's VPN was last turned off by another VPN app or in Android's settings", and it never names the other app
-  as the one that took it; it reads the always-on VPN app only where the phone lets an app read it (ADR 0059).
+- **What Advanced shows** (decision 3): when another app or the user has taken the slot, at Advanced's next start,
+  with no other VPN up, the dialog that follows the user's tap on Start says "Datapavan's VPN was last turned off by
+  another VPN app or in Android's settings", and Advanced never names the other app as the one that took it; it reads
+  the always-on VPN app only where the phone lets an app read it (ADR 0059). (Where these words show was corrected on
+  2026-12-11, before any run of M2, to what v0.2.1's code does.)
 - **Settings:** a run sets always-on VPN on Android's own VPN screen, as a user does, tapping Android's own screens
   only, as `indicators` reads the dashboard.
 

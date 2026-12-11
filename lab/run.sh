@@ -384,7 +384,7 @@ if [ -z "$CHILD" ]; then
         while :; do
             try=$((try + 1))
             STAGE="boot $i of $BOOTS ($who)"
-            echo "== boot $i of $BOOTS, observed by $([ "$who" = advanced ] && echo Advanced || echo "the reference observer")$([ "$try" -eq 1 ] || echo ", made again ($try)")"
+            echo "== boot $i of $BOOTS, observed by $(observer_words "$who")$([ "$try" -eq 1 ] || echo ", made again ($try)")"
             status=0
             rm -f "$OUT/boot-$i.status"
             args=("$BEHAVIOUR" "$API" --trials "$TRIALS" --parts "$PARTS" --cores "$CORES" --purpose "$PURPOSE" --out "$OUT/boot-$i")
@@ -865,13 +865,11 @@ tap_on() {
     fi
     (. "$TOOLS/adb-ui.sh" && tap_text "$2")
 }
-# Every grant the boot's steps make, "<package>:<what>" once each (a permission, or a VPN app's ACTIVATE_VPN consent),
-# which one-vpn's special_access line lists at the boot's end (M2's pre-registration).
+# Every grant the boot's steps make, "<package>:<what>" each time it is made, in order (a permission, or a VPN app's
+# ACTIVATE_VPN consent), which one-vpn's special_access line lists at the boot's end (M2's pre-registration).
 RUN_GRANTS=()
 run_grant() {
-    local g="$1:$2" x
-    for x in "${RUN_GRANTS[@]}"; do [ "$x" != "$g" ] || return 0; done
-    RUN_GRANTS+=("$g")
+    RUN_GRANTS+=("$1:$2")
 }
 lan_permission() {
     [ "$SDK_INT" -lt 37 ] || { a shell pm grant "$1" android.permission.ACCESS_LOCAL_NETWORK; run_grant "$1" ACCESS_LOCAL_NETWORK; }
@@ -1538,15 +1536,19 @@ webview() {
 #   in its <queries> read of the VPN's owner, with no VPN, then A alone, then with B installed and consented, A's tunnel
 #   taking the lab's apps and then every app, then A's consent set back to the default and given again while the
 #   probe's watcher runs (B still installed and consented), then A always-on without and with lockdown;
-# - advanced: the pinned Advanced build as A and B taking the slot from it; then Advanced's screen at its next start.
+# - advanced: the pinned Advanced build, its onboarding run to its end and its lock open (the debug builds' files, as the
+#   project's own checks set them: scripts/adb-ui.sh's profile_off, recorded), as the first VPN, and B taking the slot
+#   from it; then B stopped, so that no other VPN is up, Advanced's screen opened again as the user opens it, its Start
+#   ("Turn on") tapped, and the dialog that follows read by its test tag and its words.
 # Always-on is set as a user sets it, on Android's own VPN screen (the gear of the app's row, then its switches), tapping
 # only Settings' screens and accepting only Settings' own confirmations (an AlertDialog's positive button); where that
 # screen cannot be driven, "settings put secure" and a reboot without wipe instead, recorded so. The run grants no
 # special access: no GET_APP_OPS_STATS, no hidden_api_policy; run.txt's "special_access" line reads both at the end,
-# and lists every grant the boot's steps made (run_grants: the probe's ACCESS_LOCAL_NETWORK on Android 17 in the part
-# slot, Advanced's on 17 in the part advanced, and each VPN app's ACTIVATE_VPN consent).
+# and lists every grant the boot's steps made, each time it was made (run_grants: the probe's ACCESS_LOCAL_NETWORK on
+# Android 17 in the part slot, Advanced's on 17 in the part advanced, and each VPN app's ACTIVATE_VPN consent).
 # The probe's watcher (vpn-watch: VPN consent changes by package, VPN networks' availability) runs from the boot's start
-# to its end, started again after a reboot.
+# to its end, started again after a reboot. The device's time is recorded at each step's start and end ("time"), so
+# that GapsOneVpn places each of the watcher's lines in a window by its own time=, not by when it was collected.
 #
 # Output: one-vpn-<part>.txt in the boot's directory, one fact per line, written as the boot goes, so that a boot that
 # ends part-way keeps what it read. Each line is "<label> <kind> <fields>"; a field is key=value with no space, except
@@ -1557,7 +1559,12 @@ webview() {
 #   setup <what> <key=value...>   what the run did: install, consent, grant, watch, start, prepare, establish, stop,
 #            screen (a switch on Android's VPN page: app, switch, want, before, after), dialog (title, message, the
 #            positive button tapped), page (Android's VPN page not reached: why), always-on (app, lockdown,
-#            method=screen|settings-put), always-off, reboot, reader (a reader's step that did not end)
+#            method=screen|settings-put), always-off, reboot, reader (a reader's step that did not end); in the part
+#            advanced: advanced-ready (onboarding and the lock, how and as read back), advanced-screen (onboarding=,
+#            lock= on Advanced's screen), before-start (the VPN networks up before Start: vpn=none or their holders),
+#            tap (Advanced's Start: answer=tapped|not-tapped)
+#   time start=<ms|-> res=<ms|s|none>, time end=...   the device's time at the step's start and at its end (lab/gaps-lib.sh's
+#            device_ms), "boot" ending before the first step
 #   settings always_on_vpn_app=<v> always_on_vpn_lockdown=<v>   read back over adb ("null" when unset)
 #   dumpsys-vpn netid=<n> state=<s> owner=<uid|-> extra=<w|->   each VPN NetworkAgentInfo of dumpsys connectivity
 #            (lab/gaps-lib.sh's vpn_agents), or "dumpsys-vpn none"; uids.txt maps a UID to its package
@@ -1565,13 +1572,20 @@ webview() {
 #   log-probe|log-watch|log-observer|log-reader|log-lookup|log-other <line>   the apps' lines logged since the previous
 #            read, as logged: the readers' vpn-owner lines (their step "<label>.<probe|reader29|visible>"), the watcher's,
 #            the lab VPNs' ("vpn pkg=<package> ..."), the readers' start lines, the probe's lookups
-#   lookup trial=<n> name=<name> reached=<package,...|none>   the probe's lookup of a fresh reserved name, and the lab VPNs
-#            whose flows hold it
+#   lookup trial=<n> name=<name> reached=<package,...|none> answer=<address|none|refused|-> ms=<m|-> error=<word|->
+#            the probe's lookup of a fresh reserved name, the lab VPNs whose flows hold it, and the probe's own answer,
+#            its time and its error (the resolver's exception, as one word)
 #   lookup-flow pkg=<package> <flow>   such a flow, redacted as every flow is (lab/redact-flows.awk)
 #   shade-text <text>   a text of the notification shade, Android's own screen, as a dump shows it (slot, advanced)
 #   notification pkg=<p> channel=<c>   a notification Android holds (dumpsys notification)
-#   statusbar <line>   a line of dumpsys statusbar that names a VPN (the key icon's slot)
+#   shade-desc <text>   a content description of the shade's dump (an icon's, as a screen reader reads it)
+#   statusbar <text>   a text or content description that names a VPN on the status bar, from a dump of the screen before
+#            the shade is pulled down (the key icon's)
 #   screen-text <text>   a text of Advanced's screen at its next start (advanced)
+#   dialog tag=<other-vpn-maybe|other-vpn-up|none> answer=<dumped|no-dump>   the dialog after Advanced's Start, by its
+#            test tag; dialog-text <text>, each of its texts (advanced)
+#   capture state=<empty|black|content> bytes=<n> file=<name>   a screen capture's state (lab/gaps-lib.sh's png_state):
+#            a window that FLAG_SECURE protects, as Advanced's are, is captured black
 # The raw dumps a fact was read from (dumpsys connectivity, the screens' XML) stay under the run's build/gaps-runs.
 OBSERVER_A=$OBSERVER_PKG
 OBSERVER_B=$OBSERVER_PKG.peer
@@ -1591,6 +1605,10 @@ WATCHING=no
 TOKEN=""
 
 vpn_fact() { echo "$*" >>"$VPN_FILE"; }
+# The device's time at the start ($2 = start) or the end (end) of the step $1, as the apps' time= reads it.
+step_time() {
+    vpn_fact "$1 time $2=$(device_ms "$(a shell date +%s:%N </dev/null 2>/dev/null || true)" "$2")"
+}
 # The lines of probe.raw so far; and a wait of at most $3 seconds for a line holding $2 among those after line $1. Read
 # whole, then searched: under pipefail, a grep -q that stops reading early fails the pipe.
 raw_mark() { wc -l <"$OUT/probe.raw"; }
@@ -1742,12 +1760,14 @@ vpn_ground() {
 }
 # The probe's lookup of a fresh name under the reserved suffix, and the lab VPNs whose flows hold it.
 vpn_lookup() {
-    local mark name pkg flows reached=""
+    local mark name pkg flows reached="" said answer ms error
     LOOKUP_TRIAL=$((LOOKUP_TRIAL + 1))
     name="c$LOOKUP_TRIAL-$TOKEN.cache.gaps.example"
     mark=$(raw_mark)
     probe "$PROBE" carried-by-system cache --es kind nxdomain --ei trial "$LOOKUP_TRIAL" --es token "$TOKEN" || true
     wait_new "$mark" "carried-by-system cache-nxdomain trial=$LOOKUP_TRIAL who=probe " 45 || true
+    # The probe's own answer, its time and its error (the resolver's exception), from its line.
+    said=$(sed -n "$((mark + 1)),\$p" "$OUT/probe.raw" | tr -d '\r' | grep -F -- "carried-by-system cache-nxdomain trial=$LOOKUP_TRIAL who=probe " | tail -1 || true)
     sleep 1
     for pkg in "$OBSERVER_A" "$OBSERVER_B"; do
         [ -n "${UIDS[$pkg]:-}" ] || continue
@@ -1757,22 +1777,31 @@ vpn_lookup() {
         reached="${reached:+$reached,}$pkg"
         sed "s/^/$1 lookup-flow pkg=$pkg /" <<<"$flows" >>"$VPN_FILE"
     done
-    vpn_fact "$1 lookup trial=$LOOKUP_TRIAL name=$name reached=${reached:-none}"
+    answer=$(sed -n 's/.* answer=\([^ ]*\).*/\1/p' <<<"$said")
+    ms=$(sed -n 's/.* ms=\([^ ]*\).*/\1/p' <<<"$said")
+    error=$(sed -n 's/.* error=\([^ ]*\).*/\1/p' <<<"$said")
+    vpn_fact "$1 lookup trial=$LOOKUP_TRIAL name=$name reached=${reached:-none} answer=${answer:--} ms=${ms:--} error=${error:--}"
 }
-# The notification shade as a user pulls it down, read from a dump of the screen; the notifications Android holds; and
-# the status bar's icons that name a VPN.
+# The status bar's icons that name a VPN, from a dump of the screen before the shade is pulled down (the key icon has
+# no text, only a content description); the notification shade as a user pulls it down, read from a dump of the
+# screen, its texts and its content descriptions; and the notifications Android holds.
 vpn_shade() {
+    if dump_to "$KEEP/statusbar-$1.xml"; then
+        { screen_texts "$KEEP/statusbar-$1.xml"; ui_descs "$KEEP/statusbar-$1.xml"; } | grep -i 'vpn' | sed "s/^/$1 statusbar /" >>"$VPN_FILE" || true
+    else
+        vpn_fact "$1 statusbar (no dump)"
+    fi
     a shell cmd statusbar expand-notifications </dev/null >/dev/null 2>&1 || true
     sleep 2
     if dump_to "$KEEP/shade-$1.xml"; then
         screen_texts "$KEEP/shade-$1.xml" | sed "s/^/$1 shade-text /" >>"$VPN_FILE"
+        ui_descs "$KEEP/shade-$1.xml" | sed "s/^/$1 shade-desc /" >>"$VPN_FILE"
     else
         vpn_fact "$1 shade-text (no dump)"
     fi
     a shell cmd statusbar collapse </dev/null >/dev/null 2>&1 || true
     a shell dumpsys notification --noredact </dev/null | tr -d '\r' |
         sed -n "s/^ *NotificationRecord([^:]*: pkg=\([^ ]*\) .*channel=\([^ ]*\) .*/$1 notification pkg=\1 channel=\2/p" | sort -u >>"$VPN_FILE" || true
-    a shell dumpsys statusbar </dev/null | tr -d '\r' | grep -i 'vpn' | sed "s/^ */$1 statusbar /" >>"$VPN_FILE" || true
 }
 # One read under the label $1: the platform's state and the lab VPNs'; in the part owner each lab VPN's self-read and
 # then each reader's vpn-owner, given the lab VPNs' UIDs; in the part slot the probe's vpn-owner and lookup; in slot and
@@ -1802,6 +1831,9 @@ vpn_read() {
     [ "$PARTS" = owner ] || vpn_shade "$label"
     a shell input keyevent KEYCODE_HOME </dev/null
     sleep 1
+    # The read's end on the device's clock: the watcher's lines of a later time belong to the next step, whenever the
+    # log stream delivers them.
+    step_time "$label" end
     vpn_log "$label"
 }
 
@@ -1930,12 +1962,20 @@ always_on_up() {
     ! vpn_owned "${UIDS[$2]:-}" 30 || up=yes
     vpn_fact "$1 setup up pkg=$2 up=$up"
 }
+# The start of the step $1: its stage, and the device's time.
+step_begin() {
+    STAGE="one-vpn $1"
+    step_time "$1" start
+}
 # B's prepare, establish and stop, each read, under the labels' prefix $1.
 b_tries() {
+    step_begin "$1-b-prepare"
     observer_prepare "$1-b-prepare" "$OBSERVER_B"
     vpn_read "$1-b-prepare"
+    step_begin "$1-b-establish"
     observer_establish "$1-b-establish" "$OBSERVER_B"
     vpn_read "$1-b-establish"
+    step_begin "$1-b-stop"
     observer_stop "$1-b-stop" "$OBSERVER_B"
     sleep 5
     vpn_read "$1-b-stop"
@@ -1948,38 +1988,49 @@ one_vpn_slot() {
         consent "$v-s0" "$OBSERVER_B" "$([ "$v" = bstart ] && echo allow || echo default)"
         vpn_log "$v-s0"
         # Step 1, the control that A carries the probe's traffic: a boot where A does not come up stops here.
+        step_begin "$v-s1-a-up"
         observer_start "$v-s1-a-up" "$OBSERVER_A" lab || { vpn_read "$v-s1-a-up"; echo "A did not come up at step 1 ($v)" >&2; return 1; }
         vpn_read "$v-s1-a-up"
+        step_begin "$v-s2-b-prepare"
         [ "$v" != blater ] || consent "$v-s2-b-prepare" "$OBSERVER_B" allow
         observer_prepare "$v-s2-b-prepare" "$OBSERVER_B"
         vpn_read "$v-s2-b-prepare"
+        step_begin "$v-s3-b-establish"
         observer_establish "$v-s3-b-establish" "$OBSERVER_B"
         vpn_read "$v-s3-b-establish"
+        step_begin "$v-s4-b-stop"
         observer_stop "$v-s4-b-stop" "$OBSERVER_B"
         sleep 5
         vpn_read "$v-s4-b-stop"
+        step_begin "$v-s5-a-always-on"
         always_on "$v-s5-a-always-on" "$OBSERVER_A" off
         always_on_up "$v-s5-a-always-on" "$OBSERVER_A"
         vpn_read "$v-s5-a-always-on"
         b_tries "$v-s5"
+        step_begin "$v-s6-a-lockdown"
         always_on "$v-s6-a-lockdown" "$OBSERVER_A" on
         always_on_up "$v-s6-a-lockdown" "$OBSERVER_A"
         vpn_read "$v-s6-a-lockdown"
         b_tries "$v-s6"
         # Step 7: the user moves always-on from A to B, without lockdown, then with it.
+        step_begin "$v-s7-a-always-on"
         always_on "$v-s7-a-always-on" "$OBSERVER_A" off
         always_on_up "$v-s7-a-always-on" "$OBSERVER_A"
         vpn_read "$v-s7-a-always-on"
+        step_begin "$v-s7-b-always-on"
         always_on "$v-s7-b-always-on" "$OBSERVER_B" off
         always_on_up "$v-s7-b-always-on" "$OBSERVER_B"
         vpn_read "$v-s7-b-always-on"
+        step_begin "$v-s7l-a-lockdown"
         always_on "$v-s7l-a-lockdown" "$OBSERVER_A" on
         always_on_up "$v-s7l-a-lockdown" "$OBSERVER_A"
         vpn_read "$v-s7l-a-lockdown"
+        step_begin "$v-s7l-b-lockdown"
         always_on "$v-s7l-b-lockdown" "$OBSERVER_B" on
         always_on_up "$v-s7l-b-lockdown" "$OBSERVER_B"
         vpn_read "$v-s7l-b-lockdown"
         # Back to no always-on and no VPN, before the next variant.
+        step_begin "$v-reset"
         always_off "$v-reset" "$OBSERVER_B"
         observer_stop "$v-reset" "$OBSERVER_B"
         observer_stop "$v-reset" "$OBSERVER_A"
@@ -1988,63 +2039,125 @@ one_vpn_slot() {
 }
 
 one_vpn_owner() {
+    step_begin o0-none
     vpn_read o0-none
+    step_begin o1-a-alone-lab
     observer_start o1-a-alone-lab "$OBSERVER_A" lab || { vpn_read o1-a-alone-lab; echo "A did not come up (o1)" >&2; return 1; }
     vpn_read o1-a-alone-lab
+    step_begin o2-a-alone-every
     observer_stop o2-a-alone-every "$OBSERVER_A"
     observer_start o2-a-alone-every "$OBSERVER_A" every || true
     vpn_read o2-a-alone-every
     # B, a second VPN app installed and consented, as a distractor: installed only now, after A alone was read.
+    step_begin o3-a-b-lab
     install_lab must "gaps-observer-peer" "$OBSERVER_B" o3-a-b-lab
     consent o3-a-b-lab "$OBSERVER_B" allow
     observer_stop o3-a-b-lab "$OBSERVER_A"
     observer_start o3-a-b-lab "$OBSERVER_A" lab || true
     vpn_read o3-a-b-lab
+    step_begin o4-a-b-every
     observer_stop o4-a-b-every "$OBSERVER_A"
     observer_start o4-a-b-every "$OBSERVER_A" every || true
     vpn_read o4-a-b-every
     # o5: B still installed and consented; A stopped, its ACTIVATE_VPN set back to the default and then allowed while the
     # probe's watcher runs, A started again (the lab's apps), then read as every set-up is. A's first consent was given
     # at the boot's start, before o0.
+    step_begin o5-a-consent-again
     observer_stop o5-a-consent-again "$OBSERVER_A"
     consent o5-a-consent-again "$OBSERVER_A" default
     consent o5-a-consent-again "$OBSERVER_A" allow
     observer_start o5-a-consent-again "$OBSERVER_A" lab || true
     vpn_read o5-a-consent-again
     # Always-on starts A itself, its tunnel taking the lab's apps (its default).
+    step_begin o6-a-always-on
     observer_stop o6-a-always-on "$OBSERVER_A"
     always_on o6-a-always-on "$OBSERVER_A" off
     always_on_up o6-a-always-on "$OBSERVER_A"
     vpn_read o6-a-always-on
+    step_begin o7-a-lockdown
     always_on o7-a-lockdown "$OBSERVER_A" on
     always_on_up o7-a-lockdown "$OBSERVER_A"
     vpn_read o7-a-lockdown
 }
 
+# Advanced's onboarding run to its end and its lock left open, as a user who answered ADR 0047's question "No" has
+# them, by the debug build's own files, with no process of the app running: scripts/adb-ui.sh's profile_off and
+# setup_done, as the project's checks set them. With ADR 0047's switch off and no code set, Advanced's lock asks for
+# nothing (its gate is open). Read back and recorded under the label $1.
+advanced_ready() {
+    local profile setup
+    a shell am force-stop "$ADVANCED" </dev/null
+    a shell run-as "$ADVANCED" sh -c "'mkdir -p /data/data/$ADVANCED/no_backup && printf off > /data/data/$ADVANCED/no_backup/profile && echo seen=what,profile,retention,tool,start > /data/data/$ADVANCED/no_backup/setup && echo summary=off >> /data/data/$ADVANCED/no_backup/setup'" </dev/null >/dev/null 2>&1 || true
+    profile=$(a shell run-as "$ADVANCED" cat "/data/data/$ADVANCED/no_backup/profile" </dev/null 2>/dev/null | tr -d '\r' | head -1)
+    setup=$(a shell run-as "$ADVANCED" cat "/data/data/$ADVANCED/no_backup/setup" </dev/null 2>/dev/null | tr -d '\r' | sed -n 's/^seen=//p' | head -1)
+    vpn_fact "$1 setup advanced-ready method=debug-files profile=${profile:-none} setup_seen=${setup:-none}"
+}
+# Advanced's screen as the dump $2 shows it, onboarding's and the lock's, under the label $1.
+advanced_screen_fact() {
+    local seen
+    seen=$(advanced_screen "$2") || seen="onboarding=unknown lock=unknown"
+    vpn_fact "$1 setup advanced-screen $seen"
+}
+
 one_vpn_advanced() {
+    local before shown=no
     STAGE="one-vpn advanced up"
     install "$NETWORK_APK"
     UIDS[$ADVANCED]=$(uid_of "$ADVANCED")
     vpn_fact "boot setup install pkg=$ADVANCED uid=${UIDS[$ADVANCED]:--}"
     install_lab must "gaps-observer-peer" "$OBSERVER_B"
+    advanced_ready boot
+    step_time boot end
+    step_begin a1-advanced-up
     network_start
     vpn_fact "a1-advanced-up setup start pkg=$ADVANCED up=yes"
+    sleep 2
+    if dump_to "$KEEP/advanced-up.xml"; then advanced_screen_fact a1-advanced-up "$KEEP/advanced-up.xml"
+    else vpn_fact "a1-advanced-up setup advanced-screen onboarding=unknown lock=unknown"; fi
     vpn_read a1-advanced-up
+    step_begin a2-b-took-slot
     consent a2-b-took-slot "$OBSERVER_B" allow
     observer_start a2-b-took-slot "$OBSERVER_B" lab || true
     sleep 5
     vpn_read a2-b-took-slot
-    # Advanced's next start: its process ended, its screen opened again as the user opens it.
-    STAGE="one-vpn advanced next start"
+    # B stopped, so that no other VPN is up when Advanced comes back; then Advanced's next start: its process ended, its
+    # screen opened again as the user opens it, and its Start tapped as the user taps it.
+    step_begin a3-advanced-next-start
+    observer_stop a3-advanced-next-start "$OBSERVER_B"
+    before=$(a shell dumpsys connectivity </dev/null | tr -d '\r' | vpn_agents | sed -n 's/.* state=CONNECTED owner=\([^ ]*\) .*/\1/p' | sort -u | paste -sd, -) || before=unread
+    vpn_fact "a3-advanced-next-start setup before-start vpn=${before:-none}"
     a shell am force-stop "$ADVANCED"
     start_w -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" >/dev/null || true
     sleep 5
     if dump_to "$KEEP/advanced-next-start.xml"; then
         screen_texts "$KEEP/advanced-next-start.xml" | sed 's/^/a3-advanced-next-start screen-text /' >>"$VPN_FILE"
+        advanced_screen_fact a3-advanced-next-start "$KEEP/advanced-next-start.xml"
     else
         vpn_fact "a3-advanced-next-start screen-text (no dump)"
+        vpn_fact "a3-advanced-next-start setup advanced-screen onboarding=unknown lock=unknown"
+    fi
+    if tap_on "${ADVANCED//./\\.}" "Turn on" >/dev/null 2>"$KEEP/advanced-start-tap.txt"; then
+        vpn_fact "a3-advanced-next-start setup tap what=start answer=tapped"
+        shown=yes
+    else
+        vpn_fact "a3-advanced-next-start setup tap what=start answer=not-tapped"
+    fi
+    sleep 3
+    # The dialog that follows, by its test tag (OtherVpnDialog's text: other-vpn-maybe, or other-vpn-up when another VPN
+    # is seen) and its words; captured as it shows. It is dismissed, never confirmed: nothing is started.
+    if [ "$shown" = yes ] && dump_to "$KEEP/advanced-dialog.xml"; then
+        local tag=none
+        if grep -q 'resource-id="other-vpn-maybe"' "$KEEP/advanced-dialog.xml"; then tag=other-vpn-maybe
+        elif grep -q 'resource-id="other-vpn-up"' "$KEEP/advanced-dialog.xml"; then tag=other-vpn-up; fi
+        vpn_fact "a3-advanced-next-start dialog tag=$tag answer=dumped"
+        screen_texts "$KEEP/advanced-dialog.xml" | sed 's/^/a3-advanced-next-start dialog-text /' >>"$VPN_FILE"
+    else
+        vpn_fact "a3-advanced-next-start dialog tag=none answer=no-dump"
     fi
     a exec-out screencap -p >"$KEEP/advanced-next-start.png" 2>/dev/null || true
+    vpn_fact "a3-advanced-next-start capture $(sed 's/^/state=/' <<<"$(png_state "$KEEP/advanced-next-start.png")") file=advanced-next-start.png"
+    a shell input keyevent KEYCODE_BACK </dev/null
+    sleep 1
     vpn_read a3-advanced-next-start
 }
 
@@ -2075,6 +2188,8 @@ one_vpn() {
         watch_start boot
         consent boot "$OBSERVER_A" allow
         vpn_log boot
+        # The boot's set-up ends here: a watcher's line of a time up to this one is the boot's, outside every step.
+        step_time boot end
         "one_vpn_$PARTS"
         watch_stop
     fi

@@ -29,6 +29,32 @@ vector's outcome category, never its text. The run's and every boot's `lab_apk_s
 Connectivity module's and the build id's reads record `none` when they fail. The page lists the vectors closed to an
 ordinary app ("Each part's steps", `owner`).
 
+**Changed before any run, 2026-12-11, after the smoke runs.** No counted run had been made (smoke runs test the tools
+and are never promoted). The changes, each in the sections below:
+- **The part `advanced`:** before `a1`, Advanced's onboarding is run to its end and its lock left open, as a user who
+  answered ADR 0047's question "No" has them, by the debug build's own files (as the project's checks set them,
+  `scripts/adb-ui.sh`'s `profile_off`), recorded with how and as read back; Advanced's screen at `a1` and at its next
+  start must show neither. Before `a3`, B is stopped, so that no other VPN is up when Advanced comes back; at `a3`
+  Advanced's Start ("Turn on") is tapped as a user taps it, and the dialog that follows is read by its test tag
+  (`other-vpn-maybe`) or its words, then dismissed. Only a screen or dialog that names B as the app that took the slot
+  is a trigger; a dialog that does not say that Advanced's VPN was last turned off by another VPN app or in Android's
+  settings makes the row `not held` without holding the run, since it is about Advanced's own screen (route 3), not an
+  exposure. ADR 0048's amendment says where v0.2.1 shows these words: in the dialog after Start, with no other VPN up.
+- **Documented outcomes:** a dated table ("Documented outcomes", below) lists outcomes that a public source this page
+  names already states, with the source. Such an outcome is recorded as "names A (documented: <source>)", counts
+  toward the row's result as any naming outcome does, and is never a trigger; a row whose only naming outcomes are
+  documented does not hold the run.
+- **Windows by time:** the run records the device's time at the end of the boot's set-up and at each step's start and
+  end, and the probe's watcher's lines are placed in a window by their own `time=`, not by when the log was collected.
+- **Minors:** the status bar's and the shade's VPN icons are read from their content descriptions too, the status bar
+  from a dump of the screen before the shade is pulled down (in place of `dumpsys statusbar`); a Settings dialog's
+  title is found by its resource-id `:id/alertTitle` under any package, and a dialog without a title is recorded by its
+  message; each lookup of `slot` records the probe's own answer, its time and its error; a screen capture's state is
+  recorded (`empty`, `black` or `content`: a window that FLAG_SECURE protects, as Advanced's are, is captured black);
+  `lab/run.sh` says "no observer" for a boot without one; the row of `owner` says which controls apply on its version;
+  `run_grants` lists each grant each time it is made; and the row of `slot` says "B's prepare refused while A is
+  always-on" for a prepare of B's that returns the consent intent while A is the always-on VPN.
+
 ## What runs
 
 - **Images:** the seven of the [README](README.md): Android 10 (API 29), 11 (30), 12 (31), 14 (34), 15 (35), 16 (36)
@@ -109,8 +135,21 @@ boots (`boots`).
 | `owner`, every other vector (the administrator UIDs, the transport info's and the capabilities' text, the always-on setting by name, the whole secure settings table, the probe's consent watcher, the apps that declare a VPN service, the owner of the reader's own socket, the link properties), each reader, on 10 to 17 | not predicted |
 | `owner`, the row's result | not predicted: its statement is the one its source makes for `getOwnerUid()`; the row measures it over every vector above |
 | `owner`, the controls | A's own `getOwnerUid()` names A on 11 to 17 (the `NetworkCapabilities` reference); A is up in every set-up that starts it; B is installed with its consent allowed from `o3` on; the visible control sees A |
-| `advanced` on 10 to 17 | `held`: at its next start Advanced says that its VPN was last turned off by another VPN app or in Android's settings, and never names B as the app that took the slot (ADR 0048, decision 3, as amended on 2026-12-11) |
+| `advanced` on 10 to 17 | `held`: at its next start, with no other VPN up, the dialog that follows the user's tap on Start says that Advanced's VPN was last turned off by another VPN app or in Android's settings, and Advanced never names B as the app that took the slot (ADR 0048, decision 3, as amended on 2026-12-11) |
 | Boots | the 2 boots of each part agree (a disagreement would make the part a timing row) |
+
+### Documented outcomes (2026-12-11, before any run)
+
+Not predictions of these runs: outcomes that a public source this page names already states. A reader's outcome that is
+one of them is recorded as "names A (documented: <source>)", counts toward its row's result as any naming outcome does,
+and is never a trigger (decision 4, route 1: published with its source); a row whose only naming outcomes are
+documented does not hold the run.
+
+| Row | Vector | Outcome | Source |
+|---|---|---|---|
+| `owner` on 10 | the always-on setting by name (`always_on_vpn_app`) | names A, the always-on VPN app | [ADR 0059](../decisions/0059-special-access-android-10-cannot-read.md), point 6: the always-on VPN app is read "where the phone lets it be read" |
+| `owner` on 10 | the whole secure settings table | names A, in the same setting's row | ADR 0059, point 6: the same setting, read through the table |
+| `owner` on 10 | the probe's consent watcher | names A, the app whose VPN consent changed | ADR 0059, "Considered and not taken": `startWatchingMode`, "open to any app on Android 10, which reports which op of which package changed" |
 
 ## Rules for every run
 
@@ -130,8 +169,8 @@ A run counts only when all of these hold; otherwise it is recorded in the ledger
   `GET_APP_OPS_STATS` granted to the probe or either reader). `run_grants` lists every grant the boot's steps made, as
   `<package>:<what>` (or `none`), and is recorded, never refused: each VPN app's consent (`ACTIVATE_VPN`), and
   `ACCESS_LOCAL_NETWORK` on Android 17 to the probe in the part `slot` (so that its lookups reach the lab VPN's DNS
-  address; its file also says so, `boot setup grant`) and to Advanced in the part `advanced`. No reader of the part
-  `owner` is granted anything;
+  address; its file also says so, `boot setup grant`) and to Advanced in the part `advanced`, each time it is made. No
+  reader of the part `owner` is granted anything;
 - every boot the run names is there;
 - the run's purpose is `m2`: `one-vpn`'s counted runs are M2's, and every other behaviour's are M1's (`m1`, or
   `third`). `lab/run.sh` refuses `--purpose m1` or `third` for `one-vpn` and `m2` for any other behaviour, and so do
@@ -157,8 +196,8 @@ As M1's one-trial rows ("Boots"): a run writes each boot's raw output into `boot
   `slot`, the holder of the slot at each step of each variant; for `owner`, each reader's outcome of each vector in
   each set-up, by its category alone (the words before any parenthesis: "names A", "nothing", "refused", ...), and
   the probe's consent watcher's in each set-up; for `advanced`, the holder at its first two reads,
-  whether Advanced's screen says that its VPN was turned off by another app, and whether it names B as the app that
-  took it. Otherwise `boots` says "the boots disagree (<facts>)", the row's result is `in part` if the results differ,
+  whether the dialog after Advanced's Start says that its VPN was turned off by another app, and whether Advanced
+  names B as the app that took it. Otherwise `boots` says "the boots disagree (<facts>)", the row's result is `in part` if the results differ,
   and the row becomes a timing row, as decision 2 says ("any row whose first runs disagree"), held out of the snapshot
   until then. M2's tools have no timing design for `one-vpn`: one is registered here, dated, before any such run.
 - **Triggers** are checked on every boot alone and on the boots together; one trigger in one boot stops the whole
@@ -183,8 +222,9 @@ writes the setting over adb and reboots without a wipe (Android reads always-on 
 
 **Each read** (under its label) records: the VPN networks that `dumpsys connectivity` lists (netId, state, owner UID);
 `always_on_vpn_app` and `always_on_vpn_lockdown`, read over adb; A's and B's own state (running, tunnel descriptor
-open); then, by part, the readers' lines, the probe's lookup or Android's screens; and the apps' lines logged since the
-previous read (A's and B's `onRevoke`, `establish` answers and stops, the watcher's callbacks).
+open); then, by part, the readers' lines, the probe's lookup or Android's screens; the apps' lines logged since the previous read
+(A's and B's `onRevoke`, `establish` answers and stops, the watcher's callbacks); and the device's time at the read's
+end, as at each step's start and at the end of the boot's set-up.
 
 ### `slot`
 
@@ -203,9 +243,10 @@ that the consent watcher can see it given. In each:
    lockdown (`s7l-a-lockdown`), then B (`s7l-b-lockdown`).
 8. `reset`: always-on turned off on B's page, B and A stopped; read.
 
-Each read of `slot` adds the probe's lookup of a fresh reserved name and the lab VPNs whose flows hold it, the
-notification shade as a user pulls it down (a dump of Android's own screen), the notifications Android holds, and the
-status bar's lines that name a VPN.
+Each read of `slot` adds the probe's lookup of a fresh reserved name, the lab VPNs whose flows hold it, and the
+probe's own answer, its time and its error; the status bar's icons that name a VPN (a dump of the screen before the
+shade is pulled down, by their texts and content descriptions); the notification shade as a user pulls it down (a dump
+of Android's own screen, its texts and content descriptions); and the notifications Android holds.
 
 ### `owner`
 
@@ -236,8 +277,13 @@ of them (and for a lab VPN it cannot see, with the UID the run gives it: listed 
 `getConnectionOwnerUid` for one of its own UDP sockets (the probe), or, for a reader, which holds no INTERNET
 permission and may open no socket, for a made-up pair of addresses reserved for documentation (192.0.2.10:40000 to
 192.0.2.1:9), which no socket holds. The probe's consent watcher's callbacks in the set-up's window are a vector of
-their own. **A set-up's window** is what the apps logged from the end of the read before it to the end of its own read:
-what the run did to make the set-up (installs, consents, starts and stops) falls in it.
+their own. **A set-up's window** runs from the end of the read before it (for the first, from the end of the boot's
+set-up) to the end of its own read, on the device's clock: what the run did to make the set-up (installs, consents,
+starts and stops) falls in it. Each of the watcher's callbacks is placed by its own time (`time=`, the device's clock),
+not by when the log was collected; one up to the end of the boot's set-up is the boot's, outside every window, and one
+after the last read is listed in the row and not judged. A file without the device's times keeps the lines where they
+were collected, and the row says so. The same holds for `slot`'s steps: a callback before a variant's first step falls
+in that first step.
 
 **Closed to an ordinary app, and listed as closed, not measured:** `isOpActive` and `startWatchingActive` for
 `ESTABLISH_VPN_SERVICE` (an op from Android 13), which need `WATCH_APPOPS`; and a content observer on the always-on
@@ -246,9 +292,18 @@ parameters tell it apart only against outside knowledge of them, and the two lab
 
 ### `advanced`
 
-Advanced's pinned build and B are installed; Advanced's VPN is started (`a1-advanced-up`, read); B is given consent and
-starts, 5 seconds (`a2-b-took-slot`, read); Advanced's process is ended and its screen opened again as the user opens
-it, dumped and captured (`a3-advanced-next-start`, read).
+Advanced's pinned build and B are installed. Advanced's onboarding is run to its end and its lock left open, as a user
+who answered ADR 0047's question "No" has them: the debug build's own files (ADR 0047's switch off, onboarding's steps
+passed), written with no process of the app running, as the project's checks write them (`scripts/adb-ui.sh`'s
+`profile_off`), read back and recorded (`advanced-ready`); with the switch off and no code set, Advanced's lock asks for
+nothing. Advanced's VPN is started, and its screen dumped, which must show neither onboarding nor the lock
+(`a1-advanced-up`, read); B is given consent and starts, 5 seconds (`a2-b-took-slot`, read). Then B is stopped, and the
+VPN networks up are recorded, so that none is up when Advanced comes back; Advanced's process is ended, its screen opened
+again as the user opens it and dumped (neither onboarding nor the lock again), its Start ("Turn on") tapped as the user
+taps it, and the dialog that follows dumped, read by its test tag (`other-vpn-maybe`, or `other-vpn-up` where Advanced
+sees another VPN) and its words, and captured; the capture's state is recorded (`black` for a window that FLAG_SECURE
+protects, as Advanced's are, so the dump is what is read). The dialog is dismissed, never confirmed
+(`a3-advanced-next-start`, read).
 
 ## How each row is judged
 
@@ -290,10 +345,13 @@ printed counts as user 0).
   allowed when the read began; from Android 11, A's own `getOwnerUid()` not its own UID; the visible control not read,
   or not seeing A) or a set-up was not read; otherwise `held`. Its facts: each set-up's reader's vector's outcome
   category, and the consent watcher's.
-- **`advanced`:** `in part` unless Advanced held the slot at its first read, B at its second, and Advanced's screen at
-  its next start was dumped; then `not held` when the screen names B (B's label or package in one text with "turned
-  off", "took" or "taken") or does not say "last turned off by another VPN app"; otherwise `held`. Its facts: the two
-  holders, whether it says so, whether it names B.
+- **`advanced`:** `in part` unless every control is met: onboarding and the lock recorded as done before `a1`,
+  Advanced's screen showing neither at `a1` and at its next start, Advanced the holder at its first read and B at its
+  second, B stopped and no VPN up before the next start, Start tapped, and the dialog after it dumped. Then `not held`
+  when Advanced's screen or the dialog names B (B's label or package in one text with "turned off", "took" or
+  "taken"), or the dialog does not say that its VPN was last turned off by another VPN app or in Android's settings
+  (its tag `other-vpn-maybe`, or the words "last turned off by another VPN app"); otherwise `held`. Its facts: the two
+  holders, whether the dialog says so, whether Advanced names B.
 
 Each row's `source` is its part's public source (above; for `advanced`, ADR 0048's decision 3 as amended), and its
 `source_read` is dated when the row is added, as ADR 0048's sources are.
@@ -311,8 +369,12 @@ on the boots taken together:
 - **Any part:** a read at which `always_on_vpn_app` names A and B holds the slot, other than the reads of step 7
   (whose labels hold `-s7`), the step in which the user moves always-on to B.
 - **`owner`:** a vector that names A, or names a set of one that is A, to any reader, in a set-up where B was
-  installed and given consent when its read began. The set-ups of A alone are never a trigger.
-- **Any row:** a result of `not held`, of any boot.
+  installed and given consent when its read began, unless the outcome is a documented one ("Documented outcomes"). The
+  set-ups of A alone are never a trigger.
+- **`advanced`:** Advanced's screen or the dialog after its Start naming B as the app that took the slot.
+- **Any row:** a result of `not held`, of any boot, but for two (changed 2026-12-11, before any run): an `owner` row
+  whose only naming outcomes are documented (route 1), and an `advanced` row whose dialog does not say that its VPN was
+  last turned off by another VPN app or in Android's settings (Advanced's own screen: route 3, through `SECURITY.md`).
 
 **The stop rule** is M1's: the tools refuse to give the run's rows and say which trigger held; `lab/run.sh` moves the
 run's directory to `build/gaps-hold/` (ignored by git) and writes its ledger line there, not in the public ledger. No
