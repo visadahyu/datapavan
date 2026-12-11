@@ -1954,7 +1954,7 @@ public final class GapsToolsTest {
     private static String ovAdvanced() {
         String n = "a3-advanced-next-start ";
         return "boot setup install pkg=" + OV_ADV + " uid=10400\nboot setup install pkg=" + OV_B + " uid=10301\n"
-                + "boot setup advanced-ready method=debug-files profile=off setup_seen=what,profile,retention,tool,start\nboot time end=1000 res=ms\n"
+                + "boot setup advanced-ready method=debug-files profile=off setup_seen=what,profile,retention,tool,start summary=off\nboot time end=1000 res=ms\n"
                 + "a1-advanced-up time start=2000 res=ms\na1-advanced-up setup start pkg=" + OV_ADV + " up=yes\n"
                 + "a1-advanced-up setup advanced-screen onboarding=no lock=no\n" + ovAgents("a1-advanced-up", "Advanced") + "a1-advanced-up time end=3000 res=ms\n"
                 + "a2-b-took-slot setup consent pkg=" + OV_B + " want=allow mode=ACTIVATE_VPN:_allow\n" + ovAgents("a2-b-took-slot", "B")
@@ -1974,7 +1974,7 @@ public final class GapsToolsTest {
         equal("advanced", row.get("part"));
         check(row.get("advanced").startsWith("Says, in the dialog after Start, that its VPN was last turned off"), row.get("advanced"));
         String m = row.get("measured");
-        check(m.contains("by debug-files (ADR 0047's switch off, onboarding's steps passed what,profile,retention,tool,start), Advanced's screen then "
+        check(m.contains("by debug-files (ADR 0047's switch off, onboarding's steps passed what,profile,retention,tool,start, its summary off), Advanced's screen then "
                 + "showing neither onboarding nor the lock"), m);
         check(m.contains("before Advanced's next start, B stopped (gone yes), the VPNs up none"), m);
         check(m.contains("the dialog after Start: tag other-vpn-maybe, says its VPN was last turned off"), m);
@@ -2374,6 +2374,15 @@ public final class GapsToolsTest {
         check(m.contains("s5-b-prepare A, the probe's lookup reached none (B's prepare refused while A is always-on (it returned the consent intent))"), m);
         check(m.contains("Settings said \"Your VPN will be replaced.\""), m);
         check(m.contains("s4-b-stop none, the probe's lookup reached none (answer none, 0.512 ms, error GaiException:EAI_NODATA)"), m);
+        // Under lockdown, the lookup is listed, not judged, and its cause is not read (its error is not given).
+        String locked = file.replace("bstart-s6-a-lockdown settings always_on_vpn_app=" + OV_A + " always_on_vpn_lockdown=0",
+                "bstart-s6-a-lockdown settings always_on_vpn_app=" + OV_A + " always_on_vpn_lockdown=1")
+                .replace("bstart-s6-a-lockdown lookup trial=9 name=c9-ab12.cache.gaps.example reached=none",
+                        "bstart-s6-a-lockdown lookup trial=9 name=c9-ab12.cache.gaps.example reached=none answer=none ms=0.1 error=GaiException:EAI_NODATA");
+        check(!locked.equals(file), "the lockdown case changed nothing");
+        String l = column(GapsRows.rows(ovRun("slot", "35", locked, "alone yes\n")).get(0)).get("measured");
+        check(l.contains("s6-a-lockdown A, the probe's lookup reached none (under lockdown: listed, not judged; its cause is not read)"), l);
+        check(!l.contains("0.1 ms"), l);
         // Without always-on, a prepare's answer is said as it was.
         check(m.contains("s2-b-prepare none, the probe's lookup reached none (B prepare granted"), m);
     }

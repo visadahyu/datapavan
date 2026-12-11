@@ -7,8 +7,8 @@
 #   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top, "am start -W"
 #   bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens (a dialog's title
 #   under any package, and one without a title), the content descriptions of a screen, what Advanced's screen shows
-#   (onboarding, the lock), the device's time from its date, a screen capture's state (empty, black, content), the
-#   words for a boot's observer, and the arguments it refuses;
+#   (onboarding, the lock), the device's time from its date, a screen capture's state (empty, black, black but for the
+#   system bars, content), the words for a boot's observer, and the arguments it refuses;
 # - lab/gaps-tools/snapshots.sh against a temporary local tag in a throwaway repository: a sums file at HEAD that is
 #   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
 # - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
@@ -224,10 +224,19 @@ lit = [bytes([0, 0, 0, 255] * 6) for _ in range(7)]
 lit[5] = bytes([0, 0, 0, 255] * 3 + [12, 0, 0, 255] + [0, 0, 0, 255] * 2)
 png("content.png", lit)
 png("rgb.png", [bytes([0, 0, 0] * 4) for _ in range(3)], colour=2, channels=3)
+# A protected window, black, under the system bars Android draws over it: rows lit in the top and bottom tenth only.
+bars = [bytes([0, 0, 0, 255] * 6) for _ in range(20)]
+bars[0] = bars[1] = bars[19] = bytes([200, 200, 200, 255] * 6)
+png("bars.png", bars)
+middle = list(bars)
+middle[10] = bytes([0, 0, 0, 255] * 5 + [0, 9, 0, 255])
+png("bars-middle.png", middle)
 PY
 expect "black bytes=$(wc -c <"$H/black.png")" "$(png_state "$H/black.png")" "a black capture, under every filter"
 expect "content bytes=$(wc -c <"$H/content.png")" "$(png_state "$H/content.png")" "one pixel lit"
 expect "black bytes=$(wc -c <"$H/rgb.png")" "$(png_state "$H/rgb.png")" "a black capture without alpha"
+expect "black-but-bars bytes=$(wc -c <"$H/bars.png")" "$(png_state "$H/bars.png")" "black but for the system bars"
+expect "content bytes=$(wc -c <"$H/bars-middle.png")" "$(png_state "$H/bars-middle.png")" "the bars and one pixel lit in the middle"
 expect "empty bytes=0" "$(png_state "$H/none.png")" "no capture"
 printf 'not a png' >"$H/text.png"
 expect "empty bytes=9" "$(png_state "$H/text.png")" "a file that is not a PNG"

@@ -457,8 +457,11 @@ final class GapsOneVpn {
                 }
                 String holder = holder(p, r);
                 facts.put(FACT + label, holder);
+                // Under lockdown the lookup is listed, not judged, and the cause of its reach is not read: the resolver's
+                // error does not tell it (M2's page, changed 2026-12-11).
                 String lookup = r.reached == null ? "" : ", the probe's lookup reached " + roles(r.reached)
-                        + (r.lookupSaid == null ? "" : " (" + r.lookupSaid + ")");
+                        + (r.lockdown.equals("1") ? " (under lockdown: listed, not judged; its cause is not read)"
+                                : r.lookupSaid == null ? "" : " (" + r.lookupSaid + ")");
                 words.add(step + " " + holder + lookup + details(r));
                 if (step.equals("s1-a-up")) {
                     boolean met = holder.equals("A") && r.reached != null && List.of(r.reached.split(",")).contains(A);
@@ -840,7 +843,7 @@ final class GapsOneVpn {
         String result = !control ? "in part" : namesB || !says ? "not held" : "held";
         String measured = "Advanced's onboarding and lock before the first read: " + (ready.isEmpty() ? "not recorded"
                         : "by " + ready.getOrDefault("method", "-") + " (ADR 0047's switch " + ready.getOrDefault("profile", "-") + ", onboarding's steps passed "
-                                + ready.getOrDefault("setup_seen", "-") + ")")
+                                + ready.getOrDefault("setup_seen", "-") + ", its summary " + ready.getOrDefault("summary", "-") + ")")
                 + ", Advanced's screen then " + screenWords(screenUp)
                 + "; Advanced up at the first read: " + first + "; after B prepared and established: " + second
                 + (took == null ? "" : details(took))

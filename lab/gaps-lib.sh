@@ -213,7 +213,8 @@ device_ms() {
 
 # The state of the screen capture $1, a PNG of `screencap -p` (M2's one-vpn): "empty" (no file, no bytes, or not a PNG
 # that can be read), "black" (every pixel's colour 0, as Android gives a capture of a window that FLAG_SECURE protects,
-# whatever its alpha), or "content"; and its size, "<state> bytes=<n>".
+# whatever its alpha), "black-but-bars" (black but for rows in the top and bottom tenth of the screen, where Android
+# may draw its own status and navigation bars over that window), or "content"; and its size, "<state> bytes=<n>".
 png_state() {
     python3 -I - "$1" <<'PY'
 import struct, sys, zlib
@@ -247,12 +248,13 @@ try:
     stride = width * channels
     previous = bytearray(stride)
     pos = 0
-    black = True
-    for _ in range(height):
+    lit = []
+    colours = channels if colour in (0, 2) else channels - 1
+    for row in range(height):
         kind = raw[pos]
         line = bytearray(raw[pos + 1:pos + 1 + stride])
         pos += 1 + stride
-        for i in range(stride):
+        for i in range(stride if kind else 0):
             a = line[i - channels] if i >= channels else 0
             b = previous[i]
             c = previous[i - channels] if i >= channels else 0
@@ -266,15 +268,13 @@ try:
                 p = a + b - c
                 pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
                 line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        colours = channels if colour in (0, 2) else channels - 1
-        for i in range(0, stride, channels):
-            if any(line[i:i + colours]):
-                black = False
-                break
-        if not black:
-            break
+        if any(any(line[i:i + colours]) for i in range(0, stride, channels)):
+            # A pixel of colour in the middle of the screen: the window's own content.
+            if height * 0.1 <= row < height * 0.9:
+                done("content")
+            lit.append(row)
         previous = line
-    done("black" if black else "content")
+    done("black" if not lit else "black-but-bars")
 except Exception:
     done("empty")
 PY

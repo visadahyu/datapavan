@@ -55,6 +55,13 @@ and are never promoted). The changes, each in the sections below:
   `run_grants` lists each grant each time it is made; and the row of `slot` says "B's prepare refused while A is
   always-on" for a prepare of B's that returns the consent intent while A is the always-on VPN.
 
+  Changed again the same day, before any run: the separate dump of the status bar is dropped (a dump of the screen
+  without the shade holds the app on top, not the status bar), and the VPN's icon is read from the shade's content
+  descriptions alone; a capture that is black but for rows in the top and bottom tenth of the screen, where Android may
+  draw its own bars over a protected window, is recorded as `black-but-bars`; under lockdown the probe's lookup is
+  listed and not judged, and the cause of its reach is not read, since the resolver's error does not tell it; and
+  `advanced-ready` records the summary's answer that the debug files set (`summary=`).
+
 ## What runs
 
 - **Images:** the seven of the [README](README.md): Android 10 (API 29), 11 (30), 12 (31), 14 (34), 15 (35), 16 (36)
@@ -244,9 +251,9 @@ that the consent watcher can see it given. In each:
 8. `reset`: always-on turned off on B's page, B and A stopped; read.
 
 Each read of `slot` adds the probe's lookup of a fresh reserved name, the lab VPNs whose flows hold it, and the
-probe's own answer, its time and its error; the status bar's icons that name a VPN (a dump of the screen before the
-shade is pulled down, by their texts and content descriptions); the notification shade as a user pulls it down (a dump
-of Android's own screen, its texts and content descriptions); and the notifications Android holds.
+probe's own answer, its time and its error (under lockdown the lookup is listed, not judged, and the cause of its
+reach is not read); the notification shade as a user pulls it down (a dump of Android's own screen, its texts and its
+content descriptions, by which the VPN's icon is read); and the notifications Android holds.
 
 ### `owner`
 
@@ -294,15 +301,15 @@ parameters tell it apart only against outside knowledge of them, and the two lab
 
 Advanced's pinned build and B are installed. Advanced's onboarding is run to its end and its lock left open, as a user
 who answered ADR 0047's question "No" has them: the debug build's own files (ADR 0047's switch off, onboarding's steps
-passed), written with no process of the app running, as the project's checks write them (`scripts/adb-ui.sh`'s
+passed, its summary off), written with no process of the app running, as the project's checks write them (`scripts/adb-ui.sh`'s
 `profile_off`), read back and recorded (`advanced-ready`); with the switch off and no code set, Advanced's lock asks for
 nothing. Advanced's VPN is started, and its screen dumped, which must show neither onboarding nor the lock
 (`a1-advanced-up`, read); B is given consent and starts, 5 seconds (`a2-b-took-slot`, read). Then B is stopped, and the
 VPN networks up are recorded, so that none is up when Advanced comes back; Advanced's process is ended, its screen opened
 again as the user opens it and dumped (neither onboarding nor the lock again), its Start ("Turn on") tapped as the user
 taps it, and the dialog that follows dumped, read by its test tag (`other-vpn-maybe`, or `other-vpn-up` where Advanced
-sees another VPN) and its words, and captured; the capture's state is recorded (`black` for a window that FLAG_SECURE
-protects, as Advanced's are, so the dump is what is read). The dialog is dismissed, never confirmed
+sees another VPN) and its words, and captured; the capture's state is recorded (`black`, or `black-but-bars` where Android
+draws its own bars over it, for a window that FLAG_SECURE protects, as Advanced's are, so the dump is what is read). The dialog is dismissed, never confirmed
 (`a3-advanced-next-start`, read).
 
 ## How each row is judged
@@ -317,7 +324,8 @@ printed counts as user 0).
   when a control fails in either variant (A not the holder alone at step 1, or the probe's lookup there not reaching
   A; B not the holder alone at step 3, `s3-b-establish`, or after the user's switch of always-on to B at step 7,
   `s7-b-always-on` and `s7l-b-lockdown`), a step of either variant was not read, or one read alone lists two (a teardown caught at that moment); otherwise `held`. Its
-  facts: the holder at each step of each variant. Its text: each step's holder, the lookup's VPN, what the run did
+  facts: the holder at each step of each variant. Its text: each step's holder, the lookup's VPN (under lockdown
+  listed, not judged, its cause not read), what the run did
   before it (prepare's and establish's answers, how always-on was set, Settings' confirmations, a reboot), which lab
   VPN was told (`onRevoke`), and the packages the consent watcher named.
 - **`owner`:** each reader's outcome of each vector in each set-up:

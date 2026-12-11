@@ -1552,7 +1552,8 @@ webview() {
 #
 # Output: one-vpn-<part>.txt in the boot's directory, one fact per line, written as the boot goes, so that a boot that
 # ends part-way keeps what it read. Each line is "<label> <kind> <fields>"; a field is key=value with no space, except
-# that the last field of a "log-*", "shade-text", "screen-text" and "statusbar" line is the rest of the line as read.
+# that the last field of a "log-*", "shade-text", "shade-desc", "screen-text" and "dialog-text" line is the rest of the
+# line as read.
 #   <label>  the read or step it belongs to, [a-z0-9-]+: "boot" for the boot's set-up; slot's "<variant>-s<n>-<what>"
 #            (variant bstart or blater, n 0 to 7, "s7l" for step 7 with lockdown, "reset" between variants); owner's
 #            "o<n>-<set-up>"; advanced's "a<n>-<what>"; "end" for the lines after the last read
@@ -1578,14 +1579,14 @@ webview() {
 #   lookup-flow pkg=<package> <flow>   such a flow, redacted as every flow is (lab/redact-flows.awk)
 #   shade-text <text>   a text of the notification shade, Android's own screen, as a dump shows it (slot, advanced)
 #   notification pkg=<p> channel=<c>   a notification Android holds (dumpsys notification)
-#   shade-desc <text>   a content description of the shade's dump (an icon's, as a screen reader reads it)
-#   statusbar <text>   a text or content description that names a VPN on the status bar, from a dump of the screen before
-#            the shade is pulled down (the key icon's)
+#   shade-desc <text>   a content description of the shade's dump (an icon's, as a screen reader reads it: the VPN's
+#            icon is read here)
 #   screen-text <text>   a text of Advanced's screen at its next start (advanced)
 #   dialog tag=<other-vpn-maybe|other-vpn-up|none> answer=<dumped|no-dump>   the dialog after Advanced's Start, by its
 #            test tag; dialog-text <text>, each of its texts (advanced)
-#   capture state=<empty|black|content> bytes=<n> file=<name>   a screen capture's state (lab/gaps-lib.sh's png_state):
-#            a window that FLAG_SECURE protects, as Advanced's are, is captured black
+#   capture state=<empty|black|black-but-bars|content> bytes=<n> file=<name>   a screen capture's state (lab/gaps-lib.sh's
+#            png_state): a window that FLAG_SECURE protects, as Advanced's are, is captured black, but for the system
+#            bars Android may draw over it
 # The raw dumps a fact was read from (dumpsys connectivity, the screens' XML) stay under the run's build/gaps-runs.
 OBSERVER_A=$OBSERVER_PKG
 OBSERVER_B=$OBSERVER_PKG.peer
@@ -1782,15 +1783,10 @@ vpn_lookup() {
     error=$(sed -n 's/.* error=\([^ ]*\).*/\1/p' <<<"$said")
     vpn_fact "$1 lookup trial=$LOOKUP_TRIAL name=$name reached=${reached:-none} answer=${answer:--} ms=${ms:--} error=${error:--}"
 }
-# The status bar's icons that name a VPN, from a dump of the screen before the shade is pulled down (the key icon has
-# no text, only a content description); the notification shade as a user pulls it down, read from a dump of the
-# screen, its texts and its content descriptions; and the notifications Android holds.
+# The notification shade as a user pulls it down, read from a dump of the screen: its texts, and its content
+# descriptions, by which the VPN's icon is read (it has no text); and the notifications Android holds. A dump of the
+# screen with the shade up holds the shade; one without it holds the app on top, not the status bar, so none is read.
 vpn_shade() {
-    if dump_to "$KEEP/statusbar-$1.xml"; then
-        { screen_texts "$KEEP/statusbar-$1.xml"; ui_descs "$KEEP/statusbar-$1.xml"; } | grep -i 'vpn' | sed "s/^/$1 statusbar /" >>"$VPN_FILE" || true
-    else
-        vpn_fact "$1 statusbar (no dump)"
-    fi
     a shell cmd statusbar expand-notifications </dev/null >/dev/null 2>&1 || true
     sleep 2
     if dump_to "$KEEP/shade-$1.xml"; then
@@ -2085,12 +2081,14 @@ one_vpn_owner() {
 # setup_done, as the project's checks set them. With ADR 0047's switch off and no code set, Advanced's lock asks for
 # nothing (its gate is open). Read back and recorded under the label $1.
 advanced_ready() {
-    local profile setup
+    local profile setup summary
     a shell am force-stop "$ADVANCED" </dev/null
     a shell run-as "$ADVANCED" sh -c "'mkdir -p /data/data/$ADVANCED/no_backup && printf off > /data/data/$ADVANCED/no_backup/profile && echo seen=what,profile,retention,tool,start > /data/data/$ADVANCED/no_backup/setup && echo summary=off >> /data/data/$ADVANCED/no_backup/setup'" </dev/null >/dev/null 2>&1 || true
     profile=$(a shell run-as "$ADVANCED" cat "/data/data/$ADVANCED/no_backup/profile" </dev/null 2>/dev/null | tr -d '\r' | head -1)
-    setup=$(a shell run-as "$ADVANCED" cat "/data/data/$ADVANCED/no_backup/setup" </dev/null 2>/dev/null | tr -d '\r' | sed -n 's/^seen=//p' | head -1)
-    vpn_fact "$1 setup advanced-ready method=debug-files profile=${profile:-none} setup_seen=${setup:-none}"
+    setup=$(a shell run-as "$ADVANCED" cat "/data/data/$ADVANCED/no_backup/setup" </dev/null 2>/dev/null | tr -d '\r') || setup=""
+    summary=$(sed -n 's/^summary=//p' <<<"$setup" | head -1)
+    setup=$(sed -n 's/^seen=//p' <<<"$setup" | head -1)
+    vpn_fact "$1 setup advanced-ready method=debug-files profile=${profile:-none} setup_seen=${setup:-none} summary=${summary:-none}"
 }
 # Advanced's screen as the dump $2 shows it, onboarding's and the lock's, under the label $1.
 advanced_screen_fact() {
