@@ -1629,8 +1629,9 @@ impl Engine {
     }
 
     /// What Android says of the network beneath, for the encrypted resolver: whether it is behind a captive portal
-    /// (`portal`: while it is, no failure counts), whether Android validated it (`validated`: when it becomes so, the
-    /// holds of the encrypted ways go, [`crate::ladder::Ladder::network`]), and its search domains (local names).
+    /// (`portal`: while it is, a reset holds a way only as long as a refusal), whether Android validated it
+    /// (`validated`: when it becomes so after a portal, or first on a network, the holds of the encrypted ways go,
+    /// [`crate::ladder::Ladder::network`]), and its search domains (local names).
     pub fn dns_network(&self, portal: bool, validated: bool, domains: &str) {
         self.shared.resolver.network(portal, validated, domains);
     }

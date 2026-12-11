@@ -27,17 +27,18 @@
 #      way answers; port 853 blocked fails the DoT preset over to the next way, and with "only this resolver" to
 #      nothing at all; an injected answer reaches a name that goes encrypted never, and the app only through the
 #      fallback;
-#   7. behind a captive portal no failure counts; on a network Android has not validated, and that is not behind a
-#      portal, failures count; and once Android validates the network, the holds made before go (2026-12-11).
+#   7. behind a captive portal failures count, a reset holding a way only as long as a refusal (the fix's review,
+#      2026-12-11: the network can make Android say portal); on a network Android has not validated, failures count
+#      as anywhere; and once Android validates the network after a portal, the holds made before go (2026-12-11).
 #      Android's own validation reaches the engine where the emulator reaches the internet; the portal and "not
 #      validated" are set by debug commands, since no emulator here sits behind a real portal (the lab's portal
 #      container serves its selftest);
 #  7b. on a network Android does not validate and that is not behind a portal, with ODoH dropped by the censor (the
 #      relay and both targets, whose own DoH is the next rung), the lookups after the first are answered by a preset
 #      within their deadline, in strict so that nothing else can answer: the ladder holds the dropped steps, where
-#      until 2026-12-11 every lookup waited them out again and failed, as the same lookups still do behind a portal
-#      (the case's control). Android's own state where the emulator cannot validate its network (one started with
-#      `-dns-server`), else told by the debug commands;
+#      until 2026-12-11 every lookup waited them out again and failed, as the same lookups still do with the ways
+#      started afresh before each (the case's control). Android's own state where the emulator cannot validate its
+#      network (one started with `-dns-server`), else told by the debug commands;
 #   8. a WireGuard endpoint's name goes the encrypted way;
 #   9. a network's search domains (review S-C1): `com` is refused; a name under the network's own domain goes the
 #      encrypted way first and to the network's resolver only when the internet does not know it;
@@ -598,9 +599,12 @@ all_pass
 "$LAB" censor resolver pass >/dev/null
 dump dns-choice odoh >/dev/null
 
-# 7. Behind a captive portal no failure counts: told the network is behind one and not validated, as Android says
-# behind one (debug commands: no emulator here sits behind a real portal). The ways start afresh, so that no hold of
-# the steps before hides one: none may come. Every encrypted front resets the TLS hello, which fails each step at once.
+# 7. Behind a captive portal failures count (the fix's review, 2026-12-11: a network can make Android say it is behind
+# one), and a reset holds a way only as long as a refusal, since a portal resets or answers every TLS hello: told the
+# network is behind one and not validated, as Android says behind one (debug commands: no emulator here sits behind a
+# real portal). The ways start afresh, so that no hold of the steps before is counted. Every encrypted front resets the
+# TLS hello, which fails each step at once. Then the fronts pass again: a held step is not tried until its hold ends,
+# so the holds go within seconds only if they were brief; off the portal a reset holds six minutes.
 fresh_resolver
 dump dns-validated off dns-portal on >/dev/null
 sleep 1
@@ -609,8 +613,14 @@ grep -q "dns-portal 1" <<<"$status" && grep -q "dns-validated 0" <<<"$status" ||
     fail "the engine was not told the network is behind a captive portal and not validated: $(grep -E '^ *dns-(validated|portal) ' <<<"$status" | tr -d ' ' | tr '\n' ' ')"
 for front in relay target-a target-b doh dot; do "$LAB" censor "$front" reset >/dev/null; done
 lookup "$(fresh)" >/dev/null
-expect "behind a captive portal, the failures held no way" "$(held)" 0
+made=$(held)
+[ "$made" -ge 1 ] || fail "behind a captive portal, the failures held no way"
+all_pass
+cleared() { [ "$(held)" = 0 ]; }
+within 40 cleared || fail "behind a captive portal, the resets' holds lasted longer than a refusal's: $(held) held after 40 s"
+ok "behind a captive portal, the failures held ways ($made held), the resets only as long as a refusal (none held within 40 s)"
 # No longer behind the portal, still not validated: the failures count (2026-12-11), as on any network.
+for front in relay target-a target-b doh dot; do "$LAB" censor "$front" reset >/dev/null; done
 dump dns-portal off >/dev/null
 sleep 1
 grep -q "dns-portal 0" <<<"$(dump)" || fail "the engine was not told the network is no longer behind a captive portal"
@@ -618,10 +628,10 @@ lookup "$(fresh)" >/dev/null
 made=$(held)
 [ "$made" -ge 1 ] || fail "not validated and not behind a captive portal, the failures held no way"
 ok "not validated and not behind a captive portal, the failures held ways ($made held)"
-# Validated: the holds made before go, as after a portal where the user signed in.
+# Validated, the portal having been there since the network was last validated: the holds made before go, as after a
+# portal where the user signed in.
 all_pass
 dump dns-validated "$validated_again" dns-portal android >/dev/null
-cleared() { [ "$(held)" = 0 ]; }
 within 10 cleared || fail "once the network was validated, the holds made before stayed: $(held) held"
 ok "once the network was validated, the holds made before went ($made held before, $(held) now)"
 
@@ -632,14 +642,14 @@ ok "once the network was validated, the holds made before went ($made held befor
 # lookups hold them, and the lookups after the first are answered by a preset. The first few, until each dropped
 # step was held once, may still meet one coming due and fail a try; Android asks again, and the steps that try held
 # are passed by then. Android's own state where it cannot validate the network here; else the debug commands. First
-# the control, behind a portal, where no failure counts as on every unvalidated network before: the same lookups
-# fail, so that what answers them after is the holds.
+# the control: the same lookups, each with the ways started afresh before it, so that none is held, as on every
+# unvalidated network before: they fail, so that what answers them after is the holds.
 if [ "$validated_again" = android ]; then
     dump dns-validated off dns-portal off >/dev/null
-    portal_back=off state="told by the debug commands, Android having validated the network"
+    state="told by the debug commands, Android having validated the network"
 else
     dump dns-validated android dns-portal android >/dev/null
-    portal_back=android state="Android's own state"
+    state="Android's own state"
 fi
 sleep 1
 status=$(dump)
@@ -659,16 +669,15 @@ timed() {
     took=$((($(date +%s%N) - started) / 100000000))
     echo "$got/$((took / 10)).$((took % 10))s"
 }
-dump dns-portal on >/dev/null
 control=""
-for i in 1 2 3; do control="$control $(timed "name-${stamp}1$i.dnslab.test")"; done
-[ "$(held)" = 0 ] || fail "the control, behind a portal with ODoH dropped: failures held ways ($(held) held)"
+for i in 1 2 3; do
+    fresh_resolver
+    control="$control $(timed "name-${stamp}1$i.dnslab.test")"
+done
 case $control in
-    *10.53.*) fail "the control, behind a portal with ODoH dropped: a lookup was answered, so the case below would not tell the holds' work ($control)" ;;
+    *10.53.*) fail "the control, the ways afresh before each lookup with ODoH dropped: a lookup was answered, so the case below would not tell the holds' work ($control)" ;;
 esac
-dump dns-portal "$portal_back" >/dev/null
-sleep 1
-grep -q "dns-portal 0" <<<"$(dump)" || fail "the engine was not told the network is no longer behind a portal"
+fresh_resolver
 first=$(timed "name-${stamp}20.dnslab.test")
 ANSWERED_AFTER=6
 answered=0
@@ -688,11 +697,11 @@ for i in $(seq 1 "$ANSWERED_AFTER"); do
         last_failed=$i
     fi
 done
-said="the control behind a portal:$control; then the first lookup $first, then$results; held $(held), way $(way); $state"
+said="the control, the ways afresh before each:$control; then the first lookup $first, then$results; held $(held), way $(way); $state"
 [ "$answered" -ge $((ANSWERED_AFTER - 2)) ] && [ -z "$last_failed" ] ||
     fail "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset, the last one ${last_failed:+not }included ($said)"
 [[ "$(way)" == preset* ]] || fail "not validated and not behind a portal, ODoH dropped: the way is not a preset ($said)"
-ok "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline, none behind a portal ($said)"
+ok "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline, none in the control ($said)"
 all_pass
 dump dns-strict off dns-validated "$validated_again" dns-portal android >/dev/null
 fi

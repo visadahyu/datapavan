@@ -1264,8 +1264,9 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeDns<'ca
 }
 
 /// `Engine.nativeDnsNetwork(portal, validated, domains)`: what Android says of the network beneath, kept for the
-/// engines to come: whether it is behind a captive portal (no failure counts while it is), whether it is validated
-/// (when it becomes so, the holds go) and its search domains, by spaces (local names).
+/// engines to come: whether it is behind a captive portal (a reset holds a way only as long as a refusal while it is),
+/// whether it is validated (when it becomes so after a portal, or first on a network, the holds go) and its search
+/// domains, by spaces (local names).
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeDnsNetwork(portal: Boolean, validated:
 // Boolean, domains: String)`.
 #[unsafe(no_mangle)]

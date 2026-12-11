@@ -112,9 +112,10 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    name of the internet either. The engine learns only within a rung (the step that answered last is tried first there)
    and climbs back as soon as a higher step's hold ends. Holds: 5 s after a timeout, a refusal or an error,
    doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; 6 hours
-   after a 401, until the key's fetch (point 5); none while Android says the network is behind a captive portal; the
-   holds go when it becomes validated, but a 401's (until 2026-12-11, none while the network was not validated: "A
-   network Android does not validate", below); all cleared, with everything learned and the answers kept, on a change
+   after a 401, until the key's fetch (point 5); behind a captive portal, a reset or a certificate that does not check
+   holds as a refusal does; the holds go, but a 401's, when the network becomes validated after a portal or for the
+   first time (until 2026-12-11, none while the network was not validated: "A network Android does not validate",
+   below); a failure never cuts a running hold short; all cleared, with everything learned and the answers kept, on a change
    of network, but kept when only strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed
    by a network's name.
 7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Local names
@@ -352,14 +353,21 @@ the presets that answered (0 of 9 tries); on an emulator whose network was valid
 of 20, by the presets). The coordinator decided, and the maintainer held the signing of Advanced's first release for
 it:
 
-1. **Failures count unless Android says the network is behind a captive portal** (`NET_CAPABILITY_CAPTIVE_PORTAL`),
-   not whenever it is not validated (`NET_CAPABILITY_VALIDATED`). The network part hands the engine both
-   (`Engine.nativeDnsNetwork(portal, validated, domains)`, `Ladder::network`), and the debug dump says both
-   (`dns-validated`, `dns-portal`).
-2. **The holds go when the network becomes validated,** on Android's edge from not validated to validated, and on no
-   other change of what Android says. Behind a portal, the steps tried in the seconds before Android finds it may be
-   held for what the portal did (360 s where it answers TLS with its own certificate), and once the user has signed
-   in they would send names to lower rungs for minutes. Three things stay:
+1. **Failures count on every network,** whatever Android says of it. Behind a captive portal
+   (`NET_CAPABILITY_CAPTIVE_PORTAL`) a reset or a certificate that does not check holds a step as a refusal does,
+   from 5 s doubling to 60 s, not 360 s, since a portal does that to every connection; a 401 holds as anywhere, since
+   no portal can give one. The network part hands the engine both what Android says of a portal and whether it
+   validated the network (`NET_CAPABILITY_VALIDATED`; `Engine.nativeDnsNetwork(portal, validated, domains)`,
+   `Ladder::network`), and the debug dump says both (`dns-validated`, `dns-portal`).
+2. **The holds go when the network becomes validated after a portal, or for the first time,** on Android's edge from
+   not validated to validated, when Android said the network was behind a portal since it last validated it, or had
+   not validated it since the last change of network; on no other change of what Android says. Behind a portal, the
+   steps tried in the seconds before Android finds it, and while it lasts, may be held for what the portal did (360 s
+   where it answers TLS with its own certificate before it is found), and once the user has signed in they would send
+   names to lower rungs for up to minutes; a portal also comes back on a network Android had validated, when a session
+   ends there. Validation lost and found again with no portal in between clears nothing: the network can make Android
+   check it again (a stall of its traffic) and fail one check, which would free the steps a censor struck inside the
+   censor's window. Three things stay:
    - **a 401's hold:** it is the target's own answer, inside TLS that Android's roots checked, which no portal can
      give, and the key's fetch ends it (point 5); cleared, the next lookup through the pair would only meet the 401
      again;
@@ -368,11 +376,27 @@ it:
    - **the answers kept.**
 
    An attempt planned before the edge records nothing when it ends (`Ladder::epoch`): its failure may still be the
-   portal's.
+   portal's. A 401 it meets still holds its pair, since the key's refetch holds it apart from the lookup's record, and
+   no portal can give a 401.
+3. **A failure never cuts a running hold short** (the review's finding 3): a failure of an attempt already on its way
+   when its step was held says nothing new, so a hold that would end later stays as it is, a 401's not cut to a
+   timeout's, nor a reset's to a refusal's.
 
-**What it leaves:** a network that comes out of a portal without being validated keeps the holds made before the
-portal was found until they end (at most 360 s, or a change of network). A portal Android does not report as one holds
-the steps it breaks for their back-off, as any network that breaks them does.
+**The fix's review (2026-12-11).** As first written, point 1 counted no failure behind a portal. One independent
+review (an engine and security reviewer, Opus) found no critical issue and one major one: the network can make Android
+say it is behind a portal, by answering Android's plain-HTTP check, or on Android 11 and later with a capport API
+(RFC 8910) that says captive, so a hostile network could have kept every failure from counting, for as long as it
+liked, and brought back the 0 of 9 that this section fixes. With the holds now going at the sign-in (point 2), the
+exemption was no longer needed: point 1 counts failures behind a portal too, and only shortens what a portal does to
+every connection. Its two minor findings became point 2's "no portal in between" and point 3; its notes on this
+section's words are taken in above.
+
+**What it leaves:** a network that comes out of a portal without being validated keeps the holds until they end (at
+most 60 s for what was held behind the portal, 360 s for what was held before it was found, 6 hours for a 401's, or a
+change of network). The holds made before Android found a portal steer the lookups while it lasts. A portal Android does
+not report as one holds the steps it breaks for their back-off, as any network that breaks them does. A network that
+says it is behind a portal holds what it resets for a minute at most where any other would for six: it can make the
+ways it resets be asked again every minute, at the cost of one quick failure each time, since a reset fails at once.
 
 **Checked:** the ladder's unit tests (failures count on a network neither validated nor behind a portal; none behind a
 portal, a 401's included; the holds but a 401's go on the edge to validated, and not when Android says the same again,

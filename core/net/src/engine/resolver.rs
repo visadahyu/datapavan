@@ -3234,8 +3234,11 @@ mod tests {
         assert_eq!(fake.seen(Carry::Network).len(), 0);
     }
 
+    /// The fix's review, 2026-12-11: a network can make Android say it is behind a captive portal, so the ways that
+    /// fail behind one are held too (a reset as briefly as a refusal), and the next lookup goes to the next way at
+    /// once; the sign-in, when Android validates the network, frees them.
     #[tokio::test(flavor = "current_thread")]
-    async fn behind_a_captive_portal_failures_hold_nothing() {
+    async fn behind_a_captive_portal_the_failing_ways_are_held_until_the_sign_in() {
         let (shared, fake) = resolving("");
         shared.resolver.network(true, false, "");
         assert!(
@@ -3244,11 +3247,28 @@ mod tests {
                 .status()
                 .contains("\nvalidated 0\nportal 1\nheld 0\n")
         );
-        for carry in [Carry::Odoh, Carry::Doh, Carry::Dot] {
-            fake.does(carry, Does::Fail(Failure::Tampered));
-        }
-        let _ = answer(&shared, &app_query("portal.example.com", 1), false, None).await;
-        assert!(shared.resolver.status().contains("\nheld 0\n"));
+        fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+        let (first, _) =
+            read(answer(&shared, &app_query("first.example.com", 1), false, None).await);
+        assert!(first.is_some(), "the next way answered");
+        let asked = fake.seen(Carry::Odoh).len();
+        assert!(asked >= 1);
+        assert!(!shared.resolver.status().contains("\nheld 0\n"));
+        let (second, _) =
+            read(answer(&shared, &app_query("second.example.com", 1), false, None).await);
+        assert!(second.is_some());
+        assert_eq!(
+            fake.seen(Carry::Odoh).len(),
+            asked,
+            "ODoH held, not asked again"
+        );
+        shared.resolver.network(false, true, "");
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("\nvalidated 1\nportal 0\nheld 0\n")
+        );
     }
 
     /// 2026-12-11: on a network Android does not validate, and that is not behind a portal, the ways that fail are

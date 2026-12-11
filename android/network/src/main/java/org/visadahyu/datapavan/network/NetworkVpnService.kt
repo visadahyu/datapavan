@@ -331,9 +331,10 @@ class NetworkVpnService : VpnService() {
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (network != current) return
-            // Behind a captive portal the encrypted ways' failures do not count; on a network Android merely has not
-            // validated they do, since Android's own check may be what that network blocks; and once Android validates
-            // the network, the holds made before go (W8, part 1, point 6; the measurement of 2026-12-11).
+            // The encrypted ways' failures count on every network: Android's own check may be what a network blocks,
+            // and a network can make Android say it is behind a captive portal. Behind one, a reset holds a way only as
+            // long as a refusal; once Android validates the network after a portal, or first, the holds made before go
+            // (W8, part 1, point 6; the measurement and the review of 2026-12-11).
             tellDnsNetwork(
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),

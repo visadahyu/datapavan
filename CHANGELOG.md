@@ -17,10 +17,10 @@ published as previews: no one outside the project has reviewed their code or the
 - Datapavan Advanced: on a network that Android has not confirmed reaches the internet, a way of encrypted DNS that
   fails is now set aside for a while, as on any other network, and the next way answers (ADR 0042, point 6). In 0.2.0
   no failure counted on such a network, so a network that dropped the first way, Oblivious DoH, while Android could
-  not confirm the network either, left the apps that go directly with no answer to their lookups. Only behind a
-  sign-in page that Android has recognised (a captive portal) do failures still not count, since the page answers in
-  place of the internet; and the ways set aside are tried again as soon as Android confirms the network, except an
-  Oblivious DoH pair whose target changed its key, which waits for the new key.
+  not confirm the network either, left the apps that go directly with no answer to their lookups. Behind a sign-in
+  page that Android has recognised (a captive portal), a way the page cuts off is set aside only briefly, since the page
+  does that to every connection; and once you have signed in and Android confirms the network, the ways set aside are
+  tried again at once, except an Oblivious DoH pair whose target changed its key, which waits for the new key.
 - On Android 10 the audit no longer takes access it cannot read as access an app does not have (ADR 0059). Android 10
   lets no ordinary app read another app's display over other apps, usage access, install unknown apps or VPN
   permission, and the audit said nothing of them, as if it had looked. It now says, on each app's page and its plain

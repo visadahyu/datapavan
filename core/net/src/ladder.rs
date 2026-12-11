@@ -13,13 +13,15 @@
 //! **Holds.** A step that timed out, or was refused, or answered with an error, is held for a short back-off,
 //! doubling from [`BACKOFF_FIRST`] to [`BACKOFF_MOST`]; one whose connection was reset or whose answer was
 //! tampered with (a certificate that does not check) is held [`HOLD_TAMPERED`], as long as a measured censor
-//! keeps blocking after it struck (FOCI 2025: up to 360 s). While Android says the network beneath is behind a
-//! captive portal, no failure counts; on a network Android merely has not validated, they count as on any other: a
-//! network that blocks Android's own connectivity check but carries the internet would otherwise have every lookup
-//! wait out the steps a censor drops, never reaching the rungs below that answer (measured on 2026-12-11: 0 of 9
-//! lookups answered on an emulator whose network Android never validated, 20 of 20 on one it did). When the network
-//! becomes validated, the holds go but a 401's ([`Ladder::network`]): the steps tried in the seconds before Android
-//! found a portal may be held for what the portal did. A change of network clears every hold and everything
+//! keeps blocking after it struck (FOCI 2025: up to 360 s). Failures count on every network, whatever Android says of
+//! it: a network that blocks Android's own connectivity check but carries the internet would otherwise have every
+//! lookup wait out the steps a censor drops, never reaching the rungs below that answer (measured on 2026-12-11: 0 of
+//! 9 lookups answered on an emulator whose network Android never validated, 20 of 20 on one it did), and a network
+//! can make Android say it is behind a captive portal (an answer to Android's plain-HTTP check, or a capport API that
+//! says captive), so a portal cannot be a reason to count nothing either (the fix's review, 2026-12-11). Behind a
+//! portal, a reset or a certificate that does not check holds a step as briefly as a timeout, since a portal does that
+//! to every connection. When the network becomes validated after a portal, or for the first time, the holds go but a
+//! 401's ([`Ladder::network`]): they may be held for what the portal did. A change of network clears every hold and everything
 //! learned: what the network part learns lives in memory only, for the network it is on, and is never keyed by a
 //! network's name (a list of networks where encrypted DNS failed would be evidence in a phone search). An attempt
 //! planned before such a change and ended after it records nothing: it was asked on the network before, or ran out
@@ -150,7 +152,8 @@ pub enum Failure {
 struct Hold {
     until: Instant,
     backoff: Duration,
-    /// A 401's: only the key's fetch ([`Ladder::release`]), [`HOLD_KEY`] or a change of network ends it.
+    /// A 401's: only the key's fetch ([`Ladder::release`]), an answer of the step ([`Ladder::answered`]),
+    /// [`HOLD_KEY`] or a change of network ends it; no later failure of the step cuts it short ([`Ladder::failed`]).
     key: bool,
 }
 
@@ -174,10 +177,15 @@ pub struct Ladder {
     holds: Vec<(Step, Hold)>,
     /// Within each rung, the step that answered last, by the rung's place.
     learned: [Option<Step>; 5],
-    /// Android says the network beneath is behind a captive portal: no failure counts.
+    /// Android says the network beneath is behind a captive portal: a reset or a certificate that does not check holds
+    /// a step as a refusal does.
     portal: bool,
     /// Android says it validated the network beneath.
     validated: bool,
+    /// Android said the network is behind a captive portal since it last validated it.
+    portal_seen: bool,
+    /// Android validated the network beneath since the last change of network ([`Ladder::reset`]).
+    validated_here: bool,
     now: Now,
     /// Raised by each [`Ladder::reset`] and [`Ladder::forget`], and when the network becomes validated.
     epoch: u64,
@@ -190,6 +198,8 @@ impl Default for Ladder {
             learned: [None; 5],
             portal: false,
             validated: true,
+            portal_seen: false,
+            validated_here: false,
             now: Now::Unknown,
             epoch: 0,
         }
@@ -240,11 +250,19 @@ impl Ladder {
         !setup.strict && setup.choice != Choose::Only
     }
 
-    /// `step` failed by `failure` at `now`: nothing is held while Android says the network is behind a captive portal.
+    /// `step` failed by `failure` at `now`. Behind a captive portal, a reset or a certificate that does not check holds
+    /// the step as a refusal does, from [`BACKOFF_FIRST`] doubling to [`BACKOFF_MOST`], not [`HOLD_TAMPERED`]: a
+    /// portal does that to every connection, and the network is the one that says it is behind one. A 401 holds as
+    /// anywhere: it is the target's own answer, inside TLS, which no portal can give. A hold still running that would
+    /// end later than this failure's stays as it is: the failure is of an attempt already on its way when the step was
+    /// held, and says nothing new (a 401's hold is never cut to a timeout's).
     pub fn failed(&mut self, step: Step, failure: Failure, now: Instant) {
-        if self.portal {
-            return;
-        }
+        let failure = if self.portal && failure == Failure::Tampered {
+            Failure::Refused
+        } else {
+            failure
+        };
+        let running = self.hold(step).filter(|h| h.until > now).map(|h| h.until);
         let before = self.hold(step).map(|h| h.backoff);
         let hold = if failure == Failure::Tampered || failure == Failure::Key {
             Hold {
@@ -265,6 +283,9 @@ impl Ladder {
                 key: false,
             }
         };
+        if running.is_some_and(|until| until >= hold.until) {
+            return;
+        }
         self.holds.retain(|(s, _)| *s != step);
         self.holds.push((step, hold));
         if self.learned(step.rung()) == Some(step) {
@@ -312,28 +333,40 @@ impl Ladder {
         }
     }
 
-    /// What Android says of the network beneath: whether it is behind a captive portal (`portal`), while which no
-    /// failure counts, and whether Android validated it (`validated`). A network that is not validated and not behind
-    /// a portal counts failures as any other: Android's check of the network may be what is blocked there.
+    /// What Android says of the network beneath: whether it is behind a captive portal (`portal`), behind which a reset
+    /// or a certificate that does not check holds a step only as long as a refusal ([`Ladder::failed`]), and whether
+    /// Android validated it (`validated`). Failures count either way: Android's check of the network may be what is
+    /// blocked, and the network itself can make Android say it is behind a portal.
     ///
-    /// When the network becomes validated, every hold goes but a 401's: behind a portal, the steps tried in the
-    /// seconds before Android found it are held for what the portal did (a portal that answers TLS with its own
-    /// certificate holds a step [`HOLD_TAMPERED`]), and once the user signed in they would send names to lower rungs
-    /// for minutes. A 401's hold stays: it is the target's own answer, inside TLS that Android's roots checked, which
-    /// no portal can give, and the key's fetch ends it (ADR 0042, point 5); cleared here, the next lookup through the
-    /// pair would only meet the 401 again. What was learned within each rung stays, since only a real answer teaches
-    /// it and it never orders one rung before another, and so do the answers kept. An attempt planned before records
-    /// nothing as it ends ([`Ladder::epoch`]): its failure may still be the portal's.
+    /// When the network becomes validated after Android said it was behind a portal, or for the first time since the
+    /// last change of network, every hold goes but a 401's: the steps tried in the seconds before Android found the
+    /// portal, and while it lasted, are held for what the portal did (before it was found, a portal that answers TLS
+    /// with its own certificate holds a step [`HOLD_TAMPERED`]; a portal also comes back on a network Android had
+    /// validated, when a session ends), and once the user signed in they would send names to lower rungs for up to
+    /// minutes. Validation lost and found again with no portal in between clears nothing: a network that makes Android
+    /// check it again (a stall of its traffic) and fails one check would otherwise free, inside a censor's window, the
+    /// steps the censor struck (the fix's review, 2026-12-11). A 401's hold stays: it is the target's own
+    /// answer, inside TLS that Android's roots checked, which no portal can give, and the key's fetch ends it (ADR 0042,
+    /// point 5); cleared here, the next lookup through the pair would only meet the 401 again. What was learned within
+    /// each rung stays, since only a real answer teaches it and it never orders one rung before another, and so do the
+    /// answers kept. An attempt planned before records nothing as it ends ([`Ladder::epoch`]): its failure may still be
+    /// the portal's.
     pub fn network(&mut self, portal: bool, validated: bool) {
-        if validated && !self.validated {
+        self.portal_seen |= portal;
+        if validated && !self.validated && (self.portal_seen || !self.validated_here) {
             self.holds.retain(|(_, h)| h.key);
             self.epoch = self.epoch.wrapping_add(1);
+        }
+        if validated {
+            self.validated_here = true;
+            self.portal_seen = portal;
         }
         self.portal = portal;
         self.validated = validated;
     }
 
-    /// Whether Android says the network beneath is behind a captive portal: no failure counts while it is.
+    /// Whether Android says the network beneath is behind a captive portal: a reset or a certificate that does not
+    /// check holds a step only as long as a refusal while it is.
     #[must_use]
     pub fn portal(&self) -> bool {
         self.portal
@@ -349,6 +382,8 @@ impl Ladder {
     /// does what an attempt planned before learns as it ends ([`Ladder::epoch`]).
     pub fn reset(&mut self) {
         self.holds.clear();
+        self.validated_here = false;
+        self.portal_seen = self.portal;
         self.learned = [None; 5];
         self.now = Now::Unknown;
         self.epoch = self.epoch.wrapping_add(1);
@@ -537,8 +572,11 @@ mod tests {
         assert_eq!(ladder.plan(&setup(), at)[0], Step::Pair(0));
     }
 
+    /// The fix's review, 2026-12-11, finding 1: a network can make Android say it is behind a captive portal, so
+    /// failures count behind one too. A reset or a certificate that does not check holds there as a refusal does,
+    /// since a portal does that to every connection; a 401 holds as anywhere.
     #[test]
-    fn behind_a_captive_portal_no_failure_counts() {
+    fn behind_a_captive_portal_failures_count_and_a_reset_holds_as_briefly_as_a_refusal() {
         let mut ladder = Ladder::default();
         let at = Instant::now();
         ladder.network(true, false);
@@ -547,18 +585,91 @@ mod tests {
         ladder.failed(Step::Pair(1), Failure::Timeout, at);
         ladder.failed(Step::TargetDoh(0), Failure::Refused, at);
         ladder.failed(Step::TargetDoh(1), Failure::Key, at);
+        assert_eq!(ladder.held(at), 4);
         assert_eq!(
             ladder.plan(&setup(), at),
-            Ladder::default().plan(&setup(), at)
+            [Step::Preset(3), Step::Preset(5)],
+            "the presets at once"
         );
-        assert_eq!(ladder.held(at), 0);
-        // Validated even while Android still says portal (never seen; the portal wins): nothing counts.
+        let after = at + BACKOFF_FIRST;
+        assert_eq!(
+            ladder.plan(&setup(), after),
+            [
+                Step::Pair(0),
+                Step::Pair(1),
+                Step::TargetDoh(0),
+                Step::Preset(3),
+                Step::Preset(5)
+            ],
+            "the reset held 5 s, not six minutes; the 401 holds on"
+        );
+        // Resets again double as refusals do, never past a minute.
+        let mut last = after;
+        for i in 0..10 {
+            last = after + Duration::from_secs(i);
+            ladder.failed(Step::Pair(0), Failure::Tampered, last);
+        }
+        assert_ne!(
+            ladder.plan(&setup(), last + Duration::from_secs(59))[0],
+            Step::Pair(0)
+        );
+        assert_eq!(ladder.plan(&setup(), last + BACKOFF_MOST)[0], Step::Pair(0));
+        // Validated while Android still says portal (never seen; the portal wins): a reset still holds briefly.
         ladder.network(true, true);
-        ladder.failed(Step::Pair(0), Failure::Timeout, at);
-        assert_eq!(ladder.held(at), 0);
+        ladder.failed(Step::Pair(1), Failure::Tampered, last);
+        assert_eq!(
+            ladder.plan(&setup(), last + BACKOFF_MOST)[..2],
+            [Step::Pair(0), Step::Pair(1)]
+        );
+        // Out of the portal, a reset holds six minutes again.
         ladder.network(false, true);
-        ladder.failed(Step::Pair(0), Failure::Timeout, at);
-        assert_eq!(ladder.held(at), 1);
+        ladder.failed(Step::Pair(1), Failure::Tampered, last);
+        assert!(
+            !ladder
+                .plan(&setup(), last + BACKOFF_MOST)
+                .contains(&Step::Pair(1))
+        );
+    }
+
+    /// The fix's review, 2026-12-11, finding 3: a failure of an attempt already on its way when its step was held
+    /// never shortens the hold, so a 401's and a reset's stay as they are.
+    #[test]
+    fn a_later_failure_never_cuts_a_running_hold_short() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        let soon = at + Duration::from_millis(100);
+        ladder.failed(Step::Pair(0), Failure::Key, at);
+        ladder.failed(Step::Pair(0), Failure::Timeout, soon);
+        ladder.failed(Step::Pair(1), Failure::Tampered, at);
+        ladder.failed(Step::Pair(1), Failure::Refused, soon);
+        assert_eq!(
+            ladder.plan(&setup(), at + Duration::from_secs(359))[0],
+            Step::TargetDoh(0)
+        );
+        assert_eq!(
+            ladder.plan(&setup(), at + HOLD_TAMPERED)[0],
+            Step::Pair(1),
+            "the reset's six minutes, not a refusal's seconds"
+        );
+        assert!(
+            !ladder
+                .plan(&setup(), at + Duration::from_hours(5))
+                .contains(&Step::Pair(0)),
+            "the 401's hold"
+        );
+        // Still a 401's: the edge to validated after a portal keeps it.
+        ladder.network(true, false);
+        ladder.network(false, true);
+        assert!(!ladder.plan(&setup(), at).contains(&Step::Pair(0)));
+        assert!(ladder.plan(&setup(), at).contains(&Step::Pair(1)));
+        // A longer hold replaces a running one: a timeout's by a reset's.
+        ladder.failed(Step::TargetDoh(0), Failure::Timeout, at);
+        ladder.failed(Step::TargetDoh(0), Failure::Tampered, soon);
+        assert!(
+            !ladder
+                .plan(&setup(), at + BACKOFF_MOST)
+                .contains(&Step::TargetDoh(0))
+        );
     }
 
     /// 2026-12-11: on a network Android never validated, a censor that dropped ODoH had every lookup wait out the
@@ -602,14 +713,14 @@ mod tests {
         ladder.failed(Step::Pair(1), Failure::Key, at);
         ladder.answered(Step::Preset(5));
         let epoch = ladder.epoch();
-        // Android finds the portal: the holds made before stay, and none comes while it lasts.
+        // Android finds the portal: the holds made before stay, and failures behind it count.
         ladder.network(true, false);
         ladder.failed(Step::TargetDoh(1), Failure::Tampered, at);
-        assert_eq!(ladder.held(at), 3);
+        assert_eq!(ladder.held(at), 4);
         // Leaving the portal unvalidated, or told the same again, is no edge: the holds stay.
         ladder.network(false, false);
         ladder.network(true, false);
-        assert_eq!(ladder.held(at), 3);
+        assert_eq!(ladder.held(at), 4);
         assert_eq!(ladder.epoch(), epoch);
         // Signed in: Android validates the network. Every hold goes but the 401's, what was learned within a rung
         // stays, and so does the way now; what was planned before records nothing.
@@ -631,17 +742,33 @@ mod tests {
         ladder.failed(Step::Pair(0), Failure::Timeout, at);
         ladder.network(false, true);
         assert_eq!(ladder.held(at), 2);
-        // Validation lost (failures still count) and found again: the holds go again.
+        // Validation lost (failures still count) and found again with no portal in between: the holds stay, those
+        // made while validated too (the fix's review, finding 2: a censor's holds are not freed by a failed check).
         ladder.network(false, false);
         ladder.failed(Step::TargetDoh(0), Failure::Timeout, at);
         assert_eq!(ladder.held(at), 3);
+        let epoch = ladder.epoch();
+        ladder.network(false, true);
+        assert_eq!(ladder.held(at), 3);
+        assert_eq!(ladder.epoch(), epoch);
+        // A portal comes back on the network Android had validated (a session ended): after the sign-in, the holds
+        // go again, those made while it was validated too, but the 401's.
+        ladder.failed(Step::TargetDoh(1), Failure::Tampered, at);
+        ladder.network(true, false);
         ladder.network(false, true);
         assert_eq!(ladder.held(at), 1);
         assert!(
             !ladder.plan(&setup(), at).contains(&Step::Pair(1)),
             "the 401's hold stays"
         );
+        assert_ne!(ladder.epoch(), epoch);
         ladder.release(Step::Pair(1));
+        assert_eq!(ladder.held(at), 0);
+        // A change of network, then its first validation with no portal: the holds made before it go.
+        ladder.network(false, false);
+        ladder.reset();
+        ladder.failed(Step::Pair(0), Failure::Tampered, at);
+        ladder.network(false, true);
         assert_eq!(ladder.held(at), 0);
     }
 
