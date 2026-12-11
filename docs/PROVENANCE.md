@@ -73,7 +73,8 @@ Play.
 Only a tag's run attests. Its second job first checks that the commit built is the tag's own commit (`github.sha`),
 then attests the three unsigned files with GitHub's `actions/attest-build-provenance`: a signed statement (SLSA
 provenance, in Sigstore's format) naming the repository, the workflow, the tag, its commit and the runner that made each
-file's exact bytes. It also attests each file's bill with `actions/attest-sbom`.
+file's exact bytes. It also attests each file's bill with `actions/attest` (its `sbom-path`; 0.2.1 and earlier
+with `actions/attest-sbom`, deprecated in its favour, since a tag's run uses the workflow at the tag's commit).
 
 To check a file:
 
