@@ -61,8 +61,12 @@ expect("a [YANKED] mark on a version that no tag has",
 if yanked:
     gone = yanked[-1]
     gone_heading = next(line for line in changelog.splitlines() if line.startswith(f"## [{gone}] - "))
-    expect("a tag never published whose section lost its [YANKED] mark, so that it reads as a release",
-           truth.check_releases(tags, swap(changelog, gone_heading, gone_heading.removesuffix(" [YANKED]")), status, gradle, hugo), True)
+    # Unmarked, it reads as a release: a false one the check can see while it is newer than every release, when the
+    # status lines and the button would have to name it. Once a later release is out (0.2.1 after 0.2.0), it would be
+    # an older release that nothing names, and the plant is not a false statement the check reads.
+    if truth.version(gone) > truth.version(latest):
+        expect("a tag never published whose section lost its [YANKED] mark, so that it reads as the latest release",
+               truth.check_releases(tags, swap(changelog, gone_heading, gone_heading.removesuffix(" [YANKED]")), status, gradle, hugo), True)
 
 
 # The tests below plant into the files as they stood at the latest release. Between a release candidate's commit
