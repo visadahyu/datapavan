@@ -34,10 +34,18 @@ def swap(text, old, new):
     return text.replace(old, new, 1)
 
 
+def on_gone(hugo_text):
+    """The website's download button and its APK moved from the offered release to the newest tag never published."""
+    return swap(swap(hugo_text, f'release_tag = "v{offered}"', f'release_tag = "v{gone}"'),
+                f'release_apk = "datapavan-{offered}.apk"', f'release_apk = "datapavan-{gone}.apk"')
+
+
 # Releases.
 tags = truth.release_tags()
-latest = max(tags, key=truth.version)
 changelog = read("CHANGELOG.md")
+# A tag never published is marked [YANKED] in its changelog heading and is not a release (docs/RELEASE.md).
+yanked = sorted(set(truth.re.findall(r"^## \[([\d.]+)\] - [0-9-]+ \[YANKED\]$", changelog, truth.re.M)), key=truth.version)
+latest = max((tag for tag in tags if tag not in yanked), key=truth.version)
 status = {p: read(p) for p in truth.RELEASE_STATUS}
 gradle = read("android/app/build.gradle.kts")
 hugo = read("site/hugo.toml")
@@ -45,9 +53,17 @@ hugo = read("site/hugo.toml")
 # still name the release the website offers, an older tag (docs/RELEASE.md, step 5): the tests of the status lines and
 # the button plant into that release. Otherwise it is the latest tag.
 offered = truth.re.search(r'release_tag = "v([\d.]+)"', hugo).group(1)
-shown = offered if offered in tags and truth.version(offered) < truth.version(latest) else latest
+shown = offered if offered in tags and offered not in yanked and truth.version(offered) < truth.version(latest) else latest
 published = tags[shown].isoformat()
 expect("releases as they are", truth.check_releases(tags, changelog, status, gradle, hugo), False)
+expect("a [YANKED] mark on a version that no tag has",
+       truth.check_releases(tags, swap(changelog, "## [Unreleased]", "## [Unreleased]\n\n## [9.9.9] - 2000-01-01 [YANKED]"), status, gradle, hugo), True)
+if yanked:
+    gone = yanked[-1]
+    gone_heading = next(line for line in changelog.splitlines() if line.startswith(f"## [{gone}] - "))
+    expect("a tag never published whose section lost its [YANKED] mark, so that it reads as a release",
+           truth.check_releases(tags, swap(changelog, gone_heading, gone_heading.removesuffix(" [YANKED]")), status, gradle, hugo), True)
+
 
 # The tests below plant into the files as they stood at the latest release. Between a release candidate's commit
 # and its tag, the app is built at the candidate's version and date, and the changelog has the candidate's dated
@@ -72,6 +88,9 @@ if built_name != latest:
            truth.check_releases(tagged, changelog, {**status, "README.md": status["README.md"].replace(latest, "0.0.9")}, gradle, hugo), True)
     expect("in that window, a download button on an older release than a tag's",
            truth.check_releases(tagged, changelog, status, gradle, swap(hugo, f'release_tag = "v{latest}"', 'release_tag = "v0.0.1"')), True)
+    if yanked:
+        expect("in that window, a download button on a tag never published",
+               truth.check_releases(tagged, changelog, status, gradle, on_gone(hugo)), True)
     expect("a newer tag than the app's version, with the status lines on an older release",
            truth.check_releases({**tagged, "9.9.9": tags[latest]}, swap(changelog, "## [Unreleased]", f"## [Unreleased]\n\n## [9.9.9] - {tags[latest].isoformat()}"),
                                 status, gradle, hugo), True)
@@ -80,9 +99,16 @@ if built_name != latest:
                   f'\\"{built_date}\\"', f'\\"{latest_heading.rsplit(" ", 1)[1]}\\"')
     expect("the files as they stood at the latest release", truth.check_releases(tags, changelog, status, gradle, hugo), False)
 else:
+    if yanked:
+        expect("a download button on a tag never published", truth.check_releases(tags, changelog, status, gradle, on_gone(hugo)), True)
     expect("a dated section that no tag published",
            truth.check_releases(tags, swap(changelog, "## [Unreleased]", "## [Unreleased]\n\n## [9.9.9] - 2000-01-01"), status, gradle, hugo), True)
 expect("no tags", truth.check_releases({}, changelog, status, gradle, hugo), True)
+if yanked:
+    expect("the app built at a tag never published, with that section's date",
+           truth.check_releases(tags, changelog, status,
+                                swap(swap(gradle, f'versionName = "{latest}"', f'versionName = "{gone}"'),
+                                     f'\\"{latest_heading.rsplit(" ", 1)[1]}\\"', f'\\"{gone_heading.split(" ")[3]}\\"'), hugo), True)
 wrong_day = (tags[shown] - datetime.timedelta(days=3)).isoformat()
 expect("a status line with the wrong date",
        truth.check_releases(tags, changelog, {**status, "SECURITY.md": swap(status["SECURITY.md"], published, wrong_day)}, gradle, hugo), True)
