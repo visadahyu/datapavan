@@ -22,8 +22,8 @@
 #   --cores    the host's threads the emulator is pinned to with taskset (default 16-23)
 #   --out      where the raw output goes, under build/ (default build/gaps-out/<date>-<behaviour>-api<api>), one
 #              directory boot-<i> for each boot
-#   --purpose  m1 (the default), third (a timing row's third run) or smoke (a test of the tools: never promoted,
-#              the quiet gate only recorded, fewer trials and boots allowed)
+#   --purpose  m1 (the default; m2 for one-vpn, M2's), third (a timing row's third run) or smoke (a test of the
+#              tools: never promoted, the quiet gate only recorded, fewer trials and boots allowed)
 #
 # For each boot it creates an AVD of its own (under build/gaps-avd, apart from any other), boots it with -no-snapshot
 # -wipe-data -tcpdump, installs the probe, the fixture and the boot's observer (Advanced's debug build, or the lab's
@@ -86,7 +86,7 @@ OBSERVER_PLAN=""
 PARTS=download,tab,push,resolver
 CORES=16-23
 OUT=""
-PURPOSE=m1
+PURPOSE=""
 while [ $# -gt 0 ]; do
     case $1 in
         --trials) TRIALS=$2; shift 2 ;;
@@ -104,7 +104,15 @@ case $BEHAVIOUR in
     one-vpn) case $PARTS in slot | owner | advanced) ;; *) usage ;; esac ;;
     *) usage ;;
 esac
-case $PURPOSE in m1 | third | smoke) ;; *) usage ;; esac
+# The pre-registration a run is counted under: one-vpn's runs are M2's (docs/platform-gaps/M2-PREREGISTRATION.md),
+# every other behaviour's M1's.
+PURPOSE=${PURPOSE:-$([ "$BEHAVIOUR" = one-vpn ] && echo m2 || echo m1)}
+case $BEHAVIOUR:$PURPOSE in
+    one-vpn:m2 | one-vpn:smoke) ;;
+    one-vpn:* | *:m2) usage ;;
+    *:m1 | *:third | *:smoke) ;;
+    *) usage ;;
+esac
 case $BEHAVIOUR:$PARTS in
     short-lived:* | carried-by-system:*resolver* | carried-by-system:*cache*) TIMING=yes ;;
     *) TIMING=no ;;
@@ -284,12 +292,13 @@ KEEP=${GAPS_KEEP:-$ROOT/build/gaps-runs/$ATTEMPT}
 tools_digest() {
     (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1
 }
-# The commit the run's tools came from, "-dirty" when lab/, the UI helpers or the pre-registration had changes not
-# committed.
+# The commit the run's tools came from, "-dirty" when lab/, the UI helpers or a pre-registration (M1's, M2's) had
+# changes not committed.
 probe_commit() {
     local commit
     commit=$(git -C "$ROOT" rev-parse --short=12 HEAD)
-    [ -z "$(git -C "$ROOT" status --porcelain -- lab scripts/adb-ui.sh docs/platform-gaps/M1-PREREGISTRATION.md)" ] || commit="$commit-dirty"
+    [ -z "$(git -C "$ROOT" status --porcelain -- lab scripts/adb-ui.sh docs/platform-gaps/M1-PREREGISTRATION.md \
+        docs/platform-gaps/M2-PREREGISTRATION.md)" ] || commit="$commit-dirty"
     echo "$commit"
 }
 

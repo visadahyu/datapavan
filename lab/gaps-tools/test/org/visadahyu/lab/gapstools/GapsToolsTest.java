@@ -925,11 +925,16 @@ public final class GapsToolsTest {
         near(newcombe[1], mover[1]);
     }
 
+    /** The purpose of a counted run of the behaviour: one-vpn's are M2's (m2), the others M1's (m1). */
+    private static String purposeOf(String behaviour) {
+        return behaviour.equals("one-vpn") ? "m2" : "m1";
+    }
+
     /** A boot's directory of a run of several, as a child of lab/run.sh writes it. */
     private static void boot(Path top, int i, int of, String behaviour, String observer, String trials, String extra, Map<String, String> files) throws Exception {
         Path dir = Files.createDirectories(top.resolve("boot-" + i));
         Files.writeString(dir.resolve("run.txt"), "behaviour " + behaviour + "\nandroid 15\napi 35\ndate 2026-11-29T10:00:00Z\nprobe_commit 0123456789ab\n"
-                + "purpose m1\ntrials " + trials + "\nboot " + i + "/" + of + "\nobserver " + observer + "\n"
+                + "purpose " + purposeOf(behaviour) + "\ntrials " + trials + "\nboot " + i + "/" + of + "\nobserver " + observer + "\n"
                 + (observer.equals("advanced") ? "network_apk_sha256 " + "aa".repeat(32) + "\n" : "observer_apk_sha256 " + "bb".repeat(32) + "\n")
                 + "run runs/test/boot-" + i + "\nquiet yes\nalone yes\ncapture_sha256 " + Integer.toHexString(i).repeat(64).substring(0, 64) + "\n" + extra);
         Files.writeString(dir.resolve("image.txt"), "image system-images;android-35;google_apis;x86_64\nimage_revision 9\n"
@@ -944,7 +949,7 @@ public final class GapsToolsTest {
     private static Path boots(String behaviour, String trials, String extra, List<String> observers, List<Map<String, String>> files) throws Exception {
         Path top = Files.createTempDirectory("gaps-boots");
         Files.writeString(top.resolve("run.txt"), "behaviour " + behaviour + "\nandroid 15\napi 35\ndate 2026-11-29T10:00:00Z\nprobe_commit 0123456789ab\n"
-                + "purpose m1\ntrials " + trials + "\nboots " + observers.size() + "\nobservers " + String.join(",", observers) + "\n"
+                + "purpose " + purposeOf(behaviour) + "\ntrials " + trials + "\nboots " + observers.size() + "\nobservers " + String.join(",", observers) + "\n"
                 + "network_apk_sha256 " + "aa".repeat(32) + "\nrun runs/test\n" + extra);
         for (int i = 0; i < observers.size(); i++) boot(top, i + 1, observers.size(), behaviour, observers.get(i), trials, extra, files.get(i));
         return top;
@@ -1851,8 +1856,16 @@ public final class GapsToolsTest {
         return out.toString();
     }
 
+    /** A one-vpn run as M2's tools write it (docs/platform-gaps/M2-PREREGISTRATION.md): purpose m2. */
     private static Path ovRun(String part, String api, String file, String runTxt) throws Exception {
-        return m1("one-vpn", api, "parts " + part + "\n" + runTxt, Map.of("one-vpn-" + part + ".txt", file));
+        return purpose(m1("one-vpn", api, "parts " + part + "\n" + runTxt, Map.of("one-vpn-" + part + ".txt", file)), "m2");
+    }
+
+    /** The run's purpose in its run.txt set to the one given. */
+    private static Path purpose(Path dir, String purpose) throws Exception {
+        Path text = dir.resolve("run.txt");
+        Files.writeString(text, Files.readString(text).replaceAll("(?m)^purpose [^\n]*$", "purpose " + purpose));
+        return dir;
     }
 
     static void testOneVpnSlotHeld() throws Exception {
@@ -1870,7 +1883,7 @@ public final class GapsToolsTest {
         // One read alone with two: in part, no trigger.
         Map<String, String> one = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of("bstart-s3-b-establish", "A+B")), "alone yes\n")).get(0));
         equal("in part", one.get("result"));
-        // An M1 one-vpn run must say it ran alone.
+        // A counted one-vpn run (M2's) must say it ran alone.
         refused(() -> GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of()), "")), "a one-vpn run without \"alone yes\"");
     }
 
@@ -1957,5 +1970,49 @@ public final class GapsToolsTest {
         check(row.get("observers").startsWith("none (the behaviour's VPNs"), row.get("observers"));
         Path agree = boots("one-vpn", "1", "parts slot\n", plan, List.of(Map.of("one-vpn-slot.txt", ovSlot(Map.of())), Map.of("one-vpn-slot.txt", ovSlot(Map.of()))));
         equal("1 none held; 2 none held", column(GapsRows.rows(agree).get(0)).get("boots"));
+    }
+
+    // M2's runs are counted as M1's are (docs/platform-gaps/M2-PREREGISTRATION.md): a one-vpn run's purpose is m2, or
+    // smoke; m2 is one-vpn's alone; an m2 run has the gates of a counted run and reaches results.csv only once promoted.
+    static void testOneVpnPurposeIsM2() throws Exception {
+        String slot = ovSlot(Map.of());
+        equal("held", column(GapsRows.rows(ovRun("slot", "35", slot, "alone yes\n")).get(0)).get("result"));
+        // An m2 run is counted: without "alone yes" its rows are refused; a smoke run of one-vpn is not, and gives its rows.
+        refused(() -> GapsRows.rows(ovRun("slot", "35", slot, "")), "a one-vpn run without \"alone yes\"");
+        equal(1, GapsRows.rows(purpose(ovRun("slot", "35", slot, ""), "smoke")).size());
+        // A one-vpn run under M1's purposes, an m2 run of another behaviour, and a purpose the tools do not know: refused.
+        refused(() -> GapsRows.rows(m1("one-vpn", "35", "parts slot\nalone yes\n", Map.of("one-vpn-slot.txt", slot))), "a one-vpn run's purpose is m2");
+        refused(() -> GapsRows.rows(purpose(m1("one-vpn", "35", "parts slot\nalone yes\n", Map.of("one-vpn-slot.txt", slot)), "third")), "not third");
+        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m2")), "the purpose m2 is one-vpn's");
+        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m3")), "names the purpose m3");
+        // M1's purposes stay M1's: proc-net under m1 and under third gives its row.
+        equal(1, GapsRows.rows(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES")))).size());
+        equal(1, GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "third")).size());
+        // The trigger check reads what a run wrote without its gates: a purpose that does not fit is no reason to miss a trigger.
+        Path two = purpose(ovRun("slot", "35", ovSlot(Map.of("bstart-s3-b-establish", "A+B", "bstart-s4-b-stop", "A+B")), "alone yes\n"), "m1");
+        check(String.join("; ", GapsRows.triggers(two).held).contains("two reads in a row"), "the trigger of a run under another purpose");
+        // A run of boots: every boot's purpose is the run's, m2.
+        Path top = boots("one-vpn", "1", "parts slot\n", List.of("none", "none"), List.of(Map.of("one-vpn-slot.txt", slot), Map.of("one-vpn-slot.txt", slot)));
+        check(Files.readString(top.resolve("boot-2/run.txt")).contains("purpose m2\n"), "a boot's purpose");
+        equal("held", column(GapsRows.rows(top).get(0)).get("result"));
+    }
+
+    static void testM2RunReachesResultsOnlyOncePromoted() throws Exception {
+        Path docs = docs();
+        Path csv = docs.resolve("results.csv");
+        Path loose = ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n");
+        refused(() -> { GapsRows.add(loose, csv); return null; }, "promote it first");
+        Path published = publish(docs, "m2slot", ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n"));
+        GapsRows.add(published, csv);
+        List<List<String>> rows = GapsRows.read(csv);
+        equal(1, rows.size());
+        equal("one-vpn", rows.get(0).get(GapsCsv.COLUMNS.indexOf("behaviour")));
+        equal("runs/m2slot", rows.get(0).get(GapsCsv.COLUMNS.indexOf("run")));
+        // A second M2 run of the same row repeats it, as a second M1 run does.
+        Path again = publish(docs, "m2slot2", ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n"));
+        GapsRows.repeat(again, csv);
+        equal("runs/m2slot2: agrees", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("repeated")));
+        Path smoke = publish(docs, "m2smoke", purpose(ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n"), "smoke"));
+        refused(() -> { GapsRows.add(smoke, csv); return null; }, "smoke run");
     }
 }

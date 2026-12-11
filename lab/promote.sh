@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 # Promotes one run of lab/run.sh from build/ into the published runs, docs/platform-gaps/runs/, after its checks
-# (M1's pre-registration, docs/platform-gaps/M1-PREREGISTRATION.md):
+# (M1's pre-registration, docs/platform-gaps/M1-PREREGISTRATION.md; for one-vpn, M2's,
+# docs/platform-gaps/M2-PREREGISTRATION.md):
 #
 #   lab/promote.sh build/gaps-out/<run>
 #
 # - the run is not a smoke run, and its raw output is whole (run.txt, image.txt, capture.txt, uids.txt; in a run of
 #   several boots, in each boot's directory, beside the run's own run.txt and rows.csv);
+# - its purpose names the pre-registration it is counted under: one-vpn's runs are M2's ("m2"), every other
+#   behaviour's M1's ("m1", or "third" for a timing row's third run);
 # - it ran the registered code on the registered build, in its run.txt and every boot's: its tools from a commit
-#   without changes not committed (probe_commit without "-dirty"), at or after the last commit of the
-#   pre-registration (docs/platform-gaps/M1-PREREGISTRATION.md), so never tools older than the rules they apply; and
-#   Advanced's APK is M1's build, the one docs/platform-gaps/m1-build.txt pins by its SHA-256, with
-#   lab/build-advanced.sh's record of a commit without changes (network_built_from neither "unrecorded",
-#   "record-does-not-match" nor "-dirty");
+#   without changes not committed (probe_commit without "-dirty"), at or after the last commit of its
+#   pre-registration (M1-PREREGISTRATION.md for an M1 run, M2-PREREGISTRATION.md for an M2 run), so never tools older
+#   than the rules they apply; and Advanced's APK is that step's build, the one docs/platform-gaps/m1-build.txt pins by
+#   its SHA-256 for M1 (m2-build.txt for M2, whose part advanced must name it), with lab/build-advanced.sh's record of
+#   a commit without changes (network_built_from neither "unrecorded", "record-does-not-match" nor "-dirty");
+# - an M2 run's every boot records that it gave no reader special access ("special_access run_grants=none",
+#   hidden_api_policy unset, "get_app_ops_stats_granted=none");
 # - its rows, made again from the raw output by GapsRows, give no pre-registered trigger, and a timing run says
 #   "quiet yes" and "alone yes" (GapsRows refuses it otherwise);
 # - the privacy check (scripts/check-lab-privacy.py) passes on the run alone;
@@ -65,19 +70,24 @@ else
         [ -s "$RUN/$file" ] || refuse "no $file in the run"
     done
 fi
-case $(fact purpose) in
-    m1 | third) ;;
-    smoke) refuse "a smoke run tests the tools and is never promoted" ;;
-    *) refuse "the run names no purpose of M1's tools" ;;
+# The pre-registration the run is counted under: M2's for one-vpn, M1's for every other behaviour.
+case $(fact behaviour):$(fact purpose) in
+    *:smoke) refuse "a smoke run tests the tools and is never promoted" ;;
+    one-vpn:m2) STEP=M2 ;;
+    one-vpn:m1 | one-vpn:third) refuse "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not $(fact purpose)" ;;
+    *:m2) refuse "the purpose m2 is one-vpn's (M2's pre-registration), not $(fact behaviour)'s" ;;
+    *:m1 | *:third) STEP=M1 ;;
+    *) refuse "the run names no purpose of M1's or M2's tools" ;;
 esac
 [ "$(fact run)" = "runs/$NAME" ] || refuse "run.txt names $(fact run), not runs/$NAME"
 [ ! -e "$DOCS/runs/$NAME" ] || refuse "a published run is named $NAME already"
 
-# The registered code and build, in the run's run.txt and in every boot's.
-PIN="$DOCS/m1-build.txt"
+# The registered code and build, in the run's run.txt and in every boot's: the step's own pre-registration and pin.
+step=$(tr '[:upper:]' '[:lower:]' <<<"$STEP")
+PIN="$DOCS/$step-build.txt"
 pinned=$(sed -n 's/^network_apk_sha256 \([0-9a-f]\{64\}\)$/\1/p' "$PIN" 2>/dev/null | head -1)
-prereg=$(git -C "$ROOT" log -1 --format=%H -- docs/platform-gaps/M1-PREREGISTRATION.md)
-[ -n "$prereg" ] || refuse "no commit of the pre-registration in this repository"
+prereg=$(git -C "$ROOT" log -1 --format=%H -- "docs/platform-gaps/$STEP-PREREGISTRATION.md")
+[ -n "$prereg" ] || refuse "no commit of $STEP's pre-registration ($STEP-PREREGISTRATION.md) in this repository"
 texts=("$RUN/run.txt")
 if [ -n "$(fact boots)" ]; then
     for i in $(seq 1 "$(fact boots)"); do texts+=("$RUN/boot-$i/run.txt"); done
@@ -91,9 +101,13 @@ for text in "${texts[@]}"; do
     esac
     git -C "$ROOT" cat-file -e "$commit^{commit}" 2>/dev/null || refuse "$where: its tools' commit $commit is not in this repository"
     git -C "$ROOT" merge-base --is-ancestor "$prereg" "$commit" ||
-        refuse "$where: its tools ($commit) are older than the pre-registration's last commit (${prereg:0:12})"
+        refuse "$where: its tools ($commit) are older than the pre-registration's last commit (${prereg:0:12}, $STEP-PREREGISTRATION.md)"
     sha=$(fact_of network_apk_sha256 "$text")
     from=$(fact_of network_built_from "$text")
+    # M2's part advanced runs Advanced's build as its first VPN: the run and every boot must name it.
+    if [ "$STEP" = M2 ] && [ "$(fact parts)" = advanced ] && { [ -z "$sha" ] || [ "$sha" = - ]; }; then
+        refuse "$where: a run of one-vpn's part advanced names no build of Advanced (network_apk_sha256)"
+    fi
     if [ -n "$sha" ] && [ "$sha" != - ]; then
         case $from in
             "" | unrecorded) refuse "$where: Advanced's build has no record of what it was built from" ;;
@@ -101,9 +115,28 @@ for text in "${texts[@]}"; do
             *-dirty) refuse "$where: Advanced was built with changes not committed ($from)" ;;
         esac
         [ -n "$pinned" ] || refuse "$PIN pins no build of Advanced (network_apk_sha256)"
-        [ "$sha" = "$pinned" ] || refuse "$where: Advanced's build $sha is not M1's, $pinned ($PIN)"
+        [ "$sha" = "$pinned" ] || refuse "$where: Advanced's build $sha is not $STEP's, $pinned ($PIN)"
     fi
 done
+# M2: every boot gave no reader special access, as its run.txt reads it at the boot's end (lab/run.sh).
+if [ "$STEP" = M2 ]; then
+    boots=("$RUN/run.txt")
+    if [ -n "$(fact boots)" ]; then
+        boots=()
+        for i in $(seq 1 "$(fact boots)"); do boots+=("$RUN/boot-$i/run.txt"); done
+    fi
+    for text in "${boots[@]}"; do
+        where=${text#"$RUN/"}
+        access=$(fact_of special_access "$text")
+        [ -n "$access" ] || refuse "$where records no special_access line"
+        for want in run_grants=none hidden_api_policy=null get_app_ops_stats_granted=none; do
+            case " $access " in
+                *" $want "*) ;;
+                *) refuse "$where: a reader may have had special access ($access)" ;;
+            esac
+        done
+    done
+fi
 
 mkdir -p "$ROOT/build"
 (
@@ -133,4 +166,4 @@ rm -rf "$stage"
 
 cp -a "$RUN" "$DOCS/runs/$NAME"
 ledger promoted "runs/$NAME"
-echo "promoted: docs/platform-gaps/runs/$NAME; its rows reach results.csv with GapsRows add (a first M1 run) or repeat (the second)"
+echo "promoted: docs/platform-gaps/runs/$NAME; its rows reach results.csv with GapsRows add (a first $STEP run) or repeat (the second)"

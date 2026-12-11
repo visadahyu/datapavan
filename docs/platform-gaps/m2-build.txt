@@ -1,0 +1,9 @@
+# The build of Datapavan Advanced for M2's part advanced of one-vpn (docs/platform-gaps/M2-PREREGISTRATION.md, "What
+# runs"), pinned by its APK's SHA-256 before any counted run of that part. lab/promote.sh refuses a run of the part
+# advanced made with any other build, and every run of it while the line below holds no SHA-256 of 64 hex digits.
+# It is lab/build-advanced.sh's debug build of the commit below, made without changes not committed. M1's build
+# (m1-build.txt) is not M2's: it predates the screen line that the part reads.
+# The debug build of the tag v0.2.1's commit, made on 2026-12-11 in a worktree of that commit without changes.
+network_apk_sha256 400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca
+network_built_from ce2d9e911b9447d516abe875063b42c8df32e080
+pinned 2026-12-11

@@ -11,7 +11,10 @@
 #   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
 # - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
 #   pre-registration's last commit, a commit not in the repository, and an Advanced build unrecorded, not its record's,
-#   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger;
+#   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger; and
+#   M2's (docs/platform-gaps/M2-PREREGISTRATION.md): a one-vpn run under M1's purpose, m2 for another behaviour, a boot
+#   without its record of no special access or with one, the part advanced without a build, with M1's, or while
+#   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page;
 # - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
@@ -135,12 +138,17 @@ will be replaced." resource-id="android:id/message" bounds="[100,900][900,1000]"
 EOF
 expect "800 1150	Replace existing VPN?	Your VPN will be replaced." "$(ui_find dialog "$H/dialog.xml")" "a dialog's positive button, title and message"
 # lab/run.sh's arguments for one-vpn, refused before it touches anything: a part it needs, one part, no observer.
-for args in "" "--parts bogus" "--parts slot,owner" "--parts owner --observer reference"; do
+for args in "" "--parts bogus" "--parts slot,owner" "--parts owner --observer reference" "--parts slot --purpose m1" \
+    "--parts owner --purpose third" "--parts slot --purpose m3"; do
     code=0
     # shellcheck disable=SC2086
     "$REAL/lab/run.sh" one-vpn 35 $args >/dev/null 2>&1 || code=$?
     expect 2 "$code" "one-vpn refused with '$args'"
 done
+# The purpose m2 is one-vpn's alone (M2's pre-registration).
+code=0
+"$REAL/lab/run.sh" proc-net 35 --purpose m2 >/dev/null 2>&1 || code=$?
+expect 2 "$code" "proc-net refused with --purpose m2"
 
 # --- lab/gaps-tools/snapshots.sh against a local tag ----------------------------------------------------------------
 S="$H/snapshots"
@@ -178,10 +186,12 @@ mkdir -p "$R/docs/platform-gaps/runs" "$R/scripts"
 cp -a "$REAL/lab" "$R/lab"
 rm -rf "$R/lab/gaps-tools/test"
 cp "$REAL/scripts/adb-ui.sh" "$REAL/scripts/check-lab-privacy.py" "$R/scripts/"
-cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$R/docs/platform-gaps/"
+cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M2-PREREGISTRATION.md" "$R/docs/platform-gaps/"
 head -1 "$REAL/docs/platform-gaps/ledger.csv" >"$R/docs/platform-gaps/ledger.csv"
 PIN=$(printf 'the pinned build' | sha256sum | cut -d' ' -f1)
 printf 'network_apk_sha256 %s\n' "$PIN" >"$R/docs/platform-gaps/m1-build.txt"
+PIN2=$(printf 'the pinned build of M2' | sha256sum | cut -d' ' -f1)
+printf 'network_apk_sha256 %s\n' "$PIN2" >"$R/docs/platform-gaps/m2-build.txt"
 printf 'build/\n' >"$R/.gitignore"
 # The lab's builds, stubbed: an app's build prints a file of its own, and the tools' build copies the built classes.
 for app in gaps-probe gaps-fixture gaps-observer; do
@@ -249,6 +259,74 @@ older=$(synthetic older "" "$(git -C "$R" rev-parse --short=12 HEAD)")
 echo "A dated change." >>"$R/docs/platform-gaps/M1-PREREGISTRATION.md"
 git -C "$R" commit -qam "the pre-registration changed"
 refused "$older" "are older than the pre-registration's last commit"
+
+# M2's runs (docs/platform-gaps/M2-PREREGISTRATION.md): one-vpn's, purpose m2, under M2's page and m2-build.txt.
+# A synthetic run of one boot of one-vpn's part $2 under build/gaps-out/$1; the lines $3 added to its run.txt, the
+# purpose $4 (m2 by default) and probe_commit $5 (HEAD by default).
+ACCESS='special_access run_grants=none hidden_api_policy=null get_app_ops_stats_granted=none'
+synthetic_m2() {
+    local dir="$R/build/gaps-out/$1"
+    mkdir -p "$dir"
+    {
+        printf 'behaviour one-vpn\nandroid 15\napi 35\ndate 2026-12-11T10:00:00Z\nprobe_commit %s\npurpose %s\ntrials 1\nparts %s\n' \
+            "${5:-$(git -C "$R" rev-parse --short=12 HEAD)}" "${4:-m2}" "$2"
+        printf 'run runs/%s\n%s' "$1" "$3"
+    } >"$dir/run.txt"
+    for file in image.txt capture.txt uids.txt rows.csv; do echo x >"$dir/$file"; done
+    echo "$dir"
+}
+refused "$(synthetic_m2 m2under-m1 slot "$ACCESS
+alone yes
+" m1)" "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not m1"
+m2other=$(synthetic m2-proc-net "")
+sed -i 's/^purpose m1$/purpose m2/' "$m2other/run.txt"
+refused "$m2other" "the purpose m2 is one-vpn's (M2's pre-registration), not proc-net's"
+refused "$(synthetic_m2 m2-no-access slot "alone yes
+")" "run.txt records no special_access line"
+refused "$(synthetic_m2 m2-granted slot "special_access run_grants=none hidden_api_policy=null get_app_ops_stats_granted=org.visadahyu.lab.gapsprobe
+alone yes
+")" "a reader may have had special access"
+refused "$(synthetic_m2 m2-hidden slot "special_access run_grants=none hidden_api_policy=1 get_app_ops_stats_granted=none
+alone yes
+")" "a reader may have had special access"
+refused "$(synthetic_m2 m2-advanced-none advanced "$ACCESS
+alone yes
+")" "names no build of Advanced (network_apk_sha256)"
+refused "$(synthetic_m2 m2-advanced-m1 advanced "network_apk_sha256 $PIN
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "is not M2's"
+# While m2-build.txt pins no build (its placeholder), every run of the part advanced is refused.
+cp "$R/docs/platform-gaps/m2-build.txt" "$H/m2-build.txt"
+printf 'network_apk_sha256 PLACEHOLDER-the-64-hex-SHA-256\n' >"$R/docs/platform-gaps/m2-build.txt"
+refused "$(synthetic_m2 m2-unpinned advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "pins no build of Advanced"
+cp "$H/m2-build.txt" "$R/docs/platform-gaps/m2-build.txt"
+# Runs that pass M2's checks reach the rows' check (whose rows.csv here is not GapsRows's): the part slot, and the
+# part advanced on M2's pinned build.
+refused "$(synthetic_m2 m2-slot slot "$ACCESS
+alone yes
+")" "is not what GapsRows makes of its raw output now"
+refused "$(synthetic_m2 m2-advanced advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "is not what GapsRows makes of its raw output now"
+# Tools older than M2's page's last commit are refused for an M2 run; an M1 run of the same tools is checked against
+# M1's page alone, and reaches the rows' check.
+m2older=$(synthetic_m2 m2-older slot "$ACCESS
+alone yes
+")
+m1beside=$(synthetic m1-beside-m2 "")
+echo "A dated change." >>"$R/docs/platform-gaps/M2-PREREGISTRATION.md"
+git -C "$R" commit -qam "M2's pre-registration changed"
+refused "$m2older" "are older than the pre-registration's last commit"
+contains "$(tail -1 "$LEDGER")" "M2-PREREGISTRATION.md" "the refusal names M2's page"
+refused "$m1beside" "is not what GapsRows makes of its raw output now"
 
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
 free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
@@ -406,5 +484,5 @@ contains "$(tail -1 "$LEDGER")" ",failed,exit 1 at boot 1 of 2" "the public ledg
 code=0
 env NETWORK_APK="$H/no-such.apk" "$R/lab/run.sh" one-vpn 35 --parts advanced --out "$R/build/gaps-out/advanced" >"$H/advanced.log" 2>&1 || code=$?
 expect 2 "$code" "one-vpn advanced without Advanced ($(tail -1 "$H/advanced.log"))"
-contains "$(tail -1 "$LEDGER")" ",one-vpn,35,advanced,m1,-,refused,no debug build of Advanced" "the refused one-vpn run's ledger line"
+contains "$(tail -1 "$LEDGER")" ",one-vpn,35,advanced,m2,-,refused,no debug build of Advanced" "the refused one-vpn run's ledger line"
 echo "lab shell paths: $passed checks passed"
