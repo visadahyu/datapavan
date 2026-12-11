@@ -17,7 +17,8 @@ import android.os.IBinder;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * vpn-watch (M2, ADR 0048's one-vpn, part "owner"): two watchers any app may start, kept running across the run's
+ * vpn-watch (M2, ADR 0048's one-vpn, parts "slot" and "owner"): two watchers, started by this app with no special
+ * access, kept running across the run's
  * steps in a foreground service of this app, as appops-closed's watcher is kept. Step "start" starts them, step
  * "stop" ends them:
  * <ul>

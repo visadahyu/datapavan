@@ -14,7 +14,8 @@
 # the last target before package visibility's filtering; if the SDK's tools refuse to link it at 29, the build fails
 # and says so, and never raises the target. --visible builds org.visadahyu.lab.gapsprobe.visible into
 # build/gaps-probe-visible/, target 37 as the probe, whose <queries> add both lab VPN apps by package: the control
-# of what the probe's intent query alone lets it see.
+# of what the probe's intent query alone lets it see. Neither reader holds the INTERNET permission (ADR 0048's one-vpn
+# amendment): its line is taken out of their manifests, and the build fails if it is still there; the probe keeps it.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,10 +39,13 @@ if [ "$NAME" = gaps-probe-peer ]; then
     sed 's/android:label="Gaps probe (lab)"/android:label="Gaps probe peer (lab)"/' "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
     RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.peer --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.peer)
 elif [ "$NAME" = gaps-probe-reader29 ]; then
-    sed 's/android:label="Gaps probe (lab)"/android:label="Gaps probe reader 29 (lab)"/' "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
+    sed -e 's/android:label="Gaps probe (lab)"/android:label="Gaps probe reader 29 (lab)"/' \
+        -e '/<uses-permission android:name="android.permission.INTERNET" \/>/d' \
+        "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
     RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.reader29 --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.reader29)
 elif [ "$NAME" = gaps-probe-visible ]; then
     sed -e 's/android:label="Gaps probe (lab)"/android:label="Gaps probe visible (lab)"/' \
+        -e '/<uses-permission android:name="android.permission.INTERNET" \/>/d' \
         -e 's|^    <queries>$|    <queries>\n        <package android:name="org.visadahyu.lab.gapsobserver" />\n        <package android:name="org.visadahyu.lab.gapsobserver.peer" />|' \
         "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
     [ "$(grep -c '<package android:name="org.visadahyu.lab.gapsobserver\(.peer\)\?" />' "$OUT/AndroidManifest.xml")" = 2 ] ||
@@ -51,6 +55,14 @@ else
     cp "$HERE/AndroidManifest.xml" "$OUT/AndroidManifest.xml"
     RENAME=()
 fi
+# The readers hold no INTERNET permission: checked here, and again by scripts/check.sh lab on the APK.
+case $NAME in
+    gaps-probe-reader29 | gaps-probe-visible)
+        if grep -q 'android.permission.INTERNET' "$OUT/AndroidManifest.xml"; then
+            echo "$NAME: its manifest still names the INTERNET permission" >&2
+            exit 1
+        fi ;;
+esac
 javac --release 17 -XDsuppressNotes -cp "$PLATFORM" -d "$OUT/classes" $(find "$HERE/src" -name '*.java')
 "$TOOLS/d8" --min-api 29 --lib "$PLATFORM" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 # Each other build carries a label of its own, on its screen and its instrumentation alike.

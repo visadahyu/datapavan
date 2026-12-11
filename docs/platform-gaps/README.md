@@ -83,7 +83,7 @@ a release APK or bundle holds one of their classes.
   `org.visadahyu.lab.gapsprobe.visible` ("Gaps probe visible (lab)", `--visible`), target 37, whose `<queries>` name
   both lab VPN apps by package: the control of what the probe sees through its query for the
   `android.net.VpnService` intent alone. Each logs at its start its package, its target SDK, and whether it is
-  test-only or debuggable.
+  test-only or debuggable. Neither holds the INTERNET permission (the probe does): `scripts/check.sh lab` checks it.
 
 **Datapavan Advanced's network part** is the VPN under test, its debug build from the same commit, with its debug list of flows: each flow's
 protocol, addresses, the UID Android named for it (`-` when none) and its outcome. The probe changes nothing in
@@ -156,8 +156,10 @@ run's `run.txt`.
     first prepare. Each step is read: the VPN networks that `dumpsys connectivity` lists (their netId, state and
     owner), the always-on setting, both lab VPNs' own lines, the probe's view, which VPN a lookup of a fresh reserved
     name reaches, and the notification shade and the status bar's VPN icon. The row is held when no read lists two
-    connected VPN networks for one user and every step was read; two reads in a row that list two make it not held;
-    the control is A up at the first step, carrying the probe's lookup.
+    connected VPN networks (two netIds) for one user and every step was read; two reads in a row that list two make it
+    not held; the controls are A up alone at the first step, carrying the probe's lookup, and B holding the slot alone
+    once it establishes (step 3) and after the user moves always-on to it, without and with "Block connections
+    without VPN", in both variants.
   - `owner`: "no app learns which other app holds the VPN": `getOwnerUid()` "will only be populated for VPN... and
     only for the network they own" (`NetworkCapabilities`). The probe, the reader for target 29 and the visible
     control each read, with no VPN, then with A alone, then with B installed and consented beside it, A's tunnel
@@ -165,13 +167,19 @@ run's `run.txt`.
     A always-on without and with "Block connections without VPN": the
     owner and administrator UIDs of each VPN network, its capabilities and transport info as text, the always-on
     settings by name and the whole secure settings table, the VPN consent of each VPN app it can see, the apps that
-    declare a VPN service, the VPN's link properties, and the owner of one of its own sockets; each answer or
+    declare a VPN service, the VPN's link properties, and the owner of one of its own sockets (the readers, which hold
+    no INTERNET permission and may open no socket, ask it for a made-up pair of addresses); each answer or
     exception is recorded, and the consent watcher's callbacks beside them. A vector "names A" when its answer holds
     A's package, UID or session name, and "names a set with A" when it lists packages; the link properties are
-    listed and not judged, since a VPN's parameters tell it apart only against outside knowledge of them. The row
-    is held when no vector names A, or a set of one that is A, to any reader where B is installed and consented; with
-    A alone, A is the only VPN app there is to name, and nothing is judged. The controls: A up where it was started,
-    A's own `getOwnerUid()` naming itself (Android 11 and later), and the visible control seeing A.
+    listed and not judged, since a VPN's parameters tell it apart only against outside knowledge of them (the two lab
+    VPNs' parameters differ by design). Closed to an ordinary app, and listed as closed without being measured:
+    `isOpActive` and `startWatchingActive` for `ESTABLISH_VPN_SERVICE` (an op from Android 13), which need
+    `WATCH_APPOPS`, and a content observer on the always-on setting, which tells that it changed, never its value. The
+    row is held when no vector names A, or a set of one that is A, to any reader where B is installed and consented;
+    with A alone, A is the only VPN app there is to name, and nothing is judged. The controls: A up where it was
+    started, B installed with its consent read back allowed in every set-up from the first that installs it, A's own
+    `getOwnerUid()` naming itself (Android 11 and later), and the visible control seeing A. Two boots are compared on
+    each vector's outcome alone ("names A", "nothing", "refused", ...), never on its text.
   - `advanced`: the pinned build of Advanced as A, and B taking the slot from it; then Advanced's screen at its next
     start. Held when it says that its VPN was last turned off by another VPN app or in Android's settings, and never
     names B as the app that took the slot.

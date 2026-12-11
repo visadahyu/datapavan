@@ -327,10 +327,11 @@ decision 4 after that day:
   - **Public sources:** the `VpnService` and `NetworkCapabilities` references; Google's issue tracker,
     [37095758](https://issuetracker.google.com/issues/37095758) ("Allow Multiple VPN interfaces to be active
     simultaneously", closed "Obsolete").
-- **Two lab apps more:** a second build of the reference observer under its own package, label and tunnel parameters,
-  so that two VPNs of the lab's own take the slot from each other; and the probe built again under its own package for
-  an older target SDK, as a reader. Both are lab apps as decision 1 says: never shipped, no INTERNET permission, kept
-  out of every release by its check.
+- **Three lab apps more:** a second build of the reference observer under its own package, label and tunnel parameters,
+  so that two VPNs of the lab's own take the slot from each other; and the probe built again under packages of its own
+  as two readers, one for an older target SDK and one that names the two lab VPNs in its queries as a visibility
+  control. All three are lab apps as decision 1 says: never shipped, no INTERNET permission, kept out of every release by
+  its check.
 - **What Advanced shows** (decision 3): when another app or the user has taken the slot, Advanced's next start says
   "Datapavan's VPN was last turned off by another VPN app or in Android's settings", and it never names the other app
   as the one that took it; it reads the always-on VPN app only where the phone lets an app read it (ADR 0059).

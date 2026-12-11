@@ -221,7 +221,8 @@ netlab_gate() {
 }
 
 # The lab's probe of Android's platform gaps (ADR 0048, decision 7): its apps built with the SDK's build tools
-# alone, the fixture and the reference observer without the INTERNET permission (decision 5; M1), the JVM tests of
+# alone, the fixture, the reference observer and its peer, and the probe's two readers without the INTERNET permission
+# (decision 5; M1; M2's amendment), the JVM tests of
 # the tools that turn a run into rows, and the README's and the pages' tables, which only the tools write, against
 # results.csv.
 lab_gates() {
@@ -237,9 +238,13 @@ lab_gates() {
         "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" --peer >/dev/null
-        echo "== Lab: the fixture and the reference observer and its peer hold no INTERNET permission (ADR 0048, decision 5; M1, M2)"
+        echo "== Lab: the fixture, the reference observer and its peer, and the probe's two readers hold no INTERNET permission (ADR 0048, decision 5; M1, M2)"
         no_internet "$ROOT/lab/gaps-fixture/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-fixture.apk" "the lab's fixture"
         no_internet "$ROOT/lab/gaps-observer/AndroidManifest.xml" "$ROOT/build/gaps-observer/gaps-observer.apk" "the lab's reference observer"
+        no_internet "$ROOT/build/gaps-probe-reader29/AndroidManifest.xml" "$ROOT/build/gaps-probe-reader29/gaps-probe-reader29.apk" \
+            "the probe's reader for target SDK 29"
+        no_internet "$ROOT/build/gaps-probe-visible/AndroidManifest.xml" "$ROOT/build/gaps-probe-visible/gaps-probe-visible.apk" \
+            "the probe's visible control"
         no_internet "$ROOT/build/gaps-observer-peer/AndroidManifest.xml" "$ROOT/build/gaps-observer-peer/gaps-observer-peer.apk" \
             "the lab's reference observer's peer"
         echo "== Lab: the gaps tools' unit tests, and the README's tables against results.csv"
@@ -269,7 +274,8 @@ lab_gates() {
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
-# anything, and the reference observer forwards nothing and opens no socket. Their build scripts refuse the same;
+# anything, the reference observer forwards nothing and opens no socket, and the probe's readers (M2) only read.
+# Their build scripts refuse the same;
 # this check holds even if a script is changed. Read whole: under pipefail, a grep -q that stops reading early
 # fails the pipe.
 no_internet() {

@@ -48,7 +48,9 @@ import java.util.Map;
  *   <li>"consent": AppOpsManager.unsafeCheckOpNoThrow("android:activate_vpn") for each of those, and for the two
  *       lab VPN apps by name (with the UID the run passes as the extra "uid_observer" or "uid_peer" when this app
  *       cannot see one; otherwise that one is not asked);</li>
- *   <li>"socket-owner": getConnectionOwnerUid for one of its own UDP sockets, connected but sending nothing.</li>
+ *   <li>"socket-owner": getConnectionOwnerUid for one of its own UDP sockets, connected but sending nothing
+ *       ("pair=own"); a reader without the INTERNET permission, which may open no socket, asks for a made-up pair of
+ *       addresses reserved for documentation instead ("pair=made-up"), so that the question is asked all the same.</li>
  * </ul>
  */
 final class VpnOwner {
@@ -141,7 +143,7 @@ final class VpnOwner {
                 out(step, "consent package=" + name + " uid=" + uid + " uid_from=" + from + " answer=refused " + error(e));
             }
         }
-        socketOwner(connectivity, step);
+        socketOwner(context, connectivity, step);
     }
 
     /** The reader's own build: its package, target SDK, flags and the Android version (also logged at start). */
@@ -244,17 +246,32 @@ final class VpnOwner {
         }
     }
 
-    /** getConnectionOwnerUid for one of this app's own UDP sockets: connected to the lab's server, sending nothing. */
-    private static void socketOwner(ConnectivityManager connectivity, String step) {
+    /**
+     * getConnectionOwnerUid for one of this app's own UDP sockets: connected to the lab's server, sending nothing. A
+     * reader without the INTERNET permission may open no socket: it asks for a made-up pair instead, 192.0.2.10:40000 to
+     * 192.0.2.1:9 (TEST-NET-1, RFC 5737), which no socket holds.
+     */
+    private static void socketOwner(Context context, ConnectivityManager connectivity, String step) {
+        if (context.checkSelfPermission(android.Manifest.permission.INTERNET) != PackageManager.PERMISSION_GRANTED) {
+            try {
+                InetSocketAddress local = new InetSocketAddress(InetAddress.getByAddress(new byte[] {(byte) 192, 0, 2, 10}), 40000);
+                InetSocketAddress remote = new InetSocketAddress(InetAddress.getByAddress(new byte[] {(byte) 192, 0, 2, 1}), 9);
+                int uid = connectivity.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote);
+                out(step, "socket-owner answer=" + uid + " my_uid=" + Process.myUid() + " pair=made-up");
+            } catch (Exception e) {
+                out(step, "socket-owner answer=refused my_uid=" + Process.myUid() + " pair=made-up " + error(e));
+            }
+            return;
+        }
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.connect(new InetSocketAddress(GapsProbe.LAB_HOST, 9));
             InetSocketAddress local = new InetSocketAddress(socket.getLocalAddress(), socket.getLocalPort());
             InetSocketAddress remote = new InetSocketAddress(GapsProbe.LAB_HOST, 9);
             try {
                 int uid = connectivity.getConnectionOwnerUid(OsConstants.IPPROTO_UDP, local, remote);
-                out(step, "socket-owner answer=" + uid + " my_uid=" + Process.myUid());
+                out(step, "socket-owner answer=" + uid + " my_uid=" + Process.myUid() + " pair=own");
             } catch (Exception e) {
-                out(step, "socket-owner answer=refused my_uid=" + Process.myUid() + " " + error(e));
+                out(step, "socket-owner answer=refused my_uid=" + Process.myUid() + " pair=own " + error(e));
             }
         } catch (Exception e) {
             out(step, "socket-owner socket " + error(e));

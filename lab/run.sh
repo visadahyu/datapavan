@@ -786,12 +786,14 @@ PY
     echo "emulator $("$EMULATOR" -version 2>/dev/null | sed -n 's/^Android emulator version \([^ ]*\).*/\1/p' | head -1)"
 } >"$OUT/image.txt"
 # The Connectivity module's package and version code (its APEX, com.android.tethering or Google's
-# com.google.android.tethering, from Android 11; "none" before), and the build id: M2's covariates, for every boot.
+# com.google.android.tethering, from Android 11; "none" before), and the build id: M2's covariates, for every boot. A read
+# that fails records "none" and never fails the boot: they are covariates, not gates (an M1 boot runs this too).
 {
     module=$(a shell pm list packages --apex-only --show-versioncode </dev/null 2>/dev/null | tr -d '\r' |
-        sed -n 's/^package:\(com\.[a-z.]*tethering\) versionCode:\([0-9]*\)$/\1@\2/p' | head -1)
+        sed -n 's/^package:\(com\.[a-z.]*tethering\) versionCode:\([0-9]*\)$/\1@\2/p' | sed -n 1p) || module=""
     echo "connectivity_module ${module:-none}"
-    echo "build_id $(a shell getprop ro.build.id </dev/null | tr -d '\r')"
+    build_id=$(a shell getprop ro.build.id </dev/null 2>/dev/null | tr -d '\r') || build_id=""
+    echo "build_id ${build_id:-none}"
 } >>"$OUT/run.txt"
 
 # The lab's server, for the behaviours that send to it; its ports are fixed in the probe, so one run at a
@@ -1530,7 +1532,7 @@ webview() {
 # lookups show which tunnel carries it, in three parts, each a run of its own and each part in boots of its own:
 # - slot: steps 1 to 7 (A up; B prepares; B establishes; B stops; A always-on, then B prepares, establishes and stops;
 #   the same with lockdown; the user moving always-on from A to B, without and with lockdown), in two variants, B given
-#   consent at the start (bstart) and only at step 2 (blater), so that a watcher of consent changes sees it happen;
+#   consent at the start (bstart) and only at step 2 (blater), while the probe's watcher of consent changes runs;
 #   between them always-on is turned off on the same screen and B's consent set back to the default;
 # - owner: what the probe (target 37), its reader built for target 29 and the control reader that names both lab VPNs
 #   in its <queries> read of the VPN's owner, with no VPN, then A alone, then with B installed and consented, A's tunnel
@@ -1624,13 +1626,14 @@ uid_of() {
 # Installs the lab app $2 (an APK under the run's apks) as package $3; with $1 "may-fail", a refusal is recorded and
 # the boot goes on without it (the reader for target 29, should a version refuse its target).
 install_lab() {
-    local mode=$1 apk=$GAPS_APKS/$2.apk pkg=$3
+    # The label of the install's lines: "boot", or the set-up's own ($4) for an app installed within one.
+    local mode=$1 apk=$GAPS_APKS/$2.apk pkg=$3 label=${4:-boot}
     if a install --no-incremental -r "$apk" </dev/null >"$KEEP/install-$2.txt" 2>&1; then
         UIDS[$pkg]=$(uid_of "$pkg")
-        vpn_fact "boot setup install pkg=$pkg uid=${UIDS[$pkg]:--}"
+        vpn_fact "$label setup install pkg=$pkg uid=${UIDS[$pkg]:--}"
         return 0
     fi
-    vpn_fact "boot setup install pkg=$pkg answer=refused reason=$(tr -d '\r' <"$KEEP/install-$2.txt" | tail -1 | tr ' ' _ | cut -c1-160)"
+    vpn_fact "$label setup install pkg=$pkg answer=refused reason=$(tr -d '\r' <"$KEEP/install-$2.txt" | tail -1 | tr ' ' _ | cut -c1-160)"
     [ "$mode" = may-fail ] || { echo "$pkg did not install (see $KEEP/install-$2.txt)" >&2; return 1; }
 }
 # The lab VPN $2's consent (ACTIVATE_VPN) set to $3, allow or default, as M1 gives it; read back.
@@ -1992,7 +1995,7 @@ one_vpn_owner() {
     observer_start o2-a-alone-every "$OBSERVER_A" every || true
     vpn_read o2-a-alone-every
     # B, a second VPN app installed and consented, as a distractor: installed only now, after A alone was read.
-    install_lab must "gaps-observer-peer" "$OBSERVER_B"
+    install_lab must "gaps-observer-peer" "$OBSERVER_B" o3-a-b-lab
     consent o3-a-b-lab "$OBSERVER_B" allow
     observer_stop o3-a-b-lab "$OBSERVER_A"
     observer_start o3-a-b-lab "$OBSERVER_A" lab || true
@@ -2000,9 +2003,9 @@ one_vpn_owner() {
     observer_stop o4-a-b-every "$OBSERVER_A"
     observer_start o4-a-b-every "$OBSERVER_A" every || true
     vpn_read o4-a-b-every
-    # A's consent given again while the probe's watcher runs, B still installed and consented: A stopped, its
-    # ACTIVATE_VPN set back to the default and then allowed, A started again (the lab's apps); the watcher's callbacks of
-    # this set-up's window are judged as every vector of it (the A-alone set-ups gave A consent at the boot's start).
+    # o5: B still installed and consented; A stopped, its ACTIVATE_VPN set back to the default and then allowed while the
+    # probe's watcher runs, A started again (the lab's apps), then read as every set-up is. A's first consent was given
+    # at the boot's start, before o0.
     observer_stop o5-a-consent-again "$OBSERVER_A"
     consent o5-a-consent-again "$OBSERVER_A" default
     consent o5-a-consent-again "$OBSERVER_A" allow
@@ -2068,7 +2071,7 @@ one_vpn() {
             # The probe's lookups reach the lab VPNs' DNS address, on the local network for Android 17.
             if [ "$SDK_INT" -ge 37 ]; then lan_permission "$PROBE"; vpn_fact "boot setup grant pkg=$PROBE permission=ACCESS_LOCAL_NETWORK"; fi
         fi
-        # The watcher before any consent, so that it sees each one given.
+        # The watcher started before any consent is given.
         watch_start boot
         consent boot "$OBSERVER_A" allow
         vpn_log boot

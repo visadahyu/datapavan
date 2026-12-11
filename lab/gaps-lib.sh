@@ -94,7 +94,8 @@ vpn_agents() {
 #                   whose resource-id ends in ":id/settings_button", or whose content-desc is "Settings", inside the
 #                   smallest element that holds both it and the row's text; prints "x y", its centre
 #   switch TITLE    the switch of the preference whose text is exactly TITLE: the checkable element inside the smallest
-#                   element that holds both; prints "<on|off> <enabled true|false> x y"
+#                   element that holds both, or, where that element holds two checkables (the row and its switch),
+#                   the one whose resource-id ends in ":id/switch_widget"; prints "<on|off> <enabled true|false> x y"
 #   dialog          an AlertDialog's positive button (resource-id android:id/button1); prints "x y<TAB>title<TAB>message",
 #                   the title and message as one line each, or nothing
 # Fails (status 1) when nothing is found, or when the element found would hold two preferences' titles
@@ -132,7 +133,9 @@ def within(text, wanted):
             if len(found) == 1:
                 return found[0]
             if found:
-                return None
+                # Two checkables, the row and its switch: the switch's own widget, if exactly one.
+                widgets = [n for n in found if n.get("resource-id", "").endswith(":id/switch_widget")]
+                return widgets[0] if len(found) == 2 and len(widgets) == 1 else None
     return None
 if what == "gear":
     gear = within(arg, lambda n: n.get("resource-id", "").endswith(":id/settings_button") or n.get("content-desc") == "Settings")

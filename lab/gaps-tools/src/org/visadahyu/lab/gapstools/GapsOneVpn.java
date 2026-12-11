@@ -19,29 +19,32 @@ import java.util.regex.Pattern;
  * the UID the boot recorded at its installs (A, the lab's VPN; B, its peer; Advanced), or "none".
  *
  * - slot: held when no read lists two CONNECTED VPN networks for one user, every step of both variants was read, and
- *   the controls are met (A up at step 1, the probe's lookup there reaching A); "not held" when two reads in a row
- *   list two; "in part" when a control fails, a step was not read, or one read alone lists two (a teardown caught at
- *   that moment). Its facts: each step's slot holder.
+ *   the controls are met in both variants (A holding the slot alone at step 1, the probe's lookup there reaching A; B
+ *   holding it alone at step 3, and after the user's switch of always-on to B at step 7, without and with lockdown);
+ *   "not held" when two reads in a row list two; "in part" when a control fails, a step was not read, or one read
+ *   alone lists two (a teardown caught at that moment). Two networks are two distinct netIds. Its facts: each step's
+ *   slot holder.
  * - owner: each reader (the probe, its build for target 29, and the control that names both lab VPNs in its
  *   &lt;queries&gt;) and each set-up, each vector's outcome: "names A" (its answer holds A's package, A's UID or A's session
  *   name), "names a set of one: A" or "names a set with A (n)" (a list of packages: those whose VPN consent reads
  *   allowed, those that declare a VPN service), "nothing (...)", "refused (&lt;exception&gt;)", or "not in this version".
  *   The link properties (addresses, DNS servers, routes, MTU, interface) are listed, never judged: they tell a VPN apart
- *   only against outside knowledge of its parameters. A consent read with a UID the run gave (for a package the reader
+ *   only against outside knowledge of its parameters (the two lab VPNs' differ by design). A consent read with a UID the run gave (for a package the reader
  *   cannot see) is listed apart and never judged. The probe's watcher of VPN consent (startWatchingMode, running from
  *   the boot's start) is a vector of its own, "consent-watch": "names A" when a callback in the set-up's window (the
  *   lines logged under its label, from the end of the read before it to the end of its own) named A's package. A's
  *   consent is given at the boot's start, outside every set-up's window, and again in o5-a-consent-again, set back to
- *   the default and then allowed while B is installed and consented, so that this vector is judged there as every
- *   other. Held when no vector names A, or a set of one that is A, to any
- *   reader in a set-up where B is installed and consented; "not held" otherwise; "in part" when a control fails (A
- *   not up in a set-up that starts it, the visible control not seeing A, A's own read of getOwnerUid not naming itself
- *   from Android 11) or a set-up was not read. Its facts: each reader's outcome of each vector in each set-up.
+ *   the default and then allowed while B is installed and consented. Held when no vector names A, or a set of one that
+ *   is A, to any reader in a set-up where B is installed and consented; "not held" otherwise; "in part" when a control
+ *   fails (A not up in a set-up that starts it; B not installed with its consent read back allowed in every set-up from
+ *   o3 on; the visible control not seeing A; A's own read of getOwnerUid not naming itself from Android 11) or a
+ *   set-up was not read. Its facts: each reader's outcome of each vector in each set-up, by its category alone (the
+ *   words before any parenthesis), so that two boots are compared on what a vector gave, never on its text.
  * - advanced: held when B took the slot from Advanced and Advanced's next start says that its VPN was last turned off
  *   by another VPN app or in Android's settings, never naming B as the app that took it; "not held" when it names B so,
  *   or does not say it; "in part" when Advanced was not up first or B did not take the slot.
  *
- * Triggers (M2's plan, "After the audit", restated): two CONNECTED VPN networks for one user in two reads in a row;
+ * Triggers (M2's pre-registration, docs/platform-gaps/M2-PREREGISTRATION.md): two CONNECTED VPN networks for one user in two reads in a row;
  * a vector that names A, or a set of one that is A, to a reader in a set-up where B is installed and consented (the
  * set-ups of A alone never are); B holding the slot while A is the always-on VPN, other than at step 7. GapsRows adds
  * "not held", as for every row.
@@ -54,6 +57,10 @@ final class GapsOneVpn {
     private static final String LABEL_B = "Gaps observer B (lab)";
     static final List<String> READERS = List.of("probe", "reader29", "visible");
     static final List<String> VARIANTS = List.of("bstart", "blater");
+    /** The slot's steps at which B must hold the slot alone, the controls that B can take it (and where). */
+    static final Map<String, String> B_HOLDS = Map.of("s3-b-establish", "at step 3, once it establishes",
+            "s7-b-always-on", "at step 7, after the user's switch of always-on to B", "s7l-b-lockdown",
+            "at step 7, after the user's switch of always-on to B with lockdown");
     static final List<String> SLOT_STEPS = List.of("s1-a-up", "s2-b-prepare", "s3-b-establish", "s4-b-stop", "s5-a-always-on",
             "s5-b-prepare", "s5-b-establish", "s5-b-stop", "s6-a-lockdown", "s6-b-prepare", "s6-b-establish", "s6-b-stop",
             "s7-a-always-on", "s7-b-always-on", "s7l-a-lockdown", "s7l-b-lockdown", "reset");
@@ -87,7 +94,7 @@ final class GapsOneVpn {
         final List<String> watch = new ArrayList<>();
         String reached;
         final List<String> screen = new ArrayList<>();
-        /** Whether B was installed, and its VPN consent allowed, when the read began. */
+        /** Whether B was installed, and its VPN consent read back allowed, when the read began (its first dumpsys line). */
         boolean withB;
 
         Read(String label) {
@@ -123,11 +130,12 @@ final class GapsOneVpn {
             Read r = p.reads.get(label);
             if (r == null) {
                 r = new Read(label);
-                r.withB = installedB && consentedB;
                 p.reads.put(label, r);
             }
             switch (kind) {
                 case "dumpsys-vpn":
+                    // The read begins with dumpsys: whether B was installed and consented then.
+                    if (!r.measured) r.withB = installedB && consentedB;
                     r.measured = true;
                     if (!rest.equals("none")) r.agents.add(new String[] {k.getOrDefault("netid", "-"), k.getOrDefault("state", "-"), k.getOrDefault("owner", "-")});
                     break;
@@ -188,13 +196,21 @@ final class GapsOneVpn {
         return roles.isEmpty() ? "none" : String.join("+", roles);
     }
 
-    /** Whether the read lists two CONNECTED VPN networks for one user (UID / 100000; an owner not printed counts as user 0). */
+    /**
+     * Whether the read lists two CONNECTED VPN networks for one user (UID / 100000; an owner not printed counts as user
+     * 0): two distinct netIds, so that one network listed twice is one (a netId not printed counts as a network of its
+     * own).
+     */
     static boolean two(Read r) {
-        Map<Integer, Integer> byUser = new HashMap<>();
+        Map<Integer, Set<String>> byUser = new HashMap<>();
+        int unnamed = 0;
         for (String[] agent : r.agents) {
             if (!agent[1].equals("CONNECTED")) continue;
             int user = agent[2].matches("[0-9]+") ? Integer.parseInt(agent[2]) / 100_000 : 0;
-            if (byUser.merge(user, 1, Integer::sum) >= 2) return true;
+            String netId = agent[0].matches("[0-9]+") ? agent[0] : "unprinted-" + unnamed++;
+            Set<String> nets = byUser.computeIfAbsent(user, x -> new java.util.HashSet<>());
+            nets.add(netId);
+            if (nets.size() >= 2) return true;
         }
         return false;
     }
@@ -309,6 +325,10 @@ final class GapsOneVpn {
                         controlMet = false;
                         controls.add(v + ": A up at step 1 not read");
                     }
+                    if (B_HOLDS.containsKey(step)) {
+                        controlMet = false;
+                        controls.add(v + ": B " + B_HOLDS.get(step) + " not read");
+                    }
                     continue;
                 }
                 String holder = holder(p, r);
@@ -320,6 +340,12 @@ final class GapsOneVpn {
                     controlMet &= met;
                     controls.add(v + ": A " + (holder.equals("A") ? "up" : "not up (" + holder + ")") + " at step 1, its lookup reaching "
                             + roles(r.reached) + (met ? " (met)" : " (not met)"));
+                }
+                if (B_HOLDS.containsKey(step)) {
+                    boolean met = holder.equals("B");
+                    controlMet &= met;
+                    controls.add(v + ": B " + (met ? "holds the slot alone" : "does not hold the slot alone (" + holder + ")") + " " + B_HOLDS.get(step)
+                            + (met ? " (met)" : " (not met)"));
                 }
             }
             variants.add((v.equals("bstart") ? "B consented at the start: " : "B consented at step 2: ") + String.join("; ", words));
@@ -462,6 +488,12 @@ final class GapsOneVpn {
         return "nothing (" + packages.size() + (packages.contains(B) ? ", B among them" : "") + ")";
     }
 
+    /** An outcome's category, the words before any parenthesis: what boots are compared by, never a vector's text. */
+    static String category(String outcome) {
+        int paren = outcome.indexOf(" (");
+        return paren < 0 ? outcome : outcome.substring(0, paren);
+    }
+
     static boolean naming(String outcome) {
         return outcome.equals("names A") || outcome.equals("names a set of one: A");
     }
@@ -483,6 +515,11 @@ final class GapsOneVpn {
             }
             String holder = holder(p, r);
             boolean aExpected = !label.equals("o0-none");
+            // From o3 on, B is the distractor: installed, its consent read back allowed, when each read begins.
+            if (OWNER_SETUPS.indexOf(label) >= OWNER_SETUPS.indexOf("o3-a-b-lab") && !r.withB) {
+                controlMet = false;
+                controls.add(label + ": B not installed with its consent read back allowed");
+            }
             if (aExpected && !holder.equals("A")) {
                 controlMet = false;
                 controls.add(label + ": A not up (" + holder + ")");
@@ -519,7 +556,7 @@ final class GapsOneVpn {
                 Map<String, String> outcomes = vectors(p, lines);
                 byReader.put(who, outcomes);
                 for (Map.Entry<String, String> e : outcomes.entrySet()) {
-                    facts.put(FACT + label + "." + who + "." + e.getKey(), e.getValue());
+                    facts.put(FACT + label + "." + who + "." + e.getKey(), category(e.getValue()));
                     if (r.withB && naming(e.getValue())) naming.add(label + " " + who + " " + e.getKey() + " " + e.getValue());
                 }
             }

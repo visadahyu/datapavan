@@ -29,8 +29,9 @@ import java.util.TreeSet;
  * - compares the two observers, where the reference observer ran ("observers"): the same result, and for rates both
  *   observers give, the MOVER interval of their difference, from each one's interval over boots, containing 0;
  *   short-lived compares their controls only.
- * Every boot ran the same tools: one probe_commit, without changes not committed (but in a smoke run), and one copy of
- * the run's tools (tools_sha256), which lab/run.sh made at the run's start.
+ * Every boot ran the same tools: one probe_commit, without changes not committed (but in a smoke run), one copy of
+ * the run's tools (tools_sha256), which lab/run.sh made at the run's start, and the lab's apps the run built
+ * (lab_apk_sha256, M2).
  */
 final class GapsBoots {
     /** The image's identity, which every boot of a run must share. */
@@ -81,6 +82,10 @@ final class GapsBoots {
             GapsRows.GapsRun boot = new GapsRows.GapsRun(dir);
             for (String key : List.of("behaviour", "api", "purpose", "parts", "trials", "probe_commit", "tools_sha256")) {
                 if (!boot.fact(key).equals(top.fact(key))) throw new IllegalStateException("boot " + i + "'s " + key + " is not the run's: one run, one set of tools");
+            }
+            // The lab's apps that the run built (M2's one-vpn: lab_apk_sha256 <file> <sha256>, one line each), as tools_sha256.
+            if (!labApks(dir).equals(labApks(top.dir))) {
+                throw new IllegalStateException("boot " + i + "'s lab_apk_sha256 lines are not the run's: one run, one build of the lab's apps");
             }
             String who = observed ? boot.observer() : "none";
             if (observed && !who.equals(plan[i - 1])) throw new IllegalStateException("boot " + i + " was observed by " + who + ", not " + plan[i - 1]);
@@ -163,6 +168,16 @@ final class GapsBoots {
             out.add(row);
         }
         return new GapsRows.Loaded(top, out);
+    }
+
+    /** A run.txt's lab_apk_sha256 lines, sorted: each lab APK the run built and its SHA-256. */
+    static List<String> labApks(Path dir) throws IOException {
+        Path text = dir.resolve("run.txt");
+        if (!Files.exists(text)) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String line : Files.readAllLines(text, StandardCharsets.UTF_8)) if (line.startsWith("lab_apk_sha256 ")) out.add(line.trim());
+        out.sort(null);
+        return out;
     }
 
     private static Map<String, String> find(List<Map<String, String>> parts, String name) {

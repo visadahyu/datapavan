@@ -139,6 +139,13 @@ ok
 expect "on false 1000 670" "$(ui_find switch "$H/vpn.xml" "Always-on VPN")" "a switch's state, enabled or not, and centre"
 ui_find dialog "$H/vpn.xml" >/dev/null && fail "a dialog where there is none"
 ok
+# A preference row that is checkable itself, beside its switch: the switch's own widget is the one read.
+cat >"$H/vpn-row.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
+<node text="" checkable="true" checked="false" bounds="[0,600][1080,750]"><node text="" bounds="[0,600][900,750]"><node text="Block connections without VPN" resource-id="android:id/title" bounds="[100,620][700,680]"/></node><node text="" resource-id="com.android.settings:id/switch_widget" checkable="true" checked="true" enabled="true" bounds="[950,640][1050,700]"/></node>
+</node></hierarchy>
+EOF
+expect "on true 1000 670" "$(ui_find switch "$H/vpn-row.xml" "Block connections without VPN")" "two checkables: the switch widget"
 cat >"$H/dialog.xml" <<'EOF'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
 <node text="Replace existing VPN?" resource-id="android:id/alertTitle" bounds="[100,800][900,860]"/><node text="Your VPN

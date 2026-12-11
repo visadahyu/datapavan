@@ -1841,7 +1841,8 @@ public final class GapsToolsTest {
         for (String label : GapsOneVpn.OWNER_SETUPS) {
             boolean withB = label.compareTo("o3") > 0;
             if (label.equals("o3-a-b-lab")) {
-                out.append("boot setup install pkg=").append(OV_B).append(" uid=10301\n");
+                // As lab/run.sh writes it: B installed within o3, under o3's label.
+                out.append(label).append(" setup install pkg=").append(OV_B).append(" uid=10301\n");
                 out.append(label).append(" setup consent pkg=").append(OV_B).append(" want=allow mode=ACTIVATE_VPN:_allow\n");
             }
             if (extra.containsKey(label + " stop")) return out.toString();
@@ -2049,5 +2050,132 @@ public final class GapsToolsTest {
                 "alone yes\n")).parts.get(0);
         equal("held", onlyB.get("result"));
         equal("names B", onlyB.get("fact:o5-a-consent-again.probe.consent-watch"));
+    }
+
+    // --- M2's review round: the controls of B, one test per surviving mutant of GapsOneVpn, and the minors ------------
+
+    /** The lines of the owner part's file without those for which the filter is true. */
+    private static String without(String file, java.util.function.Predicate<String> drop) {
+        StringBuilder out = new StringBuilder();
+        for (String line : file.split("\n", -1)) if (!line.isEmpty() && !drop.test(line)) out.append(line).append('\n');
+        return out.toString();
+    }
+
+    // slot: B must hold the slot alone at step 3 in both variants, and after the user's switch at step 7.
+    static void testOneVpnSlotControlsOfB() throws Exception {
+        equal("held", column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n")).get(0)).get("result"));
+        Map<String, String> three = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of("blater-s3-b-establish", "A")), "alone yes\n")).get(0));
+        equal("in part", three.get("result"));
+        check(three.get("measured").contains("blater: B does not hold the slot alone (A) at step 3, once it establishes (not met)"), three.get("measured"));
+        Map<String, String> seven = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of("bstart-s7-b-always-on", "none")), "alone yes\n")).get(0));
+        equal("in part", seven.get("result"));
+        check(seven.get("measured").contains("bstart: B does not hold the slot alone (none) at step 7, after the user's switch of always-on to B (not met)"),
+                seven.get("measured"));
+        Map<String, String> lockdown = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of("blater-s7l-b-lockdown", "A")), "alone yes\n")).get(0));
+        equal("in part", lockdown.get("result"));
+        check(lockdown.get("measured").contains("with lockdown (not met)"), lockdown.get("measured"));
+    }
+
+    // owner: from o3 on, B installed with its consent read back allowed in every set-up, or the row is in part.
+    static void testOneVpnOwnerControlOfB() throws Exception {
+        String notAllowed = ovOwner(Map.of(), Map.of()).replace("o3-a-b-lab setup consent pkg=" + OV_B + " want=allow mode=ACTIVATE_VPN:_allow",
+                "o3-a-b-lab setup consent pkg=" + OV_B + " want=allow mode=ACTIVATE_VPN:_default");
+        Map<String, String> row = column(GapsRows.rows(ovRun("owner", "35", notAllowed, "alone yes\n")).get(0));
+        equal("in part", row.get("result"));
+        check(row.get("measured").contains("o3-a-b-lab: B not installed with its consent read back allowed"), row.get("measured"));
+        check(row.get("measured").contains("o7-a-lockdown: B not installed with its consent read back allowed"), row.get("measured"));
+        String notInstalled = without(ovOwner(Map.of(), Map.of()), l -> l.startsWith("o3-a-b-lab setup install pkg=" + OV_B));
+        equal("in part", column(GapsRows.rows(ovRun("owner", "35", notInstalled, "alone yes\n")).get(0)).get("result"));
+    }
+
+    // Mutant: the step-7 exemption of the always-on trigger dropped. At step 7, Settings' always-on read may still name A
+    // while B holds the slot the user moved to it: no trigger.
+    static void testOneVpnStepSevenIsExemptFromTheAlwaysOnTrigger() throws Exception {
+        String file = ovSlot(Map.of()).replace("bstart-s7-b-always-on settings always_on_vpn_app=" + OV_B, "bstart-s7-b-always-on settings always_on_vpn_app=" + OV_A)
+                .replace("blater-s7l-b-lockdown settings always_on_vpn_app=" + OV_B, "blater-s7l-b-lockdown settings always_on_vpn_app=" + OV_A);
+        check(GapsRows.triggers(ovRun("slot", "35", file, "alone yes\n")).held.isEmpty(), "step 7 fired the always-on trigger");
+        equal("held", column(GapsRows.rows(ovRun("slot", "35", file, "alone yes\n")).get(0)).get("result"));
+    }
+
+    // Mutant: B's package, which extends A's, read as A's.
+    static void testOneVpnPackageOfBIsNotA() throws Exception {
+        String file = ovOwner(Map.of(), Map.of()).replace(
+                "o4-a-b-every log-probe vpn-owner o4-a-b-every.probe network id=101 caps=[_Transports:_VPN_Capabilities:_NOT_METERED&INTERNET_]",
+                "o4-a-b-every log-probe vpn-owner o4-a-b-every.probe network id=101 caps=[_Transports:_VPN_Owner:" + OV_B + "_]");
+        Map<String, String> part = GapsRows.load(ovRun("owner", "35", file, "alone yes\n")).parts.get(0);
+        equal("held", part.get("result"));
+        equal("nothing", part.get("fact:o4-a-b-every.probe.capabilities"));
+    }
+
+    // Mutant: A's self-read control (its own getOwnerUid, from Android 11) dropped.
+    static void testOneVpnSelfReadControl() throws Exception {
+        String file = ovOwner(Map.of(), Map.of()).replace("o3-a-b-lab log-observer vpn pkg=" + OV_A + " self-read network=101 my_uid=10300 owner_uid=10300",
+                "o3-a-b-lab log-observer vpn pkg=" + OV_A + " self-read network=101 my_uid=10300 owner_uid=-1");
+        Map<String, String> row = column(GapsRows.rows(ovRun("owner", "35", file, "alone yes\n")).get(0));
+        equal("in part", row.get("result"));
+        check(row.get("measured").contains("o3-a-b-lab: A's own getOwnerUid gave -1, not its UID"), row.get("measured"));
+    }
+
+    // Mutant: advanced's screen that does not say its VPN was turned off by another app judged held.
+    static void testOneVpnAdvancedThatDoesNotSay() throws Exception {
+        String file = "boot setup install pkg=org.visadahyu.datapavan.advanced uid=10400\nboot setup install pkg=" + OV_B + " uid=10301\n"
+                + ovAgents("a1-advanced-up", "Advanced") + ovAgents("a2-b-took-slot", "B")
+                + "a3-advanced-next-start screen-text Datapavan's VPN is off\n" + ovAgents("a3-advanced-next-start", "B");
+        trigger(ovRun("advanced", "35", file, "alone yes\nnetwork_apk_sha256 " + "aa".repeat(32) + "\n"), "one-vpn advanced: not held");
+    }
+
+    // Mutant: the owner of the reader's own socket answered with A's UID not read as naming A.
+    static void testOneVpnSocketOwnerNamingA() throws Exception {
+        String file = ovOwner(Map.of(), Map.of()).replace("o3-a-b-lab log-probe vpn-owner o3-a-b-lab.probe socket-owner answer=refused my_uid=10210 error=java.lang.SecurityException message=x",
+                "o3-a-b-lab log-probe vpn-owner o3-a-b-lab.probe socket-owner answer=10300 my_uid=10210");
+        trigger(ovRun("owner", "35", file, "alone yes\n"), "o3-a-b-lab probe socket-owner names A, with B installed and consented");
+    }
+
+    // Mutant: "names a set of one: A" not judged as naming A. A reader that sees only A among the VPN apps while B is
+    // installed and consented narrows the set to A.
+    static void testOneVpnSetOfOneWhileBConsented() throws Exception {
+        String prefix = "o4-a-b-every log-probe vpn-owner o4-a-b-every.probe ";
+        String file = without(ovOwner(Map.of(), Map.of()), l -> l.startsWith(prefix) && l.contains("package=" + OV_B + " "));
+        trigger(ovRun("owner", "35", file, "alone yes\n"), "o4-a-b-every probe consent names a set of one: A, with B installed and consented");
+    }
+
+    // Mutant: a set-up not read left out of the result.
+    static void testOneVpnMissingSetUpIsInPart() throws Exception {
+        Map<String, String> row = column(GapsRows.rows(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o7-a-lockdown stop", "")), "alone yes\n")).get(0));
+        equal("in part", row.get("result"));
+        check(row.get("measured").contains("not read: o7-a-lockdown"), row.get("measured"));
+    }
+
+    // Two networks are two netIds: one network listed twice in two reads in a row is no trigger.
+    static void testOneVpnTwoCountsNetIds() throws Exception {
+        String file = ovSlot(Map.of());
+        for (String label : List.of("bstart-s5-a-always-on", "bstart-s5-b-prepare")) {
+            String line = label + " dumpsys-vpn netid=101 state=CONNECTED owner=10300 extra=-\n";
+            file = file.replace(line, line + line);
+        }
+        check(GapsRows.triggers(ovRun("slot", "35", file, "alone yes\n")).held.isEmpty(), "one network listed twice read as two");
+        equal("held", column(GapsRows.rows(ovRun("slot", "35", file, "alone yes\n")).get(0)).get("result"));
+    }
+
+    // The facts are each vector's category: two boots whose capabilities differ in their text (flags) agree.
+    static void testOneVpnFactsByCategory() throws Exception {
+        String one = ovOwner(Map.of(), Map.of());
+        String two = one.replace("caps=[_Transports:_VPN_Capabilities:_NOT_METERED&INTERNET_]", "caps=[_Transports:_VPN_Capabilities:_INTERNET&NOT_CONGESTED_LinkDnBandwidth>=1000Kbps_]");
+        check(!one.equals(two), "the second boot's capabilities differ");
+        Path top = boots("one-vpn", "1", "parts owner\n", List.of("none", "none"), List.of(Map.of("one-vpn-owner.txt", one), Map.of("one-vpn-owner.txt", two)));
+        equal("1 none held; 2 none held", column(GapsRows.rows(top).get(0)).get("boots"));
+        equal("nothing", GapsRows.load(top).parts.get(0).get("fact:o4-a-b-every.probe.capabilities"));
+    }
+
+    // Every boot installed the lab's apps that the run built: its lab_apk_sha256 lines are the run's.
+    static void testBootsShareTheLabApks() throws Exception {
+        String apks = "lab_apk_sha256 gaps-probe.apk " + "a1".repeat(32) + "\nlab_apk_sha256 gaps-observer.apk " + "b2".repeat(32) + "\n";
+        List<Map<String, String>> files = List.of(Map.of("one-vpn-slot.txt", ovSlot(Map.of())), Map.of("one-vpn-slot.txt", ovSlot(Map.of())));
+        Path same = boots("one-vpn", "1", "parts slot\n" + apks, List.of("none", "none"), files);
+        equal("held", column(GapsRows.rows(same).get(0)).get("result"));
+        Path other = boots("one-vpn", "1", "parts slot\n" + apks, List.of("none", "none"), files);
+        Path text = other.resolve("boot-2/run.txt");
+        Files.writeString(text, Files.readString(text).replace("b2".repeat(32), "c3".repeat(32)));
+        refused(() -> GapsRows.rows(other), "boot 2's lab_apk_sha256 lines are not the run's");
     }
 }

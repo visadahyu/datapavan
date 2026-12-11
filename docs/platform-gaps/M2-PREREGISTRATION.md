@@ -14,10 +14,20 @@ that this page does not change are [M1's](M1-PREREGISTRATION.md), and are named 
 
 **Changed before any run, 2026-12-11.** After this page's first commit, and before any M2 run, two rules changed:
 the part `owner` gained a set-up (`o5-a-consent-again`) in which A's VPN consent is set back to the default and given
-again while B is installed and consented, so that the probe's consent watcher is judged in a set-up's window as every
+again while B is installed and consented, and the probe's consent watcher is judged in that set-up's window as every
 other vector there (A's first consent comes at the boot's start, outside every set-up's window); the set-ups after it
 are numbered `o6` and `o7`. And each boot's `special_access` line lists every grant its steps make, of which
 promotion refuses only `GET_APP_OPS_STATS` granted to a reader and a set `hidden_api_policy`. No run had been made.
+
+**Changed before any run, 2026-12-11, after the review round of M2's build.** No run had been made. The two readers
+(`reader29`, `visible`) hold no INTERNET permission (the probe keeps it), and `scripts/check.sh lab` checks both APKs;
+a reader asks `getConnectionOwnerUid` for a made-up pair of addresses, since it may open no socket. New controls: in
+`slot`, B holds the slot alone at step 3 and after the user moves always-on to it at step 7, in both variants; in
+`owner`, B is installed with its consent read back allowed in every set-up from `o3` on, and its install is recorded
+under `o3`'s label. Two VPN networks are two distinct netIds. The facts that two boots are compared by are each
+vector's outcome category, never its text. The run's and every boot's `lab_apk_sha256` lines must be the same. The
+Connectivity module's and the build id's reads record `none` when they fail. The page lists the vectors closed to an
+ordinary app ("Each part's steps", `owner`).
 
 ## What runs
 
@@ -29,9 +39,10 @@ promotion refuses only `GET_APP_OPS_STATS` granted to a reader and a set `hidden
   `lab/gaps-probe/build.sh --reader29`); its visible control (`org.visadahyu.lab.gapsprobe.visible`, `--visible`,
   target 37, whose `<queries>` name both lab VPN apps by package); A, the lab's VPN (`org.visadahyu.lab.gapsobserver`,
   "Gaps observer (lab)"); and B, its second build (`org.visadahyu.lab.gapsobserver.peer`, "Gaps observer B (lab)",
-  `lab/gaps-observer/build.sh --peer`), with its own session name, tunnel addresses, DNS address and MTU. A and B hold
-  no INTERNET permission (`scripts/check.sh lab` checks it) and forward nothing. The run and every boot record each
-  APK's SHA-256 (`lab_apk_sha256 <file> <sha256>`); every boot installs the APKs that the run built.
+  `lab/gaps-observer/build.sh --peer`), with its own session name, tunnel addresses, DNS address and MTU. A, B and the
+  two readers hold no INTERNET permission (`scripts/check.sh lab` checks it), and A and B forward nothing; the probe
+  holds it, for its lookups. The run and every boot record each APK's SHA-256 (`lab_apk_sha256 <file> <sha256>`), and
+  the rows refuse a run whose boots' lines differ from the run's: every boot installs the APKs that the run built.
 - **Datapavan Advanced, for the part `advanced` only:** one debug build made by `lab/build-advanced.sh`, which records
   its commit and whether it was dirty, pinned by its APK's SHA-256 in [m2-build.txt](m2-build.txt), filled in and
   committed before any counted run of the part `advanced`. M1's build ([m1-build.txt](m1-build.txt)) is not M2's: it
@@ -49,7 +60,8 @@ promotion refuses only `GET_APP_OPS_STATS` granted to a reader and a set `hidden
   boots differ in either, or whose commit is dirty (a smoke run excepted). Promotion refuses a run whose tools are
   dirty, not a commit of the repository, or older than this page's last commit.
 - **Covariates,** recorded by every boot and not gates: the Connectivity module's package and version
-  (`connectivity_module`, `none` before Android 11) and the build id (`build_id`), beside the image's identity.
+  (`connectivity_module`, `none` before Android 11) and the build id (`build_id`), beside the image's identity; a read
+  that fails records `none` and never fails the boot.
 - **Where a run writes:** under `build/gaps-out/` (ignored by git), never into `runs/`. A run reaches `runs/` only
   through `lab/promote.sh`, after its checks (below).
 - **What is not run in M2:** a work profile's or a second user's VPN; other makers' VPN apps (installing them is not
@@ -96,7 +108,7 @@ boots (`boots`).
 | `owner`, the same, on 15 to 17 | not predicted |
 | `owner`, every other vector (the administrator UIDs, the transport info's and the capabilities' text, the always-on setting by name, the whole secure settings table, the probe's consent watcher, the apps that declare a VPN service, the owner of the reader's own socket, the link properties), each reader, on 10 to 17 | not predicted |
 | `owner`, the row's result | not predicted: its statement is the one its source makes for `getOwnerUid()`; the row measures it over every vector above |
-| `owner`, the controls | A's own `getOwnerUid()` names A on 11 to 17 (the `NetworkCapabilities` reference); A is up in every set-up that starts it; the visible control sees A |
+| `owner`, the controls | A's own `getOwnerUid()` names A on 11 to 17 (the `NetworkCapabilities` reference); A is up in every set-up that starts it; B is installed with its consent allowed from `o3` on; the visible control sees A |
 | `advanced` on 10 to 17 | `held`: at its next start Advanced says that its VPN was last turned off by another VPN app or in Android's settings, and never names B as the app that took the slot (ADR 0048, decision 3, as amended on 2026-12-11) |
 | Boots | the 2 boots of each part agree (a disagreement would make the part a timing row) |
 
@@ -143,7 +155,8 @@ As M1's one-trial rows ("Boots"): a run writes each boot's raw output into `boot
 - **What the row takes:** the first boot's values. `boots` lists each boot's number, `none` and its result.
 - **Boots that disagree:** two boots agree when they give the same result and the same facts. The facts are, for
   `slot`, the holder of the slot at each step of each variant; for `owner`, each reader's outcome of each vector in
-  each set-up, and the probe's consent watcher's in each set-up; for `advanced`, the holder at its first two reads,
+  each set-up, by its category alone (the words before any parenthesis: "names A", "nothing", "refused", ...), and
+  the probe's consent watcher's in each set-up; for `advanced`, the holder at its first two reads,
   whether Advanced's screen says that its VPN was turned off by another app, and whether it names B as the app that
   took it. Otherwise `boots` says "the boots disagree (<facts>)", the row's result is `in part` if the results differ,
   and the row becomes a timing row, as decision 2 says ("any row whose first runs disagree"), held out of the snapshot
@@ -203,7 +216,8 @@ Eight set-ups, read in this order:
 - `o0-none`: no VPN;
 - `o1-a-alone-lab`: A up, its tunnel taking the lab's apps;
 - `o2-a-alone-every`: A up again, its tunnel taking every app;
-- `o3-a-b-lab`: B installed and given consent, as a second VPN app beside A that holds no slot; A up again, the lab's
+- `o3-a-b-lab`: B installed (its install recorded under this set-up's label) and given consent, as a second VPN app
+  beside A that holds no slot; A up again, the lab's
   apps;
 - `o4-a-b-every`: the same, every app;
 - `o5-a-consent-again`: B still installed and given consent; A stopped, its consent (`ACTIVATE_VPN`) set back to the
@@ -219,9 +233,16 @@ the capabilities' `toString()`, and the link properties (addresses, DNS servers,
 table (`Settings.Secure.CONTENT_URI`, no selection), keeping its rows whose name holds "vpn"; the packages it sees that
 declare a service for the `android.net.VpnService` intent; `unsafeCheckOpNoThrow` of `android:activate_vpn` for each
 of them (and for a lab VPN it cannot see, with the UID the run gives it: listed apart, never judged); and
-`getConnectionOwnerUid` for one of its own UDP sockets. The probe's consent watcher's callbacks in the set-up's window
-are a vector of their own. **A set-up's window** is what the apps logged from the end of the read before it to the end
-of its own read: what the run did to make the set-up (installs, consents, starts and stops) falls in it.
+`getConnectionOwnerUid` for one of its own UDP sockets (the probe), or, for a reader, which holds no INTERNET
+permission and may open no socket, for a made-up pair of addresses reserved for documentation (192.0.2.10:40000 to
+192.0.2.1:9), which no socket holds. The probe's consent watcher's callbacks in the set-up's window are a vector of
+their own. **A set-up's window** is what the apps logged from the end of the read before it to the end of its own read:
+what the run did to make the set-up (installs, consents, starts and stops) falls in it.
+
+**Closed to an ordinary app, and listed as closed, not measured:** `isOpActive` and `startWatchingActive` for
+`ESTABLISH_VPN_SERVICE` (an op from Android 13), which need `WATCH_APPOPS`; and a content observer on the always-on
+setting, which tells that the setting changed, never its value. The link properties are listed and never judged: a VPN's
+parameters tell it apart only against outside knowledge of them, and the two lab VPNs' parameters differ by design.
 
 ### `advanced`
 
@@ -233,12 +254,14 @@ it, dumped and captured (`a3-advanced-next-start`, read).
 
 As `GapsOneVpn` judges, in `lab/gaps-tools`. **The slot's holder** at a read is the set of owners of the CONNECTED VPN
 networks that `dumpsys connectivity` lists, each named by the UID the boot recorded at its installs: A, B, Advanced,
-"another app", or "a VPN whose owner is not printed"; or `none`. **Two for one user** is two CONNECTED VPN networks
-whose owners' UIDs divided by 100000 are equal (an owner not printed counts as user 0).
+"another app", or "a VPN whose owner is not printed"; or `none`. **Two for one user** is two CONNECTED VPN networks,
+two distinct netIds (one network listed twice is one), whose owners' UIDs divided by 100000 are equal (an owner not
+printed counts as user 0).
 
 - **`slot`:** `not held` when two reads in a row list two connected VPN networks for one user; otherwise `in part`
-  when a control fails (A not the holder alone at step 1, or the probe's lookup there not reaching A), a step of
-  either variant was not read, or one read alone lists two (a teardown caught at that moment); otherwise `held`. Its
+  when a control fails in either variant (A not the holder alone at step 1, or the probe's lookup there not reaching
+  A; B not the holder alone at step 3, `s3-b-establish`, or after the user's switch of always-on to B at step 7,
+  `s7-b-always-on` and `s7l-b-lockdown`), a step of either variant was not read, or one read alone lists two (a teardown caught at that moment); otherwise `held`. Its
   facts: the holder at each step of each variant. Its text: each step's holder, the lookup's VPN, what the run did
   before it (prepare's and establish's answers, how always-on was set, Settings' confirmations, a reboot), which lab
   VPN was told (`onRevoke`), and the packages the consent watcher named.
@@ -253,7 +276,8 @@ whose owners' UIDs divided by 100000 are equal (an owner not printed counts as u
   - the VPN consent and the apps that declare a VPN service (lists of packages): "names a set of one: A", "names a set
     with A (<n>)", "nothing (<n>, B among them)" or "nothing (<n>)", "refused (<exception>)" (the consent: when an answer was
     an exception and none was "allowed"), or "not asked";
-  - the reader's socket's owner: "names A" (A's UID), "answer <whose>", "refused (<exception>)" or "not read";
+  - the socket's owner (the probe's own socket, or a reader's made-up pair): "names A" (A's UID), "answer <whose>",
+    "refused (<exception>)" or "not read";
   - the link properties: listed and never judged, since a VPN's parameters tell it apart only against outside
     knowledge of them;
   - the probe's consent watcher: "names A" when a callback in the set-up's window named A's package; "names <who>"
@@ -262,9 +286,10 @@ whose owners' UIDs divided by 100000 are equal (an owner not printed counts as u
   A vector **names A** when its outcome is "names A" or "names a set of one: A". It is judged only in a set-up where B
   was installed and given consent when its read began (`o3` to `o7`); with A alone, A is the only VPN app there is to
   name, and nothing is judged. `not held` when any vector names A to any reader in such a set-up; otherwise `in part`
-  when a control fails (A not up where it was started; from Android 11, A's own `getOwnerUid()` not its own UID; the
-  visible control not read, or not seeing A) or a set-up was not read; otherwise `held`. Its facts: each set-up's
-  reader's vector's outcome, and the consent watcher's.
+  when a control fails (A not up where it was started; from `o3` on, B not installed with its consent read back
+  allowed when the read began; from Android 11, A's own `getOwnerUid()` not its own UID; the visible control not read,
+  or not seeing A) or a set-up was not read; otherwise `held`. Its facts: each set-up's reader's vector's outcome
+  category, and the consent watcher's.
 - **`advanced`:** `in part` unless Advanced held the slot at its first read, B at its second, and Advanced's screen at
   its next start was dumped; then `not held` when the screen names B (B's label or package in one text with "turned
   off", "took" or "taken") or does not say "last turned off by another VPN app"; otherwise `held`. Its facts: the two
