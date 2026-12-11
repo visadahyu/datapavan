@@ -119,3 +119,10 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-11-29T20:50:19Z,20261129T205012Z-short-lived-api37,short-lived,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
 2026-11-29T20:50:27Z,20261129T205019Z-carried-by-system-api37-resolver,carried-by-system,37,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
 2026-11-29T20:50:35Z,20261129T205027Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-12-11T15:12:29Z,20261211T145925Z-one-vpn-api37-slot,one-vpn,37,slot,smoke,-,done,rows in build
+2026-12-11T15:27:11Z,20261211T151615Z-one-vpn-api29-slot,one-vpn,29,slot,smoke,-,done,rows in build
+2026-12-11T15:59:28Z,20261211T155732Z-one-vpn-api37-advanced,one-vpn,37,advanced,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T16:15:58Z,20261211T160153Z-one-vpn-api37-slot,one-vpn,37,slot,smoke,-,done,rows in build
+2026-12-11T16:17:38Z,20261211T161558Z-one-vpn-api29-advanced,one-vpn,29,advanced,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T16:19:41Z,20261211T161738Z-one-vpn-api29-owner,one-vpn,29,owner,smoke,-,done,rows in build
+2026-12-11T16:31:17Z,20261211T161941Z-one-vpn-api29-slot,one-vpn,29,slot,smoke,-,done,rows in build
