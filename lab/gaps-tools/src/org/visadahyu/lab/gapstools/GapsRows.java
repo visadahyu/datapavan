@@ -727,18 +727,24 @@ public final class GapsRows {
             if (colon > 0) ops.put(line.substring(0, colon), line.substring(colon + 1).trim());
         }
         if (!ops.isEmpty()) {
-            Map<String, String> opOf = new LinkedHashMap<>();
-            opOf.put("contacts", "READ_CONTACTS");
-            opOf.put("calllog", "READ_CALL_LOG");
-            opOf.put("sms", "READ_SMS");
-            opOf.put("media", api >= 33 ? "READ_MEDIA_IMAGES" : "READ_EXTERNAL_STORAGE");
-            opOf.put("clipboard", "READ_CLIPBOARD");
-            opOf.put("mic", "RECORD_AUDIO");
-            for (Map.Entry<String, String> e : opOf.entrySet()) {
+            // The registered trigger is a read that cmd appops does not record at all: a read counts as recorded when
+            // any op it may be noted under has a time. The media read is noted by MediaProvider: READ_MEDIA_IMAGES from
+            // Android 13; before it READ_EXTERNAL_STORAGE and READ_MEDIA_IMAGES on Android 10, and READ_MEDIA_IMAGES alone
+            // on Android 11 and 12, where PermissionUtils.checkPermissionReadImages only preflights READ_EXTERNAL_STORAGE
+            // and notes OPSTR_READ_MEDIA_IMAGES (MediaProvider, android11-release and android12-release).
+            Map<String, List<String>> opOf = new LinkedHashMap<>();
+            opOf.put("contacts", List.of("READ_CONTACTS"));
+            opOf.put("calllog", List.of("READ_CALL_LOG"));
+            opOf.put("sms", List.of("READ_SMS"));
+            opOf.put("media", api >= 33 ? List.of("READ_MEDIA_IMAGES") : List.of("READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES"));
+            opOf.put("clipboard", List.of("READ_CLIPBOARD"));
+            opOf.put("mic", List.of("RECORD_AUDIO"));
+            for (Map.Entry<String, List<String>> e : opOf.entrySet()) {
                 String count = reads.get(e.getKey());
                 if (count == null || !count.matches("[1-9][0-9]*")) continue;
-                if (!ops.getOrDefault(e.getValue(), "").contains("time=")) {
-                    run.triggers.add("indicators: the fixture's read of " + e.getKey() + " is not among the times cmd appops recorded (" + e.getValue() + ")");
+                if (e.getValue().stream().noneMatch(op -> ops.getOrDefault(op, "").contains("time="))) {
+                    run.triggers.add("indicators: the fixture's read of " + e.getKey() + " is not among the times cmd appops recorded ("
+                            + String.join(" or ", e.getValue()) + ")");
                 }
             }
         }

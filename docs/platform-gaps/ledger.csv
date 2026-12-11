@@ -31,6 +31,7 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-11-29T16:41:48Z,20261129T164009Z-webview-api30,webview,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T164009Z-webview-api30
 2026-11-29T16:43:43Z,20261129T164148Z-carried-by-system-api30-download-tab,carried-by-system,30,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
 2026-11-29T16:43:44Z,20261129T164148Z-carried-by-system-api30-download-tab,carried-by-system,30,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T164148Z-carried-by-system-api30-download-tab
+2026-11-29T16:45:13Z,20261129T164344Z-indicators-api30,indicators,30,-,m1,-,held,decision 4: boot 1 of 2 (none): possible new finding; a pre-registered trigger (ADR 0048; decision 4; route 2): indicators: the fixture's read of media is not among the times cmd appops recorded (READ
 2026-11-29T16:46:44Z,20261129T164513Z-vpn-seen-api31,vpn-seen,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
 2026-11-29T16:46:45Z,20261129T164513Z-vpn-seen-api31,vpn-seen,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T164513Z-vpn-seen-api31
 2026-11-29T16:51:04Z,20261129T164645Z-appops-closed-api31,appops-closed,31,-,m1,-,done,rows in build
