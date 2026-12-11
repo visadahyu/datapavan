@@ -29,8 +29,8 @@ been read privately ([M1's pre-registration](M1-PREREGISTRATION.md)).
 
 ## Method
 
-**One command per row.** `lab/run.sh <behaviour> <api> [--trials N] [--boots N] [--observer WHO]` runs the row's
-boots one after the other. For each boot it creates an AVD from the named image (under `build/gaps-avd`, apart
+**One command per row.** `lab/run.sh <behaviour> <api> [--trials N] [--boots N] [--observer WHO] [--parts LIST]`
+runs the row's boots one after the other. For each boot it creates an AVD from the named image (under `build/gaps-avd`, apart
 from any other), boots it with `-no-snapshot -wipe-data -tcpdump` and in UTC, so that its clock never shows the
 computer's local time, installs the probe, the fixture and the boot's observer (Datapavan Advanced's debug build, or
 the lab's reference observer) where the behaviour needs them, runs the behaviour's steps, records the image's
@@ -71,6 +71,19 @@ a release APK or bundle holds one of their classes.
   shared cache; it cannot serve what needs a connection carried to its end (`download`, `tab`, `webview`) or strict
   Private DNS, and `vpn-seen` reads no owner: those rows say why in `observers` ([M1's
   pre-registration](M1-PREREGISTRATION.md), "The reference observer").
+- Since M2, the same observer built as a second VPN app, `org.visadahyu.lab.gapsobserver.peer` ("Gaps observer B
+  (lab)", `lab/gaps-observer/build.sh --peer`), with its own session name (its package), tunnel addresses
+  (10.222.0.2, its DNS address 10.222.0.54) and MTU (1400), so that the two can be told apart wherever Android shows
+  them. Both hold `ACCESS_NETWORK_STATE`, for their read of their own VPN network, and no INTERNET permission; their
+  VPN service is exported, as a VPN app's is, and only the system may bind it. Each logs, with its package, when it
+  is told its VPN was taken (`onRevoke`), what `establish` answered, and whether its tunnel's descriptor is open. In
+  `one-vpn` they are the behaviour's fixtures, A and B, not observers.
+- Since M2, two readers built from the probe's code: `org.visadahyu.lab.gapsprobe.reader29` ("Gaps probe reader 29
+  (lab)", `--reader29`), linked for target SDK 29, the last target before package visibility's filtering; and
+  `org.visadahyu.lab.gapsprobe.visible` ("Gaps probe visible (lab)", `--visible`), target 37, whose `<queries>` name
+  both lab VPN apps by package: the control of what the probe sees through its query for the
+  `android.net.VpnService` intent alone. Each logs at its start its package, its target SDK, and whether it is
+  test-only or debuggable.
 
 **Datapavan Advanced's network part** is the VPN under test, its debug build from the same commit, with its debug list of flows: each flow's
 protocol, addresses, the UID Android named for it (`-` when none) and its outcome. The probe changes nothing in
@@ -127,6 +140,40 @@ run's `run.txt`.
   control); the run finds each trial's flow by its local port and reads its owner.
 - `webview`: a WebView in the probe loads a page whose image and fetch come from a second origin. Since M1 the run
   records the WebView provider and its version (`dumpsys webviewupdate`).
+- `one-vpn` (M2, [ADR 0048](../decisions/0048-lab-probe-of-android-gaps.md)'s amendment of 2026-12-11): one VPN at a
+  time, and whose VPN it is. Two lab VPNs, A and B, given the user's VPN consent as M1 gives it; each part is a run of
+  its own (`--parts slot`, `owner` or `advanced`), each in boots of its own, run alone. Always-on VPN is set as a
+  user sets it, on Android's own VPN screen (the gear of the app's row, then its switches, accepting only Settings'
+  own confirmations); where that screen cannot be driven, the run writes the setting over adb and reboots without a
+  wipe, and says so. The run grants no reader any special access (no `GET_APP_OPS_STATS`, no `hidden_api_policy`),
+  and `run.txt` records both as Android reads them at the end, with the Connectivity module's version and the build
+  id. A watcher in the probe (`startWatchingMode` for the VPN consent, and a callback for VPN networks) runs from the
+  boot's start to its end.
+  - `slot`: "There can be only one VPN connection running at the same time. The existing interface is deactivated
+    when a new one is created" (`VpnService`). A comes up; B prepares without establishing; B establishes; B stops;
+    A is made always-on, and B prepares, establishes and stops; the same with "Block connections without VPN"; then
+    the user moves always-on from A to B, without and with it. Twice: B given consent at the start, and only at its
+    first prepare. Each step is read: the VPN networks that `dumpsys connectivity` lists (their netId, state and
+    owner), the always-on setting, both lab VPNs' own lines, the probe's view, which VPN a lookup of a fresh reserved
+    name reaches, and the notification shade and the status bar's VPN icon. The row is held when no read lists two
+    connected VPN networks for one user and every step was read; two reads in a row that list two make it not held;
+    the control is A up at the first step, carrying the probe's lookup.
+  - `owner`: "no app learns which other app holds the VPN": `getOwnerUid()` "will only be populated for VPN... and
+    only for the network they own" (`NetworkCapabilities`). The probe, the reader for target 29 and the visible
+    control each read, with no VPN, then with A alone, then with B installed and consented beside it, A's tunnel
+    taking the lab's apps and then every app, then A always-on without and with "Block connections without VPN": the
+    owner and administrator UIDs of each VPN network, its capabilities and transport info as text, the always-on
+    settings by name and the whole secure settings table, the VPN consent of each VPN app it can see, the apps that
+    declare a VPN service, the VPN's link properties, and the owner of one of its own sockets; each answer or
+    exception is recorded, and the consent watcher's callbacks beside them. A vector "names A" when its answer holds
+    A's package, UID or session name, and "names a set with A" when it lists packages; the link properties are
+    listed and not judged, since a VPN's parameters tell it apart only against outside knowledge of them. The row
+    is held when no vector names A, or a set of one that is A, to any reader where B is installed and consented; with
+    A alone, A is the only VPN app there is to name, and nothing is judged. The controls: A up where it was started,
+    A's own `getOwnerUid()` naming itself (Android 11 and later), and the visible control seeing A.
+  - `advanced`: the pinned build of Advanced as A, and B taking the slot from it; then Advanced's screen at its next
+    start. Held when it says that its VPN was last turned off by another VPN app or in Android's settings, and never
+    names B as the app that took the slot.
 
 **Timing.** A behaviour that depends on timing (`short-lived`, the resolver's part of `carried-by-system`) is run
 at least 100 times, and its row gives the count of events, the rate and Wilson's 95 % interval. The resolver's
@@ -360,6 +407,10 @@ boots (`rows.csv`), and one directory `boot-<i>` for each boot, which holds what
 - `cache-answer.txt`, `cache-nxdomain.txt` (the shared cache): each block's network and time to live, and
   the observer's state around every lookup (for Advanced three counters, its answers by way and its resolver's way;
   for both, its DNS flows);
+- `one-vpn-<part>.txt` (M2): one fact per line, `<label> <kind> <fields>`, as `lab/run.sh` describes it: what the
+  run did before each read, the VPN networks and the always-on settings Android lists, the lab VPNs' states and
+  lines, each reader's lines, the lookups and their flows, and the shade's texts; the raw dumps stay under
+  `build/gaps-runs`;
 - `capture.txt`: the capture's summary; `server.log`: what the lab's server received;
 - `uids.txt`: the image's packages and their UIDs, by which a flow's UID is named;
 - `rows.csv`: the rows the boot gives alone.

@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
 public final class GapsRows {
     /** The behaviours in the order of ADR 0048's table. */
     static final List<String> ORDER = List.of("vpn-seen", "appops-closed", "proc-net", "loopback", "indicators",
-            "carried-by-system", "short-lived", "webview");
+            "carried-by-system", "short-lived", "webview", "one-vpn");
     /** The behaviours whose runs install Datapavan Advanced, whose build a repeat must share. */
     static final Set<String> OBSERVED_BY_ADVANCED = Set.of("vpn-seen", "loopback", "carried-by-system", "short-lived", "webview");
     private static final String PROBE = "org.visadahyu.lab.gapsprobe";
@@ -103,6 +103,8 @@ public final class GapsRows {
         final Map<String, String> facts = new HashMap<>();
         final List<String> probe;
         final List<String> observed;
+        /** one-vpn's facts, one-vpn-&lt;part&gt;.txt (GapsOneVpn). */
+        final List<String> oneVpn;
         final Map<String, Integer> capture = new HashMap<>();
         /** The names under .gaps.example that the capture's DNS packets hold. */
         final Set<String> queries = new TreeSet<>();
@@ -120,6 +122,7 @@ public final class GapsRows {
             }
             probe = lines(dir.resolve("probe.log"));
             observed = lines(dir.resolve("observed.txt"));
+            oneVpn = lines(dir.resolve("one-vpn-" + facts.getOrDefault("parts", "-") + ".txt"));
             for (String line : lines(dir.resolve("capture.txt"))) {
                 String[] f = line.split(" ");
                 if (f[0].equals("pattern") && f.length == 3) capture.put("pattern " + f[1], Integer.parseInt(f[2]));
@@ -318,6 +321,10 @@ public final class GapsRows {
             if (gates && boot.m1() && boot.fact("behaviour").equals("indicators") && !boot.smoke() && !boot.fact("alone").equals("yes")) {
                 throw new IllegalStateException("an indicators run of M1 without \"alone yes\" in run.txt");
             }
+            // one-vpn drives Settings and reads the notification shade: alone, as indicators.
+            if (gates && boot.m1() && boot.fact("behaviour").equals("one-vpn") && !boot.smoke() && !boot.fact("alone").equals("yes")) {
+                throw new IllegalStateException("a one-vpn run without \"alone yes\" in run.txt");
+            }
         }
         // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
         boolean ended = boots.stream().allMatch(b -> b.facts.containsKey("alone") || !b.m1());
@@ -331,6 +338,7 @@ public final class GapsRows {
             case "carried-by-system": parts.addAll(carriedBySystem(boots)); break;
             case "short-lived": parts.add(shortLived(boots, "udp")); parts.add(shortLived(boots, "tcp")); break;
             case "webview": parts.add(webview(run)); break;
+            case "one-vpn": parts.add(GapsOneVpn.part(run)); break;
             default: throw new IllegalArgumentException("no behaviour in " + run.dir.resolve("run.txt"));
         }
         for (Map<String, String> part : parts) {
@@ -1160,7 +1168,9 @@ public final class GapsRows {
             if (!first.m1()) {
                 throw new IllegalStateException(column(row, "run") + " is an earlier run (before M1, on another build of Advanced): add the first M1 run, then repeat with the second");
             }
-            if (OBSERVED_BY_ADVANCED.contains(next.fact("behaviour"))
+            boolean advancedRuns = OBSERVED_BY_ADVANCED.contains(next.fact("behaviour"))
+                    || next.fact("behaviour").equals("one-vpn") && next.fact("parts").equals("advanced");
+            if (advancedRuns
                     && !first.fact("network_apk_sha256").equals(next.fact("network_apk_sha256"))) {
                 throw new IllegalStateException("not a repeat: the two runs were observed by different builds of Advanced");
             }

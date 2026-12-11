@@ -209,7 +209,8 @@ final class VpnOwner {
             List<String> dns = new ArrayList<>();
             for (InetAddress server : link.getDnsServers()) dns.add(server.getHostAddress());
             List<String> routes = new ArrayList<>();
-            for (RouteInfo route : link.getRoutes()) routes.add(route.getDestination() + ">" + route.getInterface());
+            // A default route as "default": its unspecified address (0.0.0.0/0, ::/0) is no address of anywhere.
+            for (RouteInfo route : link.getRoutes()) routes.add((route.isDefaultRoute() ? "default" : route.getDestination().toString()) + ">" + route.getInterface());
             ProxyInfo proxy = link.getHttpProxy();
             out(step, what + " id=" + network + " link iface=" + link.getInterfaceName() + " addresses=" + list(addresses)
                     + " dns=" + list(dns) + " mtu=" + link.getMtu() + " proxy=" + (proxy == null ? "none" : whole(proxy))

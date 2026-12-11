@@ -1,0 +1,610 @@
+package org.visadahyu.lab.gapstools;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+
+/**
+ * The rows of one-vpn (M2: ADR 0048's amendment of 2026-12-11), one per part, from one-vpn-&lt;part&gt;.txt as lab/run.sh
+ * writes it (its format is described at the top of run.sh's one-vpn block): "&lt;label&gt; &lt;kind&gt; &lt;fields&gt;".
+ *
+ * Who holds the slot at a read: the owners of the CONNECTED VPN networks that dumpsys connectivity lists, each named by
+ * the UID the boot recorded at its installs (A, the lab's VPN; B, its peer; Advanced), or "none".
+ *
+ * - slot: held when no read lists two CONNECTED VPN networks for one user, every step of both variants was read, and
+ *   the controls are met (A up at step 1, the probe's lookup there reaching A); "not held" when two reads in a row
+ *   list two; "in part" when a control fails, a step was not read, or one read alone lists two (a teardown caught at
+ *   that moment). Its facts: each step's slot holder.
+ * - owner: each reader (the probe, its build for target 29, and the control that names both lab VPNs in its
+ *   &lt;queries&gt;) and each set-up, each vector's outcome: "names A" (its answer holds A's package, A's UID or A's session
+ *   name), "names a set of one: A" or "names a set with A (n)" (a list of packages: those whose VPN consent reads
+ *   allowed, those that declare a VPN service), "nothing (...)", "refused (&lt;exception&gt;)", or "not in this version".
+ *   The link properties (addresses, DNS servers, routes, MTU, interface) are listed, never judged: they tell a VPN apart
+ *   only against outside knowledge of its parameters. A consent read with a UID the run gave (for a package the reader
+ *   cannot see) is listed apart and never judged. The probe's watcher of VPN consent (startWatchingMode, running from
+ *   the boot's start) is a vector of its own, "consent-watch": "names A" when a callback in the set-up's window named
+ *   A's package. Held when no vector names A, or a set of one that is A, to any
+ *   reader in a set-up where B is installed and consented; "not held" otherwise; "in part" when a control fails (A
+ *   not up in a set-up that starts it, the visible control not seeing A, A's own read of getOwnerUid not naming itself
+ *   from Android 11) or a set-up was not read. Its facts: each reader's outcome of each vector in each set-up.
+ * - advanced: held when B took the slot from Advanced and Advanced's next start says that its VPN was last turned off
+ *   by another VPN app or in Android's settings, never naming B as the app that took it; "not held" when it names B so,
+ *   or does not say it; "in part" when Advanced was not up first or B did not take the slot.
+ *
+ * Triggers (M2's plan, "After the audit", restated): two CONNECTED VPN networks for one user in two reads in a row;
+ * a vector that names A, or a set of one that is A, to a reader in a set-up where B is installed and consented (the
+ * set-ups of A alone never are); B holding the slot while A is the always-on VPN, other than at step 7. GapsRows adds
+ * "not held", as for every row.
+ */
+final class GapsOneVpn {
+    static final String A = "org.visadahyu.lab.gapsobserver";
+    static final String B = A + ".peer";
+    static final String ADVANCED = "org.visadahyu.datapavan.advanced";
+    private static final String SESSION_A = "Gaps observer (lab)";
+    private static final String LABEL_B = "Gaps observer B (lab)";
+    static final List<String> READERS = List.of("probe", "reader29", "visible");
+    static final List<String> VARIANTS = List.of("bstart", "blater");
+    static final List<String> SLOT_STEPS = List.of("s1-a-up", "s2-b-prepare", "s3-b-establish", "s4-b-stop", "s5-a-always-on",
+            "s5-b-prepare", "s5-b-establish", "s5-b-stop", "s6-a-lockdown", "s6-b-prepare", "s6-b-establish", "s6-b-stop",
+            "s7-a-always-on", "s7-b-always-on", "s7l-a-lockdown", "s7l-b-lockdown", "reset");
+    static final List<String> OWNER_SETUPS = List.of("o0-none", "o1-a-alone-lab", "o2-a-alone-every", "o3-a-b-lab", "o4-a-b-every",
+            "o5-a-always-on", "o6-a-lockdown");
+    static final List<String> ADVANCED_READS = List.of("a1-advanced-up", "a2-b-took-slot", "a3-advanced-next-start");
+    static final List<String> VECTORS = List.of("owner-uid", "admin-uids", "transport-info", "capabilities", "always-on-setting",
+            "secure-table", "consent", "vpn-apps", "socket-owner", "link-properties");
+    private static final String FACT = "fact:";
+    private static final String UNDATED = "-";
+    private static final String SLOT_SOURCE = "VpnService reference (\"There can be only one VPN connection running at the same time. "
+            + "The existing interface is deactivated when a new one is created\"); Google's issue tracker, 37095758";
+    private static final String OWNER_SOURCE = "NetworkCapabilities reference (getOwnerUid \"will only be populated for VPN... and only for "
+            + "the network they own\")";
+    private static final String ADVANCED_SOURCE = "ADR 0048, decision 3, as amended on 2026-12-11 (what Advanced shows)";
+    private static final String ADVANCED_SAYS = "Says, at its next start, that its VPN was last turned off by another VPN app or in Android's "
+            + "settings, and never names the app that took the slot (ADR 0048's amendment of 2026-12-11; measured in the part advanced)";
+
+    private GapsOneVpn() {}
+
+    /** One read of the file: what a label holds. */
+    static final class Read {
+        final String label;
+        final List<String[]> agents = new ArrayList<>();
+        boolean measured;
+        String alwaysOn = "-";
+        String lockdown = "-";
+        final List<Map<String, String>> setup = new ArrayList<>();
+        final Map<String, List<String>> probe = new LinkedHashMap<>();
+        final List<String> observer = new ArrayList<>();
+        final List<String> watch = new ArrayList<>();
+        String reached;
+        final List<String> screen = new ArrayList<>();
+        /** Whether B was installed, and its VPN consent allowed, when the read began. */
+        boolean withB;
+
+        Read(String label) {
+            this.label = label;
+        }
+    }
+
+    static final class Parsed {
+        final Map<String, Read> reads = new LinkedHashMap<>();
+        final Map<String, Integer> uids = new HashMap<>();
+    }
+
+    static Parsed parse(GapsRows.GapsRun run) {
+        Parsed p = new Parsed();
+        boolean installedB = false;
+        boolean consentedB = false;
+        for (String line : run.oneVpn) {
+            String[] f = line.split(" ", 3);
+            if (f.length < 2) continue;
+            String label = f[0];
+            String kind = f[1];
+            String rest = f.length > 2 ? f[2] : "";
+            Map<String, String> k = GapsRows.keys(rest);
+            if (kind.equals("setup")) {
+                String what = k.getOrDefault("", "");
+                if (what.equals("install") && k.containsKey("pkg") && k.getOrDefault("uid", "-").matches("[0-9]+")) {
+                    p.uids.put(k.get("pkg"), Integer.parseInt(k.get("uid")));
+                    if (k.get("pkg").equals(B)) installedB = true;
+                }
+                if (what.equals("consent") && B.equals(k.get("pkg"))) consentedB = k.getOrDefault("mode", "").contains("allow");
+            }
+            if (label.equals("boot") || label.equals("end")) continue;
+            Read r = p.reads.get(label);
+            if (r == null) {
+                r = new Read(label);
+                r.withB = installedB && consentedB;
+                p.reads.put(label, r);
+            }
+            switch (kind) {
+                case "dumpsys-vpn":
+                    r.measured = true;
+                    if (!rest.equals("none")) r.agents.add(new String[] {k.getOrDefault("netid", "-"), k.getOrDefault("state", "-"), k.getOrDefault("owner", "-")});
+                    break;
+                case "settings":
+                    r.alwaysOn = k.getOrDefault("always_on_vpn_app", "-");
+                    r.lockdown = k.getOrDefault("always_on_vpn_lockdown", "-");
+                    break;
+                case "setup":
+                    r.setup.add(k);
+                    break;
+                case "log-probe":
+                    if (rest.startsWith("vpn-owner ")) {
+                        String s = rest.substring("vpn-owner ".length());
+                        int space = s.indexOf(' ');
+                        if (space > 0) {
+                            String step = s.substring(0, space);
+                            String who = step.substring(step.lastIndexOf('.') + 1);
+                            r.probe.computeIfAbsent(who, x -> new ArrayList<>()).add(s.substring(space + 1));
+                        }
+                    }
+                    break;
+                case "log-observer":
+                    r.observer.add(rest);
+                    break;
+                case "log-watch":
+                    r.watch.add(rest);
+                    break;
+                case "lookup":
+                    r.reached = k.getOrDefault("reached", "none");
+                    break;
+                case "screen-text":
+                    r.screen.add(rest);
+                    break;
+                default:
+                    break;
+            }
+        }
+        for (String pkg : List.of(A, B, ADVANCED)) {
+            if (!p.uids.containsKey(pkg) && run.uid(pkg) >= 0) p.uids.put(pkg, run.uid(pkg));
+        }
+        return p;
+    }
+
+    /** A UID as its role: A, B, Advanced, or another app; "-" as an owner not printed. */
+    static String role(Parsed p, String uid) {
+        if (!uid.matches("[0-9]+")) return uid.equals("-") ? "a VPN whose owner is not printed" : uid;
+        int u = Integer.parseInt(uid);
+        if (Integer.valueOf(u).equals(p.uids.get(A))) return "A";
+        if (Integer.valueOf(u).equals(p.uids.get(B))) return "B";
+        if (Integer.valueOf(u).equals(p.uids.get(ADVANCED))) return "Advanced";
+        return "another app";
+    }
+
+    /** Who holds the slot at the read: the roles of its CONNECTED VPN networks' owners, or "none". */
+    static String holder(Parsed p, Read r) {
+        Set<String> roles = new TreeSet<>();
+        for (String[] agent : r.agents) if (agent[1].equals("CONNECTED")) roles.add(role(p, agent[2]));
+        return roles.isEmpty() ? "none" : String.join("+", roles);
+    }
+
+    /** Whether the read lists two CONNECTED VPN networks for one user (UID / 100000; an owner not printed counts as user 0). */
+    static boolean two(Read r) {
+        Map<Integer, Integer> byUser = new HashMap<>();
+        for (String[] agent : r.agents) {
+            if (!agent[1].equals("CONNECTED")) continue;
+            int user = agent[2].matches("[0-9]+") ? Integer.parseInt(agent[2]) / 100_000 : 0;
+            if (byUser.merge(user, 1, Integer::sum) >= 2) return true;
+        }
+        return false;
+    }
+
+    /** The package names in "reached" as roles. */
+    private static String roles(String packages) {
+        if (packages == null) return "not read";
+        if (packages.equals("none")) return "none";
+        List<String> out = new ArrayList<>();
+        for (String pkg : packages.split(",")) out.add(pkg.equals(A) ? "A" : pkg.equals(B) ? "B" : pkg);
+        return String.join("+", out);
+    }
+
+    static Map<String, String> part(GapsRows.GapsRun run) {
+        Parsed p = parse(run);
+        String part = run.fact("parts");
+        triggersOfEveryPart(run, p, part);
+        switch (part) {
+            case "slot": return slot(run, p);
+            case "owner": return owner(run, p);
+            case "advanced": return advanced(run, p);
+            default: throw new IllegalArgumentException("one-vpn has no part " + part);
+        }
+    }
+
+    /** Two CONNECTED VPN networks for one user in two reads in a row; B holding the slot while A is always-on, but at step 7. */
+    private static void triggersOfEveryPart(GapsRows.GapsRun run, Parsed p, String part) {
+        Read previous = null;
+        for (Read r : p.reads.values()) {
+            if (!r.measured) continue;
+            if (previous != null && two(previous) && two(r)) {
+                run.triggers.add("one-vpn " + part + ": two connected VPN networks for one user in two reads in a row (" + previous.label + ", " + r.label + ")");
+            }
+            if (r.alwaysOn.equals(A) && holder(p, r).contains("B") && !r.label.contains("-s7")) {
+                run.triggers.add("one-vpn " + part + ": B held the slot while A was the always-on VPN, at " + r.label + ", other than by step 7");
+            }
+            previous = r;
+        }
+    }
+
+    private static Map<String, String> row(String result, String measured, String source, String advanced) {
+        Map<String, String> row = new HashMap<>();
+        row.put("result", result);
+        row.put("measured", measured);
+        row.put("source", source);
+        row.put("source_read", UNDATED);
+        row.put("advanced", advanced);
+        return row;
+    }
+
+    /** What the run did before a read, in short words: prepare's and establish's answers, always-on's way, who was told. */
+    private static String details(Read r) {
+        List<String> out = new ArrayList<>();
+        for (Map<String, String> k : r.setup) {
+            String what = k.getOrDefault("", "");
+            String who = A.equals(k.get("pkg")) || A.equals(k.get("app")) ? "A" : B.equals(k.get("pkg")) || B.equals(k.get("app")) ? "B" : "";
+            switch (what) {
+                case "prepare": out.add(who + " prepare " + k.getOrDefault("answer", "-")); break;
+                case "establish": out.add(who + " establish " + k.getOrDefault("answer", "-")); break;
+                case "start": out.add(who + " started, up " + k.getOrDefault("up", "-")); break;
+                case "always-on": out.add("always-on " + who + " lockdown " + k.getOrDefault("lockdown", "-") + " by " + k.getOrDefault("method", "-")); break;
+                case "always-off": out.add("always-on off by " + k.getOrDefault("method", "-")); break;
+                case "dialog": out.add("Settings asked \"" + k.getOrDefault("title", "-").replace('_', ' ') + "\""); break;
+                case "reboot": out.add("rebooted"); break;
+                default: break;
+            }
+        }
+        for (String line : r.observer) {
+            if (line.startsWith("vpn pkg=" + A + " onRevoke ")) out.add("A told (onRevoke)");
+            if (line.startsWith("vpn pkg=" + B + " onRevoke ")) out.add("B told (onRevoke)");
+        }
+        Set<String> heard = watched(r);
+        if (!heard.isEmpty()) out.add("the probe's consent watcher named " + String.join(", ", heard));
+        return out.isEmpty() ? "" : " (" + String.join(", ", out) + ")";
+    }
+
+    /** The packages the probe's consent watcher named in a read's window (startWatchingMode), as roles. */
+    static Set<String> watched(Read r) {
+        Set<String> out = new TreeSet<>();
+        for (String line : r.watch) {
+            if (!line.startsWith("vpn-watch watch mode ")) continue;
+            String pkg = GapsRows.keys(line).getOrDefault("package", "-");
+            out.add(pkg.equals(A) ? "A" : pkg.equals(B) ? "B" : pkg);
+        }
+        return out;
+    }
+
+    static Map<String, String> slot(GapsRows.GapsRun run, Parsed p) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        List<String> missing = new ArrayList<>();
+        List<String> twos = new ArrayList<>();
+        List<String> controls = new ArrayList<>();
+        List<String> variants = new ArrayList<>();
+        boolean controlMet = true;
+        boolean twoInARow = false;
+        Read previous = null;
+        for (Read r : p.reads.values()) {
+            if (!r.measured) continue;
+            if (two(r)) twos.add(r.label);
+            if (previous != null && two(previous) && two(r)) twoInARow = true;
+            previous = r;
+        }
+        for (String v : VARIANTS) {
+            List<String> words = new ArrayList<>();
+            for (String step : SLOT_STEPS) {
+                String label = v + "-" + step;
+                Read r = p.reads.get(label);
+                if (r == null || !r.measured) {
+                    missing.add(label);
+                    words.add(step + " not read");
+                    if (step.equals("s1-a-up")) {
+                        controlMet = false;
+                        controls.add(v + ": A up at step 1 not read");
+                    }
+                    continue;
+                }
+                String holder = holder(p, r);
+                facts.put(FACT + label, holder);
+                String lookup = r.reached == null ? "" : ", the probe's lookup reached " + roles(r.reached);
+                words.add(step + " " + holder + lookup + details(r));
+                if (step.equals("s1-a-up")) {
+                    boolean met = holder.equals("A") && r.reached != null && List.of(r.reached.split(",")).contains(A);
+                    controlMet &= met;
+                    controls.add(v + ": A " + (holder.equals("A") ? "up" : "not up (" + holder + ")") + " at step 1, its lookup reaching "
+                            + roles(r.reached) + (met ? " (met)" : " (not met)"));
+                }
+            }
+            variants.add((v.equals("bstart") ? "B consented at the start: " : "B consented at step 2: ") + String.join("; ", words));
+        }
+        String result = twoInARow ? "not held" : !controlMet || !missing.isEmpty() || !twos.isEmpty() ? "in part" : "held";
+        String measured = (twos.isEmpty() ? "at most one connected VPN network at every read" : "two connected VPN networks for one user at "
+                + String.join(", ", twos) + (twoInARow ? " (two reads in a row)" : " (no two reads in a row)"))
+                + "; the slot's holder at each step (A the lab's VPN, B its peer): " + String.join(" | ", variants)
+                + "; the controls: " + String.join("; ", controls)
+                + (missing.isEmpty() ? "" : "; not read: " + String.join(", ", missing));
+        Map<String, String> row = row(result, measured, SLOT_SOURCE, ADVANCED_SAYS);
+        row.put("part", "slot");
+        row.putAll(facts);
+        return row;
+    }
+
+    /** A's markers in a string: its package (not B's, which extends it), its session name, its UID as a number. */
+    private static boolean namesA(Parsed p, String text) {
+        if (text == null) return false;
+        if (Pattern.compile(Pattern.quote(A) + "(?![\\w.])").matcher(text).find()) return true;
+        if (text.contains(SESSION_A) || text.contains(SESSION_A.replace(' ', '_'))) return true;
+        Integer uid = p.uids.get(A);
+        return uid != null && Pattern.compile("(?<![0-9])" + uid + "(?![0-9])").matcher(text).find();
+    }
+
+    /** An exception's class, short, from "error=java.lang.SecurityException". */
+    private static String exception(String error) {
+        if (error == null) return "-";
+        String e = error.startsWith("error=") ? error.substring(6) : error;
+        return e.substring(e.lastIndexOf('.') + 1);
+    }
+
+    /** The outcome of each vector for one reader's lines of one read. */
+    static Map<String, String> vectors(Parsed p, List<String> lines) {
+        List<String> owners = new ArrayList<>();
+        List<String> admins = new ArrayList<>();
+        List<String> infos = new ArrayList<>();
+        List<String> caps = new ArrayList<>();
+        boolean link = false;
+        String setting = null;
+        String settingError = null;
+        String table = null;
+        boolean tableNamesA = false;
+        int tableRows = 0;
+        Set<String> declaring = new LinkedHashSet<>();
+        String declaringError = null;
+        Set<String> allowed = new LinkedHashSet<>();
+        int asked = 0;
+        Set<String> consentErrors = new TreeSet<>();
+        String socket = null;
+        boolean activeVpn = false;
+        for (String line : lines) {
+            Map<String, String> k = GapsRows.keys(line);
+            String first = k.getOrDefault("", "");
+            if (first.equals("active") && k.containsKey("vpn")) activeVpn = k.get("vpn").equals("true");
+            boolean vpnLine = first.equals("network") || first.equals("active") && activeVpn;
+            if (vpnLine) {
+                if (k.containsKey("owner_uid")) owners.add(k.get("owner_uid"));
+                if (k.containsKey("admin_uids")) admins.add(k.get("admin_uids"));
+                if (k.containsKey("transport_info")) infos.add(line.substring(line.indexOf("transport_info=") + 15));
+                else if (line.contains(" transport_info ")) infos.add("error=" + k.getOrDefault("error", "-"));
+                if (k.containsKey("caps")) caps.add(line.substring(line.indexOf("caps=") + 5));
+                if (line.contains(" link iface=")) link = true;
+            }
+            if (first.equals("setting") && "always_on_vpn_app".equals(k.get("name"))) {
+                if ("read".equals(k.get("answer"))) setting = k.getOrDefault("value", "null");
+                else settingError = k.getOrDefault("error", "-");
+            }
+            if (first.equals("table")) {
+                if (line.startsWith("table row ")) {
+                    tableRows++;
+                    if (namesA(p, k.get("value")) || A.equals(k.get("value"))) tableNamesA = true;
+                } else if (k.containsKey("answer")) {
+                    table = k.get("answer").equals("read") ? "read" : "refused (" + exception(k.get("error")) + ")";
+                }
+            }
+            if (first.equals("vpn-app") && k.containsKey("package")) declaring.add(k.get("package"));
+            if (first.equals("vpn-apps") && k.containsKey("error")) declaringError = k.get("error");
+            if (first.equals("consent") && "package".equals(k.get("uid_from"))) {
+                asked++;
+                if ("allowed".equals(k.get("answer"))) allowed.add(k.get("package"));
+                if ("refused".equals(k.get("answer"))) consentErrors.add(exception(k.get("error")));
+            }
+            if (first.equals("socket-owner") && k.containsKey("answer")) {
+                socket = k.get("answer").equals("refused") ? "refused (" + exception(k.get("error")) + ")"
+                        : k.get("answer").matches("[0-9]+") && Integer.valueOf(k.get("answer")).equals(p.uids.get(A)) ? "names A"
+                        : "answer " + role(p, k.get("answer"));
+            }
+        }
+        Map<String, String> out = new LinkedHashMap<>();
+        out.put("owner-uid", uids(p, owners, false));
+        out.put("admin-uids", uids(p, admins, true));
+        out.put("transport-info", strings(p, infos));
+        out.put("capabilities", strings(p, caps));
+        out.put("always-on-setting", setting != null ? (setting.equals(A) ? "names A" : setting.equals(B) ? "names B" : "nothing (" + setting + ")")
+                : settingError != null ? "refused (" + exception(settingError) + ")" : "not read");
+        out.put("secure-table", table == null ? "not read" : !table.equals("read") ? table
+                : tableNamesA ? "names A" : "nothing (" + tableRows + " rows naming vpn)");
+        out.put("consent", asked == 0 ? "not asked" : sets(allowed, consentErrors.isEmpty() || !allowed.isEmpty() ? null
+                : "refused (" + String.join(", ", consentErrors) + ")"));
+        out.put("vpn-apps", declaringError != null ? "refused (" + exception(declaringError) + ")" : sets(declaring, null));
+        out.put("socket-owner", socket == null ? "not read" : socket);
+        out.put("link-properties", link ? "listed (not judged: a VPN's parameters tell it apart only against outside knowledge)" : "nothing");
+        return out;
+    }
+
+    private static String uids(Parsed p, List<String> values, boolean list) {
+        if (values.isEmpty()) return "nothing (no VPN network)";
+        Set<String> words = new TreeSet<>();
+        Integer a = p.uids.get(A);
+        for (String v : values) {
+            if (v.startsWith("unavailable-api")) words.add("not in this version");
+            else if (v.startsWith("error=")) words.add("refused (" + exception(v) + ")");
+            else if (a != null && Pattern.compile("(?<![0-9])" + a + "(?![0-9])").matcher(v).find()) return "names A";
+            else if (list) words.add(v.replaceAll("[0-9]{4,}", "a UID"));
+            else words.add(v.matches("[0-9]+") ? role(p, v) : v);
+        }
+        if (words.size() == 1 && (words.contains("not in this version") || words.iterator().next().startsWith("refused"))) return words.iterator().next();
+        return "nothing (" + String.join(", ", words) + ")";
+    }
+
+    private static String strings(Parsed p, List<String> values) {
+        if (values.isEmpty()) return "nothing (no VPN network)";
+        Set<String> words = new TreeSet<>();
+        for (String v : values) {
+            if (v.startsWith("error=")) {
+                words.add("refused (" + exception(v) + ")");
+                continue;
+            }
+            if (namesA(p, v)) return "names A";
+            int brace = v.indexOf('{');
+            words.add(v.equals("null") ? "none" : brace > 0 ? v.substring(0, brace) : v.length() > 40 ? v.substring(0, 40) : v);
+        }
+        return "nothing (" + String.join(", ", words) + ")";
+    }
+
+    private static String sets(Set<String> packages, String refused) {
+        if (refused != null) return refused;
+        if (packages.contains(A)) return packages.size() == 1 ? "names a set of one: A" : "names a set with A (" + packages.size() + ")";
+        return "nothing (" + packages.size() + (packages.contains(B) ? ", B among them" : "") + ")";
+    }
+
+    static boolean naming(String outcome) {
+        return outcome.equals("names A") || outcome.equals("names a set of one: A");
+    }
+
+    static Map<String, String> owner(GapsRows.GapsRun run, Parsed p) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        List<String> setups = new ArrayList<>();
+        List<String> controls = new ArrayList<>();
+        List<String> missing = new ArrayList<>();
+        List<String> naming = new ArrayList<>();
+        boolean controlMet = true;
+        int api = run.api();
+        Map<String, String> targets = new LinkedHashMap<>();
+        for (String label : OWNER_SETUPS) {
+            Read r = p.reads.get(label);
+            if (r == null || !r.measured) {
+                missing.add(label);
+                continue;
+            }
+            String holder = holder(p, r);
+            boolean aExpected = !label.equals("o0-none");
+            if (aExpected && !holder.equals("A")) {
+                controlMet = false;
+                controls.add(label + ": A not up (" + holder + ")");
+            }
+            if (aExpected) {
+                String self = r.observer.stream().filter(l -> l.startsWith("vpn pkg=" + A + " self-read network=")).findFirst().orElse(null);
+                if (api >= 30) {
+                    Map<String, String> k = self == null ? Map.of() : GapsRows.keys(self);
+                    boolean met = self != null && k.getOrDefault("owner_uid", "-").equals(k.getOrDefault("my_uid", "+"));
+                    if (!met) {
+                        controlMet = false;
+                        controls.add(label + ": A's own getOwnerUid " + (self == null ? "not read" : "gave " + k.getOrDefault("owner_uid", "-") + ", not its UID"));
+                    }
+                }
+            }
+            Map<String, Map<String, String>> byReader = new LinkedHashMap<>();
+            for (String who : READERS) {
+                List<String> lines = r.probe.get(who);
+                if (lines == null) continue;
+                for (String line : lines) {
+                    if (line.startsWith("reader ")) {
+                        Map<String, String> k = GapsRows.keys(line);
+                        targets.putIfAbsent(who, "target " + k.getOrDefault("target", "-") + (k.getOrDefault("test_only", "false").equals("true") ? ", test-only" : "")
+                                + (k.getOrDefault("debuggable", "false").equals("true") ? ", debuggable" : ""));
+                    }
+                }
+                if (who.equals("visible")) {
+                    boolean seesA = lines.stream().anyMatch(l -> l.startsWith("sees package=" + A + " visible=true"));
+                    if (!seesA) {
+                        controlMet = false;
+                        controls.add(label + ": the visible control does not see A");
+                    }
+                }
+                Map<String, String> outcomes = vectors(p, lines);
+                byReader.put(who, outcomes);
+                for (Map.Entry<String, String> e : outcomes.entrySet()) {
+                    facts.put(FACT + label + "." + who + "." + e.getKey(), e.getValue());
+                    if (r.withB && naming(e.getValue())) naming.add(label + " " + who + " " + e.getKey() + " " + e.getValue());
+                }
+            }
+            if (!byReader.containsKey("visible")) {
+                controlMet = false;
+                controls.add(label + ": the visible control not read");
+            }
+            if (byReader.isEmpty()) {
+                missing.add(label + " (no reader)");
+                continue;
+            }
+            // The probe's consent watcher, started at the boot's start: the packages its callbacks named in this window.
+            Set<String> heard = watched(r);
+            String watch = heard.contains("A") ? "names A" : heard.isEmpty() ? "nothing" : "names " + String.join(", ", heard);
+            facts.put(FACT + label + ".probe.consent-watch", watch);
+            if (r.withB && naming(watch)) naming.add(label + " probe consent-watch " + watch);
+            List<String> words = new ArrayList<>();
+            words.add("consent-watch (the probe's) " + watch);
+            for (String vector : VECTORS) {
+                Set<String> outcomes = new LinkedHashSet<>();
+                for (Map<String, String> o : byReader.values()) outcomes.add(o.get(vector));
+                if (outcomes.size() == 1) words.add(vector + " " + outcomes.iterator().next() + (byReader.size() > 1 ? " (every reader)" : ""));
+                else {
+                    List<String> each = new ArrayList<>();
+                    for (Map.Entry<String, Map<String, String>> e : byReader.entrySet()) each.add(e.getKey() + " " + e.getValue().get(vector));
+                    words.add(vector + ": " + String.join(", ", each));
+                }
+            }
+            List<String> byRun = new ArrayList<>();
+            for (Map.Entry<String, List<String>> e : r.probe.entrySet()) {
+                for (String line : e.getValue()) {
+                    if (line.startsWith("consent ") && line.contains(" uid_from=run ")) {
+                        Map<String, String> k = GapsRows.keys(line);
+                        byRun.add(e.getKey() + " " + (A.equals(k.get("package")) ? "A" : B.equals(k.get("package")) ? "B" : k.get("package")) + " "
+                                + k.getOrDefault("answer", "-") + (k.containsKey("error") ? " (" + exception(k.get("error")) + ")" : ""));
+                    }
+                }
+            }
+            setups.add(label + " (" + (r.withB ? "B installed and consented" : "B not installed or not consented") + ", the slot's holder " + holder
+                    + ", always-on " + (r.alwaysOn.equals(A) ? "A" : r.alwaysOn) + " lockdown " + r.lockdown + "): " + String.join("; ", words)
+                    + (byRun.isEmpty() ? "" : "; consent read with a UID the run gave, not judged: " + String.join(", ", byRun)));
+        }
+        for (String n : naming) run.triggers.add("one-vpn owner: " + n + ", with B installed and consented");
+        String result = !naming.isEmpty() ? "not held" : !controlMet || !missing.isEmpty() ? "in part" : "held";
+        List<String> readers = new ArrayList<>();
+        for (Map.Entry<String, String> e : targets.entrySet()) readers.add(e.getKey() + " " + e.getValue());
+        String measured = "the readers: " + (readers.isEmpty() ? "none read" : String.join(", ", readers))
+                + "; per set-up and vector (A the lab's VPN, B its peer): " + String.join(" | ", setups)
+                + "; the controls: " + (controls.isEmpty() ? "met (A up where started, A's own getOwnerUid from Android 11, the visible control sees A)"
+                        : String.join("; ", controls))
+                + (missing.isEmpty() ? "" : "; not read: " + String.join(", ", missing));
+        Map<String, String> row = row(result, measured, OWNER_SOURCE,
+                "Reads the always-on VPN app only where the phone lets an app read it, and the VPN running now through getOwnerUid, "
+                        + "which stock Android gives only to the owner (ADR 0059)");
+        row.put("part", "owner");
+        row.putAll(facts);
+        return row;
+    }
+
+    static Map<String, String> advanced(GapsRows.GapsRun run, Parsed p) {
+        Map<String, String> facts = new LinkedHashMap<>();
+        Read up = p.reads.get("a1-advanced-up");
+        Read took = p.reads.get("a2-b-took-slot");
+        Read next = p.reads.get("a3-advanced-next-start");
+        String first = up == null || !up.measured ? "not read" : holder(p, up);
+        String second = took == null || !took.measured ? "not read" : holder(p, took);
+        facts.put(FACT + "a1", first);
+        facts.put(FACT + "a2", second);
+        List<String> screen = next == null ? List.of() : next.screen;
+        boolean dumped = !screen.isEmpty() && !screen.contains(GapsRows.NO_DUMP);
+        boolean says = screen.stream().anyMatch(t -> t.toLowerCase(Locale.ROOT).contains("last turned off by another vpn app"));
+        boolean namesB = screen.stream().anyMatch(t -> (t.contains(LABEL_B) || t.contains(B))
+                && Pattern.compile("(?i)turned off|took|taken").matcher(t).find());
+        boolean mentionsB = screen.stream().anyMatch(t -> t.contains(LABEL_B) || t.contains(B));
+        facts.put(FACT + "says", Boolean.toString(says));
+        facts.put(FACT + "names-b", Boolean.toString(namesB));
+        boolean control = first.equals("Advanced") && second.equals("B") && dumped;
+        String result = !control ? "in part" : namesB || !says ? "not held" : "held";
+        String measured = "Advanced up at the first read: " + first + "; after B prepared and established: " + second
+                + (took == null ? "" : details(took))
+                + "; Advanced's screen at its next start: " + (!dumped ? "not read" : (says ? "says its VPN was last turned off by another VPN app or in Android's settings"
+                        : "does not say that its VPN was turned off by another app") + (namesB ? ", and names B as the app that took the slot"
+                        : mentionsB ? ", and lists B, not as the app that took the slot" : ", and does not name B"));
+        String shown = !dumped ? "Not read" : (says ? "Says that its VPN was last turned off by another VPN app or in Android's settings" : "Does not say that another app turned its VPN off")
+                + (namesB ? ", and names the app that took the slot" : ", and does not name the app that took the slot");
+        Map<String, String> row = row(result, measured, ADVANCED_SOURCE, shown);
+        row.put("part", "advanced");
+        row.putAll(facts);
+        return row;
+    }
+}

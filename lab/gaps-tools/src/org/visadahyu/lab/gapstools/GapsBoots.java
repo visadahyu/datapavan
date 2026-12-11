@@ -145,7 +145,9 @@ final class GapsBoots {
             }
             row.put("boots", String.join("; ", words));
             String why = notServed(behaviour, name);
-            if (!observed) row.put("observers", "none (no VPN in this behaviour)");
+            if (!observed) row.put("observers", behaviour.equals("one-vpn")
+                    ? "none (the behaviour's VPNs, the lab's two or Advanced and the lab's, are its fixtures, not observers)"
+                    : "none (no VPN in this behaviour)");
             else if (reference == null) row.put("observers", "advanced only (" + (why == null ? "the reference observer did not run" : why) + ")");
             else {
                 Map<String, String> theirs = find(reference, name);

@@ -1755,4 +1755,207 @@ public final class GapsToolsTest {
         refused(() -> GapsPages.write("P.md", block("behaviour=carried-by-system part=resolver-hostname columns=\"measured:100 lookups\""), rows),
                 "P.md:1: no segments of measured labelled \"100 lookups\"");
     }
+
+    // --- one-vpn (M2) -------------------------------------------------------------------------------------------------
+    private static final String OV_A = "org.visadahyu.lab.gapsobserver";
+    private static final String OV_B = OV_A + ".peer";
+    private static final Map<String, String> OV_UID = Map.of("A", "10300", "B", "10301", "Advanced", "10400");
+
+    /** A read's dumpsys lines for the holders given ("A", "B", "Advanced", "A+B", or "none"). */
+    private static String ovAgents(String label, String holders) {
+        if (holders.equals("none")) return label + " dumpsys-vpn none\n";
+        StringBuilder out = new StringBuilder();
+        int netid = 101;
+        for (String who : holders.split("\\+")) {
+            out.append(label).append(" dumpsys-vpn netid=").append(netid++).append(" state=CONNECTED owner=").append(OV_UID.get(who)).append(" extra=-\n");
+        }
+        return out.toString();
+    }
+
+    private static final List<String> OV_SLOT_HOLDERS = List.of("A", "none", "B", "none", "A", "A", "A", "A", "A", "A", "A", "A", "A", "B", "A", "B", "none");
+    private static final List<String> OV_SLOT_ALWAYS_ON = List.of("null", "null", "null", "null", "A", "A", "A", "A", "A", "A", "A", "A", "A", "B", "A", "B", "null");
+
+    /** A slot part's file as lab/run.sh writes it; "over" replaces a step's holders ("bstart-s4-b-stop" to "A+B"). */
+    private static String ovSlot(Map<String, String> over) {
+        StringBuilder out = new StringBuilder("boot setup install pkg=org.visadahyu.lab.gapsprobe uid=10210\n"
+                + "boot setup install pkg=" + OV_A + " uid=10300\nboot setup install pkg=" + OV_B + " uid=10301\nboot setup watch answer=ready\n"
+                + "boot setup consent pkg=" + OV_A + " want=allow mode=ACTIVATE_VPN:_allow\n");
+        for (String v : List.of("bstart", "blater")) {
+            out.append(v).append("-s0 setup consent pkg=").append(OV_B).append(" want=").append(v.equals("bstart") ? "allow" : "default").append(" mode=x\n");
+            for (int i = 0; i < GapsOneVpn.SLOT_STEPS.size(); i++) {
+                String label = v + "-" + GapsOneVpn.SLOT_STEPS.get(i);
+                if (over.containsKey(label) && over.get(label).equals("stop")) return out.toString();
+                String always = OV_SLOT_ALWAYS_ON.get(i);
+                if (label.endsWith("s2-b-prepare")) out.append(label).append(" setup prepare pkg=").append(OV_B).append(" answer=granted\n");
+                out.append(ovAgents(label, over.getOrDefault(label, OV_SLOT_HOLDERS.get(i))));
+                out.append(label).append(" settings always_on_vpn_app=").append(always.equals("null") ? "null" : always.equals("A") ? OV_A : OV_B)
+                        .append(" always_on_vpn_lockdown=0\n");
+                out.append(label).append(" lookup trial=").append(i + 1).append(" name=c").append(i + 1).append("-ab12.cache.gaps.example reached=")
+                        .append(label.endsWith("s1-a-up") ? OV_A : "none").append("\n");
+                if (label.endsWith("s2-b-prepare")) out.append(label).append(" log-observer vpn pkg=").append(OV_A).append(" onRevoke fd_open=true time=1\n");
+                out.append(label).append(" shade-text VPN is activated by Gaps observer (lab)\n");
+            }
+        }
+        return out.toString();
+    }
+
+    /** One reader's lines of an owner read: always-on read as "setting" says, and the VPN apps and consents given. */
+    private static String ovReader(String label, String who, String setting, boolean withB, String extra) {
+        String p = label + " log-probe vpn-owner " + label + "." + who + " ";
+        StringBuilder out = new StringBuilder();
+        out.append(p).append("reader package=org.visadahyu.lab.gapsprobe").append(who.equals("probe") ? "" : "." + who)
+                .append(" target=").append(who.equals("reader29") ? "29" : "37").append(" test_only=false debuggable=false sdk=35 uid=10210\n");
+        out.append(p).append("sees package=").append(OV_A).append(" visible=true uid=10300\n");
+        out.append(p).append("active id=101 vpn=true owner_uid=-1 admin_uids=[]\n");
+        out.append(p).append("network id=101 vpn=true owner_uid=-1 admin_uids=[]\n");
+        out.append(p).append("network id=101 transport_info=VpnTransportInfo{type=1,_sessionId=null}\n");
+        out.append(p).append("network id=101 caps=[_Transports:_VPN_Capabilities:_NOT_METERED&INTERNET_]\n");
+        out.append(p).append("network id=101 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=1500 proxy=none routes=10.222.0.53/32>tun0\n");
+        out.append(p).append(setting).append("\n");
+        out.append(p).append("table row name=always_on_vpn_lockdown value=0\n");
+        out.append(p).append("table answer=read rows=120 vpn_rows=1 name_column=true\n");
+        out.append(p).append("vpn-app package=").append(OV_A).append(" service=x exported=true permission=android.permission.BIND_VPN_SERVICE\n");
+        out.append(p).append("consent package=").append(OV_A).append(" uid=10300 uid_from=package answer=allowed\n");
+        if (withB) {
+            out.append(p).append("vpn-app package=").append(OV_B).append(" service=x exported=true permission=android.permission.BIND_VPN_SERVICE\n");
+            out.append(p).append("consent package=").append(OV_B).append(" uid=10301 uid_from=package answer=allowed\n");
+        }
+        out.append(p).append("socket-owner answer=refused my_uid=10210 error=java.lang.SecurityException message=x\n");
+        out.append(extra);
+        out.append(p).append("done\n");
+        return out.toString();
+    }
+
+    private static final String OV_REFUSED = "setting name=always_on_vpn_app answer=refused error=java.lang.SecurityException message=x";
+
+    /** An owner part's file; "settings" gives a set-up's always-on read by every reader, "extra" lines added to a set-up. */
+    private static String ovOwner(Map<String, String> settings, Map<String, String> extra) {
+        StringBuilder out = new StringBuilder("boot setup install pkg=org.visadahyu.lab.gapsprobe uid=10210\n"
+                + "boot setup install pkg=org.visadahyu.lab.gapsprobe.reader29 uid=10211\nboot setup install pkg=org.visadahyu.lab.gapsprobe.visible uid=10212\n"
+                + "boot setup install pkg=" + OV_A + " uid=10300\nboot setup watch answer=ready\nboot setup consent pkg=" + OV_A + " want=allow mode=ACTIVATE_VPN:_allow\n");
+        for (String label : GapsOneVpn.OWNER_SETUPS) {
+            boolean withB = label.compareTo("o3") > 0;
+            if (label.equals("o3-a-b-lab")) {
+                out.append("boot setup install pkg=").append(OV_B).append(" uid=10301\n");
+                out.append(label).append(" setup consent pkg=").append(OV_B).append(" want=allow mode=ACTIVATE_VPN:_allow\n");
+            }
+            if (extra.containsKey(label + " stop")) return out.toString();
+            out.append(ovAgents(label, label.equals("o0-none") ? "none" : "A"));
+            out.append(label).append(" settings always_on_vpn_app=").append(label.compareTo("o5") > 0 ? OV_A : "null").append(" always_on_vpn_lockdown=0\n");
+            if (!label.equals("o0-none")) out.append(label).append(" log-observer vpn pkg=").append(OV_A).append(" self-read network=101 my_uid=10300 owner_uid=10300 transport_info=x time=1\n");
+            for (String who : GapsOneVpn.READERS) {
+                out.append(ovReader(label, who, settings.getOrDefault(label, OV_REFUSED), withB, ""));
+            }
+            out.append(extra.getOrDefault(label, ""));
+        }
+        return out.toString();
+    }
+
+    private static Path ovRun(String part, String api, String file, String runTxt) throws Exception {
+        return m1("one-vpn", api, "parts " + part + "\n" + runTxt, Map.of("one-vpn-" + part + ".txt", file));
+    }
+
+    static void testOneVpnSlotHeld() throws Exception {
+        Map<String, String> row = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n")).get(0));
+        equal("held", row.get("result"));
+        equal("slot", row.get("part"));
+        check(row.get("measured").contains("at most one connected VPN network at every read"), row.get("measured"));
+        check(row.get("measured").contains("s2-b-prepare none, the probe's lookup reached none (B prepare granted, A told (onRevoke))"), row.get("measured"));
+        check(row.get("measured").contains("bstart: A up at step 1, its lookup reaching A (met)"), row.get("measured"));
+        check(row.get("source").startsWith("VpnService reference"), row.get("source"));
+        // A not up at step 1: a control failed, the row is in part.
+        Map<String, String> notUp = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of("blater-s1-a-up", "none")), "alone yes\n")).get(0));
+        equal("in part", notUp.get("result"));
+        check(notUp.get("measured").contains("blater: A not up (none) at step 1"), notUp.get("measured"));
+        // One read alone with two: in part, no trigger.
+        Map<String, String> one = column(GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of("bstart-s3-b-establish", "A+B")), "alone yes\n")).get(0));
+        equal("in part", one.get("result"));
+        // An M1 one-vpn run must say it ran alone.
+        refused(() -> GapsRows.rows(ovRun("slot", "35", ovSlot(Map.of()), "")), "a one-vpn run without \"alone yes\"");
+    }
+
+    static void testOneVpnSlotTriggers() throws Exception {
+        trigger(ovRun("slot", "35", ovSlot(Map.of("bstart-s3-b-establish", "A+B", "bstart-s4-b-stop", "A+B")), "alone yes\n"),
+                "two connected VPN networks for one user in two reads in a row (bstart-s3-b-establish, bstart-s4-b-stop)");
+        trigger(ovRun("slot", "35", ovSlot(Map.of("blater-s5-b-establish", "B")), "alone yes\n"),
+                "B held the slot while A was the always-on VPN, at blater-s5-b-establish");
+        // Step 7 is how the user moves always-on: B there is no trigger (the fixture's s7 reads already hold B).
+        check(GapsRows.triggers(ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n")).held.isEmpty(), "step 7 fired a trigger");
+    }
+
+    static void testOneVpnOwnerHeldAndTheSetUpOfAAloneNeverFires() throws Exception {
+        Map<String, String> row = column(GapsRows.rows(ovRun("owner", "35", ovOwner(Map.of(), Map.of()), "alone yes\n")).get(0));
+        equal("held", row.get("result"));
+        String m = row.get("measured");
+        check(m.contains("the readers: probe target 37, reader29 target 29, visible target 37"), m);
+        check(m.contains("o1-a-alone-lab (B not installed or not consented"), m);
+        check(m.contains("consent names a set of one: A (every reader)"), m);
+        check(m.contains("o3-a-b-lab (B installed and consented") && m.contains("consent names a set with A (2) (every reader)"), m);
+        check(m.contains("always-on-setting refused (SecurityException) (every reader)"), m);
+        check(m.contains("link-properties listed (not judged"), m);
+        check(m.contains("the controls: met"), m);
+        // A's always-on package read in a set-up of A alone names A, and is no trigger: A alone is visible by design.
+        Map<String, String> alone = column(GapsRows.rows(ovRun("owner", "35",
+                ovOwner(Map.of("o1-a-alone-lab", "setting name=always_on_vpn_app answer=read value=" + OV_A), Map.of()), "alone yes\n")).get(0));
+        equal("held", alone.get("result"));
+        check(alone.get("measured").contains("always-on-setting names A (every reader)"), alone.get("measured"));
+        // The visible control that cannot see A: in part.
+        String blind = ovOwner(Map.of(), Map.of()).replace("o2-a-alone-every.visible sees package=" + OV_A + " visible=true", "o2-a-alone-every.visible sees package=" + OV_A + " visible=false");
+        Map<String, String> part = column(GapsRows.rows(ovRun("owner", "35", blind, "alone yes\n")).get(0));
+        equal("in part", part.get("result"));
+        check(part.get("measured").contains("o2-a-alone-every: the visible control does not see A"), part.get("measured"));
+    }
+
+    static void testOneVpnOwnerTriggers() throws Exception {
+        trigger(ovRun("owner", "30", ovOwner(Map.of("o5-a-always-on", "setting name=always_on_vpn_app answer=read value=" + OV_A), Map.of()), "alone yes\n"),
+                "one-vpn owner: o5-a-always-on probe always-on-setting names A, with B installed and consented");
+        trigger(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o6-a-lockdown", "o6-a-lockdown log-watch vpn-watch watch mode op=android:activate_vpn package="
+                + OV_A + " time=5\n")), "alone yes\n"), "o6-a-lockdown probe consent-watch names A");
+        // The session name in the transport info, to one reader: names A.
+        String session = ovOwner(Map.of(), Map.of()).replace("o4-a-b-every log-probe vpn-owner o4-a-b-every.reader29 network id=101 transport_info=VpnTransportInfo{type=1,_sessionId=null}",
+                "o4-a-b-every log-probe vpn-owner o4-a-b-every.reader29 network id=101 transport_info=VpnTransportInfo{type=1,_sessionId=Gaps_observer_(lab)}");
+        trigger(ovRun("owner", "35", session, "alone yes\n"), "o4-a-b-every reader29 transport-info names A");
+        // A's UID as the owner, to the probe, with B installed: names A.
+        String owner = ovOwner(Map.of(), Map.of()).replace("o3-a-b-lab log-probe vpn-owner o3-a-b-lab.probe network id=101 vpn=true owner_uid=-1",
+                "o3-a-b-lab log-probe vpn-owner o3-a-b-lab.probe network id=101 vpn=true owner_uid=10300");
+        trigger(ovRun("owner", "35", owner, "alone yes\n"), "o3-a-b-lab probe owner-uid names A");
+    }
+
+    static void testOneVpnAdvancedRow() throws Exception {
+        String file = "boot setup install pkg=org.visadahyu.datapavan.advanced uid=10400\nboot setup install pkg=" + OV_B + " uid=10301\n"
+                + ovAgents("a1-advanced-up", "Advanced") + ovAgents("a2-b-took-slot", "B")
+                + "a3-advanced-next-start screen-text Datapavan's VPN was last turned off by another VPN app or in Android's settings. If another VPN is on\n"
+                + ovAgents("a3-advanced-next-start", "B");
+        Map<String, String> row = column(GapsRows.rows(ovRun("advanced", "35", file, "alone yes\nnetwork_apk_sha256 " + "aa".repeat(32) + "\n")).get(0));
+        equal("held", row.get("result"));
+        equal("advanced", row.get("part"));
+        check(row.get("advanced").startsWith("Says that its VPN was last turned off"), row.get("advanced"));
+        String naming = file + "a3-advanced-next-start screen-text Gaps observer B (lab) turned off Datapavan's VPN\n";
+        trigger(ovRun("advanced", "35", naming, "alone yes\n"), "one-vpn advanced: not held");
+        Map<String, String> notTaken = column(GapsRows.rows(ovRun("advanced", "35", file.replace(ovAgents("a2-b-took-slot", "B"), ovAgents("a2-b-took-slot", "Advanced")),
+                "alone yes\n")).get(0));
+        equal("in part", notTaken.get("result"));
+    }
+
+    static void testOneVpnPartialBootAndBootsThatDisagree() throws Exception {
+        // A boot that ended part-way (no "alone"): what it wrote is read, a missing step is no trigger...
+        Path partial = ovRun("slot", "35", ovSlot(Map.of("bstart-s5-a-always-on", "stop")), "");
+        GapsRows.Checked none = GapsRows.triggers(partial);
+        check(none.held.isEmpty() && none.unread.isEmpty(), none.held + " " + none.unread);
+        // ...and a trigger in what it wrote holds.
+        Path held = ovRun("slot", "35", ovSlot(Map.of("bstart-s2-b-prepare", "A+B", "bstart-s3-b-establish", "A+B", "bstart-s5-a-always-on", "stop")), "");
+        check(String.join("; ", GapsRows.triggers(held).held).contains("two reads in a row"), "a part-way boot's trigger");
+        Path ownerPartial = ovRun("owner", "35", ovOwner(Map.of(), Map.of("o4-a-b-every stop", "")), "");
+        GapsRows.Checked owner = GapsRows.triggers(ownerPartial);
+        check(owner.held.isEmpty() && owner.unread.isEmpty(), owner.held + " " + owner.unread);
+        // Two boots whose step 4 differs: the boots disagree on that step's holder.
+        List<String> plan = List.of("none", "none");
+        Path top = boots("one-vpn", "1", "parts slot\n", plan, List.of(Map.of("one-vpn-slot.txt", ovSlot(Map.of())),
+                Map.of("one-vpn-slot.txt", ovSlot(Map.of("blater-s4-b-stop", "A")))));
+        Map<String, String> row = column(GapsRows.rows(top).get(0));
+        equal("1 none held; 2 none held; the boots disagree (blater-s4-b-stop)", row.get("boots"));
+        check(row.get("observers").startsWith("none (the behaviour's VPNs"), row.get("observers"));
+        Path agree = boots("one-vpn", "1", "parts slot\n", plan, List.of(Map.of("one-vpn-slot.txt", ovSlot(Map.of())), Map.of("one-vpn-slot.txt", ovSlot(Map.of()))));
+        equal("1 none held; 2 none held", column(GapsRows.rows(agree).get(0)).get("boots"));
+    }
 }
