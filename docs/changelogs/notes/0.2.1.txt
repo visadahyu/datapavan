@@ -1,0 +1,25 @@
+The sentence changed with this release: until 0.1.2 it said that genuine Datapavan has no internet access, which stays true of Basic.
+
+0.2.0 was tagged and never released: before its signing, measurements found a flaw in Datapavan Advanced's encrypted DNS, so nothing of it was signed or published. 0.2.1 carries every change that 0.2.0's section of CHANGELOG.md lists, and the fix.
+
+Both editions are previews. No one outside the project has reviewed their code or their security yet. An independent review is the first thing the project will pay for once it has funding. Until then, a review by anyone is welcome: docs/REVIEW.md says where to start, how to build it, how to check a released file and how to report a flaw privately.
+
+The release gates this release has not met yet (ADR 0039 names each one here, so that none is skipped in silence), each with its plan:
+- Gate 3 of every release, the CI matrix from Android 10 up: CI runs its emulator checks on Android 15 only. Parts of them, and the release's rehearsal, run on emulators of other versions from Android 10 up on the development computer, not in CI. CI's emulator checks on Android 10, 12, 14 and 17 besides 15: planned for January 2027.
+- Gate 4 of every release, native review of care and safety texts: the Persian ones were read and approved by the maintainer on 2026-12-03. French, German, Spanish, Russian, Chinese and Arabic have had model review only (ADR 0030). Native readers for them are sought from January 2027: planned for June 2027, which depends on finding volunteers.
+- Gate 6 of Advanced's first release, a compatibility matrix kept current (ADR 0041): planned for February 2027, first published from the lab's runs of real apps. Until then, an app that fails in Datapavan Advanced's VPN can be left out of it.
+- Gate 7 of Advanced's first release, in two of its parts. A way in the app to flag a finding you think is wrong: planned for January 2027; until then, tell the project through its issue tracker, or by email to security@datapavan.org. Wording tested with people who are not experts: planned for March 2027, which depends on finding the people.
+- Gate 8 of Advanced's first release, a second way to get Datapavan Advanced besides GitHub and the website: F-Droid is asked after 2027-01-28, for both editions; whether and when it lists them is F-Droid's decision. Google Play has Datapavan Basic only, in a closed test, and Basic 0.2.1 comes there later.
+- Gate 9 of Advanced's first release, accessibility: the TalkBack walk of every screen, planned for January 2027; the test with real users, among them people who use a screen reader, large text or magnification every day, planned for March 2027, which depends on finding the people. That test is also a condition, beside an independent review, for Datapavan Advanced to stop being a preview.
+
+Devices: the project's device tests ran on Samsung phones and Android emulators only; Datapavan Advanced was also run once on an Android TV box. Phones of other makers are not in its tests yet.
+
+Speed: the names of apps that go directly, asked through the default Oblivious DoH pair (numa to Cloudflare), were measured on 2026-12-09 from one residential network with scripts/dns-latency.py: a warm median 132 ms and a 95th percentile 22 ms above the network's own resolver, within ADR 0039's budget of 150 and 250 ms.
+
+Battery: Datapavan Advanced's battery budget is measured on one phone, a Samsung Galaxy A56, with this release's signed APK. It is measured after these notes are signed, so its result follows in docs/DESIGN.md.
+
+Leaked keys: from this release the data can mark an app's signing key as leaked from a date, and a copy signed with it is no longer shown as genuine. Datapavan Basic 0.1.2 ignores that mark.
+
+Not in 0.2.1: a public transparency log of the release's signatures (Sigsum) comes with 0.2.2.
+
+To build it yourself: clone the repository at the commit above with its submodule, and run scripts/reproducible.sh with that commit. The unsigned files' SHA-256 must be the ones in CI's run of the tag. docs/PROVENANCE.md, "Checking a released file", has the steps.

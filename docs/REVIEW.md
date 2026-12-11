@@ -7,7 +7,7 @@ to start, how to build it, how to check a released file, and how to report what 
 ## Where it stands
 
 **No one outside the project has reviewed Datapavan's code or its security yet.** There has been no independent
-audit. That is why both editions, Datapavan Basic and Datapavan Advanced, are published as previews from 0.2.0
+audit. That is why both editions, Datapavan Basic and Datapavan Advanced, are published as previews from 0.2.1
 ([ADR 0039](decisions/0039-release-gates.md), as amended on 2026-11-30), and why each release's notes name the release
 gates it has not met. An independent review is the first thing the project will pay for once it has funding (the
 maintainer, 2026-11-30). Until then, a review by anyone who reads this page is welcome, in part or in full.
@@ -56,8 +56,8 @@ Then, by part:
   ([ADR 0040](decisions/0040-own-safety-in-an-untrusted-environment.md),
   [ADR 0047](decisions/0047-profile-for-phones-that-may-be-searched.md)).
 - **The signing:** one key for each edition, made and kept offline and ready to rotate, to be backed up on encrypted
-  offline sticks (backup 1 is not made yet on 2026-12-10, and 0.2.0 is signed before it, at the maintainer's
-  word; [ADR 0024](decisions/0024-fake-copies-of-datapavan.md), [ADR 0049](decisions/0049-signing-keys-of-the-editions.md),
+  offline sticks (backup 1 is not made yet on 2026-12-11, and the maintainer's word of 2026-12-10 let 0.2.0 be
+  signed before it; [ADR 0024](decisions/0024-fake-copies-of-datapavan.md), [ADR 0049](decisions/0049-signing-keys-of-the-editions.md),
   [keys/](../keys/README.md)), and the app's own check of its copy (`android/app/.../ui/OwnCopy.kt`). Google Play's
   Basic is signed by Google, with a code transparency file of the project's
   ([ADR 0057](decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on 2026-12-09):
@@ -67,7 +67,7 @@ Then, by part:
   anything is signed (CI's, the development computer's and F-Droid's image's), the attestation, the signed notes and
   `scripts/verify-signed.py`, which checks what the offline steps signed.
 
-The file names above are those of 0.2.0's commit. Each release's notes name the commit it was built from.
+The file names above are those of 0.2.1's commit. Each release's notes name the commit it was built from.
 
 ## How to build it
 

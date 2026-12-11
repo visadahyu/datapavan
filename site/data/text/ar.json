@@ -21,7 +21,7 @@
  "desc_home": "Datapavan تطبيق خصوصية مجاني ومفتوح المصدر لنظام Android. اعرف ما يمكن لتطبيقاتك الوصول إليه وكم ترسل من بيانات، ثم ضع لذلك حدًّا. لا يملك Datapavan Basic وصولًا إلى الإنترنت، ولا يحتاج إلى حساب ولا إلى صلاحيات الجذر.",
  "lead": "على هاتفك أنت، بلا حساب وبلا صلاحيات الجذر. لا يملك Datapavan Basic أي وصول إلى الإنترنت على الإطلاق.",
  "app_requires": "Android 10 أو أحدث",
- "status": "صدر Datapavan Basic وDatapavan Advanced 0.2.0، وكلاهما إصدار تجريبي.",
+ "status": "صدر Datapavan Basic وDatapavan Advanced 0.2.1، وكلاهما إصدار تجريبي.",
  "cta_get": "تنزيل Datapavan Basic",
  "cta_how": "كيف تتحقق من نسخة",
  "nav": [

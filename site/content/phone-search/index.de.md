@@ -8,7 +8,7 @@ Partnerin oder Ihr Partner oder Ihr Arbeitgeber. Datapavan hat dafür eine Einst
 behalten**. Diese Seite erklärt, was sie behält und was nicht, was keine App verbergen kann und was Sie vor einer
 Durchsuchung tun können.
 
-Sie beschreibt Version 0.2.0 von Datapavan Basic und Datapavan Advanced. Wenn hier etwas falsch oder unklar ist,
+Sie beschreibt Version 0.2.1 von Datapavan Basic und Datapavan Advanced. Wenn hier etwas falsch oder unklar ist,
 [sagen Sie es uns](https://github.com/visadahyu/datapavan/issues).
 
 ## Die Frage

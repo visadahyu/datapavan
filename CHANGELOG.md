@@ -6,8 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-11
+
+The first release of **Datapavan Advanced**, and **Datapavan Basic 0.2.1**, from one commit under one tag. 0.2.0 was
+tagged and never released (below): everything its section lists comes with 0.2.1, with these fixes. Both editions are
+published as previews: no one outside the project has reviewed their code or their security yet.
+
 ### Fixed
 
+- Datapavan Advanced: on a network that Android has not confirmed reaches the internet, a way of encrypted DNS that
+  fails is now set aside for a while, as on any other network, and the next way answers (ADR 0042, point 6). In 0.2.0
+  no failure counted on such a network, so a network that dropped the first way, Oblivious DoH, while Android could
+  not confirm the network either, left the apps that go directly with no answer to their lookups. Only behind a
+  sign-in page that Android has recognised (a captive portal) do failures still not count, since the page answers in
+  place of the internet; and the ways set aside are tried again as soon as Android confirms the network, except an
+  Oblivious DoH pair whose target changed its key, which waits for the new key.
 - On Android 10 the audit no longer takes access it cannot read as access an app does not have (ADR 0059). Android 10
   lets no ordinary app read another app's display over other apps, usage access, install unknown apps or VPN
   permission, and the audit said nothing of them, as if it had looked. It now says, on each app's page and its plain
@@ -18,7 +31,11 @@ All notable changes to this project are documented here. The format follows
   without the grant being read, and has a card of its own in the plan. On a phone later updated to Android 11, a card
   you kept comes back once where Android now shows such access.
 
-## [0.2.0] - 2026-12-09
+## [0.2.0] - 2026-12-09 [YANKED]
+
+**Tagged and never released.** Its tag, v0.2.0, was pushed on 2026-12-10 for its signing. Before the signing,
+measurements on Android 10 found the flaw of Datapavan Advanced's encrypted DNS that 0.2.1 fixes, first in its list,
+so the signing was held and nothing of 0.2.0 was signed or published. The text below is as it was written for 0.2.0.
 
 Two editions from one commit, under one tag, each signed with a key of its own (ADR 0045, ADR 0049): **Datapavan
 Basic 0.2.0**, which never has internet access, and the first **Datapavan Advanced**, 0.2.0, which adds a VPN that

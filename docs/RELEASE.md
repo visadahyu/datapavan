@@ -59,8 +59,8 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
 ## Once, before 0.2.0: Advanced's key, the backups and Play's keys
 
 From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup 1
-is not made yet on 2026-12-10, and 0.2.0 is signed before it at the maintainer's word, so until then each key has one
-copy), a rotation is rehearsed before it is needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and
+is not made yet on 2026-12-11, and the maintainer's word of 2026-12-10 let 0.2.0 be signed before it, so until then each
+key has one copy), a rotation is rehearsed before it is needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and
 Basic's bundle for Google Play carries a code transparency file
 ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in person and the
 offline system, in the strategy repository's start files, one command each. Bundletool's jars go to stick A beside the
@@ -320,6 +320,19 @@ window, such as a news item or a fix, is built from the last published state:
    check (`check-site.py`) passes on it. The branch is not merged.
 3. **Deploy that branch's `docs/site`,** and make the same change on `main` too, so that the release's site carries it.
 
+## A tag that is never published
+
+A flaw found between the tag (step 5) and the signing holds the release: nothing of it is signed or published, and the
+fix comes as the next version, made as "Every release" says, every `versionCode` raised by one again so that no build
+of the tag and of the fix share a code. The tag stays where it is, never moved or deleted, since its CI run and its
+attestations name it. Its changelog section stays as it was written, marked as Keep a Changelog marks a release pulled
+for a serious bug, `## [<version>] - <date> [YANKED]`, with a first paragraph that says it was tagged and never
+released, and why; the next release's section and its statement (`docs/changelogs/notes/<version>.txt`) say the same.
+`scripts/check-truth.py` then takes the tag as no release: the status lines and the website's download button stay on
+the release before it, and the app is never built at its version again. The first was 0.2.0, tagged on 2026-12-10 and
+held on 2026-12-11 for the flaw of [ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md)'s point 6; 0.2.1 has the
+fix.
+
 ## Withdrawing a release
 
 When a published release does harm, such as a flaw that exposes its users or a build that breaks phones, it is
@@ -334,7 +347,7 @@ made as "Every release" says. A key that leaked is "Rotating a key", step 6, not
   maintainer's own, as their accounts are.
 - **The notice,** written in advance in [withdrawal-notice.md](withdrawal-notice.md): a copy filled in with the
   edition, the version, the date, the reason in plain words and what to do, before any step below, so that every
-  channel says the same. For an edition with no earlier release, such as Datapavan Advanced 0.2.0, there is nothing to
+  channel says the same. For an edition with no earlier release, such as Datapavan Advanced 0.2.1, there is nothing to
   go back to: the notice says to uninstall it, and what that deletes. It is not signed, since the notes key needs an
   offline boot and the notice must not wait for one; it names the version, whose signed notes stay published.
 - **GitHub Releases:** the notice goes at the top of the release's text, and the withdrawn edition's APK is taken off

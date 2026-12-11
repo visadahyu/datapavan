@@ -8,9 +8,9 @@ trackers; fuller blocking is planned for v0.3. Everything runs on the device. It
 and Datapavan Basic does not even have permission to use the internet.
 
 It comes as editions of one app ([ADR 0045](docs/decisions/0045-three-editions-of-one-app.md)): **Datapavan
-Basic**, which never has internet access, and **Datapavan Advanced**, whose first release, 0.2.0, adds a local VPN
+Basic**, which never has internet access, and **Datapavan Advanced**, whose first release, 0.2.1, adds a local VPN
 that shows where each app connects, with tracker blocking and encrypted DNS. Both are free and share one version
-line. From 0.2.0 both are published as **previews**: no one outside the project has reviewed their code or their
+line. From 0.2.1 both are published as **previews**: no one outside the project has reviewed their code or their
 security yet ([ADR 0039](docs/decisions/0039-release-gates.md)); [docs/REVIEW.md](docs/REVIEW.md) invites a review. **Datapavan Enterprise** is the edition for
 organisations (stage 2).
 
@@ -157,13 +157,13 @@ Datapavan Advanced adds, from 0.2.0:
 Each item is designed in [docs/DESIGN.md](docs/DESIGN.md) and [docs/VPN.md](docs/VPN.md), but not built
 yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well.
 
-- **Sensor activity log** (0.2.1). When the microphone recorded or the camera was on, with an alert for
+- **Sensor activity log** (0.2.2). When the microphone recorded or the camera was on, with an alert for
   use while the screen is off. *Why:* Android does not tell other apps which app is recording, so without
   a record nobody can check this afterwards.
-- **Cross-checks** (0.2.1). Datapavan's own records against Android's: sensor use, and Android's per-app
+- **Cross-checks** (0.2.2). Datapavan's own records against Android's: sensor use, and Android's per-app
   data accounting against what the VPN saw. *Why:* a contradiction between two records is evidence, for
   example of traffic that went around the VPN.
-- **Unusual behaviour** (0.2.1). The shape of each app's traffic: a steady, audio-like upload, or large
+- **Unusual behaviour** (0.2.2). The shape of each app's traffic: a steady, audio-like upload, or large
   uploads while the user only scrolled. Datapavan never decrypts what apps send. *Why:* content stays encrypted,
   but its shape does not. A baseline learned on the phone only detects change, so uploads are also split
   by destination and compared with the project's lab measurements.
@@ -209,7 +209,7 @@ E7:DA:D3:AD:F5:DB:38:FB:
 07:38:90:AB:4C:B1:FA:84
 ```
 
-Every genuine copy of Datapavan Advanced, from its first release, 0.2.0, is signed with a key of its own, and the
+Every genuine copy of Datapavan Advanced, from its first release, 0.2.1, is signed with a key of its own, and the
 SHA-256 fingerprint of its certificate is:
 
 ```

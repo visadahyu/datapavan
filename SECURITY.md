@@ -3,11 +3,11 @@
 Datapavan is a security product. Reports of vulnerabilities are welcome and taken seriously.
 
 > **Releases.** The current release is Datapavan Basic 0.1.2, of 2026-11-07. Datapavan Advanced, the
-> edition with the network part (ADR 0045), comes with 0.2.0, released together with Datapavan Basic 0.2.0. Private reports go through GitHub's private vulnerability reporting, or by
+> edition with the network part (ADR 0045), comes with 0.2.1, released together with Datapavan Basic 0.2.1. Private reports go through GitHub's private vulnerability reporting, or by
 > e-mail to security@datapavan.org. That address has no OpenPGP key, so mail to it is not end-to-end
 > encrypted: send a first contact without the details, and we will agree on a private channel.
 
-No one outside the project has reviewed Datapavan's code or its security yet, so from 0.2.0 both editions are published
+No one outside the project has reviewed Datapavan's code or its security yet, so from 0.2.1 both editions are published
 as previews. To review it, [docs/REVIEW.md](docs/REVIEW.md) says where to start, how to build it and how to check a
 released file.
 

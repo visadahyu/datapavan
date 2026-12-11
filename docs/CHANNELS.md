@@ -5,7 +5,7 @@ release is made and signed; this file says where it goes and what each channel n
 editions, Datapavan Basic and Datapavan Advanced, under one tag, each signed with an offline key of its own (ADR 0049).
 Every channel but Google Play carries the same APK of an edition, signed with that edition's key, so a user can move between them and
 every copy can be checked against its edition's one published fingerprint (ADR 0024). Google Play carries Basic alone,
-signed by Google (ADR 0031). From 0.2.0 both editions are published as previews, with no GitHub pre-release flag, so
+signed by Google (ADR 0031). From 0.2.1 both editions are published as previews, with no GitHub pre-release flag, so
 that Obtainium's default still finds them (the maintainer, 2026-11-30).
 
 ## Order
@@ -23,7 +23,7 @@ that Obtainium's default still finds them (the maintainer, 2026-11-30).
 Accrescent comes later, once it accepts new developers again. Google Play has Datapavan Basic under a package
 of its own, `org.visadahyu.datapavan.lite`, signed by Google ([ADR 0031](decisions/0031-datapavan-basic-on-google-play.md),
 [ADR 0045](decisions/0045-three-editions-of-one-app.md)), in a closed test since 2026-11-30: 0.1.3-ct1 first, then
-0.2.0-ct2 on 2026-12-09. Basic 0.2.0 comes to Google Play after it is out on the channels above.
+0.2.0-ct2 on 2026-12-09. Basic 0.2.1 comes to Google Play after it is out on the channels above (0.2.0 was tagged and never released).
 
 ## GitHub Releases
 
@@ -80,7 +80,7 @@ requests from GitLab to Codeberg.
     build then made from Basic's. Advanced's own recipe now has the same lines, and has not yet been built as filed.
   - **`AllowedAPKSigningKeys`:** Advanced's own certificate (ADR 0049, decision 1), added in the commit that
     publishes it; `scripts/check-keys.py` refuses a key here before `keys/datapavan-advanced-release.pem` exists.
-  - **Its store texts:** none in `fastlane/` for 0.2.0. Its changelog is `docs/changelogs/advanced/<versionCode>.txt`,
+  - **Its store texts:** none in `fastlane/` for 0.2.1. Its changelog is `docs/changelogs/advanced/<versionCode>.txt`,
     in the release notes and the GitHub release only, until reading how fdroidserver takes a second app's texts from
     one repository decides their place.
 - **Checked on 2026-11-05:** `main` (`121ca38`) was built with this recipe and `fdroid build

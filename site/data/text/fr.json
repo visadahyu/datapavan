@@ -21,7 +21,7 @@
  "desc_home": "Datapavan est une appli de confidentialité gratuite et open source pour Android. Voyez ce que vos applis peuvent atteindre et combien elles envoient, puis limitez-le. Datapavan Basic n’a pas accès à Internet et ne demande ni compte ni root.",
  "lead": "Sur votre propre téléphone, sans compte ni root. Datapavan Basic n’a aucun accès à Internet.",
  "app_requires": "Android 10 ou plus récent",
- "status": "Datapavan Basic et Datapavan Advanced 0.2.0 sont sortis, tous deux en version préliminaire.",
+ "status": "Datapavan Basic et Datapavan Advanced 0.2.1 sont sortis, tous deux en version préliminaire.",
  "cta_get": "Télécharger Datapavan Basic",
  "cta_how": "Comment vérifier une copie",
  "nav": [

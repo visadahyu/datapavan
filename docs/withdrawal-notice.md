@@ -16,7 +16,7 @@ not fixed yet, say only what a user needs to know to protect themselves, and tha
 **What to do:**
 
 - **If you have not installed <version>:** <with an earlier release: "install <previous version> from the website or
-  from GitHub, or wait for <fixed version>"; for an edition with no earlier release, such as Datapavan Advanced 0.2.0:
+  from GitHub, or wait for <fixed version>"; for an edition with no earlier release, such as Datapavan Advanced 0.2.1:
   "do not install it; wait for <fixed version>">.
 - **If you installed <version>:** <what to do now, for example: "turn Datapavan Advanced's VPN off on its network
   screen until you have <fixed version>".> Android does not let an older version be installed over a newer one, so
