@@ -1676,7 +1676,15 @@ async fn serve_connection(
             break;
         }
         let answer = match &route {
-            TcpLookups::Encrypted(uid) => answer(&shared, &query, true, *uid).await,
+            TcpLookups::Encrypted(uid) => {
+                // Option B's prototype answers them under its `forced-all` alone (engine/standins_b.rs, step 8), as
+                // `udp::answer_resolved` does over UDP.
+                #[cfg(feature = "standins-b")]
+                let answer = super::standins_b::answer_own(&shared, &query, true, *uid).await;
+                #[cfg(not(feature = "standins-b"))]
+                let answer = answer(&shared, &query, true, *uid).await;
+                answer
+            }
             TcpLookups::Tool(chain, uid) => {
                 super::lookups::answer(&shared, chain, &query, *uid).await
             }
@@ -1691,7 +1699,16 @@ async fn serve_connection(
                         let answer = answer_unnamed(&shared, &query, true, &way).await;
                         answer
                     }
-                    LookupRoute::Route(Route::Direct) => answer(&shared, &query, true, uid).await,
+                    LookupRoute::Route(Route::Direct) => {
+                        // Nothing routed: the encrypted resolver's, as over UDP (`udp::answer_resolved`), and B's under
+                        // its `forced-all` alone (engine/standins_b.rs, step 8).
+                        #[cfg(feature = "standins-b")]
+                        let answer =
+                            super::standins_b::answer_own(&shared, &query, true, uid).await;
+                        #[cfg(not(feature = "standins-b"))]
+                        let answer = answer(&shared, &query, true, uid).await;
+                        answer
+                    }
                     // Held: the connection ends, and Android's resolver opens another, which goes so (ADR 0058,
                     // decision 1).
                     LookupRoute::Route(_) => break,
@@ -2785,8 +2802,9 @@ mod tests {
         ways_blocked(&fake);
         *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
         let resolve = |name: &'static str| {
+            use super::super::standins_b::{AWay, resolve_direct};
             let shared = Arc::clone(&shared);
-            async move { super::super::standins_b::resolve_direct(&shared, Some(10_123), name).await }
+            async move { resolve_direct(&shared, Some(10_123), name, AWay::Unnamed).await }
         };
         assert_eq!(resolve("other.example").await, Vec::<IpAddr>::new());
         assert_eq!(
@@ -2905,6 +2923,274 @@ mod tests {
             );
         }
         assert_eq!(plain, ["tcp.tool.example", "udp.tool.example"]);
+        Ok(())
+    }
+
+    /// The exchanges the fake Kotlin side saw from the `from`th on: each one's carry, whether it went through the tool,
+    /// and its host.
+    #[cfg(feature = "standins-b")]
+    fn asked_since(fake: &Fake, from: usize) -> Vec<(u8, bool, String)> {
+        lock(&fake.seen)
+            .get(from..)
+            .unwrap_or_default()
+            .iter()
+            .map(|e| (e.carry as u8, e.through.is_some(), e.host.clone()))
+            .collect()
+    }
+
+    /// Option B's prototype, step 8 (its plan's audit, C1): under `forced-all` a direct app's own lookup asks exactly what
+    /// option A asks for it, the encrypted resolver's ladder for the app, and with the fetch off nothing. A connection to
+    /// a stand-in only apps' own lookups were given resolves its name on that same way, its plain fallback outside strict
+    /// included, as A's next lookup of the app would; never by the way of a lookup Android names no app for, whose rungs
+    /// (the encrypted ways without the tool's pairs, the tool's path, a default tunnel) A never sends an app's own name
+    /// to, and whose plain rung differs.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn bs_forced_all_sends_an_apps_own_name_only_where_a_does() {
+        use super::super::standins_b::{UdpB, answer as unnamed_b, answer_own, udp_way};
+        const DIRECT: u32 = 10_321;
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        shared.standins_b_command("mode forced-all");
+        let seen = || lock(&fake.seen).len();
+        let dns = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let Some(no_app) = shared.lookup_route(Some(AID_DNS), packet::UDP, dns) else {
+            unreachable!("a lookup's way")
+        };
+        // The stand-in `name`'s lookup was given, the fetch off: by the app's own lookup, or by one of no app.
+        let given = async |name: &str, own: bool| {
+            let query = app_query(name, 1);
+            let answer = if own {
+                answer_own(&shared, &query, false, Some(DIRECT)).await
+            } else {
+                unnamed_b(&shared, &query, false, &no_app).await
+            };
+            let at = read(answer).0.unwrap_or(IpAddr::from([0, 0, 0, 0]));
+            assert!(crate::standins::is_stand_in(at), "{name}");
+            SocketAddr::new(at, 443)
+        };
+        // The app's datagram to `to`: what its name's resolution asked, and whether it may leave.
+        let sent = async |to: SocketAddr| {
+            let from = lock(&fake.seen).len();
+            let way = udp_way(&shared, Some(DIRECT), to, None).await;
+            (asked_since(&fake, from), way)
+        };
+        // The ladder settled and the targets' keys fetched by a first lookup, A's own for a direct app.
+        let _ = answer(&shared, &app_query("warm.example", 1), false, Some(DIRECT)).await;
+        let from = seen();
+        let a = answer(&shared, &app_query("a.example", 1), false, Some(DIRECT)).await;
+        let as_asks = asked_since(&fake, from);
+        assert_eq!(read(a).0, Some(v4(10, 53, 1, 1)));
+        assert_ne!(as_asks, Vec::<(u8, bool, String)>::new());
+        // B's fetch asks the same; the fake's answers are local (10.53.0.0/16), so A's answer passes.
+        let from = seen();
+        let b = answer_own(&shared, &app_query("b.example", 1), false, Some(DIRECT)).await;
+        assert_eq!(
+            asked_since(&fake, from),
+            as_asks,
+            "B's fetch asks what A asks"
+        );
+        assert_eq!(read(b).0, Some(v4(10, 53, 1, 1)));
+        shared.standins_b_command("fetch off");
+        let from = seen();
+        let off = given("off.example", true).await;
+        assert!(lock(&shared.stand_ins).given(off.ip()).own);
+        assert_eq!(seen(), from, "nothing asked");
+        // The connection, the name's answer not kept: the app's own way, as A asks it.
+        let (asked, _) = sent(off).await;
+        assert_eq!(asked, as_asks, "the datagram's name asks what A asks");
+        // Every encrypted way failing: an app's own name goes where A's own next lookup goes, the network's resolver
+        // included; one a lookup of no app was given goes that lookup's way, the tool's path, and never in plain.
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let _ = answer(
+            &shared,
+            &app_query("settle.example", 1),
+            false,
+            Some(DIRECT),
+        )
+        .await;
+        let from = seen();
+        let _ = answer(
+            &shared,
+            &app_query("a-blocked.example", 1),
+            false,
+            Some(DIRECT),
+        )
+        .await;
+        let as_falls_back = asked_since(&fake, from);
+        assert!(as_falls_back.contains(&(Carry::Network as u8, false, String::new())));
+        let (asked, _) = sent(given("own-blocked.example", true).await).await;
+        assert_eq!(asked, as_falls_back, "the datagram's name asks what A asks");
+        let (no_apps, refused) = sent(given("no-app.example", false).await).await;
+        assert!(matches!(refused, Some(UdpB::Refused(_))), "{refused:?}");
+        assert!(
+            no_apps.iter().any(|(_, through, _)| *through),
+            "the tool's path: {no_apps:?}"
+        );
+        assert!(
+            no_apps
+                .iter()
+                .all(|(carry, ..)| *carry != Carry::Network as u8),
+            "{no_apps:?}"
+        );
+    }
+
+    /// Option B's prototype, step 8 (ADR 0058, decision 4's third rung): under `forced-all`, where the phone's resolver
+    /// names apps (the A40, Android 11), the chained tool's own direct flows to the stand-ins its own lookups were given
+    /// teach their names, as A teaches from the tool's own lookups' answers; none teaches for a stand-in given only to
+    /// another app's own lookup (whose zone may point at the tool's server: the review of 2026-12-09, critical 1), even
+    /// where the resolver alone asked in the last minute, nor for one given to a lookup Android names no app for while
+    /// apps ask, nor for one another app's flow began with.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn bs_forced_all_teaches_the_tools_names_from_its_own_lookups_alone()
+    -> std::io::Result<()> {
+        use super::super::standins_b::{UdpB, answer_own, dial_direct, udp_way};
+        const TOOL: u32 = 10_200;
+        const OTHER: u32 = 10_321;
+        let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        shared.standins_b_command("mode forced-all");
+        let keep = |name: &str, address: Ipv4Addr| {
+            let answer = answer_with(&app_query(name, 1), address);
+            shared
+                .resolver
+                .keep_for_tests(&answer, shared.clock.since_boot());
+        };
+        let public = Ipv4Addr::new(203, 0, 113, 7);
+        // `name` looked up by `uid`'s own lookup, A's answer kept: its stand-in, at the listener's port.
+        let own = |name: &'static str, uid: u32| {
+            keep(name, public);
+            let shared = Arc::clone(&shared);
+            async move {
+                let answer = answer_own(&shared, &app_query(name, 1), false, Some(uid)).await;
+                let at = read(answer)
+                    .0
+                    .filter(|ip| crate::standins::is_stand_in(*ip));
+                assert!(at.is_some(), "{name}: a stand-in");
+                SocketAddr::new(at.unwrap_or(IpAddr::from([0, 0, 0, 0])), port)
+            }
+        };
+        let sent = |to: SocketAddr| {
+            let shared = Arc::clone(&shared);
+            async move {
+                matches!(
+                    udp_way(&shared, Some(TOOL), to, None).await,
+                    Some(UdpB::Direct(..))
+                )
+            }
+        };
+        // The phone's resolver alone asked in the last minute: another app's own lookup still teaches nothing.
+        shared.lookup_asked(Some(AID_DNS));
+        assert!(sent(own("zone.other.example", OTHER).await).await);
+        // An app's own lookup since, as on Android 11.
+        shared.lookup_asked(Some(OTHER));
+        assert!(sent(own("udp.tool.example", TOOL).await).await);
+        let tcp = own("tcp.tool.example", TOOL).await;
+        keep("tcp.tool.example", Ipv4Addr::LOCALHOST);
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        assert!(matches!(
+            dial_direct(&shared, Some(TOOL), (app, tcp)).await,
+            Some((Ok(_), false))
+        ));
+        let (_accepted, _) = listener.accept().await?;
+        let dns = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let Some(way) = shared.lookup_route(Some(AID_DNS), packet::UDP, dns) else {
+            unreachable!("a lookup's way")
+        };
+        keep("resolver.example", public);
+        let unnamed = super::super::standins_b::answer(
+            &shared,
+            &app_query("resolver.example", 1),
+            false,
+            &way,
+        )
+        .await;
+        let unnamed = read(unnamed).0.unwrap_or(IpAddr::from([0, 0, 0, 0]));
+        assert!(lock(&shared.stand_ins).given(unnamed).unnamed);
+        assert!(sent(SocketAddr::new(unnamed, port)).await);
+        // Another app's flow began with the name first: the tool's own lookup of it then teaches nothing.
+        let named = own("shared.example", OTHER).await;
+        let _ = shared.begin(named, Some(OTHER));
+        assert_eq!(own("shared.example", TOOL).await, named);
+        assert!(sent(named).await);
+        assert_eq!(fake.seen(Carry::Network).len(), 0, "nothing in plain yet");
+        let mut plain = Vec::new();
+        for name in [
+            "zone.other.example",
+            "udp.tool.example",
+            "tcp.tool.example",
+            "resolver.example",
+            "shared.example",
+        ] {
+            let before = fake.seen(Carry::Network).len();
+            let _ = answer_unnamed(&shared, &app_query(name, AAAA_KIND), false, &way).await;
+            if fake.seen(Carry::Network).len() > before {
+                plain.push(name);
+            }
+            assert_eq!(
+                shared.tool_connected_to(name),
+                plain.last() == Some(&name),
+                "{name}"
+            );
+        }
+        assert_eq!(plain, ["udp.tool.example", "tcp.tool.example"]);
+        Ok(())
+    }
+
+    /// Option B's prototype, step 8: DNS over TCP to the network part's address is answered as over UDP. A direct app's
+    /// lookup, and Android's resolver's while nothing is routed, get stand-ins under `forced-all` alone, marked as whose
+    /// lookup each was; under `forced` they get A's answer.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn bs_forced_all_answers_dns_over_tcp_as_over_udp() -> std::io::Result<()> {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let (shared, _fake) = resolving("");
+        let at = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        // Public answers kept, which B stands in for (the fake's own are local).
+        let public = Ipv4Addr::new(203, 0, 113, 9);
+        for name in ["app.example", "os.example"] {
+            let answer = answer_with(&app_query(name, 1), public);
+            shared
+                .resolver
+                .keep_for_tests(&answer, shared.clock.since_boot());
+        }
+        let over_tcp = |route: TcpLookups, name: &'static str| {
+            let shared = Arc::clone(&shared);
+            async move {
+                let mut stream = connect_lookups(&shared, route).await?;
+                let query = app_query(name, 1);
+                let mut framed = u16::try_from(query.len())
+                    .unwrap_or(0)
+                    .to_be_bytes()
+                    .to_vec();
+                framed.extend_from_slice(&query);
+                stream.write_all(&framed).await?;
+                let mut length = [0u8; 2];
+                stream.read_exact(&mut length).await?;
+                let mut got = vec![0u8; usize::from(u16::from_be_bytes(length))];
+                stream.read_exact(&mut got).await?;
+                std::io::Result::Ok(read(Some(got)).0)
+            }
+        };
+        shared.standins_b_command("mode forced");
+        let app = over_tcp(TcpLookups::Encrypted(Some(10_321)), "app.example").await?;
+        assert_eq!(app, Some(IpAddr::V4(public)));
+        assert_eq!(over_tcp(TcpLookups::Unnamed(at), "os.example").await?, app);
+        shared.standins_b_command("mode forced-all");
+        let marks = |ip: Option<IpAddr>| {
+            assert!(ip.is_some_and(crate::standins::is_stand_in), "{ip:?}");
+            lock(&shared.stand_ins).given(ip.unwrap_or(IpAddr::from([0, 0, 0, 0])))
+        };
+        let app = marks(over_tcp(TcpLookups::Encrypted(Some(10_321)), "app.example").await?);
+        assert!(app.own && !app.unnamed);
+        let os = marks(over_tcp(TcpLookups::Unnamed(at), "os.example").await?);
+        assert!(os.unnamed && !os.own);
         Ok(())
     }
 

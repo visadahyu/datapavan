@@ -369,14 +369,15 @@ impl Shared {
         if carried {
             return;
         }
-        // Option B's prototype (engine/standins_b.rs, step 7): a stand-in the map holds with B's mark stands for one name
-        // alone, so no address shared by many names, nor another app's zone, can name it. It was given to a lookup Android
-        // names no app for, which teaches only where the resolver's answers would below: on a phone whose resolver names
-        // no app.
+        // Option B's prototype (engine/standins_b.rs, steps 7 and 8): a stand-in the map holds with B's mark stands for
+        // one name alone, so no address shared by many names can name it, and it teaches where the answers below would:
+        // given to the tool's own lookup (`forced-all`, where the phone's resolver names apps), or to one Android names no
+        // app for, on a phone whose resolver names none. One given only to another app's own lookup, whose zone may point
+        // at the tool's server, teaches nothing, as that app's answer teaches nothing under A.
         #[cfg(feature = "standins-b")]
         if is_stand_in(destination.ip()) {
-            let b = lock(&self.stand_ins).is_b(destination.ip());
-            if b && self.only_resolver_asks() {
+            let given = lock(&self.stand_ins).given(destination.ip());
+            if given.tool == Some(tool) || (given.unnamed && self.only_resolver_asks()) {
                 lock(&self.tool_names).note(name);
             }
             return;

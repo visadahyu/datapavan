@@ -5508,6 +5508,10 @@ async fn answer_resolved(
     tun: Arc<Tun>,
 ) {
     let (app, destination) = key;
+    // Option B's prototype answers them under its `forced-all` alone (engine/standins_b.rs, step 8).
+    #[cfg(feature = "standins-b")]
+    let answer = super::standins_b::answer_own(&shared, &query, false, uid).await;
+    #[cfg(not(feature = "standins-b"))]
     let answer = super::resolver::answer(&shared, &query, false, uid).await;
     // A messenger's lookups through the network part count for its hellos (ADR 0052, the fix round's S-M3), and the
     // app's for the network's own proxy (S2's review, M2).
@@ -6528,6 +6532,83 @@ mod tests {
         assert!(!lab.shared.tool_connected_to("other.example"));
         let status = lab.shared.standins_b_status();
         assert!(status.contains("udp-direct 3 udp-collision 0"), "{status}");
+        Ok(())
+    }
+
+    /// Option B's prototype, step 8, end to end on UDP: a direct app's own lookup to the network part's DNS address,
+    /// which the encrypted resolver answers, gets a stand-in under `forced-all` alone, here the chained tool's, marked
+    /// with its UID. Under `forced` it gets A's answer, whose address is noted as given to the tool's lookup, by which
+    /// A learns the tool's names; under `forced-all` the real address is noted for no one, the mark standing for it.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_direct_apps_own_lookup_gets_a_stand_in_under_forced_all_alone() -> io::Result<()> {
+        use super::super::standins_b::tests::resolving;
+        const TOOL: u32 = 10_200;
+        let shared = Arc::new(shared());
+        resolving(&shared);
+        *lock(&shared.chain) = Some(Arc::new(super::super::Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: TOOL,
+            apps: Some(std::iter::once(10_124).collect()),
+            udp: true,
+            log_destinations: false,
+        }));
+        let (engine_end, app_end) = std::os::unix::net::UnixDatagram::pair()?;
+        engine_end.set_nonblocking(true)?;
+        app_end.set_nonblocking(true)?;
+        let tun = Arc::new(Tun::new(std::os::fd::OwnedFd::from(engine_end))?);
+        let app_end = tokio::net::UnixDatagram::from_std(app_end)?;
+        let flows: UdpFlows = Arc::new(Mutex::new(UdpTable::default()));
+        // The tool's lookup of `name`, whose answer `address` the engine learned and keeps: the address it is told.
+        let lookup = async |name: &str, address: [u8; 4]| {
+            let mut query = vec![0x12, 0x34, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 0];
+            for label in name.split('.') {
+                query.push(u8::try_from(label.len()).unwrap_or(0));
+                query.extend_from_slice(label.as_bytes());
+            }
+            query.extend_from_slice(&[0, 0, 1, 0, 1]);
+            let mut answer = query.clone();
+            (answer[2], answer[3], answer[7]) = (0x81, 0x80, 1);
+            answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+            answer.extend_from_slice(&address);
+            shared.learn(&answer, None);
+            shared
+                .resolver
+                .keep_for_tests(&answer, shared.clock.since_boot());
+            let (shared, tun, flows) = (Arc::clone(&shared), Arc::clone(&tun), Arc::clone(&flows));
+            let ends = ((APP, dns()), Some(TOOL));
+            answer_resolved(query, ends, ((1, Arc::default()), flows), shared, tun).await;
+            let mut packet = vec![0u8; 2_048];
+            let n =
+                tokio::time::timeout(Duration::from_secs(2), app_end.recv(&mut packet)).await??;
+            packet.truncate(n);
+            let (_, _, told) = ends_of(&packet);
+            let first =
+                crate::dns::response(&told).and_then(|read| read.addresses.first().copied());
+            io::Result::Ok(first.map_or(IpAddr::from([0, 0, 0, 0]), |(ip, _)| ip))
+        };
+        let noted = |address: [u8; 4]| {
+            let names = lock(&shared.names);
+            names
+                .sole(IpAddr::from(address), TOOL, Instant::now())
+                .map(str::to_owned)
+        };
+        shared.standins_b_command("mode forced");
+        let real = [93, 184, 216, 34];
+        assert_eq!(lookup("site.example", real).await?, IpAddr::from(real));
+        assert_eq!(
+            noted(real).as_deref(),
+            Some("site.example"),
+            "A notes the tool's"
+        );
+        shared.standins_b_command("mode forced-all");
+        let behind = [93, 184, 216, 35];
+        let stand_in = lookup("other.example", behind).await?;
+        assert!(crate::standins::is_stand_in(stand_in), "{stand_in}");
+        let given = lock(&shared.stand_ins).given(stand_in);
+        assert_eq!((given.own, given.tool), (true, Some(TOOL)));
+        assert_eq!(noted(behind), None, "the real address noted for no one");
         Ok(())
     }
 

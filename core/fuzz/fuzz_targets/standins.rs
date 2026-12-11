@@ -3,7 +3,7 @@
 //! does with the map. Its indexes always agree, it never holds more names than its capacity, every address it gives is
 //! in 198.18.0.0/15 and names its name back while held; and in the prototype, a name used within the floor is never let
 //! go for a new one, a full map whose oldest name is that young takes no new name, and a stand-in given to a lookup of
-//! Android's resolver keeps its mark.
+//! Android's resolver, or to an app's own (`forced-all`, the tool's with its UID), keeps its marks.
 #![no_main]
 
 use datapavan_net::standins::{self, StandIns};
@@ -64,11 +64,24 @@ fuzz_target!(|data: &[u8]| {
                     })
                     .collect();
                 let mark = arg % 2 == 0;
-                match map.address_b(&wanted, mark) {
+                // An app's own lookup (`forced-all`) for one name in three, a tool's for one in six.
+                let own = arg % 3 == 1;
+                let tool = (arg % 6 == 1).then_some(10_200);
+                let before = map.given_name(&wanted);
+                let given = if own { map.address_own(&wanted, tool) } else { map.address_b(&wanted, mark) };
+                match given {
                     Some(address) => {
-                        assert!(standins::is_stand_in(IpAddr::V4(address)));
-                        assert!(!mark || map.is_b(IpAddr::V4(address)), "the mark is kept");
-                        assert_eq!(map.name(IpAddr::V4(address)), Some(wanted.clone()));
+                        let ip = IpAddr::V4(address);
+                        assert!(standins::is_stand_in(ip));
+                        let marks = map.given(ip);
+                        assert_eq!(map.given_name(&wanted), marks);
+                        assert!(!mark || own || (map.is_b(ip) && marks.unnamed), "the mark is kept");
+                        assert!(!own || (map.is_b(ip) && marks.own), "the app's mark is kept");
+                        assert!(tool.is_none() || marks.tool == tool, "the tool's mark is kept");
+                        assert!(marks.unnamed >= before.unnamed && marks.own >= before.own, "marks stay");
+                        assert!(marks.tool.is_some() || before.tool.is_none(), "a tool's mark stays");
+                        assert_eq!(map.is_b(ip), marks.unnamed || marks.own);
+                        assert_eq!(map.name(ip), Some(wanted.clone()));
                     }
                     None => assert_eq!(map.len(), capacity, "only a full map takes no name"),
                 }

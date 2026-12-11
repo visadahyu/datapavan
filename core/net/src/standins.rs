@@ -12,12 +12,15 @@
 //! never writes it down (ADR 0038).
 //!
 //! Option B's prototype (ADR 0058, point 9; the `standins-b` feature, in the lab's debug build alone) gives the same
-//! stand-ins to the lookups Android names no app for, marked so that any app's connection to one is dialled by name
-//! on its own way, and keeps each name at least [`FLOOR`] after its last use, read on the boot clock the engine gives
-//! the map ([`StandIns::set_clock`]): a full map whose least recently used name is younger takes no new name.
+//! stand-ins to the lookups Android names no app for, and under its `forced-all` to direct apps' own lookups, marked so
+//! that any app's connection to one is dialled by name on its own way, each mark saying which lookups were given it
+//! ([`Given`]); and keeps each name at least [`FLOOR`] after its last use, read on the boot clock the engine gives the
+//! map ([`StandIns::set_clock`]): a full map whose least recently used name is younger takes no new name.
 
 use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr};
+#[cfg(feature = "standins-b")]
+use std::num::NonZeroU32;
 #[cfg(feature = "standins-b")]
 use std::sync::Arc;
 #[cfg(feature = "standins-b")]
@@ -77,6 +80,26 @@ impl std::fmt::Debug for BootClock {
     }
 }
 
+/// Which lookups option B's prototype gave a stand-in to, as [`StandIns::given`] reads them: none for a stand-in of
+/// the chain alone, or one the map does not hold. Marks once set stay while the name is held.
+#[cfg(feature = "standins-b")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Given {
+    /// A lookup Android names no app for (the lab's `fill` marks so too).
+    pub unnamed: bool,
+    /// An app's own lookup to the network part's DNS address, under B's `forced-all`.
+    pub own: bool,
+    /// The circumvention tool, by its UID, whose own lookup was given it last, under `forced-all`: by this alone the
+    /// tool's flow to it can teach its name where the phone's resolver names apps (ADR 0058, decision 4).
+    pub tool: Option<u32>,
+}
+
+/// [`Held::marks`]' bits: [`Given::unnamed`] and [`Given::own`].
+#[cfg(feature = "standins-b")]
+const UNNAMED: u8 = 1;
+#[cfg(feature = "standins-b")]
+const OWN: u8 = 2;
+
 /// What the map holds of a name.
 #[derive(Debug)]
 struct Held {
@@ -86,10 +109,13 @@ struct Held {
     /// Its last use on the boot clock, in option B's prototype; zero with no clock.
     #[cfg(feature = "standins-b")]
     at: Duration,
-    /// Whether a lookup Android names no app for was given it (option B), so that any app's connection to it is
-    /// dialled by name, not only a chained app's.
+    /// Which of option B's lookups were given it, as bits of [`UNNAMED`] and [`OWN`]: any makes it B's, so that any
+    /// app's connection to it is dialled by name, not only a chained app's.
     #[cfg(feature = "standins-b")]
-    b: bool,
+    marks: u8,
+    /// [`Given::tool`]. With `marks`, within the padding the entry had before them (a test checks it).
+    #[cfg(feature = "standins-b")]
+    tool: Option<NonZeroU32>,
 }
 
 /// Names and their stand-in addresses.
@@ -160,7 +186,9 @@ impl StandIns {
                 #[cfg(feature = "standins-b")]
                 at: self.boot.now().unwrap_or_default(),
                 #[cfg(feature = "standins-b")]
-                b: false,
+                marks: 0,
+                #[cfg(feature = "standins-b")]
+                tool: None,
             },
         );
         self.by_use.insert(self.clock, offset);
@@ -241,10 +269,34 @@ impl StandIns {
     /// With no clock, as [`StandIns::address`].
     #[cfg(feature = "standins-b")]
     pub fn address_b(&mut self, name: &str, b: bool) -> Option<Ipv4Addr> {
+        self.address_marked(name, if b { UNNAMED } else { 0 }, None)
+    }
+
+    /// As [`StandIns::address_b`], for an app's own lookup under B's `forced-all`: marked [`Given::own`], and with
+    /// `tool`, the UID of the circumvention tool whose lookup it is, [`Given::tool`].
+    #[cfg(feature = "standins-b")]
+    pub fn address_own(&mut self, name: &str, tool: Option<u32>) -> Option<Ipv4Addr> {
+        self.address_marked(name, OWN, tool.and_then(NonZeroU32::new))
+    }
+
+    /// [`StandIns::address_b`] with the marks `marks` added, and the tool `tool` noted where it is one.
+    #[cfg(feature = "standins-b")]
+    fn address_marked(
+        &mut self,
+        name: &str,
+        marks: u8,
+        tool: Option<NonZeroU32>,
+    ) -> Option<Ipv4Addr> {
+        let mark = |held: &mut Held| {
+            held.marks |= marks;
+            if tool.is_some() {
+                held.tool = tool;
+            }
+        };
         if let Some(&offset) = self.by_name.get(name) {
             self.touch(offset);
             if let Some(held) = self.by_offset.get_mut(&offset) {
-                held.b |= b;
+                mark(held);
             }
             return Some(Self::at(offset));
         }
@@ -268,21 +320,48 @@ impl StandIns {
         }
         let address = self.insert(name);
         if let Some(held) = self.by_offset.get_mut(&(u32::from(address) - BASE)) {
-            held.b = b;
+            mark(held);
         }
         Some(address)
+    }
+
+    /// What the map holds of `ip`, if it is a stand-in, its use left as it was.
+    #[cfg(feature = "standins-b")]
+    fn held(&self, ip: IpAddr) -> Option<&Held> {
+        let IpAddr::V4(v4) = ip.to_canonical() else {
+            return None;
+        };
+        self.by_offset.get(&u32::from(v4).wrapping_sub(BASE))
     }
 
     /// Whether the map holds `ip` with option B's mark, its use left as it was.
     #[cfg(feature = "standins-b")]
     #[must_use]
     pub fn is_b(&self, ip: IpAddr) -> bool {
-        let IpAddr::V4(v4) = ip.to_canonical() else {
-            return false;
-        };
-        self.by_offset
-            .get(&u32::from(v4).wrapping_sub(BASE))
-            .is_some_and(|held| held.b)
+        self.held(ip).is_some_and(|held| held.marks != 0)
+    }
+
+    /// Which of option B's lookups were given `ip`, its use left as it was: none where the map does not hold it.
+    #[cfg(feature = "standins-b")]
+    #[must_use]
+    pub fn given(&self, ip: IpAddr) -> Given {
+        self.held(ip).map_or_else(Given::default, |held| Given {
+            unnamed: held.marks & UNNAMED != 0,
+            own: held.marks & OWN != 0,
+            tool: held.tool.map(NonZeroU32::get),
+        })
+    }
+
+    /// [`StandIns::given`] for `name`'s stand-in, its use left as it was. For the fuzz target and the tests.
+    #[cfg(feature = "standins-b")]
+    #[doc(hidden)]
+    #[must_use]
+    pub fn given_name(&self, name: &str) -> Given {
+        self.by_name
+            .get(name)
+            .map_or_else(Given::default, |&offset| {
+                self.given(IpAddr::V4(Self::at(offset)))
+            })
     }
 
     /// When `name` was last used on the boot clock, if the map holds it, its use left as it was.
@@ -297,7 +376,10 @@ impl StandIns {
     #[cfg(feature = "standins-b")]
     #[must_use]
     pub fn b_len(&self) -> usize {
-        self.by_offset.values().filter(|held| held.b).count()
+        self.by_offset
+            .values()
+            .filter(|held| held.marks != 0)
+            .count()
     }
 
     /// Whether the map's three indexes agree: every name's offset holds that name, every use names a held offset of
@@ -498,6 +580,60 @@ mod tests {
         assert!(map.is_b(IpAddr::V4(open)));
         assert!(!map.is_b(IpAddr::V6(std::net::Ipv6Addr::LOCALHOST)));
         assert!(map.consistent());
+    }
+
+    /// Option B's prototype, step 8: each stand-in says which lookups were given it, a lookup Android names no app for,
+    /// an app's own (`forced-all`), and the tool whose own lookup was given it last; the marks add up and stay, a chained
+    /// app's lookup adds none, and an entry is no larger than before them.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn each_stand_in_says_which_lookups_were_given_it() {
+        let mut map = StandIns::default();
+        let at = |address: Option<Ipv4Addr>| IpAddr::V4(address.unwrap_or(Ipv4Addr::UNSPECIFIED));
+        let unnamed = at(map.address_b("unnamed.example", true));
+        let own = at(map.address_own("own.example", None));
+        let tool = at(map.address_own("tool.example", Some(10_200)));
+        let chained = at(map.address_b("chained.example", false));
+        let given = |unnamed, own, tool| Given { unnamed, own, tool };
+        assert_eq!(map.given(unnamed), given(true, false, None));
+        assert_eq!(map.given(own), given(false, true, None));
+        assert_eq!(map.given(tool), given(false, true, Some(10_200)));
+        assert_eq!(map.given(chained), Given::default());
+        assert!(map.is_b(own) && map.is_b(tool) && !map.is_b(chained));
+        // Another app's own lookup leaves the tool's mark; another tool's replaces it; the chain's path adds nothing.
+        let _ = map.address_own("tool.example", None);
+        assert_eq!(map.given(tool).tool, Some(10_200));
+        let _ = map.address_own("tool.example", Some(10_201));
+        let _ = map.address_b("tool.example", false);
+        assert_eq!(map.given(tool), given(false, true, Some(10_201)));
+        let _ = map.address_b("own.example", true);
+        assert_eq!(map.given(own), given(true, true, None), "the marks add up");
+        let _ = map.address_own("chained.example", None);
+        assert_eq!(map.given(chained), given(false, true, None));
+        assert_eq!(map.b_len(), 4);
+        assert_eq!(
+            map.given(at(Some(Ipv4Addr::new(198, 18, 9, 9)))),
+            Given::default()
+        );
+        assert_eq!(map.given(IpAddr::V6(own_v6(own))), given(true, true, None));
+        assert!(map.consistent());
+        // On 64-bit phones and emulators, the lab's (on 32-bit ARM the entry grows from 40 to 48 bytes).
+        if cfg!(target_pointer_width = "64") {
+            assert_eq!(
+                std::mem::size_of::<Held>(),
+                std::mem::size_of::<(String, u64, Duration, bool)>(),
+                "the marks fit in the entry's padding"
+            );
+        }
+    }
+
+    /// `ip` as an IPv4-mapped IPv6 address, as a dual-stack socket shows it.
+    #[cfg(feature = "standins-b")]
+    fn own_v6(ip: IpAddr) -> std::net::Ipv6Addr {
+        match ip {
+            IpAddr::V4(v4) => v4.to_ipv6_mapped(),
+            IpAddr::V6(v6) => v6,
+        }
     }
 
     #[test]
