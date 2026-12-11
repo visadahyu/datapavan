@@ -315,15 +315,27 @@ to be read and dated.
 
 ## Images
 
+One line for each record of an image, the oldest first: a row's image is the line with its own emulator and image
+files' SHA-256 in `results.csv`. The runs of 2026-11-14 and M1's ran the same revisions and fingerprints (and,
+where the SDK's cache holds the archive, the same archive SHA-1) under other emulators, and the SHA-256 over each
+image's installed files differs between them; why is not yet read.
+
 <!-- images: written from results.csv by lab/gaps-tools; do not edit -->
 | Android | Image and revision | Archive SHA-1 | Image files' SHA-256 | Fingerprint | Security patch | Google Play system update | Resolver | Emulator |
 |---|---|---|---|---|---|---|---|---|
+| 10 (API 29) | `system-images;android-29;google_apis;x86_64` r13 | `50c2953ab13f312ed797a961577ee74a911d087d` | `a1453aafe96b1c0573aa4303f9e040a2f28add71e3b5e43d3156c58f822944c3` | `google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys` | 2019-09-05 | 2019-09 | `none` | 37.2.13.0 |
 | 10 (API 29) | `system-images;android-29;google_apis;x86_64` r13 | `50c2953ab13f312ed797a961577ee74a911d087d` | `9740e854694ce8a56fbed6ec01d68dc398ef3107e93667bbbfc1220aa9dc83d9` | `google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys` | 2019-09-05 | 2019-09 | `none` | 37.3.10.0 |
+| 11 (API 30) | `system-images;android-30;google_apis;x86_64` r16 | `6ae21030eaadc041078444d3798e4b399f3e787d` | `4a68d0141c0adc0af906346a768c64878a7ae880b5ae98dbc7a41cacff87b665` | `google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys` | 2021-08-05 | 2020-09 | `com.google.android.resolv@300900700` | 37.2.13.0 |
 | 11 (API 30) | `system-images;android-30;google_apis;x86_64` r16 | `6ae21030eaadc041078444d3798e4b399f3e787d` | `20bb805481b2910d773422a1b6447eb0f13891ffffe5fa82155d238b5477b27a` | `google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys` | 2021-08-05 | 2020-09 | `com.google.android.resolv@300900700` | 37.3.10.0 |
+| 12 (API 31) | `system-images;android-31;google_apis;x86_64` r12 | `not-in-sdk-cache` | `575d13a00b7f36966980aa42ffc775978b9f56ea6925c0e91e3abe586aa42e91` | `google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys` | 2022-10-01 | 2021-09 | `com.google.android.resolv@310733000` | 37.2.13.0 |
 | 12 (API 31) | `system-images;android-31;google_apis;x86_64` r12 | `not-in-sdk-cache` | `0f6f89cee6e3d409a7f593cda5dc52f5be100b9b189a065b9d70423084556b6d` | `google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys` | 2022-10-01 | 2021-09 | `com.google.android.resolv@310733000` | 37.3.10.0 |
+| 14 (API 34) | `system-images;android-34;google_apis;x86_64` r14 | `e0f6c9a0691aa27bd597d0deb1bcfdc943ac8ca7` | `1cea9f26daa43c6280f52c092426ecd7b83bf1cfccfc28c856a5d391c44be428` | `google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys` | 2023-09-05 | 2023-07 | `com.google.android.resolv@340818080` | 37.2.13.0 |
 | 14 (API 34) | `system-images;android-34;google_apis;x86_64` r14 | `e0f6c9a0691aa27bd597d0deb1bcfdc943ac8ca7` | `9a4ae63b5dcde7d91c95a8e39bcfa348acc6eb5c006eebec6600ba00ee6fb8bb` | `google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys` | 2023-09-05 | 2023-07 | `com.google.android.resolv@340818080` | 37.3.10.0 |
+| 15 (API 35) | `system-images;android-35;google_apis;x86_64` r9 | `0103e6dab21290c4b9d16550a3ce99476f884eef` | `f742fb7051357d57776766b627d56cf9243a248bdf10de27d36446b8ace8b1f0` | `google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys` | 2024-09-05 | 2024-07 | `com.google.android.resolv@350820300` | 37.2.13.0 |
 | 15 (API 35) | `system-images;android-35;google_apis;x86_64` r9 | `0103e6dab21290c4b9d16550a3ce99476f884eef` | `d5546fe8da0a74db9b39f0bad3daa9413b47851c460ebe4d6a4e29ad0a494241` | `google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys` | 2024-09-05 | 2024-07 | `com.google.android.resolv@350820300` | 37.3.10.0 |
+| 16 (API 36) | `system-images;android-36;google_apis;x86_64` r7 | `c6bf44bdcd885bb902b4ba752d111a073ad7a817` | `7c5582a812ed7a15531d98a70eb18c83b1a81eb2329429aff98223215cbc8a34` | `google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys` | 2025-07-05 | 2025-05 | `com.google.android.resolv@360527520` | 37.2.13.0 |
 | 16 (API 36) | `system-images;android-36;google_apis;x86_64` r7 | `c6bf44bdcd885bb902b4ba752d111a073ad7a817` | `17d89c3b82698be7f5bd3af9c6499294dda76860000cbe101e06c68731971f00` | `google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys` | 2025-07-05 | 2025-05 | `com.google.android.resolv@360527520` | 37.3.10.0 |
+| 17 (API 37) | `system-images;android-37.0;google_apis_playstore_ps16k;x86_64` r7 | `not-in-sdk-cache` | `65d6ece91f26be1f5f56eb181c5c660375d7ed71fff2b2f16ee138093808692b` | `google/sdk_gphone16k_x86_64/emu64xa16k:17/CE2A.260420.051.A2/16418371:user/dev-keys` | 2026-08-05 | 2026-03 | `com.google.android.resolv@370399999` | 37.2.13.0 |
 | 17 (API 37) | `system-images;android-37.0;google_apis_playstore_ps16k;x86_64` r7 | `not-in-sdk-cache` | `f74374cb1f3e46434a49bb0ba9d802821954abd43b1a007c43bf0a1a2b36bace` | `google/sdk_gphone16k_x86_64/emu64xa16k:17/CE2A.260420.051.A2/16418371:user/dev-keys` | 2026-08-05 | 2026-03 | `com.google.android.resolv@370399999` | 37.3.10.0 |
 <!-- images end -->
 
@@ -341,9 +353,10 @@ boots (`rows.csv`), and one directory `boot-<i>` for each boot, which holds what
 - `flows-*.txt`: the observer's flows at each point the run read them (the reference observer's in Advanced's
   columns, with its first packet's time, its question's time and, for DNS, the query's name);
 - `observed.txt`, `screens/`: what the run read off the emulator (toasts, the privacy chip, notifications, the
-  dashboard; screenshots). In the screenshots published here, a filled box covers the status bar's clock and the
-  icons beside it: these runs' emulators showed the computer's local time. The privacy chips on the right stay
-  visible;
+  dashboard; screenshots). In the screenshots of the runs of 2026-11-14, a filled box covers the status bar's
+  clock and the icons beside it: those runs' emulators showed the computer's local time. M1's runs check that the
+  emulator's time zone is UTC before they start (`lab/run.sh`), and their screenshots are published whole. The
+  privacy chips on the right stay visible;
 - `cache-answer.txt`, `cache-nxdomain.txt` (the shared cache): each block's network and time to live, and
   the observer's state around every lookup (for Advanced three counters, its answers by way and its resolver's way;
   for both, its DNS flows);

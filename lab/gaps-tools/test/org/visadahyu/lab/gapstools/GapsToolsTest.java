@@ -226,6 +226,20 @@ public final class GapsToolsTest {
         String[] imageLines = images.split("\n");
         equal(4, imageLines.length);
         check(imageLines[2].startsWith("| 11 (API 30) | `system-images;android-30;google_apis;x86_64` r9 |"), imageLines[2]);
+        // Two records of one image (another emulator, other files' sums): a line each, the older first.
+        List<String> newer = sample("loopback", "-", "35", "y");
+        newer.set(GapsCsv.COLUMNS.indexOf("date"), "2026-11-29");
+        newer.set(GapsCsv.COLUMNS.indexOf("emulator"), "37.3.10.0");
+        newer.set(GapsCsv.COLUMNS.indexOf("image_files_sha256"), "ab".repeat(32));
+        List<String> older = sample("proc-net", "-", "35", "x");
+        older.set(GapsCsv.COLUMNS.indexOf("emulator"), "37.2.13.0");
+        older.set(GapsCsv.COLUMNS.indexOf("image_files_sha256"), "cd".repeat(32));
+        List<String> sameRecord = new ArrayList<>(older);
+        sameRecord.set(GapsCsv.COLUMNS.indexOf("behaviour"), "vpn-seen");
+        String[] twoLines = GapsTable.images(List.of(newer, older, sameRecord)).split("\n");
+        equal(4, twoLines.length);
+        check(twoLines[2].contains("| 37.2.13.0 |") && twoLines[2].contains("cd".repeat(32)), twoLines[2]);
+        check(twoLines[3].contains("| 37.3.10.0 |") && twoLines[3].contains("ab".repeat(32)), twoLines[3]);
     }
 
     static void testCheckFindsAHandEdit() {
