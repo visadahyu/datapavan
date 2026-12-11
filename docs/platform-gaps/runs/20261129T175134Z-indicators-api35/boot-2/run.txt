@@ -1,0 +1,16 @@
+behaviour indicators
+android 15
+api 35
+date 2026-11-29T17:51:34Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T175134Z-indicators-api35/boot-2
+beside_before load=9.26,8.79,10.07 mem_available_mb=42108 emulators=0 busy=other:123%
+beside_after load=8.36,11.62,12.31 mem_available_mb=37212 emulators=1 busy=python:100%,other:11%
+alone yes
+capture_sha256 90c0d57d50a0ea86c862a3edcab7e11918b080192e02abb8bf6b5edfb7a3c493

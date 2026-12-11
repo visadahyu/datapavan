@@ -98,11 +98,11 @@ fn exchanges() -> MutexGuard<'static, Option<Arc<Exchanges>>> {
     EXCHANGES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// What Android last said of the network beneath, for the encrypted resolver: validated, and its search domains;
-/// handed to each engine as it starts.
-static DNS_NETWORK: Mutex<Option<(bool, String)>> = Mutex::new(None);
+/// What Android last said of the network beneath, for the encrypted resolver: behind a captive portal, validated, and
+/// its search domains; handed to each engine as it starts.
+static DNS_NETWORK: Mutex<Option<(bool, bool, String)>> = Mutex::new(None);
 
-fn dns_network() -> MutexGuard<'static, Option<(bool, String)>> {
+fn dns_network() -> MutexGuard<'static, Option<(bool, bool, String)>> {
     DNS_NETWORK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -408,8 +408,8 @@ fn start_next(
         started.clear_activity();
     }
     *exchanges() = Some(started.exchanges());
-    if let Some((validated, domains)) = dns_network().as_ref() {
-        started.dns_network(*validated, domains);
+    if let Some((portal, validated, domains)) = dns_network().as_ref() {
+        started.dns_network(*portal, *validated, domains);
     }
     *engine() = Some(started);
     drop(set);
@@ -1265,23 +1265,25 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeDns<'ca
     })
 }
 
-/// `Engine.nativeDnsNetwork(validated, domains)`: what Android says of the network beneath, kept for the engines
-/// to come: whether it is validated (no failure counts while it is not, as behind a captive portal) and its
-/// search domains, by spaces (local names).
-// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeDnsNetwork(validated: Boolean,
-// domains: String)`.
+/// `Engine.nativeDnsNetwork(portal, validated, domains)`: what Android says of the network beneath, kept for the
+/// engines to come: whether it is behind a captive portal (a reset holds a way only as long as a refusal while it is),
+/// whether it is validated (when it becomes so after a portal, or first on a network, the holds go) and its search
+/// domains, by spaces (local names).
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeDnsNetwork(portal: Boolean, validated:
+// Boolean, domains: String)`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeDnsNetwork<'caller>(
     unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
+    portal: jboolean,
     validated: jboolean,
     domains: JString<'caller>,
 ) {
     entry(unowned_env, &mut |env| -> Result<(), Error> {
         let domains = domains.try_to_string(env)?;
-        *dns_network() = Some((validated, domains.clone()));
+        *dns_network() = Some((portal, validated, domains.clone()));
         if let Some(running) = engine().as_ref() {
-            running.dns_network(validated, &domains);
+            running.dns_network(portal, validated, &domains);
         }
         Ok(())
     });

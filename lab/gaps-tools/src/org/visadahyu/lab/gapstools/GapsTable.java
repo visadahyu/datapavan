@@ -78,10 +78,14 @@ public final class GapsTable {
     static String images(List<List<String>> rows) {
         Map<String, Map<String, String>> byImage = new LinkedHashMap<>();
         List<List<String>> sorted = new ArrayList<>(rows);
-        sorted.sort((a, b) -> Double.compare(api(a), api(b)));
+        int date = GapsCsv.COLUMNS.indexOf("date");
+        sorted.sort((a, b) -> Double.compare(api(a), api(b)) != 0 ? Double.compare(api(a), api(b)) : a.get(date).compareTo(b.get(date)));
+        // One line for each record of an image, oldest first: the runs of one image may differ in its files' sums and
+        // in the emulator (2026-11-14's runs and M1's did), and a row's line must be the one its run recorded.
         for (List<String> row : sorted) {
             Map<String, String> r = named(row);
-            byImage.putIfAbsent(r.get("api") + "|" + r.get("image_revision") + "|" + r.get("fingerprint"), r);
+            byImage.putIfAbsent(String.join("|", r.get("api"), r.get("image_revision"), r.get("fingerprint"), r.get("image_files_sha256"),
+                    r.get("emulator")), r);
         }
         StringBuilder out = new StringBuilder();
         out.append("| Android | Image and revision | Archive SHA-1 | Image files' SHA-256 | Fingerprint | Security patch | Google Play system update | Resolver | Emulator |\n");

@@ -1,0 +1,16 @@
+behaviour indicators
+android 16
+api 36
+date 2026-11-29T18:40:47Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T184047Z-indicators-api36/boot-2
+beside_before load=16.34,11.99,11.22 mem_available_mb=40971 emulators=0 busy=other:43%
+beside_after load=4.88,6.25,8.33 mem_available_mb=37301 emulators=1 busy=other:25%
+alone yes
+capture_sha256 c653884a4bc5b6fef370515aca196d9f544874397de346e44ef4bee2fdd44c3e

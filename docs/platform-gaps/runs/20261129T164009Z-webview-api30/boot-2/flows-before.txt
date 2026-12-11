@@ -1,0 +1,4 @@
+tcp 10.1.10.1:46838 10.1.10.3:853 1051 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:46652 [fd00:1:fd00:1:fd00:1:fd00:3]:853 1051 refused - - encrypted - - -
+tcp 10.1.10.1:46852 10.1.10.3:853 1051 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:46660 [fd00:1:fd00:1:fd00:1:fd00:3]:853 1051 refused - - encrypted - - -

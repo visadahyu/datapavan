@@ -168,20 +168,21 @@ android {
         minSdk = 29
         targetSdk = 37
         // Basic's version, on lines of their own: docs/RELEASE.md and the release scripts read them.
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.2.1"
         // Advanced's version, on one line that the release scripts read as it is. Basic and Advanced share one
-        // version line: Datapavan Advanced 0.2.0, its first release, comes from the same commit as Datapavan
-        // Basic 0.2.0, and scripts/prepare-signing.sh refuses Advanced at another versionName (ADR 0045; the
-        // maintainer, 2026-11-14).
-        if (advanced) { versionCode = 1; versionName = "0.2.0" }
+        // version line: Datapavan Advanced 0.2.1, its first release, comes from the same commit as Datapavan
+        // Basic 0.2.1, and scripts/prepare-signing.sh refuses Advanced at another versionName (ADR 0045; the
+        // maintainer, 2026-11-14). 0.2.0, at codes 4 and 1, was tagged and never released (CHANGELOG.md).
+        if (advanced) { versionCode = 2; versionName = "0.2.1" }
         // Basic on Google Play (ADR 0031; the maintainer, 2026-11-29): a code line of its own, since the closed test's
         // uploads took codes ahead of the open channels' (0.1.3-ct1 at 4, 0.2.0-ct2 at 5); each upload takes the next
-        // code, and a release carries the release's versionName (scripts/prepare-signing.sh).
-        if (play) { versionCode = 6; versionName = "0.2.0" }
+        // code, and a release carries the release's versionName (scripts/prepare-signing.sh). Code 6 went to 0.2.0,
+        // tagged and never uploaded.
+        if (play) { versionCode = 7; versionName = "0.2.1" }
         // The release's date, set with the version (docs/RELEASE.md, step 1). The app has no internet
         // access, so this date is all it knows of how old it is (Release.kt).
-        buildConfigField("String", "RELEASE_DATE", "\"2026-12-09\"")
+        buildConfigField("String", "RELEASE_DATE", "\"2026-12-11\"")
         // Basic on Google Play ("play"): Google Play updates it, so it says nothing of newer versions; About
         // names both editions.
         buildConfigField("boolean", "PLAY", play.toString())

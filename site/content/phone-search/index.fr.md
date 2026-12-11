@@ -8,7 +8,7 @@ famille, votre partenaire ou votre employeur. Datapavan a un réglage pour cela,
 Cette page dit ce qu’il garde et ce qu’il ne garde pas, ce qu’aucune appli ne peut cacher, et ce que vous pouvez faire
 avant une fouille.
 
-Elle décrit la version 0.2.0 de Datapavan Basic et de Datapavan Advanced. Si quelque chose ici est faux ou peu clair,
+Elle décrit la version 0.2.1 de Datapavan Basic et de Datapavan Advanced. Si quelque chose ici est faux ou peu clair,
 [dites-le-nous](https://github.com/visadahyu/datapavan/issues).
 
 ## La question

@@ -1,6 +1,6 @@
 # 0048. A lab probe of where stock Android leaves privacy tools blind or exposed
 
-- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, the amendment accepted the same day ("Amendments")
+- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29 and 2026-12-11, each amendment accepted the same day ("Amendments")
 - Date: 2026-11-14
 - Fulfils: the probe app of [ADR 0041](0041-visibility-and-coexistence.md), decision 2. Its runs happen on the
   maintainer's machine, and CI only builds and unit-tests the probe (decision 7).
@@ -168,15 +168,17 @@ routes from the sources above. The gain for users and for the field outweighs th
    intended in a document or in its answer to a report, is published in the table with that source.
 2. **New and undocumented:** a weakness of the platform that no public source states stays out of this repository
    and its public channels. The maintainer reports it to Google first, under coordinated disclosure (ISO/IEC
-   29147), with a deadline of 90 days from the report. It is published after a fix ships or at the deadline,
+   29147), with a deadline of 45 days from the report (90 days before the amendment of 2026-12-11). It is
+   published after a fix ships or at the deadline,
    whichever comes first, with Google's answer. Until then no row, commit or issue names it. A finding of
    uncertain status is treated as new until the sources settle it; one that Google answers as intended moves to
    route 1. A weakness found in another maker's app goes to that maker the same way.
 3. **In Datapavan's own code:** it follows [SECURITY.md](../../SECURITY.md), and is fixed before the row that
    shows it is published, with the release that fixes it.
 
-Filing with Google, on its issue tracker or its reporting programme, stays the maintainer's, one report at a
-time. A draft may be prepared with AI help; the maintainer files it.
+Filing with Google, on its issue tracker or its reporting programme, is the maintainer's decision, one report at a
+time, from the maintainer's own account. A draft may be prepared with AI help, and at the maintainer's word the
+form may be filled in and sent the same way (amended 2026-12-11).
 
 ### 5. The fixture app's data
 
@@ -300,6 +302,15 @@ build of 2026-11-29 implements it:
   any VPN sees; the time to live decides how long", whose public source is AOSP's DnsResolver (one cache per network),
   read and dated with the rows.
 - **Versions.** Decision 2's versions are Android 10, 11, 12, 14, 15, 16 and 17, as the table already covers.
+
+**Accepted 2026-12-11 by the maintainer** («به نظرم برای گزارشهای بعدی 45 روز بگذاریم»), for every report made under
+decision 4 after that day:
+
+- **45 days.** Route 2's deadline is 45 days from the report, in place of 90: CERT/CC's default, and the direction
+  in which the field's deadlines are moving. Publication still comes after a fix ships or at
+  the deadline, whichever is first, with the maker's answer.
+- **Who files.** Filing stays the maintainer's decision, report by report, from the maintainer's account; at their
+  word the report may be filled in and sent with AI help, as its draft may be.
 
 ## Sources
 

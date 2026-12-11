@@ -7,7 +7,7 @@ Someone may look through your phone: at a border or a checkpoint, or someone in 
 employer. Datapavan has one setting for this, **Keep nothing on this phone**. This page says what it keeps and what it
 does not, what no app can hide, and what you can do before a search.
 
-It describes version 0.2.0 of Datapavan Basic and Datapavan Advanced. If something here is wrong or unclear,
+It describes version 0.2.1 of Datapavan Basic and Datapavan Advanced. If something here is wrong or unclear,
 [tell us](https://github.com/visadahyu/datapavan/issues).
 
 ## The question

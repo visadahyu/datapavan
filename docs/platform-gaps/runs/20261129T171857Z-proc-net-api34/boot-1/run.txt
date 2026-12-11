@@ -1,0 +1,16 @@
+behaviour proc-net
+android 14
+api 34
+date 2026-11-29T17:18:57Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T171857Z-proc-net-api34/boot-1
+beside_before load=12.24,18.09,17.49 mem_available_mb=44791 emulators=0 busy=other:24%
+beside_after load=9.13,16.67,17.03 mem_available_mb=39856 emulators=1 busy=qemu-system-x86:384%,other:14%
+alone yes
+capture_sha256 fed8a28eb7318775eeee2d97629cb9c571700fb5e9c9f5f6a099831f11fcc2f5

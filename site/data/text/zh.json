@@ -21,7 +21,7 @@
  "desc_home": "Datapavan 是一款免费、开源的 Android 隐私保护应用。查看您的应用能访问什么、发送了多少数据，然后加以限制。Datapavan Basic 不联网，不用账号，也不用 root。",
  "lead": "在您自己的手机上，不用账号，不用 root。Datapavan Basic 完全不联网。",
  "app_requires": "Android 10 或更高版本",
- "status": "Datapavan Basic 和 Datapavan Advanced 0.2.0 已发布，均为预览版。",
+ "status": "Datapavan Basic 和 Datapavan Advanced 0.2.1 已发布，均为预览版。",
  "cta_get": "下载 Datapavan Basic",
  "cta_how": "如何检查副本",
  "nav": [

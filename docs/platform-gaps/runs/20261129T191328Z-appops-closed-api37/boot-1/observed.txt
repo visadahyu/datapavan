@@ -1,0 +1,6 @@
+instrument-adb code=-1
+appops-state fixture RECORD_AUDIO yes
+appops-history fixture RECORD_AUDIO yes (in the plain dump's History section)
+appops-state probe RECORD_AUDIO yes
+appops-history probe RECORD_AUDIO yes (in the plain dump's History section)
+appops-history-parameters null

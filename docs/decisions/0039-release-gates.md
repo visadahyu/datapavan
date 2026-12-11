@@ -7,6 +7,8 @@
   below).
 - Amended on 2026-12-03: each gate 0.2.0 does not meet is named in its notes with a plan and a target month (the
   maintainer, below).
+- Amended on 2026-12-11: 0.2.0 was tagged and never released, its signing held at the maintainer's word for the flaw
+  of ADR 0042's point 6; what this decision says of 0.2.0, Advanced's first release and its notes, holds for 0.2.1.
 
 ## Context
 

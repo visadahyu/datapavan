@@ -1,0 +1,20 @@
+behaviour loopback
+android 14
+api 34
+date 2026-11-29T17:20:27Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 3/4
+observer reference
+observer_apk_sha256 91604caf5edaa8d12d5fba3ab5c014ba2a1d5e270c007986e82af30991bc60f7
+observer_routes all
+observer_apps lab
+serial emulator-5600
+cores 16-23
+run runs/20261129T172027Z-loopback-api34/boot-3
+beside_before load=15.68,18.62,17.88 mem_available_mb=43031 emulators=0 busy=rustc:99%,python:100%,other:43%
+beside_after load=13.81,17.75,17.62 mem_available_mb=38660 emulators=1 busy=qemu-system-x86:309%,other:142%
+alone yes
+capture_sha256 a4e7bd9cf1b678bc08810a9a4576d839c54d455f432d083b36b6619ef679414a

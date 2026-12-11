@@ -7,7 +7,7 @@ Alguien puede revisar tu teléfono: en una frontera o un puesto de control, o al
 Datapavan tiene un ajuste para esto, **No guardar nada en este teléfono**. Esta página explica qué guarda y qué no, qué
 no puede ocultar ninguna app y qué puedes hacer antes de una revisión.
 
-Describe la versión 0.2.0 de Datapavan Basic y Datapavan Advanced. Si algo de lo que dice es incorrecto o no está claro,
+Describe la versión 0.2.1 de Datapavan Basic y Datapavan Advanced. Si algo de lo que dice es incorrecto o no está claro,
 [cuéntanoslo](https://github.com/visadahyu/datapavan/issues).
 
 ## La pregunta

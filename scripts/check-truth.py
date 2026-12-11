@@ -71,7 +71,15 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
     problems = []
     if not tags:
         return ["no release tags (v1.2.3) found: fetch the tags (git fetch --tags)"]
-    latest = max(tags, key=version)
+    # A tag pushed and then never published (0.2.0, held for a flaw found before its signing and followed by 0.2.1) keeps
+    # its changelog section, marked as Keep a Changelog marks a release pulled for a serious bug: "## [0.2.0] -
+    # 2026-12-09 [YANKED]" (docs/RELEASE.md, "A tag that is never published"). It is not a release the documents can
+    # name as current, nor the latest one a candidate follows.
+    yanked = set(re.findall(rf"^## \[(\d+\.\d+\.\d+)\] - {DATE} \[YANKED\]$", changelog, re.M))
+    released = {tag: date for tag, date in tags.items() if tag not in yanked}
+    if not released:
+        return ["every release tag is marked [YANKED] in CHANGELOG.md: no release to check the documents against"]
+    latest = max(released, key=version)
     app_version = re.search(r'versionName = "([\d.]+)"', gradle_app)
     button = re.search(r'^release_tag = "v([\d.]+)"$', hugo, re.M)
     # From the tag, pushed before signing (docs/RELEASE.md, step 5), to the publication commit, the status lines and
@@ -79,11 +87,11 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
     # app is built as, and the release site/hugo.toml offers is an older tag.
     offered = button.group(1) if button else None
     current = latest
-    if (offered in tags and version(offered) < version(latest) and app_version and app_version.group(1) == latest):
+    if (offered in released and version(offered) < version(latest) and app_version and app_version.group(1) == latest):
         current = offered
     published = tags[current]
 
-    headings = dict(re.findall(rf"^## \[(\d+\.\d+\.\d+)\] - ({DATE})$", changelog, re.M))
+    headings = dict(re.findall(rf"^## \[(\d+\.\d+\.\d+)\] - ({DATE})(?: \[YANKED\])?$", changelog, re.M))
     if "## [Unreleased]" not in changelog:
         problems.append("CHANGELOG.md has no [Unreleased] section")
     for tag, date in sorted(tags.items(), key=lambda item: version(item[0])):
@@ -119,12 +127,16 @@ def check_releases(tags, changelog, status_docs, gradle_app, hugo):
         name = app.group(1)
         if version(name) < version(latest):
             problems.append(f"the app's versionName {name} is older than the release {latest}")
+        if name in yanked:
+            problems.append(f"the app's versionName {name} is a tag never published ([YANKED]): the next release takes a new version")
         built = re.search(rf'"RELEASE_DATE", "\\"({DATE})\\""', gradle_app)
         if name in headings and (not built or built.group(1) != headings[name]):
             problems.append(f"the app's RELEASE_DATE is not CHANGELOG.md's date for {name}, {headings[name]}")
 
     if not button or button.group(1) != current:
         problems.append(f"site/hugo.toml's download button is not the current release, v{current}")
+    if button and button.group(1) in yanked:
+        problems.append(f"site/hugo.toml's download button is v{button.group(1)}, a tag never published ([YANKED])")
     apk = re.search(r'^release_apk = "(.*)"$', hugo, re.M)
     if not apk or current not in apk.group(1):
         problems.append(f"site/hugo.toml's release_apk is not {current}'s APK")

@@ -1,0 +1,16 @@
+behaviour indicators
+android 10
+api 29
+date 2026-11-29T16:15:08Z
+probe_commit 962ba9e1898f
+tools_sha256 53bf6bfeb60d69f53b10cc71bf1ac1c2223fdb203fd6f4f8e8ffe710e3b9ca85
+purpose m1
+trials 1
+boot 1/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T161508Z-indicators-api29/boot-1
+beside_before load=5.81,8.53,9.50 mem_available_mb=43666 emulators=0 busy=other:17%
+beside_after load=4.57,7.66,9.13 mem_available_mb=38212 emulators=1 busy=qemu-system-x86:12%
+alone yes
+capture_sha256 a842edab78b152548b77c7351023c43fbb933eeb20baa421a6fd4f387eb32f08

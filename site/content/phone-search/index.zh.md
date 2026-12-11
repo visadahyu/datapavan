@@ -5,7 +5,7 @@ description: "Datapavan 的“不在这部手机上保留任何内容”设置�
 
 有人可能会翻看您的手机：在边境或检查站，或者是您的家人、伴侣或雇主。Datapavan 为此提供了一项设置：“**不在这部手机上保留任何内容**”。本页说明它会保留什么、不保留什么，哪些内容任何应用都无法隐藏，以及在搜查之前您可以做些什么。
 
-本页描述的是 Datapavan Basic 和 Datapavan Advanced 的 0.2.0 版。如果这里有错误或不清楚的地方，请[告诉我们](https://github.com/visadahyu/datapavan/issues)。
+本页描述的是 Datapavan Basic 和 Datapavan Advanced 的 0.2.1 版。如果这里有错误或不清楚的地方，请[告诉我们](https://github.com/visadahyu/datapavan/issues)。
 
 ## 这个问题
 

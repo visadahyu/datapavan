@@ -1,0 +1,20 @@
+behaviour loopback
+android 16
+api 36
+date 2026-11-29T18:32:20Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 3/4
+observer reference
+observer_apk_sha256 457be2db85b05c62b072a044085afb7735f076795416e68f206949b3ab29096a
+observer_routes all
+observer_apps lab
+serial emulator-5600
+cores 16-23
+run runs/20261129T183220Z-loopback-api36/boot-3
+beside_before load=20.22,14.42,12.89 mem_available_mb=43904 emulators=0 busy=other:80%
+beside_after load=20.57,15.54,13.36 mem_available_mb=37583 emulators=1 busy=other:88%
+alone yes
+capture_sha256 4738ad071e418c45472b8a8cc1dc46386458ee198dff502203bcaa3202c50a03

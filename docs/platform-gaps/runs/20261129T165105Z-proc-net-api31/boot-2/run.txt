@@ -1,0 +1,16 @@
+behaviour proc-net
+android 12
+api 31
+date 2026-11-29T16:51:05Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T165105Z-proc-net-api31/boot-2
+beside_before load=7.22,6.31,5.98 mem_available_mb=35945 emulators=0 busy=other:178%
+beside_after load=31.97,12.80,8.18 mem_available_mb=32341 emulators=1 busy=qemu-system-x86:326%,other:1555%
+alone yes
+capture_sha256 3c74475881195812829f11ccbcefdb8fdac61af8f8296ffcc1da4504d9427232

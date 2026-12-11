@@ -1,0 +1,19 @@
+behaviour loopback
+android 11
+api 30
+date 2026-11-29T16:36:36Z
+probe_commit 962ba9e1898f
+tools_sha256 53bf6bfeb60d69f53b10cc71bf1ac1c2223fdb203fd6f4f8e8ffe710e3b9ca85
+purpose m1
+trials 1
+boot 4/4
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T163636Z-loopback-api30/boot-4
+beside_before load=9.85,6.50,5.93 mem_available_mb=41041 emulators=0 busy=other:227%
+beside_after load=7.85,6.39,5.92 mem_available_mb=36845 emulators=1 busy=other:10%
+alone yes
+capture_sha256 05b66fc98b619d8659e2401d0aa4f5f309ea74a5a13dab46047b07618a597f26

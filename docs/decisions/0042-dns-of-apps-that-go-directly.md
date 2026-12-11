@@ -112,9 +112,12 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    name of the internet either. The engine learns only within a rung (the step that answered last is tried first there)
    and climbs back as soon as a higher step's hold ends. Holds: 5 s after a timeout, a refusal or an error,
    doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; 6 hours
-   after a 401, until the key's fetch (point 5); none while Android says the network is not validated (a captive
-   portal); all cleared, with everything learned and the answers kept, on a change of network, but kept when only
-   strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed by a network's name.
+   after a 401, until the key's fetch (point 5); behind a captive portal, a reset or a certificate that does not check
+   holds as a refusal does; the holds go, but a 401's, when the network becomes validated after a portal or for the
+   first time (until 2026-12-11, none while the network was not validated: "A network Android does not validate",
+   below); a failure never cuts a running hold short; all cleared, with everything learned and the answers kept, on a change
+   of network, but kept when only strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed
+   by a network's name.
 7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Local names
    (single labels, `home.arpa`, `ipv4only.arpa`, `resolver.arpa`, `localhost`, `local`, the zones of RFC 6303 and
    RFC 7793) go to the network's resolver in either setting, and the screen says so. A name under one of the
@@ -163,8 +166,9 @@ recommends; an injected answer reaches whatever the network's resolver answers (
 strict); the target key's fetch above; ODoH does not hide the connection that follows a lookup (its address, and its
 server name without ECH); one person curates the public ODoH list and runs a relay and a target; Android's own
 validation of the network could not be exercised in the lab (its resolver knows only the lab's names), so the emulator
-check tells the engine "not validated", while "validated" reaches it by Android's own path where the emulator reaches
-the internet.
+check tells the engine "behind a captive portal" and "not validated" by debug commands, while "validated" reaches it by
+Android's own path where the emulator reaches the internet, and "not validated" where it cannot (an emulator started
+with `-dns-server`). No emulator here sits behind a real captive portal.
 
 ### The fix round (W8, part 1, 2026-11-20)
 
@@ -336,6 +340,83 @@ told no proxy.
    answers are unchanged; the user's switch "Send apps through this proxy" is the engine's alone. The exclusion list's
    twin in the engine reads it as `NetworkProxy.excluded` does, both held to one table, and both now trim only the code
    points up to U+0020 and fold only ASCII letters.
+
+### A network Android does not validate (2026-12-11)
+
+Until 2026-12-11 the ladder counted no failure while Android said the network beneath was not validated, taking that
+for a captive portal. Android leaves a network unvalidated for other reasons too: one that blocks its connectivity check
+but carries the internet, as a censor may, is never validated. Measured on 2026-12-11 (the strategy repository's
+`research/2026-11-w9/b-prototype-results-2026-12-11.md`, "Found for A, not B"): on an emulator whose network Android
+never validated (started with `-dns-server`), with the DNS lab's censor dropping ODoH (the relay and both targets), no
+step was ever held, so every lookup waited out the dropped steps until its 4.5 s deadline and failed, never reaching
+the presets that answered (0 of 9 tries); on an emulator whose network was validated, the same censor cost nothing (20
+of 20, by the presets). The coordinator decided, and the maintainer held the signing of Advanced's first release for
+it:
+
+1. **Failures count on every network,** whatever Android says of it. Behind a captive portal
+   (`NET_CAPABILITY_CAPTIVE_PORTAL`) a reset or a certificate that does not check holds a step as a refusal does,
+   from 5 s doubling to 60 s, not 360 s, since a portal does that to every connection; a 401 holds as anywhere, since
+   no portal can give one. The network part hands the engine both what Android says of a portal and whether it
+   validated the network (`NET_CAPABILITY_VALIDATED`; `Engine.nativeDnsNetwork(portal, validated, domains)`,
+   `Ladder::network`), and the debug dump says both (`dns-validated`, `dns-portal`).
+2. **The holds go when the network becomes validated after a portal, or for the first time,** on Android's edge from
+   not validated to validated, when Android said the network was behind a portal since it last validated it, or had
+   not validated it since the last change of network; on no other change of what Android says. Behind a portal, the
+   steps tried in the seconds before Android finds it, and while it lasts, may be held for what the portal did (360 s
+   where it answers TLS with its own certificate before it is found), and once the user has signed in they would send
+   names to lower rungs for up to minutes; a portal also comes back on a network Android had validated, when a session
+   ends there. Validation lost and found again with no portal in between clears nothing: the network can make Android
+   check it again (a stall of its traffic) and fail one check, which would free the steps a censor struck inside the
+   censor's window. Three things stay:
+   - **a 401's hold:** it is the target's own answer, inside TLS that Android's roots checked, which no portal can
+     give, and the key's fetch ends it (point 5); cleared, the next lookup through the pair would only meet the 401
+     again;
+   - **what was learned within each rung:** only a real answer teaches it (TLS checked against Android's roots, ODoH
+     sealed to the target), so a portal cannot, and it never puts one rung before another;
+   - **the answers kept.**
+
+   An attempt planned before the edge records nothing when it ends (`Ladder::epoch`): its failure may still be the
+   portal's. A 401 it meets still holds its pair, since the key's refetch holds it apart from the lookup's record, and
+   no portal can give a 401.
+3. **A failure never cuts a running hold short** (the review's finding 3): a failure of an attempt already on its way
+   when its step was held says nothing new, so a hold that would end later stays as it is, a 401's not cut to a
+   timeout's, nor a reset's to a refusal's.
+
+**The fix's review (2026-12-11).** As first written, point 1 counted no failure behind a portal. One independent
+review (an engine and security reviewer, Opus) found no critical issue and one major one: the network can make Android
+say it is behind a portal, by answering Android's plain-HTTP check, or on Android 11 and later with a capport API
+(RFC 8910) that says captive, so a hostile network could have kept every failure from counting, for as long as it
+liked, and brought back the 0 of 9 that this section fixes. With the holds now going at the sign-in (point 2), the
+exemption was no longer needed: point 1 counts failures behind a portal too, and only shortens what a portal does to
+every connection. Its two minor findings became point 2's "no portal in between" and point 3; its notes on this
+section's words are taken in above.
+
+**What it leaves:** a network that comes out of a portal without being validated keeps the holds until they end (at
+most 60 s for what was held behind the portal, 360 s for what was held before it was found, 6 hours for a 401's, or a
+change of network). The holds made before Android found a portal steer the lookups while it lasts. A portal Android does
+not report as one holds the steps it breaks for their back-off, as any network that breaks them does. A network that
+says it is behind a portal holds what it resets for a minute at most where any other would for six: it can make the
+ways it resets be asked again every minute, at the cost of one quick failure each time, since a reset fails at once.
+
+**Checked:** the ladder's unit tests (failures count on a network neither validated nor behind a portal, and behind
+a portal, where a reset holds 5 s doubling to a minute and a 401 six hours; the holds but a 401's go on the edge to
+validated after a portal, a portal on a network Android had validated included, and at the first validation of a
+network or of a new ladder, and not when Android says the same again, when a portal comes or goes, or when validation is
+lost and found again with no portal; a later failure never cuts a running hold short; what was learned and the way now
+stay; the epoch), which killed every mutant of the rule made by hand: six of the first rule (the old rule, no clearing,
+a 401's hold cleared too, no new epoch, what was learned cleared, a clearing on every "validated"), then thirteen of the
+review's fixes (the brief reset behind a portal, the running-hold rule, every edge clearing, clearing only after a
+portal, the flag of the next validation never set by a portal, never set back, never set by a change of network or for a
+new ladder); the resolver's tests through the fake Kotlin side (a network not validated, and one behind a portal, hold
+the ways that fail, and the sign-in frees them); and the emulator check, `scripts/verify-dns.sh`. Its step 7 sets the
+portal itself: behind it, the resets held six ways and none was held 40 s after the fronts passed again; off it, still
+not validated, six held; once validated after the portal, none. Its step 7b drops ODoH on a network not validated and
+not behind a portal, in strict. Its control asks the same lookups with the ways started afresh before each, and none is
+answered within its deadline, 4.5 s (Android's later tries may be, by what the first try's failures held: 10 to 21 s).
+After it, the lookups after the first were answered by a preset within their deadline: on dp-api29 (Android 10) 5 of 6,
+at 0.9 to 3.1 s, one at 6.4 s; on dp-api35-ci (Android 15) 6 of 6, at 0.8 to 3.8 s; both told by the debug commands,
+on 2026-12-11 at the review's fixes. Before them, on the first rule, the same step answered 6 of 6 on dp-api29 started
+with `-dns-server` (Android's own state) and on dp-api35-ci in each of two runs.
 
 ## Consequences
 
