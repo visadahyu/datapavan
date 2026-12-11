@@ -8,15 +8,22 @@
     everything), drops what it reads, and answers the DNS lookups sent to its own address with fixed answers under
     names reserved for testing. It holds no INTERNET permission, so it cannot open a socket. lab/run.sh starts it
     on an emulator it made. Never shipped.
+
+    M2 (ADR 0048's one-vpn): build.sh's peer option builds it again as org.visadahyu.lab.gapsobserver.peer, a second VPN of
+    the lab's own. Its service is exported, so that another app's package queries match it as they match any VPN
+    app's, and stays guarded by BIND_VPN_SERVICE, which only the system holds. ACCESS_NETWORK_STATE is for its
+    self-read of its own VPN network through getAllNetworks.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.visadahyu.lab.gapsobserver">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application android:label="Gaps observer (lab)" android:hasCode="true">
         <activity android:name="org.visadahyu.lab.gapsobserver.GapsObserver" android:exported="true" />
         <service
             android:name="org.visadahyu.lab.gapsobserver.ObserverService"
-            android:exported="false"
+            android:exported="true"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
                 <action android:name="android.net.VpnService" />

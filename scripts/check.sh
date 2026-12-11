@@ -229,14 +229,19 @@ lab_gates() {
     # Under the lab's build lock, as lab/run.sh and lab/promote.sh build: a run copies these builds at its start.
     (
         flock 9
-        echo "== Lab: the gaps probe, its peer, the fixture and the reference observer build with the SDK's tools alone"
+        echo "== Lab: the gaps probe, its peer and readers, the fixture and the reference observer and its peer build with the SDK's tools alone"
         "$ROOT/lab/gaps-probe/build.sh" >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --peer >/dev/null
+        "$ROOT/lab/gaps-probe/build.sh" --reader29 >/dev/null
+        "$ROOT/lab/gaps-probe/build.sh" --visible >/dev/null
         "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" >/dev/null
-        echo "== Lab: the fixture and the reference observer hold no INTERNET permission (ADR 0048, decision 5; M1)"
+        "$ROOT/lab/gaps-observer/build.sh" --peer >/dev/null
+        echo "== Lab: the fixture and the reference observer and its peer hold no INTERNET permission (ADR 0048, decision 5; M1, M2)"
         no_internet "$ROOT/lab/gaps-fixture/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-fixture.apk" "the lab's fixture"
         no_internet "$ROOT/lab/gaps-observer/AndroidManifest.xml" "$ROOT/build/gaps-observer/gaps-observer.apk" "the lab's reference observer"
+        no_internet "$ROOT/build/gaps-observer-peer/AndroidManifest.xml" "$ROOT/build/gaps-observer-peer/gaps-observer-peer.apk" \
+            "the lab's reference observer's peer"
         echo "== Lab: the gaps tools' unit tests, and the README's tables against results.csv"
         "$ROOT/lab/gaps-tools/build.sh"
     ) 9>"$ROOT/build/gaps-build.lock"

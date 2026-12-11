@@ -26,6 +26,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" />
         </intent>
+        <!-- vpn-owner: the apps that declare a VPN service, as any app may ask (M2). -->
+        <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
     </queries>
 
     <!-- appops-closed, G5's control: this app instrumenting itself, an instrumented caller of getHistoricalOps. -->
@@ -43,6 +47,15 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A lab measurement: which apps' use of the microphone Android reports to this app" />
+        </service>
+        <!-- vpn-watch: the watchers stay running across the run's steps (M2). -->
+        <service
+            android:name="org.visadahyu.lab.gapsprobe.VpnWatch$Watcher"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="A lab measurement: which changes of VPN consent and VPN networks Android reports to this app" />
         </service>
     </application>
 </manifest>

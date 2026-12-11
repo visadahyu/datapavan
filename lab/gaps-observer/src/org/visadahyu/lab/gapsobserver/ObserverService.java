@@ -1,5 +1,6 @@
 package org.visadahyu.lab.gapsobserver;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
@@ -36,7 +37,14 @@ import java.util.Map;
  *   flow <tcp|udp> <app address:port> <destination:port> <uid or -> seen first=<ms, UTC epoch> ask_us=<µs> packets=<n> - <query name or -> -
  *
  * The argument "dns-uncached on|off" sets its answers' time to live to 0 or back to 300 seconds, and the line
- * "dns-uncached on|off" says it was done.
+ * "dns-uncached on|off" says it was done. The record's last line is "vpn pkg=<package> fd_open=<true|false>".
+ *
+ * Two builds (M2, ADR 0048's one-vpn): this package, and its peer (lab/gaps-observer/build.sh --peer,
+ * org.visadahyu.lab.gapsobserver.peer), which takes its own session name (its package), tunnel addresses, DNS
+ * address and MTU ({@link Tunnel}), so that the two VPNs can be told apart wherever Android shows them. Beside the
+ * lines above, each build logs, under the same tag, lines "vpn pkg=<package> <event> ... time=<ms, UTC epoch>":
+ * establish's result (ok, null or the exception), onRevoke, a stop asked by its screen (the extra "stop"), its
+ * end, and whether the tunnel's descriptor is open at each.
  */
 public final class ObserverService extends VpnService {
     static final String TAG = "GapsObserver";
@@ -44,12 +52,22 @@ public final class ObserverService extends VpnService {
     static final String DNS4 = "10.222.0.53";
     static final String TUN6 = "fd00:2:fd00:2:fd00:2:fd00:1";
     static final String LAB_SERVER = "10.0.2.2";
-    /** The lab's apps, the only ones in its tunnel; it takes no list from outside. */
-    private static final String[] LAB_APPS = {"org.visadahyu.lab.gapsprobe", "org.visadahyu.lab.gapsprobe.peer", "org.visadahyu.lab.gapsfixture"};
+    /** The peer build's own: another session name, other addresses in the lab's range, another MTU (M2). */
+    static final String PEER = "org.visadahyu.lab.gapsobserver.peer";
+    static final String TUN4_PEER = "10.222.0.2";
+    static final String DNS4_PEER = "10.222.0.54";
+    static final String TUN6_PEER = "fd00:2:fd00:2:fd00:2:fd00:2";
+    /**
+     * The lab's apps, the only ones in its tunnel; it takes no list from outside. Since M2 also the probe's two
+     * readers (lab/gaps-probe/build.sh --reader29 and --visible), each kept only when installed.
+     */
+    private static final String[] LAB_APPS = {"org.visadahyu.lab.gapsprobe", "org.visadahyu.lab.gapsprobe.peer", "org.visadahyu.lab.gapsfixture",
+            "org.visadahyu.lab.gapsprobe.reader29", "org.visadahyu.lab.gapsprobe.visible"};
     /** The flows it keeps, the latest ones (a run reads them every few seconds). */
     private static final int KEPT = 4096;
 
     private ParcelFileDescriptor tun;
+    private Tunnel tunnel;
     private Thread reader;
     private volatile boolean zero;
     private String routes = "lab";
@@ -62,6 +80,39 @@ public final class ObserverService extends VpnService {
             return size() > KEPT;
         }
     };
+
+    /** The tunnel's parameters of this build: the first build's as before M2, or the peer's. */
+    static final class Tunnel {
+        final String session;
+        final String tun4;
+        final String dns4;
+        final String tun6;
+        final int mtu;
+
+        private Tunnel(String session, String tun4, String dns4, String tun6, int mtu) {
+            this.session = session;
+            this.tun4 = tun4;
+            this.dns4 = dns4;
+            this.tun6 = tun6;
+            this.mtu = mtu;
+        }
+
+        static Tunnel of(String packageName) {
+            return PEER.equals(packageName) ? new Tunnel(PEER, TUN4_PEER, DNS4_PEER, TUN6_PEER, 1400)
+                    : new Tunnel("Gaps observer (lab)", TUN4, DNS4, TUN6, 1500);
+        }
+    }
+
+    /** One line of M2's: the package first, so that the two builds' lines are told apart in one logcat. */
+    static void say(Context context, String what) {
+        Log.i(TAG, "vpn pkg=" + context.getPackageName() + " " + what + " time=" + System.currentTimeMillis());
+    }
+
+    /** Whether the tunnel's descriptor is open now. */
+    private boolean open() {
+        ParcelFileDescriptor mine = tun;
+        return mine != null && mine.getFileDescriptor().valid();
+    }
 
     /** One flow: the owner Android named at its first packet, when, and how long the question took. */
     private static final class Flow {
@@ -81,6 +132,14 @@ public final class ObserverService extends VpnService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && intent.getBooleanExtra("stop", false)) {
+            // M2: a stop by closing the tunnel's descriptor, the only way Android ends a VPN it keeps bound.
+            say(this, "stop fd_open=" + open());
+            close();
+            say(this, "stopped fd_open=" + open());
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if (tun == null) {
             routes = intent != null && "all".equals(intent.getStringExtra("routes")) ? "all" : "lab";
             every = intent != null && "every".equals(intent.getStringExtra("apps"));
@@ -95,9 +154,10 @@ public final class ObserverService extends VpnService {
     }
 
     private void establish() throws IOException {
-        Builder builder = new Builder().setSession("Gaps observer (lab)").setMtu(1500).setBlocking(true)
-                .addAddress(TUN4, 32).addDnsServer(DNS4).addRoute(DNS4, 32).addRoute(LAB_SERVER, 32);
-        if (routes.equals("all")) builder.addRoute("0.0.0.0", 0).addAddress(TUN6, 128).addRoute("::", 0);
+        if (tunnel == null) tunnel = Tunnel.of(getPackageName());
+        Builder builder = new Builder().setSession(tunnel.session).setMtu(tunnel.mtu).setBlocking(true)
+                .addAddress(tunnel.tun4, 32).addDnsServer(tunnel.dns4).addRoute(tunnel.dns4, 32).addRoute(LAB_SERVER, 32);
+        if (routes.equals("all")) builder.addRoute("0.0.0.0", 0).addAddress(tunnel.tun6, 128).addRoute("::", 0);
         apps.clear();
         if (every) {
             apps.add("every");
@@ -112,7 +172,14 @@ public final class ObserverService extends VpnService {
             }
             if (apps.isEmpty()) throw new IOException("none of the lab's apps is installed");
         }
-        tun = builder.establish();
+        try {
+            tun = builder.establish();
+        } catch (RuntimeException e) {
+            say(this, "establish=error error=" + e.getClass().getSimpleName() + " message=" + word(e.getMessage()));
+            throw e;
+        }
+        say(this, "establish=" + (tun == null ? "null" : "ok") + " fd_open=" + open() + " session=" + word(tunnel.session)
+                + " tun4=" + tunnel.tun4 + " dns4=" + tunnel.dns4 + " mtu=" + tunnel.mtu);
         if (tun == null) throw new IOException("not prepared");
         since = System.currentTimeMillis();
         ParcelFileDescriptor mine = tun;
@@ -147,7 +214,7 @@ public final class ObserverService extends VpnService {
                     }
                 }
                 byte[] answer = ObserverPackets.answer(t, packet, length, zero);
-                if (answer != null && ObserverPackets.address(t.destination, 53).equals(DNS4 + ":53")) out.write(answer);
+                if (answer != null && ObserverPackets.address(t.destination, 53).equals(tunnel.dns4 + ":53")) out.write(answer);
             }
         } catch (IOException e) {
             Log.i(TAG, "observer read ended " + e.getClass().getSimpleName());
@@ -192,16 +259,25 @@ public final class ObserverService extends VpnService {
                         + " - " + f.name + " -");
             }
         }
+        writer.println("vpn pkg=" + getPackageName() + " fd_open=" + open());
+    }
+
+    /** A value as one word: spaces become underscores. */
+    static String word(String value) {
+        return String.valueOf(value).replaceAll("\\s+", "_");
     }
 
     @Override
     public void onRevoke() {
+        say(this, "onRevoke fd_open=" + open());
         close();
+        say(this, "revoked fd_open=" + open());
         super.onRevoke();
     }
 
     @Override
     public void onDestroy() {
+        say(this, "destroyed fd_open=" + open());
         close();
         super.onDestroy();
     }
