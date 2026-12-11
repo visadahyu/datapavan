@@ -182,10 +182,9 @@ pub struct Ladder {
     portal: bool,
     /// Android says it validated the network beneath.
     validated: bool,
-    /// Android said the network is behind a captive portal since it last validated it.
-    portal_seen: bool,
-    /// Android validated the network beneath since the last change of network ([`Ladder::reset`]).
-    validated_here: bool,
+    /// The next validation clears the holds: Android said the network is behind a captive portal since it last
+    /// validated it, or has not validated it since the last change of network ([`Ladder::reset`]).
+    clears_at_validation: bool,
     now: Now,
     /// Raised by each [`Ladder::reset`] and [`Ladder::forget`], and when the network becomes validated.
     epoch: u64,
@@ -198,8 +197,7 @@ impl Default for Ladder {
             learned: [None; 5],
             portal: false,
             validated: true,
-            portal_seen: false,
-            validated_here: false,
+            clears_at_validation: true,
             now: Now::Unknown,
             epoch: 0,
         }
@@ -352,14 +350,13 @@ impl Ladder {
     /// answers kept. An attempt planned before records nothing as it ends ([`Ladder::epoch`]): its failure may still be
     /// the portal's.
     pub fn network(&mut self, portal: bool, validated: bool) {
-        self.portal_seen |= portal;
-        if validated && !self.validated && (self.portal_seen || !self.validated_here) {
+        self.clears_at_validation |= portal;
+        if validated && !self.validated && self.clears_at_validation {
             self.holds.retain(|(_, h)| h.key);
             self.epoch = self.epoch.wrapping_add(1);
         }
         if validated {
-            self.validated_here = true;
-            self.portal_seen = portal;
+            self.clears_at_validation = portal;
         }
         self.portal = portal;
         self.validated = validated;
@@ -382,8 +379,7 @@ impl Ladder {
     /// does what an attempt planned before learns as it ends ([`Ladder::epoch`]).
     pub fn reset(&mut self) {
         self.holds.clear();
-        self.validated_here = false;
-        self.portal_seen = self.portal;
+        self.clears_at_validation = true;
         self.learned = [None; 5];
         self.now = Now::Unknown;
         self.epoch = self.epoch.wrapping_add(1);
@@ -767,6 +763,17 @@ mod tests {
         // A change of network, then its first validation with no portal: the holds made before it go.
         ladder.network(false, false);
         ladder.reset();
+        ladder.failed(Step::Pair(0), Failure::Tampered, at);
+        ladder.network(false, true);
+        assert_eq!(ladder.held(at), 0);
+    }
+
+    /// A ladder new with its engine has seen no validation of the network yet: the first clears the holds made before.
+    #[test]
+    fn a_new_ladders_first_validation_clears_the_holds() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        ladder.network(false, false);
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.network(false, true);
         assert_eq!(ladder.held(at), 0);
