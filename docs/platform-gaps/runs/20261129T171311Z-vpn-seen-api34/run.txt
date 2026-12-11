@@ -1,0 +1,13 @@
+behaviour vpn-seen
+android 14
+api 34
+date 2026-11-29T17:13:11Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boots 2
+observers advanced,advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+run runs/20261129T171311Z-vpn-seen-api34

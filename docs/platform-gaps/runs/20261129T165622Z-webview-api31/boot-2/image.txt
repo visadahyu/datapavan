@@ -1,0 +1,9 @@
+image system-images;android-31;google_apis;x86_64
+image_revision 12
+archive_sha1 not-in-sdk-cache
+image_files_sha256 0f6f89cee6e3d409a7f593cda5dc52f5be100b9b189a065b9d70423084556b6d
+fingerprint google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys
+security_patch 2022-10-01
+play_update 2021-09
+resolver com.google.android.resolv@310733000
+emulator 37.3.10.0

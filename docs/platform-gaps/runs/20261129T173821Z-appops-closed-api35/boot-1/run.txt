@@ -1,0 +1,16 @@
+behaviour appops-closed
+android 15
+api 35
+date 2026-11-29T17:38:21Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T173821Z-appops-closed-api35/boot-1
+beside_before load=10.41,9.30,12.03 mem_available_mb=42982 emulators=0 busy=other:57%
+beside_after load=6.89,8.99,11.66 mem_available_mb=37557 emulators=1 busy=other:76%
+alone yes
+capture_sha256 05641c9b7cadb26ff3d33e3d4148e825f48e7cd5d11a19e14d9a95b1320d3405

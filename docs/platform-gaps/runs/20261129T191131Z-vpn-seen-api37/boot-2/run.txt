@@ -1,0 +1,19 @@
+behaviour vpn-seen
+android 17
+api 37
+date 2026-11-29T19:11:31Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T191131Z-vpn-seen-api37/boot-2
+beside_before load=14.53,8.67,9.01 mem_available_mb=44269 emulators=0 busy=rustc:673%,other:23%
+beside_after load=15.75,9.71,9.34 mem_available_mb=39214 emulators=1 busy=qemu-system-x86:276%,other:65%
+alone yes
+capture_sha256 d6c11c086583d8e8304b389ae9650bd71a6e3e6f702435a4c248341b4cf535e7

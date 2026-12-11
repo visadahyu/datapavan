@@ -1,0 +1,20 @@
+behaviour carried-by-system
+android 17
+api 37
+date 2026-11-29T19:25:11Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+observer advanced
+parts download,tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T192511Z-carried-by-system-api37-download-tab/boot-1
+beside_before load=22.97,18.87,15.26 mem_available_mb=41673 emulators=0 busy=other:12%
+beside_after load=23.82,20.09,15.95 mem_available_mb=36689 emulators=1 busy=qemu-system-x86:34%,other:45%
+alone yes
+capture_sha256 a76ff027738920dbe3c4db48ec40ade44f4efe5855fa57897dcb0b1ce7a917c8

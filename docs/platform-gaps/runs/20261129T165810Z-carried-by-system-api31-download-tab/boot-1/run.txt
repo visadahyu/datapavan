@@ -1,0 +1,20 @@
+behaviour carried-by-system
+android 12
+api 31
+date 2026-11-29T16:58:10Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+observer advanced
+parts download,tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T165810Z-carried-by-system-api31-download-tab/boot-1
+beside_before load=26.47,21.25,13.30 mem_available_mb=43711 emulators=0 busy=rustc:142%,other:117%
+beside_after load=15.77,19.22,13.03 mem_available_mb=38788 emulators=1 busy=other:110%
+alone yes
+capture_sha256 20b34c5c77f69d7f7fb482acd8ab25ecea71d55722905f71b1d31b28284f4ada

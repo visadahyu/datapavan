@@ -5,3 +5,117 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-11-29T09:53:46Z,20261129T094917Z-short-lived-api37,short-lived,37,-,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
 2026-11-29T11:03:30Z,smoke-m1fix-cache-api30,carried-by-system,30,cache,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,failed,exit 143 at boot 2 of 2 (reference): exit 143 at carried-by-system
 2026-11-29T11:06:06Z,smoke-m1fix-cache-api30-ref,carried-by-system,30,cache,smoke,-,done,rows in build
+2026-11-29T12:19:03Z,20261129T121722Z-vpn-seen-api29,vpn-seen,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T12:19:04Z,20261129T121722Z-vpn-seen-api29,vpn-seen,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T121722Z-vpn-seen-api29
+2026-11-29T16:07:07Z,20261129T121904Z-appops-closed-api29,appops-closed,29,-,m1,-,done,rows in build
+2026-11-29T16:07:11Z,20261129T121904Z-appops-closed-api29,appops-closed,29,-,m1,-,promoted,runs/20261129T121904Z-appops-closed-api29
+2026-11-29T16:08:57Z,20261129T160711Z-proc-net-api29,proc-net,29,-,m1,-,done,rows in build
+2026-11-29T16:08:58Z,20261129T160711Z-proc-net-api29,proc-net,29,-,m1,-,promoted,runs/20261129T160711Z-proc-net-api29
+2026-11-29T16:11:51Z,20261129T160858Z-loopback-api29,loopback,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:11:53Z,20261129T160858Z-loopback-api29,loopback,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T160858Z-loopback-api29
+2026-11-29T16:13:21Z,20261129T161153Z-webview-api29,webview,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:13:22Z,20261129T161153Z-webview-api29,webview,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T161153Z-webview-api29
+2026-11-29T16:15:07Z,20261129T161322Z-carried-by-system-api29-download-tab,carried-by-system,29,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:15:08Z,20261129T161322Z-carried-by-system-api29-download-tab,carried-by-system,29,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T161322Z-carried-by-system-api29-download-tab
+2026-11-29T16:17:36Z,20261129T161508Z-indicators-api29,indicators,29,-,m1,-,done,rows in build
+2026-11-29T16:17:37Z,20261129T161508Z-indicators-api29,indicators,29,-,m1,-,promoted,runs/20261129T161508Z-indicators-api29
+2026-11-29T16:19:13Z,20261129T161737Z-vpn-seen-api30,vpn-seen,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:19:14Z,20261129T161737Z-vpn-seen-api30,vpn-seen,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T161737Z-vpn-seen-api30
+2026-11-29T16:35:10Z,20261129T161914Z-appops-closed-api30,appops-closed,30,-,m1,-,done,rows in build
+2026-11-29T16:35:12Z,20261129T161914Z-appops-closed-api30,appops-closed,30,-,m1,-,promoted,runs/20261129T161914Z-appops-closed-api30
+2026-11-29T16:36:35Z,20261129T163512Z-proc-net-api30,proc-net,30,-,m1,-,done,rows in build
+2026-11-29T16:36:36Z,20261129T163512Z-proc-net-api30,proc-net,30,-,m1,-,promoted,runs/20261129T163512Z-proc-net-api30
+2026-11-29T16:39:52Z,20261129T163636Z-loopback-api30,loopback,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:40:09Z,20261129T163636Z-loopback-api30,loopback,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T163636Z-loopback-api30
+2026-11-29T16:41:47Z,20261129T164009Z-webview-api30,webview,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:41:48Z,20261129T164009Z-webview-api30,webview,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T164009Z-webview-api30
+2026-11-29T16:43:43Z,20261129T164148Z-carried-by-system-api30-download-tab,carried-by-system,30,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:43:44Z,20261129T164148Z-carried-by-system-api30-download-tab,carried-by-system,30,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T164148Z-carried-by-system-api30-download-tab
+2026-11-29T16:46:44Z,20261129T164513Z-vpn-seen-api31,vpn-seen,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:46:45Z,20261129T164513Z-vpn-seen-api31,vpn-seen,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T164513Z-vpn-seen-api31
+2026-11-29T16:51:04Z,20261129T164645Z-appops-closed-api31,appops-closed,31,-,m1,-,done,rows in build
+2026-11-29T16:51:05Z,20261129T164645Z-appops-closed-api31,appops-closed,31,-,m1,-,promoted,runs/20261129T164645Z-appops-closed-api31
+2026-11-29T16:52:55Z,20261129T165105Z-proc-net-api31,proc-net,31,-,m1,-,done,rows in build
+2026-11-29T16:52:57Z,20261129T165105Z-proc-net-api31,proc-net,31,-,m1,-,promoted,runs/20261129T165105Z-proc-net-api31
+2026-11-29T16:56:21Z,20261129T165257Z-loopback-api31,loopback,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:56:22Z,20261129T165257Z-loopback-api31,loopback,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T165257Z-loopback-api31
+2026-11-29T16:58:09Z,20261129T165622Z-webview-api31,webview,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T16:58:10Z,20261129T165622Z-webview-api31,webview,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T165622Z-webview-api31
+2026-11-29T17:00:05Z,20261129T165810Z-carried-by-system-api31-download-tab,carried-by-system,31,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:00:06Z,20261129T165810Z-carried-by-system-api31-download-tab,carried-by-system,31,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T165810Z-carried-by-system-api31-download-tab
+2026-11-29T17:14:56Z,20261129T171311Z-vpn-seen-api34,vpn-seen,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:14:57Z,20261129T171311Z-vpn-seen-api34,vpn-seen,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T171311Z-vpn-seen-api34
+2026-11-29T17:18:55Z,20261129T171457Z-appops-closed-api34,appops-closed,34,-,m1,-,done,rows in build
+2026-11-29T17:18:57Z,20261129T171457Z-appops-closed-api34,appops-closed,34,-,m1,-,promoted,runs/20261129T171457Z-appops-closed-api34
+2026-11-29T17:20:25Z,20261129T171857Z-proc-net-api34,proc-net,34,-,m1,-,done,rows in build
+2026-11-29T17:20:27Z,20261129T171857Z-proc-net-api34,proc-net,34,-,m1,-,promoted,runs/20261129T171857Z-proc-net-api34
+2026-11-29T17:24:04Z,20261129T172027Z-loopback-api34,loopback,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:24:05Z,20261129T172027Z-loopback-api34,loopback,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T172027Z-loopback-api34
+2026-11-29T17:25:50Z,20261129T172405Z-webview-api34,webview,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:25:51Z,20261129T172405Z-webview-api34,webview,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T172405Z-webview-api34
+2026-11-29T17:27:51Z,20261129T172551Z-carried-by-system-api34-download-tab,carried-by-system,34,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:27:53Z,20261129T172551Z-carried-by-system-api34-download-tab,carried-by-system,34,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T172551Z-carried-by-system-api34-download-tab
+2026-11-29T17:36:33Z,20261129T172753Z-indicators-api34,indicators,34,-,m1,-,failed,exit 1 at boot 1 of 2 (none): exit 1 at indicators
+2026-11-29T17:38:19Z,20261129T173633Z-vpn-seen-api35,vpn-seen,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:38:21Z,20261129T173633Z-vpn-seen-api35,vpn-seen,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T173633Z-vpn-seen-api35
+2026-11-29T17:42:18Z,20261129T173821Z-appops-closed-api35,appops-closed,35,-,m1,-,done,rows in build
+2026-11-29T17:42:19Z,20261129T173821Z-appops-closed-api35,appops-closed,35,-,m1,-,promoted,runs/20261129T173821Z-appops-closed-api35
+2026-11-29T17:43:46Z,20261129T174219Z-proc-net-api35,proc-net,35,-,m1,-,done,rows in build
+2026-11-29T17:43:47Z,20261129T174219Z-proc-net-api35,proc-net,35,-,m1,-,promoted,runs/20261129T174219Z-proc-net-api35
+2026-11-29T17:47:47Z,20261129T174347Z-loopback-api35,loopback,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,failed,exit 1 at boot 3 of 4 (reference): exit 1 at boot
+2026-11-29T17:49:32Z,20261129T174747Z-webview-api35,webview,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:49:33Z,20261129T174747Z-webview-api35,webview,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T174747Z-webview-api35
+2026-11-29T17:51:32Z,20261129T174933Z-carried-by-system-api35-download-tab,carried-by-system,35,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T17:51:34Z,20261129T174933Z-carried-by-system-api35-download-tab,carried-by-system,35,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T174933Z-carried-by-system-api35-download-tab
+2026-11-29T18:24:10Z,20261129T175134Z-indicators-api35,indicators,35,-,m1,-,done,rows in build
+2026-11-29T18:24:11Z,20261129T175134Z-indicators-api35,indicators,35,-,m1,-,promoted,runs/20261129T175134Z-indicators-api35
+2026-11-29T18:26:13Z,20261129T182411Z-vpn-seen-api36,vpn-seen,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T18:26:15Z,20261129T182411Z-vpn-seen-api36,vpn-seen,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T182411Z-vpn-seen-api36
+2026-11-29T18:30:30Z,20261129T182615Z-appops-closed-api36,appops-closed,36,-,m1,-,done,rows in build
+2026-11-29T18:30:31Z,20261129T182615Z-appops-closed-api36,appops-closed,36,-,m1,-,promoted,runs/20261129T182615Z-appops-closed-api36
+2026-11-29T18:32:18Z,20261129T183031Z-proc-net-api36,proc-net,36,-,m1,-,done,rows in build
+2026-11-29T18:32:20Z,20261129T183031Z-proc-net-api36,proc-net,36,-,m1,-,promoted,runs/20261129T183031Z-proc-net-api36
+2026-11-29T18:36:30Z,20261129T183220Z-loopback-api36,loopback,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T18:36:32Z,20261129T183220Z-loopback-api36,loopback,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T183220Z-loopback-api36
+2026-11-29T18:38:35Z,20261129T183632Z-webview-api36,webview,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T18:38:36Z,20261129T183632Z-webview-api36,webview,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T183632Z-webview-api36
+2026-11-29T18:40:46Z,20261129T183836Z-carried-by-system-api36-download-tab,carried-by-system,36,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T18:40:47Z,20261129T183836Z-carried-by-system-api36-download-tab,carried-by-system,36,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T183836Z-carried-by-system-api36-download-tab
+2026-11-29T19:11:29Z,20261129T184047Z-indicators-api36,indicators,36,-,m1,-,done,rows in build
+2026-11-29T19:11:31Z,20261129T184047Z-indicators-api36,indicators,36,-,m1,-,promoted,runs/20261129T184047Z-indicators-api36
+2026-11-29T19:13:26Z,20261129T191131Z-vpn-seen-api37,vpn-seen,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T19:13:28Z,20261129T191131Z-vpn-seen-api37,vpn-seen,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T191131Z-vpn-seen-api37
+2026-11-29T19:17:37Z,20261129T191328Z-appops-closed-api37,appops-closed,37,-,m1,-,done,rows in build
+2026-11-29T19:17:38Z,20261129T191328Z-appops-closed-api37,appops-closed,37,-,m1,-,promoted,runs/20261129T191328Z-appops-closed-api37
+2026-11-29T19:19:15Z,20261129T191738Z-proc-net-api37,proc-net,37,-,m1,-,done,rows in build
+2026-11-29T19:19:16Z,20261129T191738Z-proc-net-api37,proc-net,37,-,m1,-,promoted,runs/20261129T191738Z-proc-net-api37
+2026-11-29T19:23:02Z,20261129T191916Z-loopback-api37,loopback,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T19:23:04Z,20261129T191916Z-loopback-api37,loopback,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T191916Z-loopback-api37
+2026-11-29T19:25:10Z,20261129T192304Z-webview-api37,webview,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T19:25:11Z,20261129T192304Z-webview-api37,webview,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T192304Z-webview-api37
+2026-11-29T19:27:40Z,20261129T192511Z-carried-by-system-api37-download-tab,carried-by-system,37,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-11-29T19:27:42Z,20261129T192511Z-carried-by-system-api37-download-tab,carried-by-system,37,download+tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261129T192511Z-carried-by-system-api37-download-tab
+2026-11-29T19:56:59Z,20261129T192742Z-indicators-api37,indicators,37,-,m1,-,done,rows in build
+2026-11-29T19:57:00Z,20261129T192742Z-indicators-api37,indicators,37,-,m1,-,promoted,runs/20261129T192742Z-indicators-api37
+2026-11-29T20:17:29Z,20261129T195700Z-short-lived-api29,short-lived,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the computer was not quiet for 20 minutes (quiet gate): load=10.12 other=1220%
+2026-11-29T20:47:43Z,20261129T204729Z-short-lived-api29,short-lived,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:00Z,20261129T204743Z-carried-by-system-api29-resolver,carried-by-system,29,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:11Z,20261129T204800Z-carried-by-system-api29-cache,carried-by-system,29,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:21Z,20261129T204811Z-short-lived-api30,short-lived,30,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:30Z,20261129T204821Z-carried-by-system-api30-resolver,carried-by-system,30,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:38Z,20261129T204830Z-carried-by-system-api30-cache,carried-by-system,30,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:46Z,20261129T204838Z-short-lived-api31,short-lived,31,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:48:54Z,20261129T204846Z-carried-by-system-api31-resolver,carried-by-system,31,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:01Z,20261129T204854Z-carried-by-system-api31-cache,carried-by-system,31,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:09Z,20261129T204901Z-short-lived-api34,short-lived,34,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:17Z,20261129T204909Z-carried-by-system-api34-resolver,carried-by-system,34,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:25Z,20261129T204917Z-carried-by-system-api34-cache,carried-by-system,34,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:33Z,20261129T204925Z-short-lived-api35,short-lived,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:41Z,20261129T204933Z-carried-by-system-api35-resolver,carried-by-system,35,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:49Z,20261129T204941Z-carried-by-system-api35-cache,carried-by-system,35,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:49:56Z,20261129T204949Z-short-lived-api36,short-lived,36,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:50:04Z,20261129T204956Z-carried-by-system-api36-resolver,carried-by-system,36,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:50:12Z,20261129T205004Z-carried-by-system-api36-cache,carried-by-system,36,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:50:19Z,20261129T205012Z-short-lived-api37,short-lived,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:50:27Z,20261129T205019Z-carried-by-system-api37-resolver,carried-by-system,37,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-11-29T20:50:35Z,20261129T205027Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four

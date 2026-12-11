@@ -1,0 +1,16 @@
+behaviour appops-closed
+android 16
+api 36
+date 2026-11-29T18:26:15Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T182615Z-appops-closed-api36/boot-2
+beside_before load=9.62,11.35,12.09 mem_available_mb=40604 emulators=0 busy=python:101%,other:351%
+beside_after load=7.43,10.47,11.71 mem_available_mb=34950 emulators=1 busy=other:189%
+alone yes
+capture_sha256 3dfe200dd9385fbfb758266de212778db158b791baf93ea0827efd03a548392c

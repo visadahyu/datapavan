@@ -1,0 +1,3 @@
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:40090 [fd00:1:fd00:1:fd00:1:fd00:3]:853 1051 refused - - encrypted - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:40104 [fd00:1:fd00:1:fd00:1:fd00:3]:853 1051 refused - - encrypted - - -
+udp 10.1.10.1:24799 10.1.10.3:53 10122 opened - - - - - -

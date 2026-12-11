@@ -1,0 +1,11 @@
+behaviour indicators
+android 17
+api 37
+date 2026-11-29T19:27:42Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boots 2
+observers none,none
+run runs/20261129T192742Z-indicators-api37

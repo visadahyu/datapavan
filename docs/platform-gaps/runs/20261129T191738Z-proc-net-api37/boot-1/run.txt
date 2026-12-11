@@ -1,0 +1,16 @@
+behaviour proc-net
+android 17
+api 37
+date 2026-11-29T19:17:38Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 1/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T191738Z-proc-net-api37/boot-1
+beside_before load=15.07,17.75,13.31 mem_available_mb=40677 emulators=0 busy=other:322%
+beside_after load=17.89,18.04,13.59 mem_available_mb=35116 emulators=1 busy=qemu-system-x86:404%,python:100%,other:283%
+alone yes
+capture_sha256 a314f9afd32b06b9c075c888ed35e064b5ac6f43a23cb9a599c39cbc10872cf3

@@ -1,0 +1,9 @@
+image system-images;android-29;google_apis;x86_64
+image_revision 13
+archive_sha1 50c2953ab13f312ed797a961577ee74a911d087d
+image_files_sha256 9740e854694ce8a56fbed6ec01d68dc398ef3107e93667bbbfc1220aa9dc83d9
+fingerprint google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys
+security_patch 2019-09-05
+play_update 2019-09
+resolver none
+emulator 37.3.10.0

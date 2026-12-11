@@ -1,0 +1,20 @@
+behaviour carried-by-system
+android 10
+api 29
+date 2026-11-29T16:13:22Z
+probe_commit 962ba9e1898f
+tools_sha256 53bf6bfeb60d69f53b10cc71bf1ac1c2223fdb203fd6f4f8e8ffe710e3b9ca85
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+parts download,tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 1f0d58d476a2ce51d1073aa4bc355f737fbb971e
+serial emulator-5600
+cores 16-23
+run runs/20261129T161322Z-carried-by-system-api29-download-tab/boot-2
+beside_before load=6.31,9.14,9.74 mem_available_mb=43488 emulators=0 busy=other:12%
+beside_after load=6.09,8.73,9.58 mem_available_mb=37616 emulators=1 busy=qemu-system-x86:110%,other:75%
+alone yes
+capture_sha256 3369f449a3fc58e8cf4ab091bb4cdc903601595cdcb2094870320c0f17bbe0c5

@@ -1,0 +1,16 @@
+behaviour indicators
+android 17
+api 37
+date 2026-11-29T19:27:42Z
+probe_commit 68feaf6865c2
+tools_sha256 b0685f9fa479f1c053713ccb3eb2a382da92604372e442df6ee5f8b379f84c58
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261129T192742Z-indicators-api37/boot-2
+beside_before load=9.46,8.43,10.68 mem_available_mb=35858 emulators=0 busy=python:99%,other:909%
+beside_after load=12.44,15.76,14.02 mem_available_mb=33985 emulators=1 busy=python:203%,other:250%
+alone yes
+capture_sha256 52683c8391ab956d425f450a0ae9723607fecb91a212d65794c5686bf640e553
