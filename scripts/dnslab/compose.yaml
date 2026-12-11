@@ -15,6 +15,10 @@
 #                 network's own domain that no target knows); resolver-dot is its DoT on 853
 #   portal        a captive portal (/generate_204)
 #   censor        the one way in: a front per server (py/censor.py)
+#   (b-lab.test)  every responder answers each name under b-lab.test with 198.51.100.1, this computer's own address on
+#                 the network b-lab (TEST-NET-2, public to the engine, so that option B's prototype gives it a
+#                 stand-in), where an emulator reaches a test server of this computer's that listens on every
+#                 address; TTL 300 under warm.b-lab.test, 0 elsewhere (lab/android10-dns/b-run.sh)
 #   ns-*          the backends behind the target-a, target-b, doh and dot servers (py/dnsserver.py); each also
 #                 knows resolver.dnslab.test, the network resolver's DoT by its name on the lab's bridge
 #                 (DNSLAB_RESOLVER_ADDR), for Android's Private DNS in strict mode (scripts/verify-private-dns.sh)
@@ -48,24 +52,26 @@ services:
     init: true
     networks:
       - lab
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "resolver", "--probe", "10.53.5.5",
+      # Only so that the network b-lab, and with it this computer's address 198.51.100.1, exists while the lab runs.
+      - b-lab
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "resolver", "--probe", "10.53.5.5", "--b-lab", "198.51.100.1",
               "--extra", "printer.home.arpa=192.168.1.50",
               "--extra", "nas.office.example=192.168.1.60"]
   ns-target-a:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-a", "--probe", "10.53.1.1",
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-a", "--probe", "10.53.1.1", "--b-lab", "198.51.100.1",
               "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
   ns-target-b:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-b", "--probe", "10.53.2.2",
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "target-b", "--probe", "10.53.2.2", "--b-lab", "198.51.100.1",
               "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
   ns-doh:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "doh", "--probe", "10.53.3.3",
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "doh", "--probe", "10.53.3.3", "--b-lab", "198.51.100.1",
               "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
   ns-dot:
     <<: *python
-    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "dot", "--probe", "10.53.4.4",
+    command: ["python3", "-I", "/opt/dnslab/dnsserver.py", "--name", "dot", "--probe", "10.53.4.4", "--b-lab", "198.51.100.1",
               "--extra", "resolver.dnslab.test=${DNSLAB_RESOLVER_ADDR:-10.153.53.1}"]
 
   target-a:
@@ -247,3 +253,13 @@ networks:
       config:
         - subnet: 10.153.53.0/24
           gateway: 10.153.53.1
+  # Option B's lab (lab/android10-dns/b-run.sh): its gateway, 198.51.100.1, is this computer's own address on the
+  # network's bridge, outside the private ranges, so that the engine treats an answer of it as a server on the
+  # internet's; an emulator reaches it through this computer, and a test server listening on every address of this
+  # computer answers there. Internal like the lab's: nothing on it reaches the internet.
+  b-lab:
+    internal: true
+    ipam:
+      config:
+        - subnet: 198.51.100.0/24
+          gateway: 198.51.100.1

@@ -29,6 +29,17 @@ import java.nio.charset.StandardCharsets;
  * sending a datagram of 300 bytes each second; "service" (host:port,seconds,bytes) starts
  * {@link NoticeService}, a foreground service with its notification, and the screen leaves at once. Their
  * lines begin with the app's package name, as several copies of it run side by side.
+ *
+ * For option B's lab (ADR 0058, point 9; lab/android10-dns/b-run.sh): "fetch" (names by commas, then :port) times
+ * each name in turn, "fetch-repeat" times over (1), "fetch-gap" ms apart (0), each part timed: its lookup through
+ * Android's resolver, its TCP connection (at most "fetch-timeout" ms, 8000), its first byte back after an HTTP request
+ * for "fetch-path" (/ping), and the whole to the answer's end. Each try is one line, "fetch N NAME PORT ADDRESS
+ * RESOLVE-MS CONNECT-MS FIRST-BYTE-MS TOTAL-MS OUTCOME AT-MS LAST-LINE", "-" for a part not reached, OUTCOME "ok" or
+ * where it failed ("resolve:", "connect:", "read:" and the exception's class), AT-MS the try's start on the boot clock
+ * (SystemClock.elapsedRealtime), LAST-LINE the answer's last line. "udp-pair" (first,second:port) sends a datagram to
+ * each of two names from one socket, again each 500 ms until answered, up to 10 times, and logs "udp-pair TARGET got
+ * N" with how many echoes came back from the name's own address: two names of one address meet option B's direct UDP
+ * collision.
  */
 public final class WorkActivity extends Activity {
     static final String TAG = "DatapavanWorkload";
@@ -48,6 +59,12 @@ public final class WorkActivity extends Activity {
         String stay = getIntent().getStringExtra("stay");
         String udpEvery = getIntent().getStringExtra("udp-every");
         String service = getIntent().getStringExtra("service");
+        String fetch = getIntent().getStringExtra("fetch");
+        String udpPair = getIntent().getStringExtra("udp-pair");
+        int fetchRepeat = getIntent().getIntExtra("fetch-repeat", 1);
+        int fetchGap = getIntent().getIntExtra("fetch-gap", 0);
+        int fetchTimeout = getIntent().getIntExtra("fetch-timeout", 8000);
+        String fetchPath = getIntent().getStringExtra("fetch-path");
         stoppedAt = 0;
         if (background != null) SendJob.begin(this, background);
         if (service != null) {
@@ -63,6 +80,10 @@ public final class WorkActivity extends Activity {
             if (tcp != null) tcp(tcp);
             if (udp != null) udp(udp);
             if (stun != null) stun(stun);
+            if (fetch != null) {
+                fetch(fetch, fetchRepeat, fetchGap, fetchTimeout, fetchPath == null ? "/ping" : fetchPath);
+            }
+            if (udpPair != null) udpPair(udpPair);
             if (background != null) pause(3_500);
             if (stay != null && udpEvery != null) stay(Integer.parseInt(stay), udpEvery);
             Log.i(TAG, "done");
@@ -209,6 +230,106 @@ public final class WorkActivity extends Activity {
                     + " after " + sent + " sendings");
         } catch (Exception e) {
             Log.i(TAG, "stun " + target + " failed: " + e);
+        }
+    }
+
+    /** Option B's lab: each name of [target] (names by commas, then :port) fetched [repeat] times (see the class). */
+    private static void fetch(String target, int repeat, int gap, int timeout, String path) {
+        int colon = target.lastIndexOf(':');
+        String[] names = target.substring(0, colon).split(",");
+        int port = Integer.parseInt(target.substring(colon + 1));
+        int n = 0;
+        for (int round = 0; round < repeat; round++) {
+            for (String name : names) {
+                if (name.isEmpty()) continue;
+                if (n > 0 && gap > 0) pause(gap);
+                Log.i(TAG, fetchOnce(++n, name, port, timeout, path));
+            }
+        }
+    }
+
+    private static String fetchOnce(int n, String name, int port, int timeout, String path) {
+        long at = android.os.SystemClock.elapsedRealtime();
+        long began = System.nanoTime();
+        String address = "-";
+        String resolve = "-";
+        String connect = "-";
+        String first = "-";
+        String outcome = "ok";
+        String last = "-";
+        String step = "resolve:";
+        try {
+            InetAddress host = InetAddress.getByName(name);
+            address = host.getHostAddress();
+            long resolved = System.nanoTime();
+            resolve = Long.toString((resolved - began) / 1_000_000);
+            step = "connect:";
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(host, port), timeout);
+                long connected = System.nanoTime();
+                connect = Long.toString((connected - resolved) / 1_000_000);
+                step = "read:";
+                socket.setSoTimeout(Math.max(timeout, 8000));
+                socket.getOutputStream().write(("GET " + path + " HTTP/1.0\r\nHost: " + name + "\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                InputStream in = socket.getInputStream();
+                ByteArrayOutputStream answer = new ByteArrayOutputStream();
+                byte[] buffer = new byte[4096];
+                int got = in.read(buffer);
+                if (got > 0) {
+                    first = Long.toString((System.nanoTime() - connected) / 1_000_000);
+                    answer.write(buffer, 0, got);
+                    for (int more; (more = in.read(buffer)) > 0; ) answer.write(buffer, 0, more);
+                }
+                String[] lines = answer.toString("US-ASCII").trim().split("\n");
+                last = lines[lines.length - 1].trim().replace('\r', ' ');
+                if (got <= 0) outcome = "read:empty";
+            }
+        } catch (Exception e) {
+            outcome = step + e.getClass().getSimpleName();
+        }
+        long total = (System.nanoTime() - began) / 1_000_000;
+        return "fetch " + n + " " + name + " " + port + " " + address + " " + resolve + " " + connect + " " + first
+                + " " + total + " " + outcome + " " + at + " " + (last.isEmpty() ? "-" : last);
+    }
+
+    /** Option B's lab: a datagram to each of two names from one socket, as the class says. */
+    private static void udpPair(String target) {
+        String[] namesPort = target.split(":", 2);
+        String[] names = namesPort[0].split(",", 2);
+        int port = Integer.parseInt(namesPort[1]);
+        java.util.Set<InetSocketAddress> answered = new java.util.HashSet<>();
+        try (DatagramSocket socket = new DatagramSocket()) {
+            java.util.List<InetSocketAddress> to = new java.util.ArrayList<>();
+            for (String name : names) to.add(new InetSocketAddress(InetAddress.getByName(name), port));
+            byte[] out = "workload-udp".getBytes(StandardCharsets.US_ASCII);
+            byte[] in = new byte[512];
+            for (int round = 0; round < 10 && answered.size() < to.size(); round++) {
+                for (InetSocketAddress each : to) {
+                    if (!answered.contains(each)) socket.send(new DatagramPacket(out, out.length, each));
+                }
+                long until = System.currentTimeMillis() + 500;
+                for (long left; (left = until - System.currentTimeMillis()) > 0; ) {
+                    socket.setSoTimeout((int) left);
+                    DatagramPacket reply = new DatagramPacket(in, in.length);
+                    try {
+                        socket.receive(reply);
+                    } catch (java.net.SocketTimeoutException e) {
+                        break;
+                    }
+                    String said = new String(in, 0, reply.getLength(), StandardCharsets.US_ASCII);
+                    boolean echo = said.contains("workload-udp");
+                    if (echo && to.contains((InetSocketAddress) reply.getSocketAddress())) {
+                        answered.add((InetSocketAddress) reply.getSocketAddress());
+                    }
+                }
+            }
+            // Two names of one address are one destination: its echo counts for both.
+            int got = 0;
+            for (InetSocketAddress each : to) if (answered.contains(each)) got++;
+            Log.i(TAG, "udp-pair " + target + " got " + got);
+        } catch (Exception e) {
+            Log.i(TAG, "udp-pair " + target + " failed: " + e);
         }
     }
 

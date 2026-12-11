@@ -42,5 +42,7 @@ ip address add 10.77.1.1/32 dev wg0
 ip -6 address add fd77::1/64 dev wg0 nodad
 ip -6 address add fd77:1::1/128 dev wg0 nodad
 ip link set wg0 mtu 1420 up
+# Option B's lab (services.py): every address of 203.0.113.0/24 is this peer's own, so that each lab name answers one.
+ip route add local 203.0.113.0/24 dev lo
 echo "wglab peer ready: ${WGLAB_IMPL:-kernel}"
 exec python3 -I /opt/wglab/services.py
