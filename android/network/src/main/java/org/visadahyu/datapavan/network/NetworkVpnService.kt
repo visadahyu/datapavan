@@ -284,8 +284,11 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var networkGeneration = 0
 
-    /** Whether Android validated the network beneath, and its search domains, last told to the engine. */
-    private var toldValidated: Pair<Boolean, String>? = null
+    /** What Android says of the network beneath, for the encrypted resolver, as last told to the engine. */
+    private data class DnsNetwork(val portal: Boolean, val validated: Boolean, val domains: String)
+
+    /** Whether the network beneath is behind a captive portal, whether Android validated it, its search domains. */
+    private var toldDnsNetwork: DnsNetwork? = null
 
     /**
      * Debug builds: validation as scripts/verify-dns.sh sets it, in place of Android's, since the DNS lab's network
@@ -293,6 +296,13 @@ class NetworkVpnService : VpnService() {
      */
     @Volatile
     private var validatedForTests: Boolean? = null
+
+    /**
+     * Debug builds: a captive portal as scripts/verify-dns.sh sets it, in place of what Android says, since no emulator
+     * here sits behind a real one.
+     */
+    @Volatile
+    private var portalForTests: Boolean? = null
 
     /** Follows the network beneath the tunnel: Wi-Fi, mobile data, or none. */
     private val network = object : ConnectivityManager.NetworkCallback() {
@@ -312,7 +322,7 @@ class NetworkVpnService : VpnService() {
                 exchanger.networkChanged()
                 exchanger.warm()
                 // The search domains of the network before go with it, before this one's arrive (review S-C1).
-                tellDnsNetwork(null, "")
+                tellDnsNetwork(null, null, "")
                 // A tool not found yet may answer on this network (review N4).
                 main.post { chainHeld() }
             }
@@ -321,9 +331,14 @@ class NetworkVpnService : VpnService() {
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (network != current) return
-            // Behind a captive portal Android does not validate the network: the encrypted ways' failures do not
-            // count meanwhile (W8, part 1, point 6).
-            tellDnsNetwork(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED), null)
+            // Behind a captive portal the encrypted ways' failures do not count; on a network Android merely has not
+            // validated they do, since Android's own check may be what that network blocks; and once Android validates
+            // the network, the holds made before go (W8, part 1, point 6; the measurement of 2026-12-11).
+            tellDnsNetwork(
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+                null,
+            )
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
@@ -336,7 +351,7 @@ class NetworkVpnService : VpnService() {
             remeasure(network)
             // The network's search domains, but for public suffixes (W8's fix round, review S-C1): a name under one
             // goes to the network's resolver only when the encrypted way says it does not exist.
-            tellDnsNetwork(null, org.visadahyu.datapavan.network.dns.SearchDomains.accepted(properties.domains.orEmpty(), suffixes))
+            tellDnsNetwork(null, null, org.visadahyu.datapavan.network.dns.SearchDomains.accepted(properties.domains.orEmpty(), suffixes))
             // A link-local DNS server needs its interface's scope, which the engine does not take.
             val dns = properties.dnsServers.firstOrNull { !it.isLinkLocalAddress }?.hostAddress ?: ""
             // Android reports a network's properties several times after a switch; only a new network
@@ -1988,7 +2003,7 @@ class NetworkVpnService : VpnService() {
         Notices.show(this, Notices.Kind.UNLOCK, false)
         Notices.show(this, Notices.Kind.LOST, false)
         Notices.show(this, Notices.Kind.DNS_FALLBACK, false)
-        toldValidated = null
+        toldDnsNetwork = null
         stopWaitingForUnlock()
         packages?.let { unregisterReceiver(it) }
         packages = null
@@ -2158,13 +2173,30 @@ class NetworkVpnService : VpnService() {
         Notices.show(this, Notices.Kind.DNS_FALLBACK, on)
     }
 
-    /** Tells the engine what changed of the network beneath: validated, its search domains. */
-    private fun tellDnsNetwork(validated: Boolean?, domains: String?) {
-        val before = toldValidated ?: (true to "")
-        val now = (validatedForTests ?: validated ?: before.first) to (domains ?: before.second)
-        if (now == toldValidated) return
-        toldValidated = now
-        Engine.nativeDnsNetwork(now.first, now.second)
+    /**
+     * Tells the engine what changed of the network beneath, each null where unchanged: whether it is behind a captive
+     * portal, whether Android validated it, its search domains. A debug build's overrides come first.
+     */
+    private fun tellDnsNetwork(portal: Boolean?, validated: Boolean?, domains: String?) {
+        val before = toldDnsNetwork ?: DnsNetwork(portal = false, validated = true, domains = "")
+        val now = DnsNetwork(
+            portal = portalForTests ?: portal ?: before.portal,
+            validated = validatedForTests ?: validated ?: before.validated,
+            domains = domains ?: before.domains,
+        )
+        if (now == toldDnsNetwork) return
+        toldDnsNetwork = now
+        Engine.nativeDnsNetwork(now.portal, now.validated, now.domains)
+    }
+
+    /** Debug builds: tells the engine what Android says now of the network beneath, past the overrides still set. */
+    private fun tellAndroidsDnsNetwork() {
+        val capabilities = current?.let { connectivity.getNetworkCapabilities(it) }
+        tellDnsNetwork(
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            null,
+        )
     }
 
     /**
@@ -2985,6 +3017,10 @@ class NetworkVpnService : VpnService() {
      * search domains as Android's would be, through the public suffix list, and prints `dns-search-set` and what it
      * kept. `dns-network-resolver ADDRESS:PORT|android` asks the network's resolver there in plain DNS, for the lab, in
      * place of Android's resolver of the network ([org.visadahyu.datapavan.network.dns.Exchanger.networkResolverForTests]).
+     * `dns-validated on|off|android` and `dns-portal on|off|android` tell the engine the network beneath is validated or
+     * not, and behind a captive portal or not, in place of what Android says, or again what Android says now, and print
+     * `dns-validated-set` and `dns-portal-set` with the override or `android`; the dump's `dns-validated` and `dns-portal`
+     * lines say what the engine was told.
      * `dns-times-clear` forgets the durations the engine kept, so that the dump's `dns-latency` lines read only the
      * exchanges after it (the speed budget's check, ADR 0039), and prints `dns-times-cleared`. For the DoT crash's
      * check: `dns-network-changed` raises the network beneath's generation, then tells the exchanger the network
@@ -3096,21 +3132,27 @@ class NetworkVpnService : VpnService() {
         }
         after("dns-search", 1)?.let {
             val kept = org.visadahyu.datapavan.network.dns.SearchDomains.accepted(it.firstOrNull().orEmpty(), suffixes)
-            main.post { tellDnsNetwork(null, kept) }
+            main.post { tellDnsNetwork(null, null, kept) }
             writer.println("dns-search-set $kept")
         }
         after("dns-pairs", 1)?.let {
             settings.pairs = it.firstOrNull()?.takeIf { p -> p != "default" }.orEmpty()
             changed = true
         }
+        fun override(word: String?) = when (word) {
+            "on" -> true
+            "off" -> false
+            else -> null
+        }
         after("dns-validated", 1)?.let {
-            validatedForTests = when (it.firstOrNull()) {
-                "on" -> true
-                "off" -> false
-                else -> null
-            }
-            main.post { tellDnsNetwork(validatedForTests ?: true, null) }
+            validatedForTests = override(it.firstOrNull())
+            main.post(::tellAndroidsDnsNetwork)
             writer.println("dns-validated-set ${validatedForTests ?: "android"}")
+        }
+        after("dns-portal", 1)?.let {
+            portalForTests = override(it.firstOrNull())
+            main.post(::tellAndroidsDnsNetwork)
+            writer.println("dns-portal-set ${portalForTests ?: "android"}")
         }
         after("dns-choice", 3)?.let {
             settings.choice = org.visadahyu.datapavan.network.dns.DnsSettings.Choice.read(it.joinToString(" "))

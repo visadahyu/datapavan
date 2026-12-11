@@ -313,12 +313,17 @@ internal object Engine {
      */
     external fun nativeDns(relays: String, targets: String, pairs: String, presets: String, setting: String): IntArray
 
-    /** What Android says of the network beneath: validated or not (a captive portal), and its search domains. */
-    external fun nativeDnsNetwork(validated: Boolean, domains: String)
+    /**
+     * What Android says of the network beneath: whether it is behind a captive portal ([portal]: no failure of the
+     * encrypted ways counts while it is), whether Android validated it ([validated]: when it becomes so, the ways'
+     * holds go), and its search domains.
+     */
+    external fun nativeDnsNetwork(portal: Boolean, validated: Boolean, domains: String)
 
     /**
      * The encrypted resolver's state, `key value` lines: `way` (`off`, `none`, the way that answered last, or
-     * `fallback SECONDS`, `failing SECONDS`), `strict`, `validated`, `held`, `answers ...`. It names no lookup.
+     * `fallback SECONDS`, `failing SECONDS`), `strict`, `validated`, `portal`, `held`, `answers ...`. It names no
+     * lookup.
      */
     external fun nativeDnsStatus(): String
 

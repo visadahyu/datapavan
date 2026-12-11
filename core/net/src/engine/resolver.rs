@@ -542,9 +542,10 @@ impl Resolver {
         lock(&self.ladder).reset();
     }
 
-    /// What Android says of the network beneath: validated or not, and its search domains.
-    pub(super) fn network(&self, validated: bool, domains: &str) {
-        lock(&self.ladder).set_validated(validated);
+    /// What Android says of the network beneath: whether it is behind a captive portal, whether it is validated
+    /// ([`Ladder::network`]), and its search domains.
+    pub(super) fn network(&self, portal: bool, validated: bool, domains: &str) {
+        lock(&self.ladder).network(portal, validated);
         *lock(&self.search) = domains
             .split([' ', ','])
             .map(|d| d.trim().trim_end_matches('.').to_ascii_lowercase())
@@ -565,7 +566,7 @@ impl Resolver {
     pub(super) fn status(&self) -> String {
         let config = self.config();
         let now = Instant::now();
-        let (way, validated, held) = {
+        let (way, portal, validated, held) = {
             let ladder = lock(&self.ladder);
             let way = match (ladder.now(), &config) {
                 (_, None) => "off".to_owned(),
@@ -578,7 +579,7 @@ impl Resolver {
                     format!("failing {}", now.duration_since(since).as_secs())
                 }
             };
-            (way, ladder.validated(), ladder.held(now))
+            (way, ladder.portal(), ladder.validated(), ladder.held(now))
         };
         let c = &self.counts;
         let n = |a: &AtomicU64| a.load(Ordering::Relaxed);
@@ -603,10 +604,12 @@ impl Resolver {
             );
         }
         format!(
-            "way {way}\nstrict {}\nvalidated {}\nheld {}\nanswers odoh {} doh {} dot {} network {} failed {} local {} \
-             stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\nsearch {}\n{latency}",
+            "way {way}\nstrict {}\nvalidated {}\nportal {}\nheld {}\nanswers odoh {} doh {} dot {} network {} failed {} \
+             local {} stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\nsearch {}\n\
+             {latency}",
             u8::from(config.as_ref().is_some_and(|c| c.strict)),
             u8::from(validated),
+            u8::from(portal),
             held,
             n(&c.odoh),
             n(&c.doh),
@@ -2467,7 +2470,7 @@ mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn a_searched_name_goes_encrypted_first_and_to_the_network_only_when_unknown() {
         let (shared, fake) = resolving("strict 1");
-        shared.resolver.network(true, "corp.example");
+        shared.resolver.network(false, true, "corp.example");
         let (address, _) =
             read(answer(&shared, &app_query("www.corp.example", 1), false, None).await);
         assert_eq!(address, Some(v4(10, 53, 1, 1)), "the internet knows it");
@@ -2498,7 +2501,9 @@ mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn a_search_domain_of_one_label_is_refused_and_goes_with_the_network() {
         let (shared, fake) = resolving("");
-        shared.resolver.network(true, "com, corp.example. .net");
+        shared
+            .resolver
+            .network(false, true, "com, corp.example. .net");
         assert!(shared.resolver.status().contains("\nsearch corp.example\n"));
         let unknown = answer(&shared, &app_query("intranet.example.com", 1), false, None)
             .await
@@ -3021,7 +3026,7 @@ mod tests {
             .await,
         );
         assert_eq!(address, Some(v4(10, 53, 5, 5)));
-        shared.resolver.network(true, "office.example");
+        shared.resolver.network(false, true, "office.example");
         let (address, _) = read(
             answer_unnamed(
                 &shared,
@@ -3148,7 +3153,7 @@ mod tests {
             "nothing asked through the tunnel"
         );
         // A name under the network's own domain that the tunnel's server does not know: the network's resolver.
-        shared.resolver.network(true, "office.example");
+        shared.resolver.network(false, true, "office.example");
         let intranet = app_query("intranet.office.example", 1);
         let mut unknown = intranet.clone();
         unknown[2] = 0x81;
@@ -3232,11 +3237,56 @@ mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn behind_a_captive_portal_failures_hold_nothing() {
         let (shared, fake) = resolving("");
-        shared.resolver.network(false, "");
+        shared.resolver.network(true, false, "");
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("\nvalidated 0\nportal 1\nheld 0\n")
+        );
         for carry in [Carry::Odoh, Carry::Doh, Carry::Dot] {
             fake.does(carry, Does::Fail(Failure::Tampered));
         }
         let _ = answer(&shared, &app_query("portal.example.com", 1), false, None).await;
-        assert!(shared.resolver.status().contains("held 0\n"));
+        assert!(shared.resolver.status().contains("\nheld 0\n"));
+    }
+
+    /// 2026-12-11: on a network Android does not validate, and that is not behind a portal, the ways that fail are
+    /// held, so that the next lookup goes to the next way at once rather than waiting them out again.
+    #[tokio::test(flavor = "current_thread")]
+    async fn on_a_network_not_validated_the_failing_ways_are_held() {
+        let (shared, fake) = resolving("");
+        shared.resolver.network(false, false, "");
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("\nvalidated 0\nportal 0\nheld 0\n")
+        );
+        fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+        let (first, _) =
+            read(answer(&shared, &app_query("first.example.com", 1), false, None).await);
+        assert!(first.is_some(), "the next way answered");
+        let asked = fake.seen(Carry::Odoh).len();
+        assert!(asked >= 1);
+        assert!(!shared.resolver.status().contains("\nheld 0\n"));
+        let (second, _) =
+            read(answer(&shared, &app_query("second.example.com", 1), false, None).await);
+        assert!(second.is_some());
+        assert_eq!(
+            fake.seen(Carry::Odoh).len(),
+            asked,
+            "ODoH held, not asked again"
+        );
+        // Android validates the network: the holds go, and ODoH is asked again.
+        shared.resolver.network(false, true, "");
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("\nvalidated 1\nportal 0\nheld 0\n")
+        );
+        let _ = answer(&shared, &app_query("third.example.com", 1), false, None).await;
+        assert!(fake.seen(Carry::Odoh).len() > asked);
     }
 }

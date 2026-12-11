@@ -229,8 +229,9 @@ said=$(only_running tunnel-add 1 none.conf tunnel-route 2000 1 tunnel-remove 1 t
     fail "the release build's dump answered a debug command: $said"
 echo "ok: the release build's dump takes no tunnel, store, key, picture or chain command, and shows no tunnel or flow"
 
-# Nor the encrypted resolver's (W8, part 1): no setting, no lab tables, no validation from the check, and no way named.
-said=$(only_running dns-apply dns-strict on dns-choice odoh dns-validated off dns-pairs default) ||
+# Nor the encrypted resolver's (W8, part 1): no setting, no lab tables, no validation or captive portal from the check,
+# and no way named.
+said=$(only_running dns-apply dns-strict on dns-choice odoh dns-validated off dns-portal on dns-pairs default) ||
     fail "the release build's dump answered a DNS debug command: $said"
 echo "ok: the release build's dump takes no DNS command"
 
