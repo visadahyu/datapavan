@@ -286,6 +286,10 @@ setup_emulator() {
 
 # Whether the engine's encrypted resolver answers by a way of the DNS lab's.
 lab_way() { sed -n 's/^ *dns-way //p' <<<"$(dump)" | grep -qE '^(odoh|doh|dot) lab-'; }
+# The same after a lookup of the shell's, a fresh name of the lab's (UID 1051's on Android 10 with nothing routed: A's
+# encrypted ladder): the way is shown only once a lookup went through it, and a quiet emulator asks none (`none` for
+# 50 s in experiment 7's first run of 2026-12-11).
+lab_way_asked() { shell_lookup "$(fresh)"; lab_way; }
 # The network part's tables read from the DNS lab; experiment 5's apps part runs before it. Waits until a way of the
 # lab answers. An engine whose own resolvers failed first (none answers on this computer's emulator) stayed on its
 # fallback for over 50 s after the lab's tables were applied, a new network told or not (the smoke runs of
@@ -294,14 +298,14 @@ use_lab_dns() {
     [ "$LAB_DNS" = 0 ] || return 0
     dnslab_push "$WORK"
     dns_lab_apply
-    if ! within 20 lab_way; then
+    if ! within 20 lab_way_asked; then
         echo "  note: the engine stays on '$(sed -n 's/^ *dns-way //p' <<<"$(dump)" | head -1)' after the lab's tables: its tunnel is started again"
         adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null </dev/null
         for _ in $(seq 1 20); do vpn_up || break; sleep 1; done
         start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
         within 30 vpn_up || fail "the tunnel did not start again"
         dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
-        within 30 lab_way || fail "no way of the DNS lab answers the engine after its tables were applied: $(sed -n 's/^ *dns-way //p' <<<"$(dump)" | head -1)"
+        within 30 lab_way_asked || fail "no way of the DNS lab answers the engine after its tables were applied: $(sed -n 's/^ *dns-way //p' <<<"$(dump)" | head -1)"
     fi
     LAB_DNS=1
 }
