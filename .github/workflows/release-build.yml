@@ -9,7 +9,7 @@
 # image's, and the one whose files are attested: what is compared is what is attested. CI is the one builder of the
 # three that does not run on the development computer.
 #
-# Only a run on a tag push attests (actions/attest-build-provenance for the three files, actions/attest-sbom for each
+# Only a run on a tag push attests (actions/attest-build-provenance for the three files, actions/attest for each
 # file's bill): a signed statement of the repository, the workflow, the tag and its commit, which `gh attestation
 # verify` checks. The attest job checks that the commit built is the tag's own (github.sha), which the provenance names.
 # A run started by hand is a dry run: it builds a 40-character commit and attests nothing, since its provenance would
@@ -216,7 +216,7 @@ jobs:
     needs: build
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -261,25 +261,73 @@ jobs:
             echo "play_sbom=$play_sbom"
           } >>"$GITHUB_OUTPUT"
 
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      # Each attestation is written to Sigstore's public transparency log, whose uploads failed with 500 for hours on
+      # 2026-12-11 (docs/ci-flakes.md): each attest step that fails is tried once more after a minute, and that second
+      # try must pass. An attestation written twice verifies as one.
+      - id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        continue-on-error: true
         with:
           subject-path: |
             release/datapavan-*-unsigned.apk
             release/datapavan-*-unsigned.aab
 
-      # Each edition's SBOM attested to its file (ADR 0039, gate 5), by actions/attest-sbom v4.1.0 (2026-03-18), pinned
-      # by its commit as every action here is.
-      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+      - if: steps.provenance.outcome == 'failure'
+        run: sleep 60
+
+      - if: steps.provenance.outcome == 'failure'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/datapavan-*-unsigned.apk
+            release/datapavan-*-unsigned.aab
+
+      # Each edition's SBOM attested to its file (ADR 0039, gate 5), by actions/attest v4.2.2 with sbom-path, in place of
+      # actions/attest-sbom, deprecated in its favour (seen on 2026-12-11); pinned by its commit as every action here is.
+      - id: sbom_basic
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
         with:
           subject-path: ${{ steps.files.outputs.basic }}
           sbom-path: ${{ steps.files.outputs.basic_sbom }}
 
-      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+      - if: steps.sbom_basic.outcome == 'failure'
+        run: sleep 60
+
+      - if: steps.sbom_basic.outcome == 'failure'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.files.outputs.basic }}
+          sbom-path: ${{ steps.files.outputs.basic_sbom }}
+
+      - id: sbom_advanced
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
         with:
           subject-path: ${{ steps.files.outputs.advanced }}
           sbom-path: ${{ steps.files.outputs.advanced_sbom }}
 
-      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+      - if: steps.sbom_advanced.outcome == 'failure'
+        run: sleep 60
+
+      - if: steps.sbom_advanced.outcome == 'failure'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.files.outputs.advanced }}
+          sbom-path: ${{ steps.files.outputs.advanced_sbom }}
+
+      - id: sbom_play
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
+        with:
+          subject-path: ${{ steps.files.outputs.play }}
+          sbom-path: ${{ steps.files.outputs.play_sbom }}
+
+      - if: steps.sbom_play.outcome == 'failure'
+        run: sleep 60
+
+      - if: steps.sbom_play.outcome == 'failure'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: ${{ steps.files.outputs.play }}
           sbom-path: ${{ steps.files.outputs.play_sbom }}
@@ -287,10 +335,21 @@ jobs:
       - name: What was attested
         env:
           REF: ${{ github.ref }}
+          FIRST_TRIES: >-
+            provenance:${{ steps.provenance.outcome }} sbom-basic:${{ steps.sbom_basic.outcome }}
+            sbom-advanced:${{ steps.sbom_advanced.outcome }} sbom-play:${{ steps.sbom_play.outcome }}
         run: |
+          retried=""
+          for try in $FIRST_TRIES; do
+            [ "${try#*:}" = failure ] && retried="$retried ${try%%:*}"
+          done
           {
             echo "## Attested"
             echo
+            if [ -n "$retried" ]; then
+              echo "First tries that failed and passed a minute later:$retried."
+              echo
+            fi
             echo "Provenance for the three files above, and each file's SBOM (tag \`$REF\`, commit \`$GITHUB_SHA\`). Check a copy with"
             echo
             echo '```'
