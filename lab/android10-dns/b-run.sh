@@ -9,8 +9,8 @@
 #
 #   ANDROID_SERIAL=emulator-5554 lab/android10-dns/b-run.sh EXPERIMENT...
 #
-#   4        time to first byte: ways direct (A's way the encrypted one, the default tunnel, or the encrypted ways
-#            censored), the lab peer's tunnel and the test tool; A, B fetch on, B fetch off (fetch off on the
+#   4        time to first byte: ways direct (A's way the encrypted one, the default tunnel, or its presets' rung with
+#            ODoH censored), the lab peer's tunnel and the test tool; A, B fetch on, B fetch off (fetch off on the
 #            encrypted way, the tunnel and the tool only); fresh and warm names, B_TRIES tries each (20)
 #   5        breakage: the image's apps (Chrome, YouTube, Maps, GMS, which need the engine's own resolvers, so this part
 #            runs first) and the project's fixtures (the workload app's TCP, UDP and two names of one address, WebView,
@@ -176,13 +176,31 @@ note_status() {
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$(b_status)" \
         "$(sed -n 's/^ *dns-way //p' <<<"$all" | head -1)" "$(sed -n 's/^ *dns-unnamed //p' <<<"$all" | head -1)" \
         "$(sed -n 's/^ *private-dns //p' <<<"$all" | head -1)" >>"$OUT/status.tsv"
+    [ "$VENUE" != emulator ] || [ "$3" = before ] || standin_failures "$1" "$2" <<<"$all"
+}
+# The flows of the dump on stdin to stand-ins that did not open, new since the last call: rows of standin-failures.tsv
+# (the experiment $1, the case $2, protocol, UID, package, outcome, the flow's name), so that B's `failed` count says
+# whose connections it counts. The emulator's only: on the A40 they would name its apps' real destinations.
+standin_failures() {
+    sed -n 's/^ *flow //p' | awk 'BEGIN { OFS = "\t" } { split($3, d, ":"); if (d[1] ~ /^198\.1[89]\./ && $5 != "opened") {
+            n = $11; for (i = 12; i <= NF; i++) n = n " " $i; print $1, $4, $5, n } }' | sort -u >"$WORK/failures.now"
+    touch "$WORK/failures.seen"
+    [ -s "$WORK/packages" ] || adb shell cmd package list packages -U </dev/null | tr -d '\r' >"$WORK/packages"
+    comm -13 "$WORK/failures.seen" "$WORK/failures.now" | while IFS=$'\t' read -r protocol uid outcome name; do
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$protocol" "$uid" \
+            "$(sed -n "s/^package:\([^ ]*\) uid:$uid\$/\1/p" "$WORK/packages" | head -1)" "$outcome" "$name"
+    done >>"$OUT/standin-failures.tsv"
+    sort -u "$WORK/failures.seen" "$WORK/failures.now" -o "$WORK/failures.seen"
 }
 
 # --- the labs and the device's setup --------------------------------------------------------------------------------
 
+# Every encrypted front of the DNS lab to the mode $1, or only the fronts named after it; `pass` always lets every one
+# pass again.
 censor_encrypted() {
-    local front
-    for front in "${ENCRYPTED_FRONTS[@]}"; do "$LAB" censor "$front" "$1" >/dev/null; done
+    local front fronts=("${ENCRYPTED_FRONTS[@]}")
+    [ "$1" = pass ] || [ $# -lt 2 ] || fronts=("${@:2}")
+    for front in "${fronts[@]}"; do "$LAB" censor "$front" "$1" >/dev/null; done
     if [ "$1" = pass ]; then CENSORED=0; else CENSORED=1; fi
 }
 
@@ -487,7 +505,13 @@ experiment_4() {
             tool_start --es map "${map%,}"
         fi
         route_way "$way"
-        [ "$way" != direct-censored ] || censor_encrypted drop
+        # ODoH censored (the relay and both targets, whose fronts also serve the targets' own DoH): A's way is then
+        # its lowest encrypted rung, the presets. Not every encrypted front, which would leave A no rung at all here:
+        # its next one, the tool's path, reaches the same censored fronts in this lab, unlike a real tool's far end.
+        if [ "$way" = direct-censored ]; then
+            censor_encrypted drop relay target-a target-b
+            result "4 direct-censored censors relay target-a target-b (drop): A's way is the presets' rung; the tool's rung is not measured here"
+        fi
         port=$PORT
         [ "$way" != tunnel ] || port=8080
         m=0
