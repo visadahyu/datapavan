@@ -5,7 +5,8 @@
 #
 # - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new
 #   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top, "am start -W"
-#   bounded;
+#   bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens, and the
+#   arguments it refuses;
 # - lab/gaps-tools/snapshots.sh against a temporary local tag in a throwaway repository: a sums file at HEAD that is
 #   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
 # - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
@@ -15,8 +16,9 @@
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
 #   fails part-way with no trigger in what it wrote, a public "failed" line; and one that fails after its steps with a
-#   trigger in what it wrote, held. These need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free
-#   beside the emulator's 4 GB); where it does not hold, as on CI's runners, they are said NOT RUN.
+#   trigger in what it wrote, held; and a one-vpn run of the part advanced with no Advanced build, refused. These
+#   need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free beside the emulator's 4 GB); where it
+#   does not hold, as on CI's runners, they are said NOT RUN.
 # Everything is written under build/gaps-shell-test/, which each run makes anew.
 set -euo pipefail
 
@@ -97,6 +99,48 @@ expect com.google.android.permissioncontroller "$(resumed_package <<'EOF'
   topResumedActivity=ActivityRecord{c0ffee u0 com.android.settings/.Settings t13}
 EOF
 )" "the screen on top, the first line"
+
+# M2's one-vpn: the VPN networks of dumpsys connectivity, as Android 12 and later and Android 10 and 11 print them.
+expect "netid=102 state=CONNECTED owner=10209 extra=VPN:org.visadahyu.lab.gapsobserver
+netid=105 state=CONNECTED owner=10321 extra=(none)
+netid=106 state=DISCONNECTED owner=10322 extra=(none)" "$(vpn_agents <<'EOF'
+  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[HSPA] CONNECTED extra: x} nc{[ Transports: CELLULAR Capabilities: INTERNET&NOT_VPN OwnerUid: 1001 ]}}
+  NetworkAgentInfo{network{102}  handle{3}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver} nc{[ Transports: WIFI|VPN OwnerUid: 10209 ]}}
+  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, reason: agentConnect, extra: (none)]}  network{105}  nc{[ Transports: VPN OwnerUid: 10321 ]}}
+  NetworkAgentInfo{ ni{[type: VPN[], state: DISCONNECTED/DISCONNECTED, reason: agentConnect, extra: (none)]}  network{106}  nc{[ Transports: VPN EstablishingAppUid: 10322]}}
+  NetworkAgentInfo{network{102}  handle{3}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver} nc{[ Transports: WIFI|VPN OwnerUid: 10209 ]}}
+EOF
+)" "the VPN networks, each once, on Android 10 to 17"
+expect "" "$(vpn_agents <<<'  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}')" "no VPN network"
+# What one-vpn taps on Android's VPN screens: a gear within its row only, a switch's state, a dialog's positive button.
+cat >"$H/vpn.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
+<node text="" bounds="[0,300][1080,450]"><node text="Gaps observer (lab)" resource-id="android:id/title" bounds="[100,320][700,380]"/><node text="" resource-id="com.android.settings:id/settings_button" content-desc="Settings" bounds="[950,320][1050,420]"/></node>
+<node text="" bounds="[0,450][1080,600]"><node text="Gaps observer B (lab)" resource-id="android:id/title" bounds="[100,470][700,530]"/></node>
+<node text="" bounds="[0,600][1080,750]"><node text="" bounds="[0,600][900,750]"><node text="Always-on VPN" resource-id="android:id/title" bounds="[100,620][700,680]"/></node><node text="" checkable="true" checked="true" enabled="false" bounds="[950,640][1050,700]"/></node>
+</node></hierarchy>
+EOF
+expect "1000 370" "$(ui_find gear "$H/vpn.xml" "Gaps observer (lab)")" "the gear of A's row"
+ui_find gear "$H/vpn.xml" "Gaps observer B (lab)" >/dev/null && fail "a gear found outside the row of B, which has none"
+ok
+expect "on false 1000 670" "$(ui_find switch "$H/vpn.xml" "Always-on VPN")" "a switch's state, enabled or not, and centre"
+ui_find dialog "$H/vpn.xml" >/dev/null && fail "a dialog where there is none"
+ok
+cat >"$H/dialog.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
+<node text="Replace existing VPN?" resource-id="android:id/alertTitle" bounds="[100,800][900,860]"/><node text="Your VPN
+will be replaced." resource-id="android:id/message" bounds="[100,900][900,1000]"/>
+<node text="CANCEL" resource-id="android:id/button2" bounds="[500,1100][700,1200]"/><node text="REPLACE" resource-id="android:id/button1" bounds="[700,1100][900,1200]"/>
+</node></hierarchy>
+EOF
+expect "800 1150	Replace existing VPN?	Your VPN will be replaced." "$(ui_find dialog "$H/dialog.xml")" "a dialog's positive button, title and message"
+# lab/run.sh's arguments for one-vpn, refused before it touches anything: a part it needs, one part, no observer.
+for args in "" "--parts bogus" "--parts slot,owner" "--parts owner --observer reference"; do
+    code=0
+    # shellcheck disable=SC2086
+    "$REAL/lab/run.sh" one-vpn 35 $args >/dev/null 2>&1 || code=$?
+    expect 2 "$code" "one-vpn refused with '$args'"
+done
 
 # --- lab/gaps-tools/snapshots.sh against a local tag ----------------------------------------------------------------
 S="$H/snapshots"
@@ -357,4 +401,10 @@ ok
 contains "$(tail -1 "$HOLD")" "which ended part-way" "the late hold's ledger line"
 expect $((held_before + 1)) "$(wc -l <"$HOLD")" "one hold line"
 contains "$(tail -1 "$LEDGER")" ",failed,exit 1 at boot 1 of 2" "the public ledger's last line is still the failed run's"
+# one-vpn's part advanced takes the pinned Advanced build as its first VPN: without one, the run is refused, and its
+# ledger line names the part.
+code=0
+env NETWORK_APK="$H/no-such.apk" "$R/lab/run.sh" one-vpn 35 --parts advanced --out "$R/build/gaps-out/advanced" >"$H/advanced.log" 2>&1 || code=$?
+expect 2 "$code" "one-vpn advanced without Advanced ($(tail -1 "$H/advanced.log"))"
+contains "$(tail -1 "$LEDGER")" ",one-vpn,35,advanced,m1,-,refused,no debug build of Advanced" "the refused one-vpn run's ledger line"
 echo "lab shell paths: $passed checks passed"

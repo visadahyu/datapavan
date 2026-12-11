@@ -70,3 +70,89 @@ start_w_within() {
     [ "$code" -ne 124 ] || echo "am start -W $* did not return within $within s" >&2
     return "$code"
 }
+
+# The VPN networks of `dumpsys connectivity` on stdin (M2's one-vpn): one line "netid=<n> state=<s> owner=<uid|->
+# extra=<word|->" for each NetworkAgentInfo line whose ni is a VPN's, as Android 12 and later ("ni{VPN CONNECTED extra:
+# ...}") and Android 10 and 11 ("ni{[type: VPN[], state: CONNECTED/CONNECTED, ... extra: ...]}") print it; the state is
+# the first word of either; the owner is the capabilities' "OwnerUid: N", or Android 10's "EstablishingAppUid: N". A
+# line listed twice in the dump is printed once. Nothing when no VPN is listed.
+vpn_agents() {
+    awk '/NetworkAgentInfo/ && /ni *\{ *(VPN |\[type: VPN)/ {
+        netid = "-"; state = "-"; owner = "-"; extra = "-"
+        if (match($0, /network *\{ *[0-9]+ *\}/)) { s = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", s); netid = s }
+        if (match($0, /ni *\{ *VPN [A-Z_]+/)) { s = substr($0, RSTART, RLENGTH); sub(/.* /, "", s); state = s }
+        else if (match($0, /state: *[A-Z_]+/)) { s = substr($0, RSTART, RLENGTH); sub(/state: */, "", s); state = s }
+        if (match($0, /(OwnerUid|EstablishingAppUid): *[0-9]+/)) { s = substr($0, RSTART, RLENGTH); sub(/^[A-Za-z]*: */, "", s); owner = s }
+        if (match($0, /extra: *[^ },]+/)) { s = substr($0, RSTART, RLENGTH); sub(/extra: */, "", s); sub(/\]+$/, "", s); if (s != "") extra = s }
+        line = "netid=" netid " state=" state " owner=" owner " extra=" extra
+        if (!(line in seen)) { seen[line] = 1; print line }
+    }'
+}
+
+# Finds, in the uiautomator dump $2, what M2's one-vpn taps on Android's own VPN screens, and prints where:
+#   gear LABEL      the gear of the row whose text is exactly LABEL (a VPN app's row on the VPN screen): the element
+#                   whose resource-id ends in ":id/settings_button", or whose content-desc is "Settings", inside the
+#                   smallest element that holds both it and the row's text; prints "x y", its centre
+#   switch TITLE    the switch of the preference whose text is exactly TITLE: the checkable element inside the smallest
+#                   element that holds both; prints "<on|off> <enabled true|false> x y"
+#   dialog          an AlertDialog's positive button (resource-id android:id/button1); prints "x y<TAB>title<TAB>message",
+#                   the title and message as one line each, or nothing
+# Fails (status 1) when nothing is found, or when the element found would hold two preferences' titles
+# (android:id/title) or two such targets: a tap never lands outside the row it was meant for.
+ui_find() {
+    python3 -I - "$@" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+what, path = sys.argv[1], sys.argv[2]
+arg = sys.argv[3] if len(sys.argv) > 3 else ""
+try:
+    root = ET.parse(path).getroot()
+except (ET.ParseError, OSError):
+    sys.exit(1)
+parent = {child: node for node in root.iter() for child in node}
+def centre(node):
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not m:
+        return None
+    l, t, r, b = map(int, m.groups())
+    return f"{(l + r) // 2} {(t + b) // 2}"
+def ancestors(node):
+    while node in parent:
+        node = parent[node]
+        yield node
+def within(text, wanted):
+    for node in root.iter("node"):
+        if node.get("text") != text:
+            continue
+        for up in ancestors(node):
+            # Past the row: an element that holds the titles of two preferences holds two rows.
+            if sum(1 for n in up.iter("node") if n.get("resource-id") == "android:id/title") > 1:
+                return None
+            found = [n for n in up.iter("node") if wanted(n)]
+            if len(found) == 1:
+                return found[0]
+            if found:
+                return None
+    return None
+if what == "gear":
+    gear = within(arg, lambda n: n.get("resource-id", "").endswith(":id/settings_button") or n.get("content-desc") == "Settings")
+    if gear is None or centre(gear) is None:
+        sys.exit(1)
+    print(centre(gear))
+elif what == "switch":
+    switch = within(arg, lambda n: n.get("checkable") == "true")
+    if switch is None or centre(switch) is None:
+        sys.exit(1)
+    print(("on" if switch.get("checked") == "true" else "off"), switch.get("enabled", "true"), centre(switch))
+elif what == "dialog":
+    button = next((n for n in root.iter("node") if n.get("resource-id") == "android:id/button1"), None)
+    if button is None or centre(button) is None:
+        sys.exit(1)
+    def text(rid):
+        node = next((n for n in root.iter("node") if n.get("resource-id") == rid), None)
+        return " ".join((node.get("text") or "").split()) if node is not None else ""
+    print(centre(button) + "\t" + (text("android:id/alertTitle") or "-") + "\t" + (text("android:id/message") or "-"))
+else:
+    sys.exit(2)
+PY
+}
