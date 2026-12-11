@@ -1,0 +1,11 @@
+behaviour indicators
+android 11
+api 30
+date 2026-12-11T12:57:04Z
+probe_commit 9dd95ff7dba1
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 1
+boots 2
+observers none,none
+run runs/20261211T125704Z-indicators-api30

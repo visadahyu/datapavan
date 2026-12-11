@@ -120,3 +120,13 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-11-29T20:50:19Z,20261129T205012Z-short-lived-api37,short-lived,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
 2026-11-29T20:50:27Z,20261129T205019Z-carried-by-system-api37-resolver,carried-by-system,37,resolver,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
 2026-11-29T20:50:35Z,20261129T205027Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the emulators would use 36 of the machine's threads; at most 20; all but four
+2026-12-11T12:23:18Z,20261211T114950Z-indicators-api34,indicators,34,-,m1,-,done,rows in build
+2026-12-11T12:23:20Z,20261211T114950Z-indicators-api34,indicators,34,-,m1,-,promoted,runs/20261211T114950Z-indicators-api34
+2026-12-11T12:57:02Z,20261211T125320Z-loopback-api35,loopback,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-12-11T12:57:04Z,20261211T125320Z-loopback-api35,loopback,35,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261211T125320Z-loopback-api35
+2026-12-11T13:00:39Z,20261211T125704Z-indicators-api30,indicators,30,-,m1,-,done,rows in build
+2026-12-11T13:00:40Z,20261211T125704Z-indicators-api30,indicators,30,-,m1,-,promoted,runs/20261211T125704Z-indicators-api30
+2026-12-11T13:21:10Z,20261211T130040Z-short-lived-api29,short-lived,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the computer was not quiet for 20 minutes (quiet gate): load=9.09 other=42%
+2026-12-11T14:11:39Z,20261211T135110Z-short-lived-api29,short-lived,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the computer was not quiet for 20 minutes (quiet gate): load=9.62 other=406%
+2026-12-11T15:02:07Z,20261211T144139Z-short-lived-api29,short-lived,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the computer was not quiet for 20 minutes (quiet gate): load=5.77 other=271%
+2026-12-11T15:52:36Z,20261211T153207Z-short-lived-api29,short-lived,29,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,refused,boot 1 of 10 (advanced): the computer was not quiet for 20 minutes (quiet gate): load=5.32 other=219%

@@ -1,0 +1,19 @@
+behaviour loopback
+android 15
+api 35
+date 2026-12-11T12:53:20Z
+probe_commit 9dd95ff7dba1
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 1
+boot 1/4
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261211T125320Z-loopback-api35/boot-1
+beside_before load=11.75,13.25,13.99 mem_available_mb=41086 emulators=0 busy=rustc:260%,other:40%
+beside_after load=12.51,13.26,13.96 mem_available_mb=36779 emulators=1 busy=rustc:137%,other:110%
+alone yes
+capture_sha256 85f55e3b7c56d10554a28630e4fc8eeb0cfc42f1e9cde4cff9790ae032242e3d

@@ -1,0 +1,14 @@
+behaviour loopback
+android 15
+api 35
+date 2026-12-11T12:53:20Z
+probe_commit 9dd95ff7dba1
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 1
+boots 4
+observers advanced,reference,reference,advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+observer_apk_sha256 73e0c38977f6b6f3ccd6f64f816d9a26ac33f778588908a36fabe25557fa3ee7
+run runs/20261211T125320Z-loopback-api35
