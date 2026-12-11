@@ -161,7 +161,8 @@ run's `run.txt`.
   - `owner`: "no app learns which other app holds the VPN": `getOwnerUid()` "will only be populated for VPN... and
     only for the network they own" (`NetworkCapabilities`). The probe, the reader for target 29 and the visible
     control each read, with no VPN, then with A alone, then with B installed and consented beside it, A's tunnel
-    taking the lab's apps and then every app, then A always-on without and with "Block connections without VPN": the
+    taking the lab's apps and then every app, then with A's VPN consent taken back and given again while B stays, then
+    A always-on without and with "Block connections without VPN": the
     owner and administrator UIDs of each VPN network, its capabilities and transport info as text, the always-on
     settings by name and the whole secure settings table, the VPN consent of each VPN app it can see, the apps that
     declare a VPN service, the VPN's link properties, and the owner of one of its own sockets; each answer or

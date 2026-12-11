@@ -13,7 +13,7 @@
 #   pre-registration's last commit, a commit not in the repository, and an Advanced build unrecorded, not its record's,
 #   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger; and
 #   M2's (docs/platform-gaps/M2-PREREGISTRATION.md): a one-vpn run under M1's purpose, m2 for another behaviour, a boot
-#   without its record of no special access or with one, the part advanced without a build, with M1's, or while
+#   without its special_access line or with GET_APP_OPS_STATS or hidden_api_policy in it (its grants recorded, not refused), the part advanced without a build, with M1's, or while
 #   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page;
 # - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
@@ -29,6 +29,16 @@ REAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CLASSES="$REAL/build/gaps-tools/classes"
 [ -d "$CLASSES" ] || { echo "build the gaps tools first: lab/gaps-tools/build.sh" >&2; exit 2; }
 H="$REAL/build/gaps-shell-test"
+# The fake adb's logcat stream is a tail that a run started in the background does not always end (a run refused
+# before its cleanup leaves it): every such tail on this test's own stream is ended when the test ends, by its exact
+# arguments, never by a pattern that could match another checkout's.
+stop_fake_streams() {
+    local pid
+    for pid in $(ps -eo pid=,args= | awk -v f="$H/state/logcat" '$2 == "tail" && $NF == f {print $1}'); do
+        kill "$pid" 2>/dev/null || true
+    done
+}
+trap stop_fake_streams EXIT
 rm -rf "$H"
 mkdir -p "$H/home"
 export HOME="$H/home" GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=lab GIT_AUTHOR_EMAIL=lab@example.invalid \
@@ -289,6 +299,11 @@ alone yes
 refused "$(synthetic_m2 m2-hidden slot "special_access run_grants=none hidden_api_policy=1 get_app_ops_stats_granted=none
 alone yes
 ")" "a reader may have had special access"
+# The grants a boot's steps made are recorded and never refused: a run that lists the probe's ACCESS_LOCAL_NETWORK and
+# the lab VPNs' consents passes the gate and reaches the rows' check.
+refused "$(synthetic_m2 m2-grants slot "special_access run_grants=org.visadahyu.lab.gapsprobe:ACCESS_LOCAL_NETWORK,org.visadahyu.lab.gapsobserver:ACTIVATE_VPN hidden_api_policy=null get_app_ops_stats_granted=none
+alone yes
+")" "is not what GapsRows makes of its raw output now"
 refused "$(synthetic_m2 m2-advanced-none advanced "$ACCESS
 alone yes
 ")" "names no build of Advanced (network_apk_sha256)"

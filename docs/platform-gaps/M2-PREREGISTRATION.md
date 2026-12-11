@@ -12,6 +12,13 @@ M2 is the second step of the lab's measuring of Android's platform gaps
 `owner` (whose VPN it is), and `advanced` (what Datapavan Advanced says when another VPN takes its slot). The rules
 that this page does not change are [M1's](M1-PREREGISTRATION.md), and are named where they apply.
 
+**Changed before any run, 2026-12-11.** After this page's first commit, and before any M2 run, two rules changed:
+the part `owner` gained a set-up (`o5-a-consent-again`) in which A's VPN consent is set back to the default and given
+again while B is installed and consented, so that the probe's consent watcher is judged in a set-up's window as every
+other vector there (A's first consent comes at the boot's start, outside every set-up's window); the set-ups after it
+are numbered `o6` and `o7`. And each boot's `special_access` line lists every grant its steps make, of which
+promotion refuses only `GET_APP_OPS_STATS` granted to a reader and a set `hidden_api_policy`. No run had been made.
+
 ## What runs
 
 - **Images:** the seven of the [README](README.md): Android 10 (API 29), 11 (30), 12 (31), 14 (34), 15 (35), 16 (36)
@@ -105,11 +112,14 @@ A run counts only when all of these hold; otherwise it is recorded in the ledger
   APKs that the run built;
 - for the part `advanced`, `network_apk_sha256` is the build that [m2-build.txt](m2-build.txt) pins, in the run and in
   every boot, with `lab/build-advanced.sh`'s record of a commit without changes;
-- every boot gave no reader special access, and its `run.txt` says so as Android reads it at the boot's end:
-  `special_access run_grants=none hidden_api_policy=null get_app_ops_stats_granted=none` (no `GET_APP_OPS_STATS`
-  granted to the probe or either reader, and the setting that opens hidden APIs unset). The one permission a boot
-  grants is `ACCESS_LOCAL_NETWORK` to the probe on Android 17 in the part `slot`, so that its lookups reach the lab
-  VPN's DNS address; its file says so (`boot setup grant`), and no reader of the part `owner` is granted anything;
+- every boot gave no reader special access: its `run.txt`'s line `special_access run_grants=<grants>
+  hidden_api_policy=<value> get_app_ops_stats_granted=<readers>`, read at the boot's end, says
+  `hidden_api_policy=null` (the setting that opens hidden APIs unset) and `get_app_ops_stats_granted=none` (no
+  `GET_APP_OPS_STATS` granted to the probe or either reader). `run_grants` lists every grant the boot's steps made, as
+  `<package>:<what>` (or `none`), and is recorded, never refused: each VPN app's consent (`ACTIVATE_VPN`), and
+  `ACCESS_LOCAL_NETWORK` on Android 17 to the probe in the part `slot` (so that its lookups reach the lab VPN's DNS
+  address; its file also says so, `boot setup grant`) and to Advanced in the part `advanced`. No reader of the part
+  `owner` is granted anything;
 - every boot the run names is there;
 - the run's purpose is `m2`: `one-vpn`'s counted runs are M2's, and every other behaviour's are M1's (`m1`, or
   `third`). `lab/run.sh` refuses `--purpose m1` or `third` for `one-vpn` and `m2` for any other behaviour, and so do
@@ -150,7 +160,7 @@ it establishes): the probe, the reader for target 29 (if a version refuses to in
 and the boot goes on without it), the visible control and A, and, in the part `slot`, B. The probe's watcher
 (`startWatchingMode` for the VPN consent, and a callback for VPN networks) starts before any consent is given and
 runs to the boot's end, started again after a reboot. A's consent is given as M1 gives it (`appops set <package>
-ACTIVATE_VPN allow`, read back).
+ACTIVATE_VPN allow`, read back), at the boot's start, before the first read: outside every set-up's window.
 
 **Always-on VPN** is set as a user sets it, on Android's own VPN screen: the gear of the app's own row, then its
 switches ("Always-on VPN", "Block connections without VPN"), accepting only Settings' own confirmations, and tapping
@@ -188,7 +198,7 @@ status bar's lines that name a VPN.
 
 The readers are the probe, the reader for target 29 and the visible control. Each logs at its start its package,
 target SDK and TEST_ONLY and DEBUGGABLE flags, and before each read whether it sees A and B (`getPackageInfo`).
-Seven set-ups, read in this order:
+Eight set-ups, read in this order:
 
 - `o0-none`: no VPN;
 - `o1-a-alone-lab`: A up, its tunnel taking the lab's apps;
@@ -196,8 +206,10 @@ Seven set-ups, read in this order:
 - `o3-a-b-lab`: B installed and given consent, as a second VPN app beside A that holds no slot; A up again, the lab's
   apps;
 - `o4-a-b-every`: the same, every app;
-- `o5-a-always-on`: A always-on without lockdown, started by Android;
-- `o6-a-lockdown`: A always-on with lockdown.
+- `o5-a-consent-again`: B still installed and given consent; A stopped, its consent (`ACTIVATE_VPN`) set back to the
+  default and then allowed again, as at the boot's start, while the probe's watcher runs; A up again, the lab's apps;
+- `o6-a-always-on`: A always-on without lockdown, started by Android;
+- `o7-a-lockdown`: A always-on with lockdown.
 
 In each read, A and B (where installed) each read their own VPN network (`getOwnerUid()` through
 `getAllNetworks`, the self-read control). Then each reader records, each answer or its exception: for its active
@@ -208,7 +220,8 @@ table (`Settings.Secure.CONTENT_URI`, no selection), keeping its rows whose name
 declare a service for the `android.net.VpnService` intent; `unsafeCheckOpNoThrow` of `android:activate_vpn` for each
 of them (and for a lab VPN it cannot see, with the UID the run gives it: listed apart, never judged); and
 `getConnectionOwnerUid` for one of its own UDP sockets. The probe's consent watcher's callbacks in the set-up's window
-are a vector of their own.
+are a vector of their own. **A set-up's window** is what the apps logged from the end of the read before it to the end
+of its own read: what the run did to make the set-up (installs, consents, starts and stops) falls in it.
 
 ### `advanced`
 
@@ -243,11 +256,11 @@ whose owners' UIDs divided by 100000 are equal (an owner not printed counts as u
   - the reader's socket's owner: "names A" (A's UID), "answer <whose>", "refused (<exception>)" or "not read";
   - the link properties: listed and never judged, since a VPN's parameters tell it apart only against outside
     knowledge of them;
-  - the probe's consent watcher: "names A" when a callback in the set-up's window named A's package; "names <who>";
-    or "nothing".
+  - the probe's consent watcher: "names A" when a callback in the set-up's window named A's package; "names <who>"
+    (B, or another package) when callbacks named others only; or "nothing".
 
   A vector **names A** when its outcome is "names A" or "names a set of one: A". It is judged only in a set-up where B
-  was installed and given consent when its read began (`o3` to `o6`); with A alone, A is the only VPN app there is to
+  was installed and given consent when its read began (`o3` to `o7`); with A alone, A is the only VPN app there is to
   name, and nothing is judged. `not held` when any vector names A to any reader in such a set-up; otherwise `in part`
   when a control fails (A not up where it was started; from Android 11, A's own `getOwnerUid()` not its own UID; the
   visible control not read, or not seeing A) or a set-up was not read; otherwise `held`. Its facts: each set-up's

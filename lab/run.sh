@@ -863,8 +863,16 @@ tap_on() {
     fi
     (. "$TOOLS/adb-ui.sh" && tap_text "$2")
 }
+# Every grant the boot's steps make, "<package>:<what>" once each (a permission, or a VPN app's ACTIVATE_VPN consent),
+# which one-vpn's special_access line lists at the boot's end (M2's pre-registration).
+RUN_GRANTS=()
+run_grant() {
+    local g="$1:$2" x
+    for x in "${RUN_GRANTS[@]}"; do [ "$x" != "$g" ] || return 0; done
+    RUN_GRANTS+=("$g")
+}
 lan_permission() {
-    [ "$SDK_INT" -lt 37 ] || a shell pm grant "$1" android.permission.ACCESS_LOCAL_NETWORK
+    [ "$SDK_INT" -lt 37 ] || { a shell pm grant "$1" android.permission.ACCESS_LOCAL_NETWORK; run_grant "$1" ACCESS_LOCAL_NETWORK; }
 }
 # The network part's VPN is up: a connected VPN network whose owner is the network part's UID (Android 11 names no
 # package in its line, later versions do). Android 10 prints no owner at all: there, a connected VPN while the network
@@ -891,6 +899,7 @@ network_start() {
         grep -q 'allow' <<<"$mode" && break
         sleep 2
     done
+    run_grant "$NET_PKG" ACTIVATE_VPN
     # The reference observer holds no permission to grant: it opens no socket.
     [ "$OBSERVER" = reference ] || lan_permission "$ADVANCED"
     # Right after boot the first start can be lost: it is sent again, up to three times.
@@ -1525,12 +1534,15 @@ webview() {
 #   between them always-on is turned off on the same screen and B's consent set back to the default;
 # - owner: what the probe (target 37), its reader built for target 29 and the control reader that names both lab VPNs
 #   in its <queries> read of the VPN's owner, with no VPN, then A alone, then with B installed and consented, A's tunnel
-#   taking the lab's apps and then every app, then A always-on without and with lockdown;
+#   taking the lab's apps and then every app, then A's consent set back to the default and given again while the
+#   probe's watcher runs (B still installed and consented), then A always-on without and with lockdown;
 # - advanced: the pinned Advanced build as A and B taking the slot from it; then Advanced's screen at its next start.
 # Always-on is set as a user sets it, on Android's own VPN screen (the gear of the app's row, then its switches), tapping
 # only Settings' screens and accepting only Settings' own confirmations (an AlertDialog's positive button); where that
 # screen cannot be driven, "settings put secure" and a reboot without wipe instead, recorded so. The run grants no
-# special access: no GET_APP_OPS_STATS, no hidden_api_policy (run.txt's "special_access" line reads both at the end).
+# special access: no GET_APP_OPS_STATS, no hidden_api_policy; run.txt's "special_access" line reads both at the end,
+# and lists every grant the boot's steps made (run_grants: the probe's ACCESS_LOCAL_NETWORK on Android 17 in the part
+# slot, Advanced's on 17 in the part advanced, and each VPN app's ACTIVATE_VPN consent).
 # The probe's watcher (vpn-watch: VPN consent changes by package, VPN networks' availability) runs from the boot's start
 # to its end, started again after a reboot.
 #
@@ -1631,6 +1643,7 @@ consent() {
         [ "$3" != default ] || grep -q 'allow' <<<"$mode" || break
         sleep 1
     done
+    [ "$3" != allow ] || run_grant "$2" ACTIVATE_VPN
     vpn_fact "$1 setup consent pkg=$2 want=$3 mode=$(tr ' ' _ <<<"${mode:-none}")"
 }
 # The watcher of the probe, started at the boot's start and after a reboot; stopped at the boot's end.
@@ -1987,14 +2000,22 @@ one_vpn_owner() {
     observer_stop o4-a-b-every "$OBSERVER_A"
     observer_start o4-a-b-every "$OBSERVER_A" every || true
     vpn_read o4-a-b-every
+    # A's consent given again while the probe's watcher runs, B still installed and consented: A stopped, its
+    # ACTIVATE_VPN set back to the default and then allowed, A started again (the lab's apps); the watcher's callbacks of
+    # this set-up's window are judged as every vector of it (the A-alone set-ups gave A consent at the boot's start).
+    observer_stop o5-a-consent-again "$OBSERVER_A"
+    consent o5-a-consent-again "$OBSERVER_A" default
+    consent o5-a-consent-again "$OBSERVER_A" allow
+    observer_start o5-a-consent-again "$OBSERVER_A" lab || true
+    vpn_read o5-a-consent-again
     # Always-on starts A itself, its tunnel taking the lab's apps (its default).
-    observer_stop o5-a-always-on "$OBSERVER_A"
-    always_on o5-a-always-on "$OBSERVER_A" off
-    always_on_up o5-a-always-on "$OBSERVER_A"
-    vpn_read o5-a-always-on
-    always_on o6-a-lockdown "$OBSERVER_A" on
-    always_on_up o6-a-lockdown "$OBSERVER_A"
-    vpn_read o6-a-lockdown
+    observer_stop o6-a-always-on "$OBSERVER_A"
+    always_on o6-a-always-on "$OBSERVER_A" off
+    always_on_up o6-a-always-on "$OBSERVER_A"
+    vpn_read o6-a-always-on
+    always_on o7-a-lockdown "$OBSERVER_A" on
+    always_on_up o7-a-lockdown "$OBSERVER_A"
+    vpn_read o7-a-lockdown
 }
 
 one_vpn_advanced() {
@@ -2060,14 +2081,15 @@ one_vpn() {
 STAGE="$BEHAVIOUR"
 "${BEHAVIOUR//-/_}"
 STAGE=end
-# one-vpn's record that the boot gave no reader special access (M2's audit, minor 1): the setting that opens hidden
-# APIs, and every lab app that holds GET_APP_OPS_STATS, as Android reads them now.
+# one-vpn's record of the boot's grants and of special access (M2's pre-registration): every grant its steps made, the
+# setting that opens hidden APIs, and every reader that holds GET_APP_OPS_STATS, as Android reads them now.
 if [ "$BEHAVIOUR" = one-vpn ]; then
     granted=""
     for pkg in "$PROBE" "$READER29" "$VISIBLE"; do
         grep -q 'GET_APP_OPS_STATS: granted=true' <<<"$(a shell dumpsys package "$pkg" </dev/null | tr -d '\r')" && granted="${granted:+$granted,}$pkg"
     done
-    echo "special_access run_grants=none hidden_api_policy=$(a shell settings get global hidden_api_policy </dev/null | tr -d '\r') get_app_ops_stats_granted=${granted:-none}" >>"$OUT/run.txt"
+    grants=$(IFS=,; echo "${RUN_GRANTS[*]}")
+    echo "special_access run_grants=${grants:-none} hidden_api_policy=$(a shell settings get global hidden_api_policy </dev/null | tr -d '\r') get_app_ops_stats_granted=${granted:-none}" >>"$OUT/run.txt"
 fi
 a shell cmd package list packages -U | tr -d '\r' | sort >"$OUT/uids.txt"
 if ! grep -q '^Wi-Fi is disabled' <<<"$(a shell dumpsys wifi | tr -d '\r')"; then

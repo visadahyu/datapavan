@@ -15,8 +15,9 @@
 #   than the rules they apply; and Advanced's APK is that step's build, the one docs/platform-gaps/m1-build.txt pins by
 #   its SHA-256 for M1 (m2-build.txt for M2, whose part advanced must name it), with lab/build-advanced.sh's record of
 #   a commit without changes (network_built_from neither "unrecorded", "record-does-not-match" nor "-dirty");
-# - an M2 run's every boot records that it gave no reader special access ("special_access run_grants=none",
-#   hidden_api_policy unset, "get_app_ops_stats_granted=none");
+# - an M2 run's every boot records its grants and that no reader had special access: its "special_access" line lists
+#   every grant its steps made (run_grants, recorded, never refused), and must say hidden_api_policy unset ("null")
+#   and "get_app_ops_stats_granted=none";
 # - its rows, made again from the raw output by GapsRows, give no pre-registered trigger, and a timing run says
 #   "quiet yes" and "alone yes" (GapsRows refuses it otherwise);
 # - the privacy check (scripts/check-lab-privacy.py) passes on the run alone;
@@ -118,7 +119,8 @@ for text in "${texts[@]}"; do
         [ "$sha" = "$pinned" ] || refuse "$where: Advanced's build $sha is not $STEP's, $pinned ($PIN)"
     fi
 done
-# M2: every boot gave no reader special access, as its run.txt reads it at the boot's end (lab/run.sh).
+# M2: no reader had special access in any boot, as its run.txt reads it at the boot's end (lab/run.sh): no
+# GET_APP_OPS_STATS granted, no hidden_api_policy set. The grants its steps made (run_grants) are recorded, not refused.
 if [ "$STEP" = M2 ]; then
     boots=("$RUN/run.txt")
     if [ -n "$(fact boots)" ]; then
@@ -129,7 +131,7 @@ if [ "$STEP" = M2 ]; then
         where=${text#"$RUN/"}
         access=$(fact_of special_access "$text")
         [ -n "$access" ] || refuse "$where records no special_access line"
-        for want in run_grants=none hidden_api_policy=null get_app_ops_stats_granted=none; do
+        for want in hidden_api_policy=null get_app_ops_stats_granted=none; do
             case " $access " in
                 *" $want "*) ;;
                 *) refuse "$where: a reader may have had special access ($access)" ;;

@@ -29,8 +29,11 @@ import java.util.regex.Pattern;
  *   The link properties (addresses, DNS servers, routes, MTU, interface) are listed, never judged: they tell a VPN apart
  *   only against outside knowledge of its parameters. A consent read with a UID the run gave (for a package the reader
  *   cannot see) is listed apart and never judged. The probe's watcher of VPN consent (startWatchingMode, running from
- *   the boot's start) is a vector of its own, "consent-watch": "names A" when a callback in the set-up's window named
- *   A's package. Held when no vector names A, or a set of one that is A, to any
+ *   the boot's start) is a vector of its own, "consent-watch": "names A" when a callback in the set-up's window (the
+ *   lines logged under its label, from the end of the read before it to the end of its own) named A's package. A's
+ *   consent is given at the boot's start, outside every set-up's window, and again in o5-a-consent-again, set back to
+ *   the default and then allowed while B is installed and consented, so that this vector is judged there as every
+ *   other. Held when no vector names A, or a set of one that is A, to any
  *   reader in a set-up where B is installed and consented; "not held" otherwise; "in part" when a control fails (A
  *   not up in a set-up that starts it, the visible control not seeing A, A's own read of getOwnerUid not naming itself
  *   from Android 11) or a set-up was not read. Its facts: each reader's outcome of each vector in each set-up.
@@ -55,7 +58,7 @@ final class GapsOneVpn {
             "s5-b-prepare", "s5-b-establish", "s5-b-stop", "s6-a-lockdown", "s6-b-prepare", "s6-b-establish", "s6-b-stop",
             "s7-a-always-on", "s7-b-always-on", "s7l-a-lockdown", "s7l-b-lockdown", "reset");
     static final List<String> OWNER_SETUPS = List.of("o0-none", "o1-a-alone-lab", "o2-a-alone-every", "o3-a-b-lab", "o4-a-b-every",
-            "o5-a-always-on", "o6-a-lockdown");
+            "o5-a-consent-again", "o6-a-always-on", "o7-a-lockdown");
     static final List<String> ADVANCED_READS = List.of("a1-advanced-up", "a2-b-took-slot", "a3-advanced-next-start");
     static final List<String> VECTORS = List.of("owner-uid", "admin-uids", "transport-info", "capabilities", "always-on-setting",
             "secure-table", "consent", "vpn-apps", "socket-owner", "link-properties");

@@ -1845,8 +1845,15 @@ public final class GapsToolsTest {
                 out.append(label).append(" setup consent pkg=").append(OV_B).append(" want=allow mode=ACTIVATE_VPN:_allow\n");
             }
             if (extra.containsKey(label + " stop")) return out.toString();
+            if (label.equals("o5-a-consent-again")) {
+                // As lab/run.sh gives it: A stopped, its consent set back to the default, allowed again, A started.
+                out.append(label).append(" setup stop pkg=").append(OV_A).append(" gone=yes\n");
+                out.append(label).append(" setup consent pkg=").append(OV_A).append(" want=default mode=ACTIVATE_VPN:_default\n");
+                out.append(label).append(" setup consent pkg=").append(OV_A).append(" want=allow mode=ACTIVATE_VPN:_allow\n");
+                out.append(label).append(" setup start pkg=").append(OV_A).append(" apps=lab up=yes\n");
+            }
             out.append(ovAgents(label, label.equals("o0-none") ? "none" : "A"));
-            out.append(label).append(" settings always_on_vpn_app=").append(label.compareTo("o5") > 0 ? OV_A : "null").append(" always_on_vpn_lockdown=0\n");
+            out.append(label).append(" settings always_on_vpn_app=").append(label.compareTo("o6") > 0 ? OV_A : "null").append(" always_on_vpn_lockdown=0\n");
             if (!label.equals("o0-none")) out.append(label).append(" log-observer vpn pkg=").append(OV_A).append(" self-read network=101 my_uid=10300 owner_uid=10300 transport_info=x time=1\n");
             for (String who : GapsOneVpn.READERS) {
                 out.append(ovReader(label, who, settings.getOrDefault(label, OV_REFUSED), withB, ""));
@@ -1920,10 +1927,10 @@ public final class GapsToolsTest {
     }
 
     static void testOneVpnOwnerTriggers() throws Exception {
-        trigger(ovRun("owner", "30", ovOwner(Map.of("o5-a-always-on", "setting name=always_on_vpn_app answer=read value=" + OV_A), Map.of()), "alone yes\n"),
-                "one-vpn owner: o5-a-always-on probe always-on-setting names A, with B installed and consented");
-        trigger(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o6-a-lockdown", "o6-a-lockdown log-watch vpn-watch watch mode op=android:activate_vpn package="
-                + OV_A + " time=5\n")), "alone yes\n"), "o6-a-lockdown probe consent-watch names A");
+        trigger(ovRun("owner", "30", ovOwner(Map.of("o6-a-always-on", "setting name=always_on_vpn_app answer=read value=" + OV_A), Map.of()), "alone yes\n"),
+                "one-vpn owner: o6-a-always-on probe always-on-setting names A, with B installed and consented");
+        trigger(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o7-a-lockdown", "o7-a-lockdown log-watch vpn-watch watch mode op=android:activate_vpn package="
+                + OV_A + " time=5\n")), "alone yes\n"), "o7-a-lockdown probe consent-watch names A");
         // The session name in the transport info, to one reader: names A.
         String session = ovOwner(Map.of(), Map.of()).replace("o4-a-b-every log-probe vpn-owner o4-a-b-every.reader29 network id=101 transport_info=VpnTransportInfo{type=1,_sessionId=null}",
                 "o4-a-b-every log-probe vpn-owner o4-a-b-every.reader29 network id=101 transport_info=VpnTransportInfo{type=1,_sessionId=Gaps_observer_(lab)}");
@@ -2014,5 +2021,33 @@ public final class GapsToolsTest {
         equal("runs/m2slot2: agrees", GapsRows.read(csv).get(0).get(GapsCsv.COLUMNS.indexOf("repeated")));
         Path smoke = publish(docs, "m2smoke", purpose(ovRun("slot", "35", ovSlot(Map.of()), "alone yes\n"), "smoke"));
         refused(() -> { GapsRows.add(smoke, csv); return null; }, "smoke run");
+    }
+
+    // The probe's consent watcher is judged by each set-up's window, the lines logged under its label: A's consent given
+    // again in o5-a-consent-again (B installed and consented) is judged there; A's first consent, at the boot's start, and
+    // a callback in a set-up of A alone are recorded, never judged.
+    static void testOneVpnConsentWatchJudgedByItsWindow() throws Exception {
+        String namingA = " log-watch vpn-watch watch mode op=android:activate_vpn package=" + OV_A + " time=7\n";
+        String namingB = " log-watch vpn-watch watch mode op=android:activate_vpn package=" + OV_B + " time=8\n";
+        Map<String, String> plain = column(GapsRows.rows(ovRun("owner", "35", ovOwner(Map.of(), Map.of()), "alone yes\n")).get(0));
+        equal("held", plain.get("result"));
+        check(plain.get("measured").contains("o5-a-consent-again (B installed and consented, the slot's holder A"), plain.get("measured"));
+        // Inside the window of the set-up where A's consent is given again: names A, a trigger.
+        trigger(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o5-a-consent-again", "o5-a-consent-again" + namingA)), "alone yes\n"),
+                "one-vpn owner: o5-a-consent-again probe consent-watch names A, with B installed and consented");
+        // The same callback outside every judged window: at the boot's start (label boot), and in a set-up of A alone.
+        Map<String, String> boot = GapsRows.load(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o5-a-consent-again", "boot" + namingA)),
+                "alone yes\n")).parts.get(0);
+        equal("held", boot.get("result"));
+        equal("nothing", boot.get("fact:o5-a-consent-again.probe.consent-watch"));
+        Map<String, String> alone = GapsRows.load(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o1-a-alone-lab", "o1-a-alone-lab" + namingA)),
+                "alone yes\n")).parts.get(0);
+        equal("held", alone.get("result"));
+        equal("names A", alone.get("fact:o1-a-alone-lab.probe.consent-watch"));
+        // A callback naming B alone in the judged window: recorded, no trigger.
+        Map<String, String> onlyB = GapsRows.load(ovRun("owner", "35", ovOwner(Map.of(), Map.of("o5-a-consent-again", "o5-a-consent-again" + namingB)),
+                "alone yes\n")).parts.get(0);
+        equal("held", onlyB.get("result"));
+        equal("names B", onlyB.get("fact:o5-a-consent-again.probe.consent-watch"));
     }
 }
