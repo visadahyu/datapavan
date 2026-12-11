@@ -14,7 +14,7 @@ The release gates this release has not met yet (ADR 0039 names each one here, so
 
 Devices: the project's device tests ran on Samsung phones and Android emulators only; Datapavan Advanced was also run once on an Android TV box. Phones of other makers are not in its tests yet.
 
-Speed: the names of apps that go directly, asked through the default Oblivious DoH pair (numa to Cloudflare), were measured on 2026-12-09 from one residential network with scripts/dns-latency.py: a warm median 132 ms and a 95th percentile 22 ms above the network's own resolver, within ADR 0039's budget of 150 and 250 ms.
+Speed: the names of apps that go directly, asked through the default Oblivious DoH pair (numa to Cloudflare), were measured on 2026-12-11 from one residential network with scripts/dns-latency.py: a warm median 98 ms above the network's own resolver, and a 95th percentile 73 ms below it, within ADR 0039's budget of 150 and 250 ms above it.
 
 Battery: Datapavan Advanced's battery budget is measured on one phone, a Samsung Galaxy A56, with this release's signed APK. It is measured after these notes are signed, so its result follows in docs/DESIGN.md.
 
