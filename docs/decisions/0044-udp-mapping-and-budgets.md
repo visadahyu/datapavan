@@ -326,10 +326,9 @@ maintainer is recorded).**
     Once bound, or answered by name, it drops them and keeps none after.
   - A stand-in's name can give way in the stand-in map (4,096 names since 0.2.2, 16,384 before;
     `Limits::stand_ins`) to newer names while the app still sends to it, since the mapping's own datagrams do not
-    keep it in use there. A live peer then
-    keeps the way it had, also when a pause makes its way anew, for its own app only: another app that took
-    the socket's port gets no name from the old app's peers. A peer made with such a way is logged under the
-    name its way names.
+    keep it in use there. A live peer then keeps the way it had, also when a pause makes its way anew, for its own
+    app only: another app that took the socket's port gets no name from the old app's peers. A peer made with such a
+    way is logged under the name its way names.
 - **Names learned:** from a flow the app started, as before; from a flow that came in, only from a DNS response to
   a query the app sent it, by ID and question, even once the app has sent to it. A sender at port 53 of an
   address the app sent to cannot name the app's later flows.

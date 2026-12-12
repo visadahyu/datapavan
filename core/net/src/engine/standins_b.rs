@@ -1205,9 +1205,20 @@ pub(super) mod tests {
             head(&shared.standins_b_command("clear")),
             "standins-b mode off fetch on held 0 b 0 full 0"
         );
-        for refused in ["fill 0", "fill 16385", "fill x", "fill -1", "clear now"] {
+        for refused in ["fill 0", "fill x", "fill -1", "clear now"] {
             assert_eq!(shared.standins_b_command(refused), "standins-b unknown\n");
         }
+        // The map's cap is fill's most: one name more is refused, the cap itself fills the map.
+        let over = format!("fill {}", crate::standins::CAPACITY + 1);
+        assert_eq!(shared.standins_b_command(&over), "standins-b unknown\n");
+        assert_eq!(
+            head(&shared.standins_b_command(&format!("fill {}", crate::standins::CAPACITY))),
+            format!(
+                "standins-b mode off fetch on held {cap} b {cap} full 0",
+                cap = crate::standins::CAPACITY
+            )
+        );
+        let _ = shared.standins_b_command("clear");
         // A map of three names on a clock that stands still: every name is younger than the floor.
         let mut map = StandIns::with_capacity(3);
         map.set_clock(BootClock::new(|| std::time::Duration::from_secs(5)));

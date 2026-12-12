@@ -30,9 +30,9 @@ const BASE: u32 = u32::from_be_bytes([198, 18, 0, 0]);
 /// The number of addresses in 198.18.0.0/15.
 const SIZE: u32 = 1 << 17;
 /// The most names held at once, within the network part's footprint budget of 36 MB (docs/network-memory.md). Option
-/// B's experiment 11 measured 16,384 names at 6.5 MB of the process's footprint on Android 10, which took the release
-/// build's 33.9 MB past the budget, and 4,096 at 1.45 MB, within it (2026-12-11): the map of the chain (ADR 0038) and
-/// B's prototype both hold at most 4,096. Each name is one allocation, shared by both indexes.
+/// B's experiment 11 measured 16,384 names at 6.5 MB of native heap on Android 10 (the median of five processes), which
+/// took the release build's 33.9 MB past the budget, and 4,096 at 1.45 MB, within it (2026-12-11): the map of the chain
+/// (ADR 0038) and B's prototype both hold at most 4,096. Each name is one allocation, shared by both indexes.
 pub const CAPACITY: usize = 4_096;
 
 /// Whether `ip` is in the stand-ins' range.
@@ -397,7 +397,7 @@ impl StandIns {
             && self.by_name.iter().all(|(name, offset)| {
                 self.by_offset
                     .get(offset)
-                    .is_some_and(|held| held.name == *name)
+                    .is_some_and(|held| Arc::ptr_eq(&held.name, name))
             })
             && self.by_use.iter().all(|(used, offset)| {
                 self.by_offset
@@ -620,7 +620,7 @@ mod tests {
         );
         assert_eq!(map.given(IpAddr::V6(own_v6(own))), given(true, true, None));
         assert!(map.consistent());
-        // On 64-bit phones and emulators, the lab's (on 32-bit ARM the entry grows by the marks).
+        // On 64-bit phones and emulators, the lab's; on 32-bit ARM both are 40 bytes too (Rust 1.99.1, armv7).
         if cfg!(target_pointer_width = "64") {
             assert_eq!(
                 std::mem::size_of::<Held>(),

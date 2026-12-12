@@ -2,6 +2,8 @@
 
 - Status: Accepted (by the maintainer on 2026-11-11, with Quad9 as the resolver of open question 1)
 - Date: 2026-11-11
+- Amended on 2026-12-12: the stand-in map holds at most 4,096 names (16,384 until 0.2.1), for the network part's memory
+  budget ("The map", below)
 
 ## Context
 
@@ -69,8 +71,9 @@ Option 1, from W6 on, with these rules:
 - **The map.** Each name gets one stand-in, the same for as long as the name is used, so that connections
   in parallel agree. When the map is full, the stand-in used least recently goes to the new name. It holds at
   most 4,096 names (amended on 2026-12-12, for 0.2.2; 16,384 until 0.2.1): option B's experiment 11 (ADR 0058)
-  measured a full map of 16,384 names at 6.5 MB of the network process's footprint on Android 10, which took the
-  release build's 33.9 MB past the network part's budget of 36 MB, and 4,096 names at 1.45 MB, within it. New
+  measured a full map of 16,384 names at 6.5 MB of the network process's native heap on Android 10 (the median of five
+  processes), which took the release build's 33.9 MB past the network part's budget of 36 MB, and 4,096 names at
+  1.45 MB, within it. New
   stand-ins are still taken in turn around the whole range, so an address given up is not handed out again soon.
 - **The map is not kept across a restart** of the network part, unlike sing-box's `store_fakeip`: it is a list of
   the names the user opened through the tool, which is evidence in a phone search (§8). It lives in

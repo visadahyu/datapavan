@@ -23,8 +23,7 @@
 #            censored and a direct app fetching, after a handover, after the process dies; A, B fetch on, B fetch off
 #   11       memory and CPU: core/net/tests/standins_memory.rs (bytes per name, B_NO_CARGO=1 skips it); the network
 #            process's footprint with 0, 1,024 and 4,096 names (the map's cap) and after `clear`, B_CYCLES cycles (5);
-#            the CPU of
-#            B_CPU_TRIES fetches (100) under A and B
+#            the CPU of B_CPU_TRIES fetches (100) under A and B
 #   smoke    11 shortened (one cycle, ten fetches, no cargo): the harness end to end, for its own check
 #
 # On dp-api29 (B_VENUE=emulator, the default): the emulator is started with `-dns-server 10.153.53.1`, the DNS lab's
