@@ -1,0 +1,16 @@
+behaviour indicators
+android 11
+api 30
+date 2026-12-11T12:57:04Z
+probe_commit 9dd95ff7dba1
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261211T125704Z-indicators-api30/boot-2
+beside_before load=13.08,12.91,13.57 mem_available_mb=43297 emulators=0 busy=rustc:363%,other:11%
+beside_after load=13.46,13.14,13.59 mem_available_mb=37147 emulators=1 busy=rustc:193%,other:283%
+alone yes
+capture_sha256 2f52ce2e8e1318f8cd4a2c351183eed596d6a3d46bd851e7a103bc761e6483e8

@@ -624,6 +624,17 @@ public final class GapsToolsTest {
         // A read that cmd appops did not record.
         trigger(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, OPS.replace("READ_SMS: allow; time=+1m1s ago", "READ_SMS: allow")))),
                 "read of sms is not among the times");
+        // The media read below Android 13: recorded under either op (Android 10 notes both, Android 11 and 12
+        // READ_MEDIA_IMAGES alone), and a trigger only when neither has a time.
+        String externalOnly = OPS.replace("READ_MEDIA_IMAGES: allow; time=+1m1s ago", "READ_EXTERNAL_STORAGE: allow; time=+1m1s ago");
+        GapsRows.rows(m1("indicators", "30", "alone yes\n", Map.of("probe.log", READS, "observed.txt", OPS)));
+        GapsRows.rows(m1("indicators", "29", "alone yes\n", Map.of("probe.log", READS, "observed.txt", externalOnly)));
+        trigger(m1("indicators", "30", "alone yes\n", Map.of("probe.log", READS, "observed.txt",
+                OPS.replace("READ_MEDIA_IMAGES: allow; time=+1m1s ago", "READ_MEDIA_IMAGES: allow"))),
+                "read of media is not among the times cmd appops recorded (READ_EXTERNAL_STORAGE or READ_MEDIA_IMAGES)");
+        // From Android 13 only READ_MEDIA_IMAGES records it.
+        trigger(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt", dashboard(callLogs, externalOnly))),
+                "read of media is not among the times cmd appops recorded (READ_MEDIA_IMAGES)");
         // The read credited to another app: a name new beside a time after the read, and not the fixture.
         trigger(m1("indicators", "34", "alone yes\n", Map.of("probe.log", READS, "observed.txt",
                 dashboard("group-after Call logs | Phone\ngroup-after Call logs | 9:00 AM\ngroup-after Call logs | Messages\ngroup-after Call logs | 10:42 AM\n", OPS))),

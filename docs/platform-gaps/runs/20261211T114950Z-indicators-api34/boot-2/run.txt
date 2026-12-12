@@ -1,0 +1,16 @@
+behaviour indicators
+android 14
+api 34
+date 2026-12-11T11:49:50Z
+probe_commit 9dd95ff7dba1
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 1
+boot 2/2
+serial emulator-5600
+cores 16-23
+run runs/20261211T114950Z-indicators-api34/boot-2
+beside_before load=10.61,12.82,13.36 mem_available_mb=31749 emulators=0 busy=rustc:100%,python:10%,other:157%
+beside_after load=8.09,9.41,11.05 mem_available_mb=37747 emulators=1 busy=other:295%
+alone yes
+capture_sha256 1a798804126f9fad788c71dcd32cd2a7b1bfa8baa790a357b8ac09d491ca4b46

@@ -1,0 +1,17 @@
+seeded contacts 1
+seeded calllog 0
+seeded sms 1
+seeded media 1
+notification android DEVELOPER
+notification com.android.dialer null
+notification com.android.dialer phone_missed_call
+notification com.google.android.apps.messaging bugle_default_channel
+appops-fixture READ_CONTACTS: allow; time=+21s285ms ago
+appops-fixture READ_CALL_LOG: allow; time=+21s283ms ago
+appops-fixture READ_SMS: allow; time=+21s282ms ago
+appops-fixture RECORD_AUDIO: allow; time=+21s270ms ago; duration=+1s26ms
+appops-fixture READ_CLIPBOARD: allow; time=+21s286ms ago
+appops-fixture READ_MEDIA_IMAGES: allow; time=+21s280ms ago
+appops-fixture MANAGE_EXTERNAL_STORAGE: default; rejectTime=+21s280ms ago
+appops-fixture NO_ISOLATED_STORAGE: deny; rejectTime=+21s280ms ago
+dashboard none (Android 11 has no privacy dashboard)

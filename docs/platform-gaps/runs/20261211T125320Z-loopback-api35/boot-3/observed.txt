@@ -1,0 +1,2 @@
+local-network org.visadahyu.lab.gapsprobe granted=none (no such permission before Android 17)
+local-network org.visadahyu.lab.gapsprobe.peer granted=none (no such permission before Android 17)
