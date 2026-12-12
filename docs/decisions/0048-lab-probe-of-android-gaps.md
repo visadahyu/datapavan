@@ -1,6 +1,6 @@
 # 0048. A lab probe of where stock Android leaves privacy tools blind or exposed
 
-- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29 and twice on 2026-12-11, each amendment accepted the same day ("Amendments")
+- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, twice on 2026-12-11 and on 2026-12-12, each amendment accepted the same day ("Amendments")
 - Date: 2026-11-14
 - Fulfils: the probe app of [ADR 0041](0041-visibility-and-coexistence.md), decision 2. Its runs happen on the
   maintainer's machine, and CI only builds and unit-tests the probe (decision 7).
@@ -340,6 +340,36 @@ decision 4 after that day:
   the same day, «بله، میپذیرم».)
 - **Settings:** a run sets always-on VPN on Android's own VPN screen, as a user does, tapping Android's own screens
   only, as `indicators` reads the dashboard.
+
+**Accepted 2026-12-12 by the maintainer** («بله، می پذیرم»), for roadmap step M3, the gaps report's G6:
+
+- **A behaviour more, `adb-trace`:** whether a change made over adb (the shell user) can be told from the same change
+  made by the user, by what Android's own screens show and what an ordinary app can read. Measured on decision 2's
+  versions: the same four changes to the lab's own apps, made in each boot in one of two ways, over adb (`shell`) or
+  through Android's own Settings screens and dialogs tapped as a user taps them (`user`): a runtime grant, a special
+  access held as an app-op (usage access), notification-listener access, and an install. After each way, the same
+  reads: Android's own screens (App info, the permission's pages, the special-access pages, Safety Center where the
+  image has it, the notification shade), and what apps can read of the changes, by readers of two target SDKs and a
+  visibility control; the system's own record is listed and never judged.
+  - **Public sources:** adb's documentation of what the shell can do; the `InstallSourceInfo` reference (an app
+    installed over adb has no installer of record); AOSP commit 47cecc3c (from Android 14, the shell as the initiating
+    package of an adb install); Google's Help on restricted settings; Google's developer-verification FAQ (adb
+    installs exempt).
+  - **Sources and routes for this behaviour:** a merged AOSP commit message counts as a public source, marked as a
+    commit and weaker than a reference page; a row whose result is that nothing tells the two ways apart takes route
+    1, a missing feature, published with the sources of what the shell can do.
+- **Lab apps:** the fixture gains usage access, a notification listener that logs only its own connection, "Install
+  unknown apps", and a content provider of its own that serves an APK it carries; the installee, a minimal lab app
+  that the fixture carries and installs; and a control build of the probe that names the shell and the package
+  installers in its queries. Lab apps as decision 1 says: never shipped, no INTERNET permission, no library beyond the
+  platform's, kept out of every release by its check.
+- **What Advanced shows** (decision 3): Advanced's audit says that USB debugging is on, and lists an app with no
+  installer of record; it does not say which grant, access or install came over adb.
+- **Settings and Google's components:** a run makes the user's changes through Android's own screens and dialogs only,
+  as a user does. Where restricted settings refuse the user's switch, the user's documented way ("Allow restricted
+  settings" in App info) is taken as a separate, recorded step. On Android 17's Play image the emulator's network is
+  off during the user's install; Google's verification and Play Protect dialogs are recorded and dismissed, never
+  confirmed, and nothing is sent for a scan; an install that cannot finish makes the row `in part`, with the reason.
 
 ## Sources
 
