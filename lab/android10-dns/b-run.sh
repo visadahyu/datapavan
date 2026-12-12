@@ -22,7 +22,8 @@
 #   10       the tool reconnecting, and which names go plain: its own connection, again, with the encrypted ways
 #            censored and a direct app fetching, after a handover, after the process dies; A, B fetch on, B fetch off
 #   11       memory and CPU: core/net/tests/standins_memory.rs (bytes per name, B_NO_CARGO=1 skips it); the network
-#            process's footprint with 0, 4,096 and 16,384 names and after `clear`, B_CYCLES cycles (5); the CPU of
+#            process's footprint with 0, 1,024 and 4,096 names (the map's cap) and after `clear`, B_CYCLES cycles (5);
+#            the CPU of
 #            B_CPU_TRIES fetches (100) under A and B
 #   smoke    11 shortened (one cycle, ten fetches, no cargo): the harness end to end, for its own check
 #
@@ -924,7 +925,7 @@ experiment_11() {
     printf 'cycle\tpoint\tfootprint_kb\tnative_heap_kb\n' >"$OUT/memory.tsv"
     for c in $(seq 1 "$cycles"); do
         fresh_network_process
-        for point in 0 4096 16384 cleared; do
+        for point in 0 1024 4096 cleared; do
             case $point in
                 0 | cleared) dump standins-b clear >/dev/null ;;
                 *) dump standins-b fill "$point" >/dev/null ;;
@@ -937,16 +938,16 @@ experiment_11() {
     done
     dump standins-b clear >/dev/null
     # Each cycle's growth over its own 0, then the median over the cycles.
-    local column what d4 d16 dc
+    local column what d1 d4 dc
     for column in 3 4; do
         what=footprint
         [ "$column" = 3 ] || what=native-heap
+        d1=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "1024" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
         d4=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "4096" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
-        d16=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "16384" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
         dc=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "cleared" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
-        result "11 device $what growth over 0 names, median of $cycles cycles: 4096 names +$d4 KB, 16384 +$d16 KB, after clear +$dc KB (kept by the allocator)"
+        result "11 device $what growth over 0 names, median of $cycles cycles: 1024 names +$d1 KB, 4096 (the cap) +$d4 KB, after clear +$dc KB (kept by the allocator)"
     done
-    result "11 budget: release alone 33.9 MB + the full map's native growth $(awk -v d="$d16" 'BEGIN { printf "%.2f", d / 1024 }') MB = $(awk -v d="$d16" 'BEGIN { printf "%.2f", 33.9 + d / 1024 }') MB against 36 MB"
+    result "11 budget: release alone 33.9 MB + the full map's native growth $(awk -v d="$d4" 'BEGIN { printf "%.2f", d / 1024 }') MB = $(awk -v d="$d4" 'BEGIN { printf "%.2f", 33.9 + d / 1024 }') MB against 36 MB"
     say "11 (c): the network process's CPU over $cpu_tries fetches, A against B"
     use_lab_dns
     route_way direct

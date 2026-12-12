@@ -16,7 +16,7 @@ internal object StandInsB {
     const val USAGE = "standins-b usage mode off|auto|forced|forced-all | fetch on|off | real NAME | fill N | clear | status"
 
     /** The most names `fill` puts in the map: the map's own capacity (core/net/src/standins.rs). */
-    private const val MOST = 16_384
+    private const val MOST = 4_096
 
     /** Writes the engine's answer to the `standins-b` command in [args], if they hold one: whether they did. */
     fun dump(args: List<String>, writer: PrintWriter): Boolean {

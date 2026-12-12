@@ -1,8 +1,9 @@
 //! Experiment 11 (a) of option B's prototype (ADR 0058, point 9; lab/android10-dns/b-run.sh): the memory the
-//! stand-in map takes per name, at 1,024, 4,096 and 16,384 names of realistic lengths, as the process's own private
-//! dirty memory grows (`/proc/self/smaps_rollup`). Each count runs in a process of its own, this test's binary started
-//! again, so that memory a count before freed is not reused by the next. The crate forbids unsafe code, so no counting
-//! allocator: the measure has a page's grain, 4 KB, under 4 bytes a name at 1,024 names. Ignored by default:
+//! stand-in map takes per name, at 1,024, 2,048 and 4,096 names (the map's cap) of realistic lengths, as the process's
+//! own private dirty memory grows (`/proc/self/smaps_rollup`). Each count runs in a process of its own, this test's
+//! binary started again, so that memory a count before freed is not reused by the next. The crate forbids unsafe code,
+//! so no counting allocator: the measure has a page's grain, 4 KB, under 4 bytes a name at 1,024 names. Ignored by
+//! default:
 //!
 //! `cargo test -p datapavan-net --features standins-b --test standins_memory -- --ignored --nocapture`
 //!
@@ -16,7 +17,7 @@ type Outcome = Result<(), Box<dyn std::error::Error>>;
 
 /// The environment variable that makes a started copy fill a map of that many names and print its growth.
 const CHILD: &str = "DATAPAVAN_STANDINS_MEMORY_NAMES";
-const COUNTS: [usize; 3] = [1_024, 4_096, 16_384];
+const COUNTS: [usize; 3] = [1_024, 2_048, 4_096];
 
 /// The process's private dirty memory now, in KB.
 fn private_dirty_kb() -> Result<u64, Box<dyn std::error::Error>> {

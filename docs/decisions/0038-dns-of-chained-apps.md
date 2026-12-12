@@ -67,7 +67,11 @@ Option 1, from W6 on, with these rules:
   IPv6-only network the app still connects to an IPv4 stand-in inside the tunnel, and the tool reaches
   its server over IPv6.
 - **The map.** Each name gets one stand-in, the same for as long as the name is used, so that connections
-  in parallel agree. When the range is full, the stand-in used least recently goes to the new name.
+  in parallel agree. When the map is full, the stand-in used least recently goes to the new name. It holds at
+  most 4,096 names (amended on 2026-12-12, for 0.2.2; 16,384 until 0.2.1): option B's experiment 11 (ADR 0058)
+  measured a full map of 16,384 names at 6.5 MB of the network process's footprint on Android 10, which took the
+  release build's 33.9 MB past the network part's budget of 36 MB, and 4,096 names at 1.45 MB, within it. New
+  stand-ins are still taken in turn around the whole range, so an address given up is not handed out again soon.
 - **The map is not kept across a restart** of the network part, unlike sing-box's `store_fakeip`: it is a list of
   the names the user opened through the tool, which is evidence in a phone search (§8). It lives in
   memory only and is never logged. A connection to a stand-in the map does not hold gets a reset (TCP) or

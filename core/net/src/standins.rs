@@ -21,7 +21,6 @@ use std::collections::{BTreeMap, HashMap};
 use std::net::{IpAddr, Ipv4Addr};
 #[cfg(feature = "standins-b")]
 use std::num::NonZeroU32;
-#[cfg(feature = "standins-b")]
 use std::sync::Arc;
 #[cfg(feature = "standins-b")]
 use std::time::Duration;
@@ -30,9 +29,11 @@ use std::time::Duration;
 const BASE: u32 = u32::from_be_bytes([198, 18, 0, 0]);
 /// The number of addresses in 198.18.0.0/15.
 const SIZE: u32 = 1 << 17;
-/// The most names held at once: about 2 MB at most by estimate (option B's experiment 11 measures it), against the
-/// network part's footprint budget of 36 MB (docs/network-memory.md).
-pub const CAPACITY: usize = 16_384;
+/// The most names held at once, within the network part's footprint budget of 36 MB (docs/network-memory.md). Option
+/// B's experiment 11 measured 16,384 names at 6.5 MB of the process's footprint on Android 10, which took the release
+/// build's 33.9 MB past the budget, and 4,096 at 1.45 MB, within it (2026-12-11): the map of the chain (ADR 0038) and
+/// B's prototype both hold at most 4,096. Each name is one allocation, shared by both indexes.
+pub const CAPACITY: usize = 4_096;
 
 /// Whether `ip` is in the stand-ins' range.
 #[must_use]
@@ -103,7 +104,8 @@ const OWN: u8 = 2;
 /// What the map holds of a name.
 #[derive(Debug)]
 struct Held {
-    name: String,
+    /// The name, the same allocation that [`StandIns::by_name`] keys it by.
+    name: Arc<str>,
     /// Its last use in the map's own order.
     used: u64,
     /// Its last use on the boot clock, in option B's prototype; zero with no clock.
@@ -122,7 +124,7 @@ struct Held {
 #[derive(Debug)]
 pub struct StandIns {
     capacity: usize,
-    by_name: HashMap<String, u32>,
+    by_name: HashMap<Arc<str>, u32>,
     /// Each held offset into the range: its name, and when it was last used.
     by_offset: HashMap<u32, Held>,
     /// The held offsets by last use, oldest first.
@@ -177,11 +179,12 @@ impl StandIns {
     fn insert(&mut self, name: &str) -> Ipv4Addr {
         let offset = self.next_free();
         self.clock += 1;
-        self.by_name.insert(name.to_owned(), offset);
+        let name: Arc<str> = Arc::from(name);
+        self.by_name.insert(Arc::clone(&name), offset);
         self.by_offset.insert(
             offset,
             Held {
-                name: name.to_owned(),
+                name,
                 used: self.clock,
                 #[cfg(feature = "standins-b")]
                 at: self.boot.now().unwrap_or_default(),
@@ -205,7 +208,7 @@ impl StandIns {
                 .flatten();
         };
         let offset = u32::from(v4).wrapping_sub(BASE);
-        let name = self.by_offset.get(&offset)?.name.clone();
+        let name = String::from(&*self.by_offset.get(&offset)?.name);
         self.touch(offset);
         Some(name)
     }
@@ -617,11 +620,11 @@ mod tests {
         );
         assert_eq!(map.given(IpAddr::V6(own_v6(own))), given(true, true, None));
         assert!(map.consistent());
-        // On 64-bit phones and emulators, the lab's (on 32-bit ARM the entry grows from 40 to 48 bytes).
+        // On 64-bit phones and emulators, the lab's (on 32-bit ARM the entry grows by the marks).
         if cfg!(target_pointer_width = "64") {
             assert_eq!(
                 std::mem::size_of::<Held>(),
-                std::mem::size_of::<(String, u64, Duration, bool)>(),
+                std::mem::size_of::<(Arc<str>, u64, Duration, bool)>(),
                 "the marks fit in the entry's padding"
             );
         }

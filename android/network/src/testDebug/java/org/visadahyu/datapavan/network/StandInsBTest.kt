@@ -21,7 +21,7 @@ class StandInsBTest {
         assertEquals("fetch on", StandInsB.parse(listOf("fetch", "on")))
         assertEquals("fetch off", StandInsB.parse(listOf("fetch", "off")))
         assertEquals("real stun.example.org", StandInsB.parse(listOf("real", "stun.example.org")))
-        assertEquals("fill 16384", StandInsB.parse(listOf("fill", "16384")))
+        assertEquals("fill 4096", StandInsB.parse(listOf("fill", "4096")))
         assertEquals("fill 1", StandInsB.parse(listOf("fill", "1")))
     }
 
@@ -30,7 +30,7 @@ class StandInsBTest {
         val refused = listOf(
             listOf("mode"), listOf("mode", "on"), listOf("mode", "forced", "now"), listOf("fetch", "maybe"),
             listOf("real", "Stun.Example.org"), listOf("real", "a b"), listOf("real", "-bad.example"), listOf("real", ""),
-            listOf("fill", "0"), listOf("fill", "16385"), listOf("fill", "+5"), listOf("fill", "x"), listOf("clear", "all"),
+            listOf("fill", "0"), listOf("fill", "4097"), listOf("fill", "+5"), listOf("fill", "x"), listOf("clear", "all"),
             listOf("lab-trace", "start"),
         )
         for (words in refused) assertNull(words.toString(), StandInsB.parse(words))
