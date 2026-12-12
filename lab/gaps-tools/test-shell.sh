@@ -5,18 +5,25 @@
 #
 # - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new
 #   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top, "am start -W"
-#   bounded;
+#   bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens (a dialog's title
+#   under any package, and one without a title), the content descriptions of a screen, what Advanced's screen shows
+#   (onboarding, the lock), the device's time from its date, a screen capture's state (empty, black, black but for the
+#   system bars, content), the words for a boot's observer, and the arguments it refuses;
 # - lab/gaps-tools/snapshots.sh against a temporary local tag in a throwaway repository: a sums file at HEAD that is
 #   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
 # - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
 #   pre-registration's last commit, a commit not in the repository, and an Advanced build unrecorded, not its record's,
-#   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger;
+#   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger; and
+#   M2's (docs/platform-gaps/M2-PREREGISTRATION.md): a one-vpn run under M1's purpose, m2 for another behaviour, a boot
+#   without its special_access line or with GET_APP_OPS_STATS or hidden_api_policy in it (its grants recorded, not refused), the part advanced without a build, with M1's, or while
+#   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page;
 # - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
 #   fails part-way with no trigger in what it wrote, a public "failed" line; and one that fails after its steps with a
-#   trigger in what it wrote, held. These need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free
-#   beside the emulator's 4 GB); where it does not hold, as on CI's runners, they are said NOT RUN.
+#   trigger in what it wrote, held; and a one-vpn run of the part advanced with no Advanced build, refused. These
+#   need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free beside the emulator's 4 GB); where it
+#   does not hold, as on CI's runners, they are said NOT RUN.
 # Everything is written under build/gaps-shell-test/, which each run makes anew.
 set -euo pipefail
 
@@ -24,6 +31,16 @@ REAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CLASSES="$REAL/build/gaps-tools/classes"
 [ -d "$CLASSES" ] || { echo "build the gaps tools first: lab/gaps-tools/build.sh" >&2; exit 2; }
 H="$REAL/build/gaps-shell-test"
+# The fake adb's logcat stream is a tail that a run started in the background does not always end (a run refused
+# before its cleanup leaves it): every such tail on this test's own stream is ended when the test ends, by its exact
+# arguments, never by a pattern that could match another checkout's.
+stop_fake_streams() {
+    local pid
+    for pid in $(ps -eo pid=,args= | awk -v f="$H/state/logcat" '$2 == "tail" && $NF == f {print $1}'); do
+        kill "$pid" 2>/dev/null || true
+    done
+}
+trap stop_fake_streams EXIT
 rm -rf "$H"
 mkdir -p "$H/home"
 export HOME="$H/home" GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=lab GIT_AUTHOR_EMAIL=lab@example.invalid \
@@ -98,6 +115,148 @@ expect com.google.android.permissioncontroller "$(resumed_package <<'EOF'
 EOF
 )" "the screen on top, the first line"
 
+# M2's one-vpn: the VPN networks of dumpsys connectivity, as Android 12 and later and Android 10 and 11 print them.
+expect "netid=102 state=CONNECTED owner=10209 extra=VPN:org.visadahyu.lab.gapsobserver
+netid=105 state=CONNECTED owner=10321 extra=(none)
+netid=106 state=DISCONNECTED owner=10322 extra=(none)" "$(vpn_agents <<'EOF'
+  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[HSPA] CONNECTED extra: x} nc{[ Transports: CELLULAR Capabilities: INTERNET&NOT_VPN OwnerUid: 1001 ]}}
+  NetworkAgentInfo{network{102}  handle{3}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver} nc{[ Transports: WIFI|VPN OwnerUid: 10209 ]}}
+  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, reason: agentConnect, extra: (none)]}  network{105}  nc{[ Transports: VPN OwnerUid: 10321 ]}}
+  NetworkAgentInfo{ ni{[type: VPN[], state: DISCONNECTED/DISCONNECTED, reason: agentConnect, extra: (none)]}  network{106}  nc{[ Transports: VPN EstablishingAppUid: 10322]}}
+  NetworkAgentInfo{network{102}  handle{3}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver} nc{[ Transports: WIFI|VPN OwnerUid: 10209 ]}}
+EOF
+)" "the VPN networks, each once, on Android 10 to 17"
+expect "" "$(vpn_agents <<<'  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}')" "no VPN network"
+# What one-vpn taps on Android's VPN screens: a gear within its row only, a switch's state, a dialog's positive button.
+cat >"$H/vpn.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
+<node text="" bounds="[0,300][1080,450]"><node text="Gaps observer (lab)" resource-id="android:id/title" bounds="[100,320][700,380]"/><node text="" resource-id="com.android.settings:id/settings_button" content-desc="Settings" bounds="[950,320][1050,420]"/></node>
+<node text="" bounds="[0,450][1080,600]"><node text="Gaps observer B (lab)" resource-id="android:id/title" bounds="[100,470][700,530]"/></node>
+<node text="" bounds="[0,600][1080,750]"><node text="" bounds="[0,600][900,750]"><node text="Always-on VPN" resource-id="android:id/title" bounds="[100,620][700,680]"/></node><node text="" checkable="true" checked="true" enabled="false" bounds="[950,640][1050,700]"/></node>
+</node></hierarchy>
+EOF
+expect "1000 370" "$(ui_find gear "$H/vpn.xml" "Gaps observer (lab)")" "the gear of A's row"
+ui_find gear "$H/vpn.xml" "Gaps observer B (lab)" >/dev/null && fail "a gear found outside the row of B, which has none"
+ok
+expect "on false 1000 670" "$(ui_find switch "$H/vpn.xml" "Always-on VPN")" "a switch's state, enabled or not, and centre"
+ui_find dialog "$H/vpn.xml" >/dev/null && fail "a dialog where there is none"
+ok
+# A preference row that is checkable itself, beside its switch: the switch's own widget is the one read.
+cat >"$H/vpn-row.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
+<node text="" checkable="true" checked="false" bounds="[0,600][1080,750]"><node text="" bounds="[0,600][900,750]"><node text="Block connections without VPN" resource-id="android:id/title" bounds="[100,620][700,680]"/></node><node text="" resource-id="com.android.settings:id/switch_widget" checkable="true" checked="true" enabled="true" bounds="[950,640][1050,700]"/></node>
+</node></hierarchy>
+EOF
+expect "on true 1000 670" "$(ui_find switch "$H/vpn-row.xml" "Block connections without VPN")" "two checkables: the switch widget"
+cat >"$H/dialog.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" bounds="[0,0][1080,2400]">
+<node text="Replace existing VPN?" resource-id="android:id/alertTitle" bounds="[100,800][900,860]"/><node text="Your VPN
+will be replaced." resource-id="android:id/message" bounds="[100,900][900,1000]"/>
+<node text="CANCEL" resource-id="android:id/button2" bounds="[500,1100][700,1200]"/><node text="REPLACE" resource-id="android:id/button1" bounds="[700,1100][900,1200]"/>
+</node></hierarchy>
+EOF
+expect "800 1150	Replace existing VPN?	Your VPN will be replaced." "$(ui_find dialog "$H/dialog.xml")" "a dialog's positive button, title and message"
+# Settings' own dialog, its title under Settings' package (or a support library's), and one with no title.
+sed 's/android:id\/alertTitle/com.android.settings:id\/alertTitle/; s/android:id\/message/com.android.settings:id\/message/' "$H/dialog.xml" >"$H/dialog-settings.xml"
+expect "800 1150	Replace existing VPN?	Your VPN will be replaced." "$(ui_find dialog "$H/dialog-settings.xml")" "a dialog's title under Settings' package"
+sed 's/android:id\/alertTitle/android:id\/text1/' "$H/dialog.xml" >"$H/dialog-untitled.xml"
+expect "800 1150	-	Your VPN will be replaced." "$(ui_find dialog "$H/dialog-untitled.xml")" "a dialog without a title: its message"
+# The content descriptions of a screen, once each, in order: the status bar's VPN key has no text.
+cat >"$H/statusbar.xml" <<'EOF'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" content-desc="" bounds="[0,0][1080,2400]">
+<node text="12:00" resource-id="com.android.systemui:id/clock" content-desc="12:00 PM" bounds="[0,0][100,50]"/><node text="" content-desc="VPN on" bounds="[900,0][950,50]"/>
+<node text="" content-desc="Phone two bars." bounds="[950,0][1000,50]"/><node text="" content-desc="VPN on" bounds="[0,100][50,150]"/>
+</node></hierarchy>
+EOF
+expect "12:00 PM
+VPN on
+Phone two bars." "$(ui_descs "$H/statusbar.xml")" "a screen's content descriptions, once each"
+expect "Settings" "$(ui_descs "$H/vpn.xml")" "the one content description of the VPN screen's fixture"
+expect "" "$(ui_descs "$H/dialog.xml")" "none where the screen has none"
+# What Advanced shows: onboarding's pages and the lock's, by the test tags its screens give as resource-ids.
+printf '%s\n' '<?xml version="1.0"?><hierarchy><node resource-id="" bounds="[0,0][1,1]"><node resource-id="setup-what" bounds="[0,0][1,1]"/></node></hierarchy>' >"$H/adv-setup.xml"
+printf '%s\n' '<?xml version="1.0"?><hierarchy><node resource-id="" bounds="[0,0][1,1]"><node resource-id="lock-code" bounds="[0,0][1,1]"/></node></hierarchy>' >"$H/adv-lock.xml"
+printf '%s\n' '<?xml version="1.0"?><hierarchy><node resource-id="" bounds="[0,0][1,1]"><node resource-id="lock-now" bounds="[0,0][1,1]"/><node resource-id="setup-attention-count" bounds="[0,0][1,1]"/></node></hierarchy>' >"$H/adv-main.xml"
+expect "onboarding=yes lock=no" "$(advanced_screen "$H/adv-setup.xml")" "Advanced's onboarding on the screen"
+expect "onboarding=no lock=yes" "$(advanced_screen "$H/adv-lock.xml")" "Advanced's lock on the screen"
+expect "onboarding=no lock=no" "$(advanced_screen "$H/adv-main.xml")" "Advanced's own screen, its lock button and its checklist's count"
+: >"$H/adv-empty.xml"
+advanced_screen "$H/adv-empty.xml" >/dev/null && fail "a dump that cannot be read gave Advanced's screen"
+ok
+# The device's time, in ms, from `date +%s:%N`; whole seconds where %N is not known, the end at the second's last ms.
+expect "1765432100123 res=ms" "$(device_ms "1765432100:123456789"$'\r' start)" "the device's time in ms"
+expect "1765432100000 res=s" "$(device_ms "1765432100:%N" start)" "a start in whole seconds"
+expect "1765432100999 res=s" "$(device_ms "1765432100:N" end)" "an end in whole seconds"
+expect "- res=none" "$(device_ms "" end)" "no time"
+expect "- res=none" "$(device_ms "date: bad format" start)" "no time in an error"
+# A screen capture's state: no file, a black one (FLAG_SECURE), one with content; each under every PNG filter.
+python3 -I - "$H" <<'PY'
+import struct, sys, zlib
+out = sys.argv[1]
+def png(name, rows, colour=6, channels=4):
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xffffffff)
+    head = struct.pack(">IIBBBBB", len(rows[0]) // channels, len(rows), 8, colour, 0, 0, 0)
+    raw = b""
+    previous = bytes(len(rows[0]))
+    for n, row in enumerate(rows):
+        kind = n % 5
+        line = bytearray(row)
+        for i in range(len(row)):
+            a = row[i - channels] if i >= channels else 0
+            b = previous[i]
+            c = previous[i - channels] if i >= channels else 0
+            if kind == 1:
+                line[i] = (row[i] - a) & 255
+            elif kind == 2:
+                line[i] = (row[i] - b) & 255
+            elif kind == 3:
+                line[i] = (row[i] - (a + b) // 2) & 255
+            elif kind == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (row[i] - (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        raw += bytes([kind]) + bytes(line)
+        previous = row
+    open(out + "/" + name, "wb").write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
+png("black.png", [bytes([0, 0, 0, 255] * 6) for _ in range(7)])
+lit = [bytes([0, 0, 0, 255] * 6) for _ in range(7)]
+lit[5] = bytes([0, 0, 0, 255] * 3 + [12, 0, 0, 255] + [0, 0, 0, 255] * 2)
+png("content.png", lit)
+png("rgb.png", [bytes([0, 0, 0] * 4) for _ in range(3)], colour=2, channels=3)
+# A protected window, black, under the system bars Android draws over it: rows lit in the top and bottom tenth only.
+bars = [bytes([0, 0, 0, 255] * 6) for _ in range(20)]
+bars[0] = bars[1] = bars[19] = bytes([200, 200, 200, 255] * 6)
+png("bars.png", bars)
+middle = list(bars)
+middle[10] = bytes([0, 0, 0, 255] * 5 + [0, 9, 0, 255])
+png("bars-middle.png", middle)
+PY
+expect "black bytes=$(wc -c <"$H/black.png")" "$(png_state "$H/black.png")" "a black capture, under every filter"
+expect "content bytes=$(wc -c <"$H/content.png")" "$(png_state "$H/content.png")" "one pixel lit"
+expect "black bytes=$(wc -c <"$H/rgb.png")" "$(png_state "$H/rgb.png")" "a black capture without alpha"
+expect "black-but-bars bytes=$(wc -c <"$H/bars.png")" "$(png_state "$H/bars.png")" "black but for the system bars"
+expect "content bytes=$(wc -c <"$H/bars-middle.png")" "$(png_state "$H/bars-middle.png")" "the bars and one pixel lit in the middle"
+expect "empty bytes=0" "$(png_state "$H/none.png")" "no capture"
+printf 'not a png' >"$H/text.png"
+expect "empty bytes=9" "$(png_state "$H/text.png")" "a file that is not a PNG"
+# The words for a boot's observer: one-vpn's boots have none.
+expect "no observer (the behaviour's VPNs are its fixtures)" "$(observer_words none)" "no observer"
+expect "Advanced" "$(observer_words advanced)" "Advanced"
+expect "the reference observer" "$(observer_words reference)" "the reference observer"
+# lab/run.sh's arguments for one-vpn, refused before it touches anything: a part it needs, one part, no observer.
+for args in "" "--parts bogus" "--parts slot,owner" "--parts owner --observer reference" "--parts slot --purpose m1" \
+    "--parts owner --purpose third" "--parts slot --purpose m3"; do
+    code=0
+    # shellcheck disable=SC2086
+    "$REAL/lab/run.sh" one-vpn 35 $args >/dev/null 2>&1 || code=$?
+    expect 2 "$code" "one-vpn refused with '$args'"
+done
+# The purpose m2 is one-vpn's alone (M2's pre-registration).
+code=0
+"$REAL/lab/run.sh" proc-net 35 --purpose m2 >/dev/null 2>&1 || code=$?
+expect 2 "$code" "proc-net refused with --purpose m2"
+
 # --- lab/gaps-tools/snapshots.sh against a local tag ----------------------------------------------------------------
 S="$H/snapshots"
 mkdir -p "$S/docs/platform-gaps/runs/r1"
@@ -134,10 +293,12 @@ mkdir -p "$R/docs/platform-gaps/runs" "$R/scripts"
 cp -a "$REAL/lab" "$R/lab"
 rm -rf "$R/lab/gaps-tools/test"
 cp "$REAL/scripts/adb-ui.sh" "$REAL/scripts/check-lab-privacy.py" "$R/scripts/"
-cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$R/docs/platform-gaps/"
+cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M2-PREREGISTRATION.md" "$R/docs/platform-gaps/"
 head -1 "$REAL/docs/platform-gaps/ledger.csv" >"$R/docs/platform-gaps/ledger.csv"
 PIN=$(printf 'the pinned build' | sha256sum | cut -d' ' -f1)
 printf 'network_apk_sha256 %s\n' "$PIN" >"$R/docs/platform-gaps/m1-build.txt"
+PIN2=$(printf 'the pinned build of M2' | sha256sum | cut -d' ' -f1)
+printf 'network_apk_sha256 %s\n' "$PIN2" >"$R/docs/platform-gaps/m2-build.txt"
 printf 'build/\n' >"$R/.gitignore"
 # The lab's builds, stubbed: an app's build prints a file of its own, and the tools' build copies the built classes.
 for app in gaps-probe gaps-fixture gaps-observer; do
@@ -205,6 +366,79 @@ older=$(synthetic older "" "$(git -C "$R" rev-parse --short=12 HEAD)")
 echo "A dated change." >>"$R/docs/platform-gaps/M1-PREREGISTRATION.md"
 git -C "$R" commit -qam "the pre-registration changed"
 refused "$older" "are older than the pre-registration's last commit"
+
+# M2's runs (docs/platform-gaps/M2-PREREGISTRATION.md): one-vpn's, purpose m2, under M2's page and m2-build.txt.
+# A synthetic run of one boot of one-vpn's part $2 under build/gaps-out/$1; the lines $3 added to its run.txt, the
+# purpose $4 (m2 by default) and probe_commit $5 (HEAD by default).
+ACCESS='special_access run_grants=none hidden_api_policy=null get_app_ops_stats_granted=none'
+synthetic_m2() {
+    local dir="$R/build/gaps-out/$1"
+    mkdir -p "$dir"
+    {
+        printf 'behaviour one-vpn\nandroid 15\napi 35\ndate 2026-12-11T10:00:00Z\nprobe_commit %s\npurpose %s\ntrials 1\nparts %s\n' \
+            "${5:-$(git -C "$R" rev-parse --short=12 HEAD)}" "${4:-m2}" "$2"
+        printf 'run runs/%s\n%s' "$1" "$3"
+    } >"$dir/run.txt"
+    for file in image.txt capture.txt uids.txt rows.csv; do echo x >"$dir/$file"; done
+    echo "$dir"
+}
+refused "$(synthetic_m2 m2under-m1 slot "$ACCESS
+alone yes
+" m1)" "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not m1"
+m2other=$(synthetic m2-proc-net "")
+sed -i 's/^purpose m1$/purpose m2/' "$m2other/run.txt"
+refused "$m2other" "the purpose m2 is one-vpn's (M2's pre-registration), not proc-net's"
+refused "$(synthetic_m2 m2-no-access slot "alone yes
+")" "run.txt records no special_access line"
+refused "$(synthetic_m2 m2-granted slot "special_access run_grants=none hidden_api_policy=null get_app_ops_stats_granted=org.visadahyu.lab.gapsprobe
+alone yes
+")" "a reader may have had special access"
+refused "$(synthetic_m2 m2-hidden slot "special_access run_grants=none hidden_api_policy=1 get_app_ops_stats_granted=none
+alone yes
+")" "a reader may have had special access"
+# The grants a boot's steps made are recorded and never refused: a run that lists the probe's ACCESS_LOCAL_NETWORK and
+# the lab VPNs' consents passes the gate and reaches the rows' check.
+refused "$(synthetic_m2 m2-grants slot "special_access run_grants=org.visadahyu.lab.gapsprobe:ACCESS_LOCAL_NETWORK,org.visadahyu.lab.gapsobserver:ACTIVATE_VPN hidden_api_policy=null get_app_ops_stats_granted=none
+alone yes
+")" "is not what GapsRows makes of its raw output now"
+refused "$(synthetic_m2 m2-advanced-none advanced "$ACCESS
+alone yes
+")" "names no build of Advanced (network_apk_sha256)"
+refused "$(synthetic_m2 m2-advanced-m1 advanced "network_apk_sha256 $PIN
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "is not M2's"
+# While m2-build.txt pins no build (its placeholder), every run of the part advanced is refused.
+cp "$R/docs/platform-gaps/m2-build.txt" "$H/m2-build.txt"
+printf 'network_apk_sha256 PLACEHOLDER-the-64-hex-SHA-256\n' >"$R/docs/platform-gaps/m2-build.txt"
+refused "$(synthetic_m2 m2-unpinned advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "pins no build of Advanced"
+cp "$H/m2-build.txt" "$R/docs/platform-gaps/m2-build.txt"
+# Runs that pass M2's checks reach the rows' check (whose rows.csv here is not GapsRows's): the part slot, and the
+# part advanced on M2's pinned build.
+refused "$(synthetic_m2 m2-slot slot "$ACCESS
+alone yes
+")" "is not what GapsRows makes of its raw output now"
+refused "$(synthetic_m2 m2-advanced advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "is not what GapsRows makes of its raw output now"
+# Tools older than M2's page's last commit are refused for an M2 run; an M1 run of the same tools is checked against
+# M1's page alone, and reaches the rows' check.
+m2older=$(synthetic_m2 m2-older slot "$ACCESS
+alone yes
+")
+m1beside=$(synthetic m1-beside-m2 "")
+echo "A dated change." >>"$R/docs/platform-gaps/M2-PREREGISTRATION.md"
+git -C "$R" commit -qam "M2's pre-registration changed"
+refused "$m2older" "are older than the pre-registration's last commit"
+contains "$(tail -1 "$LEDGER")" "M2-PREREGISTRATION.md" "the refusal names M2's page"
+refused "$m1beside" "is not what GapsRows makes of its raw output now"
 
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
 free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
@@ -357,4 +591,10 @@ ok
 contains "$(tail -1 "$HOLD")" "which ended part-way" "the late hold's ledger line"
 expect $((held_before + 1)) "$(wc -l <"$HOLD")" "one hold line"
 contains "$(tail -1 "$LEDGER")" ",failed,exit 1 at boot 1 of 2" "the public ledger's last line is still the failed run's"
+# one-vpn's part advanced takes the pinned Advanced build as its first VPN: without one, the run is refused, and its
+# ledger line names the part.
+code=0
+env NETWORK_APK="$H/no-such.apk" "$R/lab/run.sh" one-vpn 35 --parts advanced --out "$R/build/gaps-out/advanced" >"$H/advanced.log" 2>&1 || code=$?
+expect 2 "$code" "one-vpn advanced without Advanced ($(tail -1 "$H/advanced.log"))"
+contains "$(tail -1 "$LEDGER")" ",one-vpn,35,advanced,m2,-,refused,no debug build of Advanced" "the refused one-vpn run's ledger line"
 echo "lab shell paths: $passed checks passed"

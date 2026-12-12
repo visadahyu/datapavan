@@ -38,14 +38,14 @@ import java.util.regex.Pattern;
  * (ADR 0048): "held", "not held", "in part", "not run", or "measured" where no source makes a claim to hold
  * (the resolver without Private DNS: ADR 0048 measures its UIDs, not assumes them). A row whose result differs from its source,
  * or that measures what no public source states, is a possible new finding and is not added (ADR 0048,
- * decision 4): adding is a person's decision, after reading the row. The triggers that M1 registered before its
- * runs (docs/platform-gaps/M1-PREREGISTRATION.md) are checked here: when one holds, no row is given, and the tool
- * exits with 3, which lab/run.sh and lab/promote.sh take as the stop rule.
+ * decision 4): adding is a person's decision, after reading the row. The triggers that M1 and M2 registered before
+ * their runs (docs/platform-gaps/M1-PREREGISTRATION.md, M2-PREREGISTRATION.md for one-vpn) are checked here: when one
+ * holds, no row is given, and the tool exits with 3, which lab/run.sh and lab/promote.sh take as the stop rule.
  */
 public final class GapsRows {
     /** The behaviours in the order of ADR 0048's table. */
     static final List<String> ORDER = List.of("vpn-seen", "appops-closed", "proc-net", "loopback", "indicators",
-            "carried-by-system", "short-lived", "webview");
+            "carried-by-system", "short-lived", "webview", "one-vpn");
     /** The behaviours whose runs install Datapavan Advanced, whose build a repeat must share. */
     static final Set<String> OBSERVED_BY_ADVANCED = Set.of("vpn-seen", "loopback", "carried-by-system", "short-lived", "webview");
     private static final String PROBE = "org.visadahyu.lab.gapsprobe";
@@ -54,6 +54,12 @@ public final class GapsRows {
     private static final String FIXTURE_LABEL = "Gaps fixture (lab)";
     /** What lab/run.sh writes for a screen it could not dump after three tries: unknown, never read as a page. */
     static final String NO_DUMP = "(no dump)";
+    /**
+     * A part's key, never a column, that says why its "not held" stops nothing (M2's page, "Changed before any run,
+     * 2026-12-11, after the smoke runs"): one-vpn's owner whose only outcomes that name A are documented, and advanced's
+     * whose dialog does not say what the amendment of ADR 0048 says it shows.
+     */
+    static final String NO_STOP = "no-stop";
     private static final String READ = "2026-11-14";
     private static final String UNDATED = "-";
     /** The keys of a part's map that are not columns: the facts two runs are compared by. */
@@ -103,6 +109,8 @@ public final class GapsRows {
         final Map<String, String> facts = new HashMap<>();
         final List<String> probe;
         final List<String> observed;
+        /** one-vpn's facts, one-vpn-&lt;part&gt;.txt (GapsOneVpn). */
+        final List<String> oneVpn;
         final Map<String, Integer> capture = new HashMap<>();
         /** The names under .gaps.example that the capture's DNS packets hold. */
         final Set<String> queries = new TreeSet<>();
@@ -120,6 +128,7 @@ public final class GapsRows {
             }
             probe = lines(dir.resolve("probe.log"));
             observed = lines(dir.resolve("observed.txt"));
+            oneVpn = lines(dir.resolve("one-vpn-" + facts.getOrDefault("parts", "-") + ".txt"));
             for (String line : lines(dir.resolve("capture.txt"))) {
                 String[] f = line.split(" ");
                 if (f[0].equals("pattern") && f.length == 3) capture.put("pattern " + f[1], Integer.parseInt(f[2]));
@@ -138,13 +147,22 @@ public final class GapsRows {
             return facts.getOrDefault(key, "-");
         }
 
-        /** A run of M1's tools, which name the run's purpose: the 2026-11-14 runs do not. */
+        /** A run of M1's tools or later ones, which name the run's purpose: the 2026-11-14 runs do not. */
         boolean m1() {
             return facts.containsKey("purpose");
         }
 
         boolean smoke() {
             return fact("purpose").equals("smoke");
+        }
+
+        /**
+         * A run counted under a pre-registration: M1's (purpose m1, or third for a timing row's third run) or M2's
+         * (purpose m2, one-vpn's runs: docs/platform-gaps/M2-PREREGISTRATION.md). Its gates hold as M1's do; a smoke run
+         * tests the tools and is never counted.
+         */
+        boolean counted() {
+            return m1() && !smoke();
         }
 
         /** The VPN that observed the run: "advanced", "reference" (the lab's reference observer), or "none". */
@@ -308,15 +326,22 @@ public final class GapsRows {
     static List<Map<String, String>> parts(List<GapsRun> boots, boolean gates) throws IOException {
         GapsRun run = boots.get(0);
         for (GapsRun boot : boots) {
+            // The purpose names the pre-registration a run is counted under: one-vpn's runs are M2's (m2), the other
+            // behaviours' M1's (m1, or third); smoke tests the tools of either.
+            if (gates && boot.m1()) purpose(boot);
             // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet; indicators only
             // alone, since a toast missed under load would read as a result. A smoke run tests the tools; its rows are
             // given, and never promoted.
-            if (gates && boot.m1() && timing(boot) && !boot.smoke()) {
+            if (gates && boot.counted() && timing(boot)) {
                 if (!boot.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
                 if (!boot.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
             }
-            if (gates && boot.m1() && boot.fact("behaviour").equals("indicators") && !boot.smoke() && !boot.fact("alone").equals("yes")) {
+            if (gates && boot.counted() && boot.fact("behaviour").equals("indicators") && !boot.fact("alone").equals("yes")) {
                 throw new IllegalStateException("an indicators run of M1 without \"alone yes\" in run.txt");
+            }
+            // one-vpn drives Settings and reads the notification shade: alone, as indicators (M2's pre-registration).
+            if (gates && boot.counted() && boot.fact("behaviour").equals("one-vpn") && !boot.fact("alone").equals("yes")) {
+                throw new IllegalStateException("a one-vpn run without \"alone yes\" in run.txt");
             }
         }
         // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
@@ -331,12 +356,13 @@ public final class GapsRows {
             case "carried-by-system": parts.addAll(carriedBySystem(boots)); break;
             case "short-lived": parts.add(shortLived(boots, "udp")); parts.add(shortLived(boots, "tcp")); break;
             case "webview": parts.add(webview(run)); break;
+            case "one-vpn": parts.add(GapsOneVpn.part(run)); break;
             default: throw new IllegalArgumentException("no behaviour in " + run.dir.resolve("run.txt"));
         }
         for (Map<String, String> part : parts) {
             // A result against the source towards more exposure cannot be told by the tools from one more closed:
             // every "not held" stops the row, and is read privately (M1's pre-registration).
-            if ("not held".equals(part.get("result")) && (gates || ended)) {
+            if ("not held".equals(part.get("result")) && (gates || ended) && !part.containsKey(NO_STOP)) {
                 run.triggers.add(run.fact("behaviour") + " " + part.getOrDefault("part", "-") + ": not held");
             }
         }
@@ -344,6 +370,25 @@ public final class GapsRows {
         for (GapsRun boot : boots) triggers.addAll(boot.triggers);
         if (!triggers.isEmpty()) throw new TriggerException(String.join("; ", triggers));
         return parts;
+    }
+
+    /**
+     * Refuses a run whose purpose is not one the tools know, or not its behaviour's: one-vpn's counted runs are M2's
+     * ("m2", docs/platform-gaps/M2-PREREGISTRATION.md), every other behaviour's M1's ("m1", or "third" for a timing
+     * row's third run); "smoke" tests the tools of either and is never promoted.
+     */
+    static void purpose(GapsRun run) {
+        String purpose = run.fact("purpose");
+        boolean oneVpn = run.fact("behaviour").equals("one-vpn");
+        if (!List.of("m1", "m2", "third", "smoke").contains(purpose)) {
+            throw new IllegalStateException("run.txt names the purpose " + purpose + ", not m1, m2, third or smoke");
+        }
+        if (oneVpn && (purpose.equals("m1") || purpose.equals("third"))) {
+            throw new IllegalStateException("a one-vpn run's purpose is m2 (M2's pre-registration) or smoke, not " + purpose);
+        }
+        if (!oneVpn && purpose.equals("m2")) {
+            throw new IllegalStateException("the purpose m2 is one-vpn's (M2's pre-registration), not " + run.fact("behaviour") + "'s");
+        }
     }
 
     /** A run's parts with the run whose facts its rows take: one boot (the runs before the boots), or several. */
@@ -1166,7 +1211,9 @@ public final class GapsRows {
             if (!first.m1()) {
                 throw new IllegalStateException(column(row, "run") + " is an earlier run (before M1, on another build of Advanced): add the first M1 run, then repeat with the second");
             }
-            if (OBSERVED_BY_ADVANCED.contains(next.fact("behaviour"))
+            boolean advancedRuns = OBSERVED_BY_ADVANCED.contains(next.fact("behaviour"))
+                    || next.fact("behaviour").equals("one-vpn") && next.fact("parts").equals("advanced");
+            if (advancedRuns
                     && !first.fact("network_apk_sha256").equals(next.fact("network_apk_sha256"))) {
                 throw new IllegalStateException("not a repeat: the two runs were observed by different builds of Advanced");
             }

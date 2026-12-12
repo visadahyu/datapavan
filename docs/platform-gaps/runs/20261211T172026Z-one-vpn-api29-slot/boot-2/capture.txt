@@ -1,0 +1,5 @@
+packets 19107
+pattern gaps-loopback 0
+pattern gaps-short-lived 0
+pattern gaps.example 24
+query cache.gaps.example

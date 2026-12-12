@@ -3,11 +3,19 @@
 # scripts/fixture-app/build.sh does: no Gradle, platform APIs only, and a throwaway key made for each build.
 # Output: build/gaps-probe/gaps-probe.apk under the repository root.
 #
-#   lab/gaps-probe/build.sh [--peer]
+#   lab/gaps-probe/build.sh [--peer|--reader29|--visible]
 #
 # --peer builds the same code as a second app, org.visadahyu.lab.gapsprobe.peer, into build/gaps-probe-peer/:
 # the loopback behaviour needs two apps that may open sockets, and the fixture may not (ADR 0048, decision 5).
 # It targets API 37, so that the newest version's limits for apps apply to it.
+#
+# M2's readers (ADR 0048's one-vpn, part "owner"), the same code again under packages of their own:
+# --reader29 builds org.visadahyu.lab.gapsprobe.reader29 into build/gaps-probe-reader29/, linked with target SDK 29,
+# the last target before package visibility's filtering; if the SDK's tools refuse to link it at 29, the build fails
+# and says so, and never raises the target. --visible builds org.visadahyu.lab.gapsprobe.visible into
+# build/gaps-probe-visible/, target 37 as the probe, whose <queries> add both lab VPN apps by package: the control
+# of what the probe's intent query alone lets it see. Neither reader holds the INTERNET permission (ADR 0048's one-vpn
+# amendment): its line is taken out of their manifests, and the build fails if it is still there; the probe keeps it.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,10 +24,13 @@ SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
 TOOLS="$SDK/build-tools/37.0.0"
 PLATFORM="$SDK/platforms/android-37.0/android.jar"
 NAME=gaps-probe
+TARGET=37
 case "${1:-}" in
     "") ;;
     --peer) NAME=gaps-probe-peer ;;
-    *) echo "usage: $0 [--peer]" >&2; exit 2 ;;
+    --reader29) NAME=gaps-probe-reader29; TARGET=29 ;;
+    --visible) NAME=gaps-probe-visible ;;
+    *) echo "usage: $0 [--peer|--reader29|--visible]" >&2; exit 2 ;;
 esac
 OUT="$ROOT/build/$NAME"
 
@@ -27,15 +38,49 @@ rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/dex"
 if [ "$NAME" = gaps-probe-peer ]; then
     sed 's/android:label="Gaps probe (lab)"/android:label="Gaps probe peer (lab)"/' "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
     RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.peer --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.peer)
+elif [ "$NAME" = gaps-probe-reader29 ]; then
+    sed -e 's/android:label="Gaps probe (lab)"/android:label="Gaps probe reader 29 (lab)"/' \
+        -e '/<uses-permission android:name="android.permission.INTERNET" \/>/d' \
+        "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
+    RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.reader29 --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.reader29)
+elif [ "$NAME" = gaps-probe-visible ]; then
+    sed -e 's/android:label="Gaps probe (lab)"/android:label="Gaps probe visible (lab)"/' \
+        -e '/<uses-permission android:name="android.permission.INTERNET" \/>/d' \
+        -e 's|^    <queries>$|    <queries>\n        <package android:name="org.visadahyu.lab.gapsobserver" />\n        <package android:name="org.visadahyu.lab.gapsobserver.peer" />|' \
+        "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
+    [ "$(grep -c '<package android:name="org.visadahyu.lab.gapsobserver\(.peer\)\?" />' "$OUT/AndroidManifest.xml")" = 2 ] ||
+        { echo "the visible reader's queries do not name both lab VPN apps" >&2; exit 1; }
+    RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.visible --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.visible)
 else
     cp "$HERE/AndroidManifest.xml" "$OUT/AndroidManifest.xml"
     RENAME=()
 fi
+# The readers hold no INTERNET permission: checked here, and again by scripts/check.sh lab on the APK.
+case $NAME in
+    gaps-probe-reader29 | gaps-probe-visible)
+        if grep -q 'android.permission.INTERNET' "$OUT/AndroidManifest.xml"; then
+            echo "$NAME: its manifest still names the INTERNET permission" >&2
+            exit 1
+        fi ;;
+esac
 javac --release 17 -XDsuppressNotes -cp "$PLATFORM" -d "$OUT/classes" $(find "$HERE/src" -name '*.java')
 "$TOOLS/d8" --min-api 29 --lib "$PLATFORM" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
-"$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml" \
-    --min-sdk-version 29 --target-sdk-version 37 --version-code 1 --version-name lab \
-    "${RENAME[@]}" -o "$OUT/unsigned.apk"
+# Each other build carries a label of its own, on its screen and its instrumentation alike.
+if [ "$NAME" != gaps-probe ] && grep -q 'android:label="Gaps probe (lab)"' "$OUT/AndroidManifest.xml"; then
+    echo "$NAME: the probe's own label was left in its manifest" >&2
+    exit 1
+fi
+if ! "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml" \
+    --min-sdk-version 29 --target-sdk-version "$TARGET" --version-code 1 --version-name lab \
+    "${RENAME[@]}" -o "$OUT/unsigned.apk"; then
+    echo "$NAME: the SDK's aapt2 did not link it at target SDK $TARGET; the target is not raised" >&2
+    exit 1
+fi
+BADGING=$("$TOOLS/aapt2" dump badging "$OUT/unsigned.apk")
+if ! grep -q "^targetSdkVersion:'$TARGET'\$" <<<"$BADGING"; then
+    echo "$NAME: the linked APK does not target SDK $TARGET" >&2
+    exit 1
+fi
 (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
 "$TOOLS/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 # A throwaway key: the probe is never distributed, and no build of it is published (ADR 0048, decision 1).

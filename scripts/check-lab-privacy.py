@@ -12,7 +12,8 @@ files and the results' measured values:
   boot's directory of a run of several boots) goes to the lab's own addresses or is the placeholder "other:<port>", with
   names only under .example or another name reserved for testing (lab/redact-flows.awk): its DNS name, the
   tenth field since W5's first part, and its name, the rest of the line, each one name with no space (a flow
-  written before has its name tenth and nothing after);
+  written before has its name tenth and nothing after); one-vpn's lookups (M2: runs/*/one-vpn-*.txt, its
+  "lookup-flow" lines' flows, and each "lookup" line's name, which must be reserved);
 - no IPv4 address lies outside 10/8, 127/8 and the documentation ranges, and no IPv6 address is global.
 The images' identity (image.txt, and each run's rows.csv) holds versions, not addresses, and is left out of
 the address scan.
@@ -75,6 +76,22 @@ def flow_lines(base):
             words = line.split(" ", 3)
             if len(words) == 4 and words[2] == "flow":
                 yield path, number, words[3]
+    # one-vpn (M2): "<label> lookup-flow pkg=<package> <the flow>".
+    for path in sorted(base.glob("runs/**/one-vpn-*.txt")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            words = line.split(" ", 3)
+            if len(words) == 4 and words[1] == "lookup-flow":
+                yield path, number, words[3]
+
+
+def lookup_names(base):
+    """one-vpn's lookups (M2): each "<label> lookup trial=<n> name=<name> reached=..." line's name."""
+    for path in sorted(base.glob("runs/**/one-vpn-*.txt")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            words = line.split(" ")
+            if len(words) > 2 and words[1] == "lookup":
+                names = [w[5:] for w in words[2:] if w.startswith("name=")]
+                yield path, number, names[0] if names else ""
 
 
 def main(base):
@@ -89,6 +106,9 @@ def main(base):
         names_reserved = RESERVED.match(dns_name) and RESERVED.match(name)
         if not destination_ours or not (fields[1] == "-" or OURS.match(host(fields[1]))) or not names_reserved:
             problems.append(f"{shown(path)}:{number}: a flow that is not the lab's: {line}")
+    for path, number, name in lookup_names(base):
+        if not name or name == "-" or not RESERVED.match(name):
+            problems.append(f"{shown(path)}:{number}: a lookup of a name not reserved for testing: {name or '(none)'}")
     for path in sorted(base.glob("runs/**/*")):
         # image.txt and rows.csv hold the emulator's version, dotted like an address; rows.csv's measured
         # values are checked in results.csv below.
@@ -162,6 +182,40 @@ def self_test():
         (boot / "flows-udp-closed.txt").write_text(named + "\n", encoding="utf-8")
         if main_quiet(pathlib.Path(base)) == 0:
             failures.append("a boot's flow with a name of the network passed the check")
+        (boot / "flows-udp-closed.txt").write_text("\n".join(observer[:1]) + "\n", encoding="utf-8")
+        # one-vpn (M2): what its file holds passes (the lab's packages, labels and addresses, the emulator's own network,
+        # Settings' and SystemUI's texts); a lookup's flow or name of the network, or an address of it, fails.
+        one = boot / "one-vpn-slot.txt"
+        b_flow = "udp 10.222.0.2:40006 10.222.0.54:53 2000 seen first=1764400000002 ask_us=150 packets=1 - c1-ab12cd34.cache.gaps.example -"
+        lines = [
+            "boot setup install pkg=org.visadahyu.lab.gapsobserver uid=10300",
+            "bstart-s1-a-up dumpsys-vpn netid=101 state=CONNECTED owner=10300 extra=VPN:org.visadahyu.lab.gapsobserver",
+            "bstart-s1-a-up settings always_on_vpn_app=null always_on_vpn_lockdown=null",
+            "bstart-s1-a-up observer-state pkg=org.visadahyu.lab.gapsobserver running=true fd_open=true",
+            "bstart-s1-a-up log-probe vpn-owner bstart-s1-a-up.probe active id=100 vpn=false owner_uid=-1 admin_uids=[]",
+            "bstart-s1-a-up log-probe vpn-owner bstart-s1-a-up.probe active id=100 link iface=eth0 addresses=10.0.2.15/24,fec0::5054:ff:fe12:3456/64"
+            " dns=10.0.2.3 mtu=1500 proxy=none routes=default>eth0,10.0.2.0/24>eth0",
+            "bstart-s1-a-up log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer"
+            " tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1764400000003",
+            "bstart-s1-a-up lookup trial=1 name=c1-ab12cd34.cache.gaps.example reached=org.visadahyu.lab.gapsobserver.peer",
+            "bstart-s1-a-up lookup-flow pkg=org.visadahyu.lab.gapsobserver.peer " + b_flow,
+            "bstart-s1-a-up shade-text VPN is activated by Gaps observer B (lab)",
+            "bstart-s1-a-up statusbar slot=vpn visible",
+            "bstart-s5-a-always-on setup dialog app=org.visadahyu.lab.gapsobserver switch=always-on title=Replace_existing_VPN? message=- tapped=button1",
+        ]
+        one.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) != 0:
+            failures.append("a one-vpn file of the lab's own content failed the check")
+        one.write_text("\n".join(lines + ["bstart-s2-b-prepare lookup-flow pkg=org.visadahyu.lab.gapsobserver " + named]) + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) == 0:
+            failures.append("a one-vpn lookup's flow with a name of the network passed the check")
+        one.write_text("\n".join(lines + ["bstart-s2-b-prepare lookup trial=2 name=realsite.com reached=none"]) + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) == 0:
+            failures.append("a one-vpn lookup of a name of the network passed the check")
+        one.write_text("\n".join(lines + ["bstart-s2-b-prepare log-probe vpn-owner bstart-s2-b-prepare.probe active id=100 link iface=eth0"
+                                        " addresses=2a01:4f8:1:2::5/64 dns=10.0.2.3"]) + "\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) == 0:
+            failures.append("a one-vpn file with a global address passed the check")
     for failure in failures:
         print(failure, file=sys.stderr)
     print("lab privacy: the redaction and the check read the DNS name apart" if not failures else "self-test failed")

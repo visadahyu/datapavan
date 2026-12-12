@@ -1,0 +1,27 @@
+behaviour one-vpn
+android 15
+api 35
+date 2026-12-11T17:09:54Z
+probe_commit 4a0c0292eaea
+tools_sha256 c31fd7d77a1367e8d24834e96e1a2660fa18ce0d36a6ff258ed6a91680e73536
+purpose m2
+trials 1
+boot 1/2
+parts advanced
+lab_apk_sha256 gaps-probe.apk e0fe62527c3db445bccfa1572bc5f4b735043be89e62c4a55a5c81da0de5846e
+lab_apk_sha256 gaps-probe-reader29.apk ccbdd78bc41dfc99de764cca6f69dc372ac214ad2575dfbeae7a13a5842aecf8
+lab_apk_sha256 gaps-probe-visible.apk 288f312339c28526c20ccb671ce223902c2ba687f5d4c8a6460ffcc6134f2aa1
+lab_apk_sha256 gaps-observer.apk eda2591eeeb750511b9153c61ebce2bc4c864e444a8a3b27958131c66d66a5f9
+lab_apk_sha256 gaps-observer-peer.apk afa0bec2c65c4956ea556d79979693b7a26f58513c96518424ab9d76a2daeacd
+network_apk_sha256 400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca
+network_built_from ce2d9e911b9447d516abe875063b42c8df32e080
+serial emulator-5600
+cores 16-23
+run runs/20261211T170954Z-one-vpn-api35-advanced/boot-1
+beside_before load=8.49,8.36,8.02 mem_available_mb=47145 emulators=0 busy=rustc:113%,other:186%
+connectivity_module com.google.android.tethering@350820300
+build_id AE3A.240806.043
+special_access run_grants=org.visadahyu.datapavan.advanced:ACTIVATE_VPN,org.visadahyu.lab.gapsobserver.peer:ACTIVATE_VPN hidden_api_policy=null get_app_ops_stats_granted=none
+beside_after load=6.44,8.06,7.96 mem_available_mb=43183 emulators=1 busy=other:42%
+alone yes
+capture_sha256 3f2a2536524795c91bbce4774599d9037e716dfa53d24ce9d49f8d248d923859

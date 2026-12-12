@@ -1,6 +1,6 @@
 # 0048. A lab probe of where stock Android leaves privacy tools blind or exposed
 
-- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29 and 2026-12-11, each amendment accepted the same day ("Amendments")
+- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29 and twice on 2026-12-11, each amendment accepted the same day ("Amendments")
 - Date: 2026-11-14
 - Fulfils: the probe app of [ADR 0041](0041-visibility-and-coexistence.md), decision 2. Its runs happen on the
   maintainer's machine, and CI only builds and unit-tests the probe (decision 7).
@@ -312,6 +312,35 @@ decision 4 after that day:
 - **Who files.** Filing stays the maintainer's decision, report by report, from the maintainer's account; at their
   word the report may be filled in and sent with AI help, as its draft may be.
 
+**Accepted 2026-12-11 by the maintainer** («بله، میپذیرم»), for roadmap step M2, the gaps report's G7:
+
+- **A behaviour more, `one-vpn`,** in two parts, each measured on decision 2's versions:
+  - **`slot`:** "There can be only one VPN connection running at the same time. The existing interface is
+    deactivated when a new one is created" (`VpnService`). Measured: when another app that holds the user's VPN
+    consent prepares and then establishes its VPN, whether and when the first is told (`onRevoke`) and loses its
+    network; whether two VPN networks are ever up at once for one user; and what an always-on VPN changes, with and
+    without "Block connections without VPN", the user moving always-on to another app included.
+  - **`owner`:** no app learns which other app holds the VPN: `getOwnerUid()` "will only be populated for VPN… and
+    only for the network they own" (`NetworkCapabilities`). Measured: what an app with no special access can read of
+    the VPN's owner through the platform's public APIs and settings, with a second VPN of the lab's own installed and
+    consented beside it, by two builds of the reader that target different SDKs.
+  - **Public sources:** the `VpnService` and `NetworkCapabilities` references; Google's issue tracker,
+    [37095758](https://issuetracker.google.com/issues/37095758) ("Allow Multiple VPN interfaces to be active
+    simultaneously", closed "Obsolete").
+- **Three lab apps more:** a second build of the reference observer under its own package, label and tunnel parameters,
+  so that two VPNs of the lab's own take the slot from each other; and the probe built again under packages of its own
+  as two readers, one for an older target SDK and one that names the two lab VPNs in its queries as a visibility
+  control. All three are lab apps as decision 1 says: never shipped, no INTERNET permission, kept out of every release by
+  its check.
+- **What Advanced shows** (decision 3): when another app or the user has taken the slot, at Advanced's next start,
+  with no other VPN up, the dialog that follows the user's tap on Start says "Datapavan's VPN was last turned off by
+  another VPN app or in Android's settings", and Advanced never names the other app as the one that took it; it reads
+  the always-on VPN app only where the phone lets an app read it (ADR 0059). (Where these words show was corrected on
+  2026-12-11, before any counted run of M2, to what v0.2.1's code does; the maintainer accepted the corrected sentence
+  the same day, «بله، میپذیرم».)
+- **Settings:** a run sets always-on VPN on Android's own VPN screen, as a user does, tapping Android's own screens
+  only, as `indicators` reads the dashboard.
+
 ## Sources
 
 - Android 10 privacy changes: https://developer.android.com/about/versions/10/privacy/changes (read on 2026-11-14)
@@ -329,10 +358,15 @@ decision 4 after that day:
   (read on 2026-11-14)
 - `AppOpsManager` (`startWatchingActive`, added in API level 30, and its note on `WATCH_APPOPS`):
   https://developer.android.com/reference/android/app/AppOpsManager (read on 2026-11-14)
-- `NetworkCapabilities`: https://developer.android.com/reference/android/net/NetworkCapabilities
+- `NetworkCapabilities` (`getOwnerUid`): https://developer.android.com/reference/android/net/NetworkCapabilities
+  (read on 2026-12-12)
 - `ConnectivityManager` (`getAllNetworks`, `getConnectionOwnerUid`):
   https://developer.android.com/reference/android/net/ConnectivityManager
 - `VpnService.Builder`: https://developer.android.com/reference/android/net/VpnService.Builder
+- `VpnService` ("There can be only one VPN connection running at the same time"):
+  https://developer.android.com/reference/android/net/VpnService (read on 2026-12-12)
+- Google's issue tracker, 37095758, "Allow Multiple VPN interfaces to be active simultaneously" (a feature request of
+  2016, closed as "Won't Fix (Obsolete)" in 2020): https://issuetracker.google.com/issues/37095758 (read on 2026-12-12)
 - Custom Tabs overview: https://developer.chrome.com/docs/android/custom-tabs
 - NetGuard FAQ, items 8 and 66: https://github.com/M66B/NetGuard/blob/master/FAQ.md (read on 2026-11-14)
 - PCAPdroid FAQ, "I see the 'unknown' app in PCAPdroid": https://emanuele-f.github.io/PCAPdroid/faq (read on

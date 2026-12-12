@@ -58,6 +58,7 @@ final class CarriedBySystem {
         }
         long start = SystemClock.elapsedRealtimeNanos();
         String answer;
+        String error = "-";
         boolean testNet = false;
         try {
             InetAddress[] addresses = InetAddress.getAllByName(name);
@@ -66,10 +67,13 @@ final class CarriedBySystem {
             for (InetAddress a : addresses) testNet &= a.getHostAddress().equals(REFERENCE_ADDRESS);
         } catch (UnknownHostException e) {
             answer = "none";
+            // The resolver's own exception, which says why there is no address (M2's one-vpn records it with each lookup).
+            Throwable why = e.getCause() != null ? e.getCause() : e;
+            error = GapsProbe.word(why.getClass().getSimpleName() + ":" + why.getMessage());
         }
         double ms = (SystemClock.elapsedRealtimeNanos() - start) / 1e6;
         GapsProbe.out("carried-by-system", step, "trial=" + trial + " who=" + who + " name=" + name + " answer=" + answer
-                + " testnet=" + (testNet ? "yes" : "no") + " ms=" + String.format(Locale.ROOT, "%.3f", ms));
+                + " testnet=" + (testNet ? "yes" : "no") + " ms=" + String.format(Locale.ROOT, "%.3f", ms) + " error=" + error);
     }
 
     private static void download(Activity activity) throws InterruptedException {

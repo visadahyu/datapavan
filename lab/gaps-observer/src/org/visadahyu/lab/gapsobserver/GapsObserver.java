@@ -2,8 +2,13 @@ package org.visadahyu.lab.gapsobserver;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.VpnService;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Process;
 import android.util.Log;
 
 /**
@@ -11,18 +16,74 @@ import android.util.Log;
  * observer's VPN, which the run has allowed without the consent dialog (appops ACTIVATE_VPN, on its own emulator),
  * and closes. If Android still asks
  * for consent, it says so and starts nothing: the run accepts no dialog for anyone.
+ *
+ * Since M2 (ADR 0048's one-vpn) the extra "action" chooses what it does; without it, it starts, as before:
+ * <ul>
+ *   <li>"start": the same as no action;</li>
+ *   <li>"prepare": calls VpnService.prepare, logs its result, and starts nothing;</li>
+ *   <li>"establish": starts the VPN service whatever prepare would say, so that establish's own answer is logged;</li>
+ *   <li>"stop": has the VPN service close the tunnel's descriptor and stop;</li>
+ *   <li>"self-read": logs, for each VPN network getAllNetworks lists, getOwnerUid() (Android 11 and later) and the
+ *       transport info's toString(), as this app reads them about itself.</li>
+ * </ul>
+ * Each of these logs "vpn pkg=&lt;package&gt; ..." lines (ObserverService.say), prepare's result included.
  */
 public final class GapsObserver extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (VpnService.prepare(this) != null) {
-            Log.i(ObserverService.TAG, "observer consent needed");
+        String action = getIntent().getStringExtra("action");
+        if (action == null || action.equals("start")) {
+            Intent consent = VpnService.prepare(this);
+            ObserverService.say(this, "action=start prepare=" + (consent == null ? "granted" : "consent-needed"));
+            if (consent != null) {
+                Log.i(ObserverService.TAG, "observer consent needed");
+            } else {
+                startService(service());
+            }
+        } else if (action.equals("prepare")) {
+            ObserverService.say(this, "action=prepare prepare=" + (VpnService.prepare(this) == null ? "granted" : "consent-needed"));
+        } else if (action.equals("establish")) {
+            ObserverService.say(this, "action=establish");
+            startService(service());
+        } else if (action.equals("stop")) {
+            ObserverService.say(this, "action=stop");
+            startService(new Intent(this, ObserverService.class).putExtra("stop", true));
+        } else if (action.equals("self-read")) {
+            selfRead();
         } else {
-            startService(new Intent(this, ObserverService.class)
-                    .putExtra("routes", "all".equals(getIntent().getStringExtra("routes")) ? "all" : "lab")
-                    .putExtra("apps", "every".equals(getIntent().getStringExtra("apps")) ? "every" : "lab"));
+            ObserverService.say(this, "action=" + ObserverService.word(action) + " unknown");
         }
         finish();
+    }
+
+    private Intent service() {
+        return new Intent(this, ObserverService.class)
+                .putExtra("routes", "all".equals(getIntent().getStringExtra("routes")) ? "all" : "lab")
+                .putExtra("apps", "every".equals(getIntent().getStringExtra("apps")) ? "every" : "lab");
+    }
+
+    /** The control of M2's part 2: what Android tells this app about its own VPN network. */
+    private void selfRead() {
+        ConnectivityManager connectivity = getSystemService(ConnectivityManager.class);
+        int vpns = 0;
+        for (Network network : connectivity.getAllNetworks()) {
+            NetworkCapabilities caps = connectivity.getNetworkCapabilities(network);
+            if (caps == null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+            vpns++;
+            String owner;
+            if (Build.VERSION.SDK_INT >= 30) {
+                try {
+                    owner = Integer.toString(caps.getOwnerUid());
+                } catch (RuntimeException e) {
+                    owner = "error:" + e.getClass().getSimpleName();
+                }
+            } else {
+                owner = "unavailable-api" + Build.VERSION.SDK_INT;
+            }
+            ObserverService.say(this, "self-read network=" + network + " my_uid=" + Process.myUid() + " owner_uid=" + owner
+                    + " transport_info=" + ObserverService.word(String.valueOf(caps.getTransportInfo())));
+        }
+        ObserverService.say(this, "self-read vpn_networks=" + vpns);
     }
 }

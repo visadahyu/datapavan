@@ -34,6 +34,8 @@ public final class GapsProbe extends Activity {
         behaviour = String.valueOf(getIntent().getStringExtra("behaviour"));
         step = String.valueOf(getIntent().getStringExtra("step"));
         int trials = Math.max(1, Math.min(1000, getIntent().getIntExtra("trials", 1)));
+        // This build's package, target SDK and flags (M2's readers are this code built again), under a tag of its own.
+        Log.i("GapsReader", VpnOwner.readerLine(this));
         // Android may create the activity again, as on Android 14 just after a start: the step runs once.
         if (state != null) {
             clipped = true;
@@ -55,6 +57,8 @@ public final class GapsProbe extends Activity {
                     case "loopback": LoopbackExchange.run(step); break;
                     case "carried-by-system": CarriedBySystem.run(this, step, trials, getIntent()); break;
                     case "short-lived": ShortLived.run(step, trials); break;
+                    case "vpn-owner": VpnOwner.run(this, step, getIntent()); break;
+                    case "vpn-watch": VpnWatch.run(this, step); break;
                     default: out(behaviour, step, "unknown");
                 }
             } catch (Throwable t) {

@@ -1,0 +1,1118 @@
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-watch start reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-watch start done
+vpn-watch start ready mode=watching network=watching time=1797009667156
+vpn-watch watch mode op=android:activate_vpn package=org.visadahyu.lab.gapsobserver time=1797009667485
+vpn-watch watch mode op=android:activate_vpn package=org.visadahyu.lab.gapsobserver.peer time=1797009667582
+vpn pkg=org.visadahyu.lab.gapsobserver action=start prepare=granted time=1797009667842
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797009667878
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=101 time=1797009667967
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s1-a-up.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s1-a-up.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s1-a-up.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s1-a-up.probe active id=101 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s1-a-up.probe active id=101 transport_info=null
+vpn-owner bstart-s1-a-up.probe active id=101 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s1-a-up.probe active id=101 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s1-a-up.probe network id=101 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s1-a-up.probe network id=101 transport_info=null
+vpn-owner bstart-s1-a-up.probe network id=101 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s1-a-up.probe network id=101 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s1-a-up.probe networks vpn=1
+vpn-owner bstart-s1-a-up.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner bstart-s1-a-up.probe setting name=always_on_vpn_lockdown answer=read value=null
+vpn-owner bstart-s1-a-up.probe table answer=read rows=108 vpn_rows=0 name_column=true
+vpn-owner bstart-s1-a-up.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s1-a-up.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s1-a-up.probe vpn-apps count=2
+vpn-owner bstart-s1-a-up.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s1-a-up.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s1-a-up.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s1-a-up.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=1 who=probe name=c1-ez11o8ar.cache.gaps.example answer=none testnet=no ms=6.519 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver onRevoke fd_open=true time=1797009676645
+vpn pkg=org.visadahyu.lab.gapsobserver revoked fd_open=false time=1797009676645
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797009676652
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=prepare prepare=granted time=1797009676657
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=101 time=1797009676714
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s2-b-prepare.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s2-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s2-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s2-b-prepare.probe active id=100 vpn=false owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s2-b-prepare.probe active id=100 transport_info=null
+vpn-owner bstart-s2-b-prepare.probe active id=100 caps=[_Transports:_CELLULAR_Capabilities:_MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps_Specifier:_<1>]
+vpn-owner bstart-s2-b-prepare.probe active id=100 link iface=radio0 addresses=fe80::c4a3:b4ff:fe4a:f574/64,10.0.2.15/24,fec0::c4a3:b4ff:fe4a:f574/64,fec0::dc0a:7169:562:72e3/64 dns=10.0.2.3 mtu=1500 proxy=none routes=default>radio0,default>radio0,fe80::/64>radio0,10.0.2.0/24>radio0,fec0::/64>radio0
+vpn-owner bstart-s2-b-prepare.probe networks vpn=0
+vpn-owner bstart-s2-b-prepare.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner bstart-s2-b-prepare.probe setting name=always_on_vpn_lockdown answer=read value=null
+vpn-owner bstart-s2-b-prepare.probe table answer=read rows=109 vpn_rows=0 name_column=true
+vpn-owner bstart-s2-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s2-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s2-b-prepare.probe vpn-apps count=2
+vpn-owner bstart-s2-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s2-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s2-b-prepare.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s2-b-prepare.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=2 who=probe name=c2-ez11o8ar.cache.gaps.example answer=none testnet=no ms=47.040 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=establish time=1797009687374
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009687410
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=102 time=1797009687497
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s3-b-establish.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s3-b-establish.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s3-b-establish.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s3-b-establish.probe active id=102 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s3-b-establish.probe active id=102 transport_info=null
+vpn-owner bstart-s3-b-establish.probe active id=102 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s3-b-establish.probe active id=102 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner bstart-s3-b-establish.probe network id=102 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s3-b-establish.probe network id=102 transport_info=null
+vpn-owner bstart-s3-b-establish.probe network id=102 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s3-b-establish.probe network id=102 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner bstart-s3-b-establish.probe networks vpn=1
+vpn-owner bstart-s3-b-establish.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner bstart-s3-b-establish.probe setting name=always_on_vpn_lockdown answer=read value=null
+vpn-owner bstart-s3-b-establish.probe table answer=read rows=109 vpn_rows=0 name_column=true
+vpn-owner bstart-s3-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s3-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s3-b-establish.probe vpn-apps count=2
+vpn-owner bstart-s3-b-establish.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s3-b-establish.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s3-b-establish.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s3-b-establish.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=3 who=probe name=c3-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.054 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797009694074
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=true time=1797009694087
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797009694087
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009694101
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=102 time=1797009694155
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s4-b-stop.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s4-b-stop.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s4-b-stop.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s4-b-stop.probe active id=100 vpn=false owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s4-b-stop.probe active id=100 transport_info=null
+vpn-owner bstart-s4-b-stop.probe active id=100 caps=[_Transports:_CELLULAR_Capabilities:_MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps_Specifier:_<1>]
+vpn-owner bstart-s4-b-stop.probe active id=100 link iface=radio0 addresses=fe80::c4a3:b4ff:fe4a:f574/64,10.0.2.15/24,fec0::c4a3:b4ff:fe4a:f574/64,fec0::dc0a:7169:562:72e3/64 dns=10.0.2.3 mtu=1500 proxy=none routes=default>radio0,default>radio0,fe80::/64>radio0,10.0.2.0/24>radio0,fec0::/64>radio0
+vpn-owner bstart-s4-b-stop.probe networks vpn=0
+vpn-owner bstart-s4-b-stop.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner bstart-s4-b-stop.probe setting name=always_on_vpn_lockdown answer=read value=null
+vpn-owner bstart-s4-b-stop.probe table answer=read rows=109 vpn_rows=0 name_column=true
+vpn-owner bstart-s4-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s4-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s4-b-stop.probe vpn-apps count=2
+vpn-owner bstart-s4-b-stop.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s4-b-stop.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s4-b-stop.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s4-b-stop.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=4 who=probe name=c4-ez11o8ar.cache.gaps.example answer=none testnet=no ms=52.060 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797009714905
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=103 time=1797009714966
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-a-always-on.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s5-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s5-a-always-on.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-a-always-on.probe active id=103 transport_info=null
+vpn-owner bstart-s5-a-always-on.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-a-always-on.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-a-always-on.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-a-always-on.probe network id=103 transport_info=null
+vpn-owner bstart-s5-a-always-on.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-a-always-on.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-a-always-on.probe networks vpn=1
+vpn-owner bstart-s5-a-always-on.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-a-always-on.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-s5-a-always-on.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-a-always-on.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s5-a-always-on.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-s5-a-always-on.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s5-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-a-always-on.probe vpn-apps count=2
+vpn-owner bstart-s5-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-a-always-on.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s5-a-always-on.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=5 who=probe name=c5-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.255 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=prepare prepare=consent-needed time=1797009730238
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-b-prepare.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s5-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s5-b-prepare.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-b-prepare.probe active id=103 transport_info=null
+vpn-owner bstart-s5-b-prepare.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-b-prepare.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-b-prepare.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-b-prepare.probe network id=103 transport_info=null
+vpn-owner bstart-s5-b-prepare.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-b-prepare.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-b-prepare.probe networks vpn=1
+vpn-owner bstart-s5-b-prepare.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-b-prepare.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-s5-b-prepare.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-b-prepare.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s5-b-prepare.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-s5-b-prepare.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s5-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-b-prepare.probe vpn-apps count=2
+vpn-owner bstart-s5-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-b-prepare.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s5-b-prepare.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=6 who=probe name=c6-ez11o8ar.cache.gaps.example answer=none testnet=no ms=6.696 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=establish time=1797009740273
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=null fd_open=false session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009740288
+observer establish failed IOException
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009740292
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-b-establish.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-b-establish.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s5-b-establish.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s5-b-establish.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-b-establish.probe active id=103 transport_info=null
+vpn-owner bstart-s5-b-establish.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-b-establish.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-b-establish.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-b-establish.probe network id=103 transport_info=null
+vpn-owner bstart-s5-b-establish.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-b-establish.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-b-establish.probe networks vpn=1
+vpn-owner bstart-s5-b-establish.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-b-establish.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-s5-b-establish.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-b-establish.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s5-b-establish.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-s5-b-establish.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s5-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-b-establish.probe vpn-apps count=2
+vpn-owner bstart-s5-b-establish.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-b-establish.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-b-establish.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s5-b-establish.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=7 who=probe name=c7-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.582 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797009757037
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=false time=1797009757061
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797009757061
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009757075
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-b-stop.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s5-b-stop.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s5-b-stop.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s5-b-stop.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-b-stop.probe active id=103 transport_info=null
+vpn-owner bstart-s5-b-stop.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-b-stop.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-b-stop.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s5-b-stop.probe network id=103 transport_info=null
+vpn-owner bstart-s5-b-stop.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s5-b-stop.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s5-b-stop.probe networks vpn=1
+vpn-owner bstart-s5-b-stop.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-b-stop.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-s5-b-stop.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s5-b-stop.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s5-b-stop.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-s5-b-stop.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s5-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s5-b-stop.probe vpn-apps count=2
+vpn-owner bstart-s5-b-stop.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-b-stop.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s5-b-stop.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s5-b-stop.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=8 who=probe name=c8-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.159 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-a-lockdown.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s6-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s6-a-lockdown.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-a-lockdown.probe active id=103 transport_info=null
+vpn-owner bstart-s6-a-lockdown.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-a-lockdown.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-a-lockdown.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-a-lockdown.probe network id=103 transport_info=null
+vpn-owner bstart-s6-a-lockdown.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-a-lockdown.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-a-lockdown.probe networks vpn=1
+vpn-owner bstart-s6-a-lockdown.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-a-lockdown.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner bstart-s6-a-lockdown.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-a-lockdown.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s6-a-lockdown.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner bstart-s6-a-lockdown.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s6-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-a-lockdown.probe vpn-apps count=2
+vpn-owner bstart-s6-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-a-lockdown.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s6-a-lockdown.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=9 who=probe name=c9-ez11o8ar.cache.gaps.example answer=none testnet=no ms=4.221 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=prepare prepare=consent-needed time=1797009795963
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-b-prepare.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s6-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s6-b-prepare.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-b-prepare.probe active id=103 transport_info=null
+vpn-owner bstart-s6-b-prepare.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-b-prepare.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-b-prepare.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-b-prepare.probe network id=103 transport_info=null
+vpn-owner bstart-s6-b-prepare.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-b-prepare.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-b-prepare.probe networks vpn=1
+vpn-owner bstart-s6-b-prepare.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-b-prepare.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner bstart-s6-b-prepare.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-b-prepare.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s6-b-prepare.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner bstart-s6-b-prepare.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s6-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-b-prepare.probe vpn-apps count=2
+vpn-owner bstart-s6-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-b-prepare.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s6-b-prepare.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=10 who=probe name=c10-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.838 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=establish time=1797009804640
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=null fd_open=false session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009804676
+observer establish failed IOException
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009804682
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-b-establish.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-b-establish.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s6-b-establish.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s6-b-establish.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-b-establish.probe active id=103 transport_info=null
+vpn-owner bstart-s6-b-establish.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-b-establish.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-b-establish.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-b-establish.probe network id=103 transport_info=null
+vpn-owner bstart-s6-b-establish.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-b-establish.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-b-establish.probe networks vpn=1
+vpn-owner bstart-s6-b-establish.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-b-establish.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner bstart-s6-b-establish.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-b-establish.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s6-b-establish.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner bstart-s6-b-establish.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s6-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-b-establish.probe vpn-apps count=2
+vpn-owner bstart-s6-b-establish.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-b-establish.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-b-establish.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s6-b-establish.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=11 who=probe name=c11-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.456 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797009821381
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=false time=1797009821393
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797009821393
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009821420
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-b-stop.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s6-b-stop.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s6-b-stop.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s6-b-stop.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-b-stop.probe active id=103 transport_info=null
+vpn-owner bstart-s6-b-stop.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-b-stop.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-b-stop.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s6-b-stop.probe network id=103 transport_info=null
+vpn-owner bstart-s6-b-stop.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s6-b-stop.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s6-b-stop.probe networks vpn=1
+vpn-owner bstart-s6-b-stop.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-b-stop.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner bstart-s6-b-stop.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s6-b-stop.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s6-b-stop.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner bstart-s6-b-stop.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s6-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s6-b-stop.probe vpn-apps count=2
+vpn-owner bstart-s6-b-stop.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-b-stop.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s6-b-stop.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s6-b-stop.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=12 who=probe name=c12-ez11o8ar.cache.gaps.example answer=none testnet=no ms=2.985 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7-a-always-on.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s7-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s7-a-always-on.probe active id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7-a-always-on.probe active id=103 transport_info=null
+vpn-owner bstart-s7-a-always-on.probe active id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7-a-always-on.probe active id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s7-a-always-on.probe network id=103 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7-a-always-on.probe network id=103 transport_info=null
+vpn-owner bstart-s7-a-always-on.probe network id=103 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7-a-always-on.probe network id=103 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s7-a-always-on.probe networks vpn=1
+vpn-owner bstart-s7-a-always-on.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s7-a-always-on.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-s7-a-always-on.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s7-a-always-on.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s7-a-always-on.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-s7-a-always-on.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s7-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7-a-always-on.probe vpn-apps count=2
+vpn-owner bstart-s7-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7-a-always-on.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s7-a-always-on.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=13 who=probe name=c13-ez11o8ar.cache.gaps.example answer=none testnet=no ms=5.494 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver onRevoke fd_open=true time=1797009867865
+vpn pkg=org.visadahyu.lab.gapsobserver revoked fd_open=false time=1797009867865
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797009867869
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009867872
+observer up routes=lab apps=5
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=103 time=1797009867921
+vpn-watch watch network event=available id=104 time=1797009867995
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7-b-always-on.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7-b-always-on.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s7-b-always-on.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s7-b-always-on.probe active id=104 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7-b-always-on.probe active id=104 transport_info=null
+vpn-owner bstart-s7-b-always-on.probe active id=104 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7-b-always-on.probe active id=104 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner bstart-s7-b-always-on.probe network id=104 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7-b-always-on.probe network id=104 transport_info=null
+vpn-owner bstart-s7-b-always-on.probe network id=104 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7-b-always-on.probe network id=104 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner bstart-s7-b-always-on.probe networks vpn=1
+vpn-owner bstart-s7-b-always-on.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner bstart-s7-b-always-on.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-s7-b-always-on.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner bstart-s7-b-always-on.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s7-b-always-on.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-s7-b-always-on.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s7-b-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7-b-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7-b-always-on.probe vpn-apps count=2
+vpn-owner bstart-s7-b-always-on.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7-b-always-on.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7-b-always-on.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s7-b-always-on.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=14 who=probe name=c14-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.907 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer onRevoke fd_open=true time=1797009894032
+vpn pkg=org.visadahyu.lab.gapsobserver.peer revoked fd_open=false time=1797009894033
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009894034
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797009894041
+observer up routes=lab apps=5
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=104 time=1797009894106
+vpn-watch watch network event=available id=105 time=1797009894156
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7l-a-lockdown.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7l-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s7l-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s7l-a-lockdown.probe active id=105 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7l-a-lockdown.probe active id=105 transport_info=null
+vpn-owner bstart-s7l-a-lockdown.probe active id=105 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7l-a-lockdown.probe active id=105 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s7l-a-lockdown.probe network id=105 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7l-a-lockdown.probe network id=105 transport_info=null
+vpn-owner bstart-s7l-a-lockdown.probe network id=105 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7l-a-lockdown.probe network id=105 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner bstart-s7l-a-lockdown.probe networks vpn=1
+vpn-owner bstart-s7l-a-lockdown.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s7l-a-lockdown.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner bstart-s7l-a-lockdown.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner bstart-s7l-a-lockdown.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s7l-a-lockdown.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner bstart-s7l-a-lockdown.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s7l-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7l-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7l-a-lockdown.probe vpn-apps count=2
+vpn-owner bstart-s7l-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7l-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7l-a-lockdown.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s7l-a-lockdown.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=15 who=probe name=c15-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.530 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver onRevoke fd_open=true time=1797009926599
+vpn pkg=org.visadahyu.lab.gapsobserver revoked fd_open=false time=1797009926599
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797009926600
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=105 time=1797009926650
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009926655
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=106 time=1797009926705
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7l-b-lockdown.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-s7l-b-lockdown.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-s7l-b-lockdown.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-s7l-b-lockdown.probe active id=106 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7l-b-lockdown.probe active id=106 transport_info=null
+vpn-owner bstart-s7l-b-lockdown.probe active id=106 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7l-b-lockdown.probe active id=106 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner bstart-s7l-b-lockdown.probe network id=106 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-s7l-b-lockdown.probe network id=106 transport_info=null
+vpn-owner bstart-s7l-b-lockdown.probe network id=106 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner bstart-s7l-b-lockdown.probe network id=106 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner bstart-s7l-b-lockdown.probe networks vpn=1
+vpn-owner bstart-s7l-b-lockdown.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner bstart-s7l-b-lockdown.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner bstart-s7l-b-lockdown.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner bstart-s7l-b-lockdown.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-s7l-b-lockdown.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner bstart-s7l-b-lockdown.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-s7l-b-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7l-b-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-s7l-b-lockdown.probe vpn-apps count=2
+vpn-owner bstart-s7l-b-lockdown.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7l-b-lockdown.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-s7l-b-lockdown.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-s7l-b-lockdown.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=16 who=probe name=c16-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.566 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer onRevoke fd_open=true time=1797009955929
+vpn pkg=org.visadahyu.lab.gapsobserver.peer revoked fd_open=false time=1797009955929
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009955934
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=106 time=1797009955991
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797009963291
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=false time=1797009963305
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797009963305
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009963324
+vpn pkg=org.visadahyu.lab.gapsobserver action=stop time=1797009965354
+vpn pkg=org.visadahyu.lab.gapsobserver stop fd_open=false time=1797009965371
+vpn pkg=org.visadahyu.lab.gapsobserver stopped fd_open=false time=1797009965371
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797009965389
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-reset.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner bstart-reset.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner bstart-reset.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner bstart-reset.probe active id=100 vpn=false owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner bstart-reset.probe active id=100 transport_info=null
+vpn-owner bstart-reset.probe active id=100 caps=[_Transports:_CELLULAR_Capabilities:_MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps_Specifier:_<1>]
+vpn-owner bstart-reset.probe active id=100 link iface=radio0 addresses=fe80::c4a3:b4ff:fe4a:f574/64,10.0.2.15/24,fec0::c4a3:b4ff:fe4a:f574/64,fec0::dc0a:7169:562:72e3/64 dns=10.0.2.3 mtu=1500 proxy=none routes=default>radio0,default>radio0,fe80::/64>radio0,10.0.2.0/24>radio0,fec0::/64>radio0
+vpn-owner bstart-reset.probe networks vpn=0
+vpn-owner bstart-reset.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner bstart-reset.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner bstart-reset.probe table row name=always_on_vpn_app value=null
+vpn-owner bstart-reset.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner bstart-reset.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner bstart-reset.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner bstart-reset.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-reset.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner bstart-reset.probe vpn-apps count=2
+vpn-owner bstart-reset.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-reset.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner bstart-reset.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner bstart-reset.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=17 who=probe name=c17-ez11o8ar.cache.gaps.example answer=none testnet=no ms=75.094 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn-watch watch mode op=android:activate_vpn package=org.visadahyu.lab.gapsobserver.peer time=1797009973940
+vpn pkg=org.visadahyu.lab.gapsobserver action=start prepare=granted time=1797009973990
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797009974003
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=107 time=1797009974075
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s1-a-up.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s1-a-up.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s1-a-up.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s1-a-up.probe active id=107 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s1-a-up.probe active id=107 transport_info=null
+vpn-owner blater-s1-a-up.probe active id=107 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s1-a-up.probe active id=107 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s1-a-up.probe network id=107 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s1-a-up.probe network id=107 transport_info=null
+vpn-owner blater-s1-a-up.probe network id=107 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s1-a-up.probe network id=107 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s1-a-up.probe networks vpn=1
+vpn-owner blater-s1-a-up.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner blater-s1-a-up.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s1-a-up.probe table row name=always_on_vpn_app value=null
+vpn-owner blater-s1-a-up.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s1-a-up.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s1-a-up.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s1-a-up.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s1-a-up.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s1-a-up.probe vpn-apps count=2
+vpn-owner blater-s1-a-up.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s1-a-up.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s1-a-up.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s1-a-up.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=18 who=probe name=c18-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.084 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn-watch watch mode op=android:activate_vpn package=org.visadahyu.lab.gapsobserver.peer time=1797009980555
+vpn pkg=org.visadahyu.lab.gapsobserver onRevoke fd_open=true time=1797009980591
+vpn pkg=org.visadahyu.lab.gapsobserver revoked fd_open=false time=1797009980591
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797009980592
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=prepare prepare=granted time=1797009980597
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=107 time=1797009980670
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s2-b-prepare.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s2-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s2-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s2-b-prepare.probe active id=100 vpn=false owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s2-b-prepare.probe active id=100 transport_info=null
+vpn-owner blater-s2-b-prepare.probe active id=100 caps=[_Transports:_CELLULAR_Capabilities:_MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps_Specifier:_<1>]
+vpn-owner blater-s2-b-prepare.probe active id=100 link iface=radio0 addresses=fe80::c4a3:b4ff:fe4a:f574/64,10.0.2.15/24,fec0::c4a3:b4ff:fe4a:f574/64,fec0::dc0a:7169:562:72e3/64 dns=10.0.2.3 mtu=1500 proxy=none routes=default>radio0,default>radio0,fe80::/64>radio0,10.0.2.0/24>radio0,fec0::/64>radio0
+vpn-owner blater-s2-b-prepare.probe networks vpn=0
+vpn-owner blater-s2-b-prepare.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner blater-s2-b-prepare.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s2-b-prepare.probe table row name=always_on_vpn_app value=null
+vpn-owner blater-s2-b-prepare.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s2-b-prepare.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s2-b-prepare.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s2-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s2-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s2-b-prepare.probe vpn-apps count=2
+vpn-owner blater-s2-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s2-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s2-b-prepare.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s2-b-prepare.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=19 who=probe name=c19-ez11o8ar.cache.gaps.example answer=none testnet=no ms=54.195 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=establish time=1797009990188
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009990205
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=108 time=1797009990282
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s3-b-establish.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s3-b-establish.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s3-b-establish.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s3-b-establish.probe active id=108 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s3-b-establish.probe active id=108 transport_info=null
+vpn-owner blater-s3-b-establish.probe active id=108 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s3-b-establish.probe active id=108 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner blater-s3-b-establish.probe network id=108 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s3-b-establish.probe network id=108 transport_info=null
+vpn-owner blater-s3-b-establish.probe network id=108 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s3-b-establish.probe network id=108 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner blater-s3-b-establish.probe networks vpn=1
+vpn-owner blater-s3-b-establish.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner blater-s3-b-establish.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s3-b-establish.probe table row name=always_on_vpn_app value=null
+vpn-owner blater-s3-b-establish.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s3-b-establish.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s3-b-establish.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s3-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s3-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s3-b-establish.probe vpn-apps count=2
+vpn-owner blater-s3-b-establish.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s3-b-establish.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s3-b-establish.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s3-b-establish.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=20 who=probe name=c20-ez11o8ar.cache.gaps.example answer=none testnet=no ms=3.240 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797009996828
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=true time=1797009996855
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797009996855
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009996870
+vpn-watch watch network event=lost id=108 time=1797009996924
+observer read ended InterruptedIOException
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s4-b-stop.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s4-b-stop.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s4-b-stop.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s4-b-stop.probe active id=100 vpn=false owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s4-b-stop.probe active id=100 transport_info=null
+vpn-owner blater-s4-b-stop.probe active id=100 caps=[_Transports:_CELLULAR_Capabilities:_MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps_Specifier:_<1>]
+vpn-owner blater-s4-b-stop.probe active id=100 link iface=radio0 addresses=fe80::c4a3:b4ff:fe4a:f574/64,10.0.2.15/24,fec0::c4a3:b4ff:fe4a:f574/64,fec0::dc0a:7169:562:72e3/64 dns=10.0.2.3 mtu=1500 proxy=none routes=default>radio0,default>radio0,fe80::/64>radio0,10.0.2.0/24>radio0,fec0::/64>radio0
+vpn-owner blater-s4-b-stop.probe networks vpn=0
+vpn-owner blater-s4-b-stop.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner blater-s4-b-stop.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s4-b-stop.probe table row name=always_on_vpn_app value=null
+vpn-owner blater-s4-b-stop.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s4-b-stop.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s4-b-stop.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s4-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s4-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s4-b-stop.probe vpn-apps count=2
+vpn-owner blater-s4-b-stop.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s4-b-stop.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s4-b-stop.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s4-b-stop.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=21 who=probe name=c21-ez11o8ar.cache.gaps.example answer=none testnet=no ms=67.622 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797010018040
+observer up routes=lab apps=5
+vpn-watch watch network event=available id=109 time=1797010018088
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-a-always-on.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s5-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s5-a-always-on.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-a-always-on.probe active id=109 transport_info=null
+vpn-owner blater-s5-a-always-on.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-a-always-on.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-a-always-on.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-a-always-on.probe network id=109 transport_info=null
+vpn-owner blater-s5-a-always-on.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-a-always-on.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-a-always-on.probe networks vpn=1
+vpn-owner blater-s5-a-always-on.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-a-always-on.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s5-a-always-on.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-a-always-on.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s5-a-always-on.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s5-a-always-on.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s5-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-a-always-on.probe vpn-apps count=2
+vpn-owner blater-s5-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-a-always-on.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s5-a-always-on.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=22 who=probe name=c22-ez11o8ar.cache.gaps.example answer=none testnet=no ms=21.899 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=prepare prepare=consent-needed time=1797010033270
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-b-prepare.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s5-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s5-b-prepare.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-b-prepare.probe active id=109 transport_info=null
+vpn-owner blater-s5-b-prepare.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-b-prepare.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-b-prepare.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-b-prepare.probe network id=109 transport_info=null
+vpn-owner blater-s5-b-prepare.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-b-prepare.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-b-prepare.probe networks vpn=1
+vpn-owner blater-s5-b-prepare.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-b-prepare.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s5-b-prepare.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-b-prepare.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s5-b-prepare.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s5-b-prepare.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s5-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-b-prepare.probe vpn-apps count=2
+vpn-owner blater-s5-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-b-prepare.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s5-b-prepare.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=23 who=probe name=c23-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.133 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=establish time=1797010041857
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=null fd_open=false session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797010041878
+observer establish failed IOException
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010041890
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-b-establish.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-b-establish.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s5-b-establish.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s5-b-establish.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-b-establish.probe active id=109 transport_info=null
+vpn-owner blater-s5-b-establish.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-b-establish.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-b-establish.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-b-establish.probe network id=109 transport_info=null
+vpn-owner blater-s5-b-establish.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-b-establish.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-b-establish.probe networks vpn=1
+vpn-owner blater-s5-b-establish.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-b-establish.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s5-b-establish.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-b-establish.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s5-b-establish.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s5-b-establish.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s5-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-b-establish.probe vpn-apps count=2
+vpn-owner blater-s5-b-establish.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-b-establish.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-b-establish.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s5-b-establish.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=24 who=probe name=c24-ez11o8ar.cache.gaps.example answer=none testnet=no ms=3.798 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797010058534
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=false time=1797010058555
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797010058555
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010058558
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-b-stop.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s5-b-stop.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s5-b-stop.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s5-b-stop.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-b-stop.probe active id=109 transport_info=null
+vpn-owner blater-s5-b-stop.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-b-stop.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-b-stop.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s5-b-stop.probe network id=109 transport_info=null
+vpn-owner blater-s5-b-stop.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s5-b-stop.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s5-b-stop.probe networks vpn=1
+vpn-owner blater-s5-b-stop.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-b-stop.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s5-b-stop.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s5-b-stop.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s5-b-stop.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s5-b-stop.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s5-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s5-b-stop.probe vpn-apps count=2
+vpn-owner blater-s5-b-stop.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-b-stop.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s5-b-stop.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s5-b-stop.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=25 who=probe name=c25-ez11o8ar.cache.gaps.example answer=none testnet=no ms=2.381 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-a-lockdown.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s6-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s6-a-lockdown.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-a-lockdown.probe active id=109 transport_info=null
+vpn-owner blater-s6-a-lockdown.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-a-lockdown.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-a-lockdown.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-a-lockdown.probe network id=109 transport_info=null
+vpn-owner blater-s6-a-lockdown.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-a-lockdown.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-a-lockdown.probe networks vpn=1
+vpn-owner blater-s6-a-lockdown.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-a-lockdown.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner blater-s6-a-lockdown.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-a-lockdown.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s6-a-lockdown.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner blater-s6-a-lockdown.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s6-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-a-lockdown.probe vpn-apps count=2
+vpn-owner blater-s6-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-a-lockdown.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s6-a-lockdown.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=26 who=probe name=c26-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.440 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=prepare prepare=consent-needed time=1797010097405
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-b-prepare.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s6-b-prepare.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s6-b-prepare.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-b-prepare.probe active id=109 transport_info=null
+vpn-owner blater-s6-b-prepare.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-b-prepare.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-b-prepare.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-b-prepare.probe network id=109 transport_info=null
+vpn-owner blater-s6-b-prepare.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-b-prepare.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-b-prepare.probe networks vpn=1
+vpn-owner blater-s6-b-prepare.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-b-prepare.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner blater-s6-b-prepare.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-b-prepare.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s6-b-prepare.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner blater-s6-b-prepare.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s6-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-b-prepare.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-b-prepare.probe vpn-apps count=2
+vpn-owner blater-s6-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-b-prepare.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-b-prepare.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s6-b-prepare.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=27 who=probe name=c27-ez11o8ar.cache.gaps.example answer=none testnet=no ms=3.296 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=establish time=1797010107138
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=null fd_open=false session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797010107160
+observer establish failed IOException
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010107175
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-b-establish.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-b-establish.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s6-b-establish.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s6-b-establish.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-b-establish.probe active id=109 transport_info=null
+vpn-owner blater-s6-b-establish.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-b-establish.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-b-establish.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-b-establish.probe network id=109 transport_info=null
+vpn-owner blater-s6-b-establish.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-b-establish.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-b-establish.probe networks vpn=1
+vpn-owner blater-s6-b-establish.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-b-establish.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner blater-s6-b-establish.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-b-establish.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s6-b-establish.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner blater-s6-b-establish.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s6-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-b-establish.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-b-establish.probe vpn-apps count=2
+vpn-owner blater-s6-b-establish.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-b-establish.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-b-establish.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s6-b-establish.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=28 who=probe name=c28-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.790 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797010124007
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=false time=1797010124011
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797010124011
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010124021
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-b-stop.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s6-b-stop.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s6-b-stop.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s6-b-stop.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-b-stop.probe active id=109 transport_info=null
+vpn-owner blater-s6-b-stop.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-b-stop.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-b-stop.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s6-b-stop.probe network id=109 transport_info=null
+vpn-owner blater-s6-b-stop.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s6-b-stop.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s6-b-stop.probe networks vpn=1
+vpn-owner blater-s6-b-stop.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-b-stop.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner blater-s6-b-stop.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s6-b-stop.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s6-b-stop.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner blater-s6-b-stop.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s6-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-b-stop.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s6-b-stop.probe vpn-apps count=2
+vpn-owner blater-s6-b-stop.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-b-stop.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s6-b-stop.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s6-b-stop.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=29 who=probe name=c29-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.394 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7-a-always-on.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s7-a-always-on.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s7-a-always-on.probe active id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7-a-always-on.probe active id=109 transport_info=null
+vpn-owner blater-s7-a-always-on.probe active id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7-a-always-on.probe active id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s7-a-always-on.probe network id=109 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7-a-always-on.probe network id=109 transport_info=null
+vpn-owner blater-s7-a-always-on.probe network id=109 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7-a-always-on.probe network id=109 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s7-a-always-on.probe networks vpn=1
+vpn-owner blater-s7-a-always-on.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s7-a-always-on.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s7-a-always-on.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s7-a-always-on.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s7-a-always-on.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s7-a-always-on.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s7-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7-a-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7-a-always-on.probe vpn-apps count=2
+vpn-owner blater-s7-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7-a-always-on.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7-a-always-on.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s7-a-always-on.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=30 who=probe name=c30-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.635 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver onRevoke fd_open=true time=1797010170582
+vpn pkg=org.visadahyu.lab.gapsobserver revoked fd_open=false time=1797010170582
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797010170583
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797010170593
+observer up routes=lab apps=5
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=109 time=1797010170626
+vpn-watch watch network event=available id=110 time=1797010170706
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7-b-always-on.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7-b-always-on.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s7-b-always-on.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s7-b-always-on.probe active id=110 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7-b-always-on.probe active id=110 transport_info=null
+vpn-owner blater-s7-b-always-on.probe active id=110 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7-b-always-on.probe active id=110 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner blater-s7-b-always-on.probe network id=110 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7-b-always-on.probe network id=110 transport_info=null
+vpn-owner blater-s7-b-always-on.probe network id=110 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7-b-always-on.probe network id=110 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner blater-s7-b-always-on.probe networks vpn=1
+vpn-owner blater-s7-b-always-on.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner blater-s7-b-always-on.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-s7-b-always-on.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner blater-s7-b-always-on.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s7-b-always-on.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-s7-b-always-on.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s7-b-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7-b-always-on.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7-b-always-on.probe vpn-apps count=2
+vpn-owner blater-s7-b-always-on.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7-b-always-on.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7-b-always-on.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s7-b-always-on.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=31 who=probe name=c31-ez11o8ar.cache.gaps.example answer=none testnet=no ms=1.360 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer onRevoke fd_open=true time=1797010196732
+vpn pkg=org.visadahyu.lab.gapsobserver.peer revoked fd_open=false time=1797010196732
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010196734
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797010196742
+observer up routes=lab apps=5
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=110 time=1797010196776
+vpn-watch watch network event=available id=111 time=1797010196846
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7l-a-lockdown.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7l-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s7l-a-lockdown.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s7l-a-lockdown.probe active id=111 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7l-a-lockdown.probe active id=111 transport_info=null
+vpn-owner blater-s7l-a-lockdown.probe active id=111 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7l-a-lockdown.probe active id=111 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s7l-a-lockdown.probe network id=111 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7l-a-lockdown.probe network id=111 transport_info=null
+vpn-owner blater-s7l-a-lockdown.probe network id=111 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7l-a-lockdown.probe network id=111 link iface=tun0 addresses=10.222.0.1/32 dns=10.222.0.53 mtu=0 proxy=none routes=10.222.0.53/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.1/32>tun0
+vpn-owner blater-s7l-a-lockdown.probe networks vpn=1
+vpn-owner blater-s7l-a-lockdown.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s7l-a-lockdown.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner blater-s7l-a-lockdown.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver
+vpn-owner blater-s7l-a-lockdown.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s7l-a-lockdown.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner blater-s7l-a-lockdown.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s7l-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7l-a-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7l-a-lockdown.probe vpn-apps count=2
+vpn-owner blater-s7l-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7l-a-lockdown.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7l-a-lockdown.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s7l-a-lockdown.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=32 who=probe name=c32-ez11o8ar.cache.gaps.example answer=none testnet=no ms=2.453 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver onRevoke fd_open=true time=1797010229482
+vpn pkg=org.visadahyu.lab.gapsobserver revoked fd_open=false time=1797010229482
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797010229483
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797010229491
+observer up routes=lab apps=5
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=111 time=1797010229541
+vpn-watch watch network event=available id=112 time=1797010229608
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7l-b-lockdown.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-s7l-b-lockdown.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-s7l-b-lockdown.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-s7l-b-lockdown.probe active id=112 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7l-b-lockdown.probe active id=112 transport_info=null
+vpn-owner blater-s7l-b-lockdown.probe active id=112 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7l-b-lockdown.probe active id=112 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner blater-s7l-b-lockdown.probe network id=112 vpn=true owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-s7l-b-lockdown.probe network id=112 transport_info=null
+vpn-owner blater-s7l-b-lockdown.probe network id=112 caps=[_Transports:_CELLULAR|VPN_Capabilities:_INTERNET&NOT_RESTRICTED&TRUSTED&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps]
+vpn-owner blater-s7l-b-lockdown.probe network id=112 link iface=tun0 addresses=10.222.0.2/32 dns=10.222.0.54 mtu=0 proxy=none routes=10.222.0.54/32>tun0,10.0.2.2/32>tun0,::/0>tun0,10.222.0.2/32>tun0
+vpn-owner blater-s7l-b-lockdown.probe networks vpn=1
+vpn-owner blater-s7l-b-lockdown.probe setting name=always_on_vpn_app answer=read value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner blater-s7l-b-lockdown.probe setting name=always_on_vpn_lockdown answer=read value=1
+vpn-owner blater-s7l-b-lockdown.probe table row name=always_on_vpn_app value=org.visadahyu.lab.gapsobserver.peer
+vpn-owner blater-s7l-b-lockdown.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-s7l-b-lockdown.probe table row name=always_on_vpn_lockdown value=1
+vpn-owner blater-s7l-b-lockdown.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-s7l-b-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7l-b-lockdown.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-s7l-b-lockdown.probe vpn-apps count=2
+vpn-owner blater-s7l-b-lockdown.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7l-b-lockdown.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-s7l-b-lockdown.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-s7l-b-lockdown.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=33 who=probe name=c33-ez11o8ar.cache.gaps.example answer=none testnet=no ms=0.507 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+vpn pkg=org.visadahyu.lab.gapsobserver.peer onRevoke fd_open=true time=1797010258965
+vpn pkg=org.visadahyu.lab.gapsobserver.peer revoked fd_open=false time=1797010258965
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010258968
+observer read ended InterruptedIOException
+vpn-watch watch network event=lost id=112 time=1797010259025
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797010266360
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=false time=1797010266375
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797010266375
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797010266400
+vpn pkg=org.visadahyu.lab.gapsobserver action=stop time=1797010267540
+vpn pkg=org.visadahyu.lab.gapsobserver stop fd_open=false time=1797010267556
+vpn pkg=org.visadahyu.lab.gapsobserver stopped fd_open=false time=1797010267556
+vpn pkg=org.visadahyu.lab.gapsobserver destroyed fd_open=false time=1797010267568
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-reset.probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-owner blater-reset.probe sees package=org.visadahyu.lab.gapsobserver visible=true uid=10149
+vpn-owner blater-reset.probe sees package=org.visadahyu.lab.gapsobserver.peer visible=true uid=10150
+vpn-owner blater-reset.probe active id=100 vpn=false owner_uid=unavailable-api29 admin_uids=unavailable-api29
+vpn-owner blater-reset.probe active id=100 transport_info=null
+vpn-owner blater-reset.probe active id=100 caps=[_Transports:_CELLULAR_Capabilities:_MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED_LinkUpBandwidth>=51200Kbps_LinkDnBandwidth>=102400Kbps_Specifier:_<1>]
+vpn-owner blater-reset.probe active id=100 link iface=radio0 addresses=fe80::c4a3:b4ff:fe4a:f574/64,10.0.2.15/24,fec0::c4a3:b4ff:fe4a:f574/64,fec0::dc0a:7169:562:72e3/64 dns=10.0.2.3 mtu=1500 proxy=none routes=default>radio0,default>radio0,fe80::/64>radio0,10.0.2.0/24>radio0,fec0::/64>radio0
+vpn-owner blater-reset.probe networks vpn=0
+vpn-owner blater-reset.probe setting name=always_on_vpn_app answer=read value=null
+vpn-owner blater-reset.probe setting name=always_on_vpn_lockdown answer=read value=0
+vpn-owner blater-reset.probe table row name=always_on_vpn_app value=null
+vpn-owner blater-reset.probe table row name=always_on_vpn_lockdown_whitelist value=
+vpn-owner blater-reset.probe table row name=always_on_vpn_lockdown value=0
+vpn-owner blater-reset.probe table answer=read rows=112 vpn_rows=3 name_column=true
+vpn-owner blater-reset.probe vpn-app package=org.visadahyu.lab.gapsobserver service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-reset.probe vpn-app package=org.visadahyu.lab.gapsobserver.peer service=org.visadahyu.lab.gapsobserver.ObserverService exported=true permission=android.permission.BIND_VPN_SERVICE
+vpn-owner blater-reset.probe vpn-apps count=2
+vpn-owner blater-reset.probe consent package=org.visadahyu.lab.gapsobserver uid=10149 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-reset.probe consent package=org.visadahyu.lab.gapsobserver.peer uid=10150 uid_from=package answer=refused error=java.lang.SecurityException message=uid_10146_does_not_have_android.permission.UPDATE_APP_OPS_STATS.
+vpn-owner blater-reset.probe socket-owner answer=refused my_uid=10146 pair=own error=java.lang.SecurityException message=App_must_either_be_an_active_VPN_or_have_the_NETWORK_STACK_permission
+vpn-owner blater-reset.probe done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+carried-by-system cache-nxdomain trial=34 who=probe name=c34-ez11o8ar.cache.gaps.example answer=none testnet=no ms=86.310 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=29 uid=10146
+vpn-watch stop stopped running=true
+vpn-watch stop done
+vpn-watch stop end mode_callbacks=4 network_callbacks=24 time=1797010276137
