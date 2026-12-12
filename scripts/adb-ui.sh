@@ -930,7 +930,7 @@ profile_off_by_taps() {
 # the start. Each step is found by its screen's tag.
 onboard_by_taps() {
     within 30 has_id setup-what || { echo "onboard_by_taps: onboarding's first step did not show" >&2; return 1; }
-    tap_id setup-next || return 1
+    scroll_to_id setup-next && tap_id setup-next || return 1
     within 15 has_id setup-profile || { echo "onboard_by_taps: the question did not show" >&2; return 1; }
     choose_answer no || return 1
     if [ "${1:-keep}" = off ]; then scroll_to_id setup-summary-switch && tap_id setup-summary-switch || return 1; fi
