@@ -336,8 +336,8 @@ decision 4 after that day:
   with no other VPN up, the dialog that follows the user's tap on Start says "Datapavan's VPN was last turned off by
   another VPN app or in Android's settings", and Advanced never names the other app as the one that took it; it reads
   the always-on VPN app only where the phone lets an app read it (ADR 0059). (Where these words show was corrected on
-  2026-12-11, before any run of M2, to what v0.2.1's code does; the maintainer accepted the corrected sentence the
-  same day, «بله، میپذیرم».)
+  2026-12-11, before any counted run of M2, to what v0.2.1's code does; the maintainer accepted the corrected sentence
+  the same day, «بله، میپذیرم».)
 - **Settings:** a run sets always-on VPN on Android's own VPN screen, as a user does, tapping Android's own screens
   only, as `indicators` reads the dashboard.
 
@@ -358,10 +358,15 @@ decision 4 after that day:
   (read on 2026-11-14)
 - `AppOpsManager` (`startWatchingActive`, added in API level 30, and its note on `WATCH_APPOPS`):
   https://developer.android.com/reference/android/app/AppOpsManager (read on 2026-11-14)
-- `NetworkCapabilities`: https://developer.android.com/reference/android/net/NetworkCapabilities
+- `NetworkCapabilities` (`getOwnerUid`): https://developer.android.com/reference/android/net/NetworkCapabilities
+  (read on 2026-12-12)
 - `ConnectivityManager` (`getAllNetworks`, `getConnectionOwnerUid`):
   https://developer.android.com/reference/android/net/ConnectivityManager
 - `VpnService.Builder`: https://developer.android.com/reference/android/net/VpnService.Builder
+- `VpnService` ("There can be only one VPN connection running at the same time"):
+  https://developer.android.com/reference/android/net/VpnService (read on 2026-12-12)
+- Google's issue tracker, 37095758, "Allow Multiple VPN interfaces to be active simultaneously" (a feature request of
+  2016, closed as "Won't Fix (Obsolete)" in 2020): https://issuetracker.google.com/issues/37095758 (read on 2026-12-12)
 - Custom Tabs overview: https://developer.chrome.com/docs/android/custom-tabs
 - NetGuard FAQ, items 8 and 66: https://github.com/M66B/NetGuard/blob/master/FAQ.md (read on 2026-11-14)
 - PCAPdroid FAQ, "I see the 'unknown' app in PCAPdroid": https://emanuele-f.github.io/PCAPdroid/faq (read on
