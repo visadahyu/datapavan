@@ -531,7 +531,7 @@ public final class GapsToolsTest {
         String yes = "appops-history fixture RECORD_AUDIO yes\nappops-history-parameters mode=HISTORICAL_MODE_ENABLED_ACTIVE\n";
         String no = "appops-history fixture RECORD_AUDIO no\n";
         // dumpsys yes, the instrumented call opens with the fixture: the control is met, the row holds.
-        Map<String, String> met = appops("30", present, refusedSelf, yes);
+        Map<String, String> met = appops("31", present, refusedSelf, yes);
         equal("held", met.get("result"));
         check(met.get("measured").contains("G5's control: met by the instrumented call: the call is right"), met.get("measured"));
         check(met.get("measured").contains("the instrumented call over adb (control, adb only): opened, the fixture present"), met.get("measured"));
@@ -540,25 +540,36 @@ public final class GapsToolsTest {
         // The instrumented call never counts towards "closed": every app's history as installed stays empty.
         check(met.get("measured").startsWith("every app's history, as installed: empty"), met.get("measured"));
         // dumpsys yes, opened without the fixture; empty; refused.
-        Map<String, String> absent = appops("30", "appops-closed history-instrumented scope=all answer=opened uids=3 sought=absent\n", "", yes);
+        Map<String, String> absent = appops("31", "appops-closed history-instrumented scope=all answer=opened uids=3 sought=absent\n", "", yes);
         equal("in part", absent.get("result"));
         check(absent.get("measured").contains("opened without the fixture (the request or the recording)"), absent.get("measured"));
-        Map<String, String> empty = appops("30", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", yes);
+        Map<String, String> empty = appops("31", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", yes);
         equal("in part", empty.get("result"));
         check(empty.get("measured").contains("answered empty (a fault of the probe, or no instrumented route"), empty.get("measured"));
-        Map<String, String> refused = appops("30", "appops-closed history-instrumented scope=all answer=refused stage=call error=SecurityException\n", "", yes);
+        Map<String, String> refused = appops("31", "appops-closed history-instrumented scope=all answer=refused stage=call error=SecurityException\n", "", yes);
         check(refused.get("measured").contains("the instrumented call was refused (SecurityException"), refused.get("measured"));
         // dumpsys no: not recorded, unless the instrumented call found the fixture all the same.
-        Map<String, String> unrecorded = appops("30", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", no);
+        Map<String, String> unrecorded = appops("31", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", no);
         check(unrecorded.get("measured").contains("not met: the history was not recorded"), unrecorded.get("measured"));
-        Map<String, String> missed = appops("30", present, "", no);
+        Map<String, String> missed = appops("31", present, "", no);
         equal("held", missed.get("result"));
         check(missed.get("measured").contains("the run's dumpsys reading did not list the fixture's op"), missed.get("measured"));
-        // Android 10 has no history view: the plain dump is read.
+        // Android 10 and 11 have no history view (--history comes in Android 12): the plain dump is read, and the history
+        // view's line, which Android 11 answers "Unknown option", is not (corrected 2026-12-12).
         Map<String, String> ten = appops("29", present, "", "appops-state fixture RECORD_AUDIO yes\n");
-        check(ten.get("measured").contains("dumpsys lists the fixture's RECORD_AUDIO: yes (plain dumpsys: Android 10 has no history view)"), ten.get("measured"));
+        check(ten.get("measured").contains("dumpsys lists the fixture's RECORD_AUDIO: yes (plain dumpsys: --history comes in Android 12)"), ten.get("measured"));
+        Map<String, String> eleven = appops("30", present, refusedSelf, "appops-state fixture RECORD_AUDIO yes\nappops-history fixture RECORD_AUDIO no\n");
+        equal("held", eleven.get("result"));
+        check(eleven.get("measured").contains("G5's control: met by the instrumented call: the call is right, and the own history is closed to the app on this version;"), eleven.get("measured"));
+        check(!eleven.get("measured").contains("did not list the fixture's op"), eleven.get("measured"));
+        // Android 10, the instrumented call empty: the code at the tag decided, no history is kept; the row stays in part.
+        Map<String, String> tenEmpty = appops("29", "appops-closed history-instrumented scope=all answer=empty stage=result\n", "", "appops-state fixture RECORD_AUDIO yes\n");
+        equal("in part", tenEmpty.get("result"));
+        check(tenEmpty.get("measured").contains("it cannot be met on this version: Android 10 keeps no app-op history"), tenEmpty.get("measured"));
+        // On Android 12 the same empty answer keeps the open reading: the code at the tag decides there.
+        check(empty.get("measured").contains("answered empty (a fault of the probe, or no instrumented route"), "Android 12's empty reading");
         // The probe instrumenting itself with the grant opens it: what needs adb is the grant.
-        Map<String, String> grant = appops("30", present, "appops-closed self-instrument as=history-self-instrumented-granted answer=started\n"
+        Map<String, String> grant = appops("31", present, "appops-closed self-instrument as=history-self-instrumented-granted answer=started\n"
                 + "appops-closed history-self-instrumented-granted scope=all answer=opened uids=12 sought=present\n", yes);
         check(grant.get("measured").contains("so what needs adb is GET_APP_OPS_STATS's grant, not the instrumentation"), grant.get("measured"));
         // The own history opening meets the control, as on 2026-11-14.

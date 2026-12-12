@@ -1051,7 +1051,7 @@ appops_ground_truth() {
             pkg=$([ "$who" = fixture ] && echo "$FIXTURE" || echo "$PROBE")
             # Each package's own: Android 17's history view lists only its latest 100 records when it is not narrowed.
             for view in state history; do
-                [ "$view" = state ] || [ "$SDK_INT" -ge 30 ] || continue
+                [ "$view" = state ] || [ "$SDK_INT" -ge 31 ] || continue
                 a shell dumpsys appops $([ "$view" = state ] || echo --history) --package "$pkg" </dev/null | tr -d '\r' >"$KEEP/appops-$view-$who.txt" || true
                 # An image that does not narrow by package: the whole dump.
                 grep -qF "$pkg" "$KEEP/appops-$view-$who.txt" ||
@@ -1066,7 +1066,7 @@ appops_ground_truth() {
                 echo "appops-$view $who RECORD_AUDIO $listed"
             done
         done
-        [ "$SDK_INT" -ge 30 ] || echo "appops-history none (Android $ANDROID's dumpsys appops has no history view)"
+        [ "$SDK_INT" -ge 31 ] || echo "appops-history none (Android $ANDROID's dumpsys appops has no history view: --history comes in Android 12)"
         echo "appops-history-parameters $(a shell settings get global appop_history_parameters </dev/null | tr -d '\r' | tr ' ,' '_;')"
     } >>"$OUT/observed.txt"
 }

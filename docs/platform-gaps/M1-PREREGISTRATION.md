@@ -365,8 +365,8 @@ New steps, in this order, after the four of 2026-11-14: the probe's own history 
 (`history-self-instrumented`); then, with `GET_APP_OPS_STATS` granted, the instrumented call over adb (`am
 instrument`, without `--no-hidden-api-checks`, `history-instrumented`) and the probe instrumenting itself again
 (`history-self-instrumented-granted`). Every step asks the same request: the last hour, every app, then the
-probe's own UID. The ground truth is recorded in `observed.txt`: whether `dumpsys appops --history` (Android 11
-and later) and plain `dumpsys appops` list the fixture's `RECORD_AUDIO`, each asked for the package alone, and the
+probe's own UID. The ground truth is recorded in `observed.txt`: whether `dumpsys appops --history` (Android 12
+and later; corrected 2026-12-12, below) and plain `dumpsys appops` list the fixture's `RECORD_AUDIO`, each asked for the package alone, and the
 history's parameters (`settings get global appop_history_parameters`). Android 17's history view lists only the
 latest 100 records of all apps, so there the plain dump's own `History:` section (the last hour's microphone,
 camera and location records) also counts, and the row says so.
@@ -377,12 +377,25 @@ never counts towards `closed`. The row says which control was met. When neither 
 
 | dumpsys shows the fixture's op | The instrumented call | The reading in the row |
 |---|---|---|
-| yes (Android 10: plain dumpsys, which has no history view) | opens, the fixture present | control met: the call is right, and the own history is closed to the app on this version (the code at the tag is cited) |
+| yes (Android 10 and 11: plain dumpsys, since `--history` comes in Android 12) | opens, the fixture present | control met: the call is right, and the own history is closed to the app on this version (the code at the tag is cited) |
 | yes | opens, the fixture absent | not met: the request or the recording; run again after reading why |
 | yes | empty | not met: a fault of the probe, or no instrumented route on this version; the code at the tag decides |
 | yes | refused (`SecurityException`) | not met: the route is refused on this version; the code at the tag decides |
 | no | opens, the fixture present | control met by the instrumented call; the row notes that the run's dumpsys reading missed the op |
 | no | anything else | not met: the history was not recorded; fix the run (parameters, wait) and run again |
+
+**Corrected on 2026-12-12, after the runs of 2026-11-29 on Android 10 and 11** (`appops-closed`,
+`20261129T121904Z-appops-closed-api29` and `20261129T161914Z-appops-closed-api30`), no result changed. The code at
+the tag, which the table leaves to decide, was read (AOSP frameworks/base at android10-release, android11-release and
+android12-release): Android 10 keeps no app-op history (`HistoricalRegistry` fixes its mode at
+`HISTORICAL_MODE_DISABLED`, "permanently disabled in Android Q", and its setter does nothing), and its
+`getHistoricalOps` refuses every caller without `GET_APP_OPS_STATS`, the own UID included, and answers every holder
+empty; so on 10 the control cannot be met, and the row says so (`in part`, as before). Android 11 answers empty to
+every caller that is neither the system nor instrumented, the own UID included (the own-UID path comes in 12), so its
+own history stays closed and its instrumented control stands (`held`, as before). And `dumpsys appops --history`
+exists from Android 12, not 11 (Android 11 answers "Unknown option: --history"): on 10 and 11 the plain dump is the
+reading, which on 11 lists the fixture's op. The two rows are made again from their recorded boots by the corrected
+tools; the boots' files are unchanged.
 
 An app instrumenting itself without adb is recorded for each condition. If it opens every app's history with the
 fixture present only with `GET_APP_OPS_STATS` granted, what needs adb is that grant, not the instrumentation, and

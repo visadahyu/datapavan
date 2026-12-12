@@ -554,7 +554,8 @@ public final class GapsRows {
         String reading = "";
         if (m1Control) {
             int api = run.api();
-            String view = api >= 30 ? "appops-history fixture RECORD_AUDIO " : "appops-state fixture RECORD_AUDIO ";
+            // dumpsys appops --history comes in Android 12; on 10 and 11 the plain dump is the reading (corrected 2026-12-12).
+            String view = api >= 31 ? "appops-history fixture RECORD_AUDIO " : "appops-state fixture RECORD_AUDIO ";
             String listed = run.observed.stream().filter(l -> l.startsWith(view)).map(l -> l.substring(view.length())).findFirst().orElse("-");
             boolean dumpsysShows = listed.startsWith("yes");
             String control;
@@ -564,6 +565,8 @@ public final class GapsRows {
             else if (!dumpsysShows) control = "not met: the history was not recorded (dumpsys does not list the fixture's op); the run is to be fixed and run again";
             else if (instrumented == null) control = "not met: the instrumented call gave no answer";
             else if ("opened".equals(instrumented.get("answer"))) control = "not met: the instrumented call opened without the fixture (the request or the recording)";
+            // The code at the tag decided Android 10 (M1's pre-registration, corrected 2026-12-12): no history is kept.
+            else if ("empty".equals(instrumented.get("answer")) && api == 29) control = "not met, and it cannot be met on this version: Android 10 keeps no app-op history (HistoricalRegistry at android10-release fixes its mode at HISTORICAL_MODE_DISABLED, \"permanently disabled in Android Q\"), and getHistoricalOps refuses every caller without GET_APP_OPS_STATS, its own UID included, and answers every holder empty";
             else if ("empty".equals(instrumented.get("answer"))) control = "not met: the instrumented call was answered empty (a fault of the probe, or no instrumented route on this version: the code at the tag decides)";
             else control = "not met: the instrumented call was refused (" + instrumented.getOrDefault("error", "-") + "; the code at the tag decides)";
             String self = selfInstrumented(run, "history-self-instrumented");
@@ -579,7 +582,7 @@ public final class GapsRows {
                     + "; the instrumented call over adb (control, adb only): " + history.get("history-instrumented")
                     + "; the probe instrumenting itself without adb, as installed: " + self
                     + "; the same with GET_APP_OPS_STATS granted: " + selfGranted + needs
-                    + "; dumpsys lists the fixture's RECORD_AUDIO: " + listed + (api >= 30 ? " (its history view)" : " (plain dumpsys: Android 10 has no history view)")
+                    + "; dumpsys lists the fixture's RECORD_AUDIO: " + listed + (api >= 31 ? " (its history view)" : " (plain dumpsys: --history comes in Android 12)")
                     + "; the history's parameters: " + parameters;
         }
         String result = !closed || fixture > 0 || other > 0 ? "not held" : (own > 0 || unavailable) && controlMet ? "held" : "in part";
