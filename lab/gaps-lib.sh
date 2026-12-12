@@ -289,3 +289,206 @@ observer_words() {
         *) echo "no observer (the behaviour's VPNs are its fixtures)" ;;
     esac
 }
+
+# --- adb-trace (M3, ADR 0048's amendment of 2026-12-12) -------------------------------------------------------------
+
+# The way of each boot, comma-separated, for adb-trace's parts $1 and $2 boots: the four changes in the order shell, user,
+# user, shell, ... (M3's plan, "Boots per image"), so that neither the order nor an image's first boot falls on one
+# way; the part advanced makes the shell's changes in every boot.
+way_plan() {
+    local i way out=""
+    for i in $(seq 1 "$2"); do
+        if [ "$1" = advanced ]; then
+            way=shell
+        else
+            case $(((i - 1) % 4)) in 0 | 3) way=shell ;; *) way=user ;; esac
+        fi
+        out="${out:+$out,}$way"
+    done
+    echo "$out"
+}
+
+# What adb-trace taps and reads on Android's own screens and dialogs, in the uiautomator dump $2 (the screen's texts
+# compared as Android shows them, case aside where said):
+#   click TEXT      the element a tap on the text TEXT (exactly, case aside) reaches: the node with that text if it is
+#                   clickable, or else its smallest clickable ancestor; prints "x y enabled". Fails when no node or more
+#                   than one has the text, or when the clickable element would hold two preferences' titles
+#                   (android:id/title): a tap never lands outside the row or the button it was meant for
+#   dialog          a dialog on the screen: prints "title<TAB>message<TAB>buttons", "-" for one not there, the buttons'
+#                   texts joined by "|". As an AlertDialog shows it: the title and the message by their resource-ids'
+#                   own parts (":id/alertTitle", ":id/message"), the buttons android:id/button1, button2 and button3 in
+#                   that order, or, without them, the clickable elements whose class is a push button's (not a radio
+#                   button's, a toggle's or an image's). A dialog of its own layout: a window that does not start at the
+#                   screen's corner, with a push button; its first text the title, its second the message. Fails
+#                   otherwise: a page's own buttons, or a permission page's radio buttons, make no dialog
+#   buttons         every clickable element's words (its texts and those inside it, or else its content description),
+#                   joined by "|", in order
+#   known TEXT...   the screen's control: "package=<the package of the dump's first element> known=<the first TEXT
+#                   that an element's text or content description is, exactly; or 'id:<resource-id>' for an element
+#                   with that resource-id; 'none' when none is>"
+ui_trace() {
+    python3 -I - "$@" <<'PY'
+import re, sys
+import xml.etree.ElementTree as ET
+what, path = sys.argv[1], sys.argv[2]
+args = sys.argv[3:]
+try:
+    root = ET.parse(path).getroot()
+except (ET.ParseError, OSError):
+    sys.exit(1)
+parent = {child: node for node in root.iter() for child in node}
+nodes = list(root.iter("node"))
+def centre(node):
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not m:
+        return None
+    l, t, r, b = map(int, m.groups())
+    return f"{(l + r) // 2} {(t + b) // 2}"
+def words(text):
+    # The typographic apostrophe as the plain one: "Don’t send" is "Don't send".
+    return " ".join((text or "").replace("\u2019", "'").split())
+def own_text(node):
+    text = words(node.get("text"))
+    if text:
+        return text
+    texts = [words(n.get("text")) for n in node.iter("node") if words(n.get("text"))]
+    return texts[0] if len(texts) == 1 else ""
+if what == "click":
+    want = words(args[0]).casefold()
+    found = [n for n in nodes if words(n.get("text")).casefold() == want]
+    if len(found) != 1:
+        sys.exit(1)
+    target = found[0]
+    while target.get("clickable") != "true" and target in parent and parent[target].tag == "node":
+        target = parent[target]
+    if target.get("clickable") != "true":
+        sys.exit(1)
+    if sum(1 for n in target.iter("node") if n.get("resource-id") == "android:id/title") > 1:
+        sys.exit(1)
+    if centre(target) is None:
+        sys.exit(1)
+    print(centre(target), target.get("enabled", "true"))
+elif what == "dialog":
+    def by_id(own):
+        node = next((n for n in nodes if n.get("resource-id", "").endswith(own) and words(n.get("text"))), None)
+        return words(node.get("text")) if node is not None else ""
+    title, message = by_id(":id/alertTitle"), by_id(":id/message")
+    buttons = [words(n.get("text")) for i in (1, 2, 3) for n in nodes
+               if n.get("resource-id") == f"android:id/button{i}" and words(n.get("text"))]
+    # A push button's class (android.widget.Button, a support library's ...Button), not a radio button, a toggle or an
+    # image: a permission page's options are radio buttons, and make no dialog.
+    def push(node):
+        cls = node.get("class", "")
+        return cls.endswith("Button") and not cls.endswith(("RadioButton", "ImageButton", "ToggleButton", "CompoundButton"))
+    classed = [own_text(n) for n in nodes if n.get("clickable") == "true" and push(n) and own_text(n)]
+    if not title and not buttons:
+        corner = re.match(r"\[0,0\]", nodes[0].get("bounds", "")) if nodes else True
+        if corner or not classed:
+            sys.exit(1)
+        texts = [words(n.get("text")) for n in nodes if words(n.get("text")) and words(n.get("text")) not in classed]
+        title = texts[0] if texts else ""
+        message = texts[1] if len(texts) > 1 else ""
+    if not buttons:
+        buttons = classed
+    print((title or "-") + "\t" + (message or "-") + "\t" + ("|".join(buttons) or "-"))
+elif what == "buttons":
+    def label(node):
+        texts = [words(n.get("text")) for n in node.iter("node") if words(n.get("text"))]
+        return " ".join(texts) or words(node.get("content-desc"))
+    print("|".join(t for t in (label(n) for n in nodes if n.get("clickable") == "true") if t))
+elif what == "known":
+    package = nodes[0].get("package", "-") if nodes else "-"
+    known = "none"
+    for want in args:
+        if want.startswith("id:"):
+            hit = any(n.get("resource-id") == want[3:] for n in nodes)
+        else:
+            hit = any(words(n.get("text")) == want or words(n.get("content-desc")) == want for n in nodes)
+        if hit:
+            known = want
+            break
+    print("package=" + (package or "-") + " known=" + known.replace(" ", "_"))
+else:
+    sys.exit(2)
+PY
+}
+
+# The record `dumpsys package` (on stdin) keeps of the package $1, from its own block ("Package [<package>]") only,
+# one line per fact:
+#   install <key>=<value>   each field of the block that names where the package came from, as Android prints it,
+#            once each, in order: installer* (installerPackageName, installerPackageUid, installerAttributionTag),
+#            initiating* and originating* (Android 14 prints initiatingPackageName, originatingPackageName; others
+#            may prefix them with "install"), installReason, installSource*, packageSource, updateOwner*; "install
+#            fields=none" when the block holds none (Android 10 prints no installer field for an app installed over adb)
+#   permission kind=<install|runtime> name=<permission> granted=<true|false> flags=<FLAG|FLAG...|->   each permission
+#            line of the block's "install permissions:" and "runtime permissions:" lists, with its flags as printed
+#            (the restricted permissions' allowlists among them: RESTRICTION_INSTALLER_EXEMPT, ...)
+# Prints "absent" when the dump has no such block.
+package_record() {
+    python3 -I -c '
+import re, sys
+want = sys.argv[1]
+lines = sys.stdin.read().replace("\r", "").split("\n")
+start = next((i for i, l in enumerate(lines) if re.match(r"^\s*Package \[" + re.escape(want) + r"\] ", l)), None)
+if start is None:
+    print("absent")
+    sys.exit(0)
+indent = len(lines[start]) - len(lines[start].lstrip())
+seen, section = set(), ""
+for line in lines[start + 1:]:
+    if line.strip() and len(line) - len(line.lstrip()) <= indent:
+        break
+    text = line.strip()
+    if text.endswith(":") and re.match(r"^[a-z ]+permissions:$", text):
+        section = text.split()[0]
+        continue
+    m = re.match(r"^([\w.$]+): granted=(true|false)(?:, flags=\[\s*([^\]]*?)\s*\])?", text)
+    if m and section in ("install", "runtime"):
+        print("permission kind=%s name=%s granted=%s flags=%s" % (section, m.group(1), m.group(2), (m.group(3) or "").replace(" ", "") or "-"))
+        continue
+    if m:
+        continue
+    for token in text.split():
+        k = re.match(r"^(installer\w*|(?:install)?[Ii]nitiating\w*|(?:install)?[Oo]riginating\w*|installReason|installSource\w*|packageSource|updateOwner\w*)=(\S*)$", token)
+        if k and k.group(1) not in seen:
+            seen.add(k.group(1))
+            print("install %s=%s" % (k.group(1), k.group(2).rstrip(",") or "-"))
+if not seen:
+    print("install fields=none")
+' "$1"
+}
+
+# The modes of `appops get <package> <op>` (on stdin), the mode only, never a time (M3's audit, minor 5): "op=<OP>
+# mode=<mode> scope=<package|uid>" for each line ("Uid mode: <OP>: <mode>" is the UID's), or "answer=<the first line's
+# words>" when it lists none (an op Android does not know, "No operations."). Ask one op at a time: a listing of all of
+# a package's ops prints the UID's modes after "Uid mode: " one per line, the second on with no mark of their own, and
+# they would read as the package's.
+appops_modes() {
+    python3 -I -c '
+import re, sys
+out = []
+lines = [l.strip() for l in sys.stdin.read().replace("\r", "").split("\n") if l.strip()]
+for line in lines:
+    m = re.match(r"^(Uid mode: )?([A-Z][A-Z0-9_]+): ([a-z]+)\b", line)
+    if m:
+        out.append("op=%s mode=%s scope=%s" % (m.group(2), m.group(3), "uid" if m.group(1) else "package"))
+if out:
+    print("\n".join(out))
+else:
+    print("answer=" + ("_".join(lines[0].split())[:160] if lines else "none"))
+'
+}
+
+# The section "Notification listeners:" of `dumpsys notification` (on stdin), each of its lines trimmed, up to the next
+# section at its own depth: the listeners Android holds as allowed, and those it has bound. Nothing when there is none.
+listener_section() {
+    awk '
+        !inside && /^ *Notification listeners:/ { inside = 1; depth = match($0, /[^ ]/); next }
+        inside {
+            if ($0 ~ /[^ ]/ && match($0, /[^ ]/) <= depth) exit
+            line = $0
+            sub(/^ +/, "", line)
+            sub(/ +$/, "", line)
+            if (line != "") print line
+        }'
+}
