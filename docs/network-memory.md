@@ -302,3 +302,23 @@ series (an SD of about 1 % at `open` and `alone`), which the resampling above dr
 the 5 % least rise is what would have kept it from failing. So the false failures of identical builds may be more than
 the resampled 1 in 100 when such offsets come; RELEASE.md step 7 runs a failed gate once more, and more trials of
 identical builds would measure the offsets' spread.
+
+**2026-12-12, release 0.2.1, RELEASE.md step 7, on the signed files of the tag v0.2.1 (ce2d9e91).**
+- **`dp-api35-ci`, `verify-signed-release.sh advanced`** on the signed APK (9599b6c5…): footprint `open` 25.8 MB and
+  `alone` 24.6, within the budget; against the baseline -2.4 MB at `open`, -1.2 at `alone`, -2.7 at `load` and -1.2 at
+  `after`, each within its threshold. The relative gate, the signed APK (B) against the tag's unsigned one (A), A B B A,
+  five cycles a block, in 66 minutes: `open` 25.6 against 26.7 MB (-4.0 %; four screen-open bursts of A left out),
+  `alone` 24.3 against 25.3 (-3.7 %), `after` 25.7 against 26.3 (-2.2 %), one-sided p 0.95 or more, Holm's 1.0; `load`
+  29.3 against 28.9 (+1.3 %, reported). Passed (`build/network-memory/20261212T080055Z-compare/`). B lower by 2 to 4 %
+  again, as in the trial of identical builds on 2026-12-03 above.
+- **`dp-api37-16k`**, the release check on the tag's unsigned Advanced (dcb007b3…) signed with a throwaway key, the
+  scripts of gate2 5757ada5: footprint `open` 30.0 MB (29.5 to 32.4), `alone` 31.0 (25.3 to 32.2), `load` 36.4, `after`
+  30.9, `trim` 31.1; within the budget at `open` and `alone`, and 60 s after the load 3.4 MB over its value before it
+  (allowed 4.7). The baseline is not compared (another image). Against 2026-12-02: -3.1 MB at `open`, +1.4 at `alone`.
+- **The A40**, `network-memory.sh --signed` on the signed APK, five cycles. The phone did not reach the test server, so
+  the load points were left out: this computer was on Ethernet that day (its Wi-Fi adapter did not start after a kernel
+  update), and the firewall's rule for the A40 names the Wi-Fi interface. Footprint `open` 76.0 MB (75.1 to 76.5), where
+  the App Summary gives 29.3 MB to Graphics and 27.4 to the Java heap; `alone` 24.6 (24.2 to 25.0); `trim` 23.2. PSS
+  98.6, 53.7 and 48.5. Against 2026-12-03 (703e9aca's code): `alone` 26.7 to 24.6 MB. The run first stopped at
+  onboarding's first step, whose Next the A40's shorter screen leaves below the text; the harness now scrolls to it
+  (f3fa986c).
