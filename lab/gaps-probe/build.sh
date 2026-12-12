@@ -3,7 +3,7 @@
 # scripts/fixture-app/build.sh does: no Gradle, platform APIs only, and a throwaway key made for each build.
 # Output: build/gaps-probe/gaps-probe.apk under the repository root.
 #
-#   lab/gaps-probe/build.sh [--peer|--reader29|--visible]
+#   lab/gaps-probe/build.sh [--peer|--reader29|--visible|--installers]
 #
 # --peer builds the same code as a second app, org.visadahyu.lab.gapsprobe.peer, into build/gaps-probe-peer/:
 # the loopback behaviour needs two apps that may open sockets, and the fixture may not (ADR 0048, decision 5).
@@ -16,6 +16,13 @@
 # build/gaps-probe-visible/, target 37 as the probe, whose <queries> add both lab VPN apps by package: the control
 # of what the probe's intent query alone lets it see. Neither reader holds the INTERNET permission (ADR 0048's one-vpn
 # amendment): its line is taken out of their manifests, and the build fails if it is still there; the probe keeps it.
+#
+# M3's readers (ADR 0048's adb-trace): the probe names the installee in its queries, as it names the fixture, and so do
+# the builds above. --installers builds org.visadahyu.lab.gapsprobe.installers into build/gaps-probe-installers/, target
+# 37 as the probe, whose <queries> also name the shell (com.android.shell) and the two package installers
+# (com.android.packageinstaller, com.google.android.packageinstaller): the control of what the visibility of the
+# initiating and installing packages changes in what a reader reads of an install. It holds no INTERNET permission
+# either (ADR 0048's adb-trace amendment). M2's --reader29 is reused as the reader to which filtering does not apply.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,7 +37,8 @@ case "${1:-}" in
     --peer) NAME=gaps-probe-peer ;;
     --reader29) NAME=gaps-probe-reader29; TARGET=29 ;;
     --visible) NAME=gaps-probe-visible ;;
-    *) echo "usage: $0 [--peer|--reader29|--visible]" >&2; exit 2 ;;
+    --installers) NAME=gaps-probe-installers ;;
+    *) echo "usage: $0 [--peer|--reader29|--visible|--installers]" >&2; exit 2 ;;
 esac
 OUT="$ROOT/build/$NAME"
 
@@ -51,13 +59,23 @@ elif [ "$NAME" = gaps-probe-visible ]; then
     [ "$(grep -c '<package android:name="org.visadahyu.lab.gapsobserver\(.peer\)\?" />' "$OUT/AndroidManifest.xml")" = 2 ] ||
         { echo "the visible reader's queries do not name both lab VPN apps" >&2; exit 1; }
     RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.visible --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.visible)
+elif [ "$NAME" = gaps-probe-installers ]; then
+    sed -e 's/android:label="Gaps probe (lab)"/android:label="Gaps probe installers (lab)"/' \
+        -e '/<uses-permission android:name="android.permission.INTERNET" \/>/d' \
+        -e 's|^    <queries>$|    <queries>\n        <package android:name="com.android.shell" />\n        <package android:name="com.android.packageinstaller" />\n        <package android:name="com.google.android.packageinstaller" />|' \
+        "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
+    [ "$(grep -c '<package android:name="com\.\(android\.shell\|android\.packageinstaller\|google\.android\.packageinstaller\)" />' "$OUT/AndroidManifest.xml")" = 3 ] ||
+        { echo "the installers control's queries do not name the shell and both package installers" >&2; exit 1; }
+    grep -q '<package android:name="org.visadahyu.lab.gapsinstallee" />' "$OUT/AndroidManifest.xml" ||
+        { echo "the installers control's queries do not name the installee" >&2; exit 1; }
+    RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.installers --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.installers)
 else
     cp "$HERE/AndroidManifest.xml" "$OUT/AndroidManifest.xml"
     RENAME=()
 fi
 # The readers hold no INTERNET permission: checked here, and again by scripts/check.sh lab on the APK.
 case $NAME in
-    gaps-probe-reader29 | gaps-probe-visible)
+    gaps-probe-reader29 | gaps-probe-visible | gaps-probe-installers)
         if grep -q 'android.permission.INTERNET' "$OUT/AndroidManifest.xml"; then
             echo "$NAME: its manifest still names the INTERNET permission" >&2
             exit 1
