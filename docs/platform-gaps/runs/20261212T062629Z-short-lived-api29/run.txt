@@ -1,0 +1,14 @@
+behaviour short-lived
+android 10
+api 29
+date 2026-12-12T06:26:29Z
+probe_commit 3c099dcff297
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 20
+boots 10
+observers advanced,reference,reference,advanced,advanced,reference,reference,advanced,advanced,reference
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+observer_apk_sha256 6c6e1e16e0176cc7643809d9d8c150cc3230e9266408c1d70f7b97947c474c81
+run runs/20261212T062629Z-short-lived-api29

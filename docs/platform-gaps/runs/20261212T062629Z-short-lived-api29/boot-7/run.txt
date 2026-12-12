@@ -1,0 +1,31 @@
+behaviour short-lived
+android 10
+api 29
+date 2026-12-12T06:26:29Z
+probe_commit 3c099dcff297
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 20
+boot 7/10
+observer reference
+observer_apk_sha256 6c6e1e16e0176cc7643809d9d8c150cc3230e9266408c1d70f7b97947c474c81
+observer_routes lab
+observer_apps lab
+serial emulator-5600
+cores 16-23
+run runs/20261212T062629Z-short-lived-api29/boot-7
+beside_before load=1.30,1.53,1.81 mem_available_mb=51193 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.53 other=12% then load=1.30 other=27%
+quiet_before-udp-closed load=2.64 other=0%
+quiet_after-udp-closed load=2.45 other=7%
+quiet_before-udp-open load=2.45 other=8%
+quiet_after-udp-open load=2.22 other=8%
+quiet_before-tcp-closed load=2.22 other=7%
+quiet_after-tcp-closed load=1.88 other=11%
+quiet_before-tcp-open load=1.73 other=9%
+quiet_after-tcp-open load=1.46 other=50%
+beside_after load=1.46,1.65,1.83 mem_available_mb=45630 emulators=1 busy=qemu-system-x86:43%,other:63%
+alone yes
+quiet yes
+capture_sha256 22e412df46b34119c7ce45a45729051c07c34927bfcb6bd1109d1a03ca3fd87d
