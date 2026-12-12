@@ -336,7 +336,8 @@ decision 4 after that day:
   with no other VPN up, the dialog that follows the user's tap on Start says "Datapavan's VPN was last turned off by
   another VPN app or in Android's settings", and Advanced never names the other app as the one that took it; it reads
   the always-on VPN app only where the phone lets an app read it (ADR 0059). (Where these words show was corrected on
-  2026-12-11, before any run of M2, to what v0.2.1's code does.)
+  2026-12-11, before any run of M2, to what v0.2.1's code does; the maintainer accepted the corrected sentence the
+  same day, «بله، میپذیرم».)
 - **Settings:** a run sets always-on VPN on Android's own VPN screen, as a user does, tapping Android's own screens
   only, as `indicators` reads the dashboard.
 

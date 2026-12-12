@@ -1,0 +1,8 @@
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=start prepare=granted time=1797008470907
+vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797008471008
+observer up routes=lab apps=5
+vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797008481985
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=true time=1797008481987
+vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797008481987
+vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797008482014
+observer read ended InterruptedIOException

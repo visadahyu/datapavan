@@ -1,0 +1,25 @@
+behaviour one-vpn
+android 10
+api 29
+date 2026-12-11T17:20:26Z
+probe_commit 4a0c0292eaea
+tools_sha256 c31fd7d77a1367e8d24834e96e1a2660fa18ce0d36a6ff258ed6a91680e73536
+purpose m2
+trials 1
+boot 2/2
+parts slot
+lab_apk_sha256 gaps-probe.apk 8056c586db467c0b3c1db7a3be6b515e3e13d9efd622c773dc63109c417ad9a5
+lab_apk_sha256 gaps-probe-reader29.apk 2bcdd192eeceeb881fbf652fbf61cae14f50b6e9b39cc7a503c37e2660043fad
+lab_apk_sha256 gaps-probe-visible.apk e682678e222508d670db673b8da70a4d0cb1f5c19d0089a1911d542210d1d353
+lab_apk_sha256 gaps-observer.apk e41d0f9515f2e1928142b51c01cd11b32202df9c48625d55bafbebb45e836342
+lab_apk_sha256 gaps-observer-peer.apk 97f51dd905822f28f269687f34f0589ef43bc65a1901141be8fc5c5ef7b2a273
+serial emulator-5600
+cores 16-23
+run runs/20261211T172026Z-one-vpn-api29-slot/boot-2
+beside_before load=9.28,8.31,8.71 mem_available_mb=47893 emulators=0 busy=other:416%
+connectivity_module none
+build_id QSR1.211112.011
+special_access run_grants=org.visadahyu.lab.gapsobserver:ACTIVATE_VPN,org.visadahyu.lab.gapsobserver.peer:ACTIVATE_VPN,org.visadahyu.lab.gapsobserver.peer:ACTIVATE_VPN hidden_api_policy=null get_app_ops_stats_granted=none
+beside_after load=5.91,6.86,8.01 mem_available_mb=42266 emulators=1 busy=rustc:201%,other:169%
+alone yes
+capture_sha256 daec6588d63a199b03a840068ed5642a3727638f3513dceece440d1c1e90d700

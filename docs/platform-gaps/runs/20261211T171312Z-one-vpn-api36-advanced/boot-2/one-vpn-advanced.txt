@@ -1,0 +1,157 @@
+boot setup install pkg=org.visadahyu.datapavan.advanced uid=10216
+boot setup install pkg=org.visadahyu.lab.gapsobserver.peer uid=10217
+boot setup advanced-ready method=debug-files profile=off setup_seen=what,profile,retention,tool,start summary=off
+boot time end=1797009360332 res=ms
+a1-advanced-up time start=1797009360344 res=ms
+a1-advanced-up setup start pkg=org.visadahyu.datapavan.advanced up=yes
+a1-advanced-up setup advanced-screen onboarding=no lock=no
+a1-advanced-up dumpsys-vpn netid=101 state=CONNECTED owner=10216 extra=VPN:org.visadahyu.datapavan.advanced
+a1-advanced-up settings always_on_vpn_app=null always_on_vpn_lockdown=null
+a1-advanced-up observer-state pkg=org.visadahyu.lab.gapsobserver running=absent fd_open=-
+a1-advanced-up observer-state pkg=org.visadahyu.lab.gapsobserver.peer running=false fd_open=-
+a1-advanced-up shade-text Silent
+a1-advanced-up shade-text Android System
+a1-advanced-up shade-text •
+a1-advanced-up shade-text now
+a1-advanced-up shade-text 2
+a1-advanced-up shade-text AT Translated Set 2 keyboard configured
+a1-advanced-up shade-text Keyboard layout set to English (US). Tap to change.
+a1-advanced-up shade-text Serial console enabled
+a1-advanced-up shade-text Performance is impacted. To disable, check bootloader.
+a1-advanced-up shade-text Manage
+a1-advanced-up shade-text Internet, T-Mobile, 5G
+a1-advanced-up shade-text Internet
+a1-advanced-up shade-text Bluetooth, On
+a1-advanced-up shade-text Bluetooth
+a1-advanced-up shade-text Flashlight, Camera in use
+a1-advanced-up shade-text Flashlight
+a1-advanced-up shade-text Modes, No active modes
+a1-advanced-up shade-text Modes
+a1-advanced-up shade-text 5:16
+a1-advanced-up shade-text Fri, Dec 11
+a1-advanced-up shade-text 100%
+a1-advanced-up shade-desc Expand
+a1-advanced-up shade-desc Manage
+a1-advanced-up shade-desc Internet
+a1-advanced-up shade-desc Bluetooth.
+a1-advanced-up shade-desc Modes. No active modes
+a1-advanced-up shade-desc 5:16 PM
+a1-advanced-up shade-desc VPN on.
+a1-advanced-up shade-desc T-Mobile, three bars.
+a1-advanced-up shade-desc 5G
+a1-advanced-up shade-desc Battery charging, 100 percent.
+a1-advanced-up notification pkg=android channel=DEVELOPER
+a1-advanced-up notification pkg=android channel=PHYSICAL_KEYBOARD
+a1-advanced-up time end=1797009370558 res=ms
+a2-b-took-slot time start=1797009370570 res=ms
+a2-b-took-slot setup consent pkg=org.visadahyu.lab.gapsobserver.peer want=allow mode=ACTIVATE_VPN:_allow
+a2-b-took-slot setup start pkg=org.visadahyu.lab.gapsobserver.peer apps=lab up=yes
+a2-b-took-slot dumpsys-vpn netid=102 state=CONNECTED owner=10217 extra=VPN:org.visadahyu.lab.gapsobserver.peer
+a2-b-took-slot settings always_on_vpn_app=null always_on_vpn_lockdown=null
+a2-b-took-slot observer-state pkg=org.visadahyu.lab.gapsobserver running=absent fd_open=-
+a2-b-took-slot observer-state pkg=org.visadahyu.lab.gapsobserver.peer running=true fd_open=true
+a2-b-took-slot shade-text Silent
+a2-b-took-slot shade-text Android System
+a2-b-took-slot shade-text •
+a2-b-took-slot shade-text now
+a2-b-took-slot shade-text 2
+a2-b-took-slot shade-text AT Translated Set 2 keyboard configured
+a2-b-took-slot shade-text Keyboard layout set to English (US). Tap to change.
+a2-b-took-slot shade-text Serial console enabled
+a2-b-took-slot shade-text Performance is impacted. To disable, check bootloader.
+a2-b-took-slot shade-text Manage
+a2-b-took-slot shade-text Internet, T-Mobile, 5G
+a2-b-took-slot shade-text Internet
+a2-b-took-slot shade-text Bluetooth, On
+a2-b-took-slot shade-text Bluetooth
+a2-b-took-slot shade-text Flashlight, Camera in use
+a2-b-took-slot shade-text Flashlight
+a2-b-took-slot shade-text Modes, No active modes
+a2-b-took-slot shade-text Modes
+a2-b-took-slot shade-text 5:16
+a2-b-took-slot shade-text Fri, Dec 11
+a2-b-took-slot shade-text 100%
+a2-b-took-slot shade-desc Expand
+a2-b-took-slot shade-desc Manage
+a2-b-took-slot shade-desc Internet
+a2-b-took-slot shade-desc Bluetooth.
+a2-b-took-slot shade-desc Modes. No active modes
+a2-b-took-slot shade-desc 5:16 PM
+a2-b-took-slot shade-desc VPN on.
+a2-b-took-slot shade-desc T-Mobile, two bars.
+a2-b-took-slot shade-desc 5G
+a2-b-took-slot shade-desc Battery charging, 100 percent.
+a2-b-took-slot notification pkg=android channel=DEVELOPER
+a2-b-took-slot notification pkg=android channel=PHYSICAL_KEYBOARD
+a2-b-took-slot time end=1797009381736 res=ms
+a2-b-took-slot log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer action=start prepare=granted time=1797009370707
+a2-b-took-slot log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer establish=ok fd_open=true session=org.visadahyu.lab.gapsobserver.peer tun4=10.222.0.2 dns4=10.222.0.54 mtu=1400 time=1797009370722
+a2-b-took-slot log-observer observer up routes=lab apps=5
+a3-advanced-next-start time start=1797009381747 res=ms
+a3-advanced-next-start setup stop pkg=org.visadahyu.lab.gapsobserver.peer gone=yes
+a3-advanced-next-start setup before-start vpn=none
+a3-advanced-next-start screen-text Network
+a3-advanced-next-start screen-text See where each app on your phone connects.
+a3-advanced-next-start screen-text Keep nothing on this phone, the code and the panic app
+a3-advanced-next-start screen-text Datapavan's VPN is off.
+a3-advanced-next-start screen-text Turn on
+a3-advanced-next-start screen-text See what apps send now
+a3-advanced-next-start screen-text Set-up checklist
+a3-advanced-next-start screen-text 4 items need a look.
+a3-advanced-next-start screen-text How apps that go directly look up names
+a3-advanced-next-start screen-text Where names go:
+a3-advanced-next-start screen-text Oblivious DoH (recommended)
+a3-advanced-next-start screen-text Two operators in different countries each see half: one sees your address, the other sees the names.
+a3-advanced-next-start screen-text Quad9, blocks harmful sites
+a3-advanced-next-start screen-text Its privacy policy: Quad9
+a3-advanced-next-start screen-text Quad9, unfiltered
+a3-advanced-next-start setup advanced-screen onboarding=no lock=no
+a3-advanced-next-start setup tap what=start answer=tapped
+a3-advanced-next-start dialog tag=other-vpn-maybe answer=dumped
+a3-advanced-next-start dialog-text Start Datapavan's VPN?
+a3-advanced-next-start dialog-text Datapavan's VPN was last turned off by another VPN app or in Android's settings. If another VPN is on or still connecting, starting Datapavan turns it off, and the apps it carried would go out directly. Put your tool in proxy mode first.
+a3-advanced-next-start dialog-text Cancel
+a3-advanced-next-start dialog-text Start
+a3-advanced-next-start capture state=black-but-bars bytes=19045 file=advanced-next-start.png
+a3-advanced-next-start dumpsys-vpn none
+a3-advanced-next-start settings always_on_vpn_app=null always_on_vpn_lockdown=null
+a3-advanced-next-start observer-state pkg=org.visadahyu.lab.gapsobserver running=absent fd_open=-
+a3-advanced-next-start observer-state pkg=org.visadahyu.lab.gapsobserver.peer running=false fd_open=-
+a3-advanced-next-start shade-text Silent
+a3-advanced-next-start shade-text Android System
+a3-advanced-next-start shade-text •
+a3-advanced-next-start shade-text 1 minute ago
+a3-advanced-next-start shade-text 2
+a3-advanced-next-start shade-text AT Translated Set 2 keyboard configured
+a3-advanced-next-start shade-text Keyboard layout set to English (US). Tap to change.
+a3-advanced-next-start shade-text Serial console enabled
+a3-advanced-next-start shade-text Performance is impacted. To disable, check bootloader.
+a3-advanced-next-start shade-text Manage
+a3-advanced-next-start shade-text Internet, T-Mobile, 5G
+a3-advanced-next-start shade-text Internet
+a3-advanced-next-start shade-text Bluetooth, On
+a3-advanced-next-start shade-text Bluetooth
+a3-advanced-next-start shade-text Flashlight, Camera in use
+a3-advanced-next-start shade-text Flashlight
+a3-advanced-next-start shade-text Modes, No active modes
+a3-advanced-next-start shade-text Modes
+a3-advanced-next-start shade-text 5:16
+a3-advanced-next-start shade-text Fri, Dec 11
+a3-advanced-next-start shade-text 100%
+a3-advanced-next-start shade-desc Expand
+a3-advanced-next-start shade-desc Manage
+a3-advanced-next-start shade-desc Internet
+a3-advanced-next-start shade-desc Bluetooth.
+a3-advanced-next-start shade-desc Modes. No active modes
+a3-advanced-next-start shade-desc 5:16 PM
+a3-advanced-next-start shade-desc T-Mobile, one bar.
+a3-advanced-next-start shade-desc 5G
+a3-advanced-next-start shade-desc Battery charging, 100 percent.
+a3-advanced-next-start notification pkg=android channel=DEVELOPER
+a3-advanced-next-start notification pkg=android channel=PHYSICAL_KEYBOARD
+a3-advanced-next-start time end=1797009410058 res=ms
+a3-advanced-next-start log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer action=stop time=1797009381765
+a3-advanced-next-start log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer stop fd_open=true time=1797009381793
+a3-advanced-next-start log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer stopped fd_open=false time=1797009381793
+a3-advanced-next-start log-observer vpn pkg=org.visadahyu.lab.gapsobserver.peer destroyed fd_open=false time=1797009381795
+a3-advanced-next-start log-observer observer read ended InterruptedIOException

@@ -126,3 +126,21 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-11T16:17:38Z,20261211T161558Z-one-vpn-api29-advanced,one-vpn,29,advanced,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
 2026-12-11T16:19:41Z,20261211T161738Z-one-vpn-api29-owner,one-vpn,29,owner,smoke,-,done,rows in build
 2026-12-11T16:31:17Z,20261211T161941Z-one-vpn-api29-slot,one-vpn,29,slot,smoke,-,done,rows in build
+2026-12-11T16:42:29Z,20261211T163839Z-one-vpn-api29-owner,one-vpn,29,owner,m2,-,done,rows in build
+2026-12-11T16:42:30Z,20261211T163839Z-one-vpn-api29-owner,one-vpn,29,owner,m2,-,promoted,runs/20261211T163839Z-one-vpn-api29-owner
+2026-12-11T17:00:13Z,20261211T165728Z-one-vpn-api29-advanced,one-vpn,29,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:00:15Z,20261211T165728Z-one-vpn-api29-advanced,one-vpn,29,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T165728Z-one-vpn-api29-advanced
+2026-12-11T17:03:18Z,20261211T170015Z-one-vpn-api30-advanced,one-vpn,30,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:03:20Z,20261211T170015Z-one-vpn-api30-advanced,one-vpn,30,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T170015Z-one-vpn-api30-advanced
+2026-12-11T17:06:32Z,20261211T170320Z-one-vpn-api31-advanced,one-vpn,31,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:06:34Z,20261211T170320Z-one-vpn-api31-advanced,one-vpn,31,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T170320Z-one-vpn-api31-advanced
+2026-12-11T17:09:53Z,20261211T170634Z-one-vpn-api34-advanced,one-vpn,34,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:09:54Z,20261211T170634Z-one-vpn-api34-advanced,one-vpn,34,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T170634Z-one-vpn-api34-advanced
+2026-12-11T17:13:11Z,20261211T170954Z-one-vpn-api35-advanced,one-vpn,35,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:13:12Z,20261211T170954Z-one-vpn-api35-advanced,one-vpn,35,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T170954Z-one-vpn-api35-advanced
+2026-12-11T17:16:57Z,20261211T171312Z-one-vpn-api36-advanced,one-vpn,36,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:16:58Z,20261211T171312Z-one-vpn-api36-advanced,one-vpn,36,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T171312Z-one-vpn-api36-advanced
+2026-12-11T17:20:24Z,20261211T171659Z-one-vpn-api37-advanced,one-vpn,37,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build
+2026-12-11T17:20:26Z,20261211T171659Z-one-vpn-api37-advanced,one-vpn,37,advanced,m2,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,promoted,runs/20261211T171659Z-one-vpn-api37-advanced
+2026-12-11T17:42:12Z,20261211T172026Z-one-vpn-api29-slot,one-vpn,29,slot,m2,-,done,rows in build
+2026-12-11T17:42:14Z,20261211T172026Z-one-vpn-api29-slot,one-vpn,29,slot,m2,-,promoted,runs/20261211T172026Z-one-vpn-api29-slot
