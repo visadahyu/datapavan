@@ -133,8 +133,11 @@ object AuditProcess {
                         if (!Profile.on(context)) return
                         SessionMemory.clear()
                         // The result on screen, the opened app's page and the saved state go with the memory, in both
-                        // editions, with or without Advanced's code (W9, part 3, part 1's loose end 2).
-                        ScreenProtection.finishTasks(context)
+                        // editions, with or without Advanced's code (W9, part 3, part 1's loose end 2). A screen-off
+                        // Android held for this process until the screen was on again still clears the memory, and ends
+                        // only the tasks of before, never a screen opened since, Advanced's network screen among them
+                        // (BH1; docs/ci-flakes.md, 2026-12-12). The line of debug builds follows the clear.
+                        ScreenProtection.finishTasksAtScreenOff(context, "audit memory=${SessionMemory.generation.value}")
                     }
                 },
                 IntentFilter(Intent.ACTION_SCREEN_OFF),
