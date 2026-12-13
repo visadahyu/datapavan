@@ -153,7 +153,8 @@ time, and every release costs an offline signing session and texts reviewed in e
    A public transparency log of the releases (Sigsum, [ADR 0043](docs/decisions/0043-release-integrity-and-repository-controls.md))
    is not in 0.2.0 either: it comes with 0.2.2, under an ADR that adds checking its proofs in the app and a monitor of
    the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
-2. **Datapavan Advanced 0.2.2, behaviour:** the sensor log, the cross-checks and the learned traffic shapes; what of them needs no network comes to Datapavan Basic 0.2.2 as well. Their
+2. **Datapavan Advanced 0.2.2, behaviour:** the sensor log, the cross-checks and the learned traffic shapes, planned in
+   [DESIGN.md §13.3](docs/DESIGN.md#133-v022-behaviour) (2026-12-13); what of them needs no network comes to Datapavan Basic 0.2.2 as well. Their
    feasibility spikes come first, so 0.2.0 does not wait for their results. They were planned as 0.2.1, a number that
    went to the release of 0.2.0's fix (2026-12-11).
 
@@ -237,11 +238,11 @@ The items, in order:
   the phone's network: no inbound access from the VPN provider's network, and proxy-like behaviour,
   including the tool's own, is flagged. Per-tool guides for proxy mode.
 - Apps that bypass Datapavan's resolver are flagged; TLS fingerprints identify the client library.
-- A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off, with an alert for use while the screen is off. Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
+- A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off. Outside the app only counts appear: the summary notification's minutes of use while the screen was off, and an opt-in notice that names no app (ADR 0025's list of what may show outside the app, amended for 0.2.2). Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
 - Apps that keep their own always-on connection instead of the system push service are flagged.
 - An optional advanced mode, granted once over USB, reads Android's own history of microphone and camera use and names the app exactly.
 - Cross-checks report contradictions: our sensor log against Android's record, and Android's per-app data accounting against what the VPN saw.
-- Unusual behaviour: each app's normal traffic shape is learned on the device, and deviations are reported, for example a steady audio-like upload or large uploads while the user only scrolled. Because a learned baseline only detects change, uploads are also split by destination (content, analytics, advertising) and compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated and reported; they get their own ADR first (ADR 0025, point 5).
+- Changes in behaviour: what each app sends is compared with its own past on the device, and what differs is stated as a fact on its page, never as a warning; a steady upload is stated by its rhythm and size, for example many small packets a second while the microphone was in use, never by what it may carry. Because a learned baseline only detects change, uploads are also split by destination (content, analytics, advertising) and compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated and reported; they get their own ADR first (ADR 0025, point 5).
 
 - A Quick Settings tile that turns the local VPN on and off, and an optional widget that shows only its
   state and the date of the last check, never a count of problems.
