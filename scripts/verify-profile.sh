@@ -16,6 +16,9 @@
 #      the audit open;
 #  3b. from Android 14 on, a screen-off Android held for the audit's frozen process until the network screen opened
 #      after the screen came on again clears the audit's memory and leaves that screen open (BH1);
+#  3c. the same with the audit's task of before left: handed over with nothing in front, the late path ends that task;
+#      as the network screen opens, that screen stays, in a task of its own and on the audit's, where only the audit's
+#      screen ends;
 #   4. PanicKit: .a connected by its CONNECT and the user's tap behind the lock; .b, the impostor (.a signed with another
 #      key), .a's plain startActivity and .a's trigger relayed by .b with FLAG_ACTIVITY_FORWARD_RESULT each only lock, as
 #      the responder's own answer in the debug log says, and change no file; .a's trigger wipes everything but the kept
@@ -256,9 +259,12 @@ phone_unlock() {
 # SCREEN_ON), as its activity manager's per-process queues list them (`dumpsys activity broadcasts`; "DEFERRED" there).
 # From Android 14 on, Android holds them for a cached process until the process is active again, a process of its UID in
 # front, or until a dump of a service lifts its freezer for a moment (logged as "freezer override"); this read lifts
-# nothing (seen on dp-api35-ci, 2026-12-13). Releases before 14 hold none, and list no such queues.
+# nothing (seen on dp-api35-ci, 2026-12-13). Releases before 14 hold none, and list no such queues. Fails where the dump
+# cannot be read, which is never read as nothing held.
 held_screen_broadcasts() {
-    adb shell dumpsys activity broadcasts </dev/null | tr -d '\r' | awk -v pkg="$1" '
+    local queues
+    queues=$(adb shell dumpsys activity broadcasts </dev/null) && [ -n "$queues" ] || return 1
+    tr -d '\r' <<<"$queues" | awk -v pkg="$1" '
         /^  .*Per-process queues:$/ { queues = 1; next }
         queues && /^  [^ ]/ { queues = 0 }
         queues && /^    [0-9a-f]+ [0-9]+:/ { split($2, path, "/"); process = path[1]; split(process, name, ":"); mine = name[2] == pkg }
@@ -268,11 +274,19 @@ held_screen_broadcasts() {
 # that lifts nothing, as a dump of a service would.
 frozen() {
     adb shell dumpsys activity processes </dev/null | tr -d '\r' |
-        awk -v pid="$1" '/^  \*[A-Z]+\* UID / { mine = index($0, " " pid ":") > 0 } mine && /isFrozen=true/ { found = 1 } END { exit !found }'
+        awk -v pid="$1" '/^  [^ ]/ { mine = 0 } /^  \*[A-Z]+\* UID / { mine = index($0, " " pid ":") > 0 } mine && /isFrozen=true/ { found = 1 } END { exit !found }'
 }
 # Whether Android holds the screen-off for the process $1 (a pid) of the package, or no longer.
-screen_off_held() { grep -qx "$1:$PKG SCREEN_OFF" <<<"$(held_screen_broadcasts "$PKG")"; }
-screen_off_landed() { ! screen_off_held "$1"; }
+screen_off_held() {
+    local held
+    held=$(held_screen_broadcasts "$PKG") || return 2
+    grep -qx "$1:$PKG SCREEN_OFF" <<<"$held"
+}
+screen_off_landed() {
+    local held
+    held=$(held_screen_broadcasts "$PKG") || return 1
+    ! grep -qx "$1:$PKG SCREEN_OFF" <<<"$held"
+}
 # Why Android no longer holds the screen-off for the audit's process $1: it was handed over, or Android ended the process,
 # which takes what it held, with Android's reason from its events (on dp-api37-16k, 2026-12-13: "Sync transaction while
 # frozen", a synchronous call into the process while it was frozen, killed at its next thaw).
@@ -283,16 +297,71 @@ hold_lost() {
         echo "the audit's screen-off landed"
         return
     fi
-    reason=$(adb logcat -d -b events </dev/null | tr -d '\r' | sed -n "s/.* am_kill *: \[[0-9]*,$1,$PKG,[0-9]*,\([^,]*\),.*/\1/p" | tail -1)
+    reason=$(adb logcat -d -b events </dev/null | tr -d '\r' |
+        sed -n "s/.* am_kill *: \[[0-9]*,$1,${PKG//./\\.},[0-9]*,\([^],]*\)[],].*/\1/p" | tail -1)
     echo "Android ended the audit's frozen process ${reason:+(\"$reason\") }with what it held"
 }
-# Whether Android holds no screen's broadcast for a process of the package any more. Each call that finds one lifts
-# Android's freezer for a moment by a dump of the network part's service, which hands a cached process what Android held
-# for it (docs/ci-flakes.md, 2026-12-12).
+# Whether Android holds no screen's broadcast for a process of the package any more. Each call that finds one says what
+# was held, then lifts Android's freezer for a moment by a dump of the network part's service, which hands a cached process
+# what Android held for it (seen on dp-api35-ci, 2026-12-13); the next call says whether it did (review 9: on 2026-12-12
+# CI's own timeline read as a dump that did not).
 screen_broadcasts_landed() {
-    [ -z "$(held_screen_broadcasts "$PKG")" ] && return 0
+    local held
+    held=$(held_screen_broadcasts "$PKG") || return 1
+    [ -z "$held" ] && return 0
+    echo "held before a dump of the service: $(tr '\n' ' ' <<<"$held")"
     dump profile-state >/dev/null
     return 1
+}
+# Holds the audit's screen-off, as CI's emulator held it on 2026-12-12 (steps 3b and 3c): the audit's process $1 running
+# with no screen of the app on screen, frozen by Android's own freezer, the screen off, then on and unlocked with no dump
+# of a service, which would lift the freezer; fails unless Android still holds the screen-off for that process.
+hold_audit_screen_off() {
+    within 90 frozen "$1" ||
+        fail "Android's freezer did not freeze the audit's process ($1) within 90 s (running now: $(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true))"
+    clear_log
+    adb shell input keyevent KEYCODE_SLEEP
+    sleep 2
+    screen_off_held "$1" ||
+        fail "Android did not hold the screen-off for the audit's frozen process ($(hold_lost "$1"); held: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')): nothing would be checked"
+    phone_unlock
+    screen_off_held "$1" || fail "$(hold_lost "$1") before a screen of the app opened: nothing would be checked"
+    echo "Android holds the audit's screen-off with the screen on and unlocked"
+}
+# Whether the audit's line of its last screen-off (ScreenProtection.finishTasksAtScreenOff, debug builds) since the last
+# clear_log reads $1, a pattern of the whole rest ("late=... front=... ended=... trimmed=... kept=..."), its memory's
+# generation one more after the clear than before it.
+audit_screen_off_was() {
+    local line before after rest re='^audit memory=([0-9]+)->([0-9]+) (.*)$'
+    line=$(tag_log DatapavanScreenOff | grep '^audit ' | tail -1)
+    [[ $line =~ $re ]] || return 1
+    before=${BASH_REMATCH[1]} after=${BASH_REMATCH[2]} rest=${BASH_REMATCH[3]}
+    [ "$after" -eq $((before + 1)) ] && [[ $rest =~ ^$1$ ]]
+}
+# The task of the screen $1 (a class of the package) that Android has resumed, by its number, or nothing: the resumed
+# one, not the first record listed, which can be a screen of before still ending.
+task_of_screen() {
+    adb shell dumpsys activity activities </dev/null | tr -d '\r' | grep -m1 -oE "ResumedActivity[:=] *ActivityRecord\{[0-9a-f]+ u0 $PKG/$1 t[0-9]+" |
+        sed 's/.* t//' || true
+}
+# The app's kills, ended screens and removed tasks that Android logged since the mark $1 (log_mark), for a failure's
+# message: a process that died with its screen stopped and no state saved takes its task with it.
+app_endings() {
+    adb logcat -d -b events -T "$1" </dev/null 2>/dev/null | tr -d '\r' | grep -E "am_kill|am_proc_died|wm_finish_activity|wm_task_removed" |
+        grep -F "$PKG" | sed 's/^[0-9-]* //' | cut -c1-160 | tr '\n' ';' || true
+}
+# The app's screens as Android lists them, each with its task, for a failure's message.
+app_screens() {
+    adb shell dumpsys activity activities </dev/null | tr -d '\r' | grep -oE "Hist +#[0-9]+: ActivityRecord\{[0-9a-f]+ u0 $PKG/[^ ]+ t[0-9]+" |
+        sed 's/.*\///' | tr '\n' ' ' || true
+}
+# Whether Android still lists the task numbered $1 among the recent tasks, in Recents or not.
+task_listed() { grep -qE "Recent #[0-9]+: Task(Record)?\{[0-9a-f]+ #$1 " <<<"$(adb shell dumpsys activity recents </dev/null | tr -d '\r')"; }
+# Whether Android lists the screen $1 (a class of the package) in the task numbered $2.
+screen_in_task() {
+    local screens
+    screens=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 2
+    grep -q "ActivityRecord{[0-9a-f]* u0 $PKG/$1 t$2}" <<<"$screens"
 }
 # Whether Android lists a task of the package $1 in Recents that is not excluded.
 in_recents() {
@@ -539,25 +608,97 @@ else
     unlock
     adb shell input keyevent KEYCODE_HOME
     sleep 2
-    within 90 frozen "$audit" ||
-        fail "Android's freezer did not freeze the audit's process ($audit) within 90 s of Home (running now: $(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true))"
-    clear_log
-    adb shell input keyevent KEYCODE_SLEEP
-    sleep 2
-    screen_off_held "$audit" ||
-        fail "Android did not hold the screen-off for the audit's frozen process ($(hold_lost "$audit"); held: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')): nothing would be checked"
-    phone_unlock
-    screen_off_held "$audit" || fail "$(hold_lost "$audit") before a screen of the app opened: nothing would be checked"
-    echo "Android holds the audit's screen-off with the screen on and unlocked; the network screen opens"
+    hold_audit_screen_off "$audit"
     open_network
     within 20 screen_off_landed "$audit" || fail "Android still held the audit's screen-off 20 s after the network screen opened"
     sleep 2
     locked_screen || fail "a screen-off Android held for the audit's process ended the network screen opened after the screen came on again"
-    line=$(tag_log DatapavanScreenOff | grep '^audit ' | tail -1)
-    [[ $line =~ ^audit\ memory=[0-9]+\ late=true\ ended=0\ kept=[1-9] ]] ||
-        fail "the audit's process did not clear its memory and keep the network screen's task at the held screen-off: '$line'"
+    audit_screen_off_was "late=true front=true ended=0 trimmed=0 kept=1" ||
+        fail "the audit's process did not clear its memory and keep the network screen's task at the held screen-off: '$(tag_log DatapavanScreenOff | grep '^audit ' | tail -1)'"
     unlock
     ok "a screen-off Android held for the audit's frozen process cleared its memory and left the network screen opened since"
+fi
+
+echo "== 3c. the same hold with the audit's task of before left: handed over with nothing of the app in front, then as the network screen starts"
+# BH1's review, 2 and 3: a screen-off handed over late still ends the tasks of before, and never a screen opened since,
+# also where Android puts that screen on a task of before. The audit is left by Home alone, which under the profile ends
+# no task of its own, and the network process is ended, so that no screen-off reaches it on time to end every task, as
+# the running tunnel's does in 3b. Settings' task is made before the audit's and only brought back after it, so that the
+# audit is no longer Android's previous app, which Android does not freeze, while no task is added: under the profile the
+# app's tasks are out of Recents, and Android removes such a task once it is hidden and another task is added (seen on
+# dp-api35-ci, 2026-12-13: "removeChild" with no kill or finish of the audit). Then the held screen-off is handed over:
+#   dump:   by a dump of the audit's own service, with nothing of the app in front: the audit's late path itself ends its
+#           task of before (front=false ended=1);
+#   own:    as the network screen starts in a task of its own (FLAG_ACTIVITY_NEW_TASK with FLAG_ACTIVITY_MULTIPLE_TASK):
+#           the new task makes Android remove the audit's hidden task first, or the late path ends it, and the network
+#           screen stays (front=true kept=1);
+#   joined: as the network screen starts with a plain start, which Android puts on the audit's task of before, as a tap
+#           on the tile or the unlock notice does: only the audit's screen ends there, and the network screen stays in that
+#           task (front=true trimmed=1).
+if [ "$SDK" -lt 34 ]; then
+    echo "NOT RUN on Android $SDK: Android holds no broadcast for a frozen process before Android 14"
+else
+    for how in dump own joined; do
+        step_mark=$(log_mark)
+        adb shell am force-stop "$PKG"
+        adb shell am start -a android.settings.SETTINGS >/dev/null
+        sleep 2
+        adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null
+        within 30 has_id nav-summary || fail "the audit did not open ($how)"
+        audit=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+        task=$(task_of_screen org.visadahyu.datapavan.MainActivity)
+        [ -n "$audit" ] && [ -n "$task" ] || fail "the audit's process or task is not listed ($how): '$audit' '$task'"
+        adb shell input keyevent KEYCODE_HOME
+        sleep 2
+        adb shell am start -a android.settings.SETTINGS >/dev/null
+        sleep 2
+        adb shell input keyevent KEYCODE_HOME
+        sleep 2
+        within 90 frozen "$audit" || fail "Android's freezer did not freeze the audit's process ($audit) within 90 s of Home ($how)"
+        # The audit's scan may have started the network process (Profile.ACTION_SCAN); ended once the audit is frozen.
+        network=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r' || true)
+        if [ -n "$network" ]; then
+            kill_app_process "$PKG" "$network" || fail "the network process ($network) could not be ended ($how)"
+            within 10 sh -c "[ -z \"\$(adb shell pidof $PKG:network </dev/null | tr -d '\r')\" ]" || fail "the network process outlived its end ($how)"
+        fi
+        task_listed "$task" || fail "the audit's task $task is gone before the screen-off ($how; listed: $(app_screens); since the step: $(app_endings "$step_mark"))"
+        hold_audit_screen_off "$audit"
+        case $how in
+            dump)
+                adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.audit.ScanService" </dev/null >/dev/null
+                expected="late=true front=false ended=1 trimmed=0 kept=0"
+                ;;
+            own)
+                adb shell am start -n "$PKG/$NETWORK_SCREEN" -f 0x18000000 >/dev/null
+                expected="late=true front=true ended=[01] trimmed=0 kept=1"
+                ;;
+            joined)
+                adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
+                expected="late=true front=true ended=0 trimmed=1 kept=0"
+                ;;
+        esac
+        within 20 screen_off_landed "$audit" || fail "Android still held the audit's screen-off 20 s after it was to be handed over ($how)"
+        sleep 2
+        audit_screen_off_was "$expected" ||
+            fail "the audit's held screen-off did not read '$expected' ($how): '$(tag_log DatapavanScreenOff | grep '^audit ' | tail -1)'"
+        ! task_listed "$task" || [ "$how" = joined ] || fail "the audit's task of before ($task) outlived the held screen-off ($how)"
+        case $how in
+            own)
+                locked_screen || fail "a screen-off Android held for the audit's process ended the network screen opened in a task of its own"
+                ;;
+            joined)
+                locked_screen || fail "a screen-off Android held for the audit's process ended the network screen Android put on its task of before"
+                screen_in_task "$NETWORK_SCREEN" "$task" || fail "the network screen is not in the audit's task of before ($task)"
+                ! screen_in_task org.visadahyu.datapavan.MainActivity "$task" || fail "the audit's screen of before outlived the held screen-off in task $task"
+                ;;
+        esac
+    done
+    # The tunnel again, behind the code, as the steps after want it.
+    adb shell am force-stop "$PKG"
+    start_tunnel
+    within 20 vpn_up || fail "the tunnel did not come up again after step 3c"
+    unlock
+    ok "a held screen-off ended the audit's task of before, by its own late path with nothing in front, and kept the network screen opened since, in a task of its own and on the audit's"
 fi
 # Back to the audit (review N3): from Home, which under the profile ends every task, the audit, then the network screen
 # opened over it in its task, then Back. The lock closes, and only the network part's screens end: the audit the user
@@ -739,6 +880,9 @@ within 20 vpn_up || fail "the tunnel did not come up after the code"
 ok "a wipe cut between its markers is finished at the next start, a store added later with it"
 
 echo "== 6. the phone's screen lock removed"
+# Known to fail on Android 12 and 14 (dp-api31 and dp-api34, 2026-12-13, at 880a9905 too): Android deletes the lock's key
+# with the PIN, so the network screen shows the lost key's screen at once, with no code field, which this step does not
+# yet expect; BH1's unit 3 settles it before CI runs those versions.
 adb shell locksettings clear --old "$PIN" >/dev/null
 PIN_SET=""
 # Left, which under the profile locks at once.
