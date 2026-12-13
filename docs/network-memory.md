@@ -19,7 +19,12 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
   PSS, dumpsys names the column "Swap Dirty", and that is read in its place; Android 11 (the A40) and 15 print "SwapPss
   Dirty".
 - **The points,** in each cycle:
-  - `open`: the network screen open, 5 s after it showed "Turn off" (its first frame drawn);
+  - `open`: the network screen open, 5 s after it showed "Turn off" (its first frame drawn), and once the network
+    process's Java heap holds no more than 2 MB of pages beyond its own size, looked at every 2 s up to 60 s from the
+    screen's start: the pages its collector freed after the network part's start, which ART gives back within seconds
+    with the screen still open (BH1, 2026-12-13; "The screen-open bursts' cause" below). Each look goes to
+    `open-heap.tsv`, the first look's dump stays as `dumps/cycle<N>-open-first.txt`, and a wait is said in the run's
+    output with what the heap held;
   - `alone`: the service alone, 60 s after the screen closed, unforced. The read 15 s after it, as the check took it
     until W9 part 4, caught a passing peak: by then the garbage collector had turned 4.7 MB of the Java heap and 2 MB of
     `.art` pages from dirty to clean, and on the former 2 GB AVD the native heap gave 5 MB back only between 15 and
@@ -36,7 +41,9 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
 - **Five cycles,** each from a force-stop; the medians across them and their spread (range and MAD). One process read
   three times would not reduce the noise between runs.
 - **Screen-open bursts:** in 6 of the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap
-  (57 to 63 MB at `open`, against 27 to 29). A cycle whose `open` reads more than 1.5 times the run's median at `alone`
+  (57 to 63 MB at `open`, against 27 to 29): the network part's start reads the whole data pack six times, and a look
+  at 5 s came before ART gave the freed pages back (BH1; the section below). Since the wait at `open`, a burst is left
+  only where the heap still holds them at the wait's end. A cycle whose `open` reads more than 1.5 times the run's median at `alone`
   is such a burst (the ratio is 1.0 to 1.2 otherwise, 2.2 or more in a burst). On an emulator its cycle runs once more,
   at most two a run, and the cycle run in its place is kept whatever it reads; `reruns.txt` and the verdicts say which,
   and `reruns.tsv` keeps the burst's reads. The reference is the run's median at `alone`, not the other cycles' median
@@ -189,6 +196,37 @@ closed were Java heap and `.art` pages the collector had made clean; between 15 
 trim changed nothing. The `showmap` and `smaps_rollup` outputs of that diagnosis stayed in the session's scratchpad and
 are not kept; its figures are in the plan's record (the strategy repository).
 
+## The screen-open bursts' cause (BH1, 2026-12-13)
+
+**What a burst holds.** In the release check of 2026-12-11 (`dp-api35-ci`, 20261211T090435Z), cycle 4 read 56.9 MB at
+`open` and cycle 3 26.4. The Java heap made the difference, all of it freed memory: its Private Dirty was 35.8 MB for a
+heap of 11.6 MB with 5.8 MB live, against 4.7 MB for 11.7 MB with 5.8 live, and of the 31 MB more, 14.4 MB were in the
+large-object space (`.LOS`, arrays of 12 KB and more: 14.5 against 0.16 MB) and 16.7 MB in the regions (`.Heap`: 20.8
+against 4.1). CI's bursts of 2026-12-13 (run 49080084696, attempt 1: 56.9 to 58.5 MB at `open` in five cycles of seven)
+are the same size.
+
+**What allocates it.** The network part reads the whole bundled data pack (838,580 bytes) again for each of its users,
+by design: its store "reads the pack again and is gone with its last reference" (`DataPackStore.read`), so that the
+network process keeps no copy of the pack. Between the network screen's open and 1 s after the engine's start it reads
+it six times: the DNS tables for the screen (`DnsSettings.tables`, through `catalogue`), Android's labels for the screen
+(`AndroidLabels.rows`), blocking's facts at the handover (`BlockingFacts.read`), the DNS tables again as the engine
+starts (`DnsSettings.apply`), the public suffixes (`DnsSettings.suffixes`) and "Now"'s tables (`NowActivity.loadTables`).
+Each read allocates the pack twice, 1.68 to 1.89 MB of large arrays (`InputStream.readBytes` fills a buffer of the
+asset's length and copies it), and each file read from it is copied out and parsed. ART counted about 31 MB allocated in
+that window in each of three cycles (from 11.8 to 42.8 MB, `Debug.getRuntimeStat("art.gc.bytes-allocated")`, read by
+temporary probes in a debug build that were not kept), the size of a burst.
+
+**Why only some cycles.** The collector frees all of it within the first seconds; ART then gives the freed pages back
+to the system within about 2 s more, with the screen still open. Whether the read at 5 s came before or after that
+return made a cycle a burst. In the first run with the wait (2026-12-13, below), two cycles of five held 23.9 and 23.7 MB
+beyond the heap's size at 5 s, 14.5 MB of it in large objects each time, and nothing at 7 s.
+
+**What changed.** The read at `open` waits for that return, bounded at 60 s from the screen's start, and says what it
+waited for; the budget and the burst rule are unchanged, and a heap still holding the pages at the wait's end is read as
+it is and left to that rule. Not changed: the six reads themselves, which every start of the network part still makes. A
+read of the asset into an array of its exact length would halve each, and one read shared by a start's users would leave
+one; that is a change of the app's design, named here for a later decision, and not made in BH1.
+
 ## The record
 
 **2026-12-02, main 703e9aca, Advanced's unsigned release (the baseline).** Ten runs of `verify-network-release.sh`
@@ -209,7 +247,8 @@ MB, with the range across runs and their MAD:
 - **Within a run** the cycles' MAD was, as the median of the ten runs', 0.22 MB at `open`, 0.38 at `alone`, 0.95 at
   `load`, 0.26 at `after` and 0.37 at `trim`. With the screen open, 6 of the 50 cycles read about 60 MB: 30 MB more of
   Java heap pages, freed by the collector but not yet given back while the screen is in front (the heap itself about
-  12 MB). The median of five is not moved by one or two; what allocates that burst at the screen's start is open.
+  12 MB). The median of five is not moved by one or two; what allocates that burst at the screen's start was found on
+  2026-12-13 ("The screen-open bursts' cause" below).
 - **PSS** moves with Private Clean, the Java heap and `.art` pages the collector has or has not yet made clean: at
   `alone` the runs' Private Clean read about 1.4 MB in three runs, 5.3 in one and about 7.0 in six, and PSS ranged 38.2
   to 44.9 MB, the footprint 25.0 to 26.6. The former gate of 48 MB on PSS 15 s after the screen closed sat at that edge.
@@ -302,6 +341,20 @@ series (an SD of about 1 % at `open` and `alone`), which the resampling above dr
 the 5 % least rise is what would have kept it from failing. So the false failures of identical builds may be more than
 the resampled 1 in 100 when such offsets come; RELEASE.md step 7 runs a failed gate once more, and more trials of
 identical builds would measure the offsets' spread.
+
+**2026-12-13, the wait at `open` (BH1), three runs of `verify-network-release.sh` on `dp-api35-ci`,** one emulator at a
+time, gate2 63d0a6d8's app (Advanced's unsigned release), the scripts of eada1c11; another project's tests ran on this
+computer that evening, so each run's host load (`uptime`, the 1-minute average on 24 threads) is given at its start and
+end. Every run passed with the baseline compared at every point, and no cycle ran again:
+
+| Run | Load | Cycles that held pages at 5 s (held beyond the heap's size) | Given back by | Footprint `open`, `alone`, `load`, `after` |
+|---|---|---|---|---|
+| 20261213T174226Z | 7.6 to 3.2 | 1 and 4 (23.9 and 23.7 MB) | 7 s | 26.3, 25.4, 29.6, 26.5 |
+| 20261213T180302Z | 9.1 to 2.6 | 5 (22.4 MB) | 7 s | 26.6, 25.7, 29.4, 26.5 |
+| 20261213T182127Z | 4.5 to 2.7 | 2 and 4 (22.6 and 22.5 MB) | 7 s | 26.2, 25.2, 29.6, 27.1 |
+
+So 5 of 15 cycles would have read a burst at 5 s, about CI's rate that day, and none did with the wait; in each the large
+objects held were 14.5 MB.
 
 **2026-12-12, release 0.2.1, RELEASE.md step 7, on the signed files of the tag v0.2.1 (ce2d9e91).**
 - **`dp-api35-ci`, `verify-signed-release.sh advanced`** on the signed APK (9599b6c5…): footprint `open` 25.8 MB and
