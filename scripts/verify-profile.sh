@@ -273,6 +273,19 @@ frozen() {
 # Whether Android holds the screen-off for the process $1 (a pid) of the package, or no longer.
 screen_off_held() { grep -qx "$1:$PKG SCREEN_OFF" <<<"$(held_screen_broadcasts "$PKG")"; }
 screen_off_landed() { ! screen_off_held "$1"; }
+# Why Android no longer holds the screen-off for the audit's process $1: it was handed over, or Android ended the process,
+# which takes what it held, with Android's reason from its events (on dp-api37-16k, 2026-12-13: "Sync transaction while
+# frozen", a synchronous call into the process while it was frozen, killed at its next thaw).
+hold_lost() {
+    local now reason
+    now=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+    if [ "$now" = "$1" ]; then
+        echo "the audit's screen-off landed"
+        return
+    fi
+    reason=$(adb logcat -d -b events </dev/null | tr -d '\r' | sed -n "s/.* am_kill *: \[[0-9]*,$1,$PKG,[0-9]*,\([^,]*\),.*/\1/p" | tail -1)
+    echo "Android ended the audit's frozen process ${reason:+(\"$reason\") }with what it held"
+}
 # Whether Android holds no screen's broadcast for a process of the package any more. Each call that finds one lifts
 # Android's freezer for a moment by a dump of the network part's service, which hands a cached process what Android held
 # for it (docs/ci-flakes.md, 2026-12-12).
@@ -513,22 +526,28 @@ echo "== 3b. a screen-off Android held for the audit's frozen process until a sc
 if [ "$SDK" -lt 34 ]; then
     echo "NOT RUN on Android $SDK: Android holds no broadcast for a frozen process before Android 14"
 else
-    audit=$(adb shell pidof "$PKG" </dev/null | tr -d '\r')
-    if [ -z "$audit" ]; then
-        start_audit "$PKG" || fail "the audit did not open"
-        audit=$(adb shell pidof "$PKG" </dev/null | tr -d '\r')
-    fi
-    # Under the profile Home ends every task of the app: no screen of it is left, and its processes may be cached.
+    # The audit's process runs with no screen of the app left, as in the back to the audit below: from Home, which under
+    # the profile closes the lock and ends every task, the audit in a task of its own (its process started again where
+    # Android had ended it, as on dp-api37-16k), the network screen over it opened with the code, and Home again.
     adb shell input keyevent KEYCODE_HOME
     sleep 2
-    within 90 frozen "$audit" || fail "Android's freezer did not freeze the audit's process ($audit) within 90 s of Home"
+    adb shell am start -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null
+    within 30 has_id nav-summary || fail "the audit did not open"
+    audit=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+    [ -n "$audit" ] || fail "the audit's process does not run with its screen open"
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null
+    unlock
+    adb shell input keyevent KEYCODE_HOME
+    sleep 2
+    within 90 frozen "$audit" ||
+        fail "Android's freezer did not freeze the audit's process ($audit) within 90 s of Home (running now: $(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true))"
     clear_log
     adb shell input keyevent KEYCODE_SLEEP
     sleep 2
     screen_off_held "$audit" ||
-        fail "Android did not hold the screen-off for the audit's frozen process (held: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')): nothing would be checked"
+        fail "Android did not hold the screen-off for the audit's frozen process ($(hold_lost "$audit"); held: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')): nothing would be checked"
     phone_unlock
-    screen_off_held "$audit" || fail "the audit's screen-off landed before a screen of the app opened: nothing would be checked"
+    screen_off_held "$audit" || fail "$(hold_lost "$audit") before a screen of the app opened: nothing would be checked"
     echo "Android holds the audit's screen-off with the screen on and unlocked; the network screen opens"
     open_network
     within 20 screen_off_landed "$audit" || fail "Android still held the audit's screen-off 20 s after the network screen opened"
