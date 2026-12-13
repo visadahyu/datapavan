@@ -1,0 +1,30 @@
+behaviour short-lived
+android 12
+api 31
+date 2026-12-12T18:10:31Z
+probe_commit 5964649a1718
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 20
+boot 8/10
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261212T181031Z-short-lived-api31/boot-8
+beside_before load=1.16,1.46,1.23 mem_available_mb=45693 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.38 other=3% then load=1.27 other=7%
+quiet_before-udp-closed load=1.88 other=9%
+quiet_after-udp-closed load=1.81 other=8%
+quiet_before-udp-open load=1.81 other=7%
+quiet_after-udp-open load=1.53 other=12%
+quiet_before-tcp-closed load=1.53 other=5%
+quiet_after-tcp-closed load=1.30 other=12%
+quiet_before-tcp-open load=1.19 other=3%
+quiet_after-tcp-open load=1.08 other=5%
+beside_after load=1.08,1.43,1.24 mem_available_mb=40119 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 faa64a83ab404aec7586993a4135cea10eea58c24f0269df2a0a2636f2deafcd
