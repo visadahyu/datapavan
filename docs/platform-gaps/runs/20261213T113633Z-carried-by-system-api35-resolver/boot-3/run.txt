@@ -1,0 +1,28 @@
+behaviour carried-by-system
+android 15
+api 35
+date 2026-12-13T11:36:33Z
+probe_commit fa09eea74c1e
+tools_sha256 5f86e6791c85a3cf4f504ce95445a4391a8b71791a6a53b314b69cf9f863e38d
+purpose m1
+trials 20
+boot 3/10
+observer reference
+parts resolver
+observer_apk_sha256 1cc16149bcb835130eee0d0a1657d6ef2493976ddda3df7b97850ffabbb97018
+observer_routes lab
+observer_apps every
+serial emulator-5600
+cores 16-23
+run runs/20261213T113633Z-carried-by-system-api35-resolver/boot-3
+beside_before load=1.59,1.80,1.86 mem_available_mb=46500 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.88 other=13% then load=1.73 other=5%
+quiet_before-resolve-off load=2.45 other=15%
+quiet_after-resolve-off load=2.15 other=13%
+quiet_before-resolve-opportunistic load=1.67 other=5%
+quiet_after-resolve-opportunistic load=1.42 other=9%
+beside_after load=1.42,1.81,1.86 mem_available_mb=41413 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 8cc4f57a1943c9cb830f082a52ce1c6d8ca77a45ce65bd7a85ee3dff867b50ef

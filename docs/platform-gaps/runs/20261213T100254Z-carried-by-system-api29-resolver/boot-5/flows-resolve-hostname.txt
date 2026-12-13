@@ -1,0 +1,10 @@
+tcp - other:853 0 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp 10.1.10.1:49038 10.1.10.3:853 0 refused - - encrypted - - -
+tcp - other:853 0 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:41392 [fd00:1:fd00:1:fd00:1:fd00:3]:853 0 refused - - encrypted - - -
+tcp - other:853 0 - - - - - - -
+udp 10.1.10.1:30204 10.1.10.3:53 1051 opened - - - - - -
+udp 10.1.10.1:50476 10.1.10.3:53 1051 opened - - - - - -

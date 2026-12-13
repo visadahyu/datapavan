@@ -1,0 +1,3 @@
+private-dns off advanced=plain
+private-dns opportunistic advanced=plain
+private-dns hostname advanced=strict_dns.google

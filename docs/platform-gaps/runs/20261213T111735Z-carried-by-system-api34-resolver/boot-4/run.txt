@@ -1,0 +1,29 @@
+behaviour carried-by-system
+android 14
+api 34
+date 2026-12-13T11:17:35Z
+probe_commit fa09eea74c1e
+tools_sha256 5f86e6791c85a3cf4f504ce95445a4391a8b71791a6a53b314b69cf9f863e38d
+purpose m1
+trials 20
+boot 4/10
+observer advanced
+parts resolver
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261213T111735Z-carried-by-system-api34-resolver/boot-4
+beside_before load=1.31,1.96,1.85 mem_available_mb=46604 emulators=0 busy=other:25%
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.43 other=26% then load=1.31 other=27%
+quiet_before-resolve-off load=3.03 other=5%
+quiet_after-resolve-off load=2.92 other=5%
+quiet_before-resolve-opportunistic load=2.47 other=6%
+quiet_after-resolve-opportunistic load=2.25 other=4%
+quiet_before-resolve-hostname load=2.25 other=5%
+quiet_after-resolve-hostname load=1.61 other=7%
+beside_after load=1.48,2.03,1.90 mem_available_mb=41151 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 90e787e830b0192df24f6fa4a661176f2fef245e866787a648ed344f48edb8ed

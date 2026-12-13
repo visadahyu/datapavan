@@ -1,0 +1,28 @@
+behaviour carried-by-system
+android 16
+api 36
+date 2026-12-13T11:54:51Z
+probe_commit fa09eea74c1e
+tools_sha256 5f86e6791c85a3cf4f504ce95445a4391a8b71791a6a53b314b69cf9f863e38d
+purpose m1
+trials 20
+boot 3/10
+observer reference
+parts resolver
+observer_apk_sha256 551ae74f2d1f41be3ef7a5d92ffd08a4c9cd92ac5f71f221614d73921567ab90
+observer_routes lab
+observer_apps every
+serial emulator-5600
+cores 16-23
+run runs/20261213T115451Z-carried-by-system-api36-resolver/boot-3
+beside_before load=1.61,2.18,2.05 mem_available_mb=45673 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.75 other=5% then load=1.61 other=4%
+quiet_before-resolve-off load=3.33 other=13%
+quiet_after-resolve-off load=2.82 other=9%
+quiet_before-resolve-opportunistic load=2.46 other=3%
+quiet_after-resolve-opportunistic load=2.08 other=4%
+beside_after load=2.08,2.35,2.13 mem_available_mb=40573 emulators=1 busy=qemu-system-x86:43%
+alone yes
+quiet yes
+capture_sha256 de815184b83513e21c997685c327d0b4b64f1ce8f59c5960a33d8ccde76fa745
