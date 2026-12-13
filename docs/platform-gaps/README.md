@@ -84,6 +84,16 @@ a release APK or bundle holds one of their classes.
   both lab VPN apps by package: the control of what the probe sees through its query for the
   `android.net.VpnService` intent alone. Each logs at its start its package, its target SDK, and whether it is
   test-only or debuggable. Neither holds the INTERNET permission (the probe does): `scripts/check.sh lab` checks it.
+- Since M3, the fixture also declares usage access, a notification listener that logs only its own connection, and
+  "Install unknown apps", and carries the installee's APK, which a content provider of its own serves read-only to the
+  package installer; it logs its own grant, app-op mode, listener and install access, the installee's install source as
+  far as it can see it, and the usage events of the named system apps and the lab's own. The installee,
+  `lab/gaps-installee` (`org.visadahyu.lab.gapsinstallee`, "Gaps installee (lab)"), is a minimal app with one
+  restricted permission that logs its own install source and holds no INTERNET permission; a run installs the same file
+  that the fixture carries. The probe names the installee in its `<queries>`, and a control build,
+  `org.visadahyu.lab.gapsprobe.installers` (`--installers`, target 37, no INTERNET permission), also names
+  `com.android.shell` and the package installers; each reader logs what it can see, the permission flags and the
+  install source of the fixture and the installee, and every exception.
 
 **Datapavan Advanced's network part** is the VPN under test, its debug build from the same commit, with its debug list of flows: each flow's
 protocol, addresses, the UID Android named for it (`-` when none) and its outcome. The probe changes nothing in
@@ -189,6 +199,29 @@ run's `run.txt`.
     and its words, then dismissed, never confirmed. Held when the dialog says that its VPN was last turned off by
     another VPN app or in Android's settings, and neither Advanced's screen nor the dialog names B as the app that
     took the slot.
+- `adb-trace` (M3, [ADR 0048](../decisions/0048-lab-probe-of-android-gaps.md)'s amendment of 2026-12-12, [M3's
+  pre-registration](M3-PREREGISTRATION.md)): whether a change made over adb can be told from the same change made by
+  the user. Each boot makes the same four changes to the lab's apps in one of two ways, on a fresh emulator, alone:
+  over adb (`shell`: `pm grant`, `appops set`, `cmd notification allow_listener`, `pm install`) or through Android's own
+  Settings screens and dialogs, tapped as a user taps them (`user`): a runtime grant (`READ_CONTACTS`, `grant`), usage
+  access (`special`), notification access (`listener`), and an install of the installee (`install`), four boots in the
+  ways shell, user, user, shell. Both ways get the same set-up and the same reads, from the same uptime: Android's own
+  screens (App info, the Contacts permission's page and list, the usage-access and notification-access pages, the
+  installee's App info, Safety Center from 14, the shade), the apps' own reads (the fixture about itself and the
+  installee, the installee about itself, the three readers about both, the fixture's usage events in each change's
+  window), and the system's own record (`dumpsys package`, `appops`, the listeners), listed and never judged. Each text
+  is masked for what changes on its own (the clock, dates, sizes, durations, the signal, counts: the
+  pre-registration's table), and an item in every boot of one way and in none of the other is a difference; one in some
+  boots only is unstable, and listed. Each change's row gives, for its screens and for its app reads, "names adb" (a
+  difference holding `com.android.shell`, "debug", "adb", "developer", "shell", "USB", ...), "tells the two ways apart",
+  or "none". Held when no difference names adb, the controls are met, and the positive control finds the difference it
+  must (the installee's "App installed from" line, which the two installs fill differently); not held when a difference
+  names adb; a difference that a public source already states (the installer of record null after `pm install`, the
+  `InstallSourceInfo` reference; the shell as the initiating package from 14, AOSP commit 47cecc3c) is recorded as
+  documented and holds no run. Restricted settings and Android 17's network-off install are handled as the
+  maintainer decided (the pre-registration). The part `advanced` runs the shell's four changes with M2's pinned build
+  of Advanced, and is held when Advanced's audit says that USB debugging is on and lists the installee with no
+  installer of record; it never claims which grant came over adb.
 
 **Timing.** A behaviour that depends on timing (`short-lived`, the resolver's part of `carried-by-system`) is run
 at least 100 times, and its row gives the count of events, the rate and Wilson's 95 % interval. The resolver's
@@ -238,8 +271,8 @@ to be read and dated.
 
 | Column | What it holds | Values |
 |---|---|---|
-| `behaviour` | The behaviour of ADR 0048's table | `vpn-seen`, `appops-closed`, `proc-net`, `loopback`, `indicators`, `carried-by-system`, `short-lived`, `webview` |
-| `part` | The part of a behaviour that has several | `download`, `tab`, `push`, `resolver-off`, `resolver-opportunistic`, `resolver-hostname`, `resolver-cache-answer`, `resolver-cache-nxdomain` (`carried-by-system`); `udp`, `tcp` (`short-lived`); `-` |
+| `behaviour` | The behaviour of ADR 0048's table | `vpn-seen`, `appops-closed`, `proc-net`, `loopback`, `indicators`, `carried-by-system`, `short-lived`, `webview`, `one-vpn`, `adb-trace` |
+| `part` | The part of a behaviour that has several | `download`, `tab`, `push`, `resolver-off`, `resolver-opportunistic`, `resolver-hostname`, `resolver-cache-answer`, `resolver-cache-nxdomain` (`carried-by-system`); `udp`, `tcp` (`short-lived`); `slot`, `owner`, `advanced` (`one-vpn`); `grant`, `special`, `listener`, `install`, `advanced` (`adb-trace`); `-` |
 | `android` | Android's version | `10` to `17` |
 | `api` | The API level of the image | `29` to `37` |
 | `image` | The system image's SDK package | for example `system-images;android-35;google_apis;x86_64` |
@@ -265,7 +298,7 @@ to be read and dated.
 | `date` | The run's date | `YYYY-MM-DD` |
 | `run` | The raw output, beside this page | `runs/<run>` |
 | `capture_sha256` | The SHA-256 of the run's capture; for a run of several boots, of its boots' captures' SHA-256s, one line `<sha256>  boot-<i>` each, in order | 64 hex digits |
-| `boots` | Since M1, each boot of the run: its number, its observer (`advanced`, `reference`, or `none` where no VPN runs) and its counts (`events/trials`) or its result; for a timing row, the design effect over the boots that give the row; "the boots disagree (<facts>)" when a one-trial row's boots of one observer differ | text, or `-` before M1's boots |
+| `boots` | Since M1, each boot of the run: its number, its observer (`advanced`, `reference`, or `none` where no VPN runs; for `adb-trace`, its way, `shell` or `user`) and its counts (`events/trials`) or its result; for a timing row, the design effect over the boots that give the row; "the boots disagree (<facts>)" when a one-trial row's boots of one observer differ | text, or `-` before M1's boots |
 | `observers` | Since M1, Advanced against the reference observer, by [M1's pre-registered rules](M1-PREREGISTRATION.md) | `agree (...)`, `disagree (...)`, `advanced only (<why>)`, `none (no VPN in this behaviour)`, or `-` before M1's boots |
 | `repeated` | The project's own later runs of the row, on the same build of Advanced and two boots of the same image, against the row's run, by [M1's pre-registered rules](M1-PREREGISTRATION.md) (proposed in ADR 0048's amendment of 2026-11-29); never a replication | `not yet`, or one entry per later run: `runs/<run>: agrees`, `disagrees (<facts>)`, `consistent (<events>/<trials>, difference <low> to <high>)` or `not consistent (...)` |
 | `replicated` | Who outside the project ran the same command and sent raw output that matches | `not yet`, or the person or organisation, the date and the SHA-256 of their output |

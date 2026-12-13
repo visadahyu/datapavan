@@ -16,7 +16,10 @@
 #   built dirty, or not the one docs/platform-gaps/m1-build.txt pins; each a "not-promoted" line of the ledger; and
 #   M2's (docs/platform-gaps/M2-PREREGISTRATION.md): a one-vpn run under M1's purpose, m2 for another behaviour, a boot
 #   without its special_access line or with GET_APP_OPS_STATS or hidden_api_policy in it (its grants recorded, not refused), the part advanced without a build, with M1's, or while
-#   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page;
+#   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page; and M3's
+#   (M3-PREREGISTRATION.md): an adb-trace run under m2, m3 for another behaviour or for one-vpn, a boot without its
+#   special_access line, the part advanced without a build or with M1's (M3 runs M2's pinned build), and tools older
+#   than M3's page;
 # - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
@@ -413,7 +416,8 @@ mkdir -p "$R/docs/platform-gaps/runs" "$R/scripts"
 cp -a "$REAL/lab" "$R/lab"
 rm -rf "$R/lab/gaps-tools/test"
 cp "$REAL/scripts/adb-ui.sh" "$REAL/scripts/check-lab-privacy.py" "$R/scripts/"
-cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M2-PREREGISTRATION.md" "$R/docs/platform-gaps/"
+cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M2-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M3-PREREGISTRATION.md" \
+    "$R/docs/platform-gaps/"
 head -1 "$REAL/docs/platform-gaps/ledger.csv" >"$R/docs/platform-gaps/ledger.csv"
 PIN=$(printf 'the pinned build' | sha256sum | cut -d' ' -f1)
 printf 'network_apk_sha256 %s\n' "$PIN" >"$R/docs/platform-gaps/m1-build.txt"
@@ -561,6 +565,58 @@ git -C "$R" commit -qam "M2's pre-registration changed"
 refused "$m2older" "are older than the pre-registration's last commit"
 contains "$(tail -1 "$LEDGER")" "M2-PREREGISTRATION.md" "the refusal names M2's page"
 refused "$m1beside" "is not what GapsRows makes of its raw output now"
+
+# M3's runs (docs/platform-gaps/M3-PREREGISTRATION.md): adb-trace's, purpose m3, under M3's page; its part advanced on
+# M2's pinned build (m2-build.txt). A synthetic run of one boot of adb-trace's parts $2 under build/gaps-out/$1; the
+# lines $3 added to its run.txt, the purpose $4 (m3 by default) and probe_commit $5 (HEAD by default).
+synthetic_m3() {
+    local dir="$R/build/gaps-out/$1"
+    mkdir -p "$dir"
+    {
+        printf 'behaviour adb-trace\nandroid 15\napi 35\ndate 2026-12-13T10:00:00Z\nprobe_commit %s\npurpose %s\ntrials 1\nparts %s\n' \
+            "${5:-$(git -C "$R" rev-parse --short=12 HEAD)}" "${4:-m3}" "$2"
+        printf 'run runs/%s\n%s' "$1" "$3"
+    } >"$dir/run.txt"
+    for file in image.txt capture.txt uids.txt rows.csv; do echo x >"$dir/$file"; done
+    echo "$dir"
+}
+refused "$(synthetic_m3 m3under-m2 grant,special,listener,install "$ACCESS
+alone yes
+" m2)" "an adb-trace run is counted under M3's pre-registration: its purpose is m3, not m2"
+m3other=$(synthetic m3-proc-net "")
+sed -i 's/^purpose m1$/purpose m3/' "$m3other/run.txt"
+refused "$m3other" "the purpose m3 is adb-trace's (M3's pre-registration), not proc-net's"
+refused "$(synthetic_m2 m3-one-vpn slot "$ACCESS
+alone yes
+" m3)" "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not m3"
+refused "$(synthetic_m3 m3-no-access grant,special,listener,install "alone yes
+")" "run.txt records no special_access line"
+refused "$(synthetic_m3 m3-advanced-none advanced "$ACCESS
+alone yes
+")" "a run of adb-trace's part advanced names no build of Advanced (network_apk_sha256)"
+refused "$(synthetic_m3 m3-advanced-m1 advanced "network_apk_sha256 $PIN
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "is not M2's"
+# Runs that pass M3's checks reach the rows' check, which refuses a counted adb-trace run of no boots: the four
+# changes, and the part advanced on M2's pinned build.
+refused "$(synthetic_m3 m3-changes grant,special,listener,install "$ACCESS
+alone yes
+")" "GapsRows refuses its rows: refused: a counted adb-trace run is a run of boots"
+refused "$(synthetic_m3 m3-advanced advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+$ACCESS
+alone yes
+")" "GapsRows refuses its rows: refused: a counted adb-trace run is a run of boots"
+# Tools older than M3's page's last commit are refused for an M3 run.
+m3older=$(synthetic_m3 m3-older grant,special,listener,install "$ACCESS
+alone yes
+")
+echo "A dated change." >>"$R/docs/platform-gaps/M3-PREREGISTRATION.md"
+git -C "$R" commit -qam "M3's pre-registration changed"
+refused "$m3older" "are older than the pre-registration's last commit"
+contains "$(tail -1 "$LEDGER")" "M3-PREREGISTRATION.md" "the refusal names M3's page"
 
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
 free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
@@ -790,8 +846,8 @@ env PATH="$H/pgrep-bin:$PATH" "$R/lab/run.sh" adb-trace 35 --purpose smoke --way
 expect 2 "$code" "adb-trace beside another emulator ($(tail -1 "$H/trace-alone.log"))"
 contains "$(tail -1 "$LEDGER")" ",adb-trace,35,grant+special+listener+install,smoke,-,refused,boot 1 of 1 (shell): adb-trace runs alone; and 1 emulator(s) run" "the refused adb-trace run's ledger line"
 # A boot of adb-trace in the shell's way, on the fake SDK, to its end: the set-up, the four changes over adb, the settle,
-# the reads and the system's record, each in its file; then the rows refuse it (GapsRows has no adb-trace yet), and the
-# ledger says so.
+# the reads and the system's record, each in its file; then its rows (GapsAdbTrace): four, each in part (one way only,
+# compared with nothing), and the ledger says the run is done.
 cat >"$H/state/settings.xml" <<'EOF2'
 <?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" package="com.android.settings" bounds="[0,0][1080,2400]">
 <node text="" clickable="true" bounds="[0,200][1080,350]"><node text="Gaps fixture (lab)" resource-id="android:id/title" bounds="[100,220][700,280]"/></node>
@@ -804,9 +860,12 @@ cat >"$H/state/settings.xml" <<'EOF2'
 EOF2
 code=0
 "$R/lab/run.sh" adb-trace 35 --purpose smoke --ways shell --out "$R/build/gaps-out/trace" >"$H/trace.log" 2>&1 || code=$?
-expect 1 "$code" "an adb-trace boot whose rows refuse ($(tail -1 "$H/trace.log"))"
-contains "$(tail -1 "$LEDGER")" ",adb-trace,35,grant+special+listener+install,smoke,-,failed,exit 1 at boot 1 of 1 (shell): exit 1 at rows" "the adb-trace run's ledger line"
+expect 0 "$code" "an adb-trace boot to its rows ($(tail -1 "$H/trace.log"))"
+contains "$(tail -1 "$LEDGER")" ",adb-trace,35,grant+special+listener+install,smoke,-,done,rows in build" "the adb-trace run's ledger line"
 T="$R/build/gaps-out/trace"
+expect 4 "$(grep -c '^adb-trace,' "$T/rows.csv")" "adb-trace's four rows"
+contains "$(cat "$T/rows.csv")" "1 shell did not take, controls not met" "the boot's way and what it shows alone"
+contains "$(cat "$T/rows.csv")" "not compared" "one way only: nothing compared"
 contains "$(cat "$T/run.txt")" "ways shell" "the run's ways"
 contains "$(cat "$T/run.txt")" "lab_apk_sha256 gaps-installee.apk " "the installee's APK in the run's record"
 contains "$(cat "$T/boot-1/run.txt")" "way shell" "the boot's way"

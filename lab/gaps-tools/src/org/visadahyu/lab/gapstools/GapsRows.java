@@ -38,14 +38,15 @@ import java.util.regex.Pattern;
  * (ADR 0048): "held", "not held", "in part", "not run", or "measured" where no source makes a claim to hold
  * (the resolver without Private DNS: ADR 0048 measures its UIDs, not assumes them). A row whose result differs from its source,
  * or that measures what no public source states, is a possible new finding and is not added (ADR 0048,
- * decision 4): adding is a person's decision, after reading the row. The triggers that M1 and M2 registered before
- * their runs (docs/platform-gaps/M1-PREREGISTRATION.md, M2-PREREGISTRATION.md for one-vpn) are checked here: when one
+ * decision 4): adding is a person's decision, after reading the row. The triggers that M1, M2 and M3 registered before
+ * their runs (docs/platform-gaps/M1-PREREGISTRATION.md, M2-PREREGISTRATION.md for one-vpn, M3-PREREGISTRATION.md for
+ * adb-trace) are checked here: when one
  * holds, no row is given, and the tool exits with 3, which lab/run.sh and lab/promote.sh take as the stop rule.
  */
 public final class GapsRows {
     /** The behaviours in the order of ADR 0048's table. */
     static final List<String> ORDER = List.of("vpn-seen", "appops-closed", "proc-net", "loopback", "indicators",
-            "carried-by-system", "short-lived", "webview", "one-vpn");
+            "carried-by-system", "short-lived", "webview", "one-vpn", "adb-trace");
     /** The behaviours whose runs install Datapavan Advanced, whose build a repeat must share. */
     static final Set<String> OBSERVED_BY_ADVANCED = Set.of("vpn-seen", "loopback", "carried-by-system", "short-lived", "webview");
     private static final String PROBE = "org.visadahyu.lab.gapsprobe";
@@ -111,6 +112,8 @@ public final class GapsRows {
         final List<String> observed;
         /** one-vpn's facts, one-vpn-&lt;part&gt;.txt (GapsOneVpn). */
         final List<String> oneVpn;
+        /** adb-trace's facts, adb-trace-&lt;parts, "-" for ","&gt;.txt (GapsAdbTrace). */
+        final List<String> adbTrace;
         final Map<String, Integer> capture = new HashMap<>();
         /** The names under .gaps.example that the capture's DNS packets hold. */
         final Set<String> queries = new TreeSet<>();
@@ -129,6 +132,7 @@ public final class GapsRows {
             probe = lines(dir.resolve("probe.log"));
             observed = lines(dir.resolve("observed.txt"));
             oneVpn = lines(dir.resolve("one-vpn-" + facts.getOrDefault("parts", "-") + ".txt"));
+            adbTrace = lines(dir.resolve("adb-trace-" + facts.getOrDefault("parts", "-").replace(',', '-') + ".txt"));
             for (String line : lines(dir.resolve("capture.txt"))) {
                 String[] f = line.split(" ");
                 if (f[0].equals("pattern") && f.length == 3) capture.put("pattern " + f[1], Integer.parseInt(f[2]));
@@ -157,9 +161,9 @@ public final class GapsRows {
         }
 
         /**
-         * A run counted under a pre-registration: M1's (purpose m1, or third for a timing row's third run) or M2's
-         * (purpose m2, one-vpn's runs: docs/platform-gaps/M2-PREREGISTRATION.md). Its gates hold as M1's do; a smoke run
-         * tests the tools and is never counted.
+         * A run counted under a pre-registration: M1's (purpose m1, or third for a timing row's third run), M2's
+         * (purpose m2, one-vpn's runs: docs/platform-gaps/M2-PREREGISTRATION.md) or M3's (purpose m3, adb-trace's runs:
+         * M3-PREREGISTRATION.md). Its gates hold as M1's do; a smoke run tests the tools and is never counted.
          */
         boolean counted() {
             return m1() && !smoke();
@@ -339,9 +343,13 @@ public final class GapsRows {
             if (gates && boot.counted() && boot.fact("behaviour").equals("indicators") && !boot.fact("alone").equals("yes")) {
                 throw new IllegalStateException("an indicators run of M1 without \"alone yes\" in run.txt");
             }
-            // one-vpn drives Settings and reads the notification shade: alone, as indicators (M2's pre-registration).
+            // one-vpn drives Settings and reads the notification shade: alone, as indicators (M2's pre-registration); and
+            // so does adb-trace (M3's).
             if (gates && boot.counted() && boot.fact("behaviour").equals("one-vpn") && !boot.fact("alone").equals("yes")) {
                 throw new IllegalStateException("a one-vpn run without \"alone yes\" in run.txt");
+            }
+            if (gates && boot.counted() && boot.fact("behaviour").equals("adb-trace") && !boot.fact("alone").equals("yes")) {
+                throw new IllegalStateException("an adb-trace run without \"alone yes\" in run.txt");
             }
         }
         // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
@@ -357,6 +365,9 @@ public final class GapsRows {
             case "short-lived": parts.add(shortLived(boots, "udp")); parts.add(shortLived(boots, "tcp")); break;
             case "webview": parts.add(webview(run)); break;
             case "one-vpn": parts.add(GapsOneVpn.part(run)); break;
+            // The comparison of the two ways is of all the boots together (M3's pre-registration): each boot alone
+            // gives its controls and triggers, and rows that compare nothing.
+            case "adb-trace": parts.addAll(GapsAdbTrace.parts(boots)); break;
             default: throw new IllegalArgumentException("no behaviour in " + run.dir.resolve("run.txt"));
         }
         for (Map<String, String> part : parts) {
@@ -374,20 +385,28 @@ public final class GapsRows {
 
     /**
      * Refuses a run whose purpose is not one the tools know, or not its behaviour's: one-vpn's counted runs are M2's
-     * ("m2", docs/platform-gaps/M2-PREREGISTRATION.md), every other behaviour's M1's ("m1", or "third" for a timing
-     * row's third run); "smoke" tests the tools of either and is never promoted.
+     * ("m2", docs/platform-gaps/M2-PREREGISTRATION.md), adb-trace's M3's ("m3", M3-PREREGISTRATION.md), every other
+     * behaviour's M1's ("m1", or "third" for a timing row's third run); "smoke" tests the tools of any and is never
+     * promoted.
      */
     static void purpose(GapsRun run) {
         String purpose = run.fact("purpose");
         boolean oneVpn = run.fact("behaviour").equals("one-vpn");
-        if (!List.of("m1", "m2", "third", "smoke").contains(purpose)) {
-            throw new IllegalStateException("run.txt names the purpose " + purpose + ", not m1, m2, third or smoke");
+        boolean adbTrace = run.fact("behaviour").equals("adb-trace");
+        if (!List.of("m1", "m2", "m3", "third", "smoke").contains(purpose)) {
+            throw new IllegalStateException("run.txt names the purpose " + purpose + ", not m1, m2, m3, third or smoke");
         }
-        if (oneVpn && (purpose.equals("m1") || purpose.equals("third"))) {
+        if (oneVpn && !List.of("m2", "smoke").contains(purpose)) {
             throw new IllegalStateException("a one-vpn run's purpose is m2 (M2's pre-registration) or smoke, not " + purpose);
+        }
+        if (adbTrace && !List.of("m3", "smoke").contains(purpose)) {
+            throw new IllegalStateException("an adb-trace run's purpose is m3 (M3's pre-registration) or smoke, not " + purpose);
         }
         if (!oneVpn && purpose.equals("m2")) {
             throw new IllegalStateException("the purpose m2 is one-vpn's (M2's pre-registration), not " + run.fact("behaviour") + "'s");
+        }
+        if (!adbTrace && purpose.equals("m3")) {
+            throw new IllegalStateException("the purpose m3 is adb-trace's (M3's pre-registration), not " + run.fact("behaviour") + "'s");
         }
     }
 
@@ -405,6 +424,11 @@ public final class GapsRows {
     static Loaded load(Path dir) throws IOException {
         GapsRun run = new GapsRun(dir);
         if (run.facts.containsKey("boots")) return GapsBoots.combine(run);
+        // adb-trace compares boots of two ways: a counted run of it is a run of boots (M3's pre-registration). One boot of
+        // such a run ("boot <i>/<n>"), read alone as lab/run.sh's child reads it, gives rows that compare nothing.
+        if (run.fact("behaviour").equals("adb-trace") && run.counted() && !run.facts.containsKey("boot")) {
+            throw new IllegalStateException("a counted adb-trace run is a run of boots, and this one names none");
+        }
         return new Loaded(run, parts(run));
     }
 
@@ -1212,7 +1236,7 @@ public final class GapsRows {
                 throw new IllegalStateException(column(row, "run") + " is an earlier run (before M1, on another build of Advanced): add the first M1 run, then repeat with the second");
             }
             boolean advancedRuns = OBSERVED_BY_ADVANCED.contains(next.fact("behaviour"))
-                    || next.fact("behaviour").equals("one-vpn") && next.fact("parts").equals("advanced");
+                    || List.of("one-vpn", "adb-trace").contains(next.fact("behaviour")) && next.fact("parts").equals("advanced");
             if (advancedRuns
                     && !first.fact("network_apk_sha256").equals(next.fact("network_apk_sha256"))) {
                 throw new IllegalStateException("not a repeat: the two runs were observed by different builds of Advanced");

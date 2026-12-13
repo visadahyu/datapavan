@@ -32,6 +32,11 @@ import java.util.TreeSet;
  * Every boot ran the same tools: one probe_commit, without changes not committed (but in a smoke run), one copy of
  * the run's tools (tools_sha256), which lab/run.sh made at the run's start, and the lab's apps the run built
  * (lab_apk_sha256, M2).
+ *
+ * adb-trace (M3) has no observer: each boot is made in a way ("shell" or "user", the run's "ways" in order), and its
+ * four changes' rows compare the boots of the two ways (GapsAdbTrace), which also decides when boots of one way
+ * disagree; "boots" names each boot's way and what it shows alone. Its part advanced is compared as one-vpn's parts.
+ * A counted adb-trace run has at least two boots of each way, or, for advanced, at least two boots of the shell's.
  */
 final class GapsBoots {
     /** The image's identity, which every boot of a run must share. */
@@ -74,6 +79,24 @@ final class GapsBoots {
         }
         String behaviour = top.fact("behaviour");
         boolean observed = GapsRows.OBSERVED_BY_ADVANCED.contains(behaviour);
+        boolean adbTrace = behaviour.equals("adb-trace");
+        String[] ways = top.fact("ways").split(",");
+        if (adbTrace) {
+            if (ways.length != count) throw new IllegalStateException("run.txt names " + count + " boots and " + ways.length + " ways");
+            int shell = 0;
+            int user = 0;
+            for (String w : ways) {
+                if (w.equals("shell")) shell++;
+                else if (w.equals("user")) user++;
+                else throw new IllegalStateException("run.txt names the way " + w + ", not shell or user");
+            }
+            boolean advanced = top.fact("parts").equals("advanced");
+            if (advanced && user > 0) throw new IllegalStateException("adb-trace's part advanced makes its changes over adb in every boot (the way shell)");
+            if (top.counted() && (advanced ? shell < 2 : shell < 2 || user < 2)) {
+                throw new IllegalStateException("a counted adb-trace run needs " + (advanced ? "two boots" : "two boots of each way")
+                        + " (M3's pre-registration), and this one has " + shell + " shell and " + user + " user");
+            }
+        }
         List<GapsRows.GapsRun> boots = new ArrayList<>();
         Map<String, List<GapsRows.GapsRun>> byObserver = new LinkedHashMap<>();
         for (int i = 1; i <= count; i++) {
@@ -89,6 +112,7 @@ final class GapsBoots {
             }
             String who = observed ? boot.observer() : "none";
             if (observed && !who.equals(plan[i - 1])) throw new IllegalStateException("boot " + i + " was observed by " + who + ", not " + plan[i - 1]);
+            if (adbTrace && !boot.fact("way").equals(ways[i - 1])) throw new IllegalStateException("boot " + i + " was made in the way " + boot.fact("way") + ", not " + ways[i - 1]);
             if (who.equals("advanced") && !boot.fact("network_apk_sha256").equals(top.fact("network_apk_sha256"))) {
                 throw new IllegalStateException("boot " + i + " was observed by another build of Advanced");
             }
@@ -120,13 +144,15 @@ final class GapsBoots {
             boolean timing = timingPart(behaviour, name);
             Map<String, String> row = new HashMap<>(part);
             List<String> words = new ArrayList<>();
+            // adb-trace's four changes: each boot's way, and what it shows alone (the comparison is GapsAdbTrace's).
+            boolean compared = adbTrace && !name.equals("advanced");
             for (int i = 0; i < boots.size(); i++) {
                 Map<String, String> mine = find(each.get(i), name);
-                String who = observed ? boots.get(i).observer() : "none";
+                String who = adbTrace ? boots.get(i).fact("way") : observed ? boots.get(i).observer() : "none";
                 words.add((i + 1) + " " + who + " " + (mine == null ? "-" : timing ? mine.getOrDefault("events", "-") + "/" + mine.getOrDefault("trials", "-")
-                        : mine.get("result")));
+                        : compared ? mine.getOrDefault("fact:boot", "-") : mine.get("result")));
             }
-            String agreement = timing ? null : bootsDisagree(byObserver, boots, each, name);
+            String agreement = timing || compared ? null : bootsDisagree(byObserver, boots, each, name);
             if (agreement != null) {
                 words.add("the boots disagree (" + agreement + ")");
                 Set<String> results = new TreeSet<>();
