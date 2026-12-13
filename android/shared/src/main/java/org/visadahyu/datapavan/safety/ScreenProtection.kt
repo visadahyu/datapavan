@@ -47,6 +47,9 @@ object ScreenProtection {
     /** This process's screens' tasks, for a screen-off handed over late ([finishTasksAtScreenOff]). */
     private val tasks = ScreenTasks()
 
+    /** This process's screens from their creation to their end, for the same ([ScreenOffEnd.OWN_SCREENS]). */
+    private val screens = ArrayList<ComponentActivity>()
+
     /** Whether screenshots are allowed now, for the setting's text and button. */
     val lifted: StateFlow<Boolean> = liftedFlow.asStateFlow()
 
@@ -59,6 +62,7 @@ object ScreenProtection {
         window = activity.window
         neverProtect = screenshotsForTests
         tasks.shown(activity.taskId)
+        screens += activity
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             activity.window.setHideOverlayWindows(true)
         }
@@ -102,6 +106,7 @@ object ScreenProtection {
 
                 override fun onDestroy(owner: LifecycleOwner) {
                     if (window === activity.window) window = null
+                    screens -= activity
                 }
             },
         )
@@ -139,32 +144,53 @@ object ScreenProtection {
      * process is active again (its power manager's notifier sends them with `DEFERRAL_POLICY_UNTIL_ACTIVE`). On
      * 2026-12-12 CI's emulator handed one to the audit's frozen process as a network screen opened after the screen came
      * on again was starting, and the receiver ended that screen with every task (docs/ci-flakes.md; BH1 of DESIGN §13.3).
-     * Such a screen-off ends only the tasks this process had a screen in before it last had none started ([ScreenTasks]):
-     * those of before the screen went off, since a process Android held the broadcast for showed nothing then. A task it
-     * first had a screen in since was opened after the screen came on again, and stays. A task it never had a screen in
-     * is the other process's, whose own receiver ends it as its own screen-off reaches it (`NetworkProcess.ScreenWatch`,
-     * a missed one at the screen-on after it included).
+     * Such a screen-off ends every task of before, of either process, and never a screen opened since ([screenOffEnds]):
+     * the task in front, while a screen of the app is in front, is the one being opened or brought back now, since that
+     * is what hands the held broadcast over; any other task is of before. In the task in front, only this process's own
+     * screens of before end ([ScreenTasks]), so that a network screen started with `FLAG_ACTIVITY_NEW_TASK`, which
+     * Android puts on a task of the same affinity, stays when that task is the audit's of before (BH1, review 2).
+     *
+     * Two limits, stated in ADR 0047 (decisions 3 and 6, 2026-12-13): until the broadcast lands, a process Android holds
+     * keeps its memory and its stopped screens of before, so that a screen of before brought back may draw before its
+     * process ends it; and a receiver that runs once the screen is on again while the screen in front was not yet
+     * stopped (a screen-off and screen-on within moments, the process in front, so nothing was held) keeps that screen.
      */
     fun finishTasksAtScreenOff(context: android.content.Context, what: String) {
         val late = context.getSystemService(PowerManager::class.java)?.isInteractive == true
-        val before = tasks.before()
-        var ended = 0
-        var kept = 0
-        context.getSystemService(ActivityManager::class.java)?.appTasks?.forEach { task ->
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return
+        val inFront = manager.runningAppProcesses.orEmpty()
+            .any { it.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND }
+        // Android lists the app's tasks most recent first: the one in front, while the app is, comes first.
+        val listed = manager.appTasks.mapNotNull { task ->
             try {
-                if (!late || task.taskInfo?.taskId in before) {
-                    task.finishAndRemoveTask()
-                    ended++
-                } else {
-                    kept++
-                }
+                task to task.taskInfo?.taskId
             } catch (e: IllegalArgumentException) {
-                // The task ended meanwhile.
+                null // The task ended meanwhile.
             }
         }
-        if (late) tasks.forget(before) else tasks.forgetAll()
+        val ends = screenOffEnds(late, inFront, listed.map { (_, id) -> if (id == null) TaskPlace.NEVER else tasks.place(id) })
+        var ended = 0
+        var trimmed = 0
+        var kept = 0
+        listed.forEachIndexed { index, (task, id) ->
+            when (ends[index]) {
+                ScreenOffEnd.TASK -> try {
+                    task.finishAndRemoveTask()
+                    ended++
+                } catch (e: IllegalArgumentException) {
+                    // The task ended meanwhile.
+                }
+                ScreenOffEnd.OWN_SCREENS -> {
+                    screens.filter { it.taskId == id && !it.isFinishing }.forEach { it.finish() }
+                    trimmed++
+                }
+                ScreenOffEnd.KEEP -> kept++
+            }
+            if (id != null && ends[index] != ScreenOffEnd.KEEP) tasks.forget(id)
+        }
+        if (!late) tasks.forgetAll()
         if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-            Log.i(LAB_TAG, "$what late=$late ended=$ended kept=$kept")
+            Log.i(LAB_TAG, "$what late=$late front=$inFront ended=$ended trimmed=$trimmed kept=$kept")
         }
     }
 
@@ -223,14 +249,53 @@ internal class ScreenTasks {
         if (started == 0 && !changing) rests++
     }
 
-    /** The tasks this process had a screen in before it last had none started. */
-    fun before(): Set<Int> = seen.filterValues { it < rests }.keys.toSet()
+    /**
+     * How this process stands to the task [task]: it had a screen there before it last had none started, only since, or
+     * never. Never also holds a task of this process's own that Android restored after an earlier process ended: it holds
+     * no state of before, since the audit's saved state is kept under `SessionMemory.session` (W9, part 3, the audit's
+     * major 4), so a change to that key reaches this too.
+     */
+    fun place(task: Int): TaskPlace = when (val count = seen[task]) {
+        null -> TaskPlace.NEVER
+        else -> if (count < rests) TaskPlace.BEFORE else TaskPlace.SINCE
+    }
 
-    /** Forgets [tasks], ended. */
-    fun forget(tasks: Set<Int>) {
-        seen.keys.removeAll(tasks)
+    /** Forgets [task], ended or left with no screen of this process in it. */
+    fun forget(task: Int) {
+        seen.remove(task)
     }
 
     /** Forgets every task, all ended. */
     fun forgetAll() = seen.clear()
 }
+
+/** How a process stands to a task of the app ([ScreenTasks.place]). */
+internal enum class TaskPlace { NEVER, BEFORE, SINCE }
+
+/** What a screen-off does to one task of the app ([screenOffEnds]). */
+internal enum class ScreenOffEnd {
+    /** The task stays. */
+    KEEP,
+
+    /** The task ends, every screen in it. */
+    TASK,
+
+    /** Only this process's own screens in it end; another process's screen opened since stays. */
+    OWN_SCREENS,
+}
+
+/**
+ * What a screen-off does to each of the app's tasks, given as [places] in Android's order, most recent first (BH1). On
+ * time ([late] false), every task ends. Once the screen is on again: a task this process first had a screen in since
+ * stays; the first task stays while a screen of the app is in front ([inFront]), as the one being opened or brought back,
+ * except this process's own screens of before in it; every other task is of before, of either process, and ends.
+ */
+internal fun screenOffEnds(late: Boolean, inFront: Boolean, places: List<TaskPlace>): List<ScreenOffEnd> =
+    places.mapIndexed { index, place ->
+        when {
+            !late -> ScreenOffEnd.TASK
+            place == TaskPlace.SINCE -> ScreenOffEnd.KEEP
+            index == 0 && inFront -> if (place == TaskPlace.BEFORE) ScreenOffEnd.OWN_SCREENS else ScreenOffEnd.KEEP
+            else -> ScreenOffEnd.TASK
+        }
+    }
