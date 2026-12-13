@@ -190,9 +190,10 @@ version was set to 0.2.0 for both editions, the release candidate, on `gate2`, a
 Its signing was held on 2026-12-11, at the maintainer's word, for a flaw found by measurements of ADR 0058's option B:
 Advanced's encrypted DNS counted no failure on any network Android had not validated, not only behind a captive
 portal ([ADR 0042](docs/decisions/0042-dns-of-apps-that-go-directly.md), point 6). 0.2.0 is never released; 0.2.1,
-with the fix, is the release candidate on `gate2`. Its signing, the battery test on the Galaxy A56 and the publication
-follow
-([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has what is left).
+with the fix, was tagged on 2026-12-11, signed offline on 2026-12-12 and published on 2026-12-13, both editions as
+previews. Its battery test on the Galaxy A56 ran one window of the four, which the maintainer accepted as passed
+([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has the
+result).
 How W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in
 [ADR 0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched,
 which keeps nothing of use, in [ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md).

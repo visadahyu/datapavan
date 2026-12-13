@@ -390,7 +390,7 @@ v0.2 comes in two releases ([ROADMAP.md](../ROADMAP.md)). This plan covers the f
 Advanced 0.2.0, with its network part and packet engine (a library that only Advanced carries,
 [ADR 0045](decisions/0045-three-editions-of-one-app.md)), a connection log per
 app that the audit reads, and the ways Advanced works beside the user's VPN or circumvention tool ([RESTRICTED-REGIONS.md](RESTRICTED-REGIONS.md)). 0.2.2 (behaviour) gets its own
-table once 0.2.1 is out. The milestones are named W1 to W9, so that they are not confused with v0.1's
+table, which comes next now that 0.2.1 is out. The milestones are named W1 to W9, so that they are not confused with v0.1's
 M1 to M5, which the ADRs cite.
 
 **Before W1:**
@@ -1315,6 +1315,17 @@ matrix ([ADR 0041](decisions/0041-visibility-and-coexistence.md)) and Datapavan'
 0040](decisions/0040-own-safety-in-an-untrusted-environment.md)). Before an independent review, Datapavan Advanced is
 published only as a preview that says so, as Basic is, and its notes name each gate not met (ADR 0039, as amended on
 2026-11-30).
+
+**0.2.1's battery test,** the result its signed notes point to. Of W9's four windows, one ran: on the Galaxy A56
+(Android 17), with 0.2.1's signed Datapavan Advanced, window 2 (Advanced alone, its VPN on) from 15:09 on 2026-12-12 to
+09:35 the next morning, 18.45 hours instead of the six to seven planned. The battery went from 93 to 13 %, 4,035 mAh in
+all, with the screen on for 8.3 hours; Advanced's own share, as estimated by Android, was 72.8 mAh, about 1.9 % of a
+full battery per day, and its VPN was still up at the end. Windows 1, 3 and 4 were not run, so the pass rule's two
+pairs, which measure what the whole phone spends, were not measured, and Android's estimate leaves out what Advanced's
+VPN costs the phone in other apps' rows and the device's own ([battery-windows.md](battery-windows.md)). On 2026-12-13
+the maintainer, who had kept Advanced's VPN on nearly throughout and noticed no extra drain, and who reads most of
+Advanced's share as time spent in its own screens, accepted the test as passed on this window, and 0.2.1 was published.
+It is one phone's single window: the next release runs the pairs.
 
 The order: W1 and W2 first. W3, W4 and W6 then run side by side, since each needs only the engine;
 W5 follows W4, W7 follows W6, and W8 follows W3 and W6. W9 comes last. Tests on the A40 use the

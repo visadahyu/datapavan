@@ -2,7 +2,8 @@
 
 Status: the script is built and tested on Android 11 and 17 emulators (2026-11-30); the windows themselves are the
 maintainer's, on his own Galaxy A56 with the signed Advanced release candidate (DESIGN, W9; ADR 0046, test 8; ADR 0034,
-open question 2). No agent touches that phone.
+open question 2). No agent touches that phone. For 0.2.1, window 2 alone ran (2026-12-12 and 13, 18.45 hours), and the
+maintainer accepted the test as passed on it; the result and what it leaves unmeasured are in DESIGN §13.2.
 
 ## The four windows
 

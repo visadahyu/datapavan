@@ -18,7 +18,8 @@ organisations (stage 2).
 > (the code scanner and its data) and M4 (network use per app) are complete. M5, the first release, is
 > in progress: the guided check, the remediation plan, the app's structure and settings, the brand
 > theme, the genuine-copy check and the release steps are built, and the signing keys were made offline
-> on 2026-11-06. Datapavan Basic 0.1.2, the first release for everyone, is out since 2026-11-07. Nothing has been
+> on 2026-11-06. Datapavan Basic and Datapavan Advanced 0.2.1, tagged on 2026-12-11, are out since 2026-12-13, both as
+> previews; Datapavan Basic 0.1.2, the first release for everyone, came out on 2026-11-07. Nothing has been
 > independently audited; the project has one maintainer. It is built for phones with Android 10 or
 > newer, 64-bit and, since 0.1.1, 32-bit, and tested from Android 10. See the [roadmap](ROADMAP.md) and <https://datapavan.org>.
 
@@ -193,8 +194,9 @@ can list installed apps sees that it is installed, and its VPN's DNS address and
 
 ## Checking a copy
 
-Datapavan Basic 0.1.2 is on [GitHub Releases](https://github.com/visadahyu/datapavan/releases/tag/v0.1.2) and
-[the website](https://datapavan.org/download/datapavan-0.1.2.apk). F-Droid is asked after about 2027-01-28, after the
+Datapavan Basic and Datapavan Advanced 0.2.1 are on [GitHub Releases](https://github.com/visadahyu/datapavan/releases/tag/v0.2.1)
+and the website ([Basic](https://datapavan.org/download/datapavan-basic-0.2.1.apk),
+[Advanced](https://datapavan.org/download/datapavan-advanced-0.2.1.apk)). F-Droid is asked after about 2027-01-28, after the
 three months of development its policy asks for. [Obtainium](https://github.com/ImranR98/Obtainium) can follow this repository's URL. Each edition
 has a signing key of its own (ADR 0049). From 0.2.0 one tag holds both editions, `datapavan-basic-<version>.apk` and `datapavan-advanced-<version>.apk`,
 with one signed notes file that names each APK's hash and each edition's certificate; in Obtainium, the APK filter

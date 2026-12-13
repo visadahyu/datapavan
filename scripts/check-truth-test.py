@@ -35,9 +35,11 @@ def swap(text, old, new):
 
 
 def on_gone(hugo_text):
-    """The website's download button and its APK moved from the offered release to the newest tag never published."""
+    """The website's download button and its APK moved from the offered release to the newest tag never published.
+    The APK's name carries its edition from 0.2.1 on (datapavan-basic-0.2.1.apk), so only its version is swapped."""
+    apk = truth.re.search(r'^release_apk = ".*"$', hugo_text, truth.re.M).group(0)
     return swap(swap(hugo_text, f'release_tag = "v{offered}"', f'release_tag = "v{gone}"'),
-                f'release_apk = "datapavan-{offered}.apk"', f'release_apk = "datapavan-{gone}.apk"')
+                apk, apk.replace(offered, gone))
 
 
 # Releases.

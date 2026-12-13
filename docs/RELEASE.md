@@ -1,6 +1,6 @@
 # Releasing Datapavan
 
-Status: v0.1.0 and v0.1.1 were signed and published as pre-releases on 2026-11-06 and 2026-11-07, and v0.1.2, Datapavan Basic 0.1.2, as the first full release on 2026-11-07 (its build is dated 2026-11-08, the day it was planned for). This file says what the maintainer does by
+Status: v0.1.0 and v0.1.1 were signed and published as pre-releases on 2026-11-06 and 2026-11-07, v0.1.2, Datapavan Basic 0.1.2, as the first full release on 2026-11-07 (its build is dated 2026-11-08, the day it was planned for), and v0.2.1, Datapavan Basic and Datapavan Advanced 0.2.1, tagged on 2026-12-11 and published on 2026-12-13, after v0.2.0 was tagged and never released. This file says what the maintainer does by
 hand, once before the first release and then for every release, and what the repository checks by
 itself. The keys never touch an online computer ([DATA-PACKS.md](DATA-PACKS.md#keys), ADR 0024).
 

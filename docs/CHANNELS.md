@@ -1,6 +1,6 @@
 # Distribution channels
 
-Status: Datapavan Basic 0.1.2, the first release for everyone, is out on GitHub Releases and the website since 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked after about 2027-01-28; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
+Status: Datapavan Basic and Datapavan Advanced 0.2.1, tagged on 2026-12-11, are out on GitHub Releases and the website since 2026-12-13, both as previews; Datapavan Basic 0.1.2, the first release for everyone, came out on 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked after about 2027-01-28; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
 release is made and signed; this file says where it goes and what each channel needs. From 0.2.0 a release holds two
 editions, Datapavan Basic and Datapavan Advanced, under one tag, each signed with an offline key of its own (ADR 0049).
 Every channel but Google Play carries the same APK of an edition, signed with that edition's key, so a user can move between them and
