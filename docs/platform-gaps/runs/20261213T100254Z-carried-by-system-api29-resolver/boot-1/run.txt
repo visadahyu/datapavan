@@ -1,0 +1,29 @@
+behaviour carried-by-system
+android 10
+api 29
+date 2026-12-13T10:02:54Z
+probe_commit fa09eea74c1e
+tools_sha256 5f86e6791c85a3cf4f504ce95445a4391a8b71791a6a53b314b69cf9f863e38d
+purpose m1
+trials 20
+boot 1/10
+observer advanced
+parts resolver
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261213T100254Z-carried-by-system-api29-resolver/boot-1
+beside_before load=1.30,1.80,2.07 mem_available_mb=45757 emulators=0 busy=other:22%
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.32 other=17% then load=1.30 other=19%
+quiet_before-resolve-off load=2.18 other=2%
+quiet_after-resolve-off load=2.00 other=1%
+quiet_before-resolve-opportunistic load=1.64 other=13%
+quiet_after-resolve-opportunistic load=1.46 other=13%
+quiet_before-resolve-hostname load=1.42 other=8%
+quiet_after-resolve-hostname load=1.10 other=7%
+beside_after load=1.10,1.70,2.02 mem_available_mb=41009 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 5554b9de65111e9b4b3fbda77bc4d8ae4d565ab07657d4408a43207bd03bb5d6

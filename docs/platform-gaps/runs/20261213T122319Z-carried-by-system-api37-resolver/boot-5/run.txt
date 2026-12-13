@@ -1,0 +1,29 @@
+behaviour carried-by-system
+android 17
+api 37
+date 2026-12-13T12:23:19Z
+probe_commit fa09eea74c1e
+tools_sha256 5f86e6791c85a3cf4f504ce95445a4391a8b71791a6a53b314b69cf9f863e38d
+purpose m1
+trials 20
+boot 5/10
+observer advanced
+parts resolver
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261213T122319Z-carried-by-system-api37-resolver/boot-5
+beside_before load=1.48,2.17,2.31 mem_available_mb=47828 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.75 other=12% then load=1.61 other=7%
+quiet_before-resolve-off load=4.23 other=4%
+quiet_after-resolve-off load=4.35 other=2%
+quiet_before-resolve-opportunistic load=3.68 other=7%
+quiet_after-resolve-opportunistic load=3.11 other=6%
+quiet_before-resolve-hostname load=3.11 other=5%
+quiet_after-resolve-hostname load=2.23 other=3%
+beside_after load=2.05,2.48,2.43 mem_available_mb=42456 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 77767c9ca4986a42238fb749e2d50e4dd05e9bbb38034b083181e8e05b66779b

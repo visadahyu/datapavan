@@ -1,0 +1,28 @@
+behaviour carried-by-system
+android 11
+api 30
+date 2026-12-13T10:40:38Z
+probe_commit fa09eea74c1e
+tools_sha256 5f86e6791c85a3cf4f504ce95445a4391a8b71791a6a53b314b69cf9f863e38d
+purpose m1
+trials 20
+boot 10/10
+observer reference
+parts resolver
+observer_apk_sha256 e51315aafc1d6cd6eb02c2c024b865cb27b6d1569e9de57bd55fcf7604412858
+observer_routes lab
+observer_apps every
+serial emulator-5600
+cores 16-23
+run runs/20261213T104038Z-carried-by-system-api30-resolver/boot-10
+beside_before load=1.31,1.48,1.62 mem_available_mb=46539 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.47 other=16% then load=1.43 other=17%
+quiet_before-resolve-off load=2.72 other=6%
+quiet_after-resolve-off load=2.30 other=6%
+quiet_before-resolve-opportunistic load=1.95 other=5%
+quiet_after-resolve-opportunistic load=1.65 other=2%
+beside_after load=1.51,1.64,1.67 mem_available_mb=40666 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 405c5a802dece244946cd1fa2060779799a7a3858977db596e7cce7c82d1ab35

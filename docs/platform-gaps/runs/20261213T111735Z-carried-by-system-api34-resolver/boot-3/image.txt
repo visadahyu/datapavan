@@ -1,0 +1,9 @@
+image system-images;android-34;google_apis;x86_64
+image_revision 14
+archive_sha1 e0f6c9a0691aa27bd597d0deb1bcfdc943ac8ca7
+image_files_sha256 9a4ae63b5dcde7d91c95a8e39bcfa348acc6eb5c006eebec6600ba00ee6fb8bb
+fingerprint google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys
+security_patch 2023-09-05
+play_update 2023-07
+resolver com.google.android.resolv@340818080
+emulator 37.3.10.0

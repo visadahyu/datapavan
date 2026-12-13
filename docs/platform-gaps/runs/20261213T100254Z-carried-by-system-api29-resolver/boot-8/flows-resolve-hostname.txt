@@ -1,0 +1,13 @@
+tcp - other:443 10118 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp - other:443 10118 - - - - - - -
+tcp 10.1.10.1:54326 10.1.10.3:853 0 refused - - encrypted - - -
+tcp - other:443 10118 - - - - - - -
+tcp - other:853 0 - - - - - - -
+tcp [fd00:1:fd00:1:fd00:1:fd00:1]:45210 [fd00:1:fd00:1:fd00:1:fd00:3]:853 0 refused - - encrypted - - -
+tcp - other:853 0 - - - - - - -
+udp 10.1.10.1:41988 10.1.10.3:53 1051 opened - - - - - -
+udp 10.1.10.1:45378 10.1.10.3:53 1051 opened - - - - - -
