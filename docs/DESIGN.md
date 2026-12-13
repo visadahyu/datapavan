@@ -1325,7 +1325,11 @@ pairs, which measure what the whole phone spends, were not measured, and Android
 VPN costs the phone in other apps' rows and the device's own ([battery-windows.md](battery-windows.md)). On 2026-12-13
 the maintainer, who had kept Advanced's VPN on nearly throughout and noticed no extra drain, and who reads most of
 Advanced's share as time spent in its own screens, accepted the test as passed on this window, and 0.2.1 was published.
-It is one phone's single window: the next release runs the pairs.
+It is one phone's single window: the next release runs the pairs. Beside it, the lab's Galaxy A40 (Android 11) ran a
+standby pair, unused with the screen off, six hours each, with 0.2.1's signed Datapavan Advanced: without a VPN on
+2026-12-12 and with Advanced's tunnel on, on 2026-12-13, each from 100 to 92 % and 220 mAh, about 0.4 points of a full
+battery a day apart, and Advanced's own share, as estimated by Android, about 1 mAh, 0.13 % a day. It is supplementary:
+one old battery, standby only, a level read in whole percent, one window each.
 
 The order: W1 and W2 first. W3, W4 and W6 then run side by side, since each needs only the engine;
 W5 follows W4, W7 follows W6, and W8 follows W3 and W6. W9 comes last. Tests on the A40 use the
