@@ -133,7 +133,9 @@ object NetworkProcess {
             val profile = Profile.on(context)
             if (off) {
                 AppLock.lock(context)
-                if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasks(context)
+                // Once the screen is on again (a screen-off held or missed), the tasks of before end, the audit's among
+                // them, never a screen opened since (BH1; ScreenProtection.finishTasksAtScreenOff).
+                if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasksAtScreenOff(context, "network")
             }
             val ons = screenFlow.value.ons + if (on) 1 else 0
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).

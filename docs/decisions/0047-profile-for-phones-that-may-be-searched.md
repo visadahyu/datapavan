@@ -133,7 +133,7 @@ asks the question and keeps its own switch; each says that the other edition has
 | The apps whose own proxies the user chose to log (Advanced, ADR 0052, decision 8, R3), and the tools whose own connections the user chose to log (R10) | Kept, by package and first install time, behind Advanced's lock (W9, part 1), listed one by one behind it with a "Stop" for each (W9, part 3), and wiped by a wipe (`LoggedApps.wipe`) | In memory only (`LoggedApps.setProfile`), cleared when the screen turns off (`LoggedApps.clearSession`, the running engine handed the choice without them before the live view is cleared) and by a wipe. Since nothing is recorded, a choice only changes what "Now" shows, a chosen app's destinations included, and a chosen tool's servers with no window, within the screen-on session, and is named for that: "Show in full where APP connects through a proxy", "Show where TOOL connects for itself" (W9, part 3). The list shows only this session's, and says it empties when the screen turns off. Turning the profile off writes nothing of them |
 | ADR 0046's opt-in flag notice | Kept, if the user opted in | Never kept |
 | ADR 0046's optional baseline for each app: one number per app, the most it sent in the background in a day | Kept, if the user turned it on | Never kept, so flags that need it are not raised |
-| Advanced's own lock (ADR 0040) | Offered, off | On, with a code of its own, so that a forced unlock of the phone does not open it; it locks as soon as the last of the network part's screens leaves the screen, or the screen turns off. Going back from them into the audit ends only the network part's own screens and keeps the audit's task; leaving the app, the screen turning off, a wipe and a PanicKit lock end every task of the app (W9, part 1, review N3) |
+| Advanced's own lock (ADR 0040) | Offered, off | On, with a code of its own, so that a forced unlock of the phone does not open it; it locks as soon as the last of the network part's screens leaves the screen, or the screen turns off. Going back from them into the audit ends only the network part's own screens and keeps the audit's task; leaving the app, the screen turning off, a wipe and a PanicKit lock end every task of the app (W9, part 1, review N3); a screen-off Android hands over once the screen is on again ends every task of before, never a screen opened since (BH1, the note below) |
 | The plan's journal (Basic, and the audit in Advanced) | Kept on disk | Held in memory only, and cleared when the screen turns off or the app's process ends. Leaving the app to make a change in Settings keeps it, so the plan still works within a session |
 | The strict sensor review | Kept on disk | In memory only, cleared in the same way |
 | The tracker scan's results | Kept on disk | In memory only: each audit scans every app again. In Advanced the network part keeps a copy in its own memory for tracker blocking's grades, never on disk, behind Advanced's lock, for the apps installed now at the version they were scanned at, wiped by a wipe (W9, part 3): it outlives the audit's screen-off clear, so that a screen-off does not quietly weaken blocking, and it names only installed apps, which the phone shows anyway, while this row's reason for keeping nothing is an app since removed |
@@ -151,6 +151,19 @@ does not show by itself: its audit is computed again from the phone each time. A
 and would only draw the question of what is behind it.
 
 Basic on Google Play (ADR 0031) has the same profile as Basic.
+
+**The limit of Android 14 and later: a screen-off held (BH1, 2026-12-13).** From Android 14 on, Android holds the
+screen-off broadcast for a process it keeps cached in the background, until a screen of the app comes to the front or
+Android ends the process (its power manager sends the screen's broadcasts with `DEFERRAL_POLICY_UNTIL_ACTIVE`). The rows
+above that act "when the screen turns off" (the journal, the sensor review and the scan's results cleared, every task
+ended) then act only when it lands: until then the audit's process keeps that memory and its stopped screens, for hours
+on a phone with free memory, and a screen of before that its icon brings back may draw before its process ends it. A
+screen-off that lands once the screen is on again clears the memory as before, and ends every task of before, of either
+process, never a screen opened since: in the task in front, only the receiving process's own screens of before end, so
+that a network screen Android put on the audit's task of before stays (`ScreenProtection.finishTasksAtScreenOff`). One
+that lands while the screen in front was not yet stopped, the screen turned off and on within moments while its process
+was in front so that nothing was held, keeps that screen. Whether a frame of before draws is BH1's follow-up
+(DESIGN §13.3). Seen on 2026-12-12 in CI and reproduced on 2026-12-13 (docs/ci-flakes.md).
 
 ### 4. Turning it on and off
 
@@ -212,6 +225,11 @@ which opens after it and fills while the phone lies locked, to show its line at 
 decision promises that a phone handed over after it was locked shows nothing earlier. "Now" keeps no copy of its
 own that the call cannot reach: it drops its snapshot, its trackers and an opened day of the history when it stops
 (ADR 0046, "How it is built", W5's third part and its fix round).
+
+**The limit of Android 14 and later (BH1, 2026-12-13).** While the tunnel runs, the network process is never cached, and
+Android hands it each screen-off and screen-on at once. With the tunnel off, Android holds both for the cached network
+process until a screen of the app comes to the front (decision 3's note); the engine then holds no live view, and "Now"
+opens only once the screen-on's clear has run and the phone is interactive, as before.
 
 ### 7. Wiping: a panic trigger and a button
 
@@ -601,7 +619,8 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
 - **The audit at screen-off.** Under the profile the main process's screen-off receiver (`AuditProcess`,
   `audit/SessionMemory.kt`) clears `SessionMemory` and finishes every task of the app, in both editions, with or
   without Advanced's code (part 1's loose end 2), so that the result on screen and an opened app's page go with the
-  memory. The audit's saved screen state is kept under the memory's session (`SessionMemory.session`: a random id of
+  memory. A screen-off Android held for the process until the screen was on again ends the tasks of before, of either
+  process, never a screen opened since (BH1, 2026-12-13; decision 3's note on Android 14 and later). The audit's saved screen state is kept under the memory's session (`SessionMemory.session`: a random id of
   this process, never written, and the count of clears), so that state Android restores after the process ended, or
   after a clear the receiver missed, finds nothing of its own and the audit runs again (the audit's major 4). Leaving
   for Settings keeps all of it, since the screen stays on.
