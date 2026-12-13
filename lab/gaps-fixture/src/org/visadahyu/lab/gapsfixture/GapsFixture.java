@@ -15,7 +15,9 @@ import java.io.InputStreamReader;
  * ro.kernel.qemu on older images) and its hardware name, and otherwise stops before it reads anything,
  * unless it was built with --lab-phone. Then it shows the device and waits to be confirmed; only then
  * does it make the reads that the extra "reads" lists, in order: contacts, calllog, sms, media,
- * clipboard, mic, socket. Each result is one line of logcat under the tag GapsFixture.
+ * clipboard, mic, socket; and adb-trace's (M3, FixtureAdbTrace): self, installee, usage (with the extra
+ * "minutes"), and install, which opens the package installer. Each result is one line of logcat under the
+ * tag GapsFixture.
  */
 public final class GapsFixture extends Activity {
     static void out(String line) {
@@ -60,9 +62,12 @@ public final class GapsFixture extends Activity {
     private void start() {
         String reads = String.valueOf(getIntent().getStringExtra("reads"));
         out("confirmed");
-        // The clipboard is read here, on the main thread, while this app has the focus (Android 10).
+        int minutes = Math.max(1, Math.min(120, getIntent().getIntExtra("minutes", 10)));
+        // The clipboard is read here, on the main thread, while this app has the focus (Android 10); the package
+        // installer is opened from here too, by this activity while it is on screen (adb-trace).
         for (String kind : reads.split(",")) {
             if (kind.equals("clipboard")) FixtureReads.clipboard(this);
+            if (kind.equals("install")) FixtureAdbTrace.install(this);
         }
         new Thread(() -> {
             for (String kind : reads.split(",")) {
@@ -70,6 +75,9 @@ public final class GapsFixture extends Activity {
                     case "contacts": case "calllog": case "sms": case "media": FixtureReads.read(this, kind); break;
                     case "mic": FixtureMicrophone.record(); break;
                     case "socket": FixtureNoSocket.attempt(); break;
+                    case "self": FixtureAdbTrace.self(this); break;
+                    case "installee": FixtureAdbTrace.installee(this); break;
+                    case "usage": FixtureAdbTrace.usage(this, minutes); break;
                     default: break;
                 }
             }

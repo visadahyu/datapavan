@@ -221,8 +221,8 @@ netlab_gate() {
 }
 
 # The lab's probe of Android's platform gaps (ADR 0048, decision 7): its apps built with the SDK's build tools
-# alone, the fixture, the reference observer and its peer, and the probe's two readers without the INTERNET permission
-# (decision 5; M1; M2's amendment), the JVM tests of
+# alone, the fixture, the reference observer and its peer, the probe's three readers, and the installee the fixture
+# carries without the INTERNET permission (decision 5; M1; M2's and M3's amendments), the JVM tests of
 # the tools that turn a run into rows, and the README's and the pages' tables, which only the tools write, against
 # results.csv.
 lab_gates() {
@@ -230,15 +230,18 @@ lab_gates() {
     # Under the lab's build lock, as lab/run.sh and lab/promote.sh build: a run copies these builds at its start.
     (
         flock 9
-        echo "== Lab: the gaps probe, its peer and readers, the fixture and the reference observer and its peer build with the SDK's tools alone"
+        echo "== Lab: the gaps probe, its peer and readers, the fixture with the installee it carries, and the reference observer and its peer build with the SDK's tools alone"
         "$ROOT/lab/gaps-probe/build.sh" >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --peer >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --reader29 >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --visible >/dev/null
+        # The fixture's build builds the installee first (lab/gaps-installee/build.sh) and carries it (M3); the installers
+        # control carries the fixture so built (M3's review, M-4): the installee, the fixture, then its carrier.
         "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
+        "$ROOT/lab/gaps-probe/build.sh" --installers >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" --peer >/dev/null
-        echo "== Lab: the fixture, the reference observer and its peer, and the probe's two readers hold no INTERNET permission (ADR 0048, decision 5; M1, M2)"
+        echo "== Lab: the fixture, the installee it carries, the reference observer and its peer, and the probe's three readers hold no INTERNET permission (ADR 0048, decision 5; M1, M2, M3)"
         no_internet "$ROOT/lab/gaps-fixture/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-fixture.apk" "the lab's fixture"
         no_internet "$ROOT/lab/gaps-observer/AndroidManifest.xml" "$ROOT/build/gaps-observer/gaps-observer.apk" "the lab's reference observer"
         no_internet "$ROOT/build/gaps-probe-reader29/AndroidManifest.xml" "$ROOT/build/gaps-probe-reader29/gaps-probe-reader29.apk" \
@@ -247,6 +250,10 @@ lab_gates() {
             "the probe's visible control"
         no_internet "$ROOT/build/gaps-observer-peer/AndroidManifest.xml" "$ROOT/build/gaps-observer-peer/gaps-observer-peer.apk" \
             "the lab's reference observer's peer"
+        no_internet "$ROOT/build/gaps-probe-installers/AndroidManifest.xml" "$ROOT/build/gaps-probe-installers/gaps-probe-installers.apk" \
+            "the probe's installers control, the fixture's carrier"
+        # The installee as the fixture carries it and a run installs it over adb: the copy beside the fixture's APK.
+        no_internet "$ROOT/lab/gaps-installee/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-installee.apk" "the lab's installee"
         echo "== Lab: the gaps tools' unit tests, and the README's tables against results.csv"
         "$ROOT/lab/gaps-tools/build.sh"
     ) 9>"$ROOT/build/gaps-build.lock"
@@ -274,7 +281,8 @@ lab_gates() {
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
-# anything, the reference observer forwards nothing and opens no socket, and the probe's readers (M2) only read.
+# anything, the reference observer forwards nothing and opens no socket, and the probe's readers (M2, M3) and the
+# installee (M3) only read.
 # Their build scripts refuse the same;
 # this check holds even if a script is changed. Read whole: under pipefail, a grep -q that stops reading early
 # fails the pipe.

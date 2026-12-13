@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The lab's installee (M3, ADR 0048's adb-trace): a minimal app that a run installs in one of two ways, over adb
+    (pm install) or through Android's package installer, opened by the fixture with the copy of this APK it carries.
+    Its only code reads what Android tells it of its own install: the installer of record, the initiating and
+    originating packages and the package source, and its restricted permission's flags. It declares READ_CALL_LOG, a
+    restricted permission, so that a run records whether each way allowlists it; it never reads the call log. It holds
+    no INTERNET permission, and its build script and scripts/check.sh fail if this manifest names one. Never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.gapsinstallee">
+
+    <!-- A restricted permission, declared and never used: whether each way of installing allowlists it. -->
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+
+    <application android:label="Gaps installee (lab)" android:hasCode="true">
+        <activity android:name="org.visadahyu.lab.gapsinstallee.GapsInstallee" android:exported="true" />
+    </application>
+</manifest>

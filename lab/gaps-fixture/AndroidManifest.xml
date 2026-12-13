@@ -4,6 +4,12 @@
     emulator, so that the run can record what Android tells the user of each read. It records only that
     a read happened and how many items it returned. It holds no permission to open a network socket, and
     lab/gaps-fixture/build.sh and scripts/check.sh fail if this manifest names one. Never shipped.
+
+    M3 (ADR 0048's adb-trace): the changes a run makes to it, over adb or through Android's own screens, need usage
+    access (PACKAGE_USAGE_STATS, an app-op), a notification listener of its own, which logs only its own connection,
+    and "Install unknown apps" (REQUEST_INSTALL_PACKAGES), with which it opens the package installer for the installee's
+    APK it carries, served by a content provider of its own (not exported; read access granted by its intent). It names
+    the installee in its queries, so that its read of the installee's install source is asked in both ways alike.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.visadahyu.lab.gapsfixture">
@@ -14,8 +20,31 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- adb-trace: usage access, a special access held as an app-op (GET_USAGE_STATS). -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- adb-trace: "Install unknown apps", given at the set-up the same way before either way's changes. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <package android:name="org.visadahyu.lab.gapsinstallee" />
+    </queries>
 
     <application android:label="Gaps fixture (lab)" android:hasCode="true">
         <activity android:name="org.visadahyu.lab.gapsfixture.GapsFixture" android:exported="true" />
+        <!-- adb-trace: the listener, bound only by the system (BIND_NOTIFICATION_LISTENER_SERVICE). -->
+        <service
+            android:name="org.visadahyu.lab.gapsfixture.FixtureListener"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+        <!-- adb-trace: the installee's APK, served for reading to the app the fixture's intent grants it to. -->
+        <provider
+            android:name="org.visadahyu.lab.gapsfixture.FixtureApkProvider"
+            android:authorities="org.visadahyu.lab.gapsfixture.apk"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

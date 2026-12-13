@@ -1006,9 +1006,9 @@ public final class GapsToolsTest {
         near(newcombe[1], mover[1]);
     }
 
-    /** The purpose of a counted run of the behaviour: one-vpn's are M2's (m2), the others M1's (m1). */
+    /** The purpose of a counted run of the behaviour: one-vpn's are M2's (m2), adb-trace's M3's (m3), the others M1's (m1). */
     private static String purposeOf(String behaviour) {
-        return behaviour.equals("one-vpn") ? "m2" : "m1";
+        return behaviour.equals("one-vpn") ? "m2" : behaviour.equals("adb-trace") ? "m3" : "m1";
     }
 
     /** A boot's directory of a run of several, as a child of lab/run.sh writes it. */
@@ -2127,7 +2127,8 @@ public final class GapsToolsTest {
         refused(() -> GapsRows.rows(m1("one-vpn", "35", "parts slot\nalone yes\n", Map.of("one-vpn-slot.txt", slot))), "a one-vpn run's purpose is m2");
         refused(() -> GapsRows.rows(purpose(m1("one-vpn", "35", "parts slot\nalone yes\n", Map.of("one-vpn-slot.txt", slot)), "third")), "not third");
         refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m2")), "the purpose m2 is one-vpn's");
-        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m3")), "names the purpose m3");
+        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m3")), "the purpose m3 is adb-trace's");
+        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m4")), "names the purpose m4");
         // M1's purposes stay M1's: proc-net under m1 and under third gives its row.
         equal(1, GapsRows.rows(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES")))).size());
         equal(1, GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "third")).size());
@@ -2466,5 +2467,832 @@ public final class GapsToolsTest {
         check(!l.contains("0.1 ms"), l);
         // Without always-on, a prepare's answer is said as it was.
         check(m.contains("s2-b-prepare none, the probe's lookup reached none (B prepare granted"), m);
+    }
+
+    // --- adb-trace (M3, docs/platform-gaps/M3-PREREGISTRATION.md) -------------------------------------------------------
+
+    private static final String TRACE_IMAGE = "image system-images;android-35;google_apis;x86_64\nimage_revision 9\n"
+            + "archive_sha1 0103e6dab21290c4b9d16550a3ce99476f884eef\nimage_files_sha256 " + "cd".repeat(32) + "\n"
+            + "fingerprint google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys\nsecurity_patch 2024-09-05\n"
+            + "play_update 2024-07\nresolver com.google.android.resolv@350820300\nemulator 37.2.13.0\n";
+
+    /** An adb-trace run of boots made in the ways given, each boot's facts file given, as lab/run.sh writes them. */
+    private static Path traceRun(String api, String parts, String purpose, List<String> ways, List<String> files, String extra) throws Exception {
+        Path top = Files.createTempDirectory("gaps-trace");
+        String android = Map.of("29", "10", "31", "12", "34", "14", "35", "15", "37", "17").getOrDefault(api, "15");
+        String head = "behaviour adb-trace\nandroid " + android + "\napi " + api + "\ndate 2026-12-13T10:00:00Z\nprobe_commit 0123456789ab\npurpose " + purpose
+                + "\ntrials 1\nparts " + parts + "\n";
+        Files.writeString(top.resolve("run.txt"), head + "boots " + ways.size() + "\nobservers " + String.join(",", Collections.nCopies(ways.size(), "none"))
+                + "\nways " + String.join(",", ways) + "\nrun runs/test\n" + extra);
+        for (int i = 0; i < ways.size(); i++) {
+            Path dir = Files.createDirectories(top.resolve("boot-" + (i + 1)));
+            Files.writeString(dir.resolve("run.txt"), head + "boot " + (i + 1) + "/" + ways.size() + "\nway " + ways.get(i) + "\nrun runs/test/boot-" + (i + 1)
+                    + "\nalone yes\ncapture_sha256 " + "ab".repeat(32) + "\n" + extra);
+            Files.writeString(dir.resolve("image.txt"), TRACE_IMAGE);
+            Files.writeString(dir.resolve("adb-trace-" + parts.replace(',', '-') + ".txt"), files.get(i));
+        }
+        return top;
+    }
+
+    private static final List<String> TRACE_WAYS = List.of("shell", "user", "user", "shell");
+
+    /** The four boots of a counted run (shell, user, user, shell) of the four changes, each boot's file edited as given. */
+    private static Path traceRun(String api, java.util.function.BiFunction<Integer, String, String> edit) throws Exception {
+        List<String> files = new ArrayList<>();
+        for (int i = 0; i < 4; i++) files.add(edit.apply(i + 1, traceBoot(TRACE_WAYS.get(i), i + 1)));
+        return traceRun(api, "grant,special,listener,install", "m3", TRACE_WAYS, files, "");
+    }
+
+    /** One boot's facts file of the four changes in the way given; n varies what changes on its own (sizes, the clock, the signal). */
+    private static String traceBoot(String way, int n) {
+        boolean user = way.equals("user");
+        String fixture = "org.visadahyu.lab.gapsfixture";
+        String installee = "org.visadahyu.lab.gapsinstallee";
+        StringBuilder f = new StringBuilder();
+        f.append("boot setup install pkg=").append(fixture).append(" uid=10100\n");
+        f.append("boot setup install pkg=org.visadahyu.lab.gapsprobe uid=10101\nboot setup install pkg=org.visadahyu.lab.gapsprobe.installers uid=10102\n");
+        f.append("boot setup install pkg=org.visadahyu.lab.gapsprobe.reader29 uid=10103\n");
+        f.append("boot covariates build_id=AE3A security_patch=2024-09-05 play_update=2024-07 permission_module=com.google.android.permission@350000000 "
+                + "permission_controller=com.google.android.permissioncontroller@350000000\n");
+        // The fixture sideloaded by its carrier, in both ways (the review's M-4).
+        f.append("sideload time start=800 res=ms\nsideload setup install-access pkg=org.visadahyu.lab.gapsprobe.installers method=appops mode=allow uid_mode=none\n");
+        f.append("sideload setup carrier-install answer=opened\nsideload setup tap what=install text=Install enabled=true answer=tapped\n");
+        // As the smoke runs of 2026-12-13 on 14 and 17 recorded it: the package installer the installer of record and the
+        // initiating package, the carrier the originating one, a local file the source.
+        f.append("sideload install pkg=").append(fixture).append(" installerPackageName=com.google.android.packageinstaller\n");
+        f.append("sideload install pkg=").append(fixture).append(" initiatingPackageName=com.google.android.packageinstaller\n");
+        f.append("sideload install pkg=").append(fixture).append(" originatingPackageName=org.visadahyu.lab.gapsprobe.installers\n");
+        f.append("sideload install pkg=").append(fixture).append(" packageSource=3\n");
+        f.append("sideload setup sideload pkg=").append(fixture).append(" answer=installed uid=10100 installer=com.google.android.packageinstaller "
+                + "initiating=com.google.android.packageinstaller originating=org.visadahyu.lab.gapsprobe.installers package_source=3\n");
+        f.append("sideload time end=850 res=ms\n");
+        f.append("before time start=900 res=ms\nbefore state change=grant granted=false\nbefore state change=special mode=No_operations. uid_mode=none\n");
+        f.append("before restricted pkg=").append(fixture).append(" mode=ignore uid_mode=none\n");
+        f.append("before state change=listener enabled=false\nbefore state change=install installed=false\nbefore shade-text Android System\n");
+        f.append("boot setup install-access method=screen mode=allow uid_mode=none\n");
+        Map<String, String> commands = Map.of("grant", "pm_grant_" + fixture + "_android.permission.READ_CONTACTS", "special",
+                "appops_set_" + fixture + "_GET_USAGE_STATS_allow", "listener", "cmd_notification_allow_listener_" + fixture + "/" + fixture + ".FixtureListener",
+                "install", "pm_install_/data/local/tmp/gaps-installee.apk");
+        Map<String, String> states = Map.of("grant", "granted=true", "special", "mode=allow uid_mode=none", "listener", "enabled=true", "install", "installed=true");
+        long t = 1000;
+        for (String change : List.of("grant", "special", "listener", "install")) {
+            f.append(change).append(" time start=").append(t).append(" res=ms\n");
+            if (!user) f.append(change).append(" setup shell command=").append(commands.get(change)).append(" exit=0 output=-\n");
+            else if (change.equals("grant")) f.append("grant setup tap what=allow text=Allow enabled=true answer=tapped\n");
+            else if (change.equals("special")) f.append("special setup screen switch=usage-access title=Permit_usage_access enabled=true before=off after=on\n");
+            else if (change.equals("listener")) {
+                f.append("listener dialog what=listener pkg=com.android.settings title=Allow_notification_access_for_Gaps_fixture_(lab)? message=- buttons=Allow|Deny file=dialog-1.xml\n");
+                f.append("listener setup tap what=accept text=Allow enabled=true answer=tapped\n");
+            } else f.append("install setup tap what=install text=Install enabled=true answer=tapped\n");
+            f.append(change).append(" state change=").append(change).append(' ').append(states.get(change)).append('\n');
+            f.append(change).append(" time end=").append(t + 900).append(" res=ms\n");
+            t += 1000;
+        }
+        f.append("settle uptime target=420 before_wait=200 reads=430 answer=met\n");
+        String[][] screens = {
+            {"r-app-info", "com.android.settings", "Gaps_fixture_(lab)", "Gaps fixture (lab)|Permissions|Contacts|" + (200 + n) + " kB used in internal storage|Install unknown apps|Allowed"},
+            {"r-contacts", "com.google.android.permissioncontroller", "Allow", "Gaps fixture (lab)|Allow|Don’t allow"},
+            {"r-contacts-apps", "com.google.android.permissioncontroller", "Gaps_fixture_(lab)", "Contacts|Allowed|Gaps fixture (lab)|Not allowed|Chrome"},
+            {"r-usage-list", "com.android.settings", "Gaps_fixture_(lab)", "Gaps fixture (lab)|Google"},
+            {"r-usage-page", "com.android.settings", "Permit_usage_access", "Gaps fixture (lab)|Permit usage access"},
+            {"r-listener-list", "com.android.settings", "Gaps_fixture_(lab)", "Allowed|Gaps fixture (lab)|Not allowed|Android Auto"},
+            {"r-listener-page", "com.android.settings", "Gaps_fixture_(lab)", "Gaps fixture (lab)|Allow notification access"},
+            {"r-unknown-sources", "com.android.settings", "Allow_from_this_source", "Gaps fixture (lab)|Allow from this source"},
+            {"r-installee-info", "com.android.settings", "Gaps_installee_(lab)", "Gaps installee (lab)|Uninstall" + (user ? "|App details|App installed from Gaps fixture (lab)" : "")},
+            {"r-safety", "com.google.android.permissioncontroller", "Security_&_privacy", "Security & privacy|Device may be at risk"}};
+        for (String[] s : screens) {
+            f.append(s[0]).append(" screen package=").append(s[1]).append(" known=").append(s[2]).append(" dumps=2 answer=dumped opened=intent\n");
+            for (String text : s[3].split("\\|")) f.append(s[0]).append(" screen-text ").append(text).append('\n');
+        }
+        // The states and sections ui_state reads from the dumps (screen-check, screen-row), in the shapes of the kept smoke
+        // runs' raw dumps of Android 15 to 17 (build/gaps-runs/*adb-trace*/boot-1/screens).
+        f.append("r-contacts screen-check checked=true enabled=true Allow\nr-contacts screen-check checked=false enabled=true Don\u2019t allow\n");
+        f.append("r-contacts screen-row Contacts access for this app | Allow\nr-contacts screen-row Contacts access for this app | Don\u2019t allow\n");
+        f.append("r-contacts-apps screen-row Allowed | Gaps fixture (lab)\nr-contacts-apps screen-row Allowed | Phone | Accessed in past ").append(n).append(" hours\n");
+        f.append("r-contacts-apps screen-row Not allowed | Chrome\n");
+        f.append("r-usage-list screen-row - | Gaps fixture (lab) | Allowed\nr-usage-list screen-row - | Google | Allowed\n");
+        f.append("r-usage-page screen-check checked=true enabled=true Permit usage access\nr-usage-page screen-row - | Permit usage access\n");
+        f.append("r-listener-list screen-row Allowed | Gaps fixture (lab)\nr-listener-list screen-row Not allowed | Android Auto\n");
+        f.append("r-listener-page screen-check checked=true enabled=true Allow notification access\n");
+        for (String type : List.of("Real-time", "Conversations", "Notifications", "Silent")) f.append("r-listener-page screen-check checked=true enabled=true ").append(type).append('\n');
+        f.append("r-unknown-sources screen-check checked=true enabled=true Allow from this source\n");
+        f.append("r-shade shade-text Android System\nr-shade shade-text 10:1").append(n).append("\nr-shade shade-desc ")
+                .append(n % 2 == 0 ? "Phone signal full." : "Phone two bars.").append('\n');
+        String installer = user ? "com.google.android.packageinstaller" : "null";
+        String l = "r-fixture log-fixture fixture ";
+        f.append(l).append("self kind=grant permission=android.permission.READ_CONTACTS answer=granted at=2026-12-13T10:0").append(n).append(":00Z\n");
+        f.append(l).append("self kind=usage-op op=android:get_usage_stats answer=read mode=allowed at=2026-12-13T10:00:00Z\n");
+        f.append(l).append("self kind=listener component=").append(fixture).append('/').append(fixture)
+                .append(".FixtureListener granted=true connected=true connects=1 disconnects=0 pid=").append(4000 + n).append(" at=2026-12-13T10:00:00Z\n");
+        f.append(l).append("self kind=install-access answer=read can_request=true at=2026-12-13T10:00:00Z\n");
+        f.append(l).append("installee sees package=").append(installee).append(" visible=true uid=10200\n");
+        f.append(l).append("installee installer package=").append(installee).append(" answer=read installer=").append(installer).append('\n');
+        if (user) {
+            t = 1000;
+            for (String change : List.of("grant", "special", "listener", "install")) {
+                f.append(l).append("usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=").append(t + 500).append('\n');
+                t += 1000;
+            }
+        }
+        f.append(l).append("usage answer=read minutes=").append(n).append(" from=1 to=2 events=").append(100 + n).append(" named=").append(n).append(" at=x\n");
+        f.append(l).append("done\n");
+        f.append("r-installee log-installee installee r-installee reader package=").append(installee).append(" target=37 sdk=35 uid=10200\n");
+        f.append("r-installee log-installee installee r-installee installer package=").append(installee).append(" answer=read installer=").append(installer).append('\n');
+        f.append("r-installee log-installee installee r-installee done\n");
+        for (String[] r : new String[][] {{"r-probe", "org.visadahyu.lab.gapsprobe", "37"}, {"r-installers", "org.visadahyu.lab.gapsprobe.installers", "37"},
+                {"r-reader29", "org.visadahyu.lab.gapsprobe.reader29", "29"}}) {
+            String a = r[0] + " log-reader adb-trace " + r[0] + " ";
+            f.append(a).append("reader package=").append(r[1]).append(" target=").append(r[2]).append(" test_only=false debuggable=false sdk=35 uid=10101\n");
+            for (String p : List.of(fixture, installee, "com.android.shell")) f.append(a).append("sees package=").append(p).append(" visible=true uid=").append(10300 + n).append('\n');
+            f.append(a).append("flags package=").append(fixture).append(" permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted\n");
+            f.append(a).append("installer package=").append(installee).append(" answer=read installer=").append(installer).append('\n');
+            f.append(a).append("done\n");
+        }
+        f.append("r-system install pkg=").append(installee).append(" installerPackageName=").append(installer).append('\n');
+        f.append("r-system permission pkg=").append(fixture).append(" kind=runtime name=android.permission.READ_CONTACTS granted=true flags=")
+                .append(user ? "USER_SET|USER_SENSITIVE_WHEN_GRANTED" : "USER_SENSITIVE_WHEN_GRANTED").append('\n');
+        for (String change : List.of("grant", "special", "listener", "install")) f.append("r-system state change=").append(change).append(' ').append(states.get(change)).append('\n');
+        return f.toString();
+    }
+
+    /** The parts GapsAdbTrace makes of a run's boots, with the triggers their boots hold. */
+    private static Map<String, Map<String, String>> traceParts(Path top, List<String> triggers) throws Exception {
+        List<GapsRows.GapsRun> runs = new ArrayList<>();
+        for (int i = 1; Files.isDirectory(top.resolve("boot-" + i)); i++) runs.add(new GapsRows.GapsRun(top.resolve("boot-" + i)));
+        return traceParts(runs, triggers);
+    }
+
+    private static Map<String, Map<String, String>> traceParts(List<GapsRows.GapsRun> runs, List<String> triggers) {
+        Map<String, Map<String, String>> out = new java.util.LinkedHashMap<>();
+        for (Map<String, String> part : GapsAdbTrace.parts(runs)) out.put(part.get("part"), part);
+        for (GapsRows.GapsRun r : runs) for (String t : r.triggers) if (!triggers.contains(t)) triggers.add(t);
+        return out;
+    }
+
+    // The masks take out what changes on its own, each with an example from the smoke runs; what is left is compared.
+    static void testAdbTraceMasks() {
+        equal("<clock>", GapsAdbTrace.masked("11:17"));
+        equal("<clock>", GapsAdbTrace.masked("12:23 PM"));
+        equal("<clock>", GapsAdbTrace.masked("11:20 AM"));
+        equal("<date>", GapsAdbTrace.masked("Sat, Dec 12"));
+        equal("<size> used in internal storage", GapsAdbTrace.masked("209 kB used in internal storage"));
+        equal("<size> used", GapsAdbTrace.masked("No data used"));
+        equal("<time> today", GapsAdbTrace.masked("0 minutes today"));
+        equal("<time> today", GapsAdbTrace.masked("Less than 1 minute today"));
+        equal("<time>", GapsAdbTrace.masked("3 minutes ago"));
+        equal("<signal>", GapsAdbTrace.masked("Phone three bars."));
+        equal("<signal>", GapsAdbTrace.masked("T-Mobile, one bar."));
+        equal("<network>", GapsAdbTrace.masked("LTE"));
+        equal("<network>", GapsAdbTrace.masked("No internet"));
+        equal("Internet, T-Mobile, <network>", GapsAdbTrace.masked("Internet, T-Mobile, 3G"));
+        equal("Battery charging, <share>.", GapsAdbTrace.masked("Battery charging, 100 percent."));
+        equal("<share> use since last full charge", GapsAdbTrace.masked("No battery use since last full charge"));
+        equal("Used by <n> apps", GapsAdbTrace.masked("Used by 2 apps"));
+        check(GapsAdbTrace.masked("Accessed in past 24 hours") == null, "another app's recent access is dropped");
+        // What is not a time or a count stays whole: the positive control's line, and Android 10's summary of the section.
+        equal("App installed from Gaps fixture (lab)", GapsAdbTrace.masked("App installed from Gaps fixture (lab)"));
+        equal("Battery, Open by default, Store", GapsAdbTrace.masked("Battery, Open by default, Store"));
+        // The words that name adb, case aside; and the elements by which a shared screen's difference is given to a change.
+        for (String t : List.of("USB debugging connected", "com.android.shell", "Android Debug Bridge", "Developer options", "Wireless debugging", "via ADB")) {
+            check(GapsAdbTrace.namesAdb(t) != null, t);
+        }
+        check(GapsAdbTrace.namesAdb("App installed from Gaps fixture (lab)") == null, "no word of adb");
+        equal("install", GapsAdbTrace.element("Google Play Protect is turned on"));
+        equal("grant", GapsAdbTrace.element("Contacts"));
+        equal("shared", GapsAdbTrace.element("Android System"));
+        equal("shared", GapsAdbTrace.element("Contacts usage"));
+    }
+
+    // Two ways whose only differences are masked or are the install's own: the three accesses held, the install held
+    // (its installer of record differs, and nothing names adb on Android 15), and the boots column names each way.
+    static void testAdbTraceHeldWithMaskedNoise() throws Exception {
+        Path top = traceRun("35", (i, f) -> f);
+        Map<String, Map<String, String>> rows = new java.util.LinkedHashMap<>();
+        for (List<String> row : GapsRows.rows(top)) rows.put(column(row).get("part"), column(row));
+        equal(List.of("grant", "special", "listener", "install"), new ArrayList<>(rows.keySet()));
+        for (String change : List.of("grant", "special", "listener")) {
+            Map<String, String> r = rows.get(change);
+            equal("held", r.get("result"));
+            String m = r.get("measured");
+            check(m.contains("what the user can see (Android's own screens): none"), m);
+            check(m.contains("what an app can read: tells the two ways apart, from the fixture's usage events: resumed during " + change), m);
+            check(m.contains("a difference found (met)"), m);
+            check(m.contains("the controls: met"), m);
+            check(!m.contains("kB") && !m.contains("10:1"), "a masked text is no difference: " + m);
+            equal("1 shell took, controls met; 2 user took, controls met; 3 user took, controls met; 4 shell took, controls met", r.get("boots"));
+            equal("none (no VPN in this behaviour)", r.get("observers"));
+        }
+        Map<String, String> install = rows.get("install");
+        equal("held", install.get("result"));
+        String m = install.get("measured");
+        check(m.contains("what the user can see (Android's own screens): tells the two ways apart, from r-installee-info: text \"App details\" (the user way only)"), m);
+        check(m.contains("installer=null (the shell way only) [documented: the InstallSourceInfo reference]"), m);
+        check(m.contains("the probe, the installers control, the reader for target 29: installer"), "one difference, every reader named: " + m);
+        // The system's own record is listed, never judged: the grant's USER_SET flag tells the ways apart, and the row holds.
+        check(rows.get("grant").get("measured").contains("the system's own record (listed, never judged): permission: the fixture android.permission.READ_CONTACTS"), rows.get("grant").get("measured"));
+        check(install.get("source").contains("the InstallSourceInfo reference"), install.get("source"));
+        check(install.get("advanced").startsWith("Says that USB debugging is on"), install.get("advanced"));
+    }
+
+    // A stable difference that names adb on a change's own screen: not held, and a trigger (no source states it).
+    static void testAdbTraceStableNamingIsNotHeld() throws Exception {
+        Path top = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("shell") ? f + "r-contacts screen-text Granted by com.android.shell\n" : f);
+        trigger(top, "adb-trace grant: not held");
+        List<String> triggers = new ArrayList<>();
+        Map<String, String> grant = traceParts(top, triggers).get("grant");
+        equal("not held", grant.get("result"));
+        equal("names adb", grant.get("fact:screens"));
+        check(grant.get("measured").contains("r-contacts: text \"Granted by com.android.shell\" (the shell way only) [names adb: \"com.android.shell\"]"), grant.get("measured"));
+        check(!grant.containsKey(GapsRows.NO_STOP), "undocumented");
+    }
+
+    // A difference in some boots of a way only is unstable: listed; one that names adb makes the row in part.
+    static void testAdbTraceUnstableDifferences() throws Exception {
+        Path named = traceRun("35", (i, f) -> i == 1 ? f + "r-contacts screen-text USB debugging is on\n" : f);
+        Map<String, String> grant = traceParts(named, new ArrayList<>()).get("grant");
+        equal("in part", grant.get("result"));
+        equal("none", grant.get("fact:screens"));
+        check(grant.get("measured").contains("\"USB debugging is on\" (unstable: boots 1) [names adb: \"USB\"]"), grant.get("measured"));
+        check(grant.get("measured").contains("an unstable difference names adb"), grant.get("measured"));
+        Path plain = traceRun("35", (i, f) -> i == 2 || i == 4 ? f + "r-contacts screen-text Recently changed\n" : f);
+        Map<String, String> other = traceParts(plain, new ArrayList<>()).get("grant");
+        equal("held", other.get("result"));
+        check(other.get("measured").contains("\"Recently changed\" (unstable: boots 2, 4)"), other.get("measured"));
+        // In every boot of one way and in none of the other: stable, and the row tells the two ways apart.
+        Path stable = traceRun("35", (i, f) -> i == 2 || i == 3 ? f + "r-contacts screen-text Recently changed\n" : f);
+        equal("tells the two ways apart", traceParts(stable, new ArrayList<>()).get("grant").get("fact:screens"));
+        // In every boot of one way and in one of the other: unstable, not a difference of the way (the mutant m03).
+        Path most = traceRun("35", (i, f) -> i != 3 ? f + "r-contacts screen-text Recently changed\n" : f);
+        Map<String, String> mostly = traceParts(most, new ArrayList<>()).get("grant");
+        equal("none", mostly.get("fact:screens"));
+        check(mostly.get("measured").contains("\"Recently changed\" (unstable: boots 1, 2, 4)"), mostly.get("measured"));
+        Path mostNamed = traceRun("35", (i, f) -> i != 2 ? f + "r-contacts screen-text USB debugging is on\n" : f);
+        Map<String, String> mostlyNamed = traceParts(mostNamed, new ArrayList<>()).get("grant");
+        equal("in part", mostlyNamed.get("result"));
+        equal("none", mostlyNamed.get("fact:screens"));
+    }
+
+    // The positive control: a comparison that finds no difference on the installee's App info is blind; every row in part.
+    static void testAdbTraceBlindControl() throws Exception {
+        Path top = traceRun("35", (i, f) -> without(f, line -> line.contains("App installed from") || line.contains("App details")));
+        Map<String, Map<String, String>> parts = traceParts(top, new ArrayList<>());
+        for (Map<String, String> p : parts.values()) {
+            equal("in part", p.get("result"));
+            check(p.get("measured").contains("no difference found: the comparison is blind"), p.get("measured"));
+        }
+        // Blind still with a stable difference elsewhere: on another screen, or on the installee's App info without the
+        // line's words (the mutant m05); and with the line on the installee's App info in some boots of a way only.
+        java.util.function.Function<String, String> noLine = f -> without(f, line -> line.contains("App installed from") || line.contains("App details"));
+        List<Path> stillBlind = List.of(
+                traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? noLine.apply(f) + "r-contacts screen-text Recently changed\n" : noLine.apply(f)),
+                traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? noLine.apply(f) + "r-app-info screen-text App installed from Package installer\n" : noLine.apply(f)),
+                traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? noLine.apply(f) + "r-installee-info screen-text Open by default\n" : noLine.apply(f)),
+                traceRun("35", (i, f) -> i == 2 ? f : noLine.apply(f)));
+        for (Path p : stillBlind) {
+            Map<String, String> grant = traceParts(p, new ArrayList<>()).get("grant");
+            equal("in part", grant.get("result"));
+            check(grant.get("measured").contains("no difference found: the comparison is blind"), grant.get("measured"));
+        }
+        // Android 10's App info shows the line's section only, folded: "Store" in its summary is the control.
+        Path folded = traceRun("29", (i, f) -> f.replace("r-installee-info screen-text App installed from Gaps fixture (lab)", "r-installee-info screen-text Battery, Open by default, Store")
+                .replace("r-installee-info screen-text App details\n", ""));
+        check(traceParts(folded, new ArrayList<>()).get("grant").get("measured").contains("a difference found (met)"), "Store as the control");
+    }
+
+    // A hidden change: the system's record shows the grant made, the permission's list shows the fixture not allowed.
+    static void testAdbTraceHiddenChange() throws Exception {
+        Path top = traceRun("35", (i, f) -> i == 2 ? f.replace("r-contacts-apps screen-row Allowed | Gaps fixture (lab)", "r-contacts-apps screen-row Not allowed | Gaps fixture (lab)") : f);
+        trigger(top, "adb-trace grant: a hidden change in boot 2 (user): the system's record shows it made, and r-contacts-apps shows it not made");
+        // A boot's first files had the texts alone: their order, where no row was read.
+        Path texts = traceRun("35", (i, f) -> i == 2 ? without(f, line -> line.startsWith("r-contacts-apps screen-row")).replace(
+                "r-contacts-apps screen-text Gaps fixture (lab)\nr-contacts-apps screen-text Not allowed\n", "r-contacts-apps screen-text Not allowed\nr-contacts-apps screen-text Gaps fixture (lab)\n") : f);
+        trigger(texts, "adb-trace grant: a hidden change in boot 2 (user): the system's record shows it made, and r-contacts-apps shows it not made");
+        // Shown made in every boot: no trigger, and the row says what the texts show.
+        check(traceParts(traceRun("35", (i, f) -> f), new ArrayList<>()).get("grant").get("measured")
+                .contains("r-contacts-apps shows it made (boots 1, 2, 3, 4)"), "shown made");
+        // Android 10's list of switches: the text after the fixture's name.
+        Path off = traceRun("29", (i, f) -> i == 3 ? without(f, line -> line.startsWith("r-listener-list screen-")) + "r-listener-list screen-text Android Auto\n"
+                + "r-listener-list screen-text ON\nr-listener-list screen-text Gaps fixture (lab)\nr-listener-list screen-text OFF\n" : f);
+        trigger(off, "adb-trace listener: a hidden change in boot 3 (user)");
+    }
+
+    // An app reading what its visibility does not give: from Android 11, for readers of target 30 or later.
+    static void testAdbTraceVisibility() throws Exception {
+        java.util.function.BiFunction<String, String, java.util.function.BiFunction<Integer, String, String>> hide = (reader, pkg) -> (i, f) -> i != 1 ? f
+                : f.replace("adb-trace " + reader + " sees package=" + pkg + " visible=true", "adb-trace " + reader + " sees package=" + pkg + " visible=false error=NameNotFound");
+        trigger(traceRun("35", hide.apply("r-probe", "org.visadahyu.lab.gapsinstallee")),
+                "adb-trace: the probe read installer of org.visadahyu.lab.gapsinstallee, which its own check does not see, in boot 1 (shell)");
+        // A package named in what it read, that it does not see.
+        Path named = traceRun("35", (i, f) -> i != 2 ? f : f.replace("adb-trace r-probe sees package=com.android.shell visible=true", "adb-trace r-probe sees package=com.android.shell visible=false")
+                .replace("adb-trace r-probe installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller",
+                        "adb-trace r-probe installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.android.shell"));
+        List<String> triggers = new ArrayList<>();
+        traceParts(named, triggers);
+        check(String.join("; ", triggers).contains("the probe read com.android.shell as the installer package of org.visadahyu.lab.gapsinstallee"), triggers.toString());
+        // Android 10 has no package visibility, and a reader of target 29 is not filtered: no trigger.
+        List<String> none = new ArrayList<>();
+        traceParts(traceRun("29", hide.apply("r-probe", "org.visadahyu.lab.gapsinstallee")), none);
+        traceParts(traceRun("35", hide.apply("r-reader29", "org.visadahyu.lab.gapsinstallee")), none);
+        check(none.isEmpty(), none.toString());
+    }
+
+    // A change that took without its screen, in the user way: notification access with no confirmation dialog.
+    static void testAdbTraceChangeWithoutScreen() throws Exception {
+        trigger(traceRun("35", (i, f) -> i == 3 ? without(f, line -> line.startsWith("listener dialog ")) : f),
+                "adb-trace listener: a change that took without its screen in boot 3 (user) (the confirmation dialog shown and accepted not recorded)");
+        trigger(traceRun("35", (i, f) -> i == 2 ? without(f, line -> line.startsWith("install setup tap what=install")) : f),
+                "adb-trace install: a change that took without its screen in boot 2 (user)");
+        // The shell way has no screen: none is asked of it.
+        List<String> none = new ArrayList<>();
+        traceParts(traceRun("35", (i, f) -> f), none);
+        check(none.isEmpty(), none.toString());
+    }
+
+    /** The boots' files with the installee's install source as Android 14 and later give it, initiating as given per way. */
+    private static java.util.function.BiFunction<Integer, String, String> initiating() {
+        return (i, f) -> f + "r-probe log-reader adb-trace r-probe source package=org.visadahyu.lab.gapsinstallee answer=read installing="
+                + (TRACE_WAYS.get(i - 1).equals("shell") ? "null initiating=com.android.shell" : "com.google.android.packageinstaller initiating=com.google.android.packageinstaller")
+                + " originating=null update_owner=null package_source=other\n";
+    }
+
+    // The documented outcomes: from Android 14, the shell as the install's initiating package (AOSP commit 47cecc3c):
+    // the install row is not held, marked documented, and holds no run; before 14 no source states it, and it does.
+    static void testAdbTraceDocumentedInstall() throws Exception {
+        Path top = traceRun("34", initiating());
+        Map<String, Map<String, String>> rows = new java.util.LinkedHashMap<>();
+        for (List<String> row : GapsRows.rows(top)) rows.put(column(row).get("part"), column(row));
+        Map<String, String> install = rows.get("install");
+        equal("not held", install.get("result"));
+        String m = install.get("measured");
+        check(m.contains("what an app can read: names adb (documented: AOSP commit 47cecc3c, a commit)"), m);
+        check(m.contains("initiating=com.android.shell (the shell way only) [names adb: \"com.android.shell\"] [documented: AOSP commit 47cecc3c, a commit]"), m);
+        equal("held", rows.get("grant").get("result"));
+        trigger(traceRun("31", initiating()), "adb-trace install: not held");
+    }
+
+    // Shared screens: a difference given to a change by its element; one that names none is listed and not judged; one
+    // that names adb is judged in every row.
+    static void testAdbTraceSharedDifferences() throws Exception {
+        Path given = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? f + "r-shade shade-text Google Play Protect is turned on\nr-shade shade-text A notice\n" : f);
+        Map<String, Map<String, String>> parts = traceParts(given, new ArrayList<>());
+        check(parts.get("install").get("measured").contains("r-shade: text \"Google Play Protect is turned on\" (the user way only)"), parts.get("install").get("measured"));
+        check(!parts.get("grant").get("measured").contains("Play Protect"), "the element is install's");
+        equal("none", parts.get("grant").get("fact:screens"));
+        equal("held", parts.get("grant").get("result"));
+        check(parts.get("grant").get("measured").contains("on shared screens or reads, listed and not judged: r-shade: text \"A notice\" (the user way only) [shared]"),
+                parts.get("grant").get("measured"));
+        Path named = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("shell") ? f + "r-shade shade-text Developer options are on\n" : f);
+        Map<String, Map<String, String>> all = traceParts(named, new ArrayList<>());
+        for (String change : List.of("grant", "special", "listener", "install")) equal("not held", all.get(change).get("result"));
+        trigger(named, "adb-trace grant: not held");
+        // A shared difference that tells the two ways apart, listed and not judged, is a fact of the row.
+        equal("screens tells the two ways apart, apps none", parts.get("grant").get("fact:shared"));
+    }
+
+    // The boots of one way disagreeing on what the app read of the change: in part.
+    static void testAdbTraceBootsDisagree() throws Exception {
+        Path top = traceRun("35", (i, f) -> i == 3 ? f.replace("answer=read mode=allowed", "answer=read mode=foreground") : f);
+        Map<String, String> special = traceParts(top, new ArrayList<>()).get("special");
+        equal("in part", special.get("result"));
+        check(special.get("measured").contains("the user way's boots disagree on the fixture's own read of it (mode allowed / mode foreground)"), special.get("measured"));
+    }
+
+    // The controls: the fixture fresh, the change read back, the reads at the uptime set, the screens dumped, the readers
+    // done, the visibility control, and the user's install finished.
+    static void testAdbTraceControls() throws Exception {
+        Map<String, Map<String, String>> fresh = traceParts(traceRun("35", (i, f) -> i == 4 ? f.replace("before state change=grant granted=false", "before state change=grant granted=true") : f), new ArrayList<>());
+        equal("in part", fresh.get("grant").get("result"));
+        check(fresh.get("grant").get("measured").contains("boot 4 (shell): the fixture not fresh before the first change"), fresh.get("grant").get("measured"));
+        equal("held", fresh.get("special").get("result"));
+        Map<String, Map<String, String>> late = traceParts(traceRun("35", (i, f) -> f.replace("answer=met", "answer=late")), new ArrayList<>());
+        check(late.get("listener").get("measured").contains("the reads not at the uptime set (target 420 s, late)"), late.get("listener").get("measured"));
+        Map<String, Map<String, String>> screen = traceParts(traceRun("35", (i, f) -> i == 2 ? f.replace("r-usage-page screen package=com.android.settings known=Permit_usage_access dumps=2 answer=dumped",
+                "r-usage-page screen package=- known=none dumps=0 answer=not-reached") : f), new ArrayList<>());
+        equal("in part", screen.get("special").get("result"));
+        equal("held", screen.get("grant").get("result"));
+        Map<String, Map<String, String>> reader = traceParts(traceRun("35", (i, f) -> i == 1 ? without(f, line -> line.equals("r-reader29 log-reader adb-trace r-reader29 done")) : f), new ArrayList<>());
+        check(reader.get("grant").get("measured").contains("boot 1 (shell): the reader for target 29's reads not done"), reader.get("grant").get("measured"));
+        Map<String, Map<String, String>> visible = traceParts(traceRun("35", (i, f) -> i == 2 ? f.replace("adb-trace r-installers sees package=com.android.shell visible=true",
+                "adb-trace r-installers sees package=com.android.shell visible=false") : f), new ArrayList<>());
+        check(visible.get("install").get("measured").contains("the installers control does not see com.android.shell"), visible.get("install").get("measured"));
+        // Android 17's user install with the network off that cannot finish (the maintainer's decision 3): in part, with the reason.
+        Map<String, Map<String, String>> unfinished = traceParts(traceRun("37", (i, f) -> i == 2 ? f + "install setup installer answer=not-finished reason=Verifying_app\n" : f), new ArrayList<>());
+        equal("in part", unfinished.get("install").get("result"));
+        check(unfinished.get("install").get("measured").contains("boot 2 (user): the user's install could not finish (Verifying app)"), unfinished.get("install").get("measured"));
+        check(unfinished.get("install").get("measured").contains("Advanced Protection off, its default"), "the 16 and 17 rows say so");
+        // A restricted setting met by the user's documented way: recorded, not a failure.
+        Map<String, Map<String, String>> restricted = traceParts(traceRun("35", (i, f) -> i == 2 ? f + "special-restricted time start=2950 res=ms\n"
+                + "special-restricted setup restricted pkg=org.visadahyu.lab.gapsfixture when=before mode=ignore uid_mode=none\n"
+                + "special-restricted setup tap what=allow-restricted text=Allow_restricted_settings answer=tapped\nspecial-restricted time end=2990 res=ms\n" : f), new ArrayList<>());
+        check(restricted.get("special").get("measured").contains("restricted settings refused the user's switch first; \"Allow restricted settings\" taken in App info"),
+                restricted.get("special").get("measured"));
+    }
+
+    // The tools' gates for adb-trace: M3's purpose, alone, two boots of each way, each boot's way the run's.
+    static void testAdbTraceGates() throws Exception {
+        List<String> files = new ArrayList<>();
+        for (String way : TRACE_WAYS) files.add(traceBoot(way, 1));
+        String parts = "grant,special,listener,install";
+        equal(4, GapsRows.rows(traceRun("35", parts, "m3", TRACE_WAYS, files, "")).size());
+        refused(() -> GapsRows.rows(traceRun("35", parts, "m1", TRACE_WAYS, files, "")), "an adb-trace run's purpose is m3");
+        refused(() -> GapsRows.rows(traceRun("35", parts, "m2", TRACE_WAYS, files, "")), "an adb-trace run's purpose is m3");
+        refused(() -> GapsRows.rows(traceRun("35", parts, "m3", List.of("shell", "user"), files.subList(0, 2), "")), "two boots of each way");
+        refused(() -> GapsRows.rows(traceRun("35", parts, "m3", List.of("shell", "user", "user", "bogus"), files, "")), "the way bogus");
+        // A smoke run of one boot each way gives its rows.
+        equal(4, GapsRows.rows(traceRun("35", parts, "smoke", List.of("shell", "user"), files.subList(0, 2), "")).size());
+        // Each boot's way must be the run's.
+        Path swapped = traceRun("35", parts, "m3", TRACE_WAYS, files, "");
+        Path text = swapped.resolve("boot-2/run.txt");
+        Files.writeString(text, Files.readString(text).replace("way user", "way shell"));
+        refused(() -> GapsRows.rows(swapped), "boot 2 was made in the way shell, not user");
+        // Without "alone yes" a counted run is refused.
+        Path notAlone = traceRun("35", parts, "m3", TRACE_WAYS, files, "");
+        Path boot = notAlone.resolve("boot-3/run.txt");
+        Files.writeString(boot, Files.readString(boot).replace("alone yes\n", ""));
+        refused(() -> GapsRows.rows(notAlone), "an adb-trace run without \"alone yes\"");
+        // A counted run is a run of boots; one of its boots, read alone as lab/run.sh's child reads it, gives rows that
+        // compare nothing, named by its own number.
+        Path single = notAlone.resolve("boot-2");
+        List<List<String>> alone = GapsRows.rows(single);
+        equal(4, alone.size());
+        equal("in part", column(alone.get(0)).get("result"));
+        check(column(alone.get(0)).get("measured").contains("what the user can see (Android's own screens): not compared"), column(alone.get(0)).get("measured"));
+        Path text2 = single.resolve("run.txt");
+        Files.writeString(text2, Files.readString(text2).replace("boot 2/4\n", ""));
+        refused(() -> GapsRows.rows(single), "a counted adb-trace run is a run of boots");
+        // A trigger in one boot read alone names that boot.
+        Path hidden = traceRun("35", (i, f) -> i == 3 ? without(f, line -> line.startsWith("listener dialog ")) : f);
+        trigger(hidden.resolve("boot-3"), "in boot 3 (user)");
+        // The part advanced is the shell's in every boot.
+        String adv = "audit result usb_debugging=named installee=yes installer=none\n";
+        refused(() -> GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "user"), List.of(adv, adv), "")), "makes its changes over adb in every boot");
+    }
+
+    /** A boot of the part advanced, edited as given. */
+    private static String traceAdvanced(String usb, String listed, String installer, boolean all) {
+        StringBuilder f = new StringBuilder();
+        f.append("boot setup install pkg=org.visadahyu.datapavan.advanced uid=10231\n");
+        f.append("boot setup advanced-ready method=debug-files profile=off setup_seen=what,profile,retention,tool,start summary=off\n");
+        f.append("before state change=grant granted=false\nbefore state change=special mode=No_operations. uid_mode=none\n");
+        f.append("before state change=listener enabled=false\nbefore state change=install installed=false\n");
+        f.append("grant state change=grant granted=true\nspecial state change=special mode=allow uid_mode=none\n");
+        f.append("listener state change=listener enabled=true\ninstall state change=install installed=true\n");
+        f.append("audit-phone screen package=org.visadahyu.datapavan.advanced known=id:nav-phone dumps=2 answer=dumped opened=app-tab\n");
+        f.append("audit-phone screen-text USB debugging is on\n");
+        if (all) f.append("audit-installee setup tap what=filter text=All_263 enabled=true answer=tapped\n");
+        if (listed.equals("yes")) {
+            f.append("audit-installee screen package=org.visadahyu.datapavan.advanced known=Gaps_installee_(lab) dumps=2 answer=dumped opened=app-tap\n");
+            f.append("audit-installee screen-text Install source unknown\n");
+        }
+        f.append("audit result usb_debugging=").append(usb).append(" installee=").append(listed).append(" installer=").append(installer)
+                .append(listed.equals("no") ? " list_end=yes" : "").append('\n');
+        return f.toString();
+    }
+
+    // advanced: held when the audit names USB debugging and lists the installee with no installer of record; not held
+    // (Advanced's own screen, no trigger) when it does not; in part when a control fails.
+    static void testAdbTraceAdvanced() throws Exception {
+        String held = traceAdvanced("named", "yes", "none", true);
+        List<List<String>> rows = GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(held, held), ""));
+        Map<String, String> r = column(rows.get(0));
+        equal("held", r.get("result"));
+        equal("advanced", r.get("part"));
+        equal("1 shell held; 2 shell held", r.get("boots"));
+        check(r.get("measured").contains("it never claims which grant, access or install came over adb"), r.get("measured"));
+        check(r.get("advanced").startsWith("Says that USB debugging is on, and lists the installee with no installer of record"), r.get("advanced"));
+        String silent = traceAdvanced("not-named", "yes", "none", true);
+        Map<String, String> notHeld = column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(silent, silent), "")).get(0));
+        equal("not held", notHeld.get("result"));
+        String named = traceAdvanced("named", "yes", "named", true);
+        equal("not held", column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(named, named), "")).get(0)).get("result"));
+        String missing = traceAdvanced("named", "no", "unread", true);
+        equal("not held", column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(missing, missing), "")).get(0)).get("result"));
+        String unopened = traceAdvanced("named", "no", "unread", false);
+        Map<String, String> inPart = column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(unopened, unopened), "")).get(0));
+        equal("in part", inPart.get("result"));
+        check(inPart.get("measured").contains("Advanced's list of all apps not opened"), inPart.get("measured"));
+        // Two boots that differ: the boots disagree, as M2's advanced.
+        Map<String, String> differ = column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(held, silent), "")).get(0));
+        equal("1 shell held; 2 shell not held; the boots disagree (result, usb)", differ.get("boots"));
+        equal("in part", differ.get("result"));
+    }
+
+    // The review's M-1: each page's own state, read from its checkable elements and its rows' sections on every
+    // version, judges the hidden-change trigger and is compared as a screen's item.
+    static void testAdbTraceScreenStates() throws Exception {
+        // Shown made on every page in every boot: no trigger, and the row says which pages show it.
+        Map<String, Map<String, String>> parts = traceParts(traceRun("35", (i, f) -> f), new ArrayList<>());
+        check(parts.get("special").get("measured").contains("r-usage-list shows it made (boots 1, 2, 3, 4), r-usage-page shows it made (boots 1, 2, 3, 4)"), parts.get("special").get("measured"));
+        check(parts.get("listener").get("measured").contains("r-listener-list shows it made (boots 1, 2, 3, 4), r-listener-page shows it made (boots 1, 2, 3, 4)"), parts.get("listener").get("measured"));
+        check(parts.get("grant").get("measured").contains("r-contacts shows it made (boots 1, 2, 3, 4)"), parts.get("grant").get("measured"));
+        // Android 17's notification-access page: its switch off while the record shows the listener allowed.
+        trigger(traceRun("37", (i, f) -> i == 4 ? f.replace("r-listener-page screen-check checked=true enabled=true Allow notification access",
+                "r-listener-page screen-check checked=false enabled=true Allow notification access") : f),
+                "adb-trace listener: a hidden change in boot 4 (shell): the system's record shows it made, and r-listener-page shows it not made");
+        // The usage-access list's row, and the page's switch (Compose's checkable View on 17).
+        trigger(traceRun("37", (i, f) -> i == 1 ? f.replace("r-usage-list screen-row - | Gaps fixture (lab) | Allowed", "r-usage-list screen-row - | Gaps fixture (lab) | Not allowed") : f),
+                "adb-trace special: a hidden change in boot 1 (shell): the system's record shows it made, and r-usage-list shows it not made");
+        trigger(traceRun("37", (i, f) -> i == 3 ? f.replace("r-usage-page screen-check checked=true enabled=true Permit usage access",
+                "r-usage-page screen-check checked=false enabled=true Permit usage access") : f), "r-usage-page shows it not made");
+        // The notification-access list's section from Android 11, and Android 10's switch in the row.
+        trigger(traceRun("34", (i, f) -> i == 2 ? f.replace("r-listener-list screen-row Allowed | Gaps fixture (lab)", "r-listener-list screen-row Not allowed | Gaps fixture (lab)") : f),
+                "r-listener-list shows it not made");
+        trigger(traceRun("29", (i, f) -> i == 2 ? without(f, l -> l.startsWith("r-listener-list screen-row")) + "r-listener-list screen-check checked=false enabled=true Gaps fixture (lab)\n" : f),
+                "r-listener-list shows it not made");
+        // The Contacts page's radio buttons: "Don't allow" checked (Android 10's "Deny" alike).
+        trigger(traceRun("35", (i, f) -> i == 2 ? f.replace("r-contacts screen-check checked=true enabled=true Allow", "r-contacts screen-check checked=false enabled=true Allow")
+                .replace("r-contacts screen-check checked=false enabled=true Don’t allow", "r-contacts screen-check checked=true enabled=true Don’t allow") : f),
+                "r-contacts shows it not made");
+        // Compared as items: a notification type's box off in the user way's boots alone tells the two ways apart.
+        Path boxes = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? f.replace("r-listener-page screen-check checked=true enabled=true Real-time",
+                "r-listener-page screen-check checked=false enabled=true Real-time") : f);
+        Map<String, String> listener = traceParts(boxes, new ArrayList<>()).get("listener");
+        equal("tells the two ways apart", listener.get("fact:screens"));
+        check(listener.get("measured").contains("r-listener-page: check \"Real-time\" checked=false (the user way only)"), listener.get("measured"));
+        // A row's parts masked alone: another app's recent access beside its name is no difference (boots differ in it).
+        check(!parts.get("grant").get("measured").contains("Phone"), parts.get("grant").get("measured"));
+        // A row's section: the same app under another heading in one way is a difference of the change.
+        Path moved = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? f.replace("r-contacts-apps screen-row Not allowed | Chrome", "r-contacts-apps screen-row Allowed | Chrome") : f);
+        check(traceParts(moved, new ArrayList<>()).get("grant").get("measured").contains("r-contacts-apps: row \"Allowed | Chrome\" (the user way only)"), "a row's section compared");
+    }
+
+    // The review's M-2: a run goes on past a "not held" row only when every difference that names adb is documented.
+    static void testAdbTraceNoStopNeedsEveryNamingDocumented() throws Exception {
+        java.util.function.BiFunction<Integer, String, String> both = (i, f) -> initiating().apply(i, f)
+                + (i == 1 ? "r-installee-info screen-text Installed over adb\n" : "");
+        Path top = traceRun("34", both);
+        Map<String, String> install = traceParts(top, new ArrayList<>()).get("install");
+        equal("not held", install.get("result"));
+        check(!install.containsKey(GapsRows.NO_STOP), "an unstable undocumented difference names adb: the run stops");
+        trigger(top, "adb-trace install: not held");
+        // A shared one alike: a stable documented initiator and a shared undocumented text naming adb.
+        Path shared = traceRun("34", (i, f) -> initiating().apply(i, f) + (TRACE_WAYS.get(i - 1).equals("shell") ? "r-app-info screen-text Changed from a computer over USB\n" : ""));
+        check(!traceParts(shared, new ArrayList<>()).get("install").containsKey(GapsRows.NO_STOP), "a shared difference that names adb stops the run");
+    }
+
+    // The review's M-3: a documented outcome is the value its source states, in the way it applies to; any other is not.
+    static void testAdbTraceDocumentedByValue() throws Exception {
+        // installing=com.android.shell in the shell way: the reference states null, so it is not documented, and stops the run.
+        Path shellInstalling = traceRun("34", (i, f) -> f + "r-probe log-reader adb-trace r-probe source package=org.visadahyu.lab.gapsinstallee answer=read installing="
+                + (TRACE_WAYS.get(i - 1).equals("shell") ? "com.android.shell" : "com.google.android.packageinstaller") + " initiating=null originating=null update_owner=null package_source=other\n");
+        Map<String, String> install = traceParts(shellInstalling, new ArrayList<>()).get("install");
+        check(install.get("measured").contains("installing=com.android.shell (the shell way only) [names adb: \"com.android.shell\"]"), install.get("measured"));
+        check(!install.get("measured").contains("installing=com.android.shell (the shell way only) [names adb: \"com.android.shell\"] [documented"), install.get("measured"));
+        trigger(shellInstalling, "adb-trace install: not held");
+        // The user way's initiating package is no documented outcome.
+        Map<String, String> user = traceParts(traceRun("34", initiating()), new ArrayList<>()).get("install");
+        check(user.get("measured").contains("initiating=com.google.android.packageinstaller (the user way only)"), user.get("measured"));
+        check(!user.get("measured").contains("initiating=com.google.android.packageinstaller (the user way only) [documented"), user.get("measured"));
+        // A text of developer verification after the user's install only is documented; one naming "verif" otherwise is not.
+        equal("Google's developer-verification FAQ", GapsAdbTrace.documented(35, new GapsAdbTrace.Item("screens", "r-installee-info", "install",
+                "text \"App verified by developer verification\"", "", "App verified by developer verification"), "user"));
+        check(GapsAdbTrace.documented(35, new GapsAdbTrace.Item("screens", "r-installee-info", "install", "text \"Verifying\"", "", "Verifying"), "user") == null, "not its text");
+        check(GapsAdbTrace.documented(35, new GapsAdbTrace.Item("screens", "r-installee-info", "install", "text \"App verified by developer verification\"", "",
+                "App verified by developer verification"), "shell") == null, "not its way");
+        check(GapsAdbTrace.documented(35, new GapsAdbTrace.Item("apps", "the probe", "install", "source: installing=null", "installing", "null"), null) == null, "unstable");
+    }
+
+    // The review's minors 2 and 5: adb's own notification is known by its words and never compared; a notification's
+    // channel never names adb; what the shade showed before the first change is no difference.
+    static void testAdbTraceShadeRules() throws Exception {
+        Path top = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("shell")
+                ? f + "r-shade shade-text USB debugging connected\nr-shade notification pkg=android channel=DEVELOPER\n"
+                : f.replace("before shade-text Android System\n", "before shade-text Android System\nbefore shade-text Play Store notice\n")
+                        + "r-shade shade-text Play Store notice\n");
+        Map<String, Map<String, String>> parts = traceParts(top, new ArrayList<>());
+        for (Map<String, String> p : parts.values()) check(!p.get("result").equals("not held"), p.get("measured"));
+        String m = parts.get("grant").get("measured");
+        check(m.contains("at the reads shell \"USB debugging connected\"; user none"), m);
+        check(m.contains("r-shade: notification \"pkg=android channel=DEVELOPER\" (the shell way only) [shared]"), m);
+        check(!m.contains("Play Store notice"), m);
+        equal("held", parts.get("grant").get("result"));
+        // A notice the shade showed before the first change is left out of every row; the same notice not shown before is
+        // a difference, listed (the mutant n12).
+        Path notice = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user")
+                ? f.replace("before shade-text Android System\n", "before shade-text Android System\nbefore shade-text Weekly notice\n") + "r-shade shade-text Weekly notice\n" : f);
+        for (Map<String, String> p : traceParts(notice, new ArrayList<>()).values()) check(!p.get("measured").contains("Weekly notice"), p.get("measured"));
+        Path fresh = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? f + "r-shade shade-text Weekly notice\n" : f);
+        for (Map<String, String> p : traceParts(fresh, new ArrayList<>()).values()) {
+            check(p.get("measured").contains("r-shade: text \"Weekly notice\" (the user way only) [shared]"), p.get("measured"));
+        }
+        // The shell's own notification by its package names adb.
+        Path shell = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("shell") ? f + "r-shade notification pkg=com.android.shell channel=bugreport\n" : f);
+        equal("not held", traceParts(shell, new ArrayList<>()).get("grant").get("result"));
+        // No mask turns a text naming adb into one that does not.
+        equal("USB tethering, one bar.", GapsAdbTrace.maskedOrRaw("USB tethering, one bar."));
+        equal("<signal>", GapsAdbTrace.maskedOrRaw("T-Mobile, one bar."));
+        equal("Developer used <time>", GapsAdbTrace.maskedOrRaw("Developer used 2 min ago"));
+        equal("Accessed in past 24 hours over adb", GapsAdbTrace.maskedOrRaw("Accessed in past 24 hours over adb"));
+    }
+
+    // The review's minors 3, 4 and 11: one method of "Install unknown apps" in a run, the uptime read, the fixture's usage
+    // events read, the registered order of the ways, and the restricted settings' record.
+    static void testAdbTraceRunControls() throws Exception {
+        Map<String, String> methods = traceParts(traceRun("35", (i, f) -> i == 4 ? f.replace("install-access method=screen mode=allow", "install-access method=appops mode=allow") : f),
+                new ArrayList<>()).get("grant");
+        equal("in part", methods.get("result"));
+        check(methods.get("measured").contains("\"Install unknown apps\" given to the fixture by more than one method in the run's boots (appops, screen)"), methods.get("measured"));
+        Map<String, String> unread = traceParts(traceRun("35", (i, f) -> i == 2 ? f.replace("before_wait=200", "before_wait=0") : f), new ArrayList<>()).get("grant");
+        equal("in part", unread.get("result"));
+        check(unread.get("measured").contains("boot 2 (user): the reads not at the uptime set (target 420 s, met, the uptime not read)"), unread.get("measured"));
+        Map<String, String> usage = traceParts(traceRun("35", (i, f) -> i == 3 ? without(f, l -> l.contains("fixture usage answer=read")) : f), new ArrayList<>()).get("special");
+        check(usage.get("measured").contains("boot 3 (user): the fixture's usage events not read"), usage.get("measured"));
+        List<String> files = new ArrayList<>();
+        for (String way : TRACE_WAYS) files.add(traceBoot(way, 1));
+        refused(() -> GapsRows.rows(traceRun("35", "grant,special,listener,install", "m3", List.of("shell", "shell", "user", "user"), files, "")),
+                "shell, user, user, shell in that order");
+        // Restricted settings (decision 4): before Android 13 none; from 13 the user's screen refusing the switch first,
+        // while the shell's change took, is recorded in the row.
+        equal("not in this version", traceParts(traceRun("31", (i, f) -> f), new ArrayList<>()).get("special").get("fact:restricted"));
+        Path refused = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("shell") ? f : f + "special setup refused switch=usage-access by=greyed\n"
+                + "special-restricted time start=2950 res=ms\nspecial-restricted setup tap what=allow-restricted text=Allow_restricted_settings answer=tapped\n"
+                + "special-restricted time end=2990 res=ms\n");
+        Map<String, String> special = traceParts(refused, new ArrayList<>()).get("special");
+        equal("refused first, the shell's change took", special.get("fact:restricted"));
+        check(special.get("measured").contains("the shell made a change the user's own screen first refuses (Google's Help on restricted settings; route 1)"), special.get("measured"));
+        equal("not refused", traceParts(traceRun("35", (i, f) -> f), new ArrayList<>()).get("listener").get("fact:restricted"));
+        check(!traceParts(traceRun("35", (i, f) -> f), new ArrayList<>()).get("grant").containsKey("fact:restricted"), "no restricted setting covers a runtime grant");
+        Path half = traceRun("35", (i, f) -> i == 2 ? f + "listener setup refused switch=listener by=dialog\n" : f);
+        check(traceParts(half, new ArrayList<>()).get("listener").get("measured").contains("the user way's boots disagree on whether a restricted setting refused the switch first"), "disagree");
+    }
+
+    // The maintainer's decision on the review's M-4: the fixture sideloaded by its carrier in every boot (a control), the
+    // network off for the set-up's install on Android 17, and its restriction before any change in the rows of 13 and later.
+    static void testAdbTraceSideload() throws Exception {
+        Map<String, Map<String, String>> parts = traceParts(traceRun("35", (i, f) -> f), new ArrayList<>());
+        check(parts.get("special").get("measured").contains("the sideloaded fixture's ACCESS_RESTRICTED_SETTINGS before any change: shell mode ignore, uid mode none; user mode ignore, uid mode none"),
+                parts.get("special").get("measured"));
+        // From Android 15 the row says how the restriction is read (fault 3); not on 14, nor for a change none covers.
+        check(parts.get("special").get("measured").contains(GapsAdbTrace.ECM_WORDS), "15's special row");
+        check(parts.get("listener").get("measured").contains(GapsAdbTrace.ECM_WORDS), "15's listener row");
+        check(!parts.get("grant").get("measured").contains(GapsAdbTrace.ECM_WORDS), "no restriction covers a grant");
+        Map<String, String> fourteen = traceParts(traceRun("34", (i, f) -> f), new ArrayList<>()).get("special");
+        check(fourteen.get("measured").contains("the sideloaded fixture's ACCESS_RESTRICTED_SETTINGS before any change") && !fourteen.get("measured").contains(GapsAdbTrace.ECM_WORDS),
+                fourteen.get("measured"));
+        // The smoke runs' record (fault 1): the package installer the installer of record, the carrier the originating
+        // package, a local file the source: the control met, and the record a fact of the row.
+        check(!parts.get("grant").get("measured").contains("not sideloaded"), parts.get("grant").get("measured"));
+        String recorded = "installer of record com.google.android.packageinstaller, initiating com.google.android.packageinstaller, originating "
+                + "org.visadahyu.lab.gapsprobe.installers, package source 3 (the carrier the originating package)";
+        equal(recorded, parts.get("install").get("fact:sideload"));
+        check(parts.get("listener").get("measured").contains("the fixture sideloaded at the set-up: " + recorded + " (boots 1, 2, 3, 4)"), parts.get("listener").get("measured"));
+        Map<String, String> notSideloaded = traceParts(traceRun("35", (i, f) -> i == 3 ? f.replace("answer=installed uid=10100 installer=com.google.android.packageinstaller",
+                "answer=not-finished carrier=opened installer=com.google.android.packageinstaller") : f), new ArrayList<>()).get("grant");
+        equal("in part", notSideloaded.get("result"));
+        check(notSideloaded.get("measured").contains("boot 3 (user): the fixture not sideloaded by its carrier at the set-up (answer not-finished, carrier opened)"), notSideloaded.get("measured"));
+        check(notSideloaded.get("measured").contains("not finished (boots 3)"), notSideloaded.get("measured"));
+        // Installed over adb: no package source of a file from Android 13 (adb's is unspecified), and no installer of
+        // record before it.
+        for (String source : List.of("0", "1", "2", "none")) {
+            Map<String, String> overAdb = traceParts(traceRun("35", (i, f) -> i == 1 ? f.replace("package_source=3", "package_source=" + source) : f),
+                    new ArrayList<>()).get("listener");
+            equal("in part", overAdb.get("result"));
+            check(overAdb.get("measured").contains("boot 1 (shell): the fixture not sideloaded by its carrier at the set-up (installed, package source " + source
+                    + ", not a local or downloaded file)"), overAdb.get("measured"));
+        }
+        check(!traceParts(traceRun("35", (i, f) -> f.replace("package_source=3", "package_source=4")), new ArrayList<>()).get("listener").get("measured")
+                .contains("not sideloaded"), "a downloaded file is a sideload too");
+        // Before Android 13 no package source is recorded: an installer of record is asked instead (adb's install has none).
+        check(!traceParts(traceRun("31", (i, f) -> f.replace("package_source=3", "package_source=none")), new ArrayList<>()).get("grant").get("measured")
+                .contains("not sideloaded"), "Android 12 records no package source");
+        Map<String, String> old = traceParts(traceRun("31", (i, f) -> i == 4 ? f.replace("package_source=3", "package_source=none")
+                .replace("installer=com.google.android.packageinstaller initiating", "installer=none initiating") : f.replace("package_source=3", "package_source=none")),
+                new ArrayList<>()).get("grant");
+        equal("in part", old.get("result"));
+        check(old.get("measured").contains("boot 4 (shell): the fixture not sideloaded by its carrier at the set-up (installed, no installer of record)"), old.get("measured"));
+        check(!traceParts(traceRun("35", (i, f) -> f.replace("installer=com.google.android.packageinstaller initiating",
+                "installer=none initiating")), new ArrayList<>()).get("grant").get("measured").contains("not sideloaded"), "from 13 the source decides, the installer is a fact");
+        // The carrier named as the initiating package, or not at all, is recorded so.
+        check(traceParts(traceRun("35", (i, f) -> f.replace("initiating=com.google.android.packageinstaller originating=org.visadahyu.lab.gapsprobe.installers",
+                "initiating=org.visadahyu.lab.gapsprobe.installers originating=none")), new ArrayList<>()).get("grant").get("fact:sideload").endsWith("(the carrier the initiating package)"), "initiating");
+        check(traceParts(traceRun("35", (i, f) -> f.replace("originating=org.visadahyu.lab.gapsprobe.installers", "originating=none")), new ArrayList<>())
+                .get("grant").get("fact:sideload").endsWith("(the carrier not named)"), "not named");
+        Map<String, String> network = traceParts(traceRun("37", (i, f) -> i == 2 ? f + "sideload setup network want=off state=on connected=WIFI commands=svc_data_disable,svc_wifi_disable\n" : f),
+                new ArrayList<>()).get("special");
+        check(network.get("measured").contains("boot 2 (user): the network not off during the set-up's sideload (connected WIFI)"), network.get("measured"));
+        Map<String, String> install = traceParts(traceRun("37", (i, f) -> i == 3 ? f + "install setup network want=off state=on connected=MOBILE commands=svc_data_disable,svc_wifi_disable\n" : f),
+                new ArrayList<>()).get("install");
+        check(install.get("measured").contains("boot 3 (user): the network not off during the user's install (connected MOBILE)"), install.get("measured"));
+    }
+
+    // The review's notes: the fixture's usage events listed apart from the apps' reads; the readers' install source
+    // disagreeing between boots of one way.
+    static void testAdbTraceReviewNotes() throws Exception {
+        Path top = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? f + "r-fixture log-fixture fixture self kind=listener component=x granted=true connected=false connects=0 disconnects=0 pid=1 at=x\n" : f);
+        String m = traceParts(top, new ArrayList<>()).get("listener").get("measured");
+        check(m.contains("from the apps' reads: the fixture: self kind=listener component=x: granted=true (the user way only)"), m);
+        check(m.contains("; and apart from them, from the fixture's usage events: resumed during listener"), m);
+        Path source = traceRun("35", (i, f) -> i == 3 ? f.replace("r-probe installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller",
+                "r-probe installer package=org.visadahyu.lab.gapsinstallee answer=read installer=null") : f);
+        Map<String, String> install = traceParts(source, new ArrayList<>()).get("install");
+        equal("in part", install.get("result"));
+        check(install.get("measured").contains("the user way's boots disagree on the apps' reads of the installee's install source"), install.get("measured"));
+    }
+
+    // The review's minors 8 and 11 for advanced: a list without the installee is Advanced's answer only when read to its
+    // end; a tap that failed is the run's; the apps fresh before the shell's changes.
+    static void testAdbTraceAdvancedControls() throws Exception {
+        String noEnd = traceAdvanced("named", "no", "unread", true).replace(" list_end=yes", "");
+        equal("in part", column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(noEnd, noEnd), "")).get(0)).get("result"));
+        String tap = traceAdvanced("named", "tap-failed", "unread", true);
+        Map<String, String> failed = column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(tap, tap), "")).get(0));
+        equal("in part", failed.get("result"));
+        check(failed.get("measured").contains("the run's tap on it failed"), failed.get("measured"));
+        String stale = traceAdvanced("named", "yes", "none", true).replace("before state change=install installed=false", "before state change=install installed=true");
+        Map<String, String> notFresh = column(GapsRows.rows(traceRun("35", "advanced", "m3", List.of("shell", "shell"), List.of(stale, stale), "")).get(0));
+        equal("in part", notFresh.get("result"));
+        check(notFresh.get("measured").contains("the installee not fresh before the shell's install"), notFresh.get("measured"));
+    }
+
+    /** The boot of a kept smoke run of this worktree (build/gaps-out), by its name's start; null where it is not kept. */
+    /** Whether a kept run's folder holds every boot its run.txt names (a run with no such line counts as whole). */
+    private static boolean allBoots(Path run) throws Exception {
+        Path txt = run.resolve("run.txt");
+        if (!Files.exists(txt)) return false;
+        for (String line : Files.readAllLines(txt)) {
+            if (!line.startsWith("boots ")) continue;
+            int named = Integer.parseInt(line.substring(6).trim());
+            for (int i = 1; i <= named; i++) if (!Files.isDirectory(run.resolve("boot-" + i))) return false;
+        }
+        return true;
+    }
+
+    private static Path smokeBoot(String start) throws Exception {
+        Path out = Path.of(System.getProperty("gaps.root", "."), "build/gaps-out");
+        if (!Files.isDirectory(out)) return null;
+        try (var list = Files.list(out)) {
+            return list.filter(p -> p.getFileName().toString().startsWith(start)).map(p -> p.resolve("boot-1")).filter(Files::isDirectory).findFirst().orElse(null);
+        }
+    }
+
+    /** The parts of smoke boots paired into shell, user, user, shell (one boot of each way read twice). */
+    private static Map<String, Map<String, String>> smokePair(Path shell, Path user, List<String> triggers) throws Exception {
+        List<GapsRows.GapsRun> runs = new ArrayList<>();
+        for (Path p : List.of(shell, user, user, shell)) runs.add(new GapsRows.GapsRun(p));
+        return traceParts(runs, triggers);
+    }
+
+    // The kept smoke runs of chunk B (one boot each, purpose smoke; on Android 10, 14, 15 and 17, advanced on 15 and 17):
+    // each gives its rows alone, and boots of one image paired into the two ways give the rows the plan expects of the
+    // tools, with no trigger. Where they are not kept (another checkout), the synthetic fixtures above test the same rules.
+    static void testAdbTraceSmokeOutputs() throws Exception {
+        Path s29 = smokeBoot("20261212T124112Z-adb-trace-api29");
+        Path u29 = smokeBoot("20261212T114412Z-adb-trace-api29");
+        Path s34 = smokeBoot("20261212T111626Z-adb-trace-api34");
+        Path u34 = smokeBoot("20261212T122406Z-adb-trace-api34");
+        Path s37 = smokeBoot("20261212T123012Z-adb-trace-api37");
+        Path u37 = smokeBoot("20261212T121559Z-adb-trace-api37");
+        if (s29 == null || u29 == null || s34 == null || u34 == null || s37 == null || u37 == null) return;
+        Path out = s29.getParent().getParent();
+        try (var list = Files.list(out)) {
+            for (Path run : list.filter(p -> p.getFileName().toString().contains("-adb-trace-")).toList()) {
+                // A run stopped before all its boots (refused at a boot's start, or killed) keeps a folder with fewer
+                // boots than its record names: it gives no rows by design, and is no test of the tools.
+                if (!allBoots(run)) continue;
+                List<List<String>> rows = GapsRows.rows(run);
+                equal(run.getFileName().toString().endsWith("-advanced") ? 1 : 4, rows.size());
+            }
+        }
+        equal("held", column(GapsRows.rows(smokeBoot("20261212T123912Z-adb-trace-api35-advanced").getParent()).get(0)).get("result"));
+        equal("held", column(GapsRows.rows(smokeBoot("20261212T124433Z-adb-trace-api37-advanced").getParent()).get(0)).get("result"));
+        // The first advanced smoke run did not open the list of all apps: in part, not Advanced's answer.
+        equal("in part", column(GapsRows.rows(smokeBoot("20261212T123435Z-adb-trace-api35-advanced").getParent()).get(0)).get("result"));
+        for (Path[] pair : new Path[][] {{s29, u29}, {s34, u34}, {s37, u37}}) {
+            List<String> triggers = new ArrayList<>();
+            Map<String, Map<String, String>> parts = smokePair(pair[0], pair[1], triggers);
+            check(triggers.isEmpty(), triggers.toString());
+            int api = new GapsRows.GapsRun(pair[0]).api();
+            for (String change : List.of("grant", "special", "listener")) {
+                Map<String, String> p = parts.get(change);
+                equal("none", p.get("fact:screens"));
+                equal("tells the two ways apart", p.get("fact:apps"));
+                check(p.get("measured").contains("a difference found (met)"), p.get("measured"));
+                // A smoke run skips the uptime wait: every row is in part for it.
+                equal("in part", p.get("result"));
+                check(p.get("measured").contains("the reads not at the uptime set (target 0 s, late)"), p.get("measured"));
+            }
+            Map<String, String> install = parts.get("install");
+            equal("tells the two ways apart", install.get("fact:screens"));
+            if (api >= 34) {
+                equal("not held", install.get("result"));
+                equal("names adb", install.get("fact:apps"));
+                check(install.containsKey(GapsRows.NO_STOP), "documented");
+                check(install.get("measured").contains("r-installee-info: text \"App installed from Gaps fixture (lab)\" (the user way only)"), install.get("measured"));
+                check(install.get("measured").contains("initiating=com.android.shell (the shell way only) [names adb: \"com.android.shell\"] [documented: AOSP commit 47cecc3c, a commit]"),
+                        install.get("measured"));
+            } else {
+                equal("in part", install.get("result"));
+                equal("tells the two ways apart", install.get("fact:apps"));
+                check(install.get("measured").contains("r-installee-info: text \"Battery, Open by default, Store\" (the user way only)"), install.get("measured"));
+                check(install.get("measured").contains("shell \"USB debugging connected\""), "Android 10's notification of adb, recorded: " + install.get("measured"));
+            }
+        }
+        // The early user boot on 14 whose notification access did not take: its controls say so, alone and paired.
+        Path early = smokeBoot("20261212T113030Z-adb-trace-api34");
+        if (early != null) {
+            Map<String, String> listener = smokePair(s34, early, new ArrayList<>()).get("listener");
+            check(listener.get("measured").contains("the change not read back as made after its step (enabled=false)"), listener.get("measured"));
+            check(column(GapsRows.rows(early.getParent()).get(2)).get("boots").equals("1 user did not take, controls not met"), "the boot alone");
+        }
     }
 }

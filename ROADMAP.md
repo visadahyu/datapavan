@@ -161,7 +161,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-11: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-13: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -200,7 +200,7 @@ How W5's per-app view is met, live, with which apps sent while the user was not 
 which keeps nothing of use, in [ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md).
 The probe app that ADR 0041 promised, which measures where stock Android leaves privacy tools blind or exposed on
 the Android 10 to 17 emulators, is decided in [ADR 0048](docs/decisions/0048-lab-probe-of-android-gaps.md); its amendment of 2026-11-29, accepted the same day, adds several boots per row, a reference observer of the
-lab's own beside Advanced and the shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md)).
+lab's own beside Advanced and the shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md)); its amendments of 2026-12-11 and 2026-12-12, accepted those days, add the behaviours one-vpn and, for the lab's step M3, adb-trace ([its pre-registration](docs/platform-gaps/M3-PREREGISTRATION.md)).
 Datapavan Advanced's own offline signing key, a rehearsed key rotation for both editions and encrypted backup sticks
 of every key (a 2-of-3 split until 2026-12-05), all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
 whose build in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published;

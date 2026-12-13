@@ -22,6 +22,8 @@
 
     <queries>
         <package android:name="org.visadahyu.lab.gapsfixture" />
+        <!-- adb-trace: the installee, whose install source and permission flags the readers read (M3). -->
+        <package android:name="org.visadahyu.lab.gapsinstallee" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="http" />
