@@ -1,0 +1,384 @@
+carried-by-system cache-answer trial=0 who=probe name=example.com answer=address testnet=no ms=712.089
+carried-by-system cache done
+carried-by-system cache-answer trial=0 who=peer name=example.com answer=address testnet=no ms=2.349
+carried-by-system cache done
+carried-by-system cache-answer trial=1 who=probe name=example.net answer=address testnet=no ms=110.165
+carried-by-system cache done
+carried-by-system cache-answer trial=1 who=peer name=example.net answer=address testnet=no ms=16.320
+carried-by-system cache done
+carried-by-system cache-answer trial=2 who=probe name=example.org answer=address testnet=no ms=122.683
+carried-by-system cache done
+carried-by-system cache-answer trial=2 who=peer name=example.org answer=address testnet=no ms=1.699
+carried-by-system cache done
+carried-by-system cache-answer trial=3 who=probe name=www.example.com answer=address testnet=no ms=124.790
+carried-by-system cache done
+carried-by-system cache-answer trial=3 who=peer name=www.example.com answer=address testnet=no ms=12.613
+carried-by-system cache done
+carried-by-system cache-answer trial=4 who=probe name=www.example.net answer=address testnet=no ms=114.368
+carried-by-system cache done
+carried-by-system cache-answer trial=4 who=peer name=www.example.net answer=address testnet=no ms=1.181
+carried-by-system cache done
+carried-by-system cache-answer trial=5 who=probe name=www.example.org answer=address testnet=no ms=117.467
+carried-by-system cache done
+carried-by-system cache-answer trial=5 who=peer name=www.example.org answer=address testnet=no ms=0.834
+carried-by-system cache done
+carried-by-system cache-answer trial=6 who=probe name=example.com answer=address testnet=no ms=598.263
+carried-by-system cache done
+carried-by-system cache-answer trial=6 who=peer name=example.com answer=address testnet=no ms=3.914
+carried-by-system cache done
+carried-by-system cache-answer trial=7 who=probe name=example.net answer=address testnet=no ms=104.095
+carried-by-system cache done
+carried-by-system cache-answer trial=7 who=peer name=example.net answer=address testnet=no ms=3.879
+carried-by-system cache done
+carried-by-system cache-answer trial=8 who=probe name=example.org answer=address testnet=no ms=105.563
+carried-by-system cache done
+carried-by-system cache-answer trial=8 who=peer name=example.org answer=address testnet=no ms=6.670
+carried-by-system cache done
+carried-by-system cache-answer trial=9 who=probe name=www.example.com answer=address testnet=no ms=113.287
+carried-by-system cache done
+carried-by-system cache-answer trial=9 who=peer name=www.example.com answer=address testnet=no ms=7.891
+carried-by-system cache done
+carried-by-system cache-answer trial=10 who=probe name=www.example.net answer=address testnet=no ms=106.819
+carried-by-system cache done
+carried-by-system cache-answer trial=10 who=peer name=www.example.net answer=address testnet=no ms=1.795
+carried-by-system cache done
+carried-by-system cache-answer trial=11 who=probe name=www.example.org answer=address testnet=no ms=119.537
+carried-by-system cache done
+carried-by-system cache-answer trial=11 who=peer name=www.example.org answer=address testnet=no ms=4.401
+carried-by-system cache done
+carried-by-system cache-answer trial=12 who=probe name=example.com answer=address testnet=no ms=115.178
+carried-by-system cache done
+carried-by-system cache-answer trial=12 who=peer name=example.com answer=address testnet=no ms=2.276
+carried-by-system cache done
+carried-by-system cache-answer trial=13 who=probe name=example.net answer=address testnet=no ms=105.799
+carried-by-system cache done
+carried-by-system cache-answer trial=13 who=peer name=example.net answer=address testnet=no ms=12.623
+carried-by-system cache done
+carried-by-system cache-answer trial=14 who=probe name=example.org answer=address testnet=no ms=133.090
+carried-by-system cache done
+carried-by-system cache-answer trial=14 who=peer name=example.org answer=address testnet=no ms=0.533
+carried-by-system cache done
+carried-by-system cache-answer trial=15 who=probe name=www.example.com answer=address testnet=no ms=123.761
+carried-by-system cache done
+carried-by-system cache-answer trial=15 who=peer name=www.example.com answer=address testnet=no ms=15.414
+carried-by-system cache done
+carried-by-system cache-answer trial=16 who=probe name=www.example.net answer=address testnet=no ms=131.642
+carried-by-system cache done
+carried-by-system cache-answer trial=16 who=peer name=www.example.net answer=address testnet=no ms=1.011
+carried-by-system cache done
+carried-by-system cache-answer trial=17 who=probe name=www.example.org answer=address testnet=no ms=112.985
+carried-by-system cache done
+carried-by-system cache-answer trial=17 who=peer name=www.example.org answer=address testnet=no ms=0.999
+carried-by-system cache done
+carried-by-system cache-answer trial=18 who=probe name=example.com answer=address testnet=no ms=114.248
+carried-by-system cache done
+carried-by-system cache-answer trial=18 who=peer name=example.com answer=address testnet=no ms=1.960
+carried-by-system cache done
+carried-by-system cache-answer trial=19 who=probe name=example.net answer=address testnet=no ms=130.580
+carried-by-system cache done
+carried-by-system cache-answer trial=19 who=peer name=example.net answer=address testnet=no ms=5.541
+carried-by-system cache done
+carried-by-system cache-answer trial=20 who=probe name=example.org answer=address testnet=no ms=124.959
+carried-by-system cache done
+carried-by-system cache-answer trial=20 who=peer name=example.org answer=address testnet=no ms=30.539
+carried-by-system cache done
+carried-by-system cache-answer trial=21 who=probe name=www.example.com answer=address testnet=no ms=107.682
+carried-by-system cache done
+carried-by-system cache-answer trial=21 who=peer name=www.example.com answer=address testnet=no ms=31.378
+carried-by-system cache done
+carried-by-system cache-answer trial=22 who=probe name=www.example.net answer=address testnet=no ms=121.356
+carried-by-system cache done
+carried-by-system cache-answer trial=22 who=peer name=www.example.net answer=address testnet=no ms=2.024
+carried-by-system cache done
+carried-by-system cache-answer trial=23 who=probe name=www.example.org answer=address testnet=no ms=151.141
+carried-by-system cache done
+carried-by-system cache-answer trial=23 who=peer name=www.example.org answer=address testnet=no ms=2.041
+carried-by-system cache done
+carried-by-system cache-answer trial=24 who=probe name=example.com answer=address testnet=no ms=111.710
+carried-by-system cache done
+carried-by-system cache-answer trial=24 who=peer name=example.com answer=address testnet=no ms=3.444
+carried-by-system cache done
+carried-by-system cache-answer trial=25 who=probe name=example.net answer=address testnet=no ms=110.091
+carried-by-system cache done
+carried-by-system cache-answer trial=25 who=peer name=example.net answer=address testnet=no ms=0.514
+carried-by-system cache done
+carried-by-system cache-answer trial=26 who=probe name=example.org answer=address testnet=no ms=103.522
+carried-by-system cache done
+carried-by-system cache-answer trial=26 who=peer name=example.org answer=address testnet=no ms=0.569
+carried-by-system cache done
+carried-by-system cache-answer trial=27 who=probe name=www.example.com answer=address testnet=no ms=113.040
+carried-by-system cache done
+carried-by-system cache-answer trial=27 who=peer name=www.example.com answer=address testnet=no ms=18.306
+carried-by-system cache done
+carried-by-system cache-answer trial=28 who=probe name=www.example.net answer=address testnet=no ms=121.554
+carried-by-system cache done
+carried-by-system cache-answer trial=28 who=peer name=www.example.net answer=address testnet=no ms=0.336
+carried-by-system cache done
+carried-by-system cache-answer trial=29 who=probe name=www.example.org answer=address testnet=no ms=132.591
+carried-by-system cache done
+carried-by-system cache-answer trial=29 who=peer name=www.example.org answer=address testnet=no ms=1.018
+carried-by-system cache done
+carried-by-system cache-answer trial=30 who=probe name=example.com answer=address testnet=no ms=592.048
+carried-by-system cache done
+carried-by-system cache-answer trial=30 who=peer name=example.com answer=address testnet=no ms=6.790
+carried-by-system cache done
+carried-by-system cache-answer trial=31 who=probe name=example.net answer=address testnet=no ms=113.625
+carried-by-system cache done
+carried-by-system cache-answer trial=31 who=peer name=example.net answer=address testnet=no ms=35.248
+carried-by-system cache done
+carried-by-system cache-answer trial=32 who=probe name=example.org answer=address testnet=no ms=126.250
+carried-by-system cache done
+carried-by-system cache-answer trial=32 who=peer name=example.org answer=address testnet=no ms=8.787
+carried-by-system cache done
+carried-by-system cache-answer trial=33 who=probe name=www.example.com answer=address testnet=no ms=111.716
+carried-by-system cache done
+carried-by-system cache-answer trial=33 who=peer name=www.example.com answer=address testnet=no ms=2.282
+carried-by-system cache done
+carried-by-system cache-answer trial=34 who=probe name=www.example.net answer=address testnet=no ms=115.485
+carried-by-system cache done
+carried-by-system cache-answer trial=34 who=peer name=www.example.net answer=address testnet=no ms=1.995
+carried-by-system cache done
+carried-by-system cache-answer trial=35 who=probe name=www.example.org answer=address testnet=no ms=114.711
+carried-by-system cache done
+carried-by-system cache-answer trial=35 who=peer name=www.example.org answer=address testnet=no ms=7.930
+carried-by-system cache done
+carried-by-system cache-answer trial=36 who=probe name=example.com answer=address testnet=no ms=581.793
+carried-by-system cache done
+carried-by-system cache-answer trial=36 who=peer name=example.com answer=address testnet=no ms=0.717
+carried-by-system cache done
+carried-by-system cache-answer trial=37 who=probe name=example.net answer=address testnet=no ms=112.658
+carried-by-system cache done
+carried-by-system cache-answer trial=37 who=peer name=example.net answer=address testnet=no ms=0.675
+carried-by-system cache done
+carried-by-system cache-answer trial=38 who=probe name=example.org answer=address testnet=no ms=105.587
+carried-by-system cache done
+carried-by-system cache-answer trial=38 who=peer name=example.org answer=address testnet=no ms=0.369
+carried-by-system cache done
+carried-by-system cache-answer trial=39 who=probe name=www.example.com answer=address testnet=no ms=108.098
+carried-by-system cache done
+carried-by-system cache-answer trial=39 who=peer name=www.example.com answer=address testnet=no ms=0.381
+carried-by-system cache done
+carried-by-system cache-answer trial=40 who=probe name=www.example.net answer=address testnet=no ms=141.895
+carried-by-system cache done
+carried-by-system cache-answer trial=40 who=peer name=www.example.net answer=address testnet=no ms=34.402
+carried-by-system cache done
+carried-by-system cache-answer trial=41 who=probe name=www.example.org answer=address testnet=no ms=110.042
+carried-by-system cache done
+carried-by-system cache-answer trial=41 who=peer name=www.example.org answer=address testnet=no ms=0.549
+carried-by-system cache done
+carried-by-system cache-answer trial=42 who=probe name=example.com answer=address testnet=no ms=102.952
+carried-by-system cache done
+carried-by-system cache-answer trial=42 who=peer name=example.com answer=address testnet=no ms=2.249
+carried-by-system cache done
+carried-by-system cache-answer trial=43 who=probe name=example.net answer=address testnet=no ms=127.332
+carried-by-system cache done
+carried-by-system cache-answer trial=43 who=peer name=example.net answer=address testnet=no ms=7.234
+carried-by-system cache done
+carried-by-system cache-answer trial=44 who=probe name=example.org answer=address testnet=no ms=98.173
+carried-by-system cache done
+carried-by-system cache-answer trial=44 who=peer name=example.org answer=address testnet=no ms=1.614
+carried-by-system cache done
+carried-by-system cache-answer trial=45 who=probe name=www.example.com answer=address testnet=no ms=120.786
+carried-by-system cache done
+carried-by-system cache-answer trial=45 who=peer name=www.example.com answer=address testnet=no ms=15.662
+carried-by-system cache done
+carried-by-system cache-answer trial=46 who=probe name=www.example.net answer=address testnet=no ms=103.406
+carried-by-system cache done
+carried-by-system cache-answer trial=46 who=peer name=www.example.net answer=address testnet=no ms=2.250
+carried-by-system cache done
+carried-by-system cache-answer trial=47 who=probe name=www.example.org answer=address testnet=no ms=118.155
+carried-by-system cache done
+carried-by-system cache-answer trial=47 who=peer name=www.example.org answer=address testnet=no ms=33.131
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=0 who=probe name=c0-bpcxs693.cache.gaps.example answer=none testnet=no ms=612.506
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=0 who=peer name=c0-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.488
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=1 who=probe name=c1-bpcxs693.cache.gaps.example answer=none testnet=no ms=127.012
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=1 who=peer name=c1-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.452
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=2 who=probe name=c2-bpcxs693.cache.gaps.example answer=none testnet=no ms=141.120
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=2 who=peer name=c2-bpcxs693.cache.gaps.example answer=none testnet=no ms=18.686
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=3 who=probe name=c3-bpcxs693.cache.gaps.example answer=none testnet=no ms=151.807
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=3 who=peer name=c3-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.378
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=4 who=probe name=c4-bpcxs693.cache.gaps.example answer=none testnet=no ms=136.117
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=4 who=peer name=c4-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.447
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=5 who=probe name=c5-bpcxs693.cache.gaps.example answer=none testnet=no ms=126.518
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=5 who=peer name=c5-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.277
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=6 who=probe name=c6-bpcxs693.cache.gaps.example answer=none testnet=no ms=134.735
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=6 who=peer name=c6-bpcxs693.cache.gaps.example answer=none testnet=no ms=30.064
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=7 who=probe name=c7-bpcxs693.cache.gaps.example answer=none testnet=no ms=137.985
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=7 who=peer name=c7-bpcxs693.cache.gaps.example answer=none testnet=no ms=5.015
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=8 who=probe name=c8-bpcxs693.cache.gaps.example answer=none testnet=no ms=151.503
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=8 who=peer name=c8-bpcxs693.cache.gaps.example answer=none testnet=no ms=29.945
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=9 who=probe name=c9-bpcxs693.cache.gaps.example answer=none testnet=no ms=148.502
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=9 who=peer name=c9-bpcxs693.cache.gaps.example answer=none testnet=no ms=1.880
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=10 who=probe name=c10-bpcxs693.cache.gaps.example answer=none testnet=no ms=168.092
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=10 who=peer name=c10-bpcxs693.cache.gaps.example answer=none testnet=no ms=4.050
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=11 who=probe name=c11-bpcxs693.cache.gaps.example answer=none testnet=no ms=151.399
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=11 who=peer name=c11-bpcxs693.cache.gaps.example answer=none testnet=no ms=31.702
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=12 who=probe name=c12-bpcxs693.cache.gaps.example answer=none testnet=no ms=129.811
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=12 who=peer name=c12-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.279
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=13 who=probe name=c13-bpcxs693.cache.gaps.example answer=none testnet=no ms=164.387
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=13 who=peer name=c13-bpcxs693.cache.gaps.example answer=none testnet=no ms=12.362
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=14 who=probe name=c14-bpcxs693.cache.gaps.example answer=none testnet=no ms=123.823
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=14 who=peer name=c14-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.359
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=15 who=probe name=c15-bpcxs693.cache.gaps.example answer=none testnet=no ms=140.095
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=15 who=peer name=c15-bpcxs693.cache.gaps.example answer=none testnet=no ms=14.200
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=16 who=probe name=c16-bpcxs693.cache.gaps.example answer=none testnet=no ms=132.414
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=16 who=peer name=c16-bpcxs693.cache.gaps.example answer=none testnet=no ms=18.809
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=17 who=probe name=c17-bpcxs693.cache.gaps.example answer=none testnet=no ms=151.382
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=17 who=peer name=c17-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.466
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=18 who=probe name=c18-bpcxs693.cache.gaps.example answer=none testnet=no ms=154.769
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=18 who=peer name=c18-bpcxs693.cache.gaps.example answer=none testnet=no ms=5.555
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=19 who=probe name=c19-bpcxs693.cache.gaps.example answer=none testnet=no ms=183.556
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=19 who=peer name=c19-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.776
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=20 who=probe name=c20-bpcxs693.cache.gaps.example answer=none testnet=no ms=133.264
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=20 who=peer name=c20-bpcxs693.cache.gaps.example answer=none testnet=no ms=1.780
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=21 who=probe name=c21-bpcxs693.cache.gaps.example answer=none testnet=no ms=133.248
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=21 who=peer name=c21-bpcxs693.cache.gaps.example answer=none testnet=no ms=6.334
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=22 who=probe name=c22-bpcxs693.cache.gaps.example answer=none testnet=no ms=150.413
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=22 who=peer name=c22-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.028
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=23 who=probe name=c23-bpcxs693.cache.gaps.example answer=none testnet=no ms=154.815
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=23 who=peer name=c23-bpcxs693.cache.gaps.example answer=none testnet=no ms=12.933
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=24 who=probe name=c24-bpcxs693.cache.gaps.example answer=none testnet=no ms=137.312
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=24 who=peer name=c24-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.859
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=25 who=probe name=c25-bpcxs693.cache.gaps.example answer=none testnet=no ms=130.797
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=25 who=peer name=c25-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.367
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=26 who=probe name=c26-bpcxs693.cache.gaps.example answer=none testnet=no ms=131.522
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=26 who=peer name=c26-bpcxs693.cache.gaps.example answer=none testnet=no ms=11.726
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=27 who=probe name=c27-bpcxs693.cache.gaps.example answer=none testnet=no ms=140.813
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=27 who=peer name=c27-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.240
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=28 who=probe name=c28-bpcxs693.cache.gaps.example answer=none testnet=no ms=146.128
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=28 who=peer name=c28-bpcxs693.cache.gaps.example answer=none testnet=no ms=18.858
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=29 who=probe name=c29-bpcxs693.cache.gaps.example answer=none testnet=no ms=174.395
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=29 who=peer name=c29-bpcxs693.cache.gaps.example answer=none testnet=no ms=17.263
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=30 who=probe name=c30-bpcxs693.cache.gaps.example answer=none testnet=no ms=143.016
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=30 who=peer name=c30-bpcxs693.cache.gaps.example answer=none testnet=no ms=4.223
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=31 who=probe name=c31-bpcxs693.cache.gaps.example answer=none testnet=no ms=149.824
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=31 who=peer name=c31-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.343
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=32 who=probe name=c32-bpcxs693.cache.gaps.example answer=none testnet=no ms=150.197
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=32 who=peer name=c32-bpcxs693.cache.gaps.example answer=none testnet=no ms=4.397
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=33 who=probe name=c33-bpcxs693.cache.gaps.example answer=none testnet=no ms=144.906
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=33 who=peer name=c33-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.522
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=34 who=probe name=c34-bpcxs693.cache.gaps.example answer=none testnet=no ms=173.498
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=34 who=peer name=c34-bpcxs693.cache.gaps.example answer=none testnet=no ms=1.948
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=35 who=probe name=c35-bpcxs693.cache.gaps.example answer=none testnet=no ms=135.858
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=35 who=peer name=c35-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.458
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=36 who=probe name=c36-bpcxs693.cache.gaps.example answer=none testnet=no ms=138.928
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=36 who=peer name=c36-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.459
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=37 who=probe name=c37-bpcxs693.cache.gaps.example answer=none testnet=no ms=133.894
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=37 who=peer name=c37-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.755
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=38 who=probe name=c38-bpcxs693.cache.gaps.example answer=none testnet=no ms=147.013
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=38 who=peer name=c38-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.287
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=39 who=probe name=c39-bpcxs693.cache.gaps.example answer=none testnet=no ms=129.240
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=39 who=peer name=c39-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.936
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=40 who=probe name=c40-bpcxs693.cache.gaps.example answer=none testnet=no ms=131.140
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=40 who=peer name=c40-bpcxs693.cache.gaps.example answer=none testnet=no ms=0.519
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=41 who=probe name=c41-bpcxs693.cache.gaps.example answer=none testnet=no ms=132.434
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=41 who=peer name=c41-bpcxs693.cache.gaps.example answer=none testnet=no ms=17.083
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=42 who=probe name=c42-bpcxs693.cache.gaps.example answer=none testnet=no ms=147.574
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=42 who=peer name=c42-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.866
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=43 who=probe name=c43-bpcxs693.cache.gaps.example answer=none testnet=no ms=153.739
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=43 who=peer name=c43-bpcxs693.cache.gaps.example answer=none testnet=no ms=4.069
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=44 who=probe name=c44-bpcxs693.cache.gaps.example answer=none testnet=no ms=161.323
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=44 who=peer name=c44-bpcxs693.cache.gaps.example answer=none testnet=no ms=2.265
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=45 who=probe name=c45-bpcxs693.cache.gaps.example answer=none testnet=no ms=535.865
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=45 who=peer name=c45-bpcxs693.cache.gaps.example answer=none testnet=no ms=5.695
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=46 who=probe name=c46-bpcxs693.cache.gaps.example answer=none testnet=no ms=125.678
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=46 who=peer name=c46-bpcxs693.cache.gaps.example answer=none testnet=no ms=7.653
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=47 who=probe name=c47-bpcxs693.cache.gaps.example answer=none testnet=no ms=151.551
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=47 who=peer name=c47-bpcxs693.cache.gaps.example answer=none testnet=no ms=15.693
+carried-by-system cache done

@@ -1,0 +1,41 @@
+behaviour carried-by-system
+android 11
+api 30
+date 2026-12-12T17:04:10Z
+probe_commit 5964649a1718
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 20
+boot 3/10
+observer reference
+parts cache
+cache_trials 24
+observer_apk_sha256 bcb7df85817e9ade7bb0b93643ed2382b5757b40d3afced486604e560f43478c
+observer_routes lab
+observer_apps every
+serial emulator-5600
+cores 16-23
+run runs/20261212T170410Z-carried-by-system-api30-cache/boot-3
+beside_before load=1.37,1.29,1.28 mem_available_mb=45759 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.62 other=12% then load=1.49 other=14%
+quiet_cache-answer-0 load=1.96 other=75%
+quiet_cache-answer-1 load=1.77 other=14%
+quiet_cache-answer-2 load=1.60 other=95%
+quiet_cache-answer-3 load=1.29 other=21%
+quiet_cache-answer-4 load=1.50 other=14%
+quiet_cache-answer-5 load=1.17 other=35%
+quiet_cache-answer-6 load=0.97 other=8%
+quiet_cache-answer-7 load=0.90 other=14%
+quiet_cache-nxdomain-0 load=0.77 other=29%
+quiet_cache-nxdomain-1 load=2.36 other=16%
+quiet_cache-nxdomain-2 load=1.99 other=87%
+quiet_cache-nxdomain-3 load=4.26 other=21%
+quiet_cache-nxdomain-4 load=3.39 other=28%
+quiet_cache-nxdomain-5 load=2.95 other=24%
+quiet_cache-nxdomain-6 load=2.43 other=30%
+quiet_cache-nxdomain-7 load=1.89 other=18%
+beside_after load=1.55,1.64,1.43 mem_available_mb=39103 emulators=1 busy=-
+alone yes
+quiet yes
+capture_sha256 c8fe6c06c4741aee1e9ed9250bc7b8f878295016c922b5a1a4bbba034e1bea9b

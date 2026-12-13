@@ -1,0 +1,30 @@
+behaviour short-lived
+android 16
+api 36
+date 2026-12-12T22:27:15Z
+probe_commit 5964649a1718
+tools_sha256 8e26577c6ec4449f1eac8b49b4881b75c16e9ed36fdd53b68ad7166d30c4692b
+purpose m1
+trials 20
+boot 4/10
+observer advanced
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261212T222715Z-short-lived-api36/boot-4
+beside_before load=0.96,1.90,1.79 mem_available_mb=46584 emulators=0 busy=-
+quiet_threshold load1<=2.0 other<=100%
+quiet_before load=1.13 other=5% then load=0.96 other=5%
+quiet_before-udp-closed load=5.11 other=4%
+quiet_after-udp-closed load=4.55 other=2%
+quiet_before-udp-open load=4.55 other=4%
+quiet_after-udp-open load=3.62 other=3%
+quiet_before-tcp-closed load=3.62 other=6%
+quiet_after-tcp-closed load=3.06 other=4%
+quiet_before-tcp-open load=3.06 other=4%
+quiet_after-tcp-open load=2.59 other=3%
+beside_after load=2.38,2.38,1.99 mem_available_mb=41129 emulators=1 busy=qemu-system-x86:11%
+alone yes
+quiet yes
+capture_sha256 92c916c22d15b3ae34bce018338543f61b42e135bf688bc8d89c901e7e1e5aae

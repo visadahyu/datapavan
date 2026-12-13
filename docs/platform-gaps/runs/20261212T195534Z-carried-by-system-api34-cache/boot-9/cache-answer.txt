@@ -1,0 +1,2405 @@
+block 0 ttl=normal netid=102 previous_netid=- uncached=off
+start 0 read
+start 0 dns-way none
+start 0 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 0 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+start 0 observer running=true since=-
+start 0 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+start 0 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+start 0 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+start 0 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+start 0 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+start 0 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+start 0 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+start 0 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+start 0 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+start 0 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 0 read
+probe 0 dns-way fallback
+probe 0 dns-answers odoh 0 doh 0 dot 0 network 18 failed 0 local 0 stale 0 cached 0
+probe 0 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 0 observer running=true since=-
+probe 0 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+probe 0 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+probe 0 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+probe 0 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+probe 0 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+probe 0 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+probe 0 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+probe 0 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+probe 0 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+probe 0 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 0 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+probe 0 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+probe 0 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+probe 0 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+probe 0 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+probe 0 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+probe 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 0 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+probe 0 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+probe 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 0 read
+peer 0 dns-way fallback
+peer 0 dns-answers odoh 0 doh 0 dot 0 network 20 failed 0 local 0 stale 0 cached 0
+peer 0 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 0 observer running=true since=-
+peer 0 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+peer 0 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+peer 0 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+peer 0 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+peer 0 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+peer 0 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+peer 0 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+peer 0 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+peer 0 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+peer 0 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+peer 0 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+peer 0 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+peer 0 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+peer 0 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+peer 0 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+peer 0 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+peer 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 0 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+peer 0 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+peer 0 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 1 read
+probe 1 dns-way fallback
+probe 1 dns-answers odoh 0 doh 0 dot 0 network 24 failed 0 local 0 stale 0 cached 0
+probe 1 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+probe 1 observer running=true since=-
+probe 1 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+probe 1 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+probe 1 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+probe 1 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+probe 1 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+probe 1 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+probe 1 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+probe 1 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+probe 1 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+probe 1 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 1 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+probe 1 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+probe 1 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+probe 1 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+probe 1 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+probe 1 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+probe 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 1 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+probe 1 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+probe 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 1 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+probe 1 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+peer 1 read
+peer 1 dns-way fallback
+peer 1 dns-answers odoh 0 doh 0 dot 0 network 24 failed 0 local 0 stale 0 cached 0
+peer 1 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+peer 1 observer running=true since=-
+peer 1 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+peer 1 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+peer 1 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+peer 1 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+peer 1 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+peer 1 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+peer 1 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+peer 1 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+peer 1 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+peer 1 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+peer 1 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+peer 1 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+peer 1 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+peer 1 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+peer 1 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+peer 1 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+peer 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 1 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+peer 1 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+peer 1 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 1 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+peer 1 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+probe 2 read
+probe 2 dns-way fallback
+probe 2 dns-answers odoh 0 doh 0 dot 0 network 26 failed 0 local 0 stale 0 cached 0
+probe 2 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+probe 2 observer running=true since=-
+probe 2 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+probe 2 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+probe 2 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+probe 2 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+probe 2 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+probe 2 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+probe 2 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+probe 2 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+probe 2 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+probe 2 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 2 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+probe 2 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+probe 2 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+probe 2 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+probe 2 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+probe 2 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+probe 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 2 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+probe 2 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+probe 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 2 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+probe 2 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+probe 2 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+probe 2 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+peer 2 read
+peer 2 dns-way fallback
+peer 2 dns-answers odoh 0 doh 0 dot 0 network 26 failed 0 local 0 stale 0 cached 0
+peer 2 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+peer 2 observer running=true since=-
+peer 2 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+peer 2 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+peer 2 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+peer 2 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+peer 2 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+peer 2 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+peer 2 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+peer 2 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+peer 2 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+peer 2 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+peer 2 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+peer 2 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+peer 2 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+peer 2 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+peer 2 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+peer 2 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+peer 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 2 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+peer 2 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+peer 2 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 2 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+peer 2 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+peer 2 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+peer 2 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+probe 3 read
+probe 3 dns-way fallback
+probe 3 dns-answers odoh 0 doh 0 dot 0 network 28 failed 0 local 0 stale 0 cached 0
+probe 3 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+probe 3 observer running=true since=-
+probe 3 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+probe 3 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+probe 3 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+probe 3 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+probe 3 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+probe 3 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+probe 3 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+probe 3 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+probe 3 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+probe 3 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 3 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+probe 3 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+probe 3 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+probe 3 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+probe 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 3 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+probe 3 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+probe 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 3 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:3656 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:45877 10.1.10.3:53 10192 opened - - - - - -
+probe 3 flow udp 10.1.10.1:30253 10.1.10.3:53 10128 opened - - - - - -
+probe 3 flow udp 10.1.10.1:58569 10.1.10.3:53 10128 opened - - - - - -
+peer 3 read
+peer 3 dns-way fallback
+peer 3 dns-answers odoh 0 doh 0 dot 0 network 30 failed 0 local 0 stale 0 cached 0
+peer 3 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+peer 3 observer running=true since=-
+peer 3 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+peer 3 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+peer 3 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+peer 3 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+peer 3 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+peer 3 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+peer 3 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+peer 3 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+peer 3 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+peer 3 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+peer 3 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+peer 3 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+peer 3 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+peer 3 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+peer 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 3 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+peer 3 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+peer 3 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 3 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:3656 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:45877 10.1.10.3:53 10192 opened - - - - - -
+peer 3 flow udp 10.1.10.1:30253 10.1.10.3:53 10128 opened - - - - - -
+peer 3 flow udp 10.1.10.1:58569 10.1.10.3:53 10128 opened - - - - - -
+probe 4 read
+probe 4 dns-way fallback
+probe 4 dns-answers odoh 0 doh 0 dot 0 network 32 failed 0 local 0 stale 0 cached 0
+probe 4 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+probe 4 observer running=true since=-
+probe 4 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+probe 4 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+probe 4 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+probe 4 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+probe 4 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+probe 4 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+probe 4 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+probe 4 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+probe 4 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+probe 4 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+probe 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 4 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+probe 4 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+probe 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 4 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:3656 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:45877 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:30253 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:58569 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:34359 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:46766 10.1.10.3:53 10192 opened - - - - - -
+probe 4 flow udp 10.1.10.1:47992 10.1.10.3:53 10131 opened - - - - - -
+probe 4 flow udp 10.1.10.1:17185 10.1.10.3:53 10131 opened - - - - - -
+probe 4 flow udp 10.1.10.1:22641 10.1.10.3:53 10128 opened - - - - - -
+probe 4 flow udp 10.1.10.1:23004 10.1.10.3:53 10128 opened - - - - - -
+peer 4 read
+peer 4 dns-way fallback
+peer 4 dns-answers odoh 0 doh 0 dot 0 network 34 failed 0 local 0 stale 0 cached 0
+peer 4 counters length=86 owner_unknown=4 udp_ambiguous=0 udp_late=0
+peer 4 observer running=true since=-
+peer 4 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+peer 4 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+peer 4 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+peer 4 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+peer 4 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+peer 4 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+peer 4 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+peer 4 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+peer 4 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+peer 4 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+peer 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 4 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+peer 4 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+peer 4 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 4 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:3656 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:45877 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:30253 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:58569 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:34359 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:46766 10.1.10.3:53 10192 opened - - - - - -
+peer 4 flow udp 10.1.10.1:47992 10.1.10.3:53 10131 opened - - - - - -
+peer 4 flow udp 10.1.10.1:17185 10.1.10.3:53 10131 opened - - - - - -
+peer 4 flow udp 10.1.10.1:22641 10.1.10.3:53 10128 opened - - - - - -
+peer 4 flow udp 10.1.10.1:23004 10.1.10.3:53 10128 opened - - - - - -
+probe 5 read
+probe 5 dns-way fallback
+probe 5 dns-answers odoh 0 doh 0 dot 0 network 38 failed 0 local 0 stale 0 cached 0
+probe 5 counters length=86 owner_unknown=5 udp_ambiguous=0 udp_late=0
+probe 5 observer running=true since=-
+probe 5 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+probe 5 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+probe 5 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+probe 5 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+probe 5 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+probe 5 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+probe 5 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+probe 5 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+probe 5 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+probe 5 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+probe 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 5 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+probe 5 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+probe 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 5 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:3656 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:45877 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:30253 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:58569 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:34359 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:46766 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:47992 10.1.10.3:53 10131 opened - - - - - -
+probe 5 flow udp 10.1.10.1:17185 10.1.10.3:53 10131 opened - - - - - -
+probe 5 flow udp 10.1.10.1:22641 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:23004 10.1.10.3:53 10128 opened - - - - - -
+probe 5 flow udp 10.1.10.1:13249 10.1.10.3:53 10192 opened - - - - - -
+probe 5 flow udp 10.1.10.1:16810 10.1.10.3:53 10192 opened - - - - - -
+peer 5 read
+peer 5 dns-way fallback
+peer 5 dns-answers odoh 0 doh 0 dot 0 network 38 failed 0 local 0 stale 0 cached 0
+peer 5 counters length=86 owner_unknown=5 udp_ambiguous=0 udp_late=0
+peer 5 observer running=true since=-
+peer 5 flow udp 10.1.10.1:11350 10.1.10.3:53 10086 opened - - - - - -
+peer 5 flow udp 10.1.10.1:57369 10.1.10.3:53 10139 opened - - - - - -
+peer 5 flow udp 10.1.10.1:45985 10.1.10.3:53 10139 opened - - - - - -
+peer 5 flow udp 10.1.10.1:22000 10.1.10.3:53 10086 opened - - - - - -
+peer 5 flow udp 10.1.10.1:58825 10.1.10.3:53 10146 opened - - - - - -
+peer 5 flow udp 10.1.10.1:46448 10.1.10.3:53 10146 opened - - - - - -
+peer 5 flow udp 10.1.10.1:3450 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:20534 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:28948 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:15519 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:7037 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:35686 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:29880 10.1.10.3:53 10132 opened - - - - - -
+peer 5 flow udp 10.1.10.1:47761 10.1.10.3:53 10132 opened - - - - - -
+peer 5 flow udp 10.1.10.1:53964 10.1.10.3:53 10131 opened - - - - - -
+peer 5 flow udp 10.1.10.1:63561 10.1.10.3:53 10131 opened - - - - - -
+peer 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:5471 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:53091 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:50970 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 5 flow udp 10.1.10.1:39473 10.1.10.3:53 10132 opened - - - - - -
+peer 5 flow udp 10.1.10.1:23855 10.1.10.3:53 10132 opened - - - - - -
+peer 5 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:14394 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 5 flow udp 10.1.10.1:55167 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:31083 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:5389 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:9741 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:3656 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:45877 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:30253 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:58569 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:34359 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:46766 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:47992 10.1.10.3:53 10131 opened - - - - - -
+peer 5 flow udp 10.1.10.1:17185 10.1.10.3:53 10131 opened - - - - - -
+peer 5 flow udp 10.1.10.1:22641 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:23004 10.1.10.3:53 10128 opened - - - - - -
+peer 5 flow udp 10.1.10.1:13249 10.1.10.3:53 10192 opened - - - - - -
+peer 5 flow udp 10.1.10.1:16810 10.1.10.3:53 10192 opened - - - - - -
+block 1 ttl=zero netid=103 previous_netid=102 uncached=on
+start 1 read
+start 1 dns-way none
+start 1 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 1 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+start 1 observer running=true since=-
+start 1 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+start 1 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 6 read
+probe 6 dns-way fallback
+probe 6 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+probe 6 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 6 observer running=true since=-
+probe 6 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+probe 6 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 6 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+probe 6 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+probe 6 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+probe 6 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+probe 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 6 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+probe 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 6 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+probe 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 6 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+probe 6 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 6 read
+peer 6 dns-way fallback
+peer 6 dns-answers odoh 0 doh 0 dot 0 network 16 failed 0 local 0 stale 0 cached 0
+peer 6 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 6 observer running=true since=-
+peer 6 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+peer 6 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+peer 6 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+peer 6 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+peer 6 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+peer 6 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+peer 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 6 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+peer 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 6 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+peer 6 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 6 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+peer 6 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 6 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+peer 6 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+peer 6 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+peer 6 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+probe 7 read
+probe 7 dns-way fallback
+probe 7 dns-answers odoh 0 doh 0 dot 0 network 20 failed 0 local 0 stale 0 cached 0
+probe 7 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 7 observer running=true since=-
+probe 7 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+probe 7 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 7 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+probe 7 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+probe 7 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+probe 7 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+probe 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 7 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+probe 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 7 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+probe 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 7 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+probe 7 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+probe 7 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+probe 7 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+probe 7 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+probe 7 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+probe 7 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+probe 7 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+probe 7 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+probe 7 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+peer 7 read
+peer 7 dns-way fallback
+peer 7 dns-answers odoh 0 doh 0 dot 0 network 24 failed 0 local 0 stale 0 cached 0
+peer 7 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 7 observer running=true since=-
+peer 7 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+peer 7 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+peer 7 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+peer 7 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+peer 7 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+peer 7 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+peer 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 7 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+peer 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 7 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+peer 7 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 7 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+peer 7 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 7 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+peer 7 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+peer 7 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+peer 7 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+peer 7 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+peer 7 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+peer 7 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+peer 7 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+peer 7 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+peer 7 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+probe 8 read
+probe 8 dns-way fallback
+probe 8 dns-answers odoh 0 doh 0 dot 0 network 26 failed 0 local 0 stale 0 cached 0
+probe 8 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 8 observer running=true since=-
+probe 8 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+probe 8 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+probe 8 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+probe 8 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+probe 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 8 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+probe 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 8 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+probe 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 8 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+probe 8 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+probe 8 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+probe 8 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+probe 8 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+probe 8 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+probe 8 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+probe 8 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+probe 8 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+probe 8 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+probe 8 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+probe 8 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+peer 8 read
+peer 8 dns-way fallback
+peer 8 dns-answers odoh 0 doh 0 dot 0 network 30 failed 0 local 0 stale 0 cached 0
+peer 8 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 8 observer running=true since=-
+peer 8 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+peer 8 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+peer 8 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+peer 8 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+peer 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 8 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+peer 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 8 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+peer 8 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 8 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+peer 8 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+peer 8 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+peer 8 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+peer 8 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+peer 8 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+peer 8 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+peer 8 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+peer 8 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+peer 8 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+peer 8 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+peer 8 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+peer 8 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+probe 9 read
+probe 9 dns-way fallback
+probe 9 dns-answers odoh 0 doh 0 dot 0 network 32 failed 0 local 0 stale 0 cached 0
+probe 9 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 9 observer running=true since=-
+probe 9 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+probe 9 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+probe 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 9 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+probe 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 9 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+probe 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 9 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+probe 9 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+probe 9 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+probe 9 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+probe 9 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+probe 9 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+probe 9 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+probe 9 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+probe 9 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+probe 9 flow udp 10.1.10.1:42672 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:25435 10.1.10.3:53 10192 opened - - - - - -
+probe 9 flow udp 10.1.10.1:30125 10.1.10.3:53 10132 opened - - - - - -
+probe 9 flow udp 10.1.10.1:12952 10.1.10.3:53 10132 opened - - - - - -
+probe 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:57920 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:26604 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 read
+peer 9 dns-way fallback
+peer 9 dns-answers odoh 0 doh 0 dot 0 network 40 failed 0 local 0 stale 0 cached 0
+peer 9 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 9 observer running=true since=-
+peer 9 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+peer 9 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+peer 9 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+peer 9 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:42672 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:25435 10.1.10.3:53 10192 opened - - - - - -
+peer 9 flow udp 10.1.10.1:30125 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:12952 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:57920 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:26604 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:41652 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp 10.1.10.1:13022 10.1.10.3:53 10194 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:47951 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:13466 10.1.10.3:53 10132 opened - - - - - -
+peer 9 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:21661 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 9 flow udp 10.1.10.1:22989 10.1.10.3:53 10132 opened - - - - - -
+probe 10 read
+probe 10 dns-way fallback
+probe 10 dns-answers odoh 0 doh 0 dot 0 network 44 failed 0 local 0 stale 0 cached 0
+probe 10 counters length=86 owner_unknown=3 udp_ambiguous=0 udp_late=0
+probe 10 observer running=true since=-
+probe 10 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+probe 10 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+probe 10 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:42672 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:25435 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:30125 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:12952 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:57920 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:26604 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:41652 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp 10.1.10.1:13022 10.1.10.3:53 10194 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:47951 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:13466 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:21661 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:22989 10.1.10.3:53 10132 opened - - - - - -
+probe 10 flow udp 10.1.10.1:5979 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:61117 10.1.10.3:53 10192 opened - - - - - -
+probe 10 flow udp 10.1.10.1:26157 10.1.10.3:53 10128 opened - - - - - -
+probe 10 flow udp 10.1.10.1:64363 10.1.10.3:53 10128 opened - - - - - -
+peer 10 read
+peer 10 dns-way fallback
+peer 10 dns-answers odoh 0 doh 0 dot 0 network 48 failed 0 local 0 stale 0 cached 0
+peer 10 counters length=86 owner_unknown=3 udp_ambiguous=0 udp_late=0
+peer 10 observer running=true since=-
+peer 10 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+peer 10 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+peer 10 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:42672 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:25435 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:30125 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:12952 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:57920 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:26604 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:41652 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:13022 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:47951 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:13466 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:21661 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:22989 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:5979 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:61117 10.1.10.3:53 10192 opened - - - - - -
+peer 10 flow udp 10.1.10.1:26157 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:64363 10.1.10.3:53 10128 opened - - - - - -
+peer 10 flow udp 10.1.10.1:34778 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:62601 10.1.10.3:53 10194 opened - - - - - -
+peer 10 flow udp 10.1.10.1:54223 10.1.10.3:53 10132 opened - - - - - -
+peer 10 flow udp 10.1.10.1:22241 10.1.10.3:53 10132 opened - - - - - -
+probe 11 read
+probe 11 dns-way fallback
+probe 11 dns-answers odoh 0 doh 0 dot 0 network 52 failed 0 local 0 stale 0 cached 0
+probe 11 counters length=86 owner_unknown=3 udp_ambiguous=0 udp_late=0
+probe 11 observer running=true since=-
+probe 11 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+probe 11 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+probe 11 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:42672 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:25435 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:30125 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:12952 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:57920 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:26604 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:41652 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:13022 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:47951 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:13466 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:21661 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:22989 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:5979 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:61117 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:26157 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:64363 10.1.10.3:53 10128 opened - - - - - -
+probe 11 flow udp 10.1.10.1:34778 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:62601 10.1.10.3:53 10194 opened - - - - - -
+probe 11 flow udp 10.1.10.1:54223 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:22241 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:30201 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:37393 10.1.10.3:53 10192 opened - - - - - -
+probe 11 flow udp 10.1.10.1:62383 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:32679 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:3179 10.1.10.3:53 10132 opened - - - - - -
+probe 11 flow udp 10.1.10.1:15892 10.1.10.3:53 10132 opened - - - - - -
+peer 11 read
+peer 11 dns-way fallback
+peer 11 dns-answers odoh 0 doh 0 dot 0 network 58 failed 0 local 0 stale 0 cached 0
+peer 11 counters length=86 owner_unknown=3 udp_ambiguous=0 udp_late=0
+peer 11 observer running=true since=-
+peer 11 flow udp 10.1.10.1:3681 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:3971 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:35403 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:52773 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:53185 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:23630 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49096 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10105 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:12480 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:10781 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:16991 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:32325 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:5703 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:48542 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:49162 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:48287 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:13537 10.1.10.3:53 10156 opened - - - - - -
+peer 11 flow udp 10.1.10.1:32524 10.1.10.3:53 10156 opened - - - - - -
+peer 11 flow udp 10.1.10.1:58995 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:36855 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:47218 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:44297 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:50847 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:44927 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:31234 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:56215 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:39810 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:34790 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:59823 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:47988 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:42672 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:25435 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:30125 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:12952 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:57920 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:26604 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:41652 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:13022 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:47951 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:13466 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:21661 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:22989 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:5979 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:61117 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:26157 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:64363 10.1.10.3:53 10128 opened - - - - - -
+peer 11 flow udp 10.1.10.1:34778 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:62601 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:54223 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:22241 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:30201 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:37393 10.1.10.3:53 10192 opened - - - - - -
+peer 11 flow udp 10.1.10.1:62383 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:32679 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:3179 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:15892 10.1.10.3:53 10132 opened - - - - - -
+peer 11 flow udp 10.1.10.1:63167 10.1.10.3:53 10194 opened - - - - - -
+peer 11 flow udp 10.1.10.1:53721 10.1.10.3:53 10194 opened - - - - - -
+block 2 ttl=normal netid=104 previous_netid=103 uncached=off
+start 2 read
+start 2 dns-way none
+start 2 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 2 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+start 2 observer running=true since=-
+start 2 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+start 2 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+start 2 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+start 2 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 12 read
+probe 12 dns-way fallback
+probe 12 dns-answers odoh 0 doh 0 dot 0 network 6 failed 0 local 0 stale 0 cached 0
+probe 12 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 12 observer running=true since=-
+probe 12 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+probe 12 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+probe 12 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+probe 12 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 12 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+probe 12 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+peer 12 read
+peer 12 dns-way fallback
+peer 12 dns-answers odoh 0 doh 0 dot 0 network 6 failed 0 local 0 stale 0 cached 0
+peer 12 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 12 observer running=true since=-
+peer 12 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+peer 12 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+peer 12 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+peer 12 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+peer 12 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+peer 12 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+probe 13 read
+probe 13 dns-way fallback
+probe 13 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+probe 13 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 13 observer running=true since=-
+probe 13 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+probe 13 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+probe 13 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+probe 13 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 13 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+probe 13 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+probe 13 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+probe 13 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+probe 13 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+probe 13 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+peer 13 read
+peer 13 dns-way fallback
+peer 13 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+peer 13 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 13 observer running=true since=-
+peer 13 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+peer 13 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+peer 13 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+peer 13 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+peer 13 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+peer 13 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+peer 13 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+peer 13 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+peer 13 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+peer 13 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+probe 14 read
+probe 14 dns-way fallback
+probe 14 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+probe 14 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 14 observer running=true since=-
+probe 14 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+probe 14 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+probe 14 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+probe 14 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 14 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+probe 14 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+probe 14 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+probe 14 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+probe 14 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+probe 14 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+probe 14 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+probe 14 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+peer 14 read
+peer 14 dns-way fallback
+peer 14 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+peer 14 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 14 observer running=true since=-
+peer 14 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+peer 14 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+peer 14 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+peer 14 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+peer 14 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+peer 14 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+peer 14 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+peer 14 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+peer 14 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+peer 14 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+peer 14 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+peer 14 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+probe 15 read
+probe 15 dns-way fallback
+probe 15 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+probe 15 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 15 observer running=true since=-
+probe 15 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+probe 15 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+probe 15 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+probe 15 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 15 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+probe 15 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+probe 15 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:57933 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:65473 10.1.10.3:53 10192 opened - - - - - -
+probe 15 flow udp 10.1.10.1:50828 10.1.10.3:53 10156 opened - - - - - -
+peer 15 read
+peer 15 dns-way fallback
+peer 15 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+peer 15 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 15 observer running=true since=-
+peer 15 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+peer 15 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+peer 15 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+peer 15 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+peer 15 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+peer 15 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+peer 15 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:57933 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:65473 10.1.10.3:53 10192 opened - - - - - -
+peer 15 flow udp 10.1.10.1:50828 10.1.10.3:53 10156 opened - - - - - -
+peer 15 flow udp 10.1.10.1:13662 10.1.10.3:53 10156 opened - - - - - -
+probe 16 read
+probe 16 dns-way fallback
+probe 16 dns-answers odoh 0 doh 0 dot 0 network 18 failed 0 local 0 stale 0 cached 0
+probe 16 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 16 observer running=true since=-
+probe 16 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+probe 16 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+probe 16 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+probe 16 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 16 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+probe 16 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+probe 16 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:57933 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:65473 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:50828 10.1.10.3:53 10156 opened - - - - - -
+probe 16 flow udp 10.1.10.1:13662 10.1.10.3:53 10156 opened - - - - - -
+probe 16 flow udp 10.1.10.1:50589 10.1.10.3:53 10192 opened - - - - - -
+probe 16 flow udp 10.1.10.1:47739 10.1.10.3:53 10192 opened - - - - - -
+peer 16 read
+peer 16 dns-way fallback
+peer 16 dns-answers odoh 0 doh 0 dot 0 network 18 failed 0 local 0 stale 0 cached 0
+peer 16 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 16 observer running=true since=-
+peer 16 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+peer 16 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+peer 16 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+peer 16 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+peer 16 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+peer 16 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+peer 16 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:57933 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:65473 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:50828 10.1.10.3:53 10156 opened - - - - - -
+peer 16 flow udp 10.1.10.1:13662 10.1.10.3:53 10156 opened - - - - - -
+peer 16 flow udp 10.1.10.1:50589 10.1.10.3:53 10192 opened - - - - - -
+peer 16 flow udp 10.1.10.1:47739 10.1.10.3:53 10192 opened - - - - - -
+probe 17 read
+probe 17 dns-way fallback
+probe 17 dns-answers odoh 0 doh 0 dot 0 network 24 failed 0 local 0 stale 0 cached 0
+probe 17 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 17 observer running=true since=-
+probe 17 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+probe 17 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+probe 17 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+probe 17 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+probe 17 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+probe 17 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+probe 17 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:57933 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:65473 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:50828 10.1.10.3:53 10156 opened - - - - - -
+probe 17 flow udp 10.1.10.1:13662 10.1.10.3:53 10156 opened - - - - - -
+probe 17 flow udp 10.1.10.1:50589 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:47739 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:31081 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:41259 10.1.10.3:53 10192 opened - - - - - -
+probe 17 flow udp 10.1.10.1:42227 10.1.10.3:53 10132 opened - - - - - -
+probe 17 flow udp 10.1.10.1:42303 10.1.10.3:53 10132 opened - - - - - -
+probe 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:17872 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:41302 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:42826 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 17 flow udp 10.1.10.1:2645 10.1.10.3:53 10132 opened - - - - - -
+probe 17 flow udp 10.1.10.1:55350 10.1.10.3:53 10132 opened - - - - - -
+probe 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:46053 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 17 flow udp 10.1.10.1:43690 10.1.10.3:53 10132 opened - - - - - -
+probe 17 flow udp 10.1.10.1:31223 10.1.10.3:53 10132 opened - - - - - -
+peer 17 read
+peer 17 dns-way fallback
+peer 17 dns-answers odoh 0 doh 0 dot 0 network 26 failed 0 local 0 stale 0 cached 0
+peer 17 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 17 observer running=true since=-
+peer 17 flow udp 10.1.10.1:31028 10.1.10.3:53 10128 opened - - - - - -
+peer 17 flow udp 10.1.10.1:39840 10.1.10.3:53 10128 opened - - - - - -
+peer 17 flow udp 10.1.10.1:23131 10.1.10.3:53 10146 opened - - - - - -
+peer 17 flow udp 10.1.10.1:15537 10.1.10.3:53 10146 opened - - - - - -
+peer 17 flow udp 10.1.10.1:24636 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:56182 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:65246 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:41177 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:24687 10.1.10.3:53 10128 opened - - - - - -
+peer 17 flow udp 10.1.10.1:31456 10.1.10.3:53 10128 opened - - - - - -
+peer 17 flow udp 10.1.10.1:26648 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:10871 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:57933 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:65473 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:50828 10.1.10.3:53 10156 opened - - - - - -
+peer 17 flow udp 10.1.10.1:13662 10.1.10.3:53 10156 opened - - - - - -
+peer 17 flow udp 10.1.10.1:50589 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:47739 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:31081 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:41259 10.1.10.3:53 10192 opened - - - - - -
+peer 17 flow udp 10.1.10.1:42227 10.1.10.3:53 10132 opened - - - - - -
+peer 17 flow udp 10.1.10.1:42303 10.1.10.3:53 10132 opened - - - - - -
+peer 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:17872 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:41302 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:42826 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 17 flow udp 10.1.10.1:2645 10.1.10.3:53 10132 opened - - - - - -
+peer 17 flow udp 10.1.10.1:55350 10.1.10.3:53 10132 opened - - - - - -
+peer 17 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:46053 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 17 flow udp 10.1.10.1:43690 10.1.10.3:53 10132 opened - - - - - -
+peer 17 flow udp 10.1.10.1:31223 10.1.10.3:53 10132 opened - - - - - -
+block 3 ttl=zero netid=105 previous_netid=104 uncached=on
+start 3 read
+start 3 dns-way none
+start 3 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 3 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+start 3 observer running=true since=-
+probe 18 read
+probe 18 dns-way fallback
+probe 18 dns-answers odoh 0 doh 0 dot 0 network 2 failed 0 local 0 stale 0 cached 0
+probe 18 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 18 observer running=true since=-
+probe 18 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+probe 18 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+probe 18 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+probe 18 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 18 read
+peer 18 dns-way fallback
+peer 18 dns-answers odoh 0 doh 0 dot 0 network 6 failed 0 local 0 stale 0 cached 0
+peer 18 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 18 observer running=true since=-
+peer 18 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+peer 18 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+peer 18 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+peer 18 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 18 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+peer 18 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+probe 19 read
+probe 19 dns-way fallback
+probe 19 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+probe 19 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 19 observer running=true since=-
+probe 19 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+probe 19 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+probe 19 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+probe 19 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+probe 19 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+probe 19 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+probe 19 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+probe 19 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+probe 19 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+probe 19 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+peer 19 read
+peer 19 dns-way fallback
+peer 19 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+peer 19 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 19 observer running=true since=-
+peer 19 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+peer 19 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+peer 19 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+peer 19 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 19 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+peer 19 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+peer 19 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+peer 19 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+peer 19 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+peer 19 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+peer 19 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+peer 19 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+probe 20 read
+probe 20 dns-way fallback
+probe 20 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+probe 20 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 20 observer running=true since=-
+probe 20 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+probe 20 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+probe 20 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+probe 20 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+probe 20 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+probe 20 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+probe 20 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+probe 20 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+probe 20 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+probe 20 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+probe 20 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+probe 20 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+probe 20 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+probe 20 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+peer 20 read
+peer 20 dns-way fallback
+peer 20 dns-answers odoh 0 doh 0 dot 0 network 16 failed 0 local 0 stale 0 cached 0
+peer 20 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 20 observer running=true since=-
+peer 20 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+peer 20 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+peer 20 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+peer 20 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 20 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+peer 20 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+peer 20 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+peer 20 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+peer 20 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+peer 20 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+peer 20 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+peer 20 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+peer 20 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+peer 20 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+peer 20 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+peer 20 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+probe 21 read
+probe 21 dns-way fallback
+probe 21 dns-answers odoh 0 doh 0 dot 0 network 20 failed 0 local 0 stale 0 cached 0
+probe 21 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 21 observer running=true since=-
+probe 21 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+probe 21 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+probe 21 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+probe 21 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+probe 21 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+probe 21 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+probe 21 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+probe 21 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+probe 21 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+probe 21 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+probe 21 flow udp 10.1.10.1:58918 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:17716 10.1.10.3:53 10192 opened - - - - - -
+probe 21 flow udp 10.1.10.1:24419 10.1.10.3:53 10128 opened - - - - - -
+probe 21 flow udp 10.1.10.1:15595 10.1.10.3:53 10128 opened - - - - - -
+peer 21 read
+peer 21 dns-way fallback
+peer 21 dns-answers odoh 0 doh 0 dot 0 network 22 failed 0 local 0 stale 0 cached 0
+peer 21 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 21 observer running=true since=-
+peer 21 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+peer 21 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 21 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+peer 21 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+peer 21 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:58918 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:17716 10.1.10.3:53 10192 opened - - - - - -
+peer 21 flow udp 10.1.10.1:24419 10.1.10.3:53 10128 opened - - - - - -
+peer 21 flow udp 10.1.10.1:15595 10.1.10.3:53 10128 opened - - - - - -
+peer 21 flow udp 10.1.10.1:43548 10.1.10.3:53 10194 opened - - - - - -
+peer 21 flow udp 10.1.10.1:52400 10.1.10.3:53 10194 opened - - - - - -
+probe 22 read
+probe 22 dns-way fallback
+probe 22 dns-answers odoh 0 doh 0 dot 0 network 28 failed 0 local 0 stale 0 cached 0
+probe 22 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 22 observer running=true since=-
+probe 22 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+probe 22 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+probe 22 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+probe 22 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+probe 22 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:58918 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:17716 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:24419 10.1.10.3:53 10128 opened - - - - - -
+probe 22 flow udp 10.1.10.1:15595 10.1.10.3:53 10128 opened - - - - - -
+probe 22 flow udp 10.1.10.1:43548 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:52400 10.1.10.3:53 10194 opened - - - - - -
+probe 22 flow udp 10.1.10.1:18492 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:43985 10.1.10.3:53 10192 opened - - - - - -
+probe 22 flow udp 10.1.10.1:15071 10.1.10.3:53 10132 opened - - - - - -
+probe 22 flow udp 10.1.10.1:55949 10.1.10.3:53 10132 opened - - - - - -
+probe 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49075 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:15868 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:40804 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 22 flow udp 10.1.10.1:21827 10.1.10.3:53 10132 opened - - - - - -
+probe 22 flow udp 10.1.10.1:1210 10.1.10.3:53 10132 opened - - - - - -
+probe 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:60557 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 22 read
+peer 22 dns-way fallback
+peer 22 dns-answers odoh 0 doh 0 dot 0 network 34 failed 0 local 0 stale 0 cached 0
+peer 22 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 22 observer running=true since=-
+peer 22 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+peer 22 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 22 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+peer 22 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+peer 22 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:58918 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:17716 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:24419 10.1.10.3:53 10128 opened - - - - - -
+peer 22 flow udp 10.1.10.1:15595 10.1.10.3:53 10128 opened - - - - - -
+peer 22 flow udp 10.1.10.1:43548 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:52400 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:18492 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:43985 10.1.10.3:53 10192 opened - - - - - -
+peer 22 flow udp 10.1.10.1:15071 10.1.10.3:53 10132 opened - - - - - -
+peer 22 flow udp 10.1.10.1:55949 10.1.10.3:53 10132 opened - - - - - -
+peer 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49075 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:15868 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:40804 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 22 flow udp 10.1.10.1:21827 10.1.10.3:53 10132 opened - - - - - -
+peer 22 flow udp 10.1.10.1:1210 10.1.10.3:53 10132 opened - - - - - -
+peer 22 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:60557 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 22 flow udp 10.1.10.1:33626 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:40202 10.1.10.3:53 10194 opened - - - - - -
+peer 22 flow udp 10.1.10.1:64362 10.1.10.3:53 10128 opened - - - - - -
+peer 22 flow udp 10.1.10.1:9663 10.1.10.3:53 10128 opened - - - - - -
+probe 23 read
+probe 23 dns-way fallback
+probe 23 dns-answers odoh 0 doh 0 dot 0 network 38 failed 0 local 0 stale 0 cached 0
+probe 23 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+probe 23 observer running=true since=-
+probe 23 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+probe 23 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+probe 23 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+probe 23 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+probe 23 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:58918 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:17716 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:24419 10.1.10.3:53 10128 opened - - - - - -
+probe 23 flow udp 10.1.10.1:15595 10.1.10.3:53 10128 opened - - - - - -
+probe 23 flow udp 10.1.10.1:43548 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:52400 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:18492 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:43985 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:15071 10.1.10.3:53 10132 opened - - - - - -
+probe 23 flow udp 10.1.10.1:55949 10.1.10.3:53 10132 opened - - - - - -
+probe 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49075 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:15868 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:40804 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 23 flow udp 10.1.10.1:21827 10.1.10.3:53 10132 opened - - - - - -
+probe 23 flow udp 10.1.10.1:1210 10.1.10.3:53 10132 opened - - - - - -
+probe 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:60557 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 23 flow udp 10.1.10.1:33626 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:40202 10.1.10.3:53 10194 opened - - - - - -
+probe 23 flow udp 10.1.10.1:64362 10.1.10.3:53 10128 opened - - - - - -
+probe 23 flow udp 10.1.10.1:9663 10.1.10.3:53 10128 opened - - - - - -
+probe 23 flow udp 10.1.10.1:10940 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:36544 10.1.10.3:53 10192 opened - - - - - -
+probe 23 flow udp 10.1.10.1:11996 10.1.10.3:53 10131 opened - - - - - -
+probe 23 flow udp 10.1.10.1:34427 10.1.10.3:53 10131 opened - - - - - -
+peer 23 read
+peer 23 dns-way fallback
+peer 23 dns-answers odoh 0 doh 0 dot 0 network 42 failed 0 local 0 stale 0 cached 0
+peer 23 counters length=86 owner_unknown=2 udp_ambiguous=0 udp_late=0
+peer 23 observer running=true since=-
+peer 23 flow udp 10.1.10.1:57768 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:50653 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:7636 10.1.10.3:53 10156 opened - - - - - -
+peer 23 flow udp 10.1.10.1:32723 10.1.10.3:53 10156 opened - - - - - -
+peer 23 flow udp 10.1.10.1:23825 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:32330 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:1038 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:60935 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:1618 10.1.10.3:53 10128 opened - - - - - -
+peer 23 flow udp 10.1.10.1:6214 10.1.10.3:53 10128 opened - - - - - -
+peer 23 flow udp 10.1.10.1:18406 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:22584 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:39098 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:46677 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:45106 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:23074 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:58918 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:17716 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:24419 10.1.10.3:53 10128 opened - - - - - -
+peer 23 flow udp 10.1.10.1:15595 10.1.10.3:53 10128 opened - - - - - -
+peer 23 flow udp 10.1.10.1:43548 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:52400 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:18492 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:43985 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:15071 10.1.10.3:53 10132 opened - - - - - -
+peer 23 flow udp 10.1.10.1:55949 10.1.10.3:53 10132 opened - - - - - -
+peer 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:49075 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:15868 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:40804 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 23 flow udp 10.1.10.1:21827 10.1.10.3:53 10132 opened - - - - - -
+peer 23 flow udp 10.1.10.1:1210 10.1.10.3:53 10132 opened - - - - - -
+peer 23 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:60557 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 23 flow udp 10.1.10.1:33626 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:40202 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:64362 10.1.10.3:53 10128 opened - - - - - -
+peer 23 flow udp 10.1.10.1:9663 10.1.10.3:53 10128 opened - - - - - -
+peer 23 flow udp 10.1.10.1:10940 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:36544 10.1.10.3:53 10192 opened - - - - - -
+peer 23 flow udp 10.1.10.1:11996 10.1.10.3:53 10131 opened - - - - - -
+peer 23 flow udp 10.1.10.1:34427 10.1.10.3:53 10131 opened - - - - - -
+peer 23 flow udp 10.1.10.1:52512 10.1.10.3:53 10194 opened - - - - - -
+peer 23 flow udp 10.1.10.1:33949 10.1.10.3:53 10194 opened - - - - - -
+block 4 ttl=normal netid=106 previous_netid=105 uncached=off
+start 4 read
+start 4 dns-way none
+start 4 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 4 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+start 4 observer running=true since=-
+probe 24 read
+probe 24 dns-way fallback
+probe 24 dns-answers odoh 0 doh 0 dot 0 network 4 failed 0 local 0 stale 0 cached 0
+probe 24 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 24 observer running=true since=-
+probe 24 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+probe 24 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+probe 24 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+probe 24 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+peer 24 read
+peer 24 dns-way fallback
+peer 24 dns-answers odoh 0 doh 0 dot 0 network 4 failed 0 local 0 stale 0 cached 0
+peer 24 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 24 observer running=true since=-
+peer 24 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+peer 24 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+peer 24 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+peer 24 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+probe 25 read
+probe 25 dns-way fallback
+probe 25 dns-answers odoh 0 doh 0 dot 0 network 6 failed 0 local 0 stale 0 cached 0
+probe 25 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 25 observer running=true since=-
+probe 25 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+probe 25 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+probe 25 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+probe 25 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+probe 25 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+probe 25 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+peer 25 read
+peer 25 dns-way fallback
+peer 25 dns-answers odoh 0 doh 0 dot 0 network 6 failed 0 local 0 stale 0 cached 0
+peer 25 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 25 observer running=true since=-
+peer 25 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+peer 25 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+peer 25 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+peer 25 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+peer 25 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+peer 25 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+probe 26 read
+probe 26 dns-way fallback
+probe 26 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+probe 26 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 26 observer running=true since=-
+probe 26 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+probe 26 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+probe 26 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+probe 26 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+probe 26 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+probe 26 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+probe 26 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+probe 26 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+peer 26 read
+peer 26 dns-way fallback
+peer 26 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+peer 26 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 26 observer running=true since=-
+peer 26 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+peer 26 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+peer 26 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+peer 26 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+peer 26 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+peer 26 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+peer 26 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+peer 26 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+probe 27 read
+probe 27 dns-way fallback
+probe 27 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+probe 27 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 27 observer running=true since=-
+probe 27 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+probe 27 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+probe 27 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:52070 10.1.10.3:53 10192 opened - - - - - -
+probe 27 flow udp 10.1.10.1:11247 10.1.10.3:53 10192 opened - - - - - -
+peer 27 read
+peer 27 dns-way fallback
+peer 27 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+peer 27 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 27 observer running=true since=-
+peer 27 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+peer 27 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+peer 27 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:52070 10.1.10.3:53 10192 opened - - - - - -
+peer 27 flow udp 10.1.10.1:11247 10.1.10.3:53 10192 opened - - - - - -
+probe 28 read
+probe 28 dns-way fallback
+probe 28 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+probe 28 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 28 observer running=true since=-
+probe 28 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+probe 28 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+probe 28 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:52070 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:11247 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:61904 10.1.10.3:53 10192 opened - - - - - -
+probe 28 flow udp 10.1.10.1:64288 10.1.10.3:53 10192 opened - - - - - -
+peer 28 read
+peer 28 dns-way fallback
+peer 28 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+peer 28 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 28 observer running=true since=-
+peer 28 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+peer 28 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+peer 28 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:52070 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:11247 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:61904 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:64288 10.1.10.3:53 10192 opened - - - - - -
+peer 28 flow udp 10.1.10.1:12635 10.1.10.3:53 10128 opened - - - - - -
+peer 28 flow udp 10.1.10.1:5989 10.1.10.3:53 10128 opened - - - - - -
+probe 29 read
+probe 29 dns-way fallback
+probe 29 dns-answers odoh 0 doh 0 dot 0 network 16 failed 0 local 0 stale 0 cached 0
+probe 29 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 29 observer running=true since=-
+probe 29 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+probe 29 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+probe 29 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:52070 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:11247 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:61904 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:64288 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:12635 10.1.10.3:53 10128 opened - - - - - -
+probe 29 flow udp 10.1.10.1:5989 10.1.10.3:53 10128 opened - - - - - -
+probe 29 flow udp 10.1.10.1:31184 10.1.10.3:53 10192 opened - - - - - -
+probe 29 flow udp 10.1.10.1:51845 10.1.10.3:53 10192 opened - - - - - -
+peer 29 read
+peer 29 dns-way fallback
+peer 29 dns-answers odoh 0 doh 0 dot 0 network 16 failed 0 local 0 stale 0 cached 0
+peer 29 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 29 observer running=true since=-
+peer 29 flow udp 10.1.10.1:21163 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:37312 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:27279 10.1.10.3:53 10156 opened - - - - - -
+peer 29 flow udp 10.1.10.1:35583 10.1.10.3:53 10156 opened - - - - - -
+peer 29 flow udp 10.1.10.1:30153 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:57537 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:55515 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:55722 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:52070 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:11247 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:61904 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:64288 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:12635 10.1.10.3:53 10128 opened - - - - - -
+peer 29 flow udp 10.1.10.1:5989 10.1.10.3:53 10128 opened - - - - - -
+peer 29 flow udp 10.1.10.1:31184 10.1.10.3:53 10192 opened - - - - - -
+peer 29 flow udp 10.1.10.1:51845 10.1.10.3:53 10192 opened - - - - - -
+block 5 ttl=zero netid=107 previous_netid=106 uncached=on
+start 5 read
+start 5 dns-way none
+start 5 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 5 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+start 5 observer running=true since=-
+probe 30 read
+probe 30 dns-way fallback
+probe 30 dns-answers odoh 0 doh 0 dot 0 network 2 failed 0 local 0 stale 0 cached 0
+probe 30 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 30 observer running=true since=-
+probe 30 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+probe 30 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 30 read
+peer 30 dns-way fallback
+peer 30 dns-answers odoh 0 doh 0 dot 0 network 4 failed 0 local 0 stale 0 cached 0
+peer 30 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 30 observer running=true since=-
+peer 30 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+peer 30 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 30 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+peer 30 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+peer 30 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+peer 30 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+probe 31 read
+probe 31 dns-way fallback
+probe 31 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+probe 31 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 31 observer running=true since=-
+probe 31 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+probe 31 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+probe 31 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+probe 31 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+probe 31 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+probe 31 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+probe 31 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+probe 31 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+probe 31 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+probe 31 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+peer 31 read
+peer 31 dns-way fallback
+peer 31 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+peer 31 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 31 observer running=true since=-
+peer 31 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+peer 31 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 31 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+peer 31 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+peer 31 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+peer 31 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+peer 31 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+peer 31 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+peer 31 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+peer 31 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+peer 31 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+peer 31 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+probe 32 read
+probe 32 dns-way fallback
+probe 32 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+probe 32 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 32 observer running=true since=-
+probe 32 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+probe 32 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+probe 32 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+probe 32 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+probe 32 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+probe 32 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+probe 32 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+probe 32 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+probe 32 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+probe 32 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+probe 32 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+probe 32 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+probe 32 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+probe 32 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+peer 32 read
+peer 32 dns-way fallback
+peer 32 dns-answers odoh 0 doh 0 dot 0 network 16 failed 0 local 0 stale 0 cached 0
+peer 32 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 32 observer running=true since=-
+peer 32 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+peer 32 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 32 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+peer 32 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+peer 32 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+peer 32 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+peer 32 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+peer 32 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+peer 32 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+peer 32 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+peer 32 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+peer 32 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+peer 32 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+peer 32 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+peer 32 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+peer 32 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+probe 33 read
+probe 33 dns-way fallback
+probe 33 dns-answers odoh 0 doh 0 dot 0 network 18 failed 0 local 0 stale 0 cached 0
+probe 33 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 33 observer running=true since=-
+probe 33 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+probe 33 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+probe 33 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+probe 33 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+probe 33 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+probe 33 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+probe 33 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+probe 33 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+probe 33 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+probe 33 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+probe 33 flow udp 10.1.10.1:61750 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:11922 10.1.10.3:53 10192 opened - - - - - -
+probe 33 flow udp 10.1.10.1:36178 10.1.10.3:53 10128 opened - - - - - -
+probe 33 flow udp 10.1.10.1:32403 10.1.10.3:53 10128 opened - - - - - -
+peer 33 read
+peer 33 dns-way fallback
+peer 33 dns-answers odoh 0 doh 0 dot 0 network 22 failed 0 local 0 stale 0 cached 0
+peer 33 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 33 observer running=true since=-
+peer 33 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+peer 33 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+peer 33 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+peer 33 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+peer 33 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:61750 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:11922 10.1.10.3:53 10192 opened - - - - - -
+peer 33 flow udp 10.1.10.1:36178 10.1.10.3:53 10128 opened - - - - - -
+peer 33 flow udp 10.1.10.1:32403 10.1.10.3:53 10128 opened - - - - - -
+peer 33 flow udp 10.1.10.1:16979 10.1.10.3:53 10194 opened - - - - - -
+peer 33 flow udp 10.1.10.1:29684 10.1.10.3:53 10194 opened - - - - - -
+probe 34 read
+probe 34 dns-way fallback
+probe 34 dns-answers odoh 0 doh 0 dot 0 network 24 failed 0 local 0 stale 0 cached 0
+probe 34 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 34 observer running=true since=-
+probe 34 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+probe 34 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+probe 34 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+probe 34 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+probe 34 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:61750 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:11922 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:36178 10.1.10.3:53 10128 opened - - - - - -
+probe 34 flow udp 10.1.10.1:32403 10.1.10.3:53 10128 opened - - - - - -
+probe 34 flow udp 10.1.10.1:16979 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:29684 10.1.10.3:53 10194 opened - - - - - -
+probe 34 flow udp 10.1.10.1:27736 10.1.10.3:53 10192 opened - - - - - -
+probe 34 flow udp 10.1.10.1:41584 10.1.10.3:53 10192 opened - - - - - -
+peer 34 read
+peer 34 dns-way fallback
+peer 34 dns-answers odoh 0 doh 0 dot 0 network 26 failed 0 local 0 stale 0 cached 0
+peer 34 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 34 observer running=true since=-
+peer 34 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+peer 34 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+peer 34 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+peer 34 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+peer 34 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:61750 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:11922 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:36178 10.1.10.3:53 10128 opened - - - - - -
+peer 34 flow udp 10.1.10.1:32403 10.1.10.3:53 10128 opened - - - - - -
+peer 34 flow udp 10.1.10.1:16979 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:29684 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:27736 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:41584 10.1.10.3:53 10192 opened - - - - - -
+peer 34 flow udp 10.1.10.1:12522 10.1.10.3:53 10194 opened - - - - - -
+peer 34 flow udp 10.1.10.1:27615 10.1.10.3:53 10194 opened - - - - - -
+probe 35 read
+probe 35 dns-way fallback
+probe 35 dns-answers odoh 0 doh 0 dot 0 network 28 failed 0 local 0 stale 0 cached 0
+probe 35 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 35 observer running=true since=-
+probe 35 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+probe 35 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+probe 35 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+probe 35 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+probe 35 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:61750 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:11922 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:36178 10.1.10.3:53 10128 opened - - - - - -
+probe 35 flow udp 10.1.10.1:32403 10.1.10.3:53 10128 opened - - - - - -
+probe 35 flow udp 10.1.10.1:16979 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:29684 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:27736 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:41584 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:12522 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:27615 10.1.10.3:53 10194 opened - - - - - -
+probe 35 flow udp 10.1.10.1:31552 10.1.10.3:53 10192 opened - - - - - -
+probe 35 flow udp 10.1.10.1:29714 10.1.10.3:53 10192 opened - - - - - -
+peer 35 read
+peer 35 dns-way fallback
+peer 35 dns-answers odoh 0 doh 0 dot 0 network 30 failed 0 local 0 stale 0 cached 0
+peer 35 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 35 observer running=true since=-
+peer 35 flow udp 10.1.10.1:64659 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:16692 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:50998 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:8970 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:38527 10.1.10.3:53 10156 opened - - - - - -
+peer 35 flow udp 10.1.10.1:10114 10.1.10.3:53 10156 opened - - - - - -
+peer 35 flow udp 10.1.10.1:25461 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:55341 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:53585 10.1.10.3:53 10128 opened - - - - - -
+peer 35 flow udp 10.1.10.1:44454 10.1.10.3:53 10128 opened - - - - - -
+peer 35 flow udp 10.1.10.1:33438 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:44178 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:1458 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:56993 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:44982 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:16786 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:61750 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:11922 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:36178 10.1.10.3:53 10128 opened - - - - - -
+peer 35 flow udp 10.1.10.1:32403 10.1.10.3:53 10128 opened - - - - - -
+peer 35 flow udp 10.1.10.1:16979 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:29684 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:27736 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:41584 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:12522 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:27615 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:31552 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:29714 10.1.10.3:53 10192 opened - - - - - -
+peer 35 flow udp 10.1.10.1:1511 10.1.10.3:53 10194 opened - - - - - -
+peer 35 flow udp 10.1.10.1:28334 10.1.10.3:53 10194 opened - - - - - -
+block 6 ttl=normal netid=108 previous_netid=107 uncached=off
+start 6 read
+start 6 dns-way none
+start 6 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 6 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+start 6 observer running=true since=-
+probe 36 read
+probe 36 dns-way fallback
+probe 36 dns-answers odoh 0 doh 0 dot 0 network 2 failed 0 local 0 stale 0 cached 0
+probe 36 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 36 observer running=true since=-
+probe 36 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+probe 36 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+peer 36 read
+peer 36 dns-way fallback
+peer 36 dns-answers odoh 0 doh 0 dot 0 network 2 failed 0 local 0 stale 0 cached 0
+peer 36 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 36 observer running=true since=-
+peer 36 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+peer 36 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+probe 37 read
+probe 37 dns-way fallback
+probe 37 dns-answers odoh 0 doh 0 dot 0 network 4 failed 0 local 0 stale 0 cached 0
+probe 37 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 37 observer running=true since=-
+probe 37 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+probe 37 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+probe 37 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+probe 37 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+peer 37 read
+peer 37 dns-way fallback
+peer 37 dns-answers odoh 0 doh 0 dot 0 network 4 failed 0 local 0 stale 0 cached 0
+peer 37 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 37 observer running=true since=-
+peer 37 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+peer 37 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+peer 37 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+peer 37 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+peer 37 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+peer 37 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+probe 38 read
+probe 38 dns-way fallback
+probe 38 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+probe 38 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 38 observer running=true since=-
+probe 38 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+probe 38 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+probe 38 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+probe 38 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+probe 38 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+probe 38 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+probe 38 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+probe 38 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+peer 38 read
+peer 38 dns-way fallback
+peer 38 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+peer 38 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 38 observer running=true since=-
+peer 38 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+peer 38 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+peer 38 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+peer 38 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+peer 38 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+peer 38 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+peer 38 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+peer 38 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+probe 39 read
+probe 39 dns-way fallback
+probe 39 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+probe 39 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 39 observer running=true since=-
+probe 39 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+probe 39 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+probe 39 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:36340 10.1.10.3:53 10192 opened - - - - - -
+probe 39 flow udp 10.1.10.1:48405 10.1.10.3:53 10192 opened - - - - - -
+peer 39 read
+peer 39 dns-way fallback
+peer 39 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+peer 39 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 39 observer running=true since=-
+peer 39 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+peer 39 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+peer 39 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:36340 10.1.10.3:53 10192 opened - - - - - -
+peer 39 flow udp 10.1.10.1:48405 10.1.10.3:53 10192 opened - - - - - -
+probe 40 read
+probe 40 dns-way fallback
+probe 40 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+probe 40 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 40 observer running=true since=-
+probe 40 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+probe 40 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+probe 40 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:36340 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:48405 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:7319 10.1.10.3:53 10192 opened - - - - - -
+probe 40 flow udp 10.1.10.1:49033 10.1.10.3:53 10192 opened - - - - - -
+peer 40 read
+peer 40 dns-way fallback
+peer 40 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+peer 40 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 40 observer running=true since=-
+peer 40 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+peer 40 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+peer 40 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:36340 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:48405 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:7319 10.1.10.3:53 10192 opened - - - - - -
+peer 40 flow udp 10.1.10.1:49033 10.1.10.3:53 10192 opened - - - - - -
+probe 41 read
+probe 41 dns-way fallback
+probe 41 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+probe 41 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+probe 41 observer running=true since=-
+probe 41 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+probe 41 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+probe 41 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:36340 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:48405 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:7319 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:49033 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:48250 10.1.10.3:53 10192 opened - - - - - -
+probe 41 flow udp 10.1.10.1:52375 10.1.10.3:53 10192 opened - - - - - -
+peer 41 read
+peer 41 dns-way fallback
+peer 41 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+peer 41 counters length=86 owner_unknown=1 udp_ambiguous=0 udp_late=0
+peer 41 observer running=true since=-
+peer 41 flow udp 10.1.10.1:5499 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:30072 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:46763 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:29265 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:1570 10.1.10.3:53 10156 opened - - - - - -
+peer 41 flow udp 10.1.10.1:19041 10.1.10.3:53 10156 opened - - - - - -
+peer 41 flow udp 10.1.10.1:16352 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:25875 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:36340 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:48405 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:7319 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:49033 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:48250 10.1.10.3:53 10192 opened - - - - - -
+peer 41 flow udp 10.1.10.1:52375 10.1.10.3:53 10192 opened - - - - - -
+block 7 ttl=zero netid=109 previous_netid=108 uncached=on
+start 7 read
+start 7 dns-way none
+start 7 dns-answers odoh 0 doh 0 dot 0 network 0 failed 0 local 0 stale 0 cached 0
+start 7 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+start 7 observer running=true since=-
+probe 42 read
+probe 42 dns-way fallback
+probe 42 dns-answers odoh 0 doh 0 dot 0 network 2 failed 0 local 0 stale 0 cached 0
+probe 42 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 42 observer running=true since=-
+probe 42 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+probe 42 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 42 read
+peer 42 dns-way fallback
+peer 42 dns-answers odoh 0 doh 0 dot 0 network 4 failed 0 local 0 stale 0 cached 0
+peer 42 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 42 observer running=true since=-
+peer 42 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+peer 42 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 42 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+peer 42 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+probe 43 read
+probe 43 dns-way fallback
+probe 43 dns-answers odoh 0 doh 0 dot 0 network 6 failed 0 local 0 stale 0 cached 0
+probe 43 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 43 observer running=true since=-
+probe 43 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+probe 43 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+probe 43 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+probe 43 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+probe 43 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+probe 43 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+peer 43 read
+peer 43 dns-way fallback
+peer 43 dns-answers odoh 0 doh 0 dot 0 network 8 failed 0 local 0 stale 0 cached 0
+peer 43 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 43 observer running=true since=-
+peer 43 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+peer 43 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 43 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+peer 43 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+peer 43 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+peer 43 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+peer 43 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+peer 43 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+probe 44 read
+probe 44 dns-way fallback
+probe 44 dns-answers odoh 0 doh 0 dot 0 network 10 failed 0 local 0 stale 0 cached 0
+probe 44 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 44 observer running=true since=-
+probe 44 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+probe 44 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+probe 44 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+probe 44 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+probe 44 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+probe 44 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+probe 44 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+probe 44 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+probe 44 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+probe 44 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+peer 44 read
+peer 44 dns-way fallback
+peer 44 dns-answers odoh 0 doh 0 dot 0 network 12 failed 0 local 0 stale 0 cached 0
+peer 44 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 44 observer running=true since=-
+peer 44 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+peer 44 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 44 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+peer 44 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+peer 44 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+peer 44 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+peer 44 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+peer 44 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+peer 44 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+peer 44 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+peer 44 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+peer 44 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+probe 45 read
+probe 45 dns-way fallback
+probe 45 dns-answers odoh 0 doh 0 dot 0 network 14 failed 0 local 0 stale 0 cached 0
+probe 45 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 45 observer running=true since=-
+probe 45 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+probe 45 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+probe 45 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+probe 45 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+probe 45 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+probe 45 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+probe 45 flow udp 10.1.10.1:47845 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:29360 10.1.10.3:53 10192 opened - - - - - -
+probe 45 flow udp 10.1.10.1:36251 10.1.10.3:53 10132 opened - - - - - -
+probe 45 flow udp 10.1.10.1:19628 10.1.10.3:53 10132 opened - - - - - -
+probe 45 flow udp 10.1.10.1:27839 10.1.10.3:53 10128 opened - - - - - -
+probe 45 flow udp 10.1.10.1:46437 10.1.10.3:53 10128 opened - - - - - -
+probe 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:39328 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:8839 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 45 flow udp 10.1.10.1:62024 10.1.10.3:53 10132 opened - - - - - -
+probe 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:16923 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 45 read
+peer 45 dns-way fallback
+peer 45 dns-answers odoh 0 doh 0 dot 0 network 26 failed 0 local 0 stale 0 cached 0
+peer 45 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 45 observer running=true since=-
+peer 45 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:47845 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:29360 10.1.10.3:53 10192 opened - - - - - -
+peer 45 flow udp 10.1.10.1:36251 10.1.10.3:53 10132 opened - - - - - -
+peer 45 flow udp 10.1.10.1:19628 10.1.10.3:53 10132 opened - - - - - -
+peer 45 flow udp 10.1.10.1:27839 10.1.10.3:53 10128 opened - - - - - -
+peer 45 flow udp 10.1.10.1:46437 10.1.10.3:53 10128 opened - - - - - -
+peer 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:39328 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:8839 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 45 flow udp 10.1.10.1:62024 10.1.10.3:53 10132 opened - - - - - -
+peer 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:16923 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 45 flow udp 10.1.10.1:63321 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:8207 10.1.10.3:53 10194 opened - - - - - -
+peer 45 flow udp 10.1.10.1:24335 10.1.10.3:53 10132 opened - - - - - -
+peer 45 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:61531 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 46 read
+probe 46 dns-way fallback
+probe 46 dns-answers odoh 0 doh 0 dot 0 network 28 failed 0 local 0 stale 0 cached 0
+probe 46 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 46 observer running=true since=-
+probe 46 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:47845 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:29360 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:36251 10.1.10.3:53 10132 opened - - - - - -
+probe 46 flow udp 10.1.10.1:19628 10.1.10.3:53 10132 opened - - - - - -
+probe 46 flow udp 10.1.10.1:27839 10.1.10.3:53 10128 opened - - - - - -
+probe 46 flow udp 10.1.10.1:46437 10.1.10.3:53 10128 opened - - - - - -
+probe 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:39328 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:8839 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 46 flow udp 10.1.10.1:62024 10.1.10.3:53 10132 opened - - - - - -
+probe 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:16923 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 46 flow udp 10.1.10.1:63321 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:8207 10.1.10.3:53 10194 opened - - - - - -
+probe 46 flow udp 10.1.10.1:24335 10.1.10.3:53 10132 opened - - - - - -
+probe 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:61531 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 46 flow udp 10.1.10.1:29898 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:57019 10.1.10.3:53 10192 opened - - - - - -
+probe 46 flow udp 10.1.10.1:24390 10.1.10.3:53 10131 opened - - - - - -
+probe 46 flow udp 10.1.10.1:26102 10.1.10.3:53 10131 opened - - - - - -
+peer 46 read
+peer 46 dns-way fallback
+peer 46 dns-answers odoh 0 doh 0 dot 0 network 32 failed 0 local 0 stale 0 cached 0
+peer 46 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 46 observer running=true since=-
+peer 46 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:47845 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:29360 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:36251 10.1.10.3:53 10132 opened - - - - - -
+peer 46 flow udp 10.1.10.1:19628 10.1.10.3:53 10132 opened - - - - - -
+peer 46 flow udp 10.1.10.1:27839 10.1.10.3:53 10128 opened - - - - - -
+peer 46 flow udp 10.1.10.1:46437 10.1.10.3:53 10128 opened - - - - - -
+peer 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:39328 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:8839 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 46 flow udp 10.1.10.1:62024 10.1.10.3:53 10132 opened - - - - - -
+peer 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:16923 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 46 flow udp 10.1.10.1:63321 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:8207 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:24335 10.1.10.3:53 10132 opened - - - - - -
+peer 46 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:61531 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 46 flow udp 10.1.10.1:29898 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:57019 10.1.10.3:53 10192 opened - - - - - -
+peer 46 flow udp 10.1.10.1:24390 10.1.10.3:53 10131 opened - - - - - -
+peer 46 flow udp 10.1.10.1:26102 10.1.10.3:53 10131 opened - - - - - -
+peer 46 flow udp 10.1.10.1:6820 10.1.10.3:53 10194 opened - - - - - -
+peer 46 flow udp 10.1.10.1:45416 10.1.10.3:53 10194 opened - - - - - -
+probe 47 read
+probe 47 dns-way fallback
+probe 47 dns-answers odoh 0 doh 0 dot 0 network 34 failed 0 local 0 stale 0 cached 0
+probe 47 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+probe 47 observer running=true since=-
+probe 47 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:47845 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:29360 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:36251 10.1.10.3:53 10132 opened - - - - - -
+probe 47 flow udp 10.1.10.1:19628 10.1.10.3:53 10132 opened - - - - - -
+probe 47 flow udp 10.1.10.1:27839 10.1.10.3:53 10128 opened - - - - - -
+probe 47 flow udp 10.1.10.1:46437 10.1.10.3:53 10128 opened - - - - - -
+probe 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:39328 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:8839 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 47 flow udp 10.1.10.1:62024 10.1.10.3:53 10132 opened - - - - - -
+probe 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:16923 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 47 flow udp 10.1.10.1:63321 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:8207 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:24335 10.1.10.3:53 10132 opened - - - - - -
+probe 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:61531 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+probe 47 flow udp 10.1.10.1:29898 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:57019 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:24390 10.1.10.3:53 10131 opened - - - - - -
+probe 47 flow udp 10.1.10.1:26102 10.1.10.3:53 10131 opened - - - - - -
+probe 47 flow udp 10.1.10.1:6820 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:45416 10.1.10.3:53 10194 opened - - - - - -
+probe 47 flow udp 10.1.10.1:60068 10.1.10.3:53 10192 opened - - - - - -
+probe 47 flow udp 10.1.10.1:7566 10.1.10.3:53 10192 opened - - - - - -
+peer 47 read
+peer 47 dns-way fallback
+peer 47 dns-answers odoh 0 doh 0 dot 0 network 36 failed 0 local 0 stale 0 cached 0
+peer 47 counters length=86 owner_unknown=0 udp_ambiguous=0 udp_late=0
+peer 47 observer running=true since=-
+peer 47 flow udp 10.1.10.1:26948 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:22391 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:29107 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:7971 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:48342 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:3223 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:56540 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:27460 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:14017 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:47218 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:10798 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:30972 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:47845 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:29360 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:36251 10.1.10.3:53 10132 opened - - - - - -
+peer 47 flow udp 10.1.10.1:19628 10.1.10.3:53 10132 opened - - - - - -
+peer 47 flow udp 10.1.10.1:27839 10.1.10.3:53 10128 opened - - - - - -
+peer 47 flow udp 10.1.10.1:46437 10.1.10.3:53 10128 opened - - - - - -
+peer 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:39328 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:8839 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 47 flow udp 10.1.10.1:62024 10.1.10.3:53 10132 opened - - - - - -
+peer 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:16923 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 47 flow udp 10.1.10.1:63321 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:8207 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:24335 10.1.10.3:53 10132 opened - - - - - -
+peer 47 flow udp [fd00:1:fd00:1:fd00:1:fd00:1]:61531 [fd00:1:fd00:1:fd00:1:fd00:3]:53 10132 opened - - - - - -
+peer 47 flow udp 10.1.10.1:29898 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:57019 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:24390 10.1.10.3:53 10131 opened - - - - - -
+peer 47 flow udp 10.1.10.1:26102 10.1.10.3:53 10131 opened - - - - - -
+peer 47 flow udp 10.1.10.1:6820 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:45416 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:60068 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:7566 10.1.10.3:53 10192 opened - - - - - -
+peer 47 flow udp 10.1.10.1:9070 10.1.10.3:53 10194 opened - - - - - -
+peer 47 flow udp 10.1.10.1:27844 10.1.10.3:53 10194 opened - - - - - -
