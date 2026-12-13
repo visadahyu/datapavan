@@ -227,7 +227,13 @@ run's `run.txt`.
   documented, by the value and the way its source states, and a row holds no run only when every difference of it that
   names adb is documented. adb's own notification ("USB debugging connected") is recorded per way and never compared.
   Restricted settings (the user's documented way past them, recorded, from 13) and Android 17's network-off installs are
-  handled as the maintainer decided (the pre-registration). The part `advanced` runs the shell's four changes with M2's pinned build
+  handled as the maintainer decided (the pre-registration). Since the smoke runs of 2026-12-13, before any counted run:
+  the set-up's sideload is met when the fixture is installed with a package source of a local or downloaded file (from
+  13; before 13, with an installer of record), and Android's record of it (the package installer as its installer of
+  record, the carrier as its originating package) is a fact of each row; a dialog is read by every text of its window,
+  a restriction known by its words in any of them, and Android's confirmation accepted by its positive button; and from
+  15, where enhanced confirmation keeps the restriction (on 17 adb read no state of it before the user met it), the
+  restriction is read by its dialog and the refusal of the switch. The part `advanced` runs the shell's four changes with M2's pinned build
   of Advanced, and is held when Advanced's audit says that USB debugging is on and lists the installee with no
   installer of record; it never claims which grant came over adb.
 

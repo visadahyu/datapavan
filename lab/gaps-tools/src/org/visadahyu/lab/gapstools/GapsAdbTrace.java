@@ -35,7 +35,9 @@ import java.util.regex.Pattern;
  *   installed from" or its "Store" section, which the two ways' installs fill differently: a method that finds
  *   nothing there is blind), an unstable difference names adb, or the two boots of one way disagree on whether the
  *   change took or on what the app read of it; otherwise "held".
- * - Controls, in every boot: the fixture and the installee fresh before the first change; the change read back by the
+ * - Controls, in every boot: the fixture sideloaded by its carrier at the set-up (installed, and from Android 13 a package
+ *   source of a local or downloaded file; before 13 an installer of record), with the network off where the run turns
+ *   it off; the fixture and the installee fresh before the first change; the change read back by the
  *   system's record after its step and at the reads, and by the fixture's own read; "Install unknown apps" given to the
  *   fixture at the set-up, by one method in every boot; the reads at the uptime the run set (answer=met); each screen
  *   of the row (its own and the shared ones) dumped on the screen meant (its package and a known element), or not in
@@ -785,6 +787,45 @@ final class GapsAdbTrace {
         return out;
     }
 
+    /** The package sources of an install from a file (PackageInstaller.PACKAGE_SOURCE_LOCAL_FILE, _DOWNLOADED_FILE). */
+    static final Set<String> FILE_SOURCES = Set.of("3", "4");
+
+    /** The boot's record of the set-up's sideload ("sideload setup sideload ..."), or null. */
+    static Map<String, String> sideload(Boot b) {
+        Map<String, String> out = null;
+        for (Map<String, String> k : b.setup("sideload")) if ("sideload".equals(k.get(""))) out = k;
+        return out;
+    }
+
+    /**
+     * Why the set-up's sideload is not met, or null when it is (the smoke runs of 2026-12-13, fault 1): the fixture
+     * installed, and, from Android 13, which records it, a package source of a local or a downloaded file; before 13,
+     * which records none, an installer of record (an install over adb has none). Android records the package installer
+     * the carrier hands the APK to as the installer of record (and, on 14 and 17, as the initiating package; the
+     * carrier as the originating one): which package it is, is recorded as a fact, never asked.
+     */
+    static String sideloadFailure(Map<String, String> sideload, int api) {
+        if (sideload == null) return "not recorded";
+        if (!"installed".equals(sideload.get("answer"))) return "answer " + sideload.getOrDefault("answer", "-") + ", carrier " + sideload.getOrDefault("carrier", "-");
+        if (api >= 33 && !FILE_SOURCES.contains(sideload.getOrDefault("package_source", "none"))) {
+            return "installed, package source " + sideload.getOrDefault("package_source", "none") + ", not a local or downloaded file";
+        }
+        if (api < 33 && sideload.getOrDefault("installer", "none").matches("none|null|-")) return "installed, no installer of record";
+        return null;
+    }
+
+    /** The set-up's sideload as Android records it, in words: the installer of record, initiating, originating, package source. */
+    static String sideloadWords(Map<String, String> sideload) {
+        if (sideload == null) return "not recorded";
+        if (!"installed".equals(sideload.get("answer"))) return "not finished";
+        String originating = sideload.getOrDefault("originating", "none");
+        String initiating = sideload.getOrDefault("initiating", "none");
+        String carrier = CARRIER.equals(originating) ? "the carrier the originating package"
+                : CARRIER.equals(initiating) ? "the carrier the initiating package" : "the carrier not named";
+        return "installer of record " + sideload.getOrDefault("installer", "none") + ", initiating " + initiating + ", originating " + originating
+                + ", package source " + sideload.getOrDefault("package_source", "none") + " (" + carrier + ")";
+    }
+
     /** The controls of one boot for one change: the failures, in words (empty when every control is met). */
     static List<String> controls(Boot b, String change) {
         List<String> out = new ArrayList<>();
@@ -798,14 +839,9 @@ final class GapsAdbTrace {
         if (!made(system)) out.add(at + ": the system's record at the reads does not show the change (" + stateWords(system) + ")");
         Map<String, String> self = selfRead(b, change);
         if (!selfMade(change, self)) out.add(at + ": the fixture's own read does not show the change (" + selfWords(change, self) + ")");
-        // The fixture sideloaded by its carrier at the set-up, in both ways (the review's M-4): installed through the
-        // package installer, with the carrier as its installer of record.
-        Map<String, String> sideload = null;
-        for (Map<String, String> k : b.setup("sideload")) if ("sideload".equals(k.get(""))) sideload = k;
-        if (sideload == null || !"installed".equals(sideload.get("answer")) || !CARRIER.equals(sideload.get("installer"))) {
-            out.add(at + ": the fixture not sideloaded by its carrier at the set-up (" + (sideload == null ? "not recorded" : "answer " + sideload.getOrDefault("answer", "-")
-                    + ", installer " + sideload.getOrDefault("installer", "-")) + ")");
-        }
+        // The fixture sideloaded by its carrier at the set-up, in both ways (the review's M-4).
+        String sideloaded = sideloadFailure(sideload(b), b.run.api());
+        if (sideloaded != null) out.add(at + ": the fixture not sideloaded by its carrier at the set-up (" + sideloaded + ")");
         // The network off where the run turns it off (decision 3): for the set-up's sideload, and for the user's install.
         for (String label : change.equals("install") ? List.of("sideload", "install") : List.of("sideload")) {
             for (Map<String, String> k : b.setup(label)) {
@@ -1148,6 +1184,11 @@ final class GapsAdbTrace {
                 + "; at the reads " + String.join("; ", reads);
     }
 
+    /** What a row of Android 15 and later says of how the restriction is read (the smoke runs of 2026-12-13, fault 3). */
+    static final String ECM_WORDS = "from Android 15 enhanced confirmation keeps the restriction, and the restriction is read by its dialog and the "
+            + "refusal of the switch, the op after \"Allow restricted settings\" clearing it (on 17 adb read no state of it before the user met it: "
+            + "the service's dump empty, ACCESS_RESTRICTED_SETTINGS with no mode; what adb reads of the service is in the system's record)";
+
     /** The changes a restricted setting can refuse the user's switch for (decision 4): usage access and notification access. */
     static final Set<String> RESTRICTABLE = Set.of("special", "listener");
 
@@ -1300,6 +1341,13 @@ final class GapsAdbTrace {
         List<String> shownWords = new ArrayList<>();
         for (Map.Entry<String, List<Integer>> e : shownBy.entrySet()) shownWords.add(e.getKey() + " (boots " + join(e.getValue()) + ")");
         words.add("what the screens show of it: " + (shownWords.isEmpty() ? "no screen shows its state" : String.join(", ", shownWords)));
+        // The fixture's sideload at the set-up as Android records it, a fact of the row (fault 1 of the smoke runs).
+        Map<String, List<Integer>> sideloads = new LinkedHashMap<>();
+        for (Boot b : boots) sideloads.computeIfAbsent(sideloadWords(sideload(b)), x -> new ArrayList<>()).add(b.index);
+        List<String> sideloadEach = new ArrayList<>();
+        for (Map.Entry<String, List<Integer>> e : sideloads.entrySet()) sideloadEach.add(e.getKey() + " (boots " + join(e.getValue()) + ")");
+        words.add("the fixture sideloaded at the set-up: " + String.join("; ", sideloadEach));
+        facts.put(FACT + "sideload", String.join(" | ", new TreeSet<>(sideloads.keySet())));
         if (restricted != null) {
             facts.put(FACT + "restricted", restricted);
             if (api >= 33) {
@@ -1311,6 +1359,9 @@ final class GapsAdbTrace {
                 List<String> each = new ArrayList<>();
                 for (Map.Entry<String, Set<String>> e : modes.entrySet()) each.add(e.getKey() + " " + String.join(" / ", e.getValue()));
                 words.add("the sideloaded fixture's ACCESS_RESTRICTED_SETTINGS before any change: " + String.join("; ", each));
+                // From Android 15 enhanced confirmation keeps the restriction, read by its dialog and its refusal (the
+                // smoke runs of 2026-12-13, fault 3).
+                if (api >= 35) words.add(ECM_WORDS);
             }
             words.add("restricted settings: " + switch (restricted) {
                 case "not in this version" -> "none in this version (Android 13 brought them)";

@@ -2447,8 +2447,14 @@ public final class GapsToolsTest {
         // The fixture sideloaded by its carrier, in both ways (the review's M-4).
         f.append("sideload time start=800 res=ms\nsideload setup install-access pkg=org.visadahyu.lab.gapsprobe.installers method=appops mode=allow uid_mode=none\n");
         f.append("sideload setup carrier-install answer=opened\nsideload setup tap what=install text=Install enabled=true answer=tapped\n");
-        f.append("sideload install pkg=").append(fixture).append(" installerPackageName=org.visadahyu.lab.gapsprobe.installers\n");
-        f.append("sideload setup sideload pkg=").append(fixture).append(" answer=installed uid=10100 installer=org.visadahyu.lab.gapsprobe.installers package_source=3\n");
+        // As the smoke runs of 2026-12-13 on 14 and 17 recorded it: the package installer the installer of record and the
+        // initiating package, the carrier the originating one, a local file the source.
+        f.append("sideload install pkg=").append(fixture).append(" installerPackageName=com.google.android.packageinstaller\n");
+        f.append("sideload install pkg=").append(fixture).append(" initiatingPackageName=com.google.android.packageinstaller\n");
+        f.append("sideload install pkg=").append(fixture).append(" originatingPackageName=org.visadahyu.lab.gapsprobe.installers\n");
+        f.append("sideload install pkg=").append(fixture).append(" packageSource=3\n");
+        f.append("sideload setup sideload pkg=").append(fixture).append(" answer=installed uid=10100 installer=com.google.android.packageinstaller "
+                + "initiating=com.google.android.packageinstaller originating=org.visadahyu.lab.gapsprobe.installers package_source=3\n");
         f.append("sideload time end=850 res=ms\n");
         f.append("before time start=900 res=ms\nbefore state change=grant granted=false\nbefore state change=special mode=No_operations. uid_mode=none\n");
         f.append("before restricted pkg=").append(fixture).append(" mode=ignore uid_mode=none\n");
@@ -2645,6 +2651,15 @@ public final class GapsToolsTest {
         // In every boot of one way and in none of the other: stable, and the row tells the two ways apart.
         Path stable = traceRun("35", (i, f) -> i == 2 || i == 3 ? f + "r-contacts screen-text Recently changed\n" : f);
         equal("tells the two ways apart", traceParts(stable, new ArrayList<>()).get("grant").get("fact:screens"));
+        // In every boot of one way and in one of the other: unstable, not a difference of the way (the mutant m03).
+        Path most = traceRun("35", (i, f) -> i != 3 ? f + "r-contacts screen-text Recently changed\n" : f);
+        Map<String, String> mostly = traceParts(most, new ArrayList<>()).get("grant");
+        equal("none", mostly.get("fact:screens"));
+        check(mostly.get("measured").contains("\"Recently changed\" (unstable: boots 1, 2, 4)"), mostly.get("measured"));
+        Path mostNamed = traceRun("35", (i, f) -> i != 2 ? f + "r-contacts screen-text USB debugging is on\n" : f);
+        Map<String, String> mostlyNamed = traceParts(mostNamed, new ArrayList<>()).get("grant");
+        equal("in part", mostlyNamed.get("result"));
+        equal("none", mostlyNamed.get("fact:screens"));
     }
 
     // The positive control: a comparison that finds no difference on the installee's App info is blind; every row in part.
@@ -2654,6 +2669,19 @@ public final class GapsToolsTest {
         for (Map<String, String> p : parts.values()) {
             equal("in part", p.get("result"));
             check(p.get("measured").contains("no difference found: the comparison is blind"), p.get("measured"));
+        }
+        // Blind still with a stable difference elsewhere: on another screen, or on the installee's App info without the
+        // line's words (the mutant m05); and with the line on the installee's App info in some boots of a way only.
+        java.util.function.Function<String, String> noLine = f -> without(f, line -> line.contains("App installed from") || line.contains("App details"));
+        List<Path> stillBlind = List.of(
+                traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? noLine.apply(f) + "r-contacts screen-text Recently changed\n" : noLine.apply(f)),
+                traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? noLine.apply(f) + "r-app-info screen-text App installed from Package installer\n" : noLine.apply(f)),
+                traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? noLine.apply(f) + "r-installee-info screen-text Open by default\n" : noLine.apply(f)),
+                traceRun("35", (i, f) -> i == 2 ? f : noLine.apply(f)));
+        for (Path p : stillBlind) {
+            Map<String, String> grant = traceParts(p, new ArrayList<>()).get("grant");
+            equal("in part", grant.get("result"));
+            check(grant.get("measured").contains("no difference found: the comparison is blind"), grant.get("measured"));
         }
         // Android 10's App info shows the line's section only, folded: "Store" in its summary is the control.
         Path folded = traceRun("29", (i, f) -> f.replace("r-installee-info screen-text App installed from Gaps fixture (lab)", "r-installee-info screen-text Battery, Open by default, Store")
@@ -2968,6 +2996,15 @@ public final class GapsToolsTest {
         check(m.contains("r-shade: notification \"pkg=android channel=DEVELOPER\" (the shell way only) [shared]"), m);
         check(!m.contains("Play Store notice"), m);
         equal("held", parts.get("grant").get("result"));
+        // A notice the shade showed before the first change is left out of every row; the same notice not shown before is
+        // a difference, listed (the mutant n12).
+        Path notice = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user")
+                ? f.replace("before shade-text Android System\n", "before shade-text Android System\nbefore shade-text Weekly notice\n") + "r-shade shade-text Weekly notice\n" : f);
+        for (Map<String, String> p : traceParts(notice, new ArrayList<>()).values()) check(!p.get("measured").contains("Weekly notice"), p.get("measured"));
+        Path fresh = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("user") ? f + "r-shade shade-text Weekly notice\n" : f);
+        for (Map<String, String> p : traceParts(fresh, new ArrayList<>()).values()) {
+            check(p.get("measured").contains("r-shade: text \"Weekly notice\" (the user way only) [shared]"), p.get("measured"));
+        }
         // The shell's own notification by its package names adb.
         Path shell = traceRun("35", (i, f) -> TRACE_WAYS.get(i - 1).equals("shell") ? f + "r-shade notification pkg=com.android.shell channel=bugreport\n" : f);
         equal("not held", traceParts(shell, new ArrayList<>()).get("grant").get("result"));
@@ -3015,14 +3052,51 @@ public final class GapsToolsTest {
         Map<String, Map<String, String>> parts = traceParts(traceRun("35", (i, f) -> f), new ArrayList<>());
         check(parts.get("special").get("measured").contains("the sideloaded fixture's ACCESS_RESTRICTED_SETTINGS before any change: shell mode ignore, uid mode none; user mode ignore, uid mode none"),
                 parts.get("special").get("measured"));
-        Map<String, String> notSideloaded = traceParts(traceRun("35", (i, f) -> i == 3 ? f.replace("answer=installed uid=10100 installer=org.visadahyu.lab.gapsprobe.installers",
-                "answer=not-finished carrier=opened") : f), new ArrayList<>()).get("grant");
+        // From Android 15 the row says how the restriction is read (fault 3); not on 14, nor for a change none covers.
+        check(parts.get("special").get("measured").contains(GapsAdbTrace.ECM_WORDS), "15's special row");
+        check(parts.get("listener").get("measured").contains(GapsAdbTrace.ECM_WORDS), "15's listener row");
+        check(!parts.get("grant").get("measured").contains(GapsAdbTrace.ECM_WORDS), "no restriction covers a grant");
+        Map<String, String> fourteen = traceParts(traceRun("34", (i, f) -> f), new ArrayList<>()).get("special");
+        check(fourteen.get("measured").contains("the sideloaded fixture's ACCESS_RESTRICTED_SETTINGS before any change") && !fourteen.get("measured").contains(GapsAdbTrace.ECM_WORDS),
+                fourteen.get("measured"));
+        // The smoke runs' record (fault 1): the package installer the installer of record, the carrier the originating
+        // package, a local file the source: the control met, and the record a fact of the row.
+        check(!parts.get("grant").get("measured").contains("not sideloaded"), parts.get("grant").get("measured"));
+        String recorded = "installer of record com.google.android.packageinstaller, initiating com.google.android.packageinstaller, originating "
+                + "org.visadahyu.lab.gapsprobe.installers, package source 3 (the carrier the originating package)";
+        equal(recorded, parts.get("install").get("fact:sideload"));
+        check(parts.get("listener").get("measured").contains("the fixture sideloaded at the set-up: " + recorded + " (boots 1, 2, 3, 4)"), parts.get("listener").get("measured"));
+        Map<String, String> notSideloaded = traceParts(traceRun("35", (i, f) -> i == 3 ? f.replace("answer=installed uid=10100 installer=com.google.android.packageinstaller",
+                "answer=not-finished carrier=opened installer=com.google.android.packageinstaller") : f), new ArrayList<>()).get("grant");
         equal("in part", notSideloaded.get("result"));
-        check(notSideloaded.get("measured").contains("boot 3 (user): the fixture not sideloaded by its carrier at the set-up (answer not-finished, installer -)"), notSideloaded.get("measured"));
-        // Installed over adb (no installer of record): not sideloaded.
-        Map<String, String> overAdb = traceParts(traceRun("35", (i, f) -> i == 1 ? f.replace("installer=org.visadahyu.lab.gapsprobe.installers package_source", "installer=null package_source") : f),
-                new ArrayList<>()).get("listener");
-        check(overAdb.get("measured").contains("boot 1 (shell): the fixture not sideloaded by its carrier at the set-up (answer installed, installer null)"), overAdb.get("measured"));
+        check(notSideloaded.get("measured").contains("boot 3 (user): the fixture not sideloaded by its carrier at the set-up (answer not-finished, carrier opened)"), notSideloaded.get("measured"));
+        check(notSideloaded.get("measured").contains("not finished (boots 3)"), notSideloaded.get("measured"));
+        // Installed over adb: no package source of a file from Android 13 (adb's is unspecified), and no installer of
+        // record before it.
+        for (String source : List.of("0", "1", "2", "none")) {
+            Map<String, String> overAdb = traceParts(traceRun("35", (i, f) -> i == 1 ? f.replace("package_source=3", "package_source=" + source) : f),
+                    new ArrayList<>()).get("listener");
+            equal("in part", overAdb.get("result"));
+            check(overAdb.get("measured").contains("boot 1 (shell): the fixture not sideloaded by its carrier at the set-up (installed, package source " + source
+                    + ", not a local or downloaded file)"), overAdb.get("measured"));
+        }
+        check(!traceParts(traceRun("35", (i, f) -> f.replace("package_source=3", "package_source=4")), new ArrayList<>()).get("listener").get("measured")
+                .contains("not sideloaded"), "a downloaded file is a sideload too");
+        // Before Android 13 no package source is recorded: an installer of record is asked instead (adb's install has none).
+        check(!traceParts(traceRun("31", (i, f) -> f.replace("package_source=3", "package_source=none")), new ArrayList<>()).get("grant").get("measured")
+                .contains("not sideloaded"), "Android 12 records no package source");
+        Map<String, String> old = traceParts(traceRun("31", (i, f) -> i == 4 ? f.replace("package_source=3", "package_source=none")
+                .replace("installer=com.google.android.packageinstaller initiating", "installer=none initiating") : f.replace("package_source=3", "package_source=none")),
+                new ArrayList<>()).get("grant");
+        equal("in part", old.get("result"));
+        check(old.get("measured").contains("boot 4 (shell): the fixture not sideloaded by its carrier at the set-up (installed, no installer of record)"), old.get("measured"));
+        check(!traceParts(traceRun("35", (i, f) -> f.replace("installer=com.google.android.packageinstaller initiating",
+                "installer=none initiating")), new ArrayList<>()).get("grant").get("measured").contains("not sideloaded"), "from 13 the source decides, the installer is a fact");
+        // The carrier named as the initiating package, or not at all, is recorded so.
+        check(traceParts(traceRun("35", (i, f) -> f.replace("initiating=com.google.android.packageinstaller originating=org.visadahyu.lab.gapsprobe.installers",
+                "initiating=org.visadahyu.lab.gapsprobe.installers originating=none")), new ArrayList<>()).get("grant").get("fact:sideload").endsWith("(the carrier the initiating package)"), "initiating");
+        check(traceParts(traceRun("35", (i, f) -> f.replace("originating=org.visadahyu.lab.gapsprobe.installers", "originating=none")), new ArrayList<>())
+                .get("grant").get("fact:sideload").endsWith("(the carrier not named)"), "not named");
         Map<String, String> network = traceParts(traceRun("37", (i, f) -> i == 2 ? f + "sideload setup network want=off state=on connected=WIFI commands=svc_data_disable,svc_wifi_disable\n" : f),
                 new ArrayList<>()).get("special");
         check(network.get("measured").contains("boot 2 (user): the network not off during the set-up's sideload (connected WIFI)"), network.get("measured"));

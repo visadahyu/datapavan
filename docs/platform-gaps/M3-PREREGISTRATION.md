@@ -30,6 +30,21 @@ and the minor findings, each where it applies below. The maintainer decided the 
 sideload it"): the fixture is a sideloaded app in both ways (below, "The same set-up in both ways"). No smoke run has
 yet tested these changes on a device; a smoke run of two boots does so before the first counted run.
 
+**Changed 2026-12-13, before any counted run, after the smoke runs of two boots (one per way) on Android 14 and 17.**
+They found three faults in the tools, fixed here and in the tools: (1) Android records the package installer that the
+carrier hands the fixture's APK to as the fixture's installer of record (and, on 14 and 17, as its initiating package),
+and the carrier as its originating package: the set-up's control asks the install and a package source of a local or
+downloaded file, and records the rest as a fact of each row, where it had asked the carrier as installer of record and
+failed every row; (2) Settings' and PermissionController's own dialogs keep their words outside the standard alert ids
+(Settings' "Restricted setting" on 14, PermissionController's enhanced confirmation, "App was denied access", on 17,
+and Settings' notification-access confirmation on both): a dialog is read by every text of its window, a restricted
+setting known by its words in any of them, and the step's own dialog accepted by its positive button, where the
+restriction on 17 had gone unrecognised and the user's usage access not taken; (3) enhanced confirmation's service
+printed nothing to `dumpsys` on 17, and `ACCESS_RESTRICTED_SETTINGS` had no mode before the user met the restriction:
+from 15 the restriction is read by its dialog and the refusal of the switch, the service's reads are listed as they
+answer, and the rows say so. The rules for differences, outcomes and triggers did not change; the set-up's control did,
+as (1) says. A smoke run of two boots on the tools so changed comes before the first counted run.
+
 ## The maintainer's four decisions (2026-12-12, "Yes, accept all four")
 
 Taken into ADR 0048's amendment for `adb-trace`, and into this page, as accepted:
@@ -48,8 +63,11 @@ Taken into ADR 0048's amendment for `adb-trace`, and into this page, as accepted
    ("Allow restricted settings" in App info) is taken as a separate, recorded step (the labels `special-restricted` and
    `listener-restricted`), and the row records the fact "the shell made a change the user's own screen first refuses",
    by Google's own Help on restricted settings (route 1). The run records the refusal itself (`refused switch=...
-   by=greyed|dialog`: a switch greyed out, or a dialog naming a restricted setting after the tap on the switch or on
-   the fixture's row); the rows of 10 to 12 say that the version has no restricted settings.
+   by=greyed|dialog`: a dialog naming a restricted setting in any of its texts after the tap on the switch or on the
+   fixture's row, or else the switch greyed out); the rows of 10 to 12 say that the version has no restricted
+   settings. From 15, enhanced confirmation keeps the restriction: it is read by its dialog and the refusal of the
+   switch, and the op after "Allow restricted settings" clears it (2026-12-13, the smoke runs: on 17 adb read no state
+   of it before the user met it).
 
 ## What runs
 
@@ -115,10 +133,15 @@ installee is not), the covariates read; then the fixture **sideloaded** (2026-12
 review's M-4): its carrier, the installers control, is given "Install unknown apps" over adb (`appops set ...
 REQUEST_INSTALL_PACKAGES allow`, recorded), hands the fixture's APK it carries to Android's package installer, and the
 run taps Install, then Done, as in the user's install of the installee, Google's dialogs declined and, on Android 17,
-the network off (decision 3); the fixture's installer of record and package source are recorded as `dumpsys package`
-gives them (label `sideload`). Then, before any change, the fixture's restriction as Android keeps it
-(`ACCESS_RESTRICTED_SETTINGS`'s modes; from 15 the lines of `dumpsys ecm_enhanced_confirmation` that name the fixture,
-or that the service gives none; listed, never judged), the notification shade read once, and the fixture's "Install
+the network off (decision 3); the fixture's installer of record, its initiating and originating packages and its
+package source are recorded as `dumpsys package` gives them (label `sideload`). Then, before any change, the fixture's
+restriction as Android keeps it, listed and never judged: `ACCESS_RESTRICTED_SETTINGS`'s modes, and from 15 three
+read-only reads of enhanced confirmation's service, which AOSP's Permission module publishes as
+`ecm_enhanced_confirmation` (`service check`, whether the image has it; `dumpsys`, its dump, which the smoke run on 17
+found empty; `cmd ... help`, whether it has a shell command), each recorded as it answers (`ecm ... answer=read|empty|
+no-service service=found|not-found|unread`). The smoke run on 17 read the op with no mode before any change, `ignore`
+once the restriction's dialog had shown, and `allow` after "Allow restricted settings". Then the notification shade
+read once, and the fixture's "Install
 unknown apps" given on its own Settings page (by `appops` where that page cannot be driven, recorded so; one method in
 every boot of a run, a control). **The four changes,** each on the fixture unless said:
 
@@ -155,7 +178,7 @@ it). **The reads, the same in both ways:**
 - **The system's own record, listed and never judged:** `dumpsys package` for the fixture's and the installee's
   installer, initiating and originating packages, package source, install reason and permission flags; `appops get
   <fixture>`, each op asked alone, its modes only (the package's and the UID's); `ACCESS_RESTRICTED_SETTINGS` for both
-  apps, and from 15 enhanced confirmation's lines for the fixture; the enabled listeners setting and `dumpsys
+  apps, and from 15 enhanced confirmation's reads for the fixture (above); the enabled listeners setting and `dumpsys
   notification`'s listeners, the fixture's alone (no other app's component is recorded; an object's hash, `sc=`, is
   masked).
 
@@ -239,7 +262,10 @@ As `GapsAdbTrace` judges, in `lab/gaps-tools`.
   record of it, on the fixture's own read of it, for `install` on the apps' reads of the installee's install source, or
   for `special` and `listener` on whether a restricted setting refused the switch first; otherwise `held`.
 - **The controls, in every boot:** the fixture sideloaded by its carrier at the set-up (installed through the package
-  installer, the carrier its installer of record), with the network off where the run turns it off; the fixture and the
+  installer, with a package source of a local or downloaded file from Android 13, which records one, and before 13 an
+  installer of record, which an install over adb has not; 2026-12-13, the smoke runs: Android records the package
+  installer as the installer of record and the carrier as the originating package, and these are a fact of each row,
+  never asked), with the network off where the run turns it off; the fixture and the
   installee fresh before the first change; the change read back as made by the system's record after its step and at the
   reads, and by the fixture's own read; "Install unknown apps" given to the fixture at the set-up, by one method in
   every boot of the run; the reads at the uptime set, both uptimes read (a read that failed is no control met); each
@@ -247,8 +273,10 @@ As `GapsAdbTrace` judges, in `lab/gaps-tools`.
   shade, its texts), or not in this version (each boot's own record); the fixture, the installee and each reader done (a
   reader whose install the version refused, recorded, aside); the fixture's usage events read; the installers control
   seeing the fixture, the installee and `com.android.shell`; and, for `install`, the user's install finished, with the
-  network off on 17. A dialog is accepted only where it is the step's own (its title or message holds the fixture's or
-  the installee's label, or the step's words); any other is closed by Back and recorded. adb's own notification is
+  network off on 17. A dialog is read by every text of its window (2026-12-13, the smoke runs), and accepted only where
+  it is the step's own (one of its texts holds the fixture's or the installee's label, or the step's words), by its
+  positive button (`android:id/button1`, Settings' `allow_button`, or its one "Allow"); one that names a restricted
+  setting in any text is the refusal above, closed by its OK or Close; any other is closed by Back and recorded. adb's own notification is
   recorded per image, never a control: in these images it shows on Android 10 only.
 - **The system's own record** is listed in each row, never judged: it says whether Android keeps a record that tells the
   two ways apart while no screen shows it.
@@ -256,13 +284,15 @@ As `GapsAdbTrace` judges, in `lab/gaps-tools`.
   channel and the shared ones, what the screens show of the change, the channels closed to an ordinary app, the
   controls, adb's own notification, the covariates, and, on 16 and 17, that Advanced Protection was off, its default.
   For `special` and `listener`, the row says what restricted settings did (decision 4): none in the version (10 to 12),
-  or the sideloaded fixture's `ACCESS_RESTRICTED_SETTINGS` before any change in each way, and whether the user's own
-  screen refused the switch first, with "the shell made a change the user's own screen first refuses" where it did and
+  or the sideloaded fixture's `ACCESS_RESTRICTED_SETTINGS` before any change in each way (from 15 with the words that
+  enhanced confirmation keeps the restriction, read by its dialog and the refusal), and whether the user's own screen
+  refused the switch first, with "the shell made a change the user's own screen first refuses" where it did and
   the shell's change took.
 - **Its facts** (by which two runs are compared, `repeated`): each channel's outcome by its category alone, whether the
-  shared differences tell the two ways apart, whether the change took in each way, and, for `special` and `listener`,
-  what restricted settings did. `boots` names each boot, its way, and what it shows alone (the change took or not, its
-  controls met or not); a boot read alone compares nothing.
+  shared differences tell the two ways apart, whether the change took in each way, the fixture's sideload as Android
+  records it (`sideload`: its installer of record, initiating and originating packages and package source, since
+  2026-12-13), and, for `special` and `listener`, what restricted settings did. `boots` names each boot, its way, and
+  what it shows alone (the change took or not, its controls met or not); a boot read alone compares nothing.
 - **`advanced`:** `in part` unless every control is met: the fixture and the installee fresh before the shell's changes,
   the shell's four changes read back as made, Advanced's onboarding and lock recorded as done before the audit (M2's
   set-up), its phone page dumped, its list of all apps opened (the chip "All"), the installee's page dumped where it

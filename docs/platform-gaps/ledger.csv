@@ -186,3 +186,5 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-12T12:41:05Z,20261212T123912Z-adb-trace-api35-advanced,adb-trace,35,advanced,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,failed,exit 1 at boot 1 of 1 (shell): exit 1 at rows; what it wrote could not all be read for triggers
 2026-12-12T12:44:25Z,20261212T124112Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,failed,exit 1 at boot 1 of 1 (shell): exit 1 at rows; what it wrote could not all be read for triggers
 2026-12-12T12:46:34Z,20261212T124433Z-adb-trace-api37-advanced,adb-trace,37,advanced,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,failed,exit 1 at boot 1 of 1 (shell): exit 1 at rows; what it wrote could not all be read for triggers
+2026-12-13T09:42:11Z,20261213T092216Z-adb-trace-api34-grant-special-listener-install,adb-trace,34,grant+special+listener+install,smoke,-,done,rows in build
+2026-12-13T10:02:16Z,20261213T094211Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,done,rows in build

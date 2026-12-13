@@ -314,13 +314,22 @@ way_plan() {
 #                   clickable, or else its smallest clickable ancestor; prints "x y enabled". Fails when no node or more
 #                   than one has the text, or when the clickable element would hold two preferences' titles
 #                   (android:id/title): a tap never lands outside the row or the button it was meant for
-#   dialog          a dialog on the screen: prints "title<TAB>message<TAB>buttons", "-" for one not there, the buttons'
-#                   texts joined by "|". As an AlertDialog shows it: the title and the message by their resource-ids'
-#                   own parts (":id/alertTitle", ":id/message"), the buttons android:id/button1, button2 and button3 in
-#                   that order, or, without them, the clickable elements whose class is a push button's (not a radio
-#                   button's, a toggle's or an image's). A dialog of its own layout: a window that does not start at the
-#                   screen's corner, with a push button; its first text the title, its second the message. Fails
-#                   otherwise: a page's own buttons, or a permission page's radio buttons, make no dialog
+#   dialog          a dialog on the screen: prints "title<TAB>message<TAB>buttons<TAB>texts", "-" for one not there,
+#                   the buttons' texts joined by "|", and every text of the dialog's window, in order, joined by "|"
+#                   (the smoke runs of 2026-12-13: a dialog's words are not always in its title and message). A dialog is
+#                   an AlertDialog (a title by the resource-id's own part ":id/alertTitle", or the buttons
+#                   android:id/button1, button2 and button3), or a dialog of its own layout: a window that does not start
+#                   at the screen's corner, with a clickable element whose class is a push button's (not a radio
+#                   button's, a toggle's or an image's). Its title: the text of ":id/alertTitle", else its first text
+#                   that is not a button's (Settings' "admin_support_dialog_title" and "title", PermissionController's
+#                   "enhanced_confirmation_dialog_title" in the smoke runs); its message: the text of ":id/message", else
+#                   the next text after the title that is not a button's. Its buttons: android:id/button1, button2 and button3 in that order, or, without them, the
+#                   push buttons. Fails otherwise: a page's own buttons, or a permission page's radio buttons, make no
+#                   dialog
+#   positive        the positive button of the dialog on the screen (ask "dialog" first): android:id/button1, else an
+#                   element whose resource-id's own part is "allow_button" (Settings' notification-access confirmation),
+#                   else the one clickable element whose own text is "Allow", case aside; prints "x y <which>", which
+#                   being button1, allow_button or Allow. Fails when there is none
 #   buttons         every clickable element's words (its texts and those inside it, or else its content description),
 #                   joined by "|", in order
 #   known TEXT...   the screen's control: "package=<the package of the dump's first element> known=<the first TEXT
@@ -385,12 +394,32 @@ elif what == "dialog":
         corner = re.match(r"\[0,0\]", nodes[0].get("bounds", "")) if nodes else True
         if corner or not classed:
             sys.exit(1)
-        texts = [words(n.get("text")) for n in nodes if words(n.get("text")) and words(n.get("text")) not in classed]
-        title = texts[0] if texts else ""
-        message = texts[1] if len(texts) > 1 else ""
     if not buttons:
         buttons = classed
-    print((title or "-") + "\t" + (message or "-") + "\t" + ("|".join(buttons) or "-"))
+    # Every text of the dialog's window, in order; the title and the message among those that are not a button's.
+    texts = [words(n.get("text")) for n in nodes if words(n.get("text"))]
+    plain = [n for n in nodes if words(n.get("text")) and words(n.get("text")) not in buttons]
+    if not title:
+        title = words(plain[0].get("text")) if plain else ""
+    if not message:
+        rest = [words(n.get("text")) for n in plain]
+        after = rest[rest.index(title) + 1:] if title in rest else rest
+        message = after[0] if after else ""
+    print((title or "-") + "\t" + (message or "-") + "\t" + ("|".join(buttons) or "-") + "\t" + ("|".join(texts) or "-"))
+elif what == "positive":
+    def pick():
+        for n in nodes:
+            if n.get("resource-id") == "android:id/button1":
+                return n, "button1"
+        for n in nodes:
+            if n.get("resource-id", "").split(":id/")[-1] == "allow_button" and n.get("clickable") == "true":
+                return n, "allow_button"
+        found = [n for n in nodes if n.get("clickable") == "true" and own_text(n).casefold() == "allow"]
+        return (found[0], "Allow") if len(found) == 1 else (None, "")
+    node, which = pick()
+    if node is None or centre(node) is None:
+        sys.exit(1)
+    print(centre(node), which)
 elif what == "buttons":
     def label(node):
         texts = [words(n.get("text")) for n in node.iter("node") if words(n.get("text"))]
@@ -410,6 +439,70 @@ elif what == "known":
     print("package=" + (package or "-") + " known=" + known.replace(" ", "_"))
 else:
     sys.exit(2)
+PY
+}
+
+# How adb-trace judges a dialog of Android's own screens at its step $1 (M3's review, minor 9; the smoke runs of
+# 2026-12-13), from ui_trace dialog's line on stdin, every text of the dialog's window included, case aside:
+#   restricted   a text names a restricted setting (DIALOG_RESTRICTED_WORDS): the user's own screen refusing the switch
+#                first (decision 4), but at the step allow-restricted, whose own words those are
+#   expected     a text holds the fixture's or the installee's label, or the step's own words (dialog_expected): Android's
+#                confirmation of the change the step makes
+#   unexpected   any other dialog
+# Settings' own "Restricted setting" dialog (Android 13 and 14: "Restricted setting", "For your security, this setting
+# is currently unavailable") and PermissionController's enhanced confirmation (Android 17: "App was denied access",
+# "... without this restricted permission").
+DIALOG_RESTRICTED_WORDS='restricted setting|restricted permission|was denied access'
+dialog_expected() {
+    local words
+    case $1 in
+        listener) words="notification access|notifications" ;;
+        usage-access) words="usage" ;;
+        install-access) words="unknown apps|this source" ;;
+        allow-restricted) words="restricted" ;;
+        allow) words="contacts" ;;
+        *) words="" ;;
+    esac
+    echo "Gaps fixture .lab.|Gaps installee .lab.${words:+|$words}"
+}
+dialog_verdict() {
+    local line
+    line=$(cat)
+    if [ "$1" != allow-restricted ] && grep -qiE "$DIALOG_RESTRICTED_WORDS" <<<"$line"; then
+        echo restricted
+    elif grep -qiE "$(dialog_expected "$1")" <<<"$line"; then
+        echo expected
+    else
+        echo unexpected
+    fi
+}
+
+# Enhanced confirmation's record of the package $1 (M3, Android 15 and later), from the service $2's three reads in the
+# files $3 ("service check"), $4 ("dumpsys") and $5 ("cmd ... help"), on one line: "pkg=<$1> answer=<read|empty|no-service>
+# service=<found|not-found|unread> printed=<the dump's lines> named=<those naming $1> text=<them, as one word> cmd=<the
+# shell command's first line, as one word>". answer: "no-service" when dumpsys cannot find the service, "empty" when it
+# prints nothing, "read" otherwise; each text at most 200 characters, spaces as "_", "-" for none.
+ecm_record() {
+    python3 -I - "$@" <<'PY'
+import re, sys
+pkg, name, check, dump, cmd = sys.argv[1:6]
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().replace("\r", "")
+    except OSError:
+        return ""
+def word(text):
+    w = "_".join(text.split())[:200]
+    return w or "-"
+c, d, h = read(check), read(dump), read(cmd)
+service = "found" if re.search(r":\s*found\b", c) else "not-found" if re.search(r"not found", c) else "unread"
+lines = [l for l in d.split("\n") if l.strip()]
+answer = "no-service" if re.search(r"can't find service", d, re.I) else "empty" if not lines else "read"
+named = [l.strip() for l in lines if pkg in l] if answer == "read" else []
+first = next((l.strip() for l in h.split("\n") if l.strip()), "")
+print("pkg=%s answer=%s service=%s printed=%d named=%d text=%s cmd=%s" % (pkg, answer, service, len(lines) if answer == "read" else 0,
+      len(named), word(" ".join(named[:5])), word(first)))
 PY
 }
 

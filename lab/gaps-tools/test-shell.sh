@@ -297,7 +297,8 @@ sed 's/text="Don.t allow"/text="Don\xe2\x80\x99t allow"/' >"$H/trace-dialog.xml"
 <node text="Don't allow" resource-id="android:id/button2" class="android.widget.Button" clickable="true" bounds="[500,1100][700,1200]"/><node text="Allow" resource-id="android:id/button1" class="android.widget.Button" clickable="true" bounds="[700,1100][900,1200]"/>
 </node></hierarchy>
 EOF2
-expect "Allow notification access for Gaps fixture (lab)?	It will be able to read all notifications.	Allow|Don't allow" "$(ui_trace dialog "$H/trace-dialog.xml")" "a dialog: title, message, buttons from the positive one"
+expect "Allow notification access for Gaps fixture (lab)?	It will be able to read all notifications.	Allow|Don't allow	Allow notification access for Gaps fixture (lab)?|It will be able to read all notifications.|Don't allow|Allow" "$(ui_trace dialog "$H/trace-dialog.xml")" "a dialog: title, message, buttons from the positive one, every text"
+expect "800 1150 button1" "$(ui_trace positive "$H/trace-dialog.xml")" "an AlertDialog's positive button"
 # What the texts alone lose (M3's review, M-1): each checkable element's state and title, and each row's section, in
 # the shapes of the kept smoke runs' raw dumps: Android 17's notification-access page (a Switch and four CheckBoxes beside
 # their titles, not inside them), its Compose page of usage access (a checkable View around its title), Android 10's
@@ -334,11 +335,22 @@ check checked=true enabled=true Gaps fixture (lab)
 row - | Allow
 row - | Deny
 row - | Gaps fixture (lab) | ON" "$(ui_state "$H/state-radio.xml")" "Android 10's radio buttons by their own texts, and a switch's \"ON\" not its title"
-for i in 1 2; do
+# A switch before its title in its row: its own "OFF" is still not its title (the mutant s01).
+cat >"$H/state-first.xml" <<'EOF2'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node class="android.widget.FrameLayout" package="com.android.settings" text="" bounds="[0,0][1080,2400]">
+<node class="android.widget.LinearLayout" text="" bounds="[0,800][1080,950]"><node class="android.widget.Switch" checkable="true" checked="false" enabled="true" text="OFF" bounds="[30,840][180,900]"/><node class="android.widget.TextView" text="Permit usage access" bounds="[200,820][1000,880]"/></node>
+</node></hierarchy>
+EOF2
+expect "check checked=false enabled=true Permit usage access" "$(ui_state "$H/state-first.xml")" "a switch before its title: its own text is not its title"
+for i in 1 2 3; do
     {
         echo "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\"><node class=\"android.widget.FrameLayout\" package=\"com.android.settings\" text=\"\" bounds=\"[0,0][1080,2400]\">"
         echo "<node class=\"androidx.recyclerview.widget.RecyclerView\" resource-id=\"com.android.settings:id/recycler_view\" text=\"\" bounds=\"[0,300][1080,2400]\">"
-        if [ "$i" = 1 ]; then rows="H:Allowed A:Gaps_fixture_(lab) A:Pixel_Launcher H:Not_allowed A:Android_Auto"; else rows="A:Pixel_Launcher H:Not_allowed A:Android_Auto A:Contacts"; fi
+        case $i in
+            1) rows="H:Allowed A:Gaps_fixture_(lab) A:Pixel_Launcher H:Not_allowed A:Android_Auto" ;;
+            2) rows="A:Pixel_Launcher H:Not_allowed A:Android_Auto A:Contacts" ;;
+            3) rows="A:Contacts A:Maps" ;;
+        esac
         for r in $rows; do
             t=${r#*:}
             t=${t//_/ }
@@ -355,6 +367,8 @@ expect "row Allowed | Gaps fixture (lab)
 row Allowed | Pixel Launcher
 row Not allowed | Android Auto
 row Not allowed | Contacts" "$(ui_state "$H/state-list-1.xml" "$H/state-list-2.xml")" "each row under its section's heading, across two dumps of one list"
+# A third dump with no heading of its own: its new row under the heading carried from the dump before (the mutant s02).
+contains "$(ui_state "$H/state-list-1.xml" "$H/state-list-2.xml" "$H/state-list-3.xml")" "row Not allowed | Maps" "a heading carried into a dump that shows none"
 # On the kept smoke runs' raw dumps themselves, where this checkout keeps them.
 K="$REAL/build/gaps-runs/20261212T123012Z-adb-trace-api37-grant-special-listener-install/boot-1/screens"
 if [ -d "$K/r-listener-page" ] && [ -d "$K/r-contacts-apps" ] && [ -d "$K/r-contacts" ]; then
@@ -373,10 +387,69 @@ cat >"$H/trace-own-dialog.xml" <<'EOF2'
 <node text="Don't allow" resource-id="com.android.settings:id/deny_button" class="android.widget.Button" clickable="true" bounds="[100,1450][900,1550]"/>
 </node></hierarchy>
 EOF2
-expect "Allow notification access for Gaps fixture (lab)?	Gaps fixture (lab) will be able to read all notifications.	Allow|Don't allow" "$(ui_trace dialog "$H/trace-own-dialog.xml")" "a dialog of its own layout"
+expect "Allow notification access for Gaps fixture (lab)?	Gaps fixture (lab) will be able to read all notifications.	Allow|Don't allow	Allow notification access for Gaps fixture (lab)?|Gaps fixture (lab) will be able to read all notifications.|Allow|Don't allow" "$(ui_trace dialog "$H/trace-own-dialog.xml")" "a dialog of its own layout"
 sed 's/bounds="\[63,700\]\[1017,1700\]"/bounds="[0,0][1080,2400]"/' "$H/trace-own-dialog.xml" >"$H/trace-own-page.xml"
 ui_trace dialog "$H/trace-own-page.xml" >/dev/null && fail "a full screen's buttons read as a dialog"
+# The dialogs of the smoke runs of 2026-12-13 (lab/gaps-tools/test/m3-dialogs: the raw dumps, their attributes that
+# ui_trace does not read left out): Settings' "Restricted setting" on Android 14, PermissionController's enhanced
+# confirmation on 17, and Settings' notification-access confirmation of its own layout on both. Their words are outside
+# the standard alert ids: every text is read, a restriction known by its words in any text, the expected confirmation
+# accepted by its positive button.
+D="$REAL/lab/gaps-tools/test/m3-dialogs"
+expect "Restricted setting	For your security, this setting is currently unavailable.	OK|Learn more	Restricted setting|For your security, this setting is currently unavailable.|Learn more|OK" \
+    "$(ui_trace dialog "$D/api34-restricted-setting.xml")" "Android 14's restricted setting: Settings' own title and message ids"
+expect "App was denied access	Access to this permission can put your personal and financial info at risk. It's possible the app won't work properly without this restricted permission. Learn how to allow access	Close	App was denied access|Access to this permission can put your personal and financial info at risk. It's possible the app won't work properly without this restricted permission. Learn how to allow access|Close" \
+    "$(ui_trace dialog "$D/api37-enhanced-confirmation.xml")" "Android 17's enhanced confirmation: PermissionController's own title id"
+for v in 34 37; do
+    line=$(ui_trace dialog "$D/api$v-listener-confirmation.xml")
+    expect "Allow notification access for Gaps fixture (lab)?	The Gaps fixture (lab) app will be able to:	Allow|Deny" "$(cut -f1-3 <<<"$line")" "Android $v's notification-access confirmation"
+    contains "$(cut -f4 <<<"$line")" "|Read your notifications|" "Android $v's confirmation: every text of its window"
+    expect expected "$(dialog_verdict listener <<<"$line")" "Android $v's notification-access confirmation is the step's own"
+    expect restricted "$(dialog_verdict listener <<<"$(ui_trace dialog "$D/api$v-$([ $v = 34 ] && echo restricted-setting || echo enhanced-confirmation).xml")")" "Android $v's restriction at the listener's step"
+done
+expect "540 1795 allow_button" "$(ui_trace positive "$D/api34-listener-confirmation.xml")" "Android 14's confirmation: Settings' allow_button"
+expect "540 1764 allow_button" "$(ui_trace positive "$D/api37-listener-confirmation.xml")" "Android 17's confirmation: Settings' allow_button"
+expect "894 1483 button1" "$(ui_trace positive "$D/api34-restricted-setting.xml")" "Android 14's restriction: its OK is button1"
+expect "restricted" "$(dialog_verdict usage-access <<<"$(ui_trace dialog "$D/api37-enhanced-confirmation.xml")")" "Android 17's enhanced confirmation at usage access's step"
+expect "expected" "$(dialog_verdict allow-restricted <<<"$(ui_trace dialog "$D/api34-restricted-setting.xml")")" "at the step allow-restricted, a restriction's words are its own"
+# The words in a text that is neither the title nor the message: the step's own still, and so is the label anywhere.
+sed 's/Allow notification access for Gaps fixture (lab)?/Allow access?/; s/The Gaps fixture (lab) app will be able to:/This app will be able to:/' "$D/api34-listener-confirmation.xml" >"$H/dialog-words.xml"
+line=$(ui_trace dialog "$H/dialog-words.xml")
+expect "Allow access?	This app will be able to:" "$(cut -f1-2 <<<"$line")" "the title and message without the step's words"
+expect expected "$(dialog_verdict listener <<<"$line")" "the step's words in a third text"
+expect unexpected "$(dialog_verdict usage-access <<<"$line")" "another step's dialog"
+expect expected "$(dialog_verdict allow <<<"$(ui_trace dialog "$D/api37-listener-confirmation.xml")")" "the fixture's label is the step's own at any step"
+# A dialog that is no step's: Google's, its words none of these.
+cat >"$H/dialog-other.xml" <<'EOF2'
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="" package="com.android.settings" bounds="[63,700][1017,1700]">
+<node text="Turn on Play Protect?" resource-id="android:id/alertTitle" bounds="[100,800][900,860]"/>
+<node text="Scan apps for harmful behaviour." resource-id="com.android.settings:id/summary" bounds="[100,900][900,1000]"/>
+<node text="Allow" class="android.widget.Button" clickable="true" bounds="[100,1300][900,1400]"/>
+<node text="Not now" class="android.widget.Button" clickable="true" bounds="[100,1450][900,1550]"/>
+</node></hierarchy>
+EOF2
+line=$(ui_trace dialog "$H/dialog-other.xml")
+expect "Turn on Play Protect?	Scan apps for harmful behaviour.	Allow|Not now" "$(cut -f1-3 <<<"$line")" "an AlertDialog's title, its message the next text"
+expect unexpected "$(dialog_verdict listener <<<"$line")" "a dialog no step expects"
+expect "500 1350 Allow" "$(ui_trace positive "$H/dialog-other.xml")" "the one clickable \"Allow\" without the standard ids"
+sed 's/text="Not now"/text="allow"/' "$H/dialog-other.xml" >"$H/dialog-two.xml"
+ui_trace positive "$H/dialog-two.xml" >/dev/null && fail "a positive button chosen of two \"Allow\""
 ok
+# Enhanced confirmation's reads (Android 15 and later): the smoke run on 17 found the service and an empty dump; a
+# service the image lacks; a dump that names the package; the shell command's first line.
+printf 'Service ecm_enhanced_confirmation: found\n' >"$H/ecm-check.txt"
+printf '\n' >"$H/ecm-dump.txt"
+: >"$H/ecm-cmd.txt"
+expect "pkg=org.visadahyu.lab.gapsfixture answer=empty service=found printed=0 named=0 text=- cmd=-" \
+    "$(ecm_record org.visadahyu.lab.gapsfixture ecm_enhanced_confirmation "$H/ecm-check.txt" "$H/ecm-dump.txt" "$H/ecm-cmd.txt")" "Android 17's empty dump of a service found"
+printf 'Service ecm_enhanced_confirmation: not found\n' >"$H/ecm-check.txt"
+printf "Can't find service: ecm_enhanced_confirmation\n" >"$H/ecm-dump.txt"
+expect "pkg=org.visadahyu.lab.gapsfixture answer=no-service service=not-found printed=0 named=0 text=- cmd=-" \
+    "$(ecm_record org.visadahyu.lab.gapsfixture ecm_enhanced_confirmation "$H/ecm-check.txt" "$H/ecm-dump.txt" "$H/ecm-cmd.txt")" "no such service"
+printf 'ECM state:\n  org.visadahyu.lab.gapsfixture: guarded\n  com.example: not guarded\n' >"$H/ecm-dump.txt"
+printf 'No shell command implementation.\n' >"$H/ecm-cmd.txt"
+expect "pkg=org.visadahyu.lab.gapsfixture answer=read service=unread printed=3 named=1 text=org.visadahyu.lab.gapsfixture:_guarded cmd=No_shell_command_implementation." \
+    "$(ecm_record org.visadahyu.lab.gapsfixture ecm_enhanced_confirmation "$H/ecm-check.txt.none" "$H/ecm-dump.txt" "$H/ecm-cmd.txt")" "a dump naming the package, a check not read"
 # The system's record: dumpsys package's install source and permissions of one package's block only; appops' modes
 # without their times; the notification listeners' section.
 expect "install installerPackageName=null
@@ -728,6 +801,8 @@ case "$*" in
     "getprop ro.build.fingerprint") echo google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys ;;
     "getprop ro.build.version.security_patch") echo 2024-09-05 ;;
     "dumpsys wifi") echo "Wi-Fi is disabled" ;;
+    # Enhanced confirmation as the smoke run on Android 17 read it: the service found, its dump empty.
+    "service check ecm_enhanced_confirmation") echo "Service ecm_enhanced_confirmation: found" ;;
     "dumpsys connectivity") echo "  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}" ;;
     "dumpsys package com.google.android.modulemetadata") echo "    versionName=2024-07-01" ;;
     "pm list packages --apex-only --show-versioncode") echo "package:com.google.android.resolv versionCode:350820300" ;;
@@ -804,7 +879,7 @@ case "$*" in
     "pm path org.visadahyu.lab.gapsinstallee") [ ! -f "$S/installee" ] || echo "package:/data/app/x/base.apk" ;;
     "pm path org.visadahyu.lab.gapsfixture") [ ! -f "$S/fixture" ] || echo "package:/data/app/y/base.apk" ;;
     "dumpsys package org.visadahyu.lab.gapsfixture")
-        [ ! -f "$S/fixture" ] || printf 'Packages:\n  Package [org.visadahyu.lab.gapsfixture] (abc):\n    installerPackageName=org.visadahyu.lab.gapsprobe.installers\n    packageSource=3\n' ;;
+        [ ! -f "$S/fixture" ] || printf 'Packages:\n  Package [org.visadahyu.lab.gapsfixture] (abc):\n    installerPackageName=com.google.android.packageinstaller\n    installerPackageUid=10094\n    initiatingPackageName=com.google.android.packageinstaller\n    originatingPackageName=org.visadahyu.lab.gapsprobe.installers\n    packageSource=3\n' ;;
     "cmd notification allow_listener "*) touch "$S/listener" ;;
     # Android 17's shape: the UID's modes listed after "Uid mode: ", the second with no mark; asked alone, each op says.
     "appops get org.visadahyu.lab.gapsfixture") printf 'Uid mode: COARSE_LOCATION: ignore\nGET_USAGE_STATS: allow\n' ;;
@@ -968,13 +1043,13 @@ for line in "boot setup install pkg=org.visadahyu.lab.gapsprobe.installers" "boo
     "r-fixture setup fixture reads=self,installee,usage answer=confirmed" "r-fixture log-fixture fixture self kind=grant" \
     "r-installee log-installee installee r-installee done" "r-probe log-reader adb-trace r-probe done" \
     "r-installers log-reader adb-trace r-installers done" "r-reader29 log-reader adb-trace r-reader29 done" "r-probe log-start package=x" \
-    "r-system install pkg=org.visadahyu.lab.gapsfixture installerPackageName=org.visadahyu.lab.gapsprobe.installers" \
+    "r-system install pkg=org.visadahyu.lab.gapsfixture installerPackageName=com.google.android.packageinstaller" \
     "r-system listener-setting value=org.visadahyu.lab.gapsfixture/" \
     "sideload setup install-access pkg=org.visadahyu.lab.gapsprobe.installers method=appops" "sideload setup carrier-install answer=opened" \
     "sideload setup tap what=install text=Install enabled=true answer=tapped" "sideload dialog what=installer pkg=com.google.android.packageinstaller title=Gaps_fixture_(lab)" \
-    "sideload setup sideload pkg=org.visadahyu.lab.gapsfixture answer=installed uid=- installer=org.visadahyu.lab.gapsprobe.installers package_source=3" \
-    "sideload install pkg=org.visadahyu.lab.gapsfixture packageSource=3" "before ecm pkg=org.visadahyu.lab.gapsfixture answer=no-service" \
-    "r-system ecm pkg=org.visadahyu.lab.gapsfixture answer=no-service" \
+    "sideload setup sideload pkg=org.visadahyu.lab.gapsfixture answer=installed uid=- installer=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=org.visadahyu.lab.gapsprobe.installers package_source=3" \
+    "sideload install pkg=org.visadahyu.lab.gapsfixture packageSource=3" "before ecm pkg=org.visadahyu.lab.gapsfixture answer=empty service=found printed=0 named=0 text=- cmd=-" \
+    "r-system ecm pkg=org.visadahyu.lab.gapsfixture answer=empty service=found" \
     "r-system state change=grant granted=none" "r-system time end=" "special state change=special mode=default uid_mode=allow" \
     "r-system appop pkg=org.visadahyu.lab.gapsfixture op=COARSE_LOCATION mode=none uid_mode=ignore" \
     "r-system appop pkg=org.visadahyu.lab.gapsfixture op=GET_USAGE_STATS mode=default uid_mode=allow" \
