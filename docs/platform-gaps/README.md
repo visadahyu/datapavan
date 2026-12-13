@@ -127,13 +127,14 @@ run's `run.txt`.
   times Android recorded for its operations (`cmd appops get`). A group is attributed to the fixture only when its
   page names "Gaps fixture (lab)" with a time at or after the read. "Show system" is left off, as Android sets it.
 - `carried-by-system`: the download service fetches a file from the lab's server; a Custom Tab opens one of
-  its pages; and the probe looks up names under `.example`, with Private DNS off, automatic and strict. The run
+  its pages; and the probe looks up names under `.example`, with Private DNS off, automatic and strict (strict mode
+  set inside its window, so that the system's own try of its provider, the control, is in it). The run
   reads which UID the network part was given for each. Push messages need a Firebase project, an account, and wait for the
   maintainer's word. `--parts` runs some of these parts only; the resolver's part is a timing one. Since M1, the
   shared cache (`--parts cache`, a timing part): the probe and its peer, two UIDs, look the same name up, a name that
   resolves (`resolver-cache-answer`) or one that does not exist (`resolver-cache-nxdomain`), with Private DNS off;
   blocks of 6 trials alternate between answers as Advanced gives them and answers with a time to live of 0 (the
-  control), and for names that resolve each block starts a new tunnel, a new network. The run reads Advanced's
+  control, asked again before each trial), and for names that resolve each block starts a new tunnel, a new network. The run reads Advanced's
   counters, answers and DNS flows around every lookup; which trials are valid, and what counts as the event, are in
   [M1's pre-registration](M1-PREREGISTRATION.md).
 - `short-lived`: UDP and TCP sockets to the lab's server that close at once, against sockets kept open (the

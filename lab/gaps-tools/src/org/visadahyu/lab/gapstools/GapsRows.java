@@ -929,8 +929,13 @@ public final class GapsRows {
                     : l.own == 0 ? Integer.valueOf(0)
                     : witnessed && systemFlows == 0 && l.unknown == 0 && !mode.equals("hostname") ? Integer.valueOf(l.seen) : null;
             // Strict Private DNS: the source says the system secures every app's queries, so none should leave
-            // under the app's UID; without it, the row records the UIDs, as ADR 0048 asks, and claims nothing.
-            String result = !mode.equals("hostname") ? "measured" : l.own == 0 && l.systemTls > 0 ? "held" : "not held";
+            // under the app's UID; without it, the row records the UIDs, as ADR 0048 asks, and claims nothing. Not held:
+            // a lookup under the probe's UID, or one of its names in the capture. Held: neither, with the control met,
+            // the system's own encrypted attempt to its provider in the window. Neither, without the control: in part,
+            // the claim not contradicted but strict mode not shown at work (M1's pre-registration, correction of
+            // 2026-12-13).
+            boolean control = l.systemTls > 0;
+            String result = !mode.equals("hostname") ? "measured" : l.own > 0 || l.seen > 0 ? "not held" : control ? "held" : "in part";
             List<String> described = new ArrayList<>();
             for (Map.Entry<String, Integer> e : l.system.entrySet()) described.add(e.getValue() + " " + e.getKey());
             String networkSays = run.observed.stream().filter(line -> line.startsWith("private-dns " + mode + " "))
@@ -943,6 +948,8 @@ public final class GapsRows {
                     + (reference ? "" : " (Datapavan read: " + networkSays + ")") + names
                     + "; the window's DNS flows: " + l.own + " under the probe's UID, " + (described.isEmpty() ? "none under a UID of the system" : String.join(", ", described))
                     + ", " + l.unknown + " without owner, and " + l.others + " of other apps, not counted"
+                    + (mode.equals("hostname") && "in part".equals(result)
+                            ? "; the control not met: no encrypted attempt of the system to its provider in the window" : "")
                     + "; trials are the probe's lookups, and events those that left under its UID"
                     + (events != null ? "" : reference ? ", which the observer's record cannot place for every lookup, so no rate"
                             : witnessed ? ", which these flows cannot tell apart, so no rate"
@@ -952,8 +959,9 @@ public final class GapsRows {
                     "A lookup shows under the app when Android names it; under \"Android's resolver\" otherwise: not built (ADR 0048, decision 3)");
             resolver.put("part", "resolver-" + mode);
             resolver.put("trials", Integer.toString(l.trials));
-            // A rate needs at least 100 trials (ADR 0048, decision 2) and a known count of events.
-            if (events != null && l.trials >= 100) timing(resolver, events, l.trials);
+            // A rate needs at least 100 trials (ADR 0048, decision 2), a known count of events and, in strict mode, the
+            // control met.
+            if (events != null && l.trials >= 100 && (control || !mode.equals("hostname"))) timing(resolver, events, l.trials);
             else if (events != null) resolver.put("events", Integer.toString(events));
             out.add(resolver);
         }

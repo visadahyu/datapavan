@@ -495,6 +495,65 @@ public final class GapsToolsTest {
         check(ten.get("measured").contains("6 valid of 6 trials, 5 answered"), ten.get("measured"));
     }
 
+    // M1's correction of 2026-12-13: a trial's own echo of the time to live, asked again before it, must be as asked;
+    // a trial whose echo is not is excluded, neither an event nor a trigger.
+    static void testCacheTrialsEchoOfTheTimeToLive() throws Exception {
+        Trial servedAt7 = (g, zero) -> new String[] {"10210", zero && g == 7 ? null : zero ? "10211" : null, "0"};
+        Path lost = cacheRun("35", "answer", 2, servedAt7);
+        Path cache = lost.resolve("cache-answer.txt");
+        Files.writeString(cache, Files.readString(cache).replace("probe 7 read\n", "probe 7 uncached off\nprobe 7 read\n"));
+        Map<String, String> row = column(GapsRows.rows(lost).get(0));
+        check(row.get("measured").contains("(the control): 5 valid of 6, 5 reached Advanced"), row.get("measured"));
+        check(row.get("measured").contains("1 (the time to live was not as asked)"), row.get("measured"));
+        Path none = cacheRun("35", "answer", 2, servedAt7);
+        cache = none.resolve("cache-answer.txt");
+        Files.writeString(cache, Files.readString(cache).replace("probe 7 read\n", "probe 7 uncached -\nprobe 7 read\n"));
+        check(column(GapsRows.rows(none).get(0)).get("measured").contains("1 (the time to live was not as asked)"), "no echo");
+        // An echo as asked changes nothing: the trial is judged as before, here a trigger.
+        Path asked = cacheRun("35", "answer", 2, servedAt7);
+        cache = asked.resolve("cache-answer.txt");
+        String text = Files.readString(cache);
+        for (int g = 0; g < 12; g++) text = text.replace("probe " + g + " read\n", "probe " + g + " uncached " + (g >= 6 ? "on" : "off") + "\nprobe " + g + " read\n");
+        Files.writeString(cache, text);
+        trigger(asked, "trial 7, an answer of time to live 0 served from the cache");
+        // In a block of answers as given, an echo of "on" is not as asked either.
+        Path normal = cacheRun("35", "answer", 2, CACHED);
+        cache = normal.resolve("cache-answer.txt");
+        Files.writeString(cache, Files.readString(cache).replace("probe 2 read\n", "probe 2 uncached on\nprobe 2 read\n"));
+        check(column(GapsRows.rows(normal).get(0)).get("measured").contains("5 valid of 6 trials"), "normal block");
+    }
+
+    /** A resolver run as M1's tools write it, strict mode's window holding the flows given. */
+    private static Path strictRun(String hostnameFlows, String capture) throws Exception {
+        StringBuilder log = new StringBuilder();
+        for (int i = 0; i < 100; i++) {
+            log.append("carried-by-system resolve-hostname trial=").append(i).append(" name=t").append(i).append("-c.gaps.example answer=none\n");
+        }
+        return m1("carried-by-system", "35", "parts resolver\nquiet yes\nalone yes\nnetwork_apk_sha256 " + "ee".repeat(32) + "\n",
+                Map.of("probe.log", log.toString(), "capture.txt", "packets 1000\npattern gaps.example 0\n" + capture,
+                        "flows-resolve-hostname.txt", hostnameFlows, "uids.txt", UIDS));
+    }
+
+    // M1's correction of 2026-12-13: strict mode's row is held with the system's encrypted attempt in the window (the
+    // control); without it, and with no lookup under the probe's UID, in part with counts only, and no trigger; a
+    // lookup under the probe's UID, or one of its names in the capture, is not held, a trigger.
+    static void testResolverHostnameControl() throws Exception {
+        Map<String, String> held = column(GapsRows.rows(strictRun("tcp - other:853 1051 - - - - - -\n", "")).get(0));
+        equal("held", held.get("result"));
+        equal("0.000-0.037", held.get("ci95"));
+        Map<String, String> inPart = column(GapsRows.rows(strictRun("tcp - other:443 10122 - - - - - -\n", "")).get(0));
+        equal("resolver-hostname", inPart.get("part"));
+        equal("in part", inPart.get("result"));
+        equal("0", inPart.get("events"));
+        equal("-", inPart.get("rate"));
+        equal("-", inPart.get("ci95"));
+        check(inPart.get("measured").contains("the control not met: no encrypted attempt of the system to its provider in the window"), inPart.get("measured"));
+        check(!held.get("measured").contains("the control not met"), held.get("measured"));
+        trigger(strictRun("tcp - other:853 1051 - - - - - -\nudp 10.1.10.1:30000 10.1.10.3:53 10210 opened - - - - -\n", ""),
+                "resolver-hostname: not held");
+        trigger(strictRun("tcp - other:853 1051 - - - - - -\n", "query t3-c.gaps.example\n"), "resolver-hostname: not held");
+    }
+
     // The counters line must be the one registered, of 86 counters, and Private DNS must read off (M1's gates).
     static void testCacheGatesOfTheCountersAndPrivateDns() throws Exception {
         Path dir = cacheRun("35", "answer", 2, CACHED);

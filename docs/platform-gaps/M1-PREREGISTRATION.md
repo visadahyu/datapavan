@@ -339,6 +339,19 @@ recorded for both observers and never compared: only the controls are.
   boot; Wilson's interval treats the trials as independent, which they are not quite. The interval over boots
   allows for the boots as clusters; the networks within a boot are not modelled apart, and the row says so.
 
+**Corrected on 2026-12-13, after M1's timing runs of 2026-12-12 and 13.** One attempt at this part was held by the
+stop rule (an answer of time to live 0 served from the cache, in every trial of one `zero` block of one boot) and read
+privately as the lab's own (decision 4): Advanced's other settings (the network beneath's proxy, the WireGuard
+tunnels, a chain) each set the time to live of its answers again when they change, as when a new network settles, so
+a time to live asked once at a block's start could be undone after it; the run's files could not show it, since the
+setting was asked and echoed once per block. From this date the run asks the time to live again before each trial and
+keeps its echo with the trial (`probe G uncached on|off`, or `-` with none), and a trial whose own echo is not as asked
+is excluded ("the time to live was not as asked"), as a block's already was. A change of Advanced's setting between
+that ask and the probe's lookup, a fraction of a second, is still not seen; a trigger it caused would be held and read
+as this one was. The cache rows of Android 10 to 16 promoted on 2026-12-13 were made before this change; their control
+was met in every valid trial, so no block of theirs was undone, and they stand. The held attempt is not promoted; the
+part runs again on Android 17 under this rule.
+
 ### The resolver's part (`--parts resolver`)
 
 As on 2026-11-14 (README, "Timing"), with one change: since W8 the capture no longer holds the names of the
@@ -349,6 +362,19 @@ rate. The names in the capture are still recorded, and never compared. In the re
 record each lookup's name, a lookup is an event when a flow of its name is under the probe's UID, and the count is
 known when every lookup's name is in a flow and none of those flows has no owner. The reference observer runs Private
 DNS off and automatic only (above).
+
+**Corrected on 2026-12-13, after M1's timing runs of 2026-12-12 and 13.** Their attempts at this part were held by the
+stop rule and read privately (decision 4): in each, strict mode's window held no lookup under the probe's UID and every
+lookup went unanswered, but no encrypted attempt of the system to its provider either, and the rule read that as `not
+held`. Two changes, made after those attempts and for that reason, before the part runs again. Strict mode is now set
+inside its window, before the probe's lookups: until then it was set ten seconds before the window, so the system's
+try of its provider could end before the window opened, and Android tries a failed provider again on its own
+schedule. And the row reads the control as such: `held` when no lookup is under the probe's UID, none of its names is
+in the capture, and the system's encrypted attempt to its provider is in the window; `not held`, a trigger as before,
+when a lookup is under the probe's UID or one of its names is in the capture (this second condition is new, and only
+adds to what stops a run); `in part`, with counts and no rate, when neither shows and the control is missing. The
+`resolver-hostname` rows of 2026-11-14 were `held` under the old rule, which asked for the control too, and stand. The
+attempts held under the old rule are not promoted; the part runs again under this one.
 
 ### `short-lived`
 
