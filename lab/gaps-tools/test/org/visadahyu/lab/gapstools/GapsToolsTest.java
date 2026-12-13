@@ -3135,6 +3135,18 @@ public final class GapsToolsTest {
     }
 
     /** The boot of a kept smoke run of this worktree (build/gaps-out), by its name's start; null where it is not kept. */
+    /** Whether a kept run's folder holds every boot its run.txt names (a run with no such line counts as whole). */
+    private static boolean allBoots(Path run) throws Exception {
+        Path txt = run.resolve("run.txt");
+        if (!Files.exists(txt)) return false;
+        for (String line : Files.readAllLines(txt)) {
+            if (!line.startsWith("boots ")) continue;
+            int named = Integer.parseInt(line.substring(6).trim());
+            for (int i = 1; i <= named; i++) if (!Files.isDirectory(run.resolve("boot-" + i))) return false;
+        }
+        return true;
+    }
+
     private static Path smokeBoot(String start) throws Exception {
         Path out = Path.of(System.getProperty("gaps.root", "."), "build/gaps-out");
         if (!Files.isDirectory(out)) return null;
@@ -3164,6 +3176,9 @@ public final class GapsToolsTest {
         Path out = s29.getParent().getParent();
         try (var list = Files.list(out)) {
             for (Path run : list.filter(p -> p.getFileName().toString().contains("-adb-trace-")).toList()) {
+                // A run stopped before all its boots (refused at a boot's start, or killed) keeps a folder with fewer
+                // boots than its record names: it gives no rows by design, and is no test of the tools.
+                if (!allBoots(run)) continue;
                 List<List<String>> rows = GapsRows.rows(run);
                 equal(run.getFileName().toString().endsWith("-advanced") ? 1 : 4, rows.size());
             }

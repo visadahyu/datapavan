@@ -188,3 +188,12 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-12T12:46:34Z,20261212T124433Z-adb-trace-api37-advanced,adb-trace,37,advanced,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,failed,exit 1 at boot 1 of 1 (shell): exit 1 at rows; what it wrote could not all be read for triggers
 2026-12-13T09:42:11Z,20261213T092216Z-adb-trace-api34-grant-special-listener-install,adb-trace,34,grant+special+listener+install,smoke,-,done,rows in build
 2026-12-13T10:02:16Z,20261213T094211Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,done,rows in build
+2026-12-13T15:20:54Z,20261213T150100Z-adb-trace-api34-grant-special-listener-install,adb-trace,34,grant+special+listener+install,smoke,-,failed,exit 1 at boot 2 of 2 (user): exit 1 at end
+2026-12-13T15:21:08Z,20261213T152054Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,refused,boot 1 of 2 (shell): the emulators would use 32 of the machine's threads; at most 20; all but four
+2026-12-13T15:21:22Z,20261213T152108Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,failed,exit 1 at build
+2026-12-13T15:47:31Z,20261213T154719Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,failed,exit 1 at build
+2026-12-13T15:47:44Z,20261213T154731Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,failed,exit 1 at build
+2026-12-13T15:52:26Z,20261213T154705Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,failed,exit 1 at boot 1 of 2 (shell): exit 1
+2026-12-13T15:52:38Z,20261213T155226Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,failed,exit 1 at build
+2026-12-13T16:08:16Z,20261213T154809Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,done,rows in build
+2026-12-13T16:26:52Z,20261213T160816Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,done,rows in build
