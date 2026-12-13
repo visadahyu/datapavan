@@ -23,7 +23,8 @@ import java.util.TreeMap;
  *   resolver or failed; in the reference observer's boots, its tunnel ran over the whole trial without starting again,
  *   and for the kind "answer" both apps got its own address, 192.0.2.1 (the peer's positive witness); for the kind
  *   "answer", its block's network must be new; and, in a block of answers as the observer gives them, the peer's
- *   lookup did not leave under a UID of the system alone (an exclusion, not an event);
+ *   lookup did not leave under a UID of the system alone (an exclusion, not an event); where the run asked the time to
+ *   live again before each trial (M1's correction of 2026-12-13), that trial's echo must be as asked too;
  * - the event: a valid trial whose peer lookup left no flow under the peer's UID, answered by the shared cache;
  * - the control: in blocks whose answers carry a time to live of 0, every valid trial's peer lookup reaches Advanced.
  * The triggers (M1's pre-registration, "Possible new findings") are checked on the trials that pass every rule but
@@ -48,6 +49,9 @@ final class GapsCache {
         final Map<String, String> flows = new LinkedHashMap<>();
         /** The reference observer's liveness, "running=... since=...", or null where the read had none. */
         String liveness;
+        /** For a probe's state, the echo of the time to live asked just before its trial (on, off or -), or null where
+         *  the run asked it once per block only, as before M1's correction of 2026-12-13. */
+        String uncached;
 
         State(String label) {
             this.label = label;
@@ -157,6 +161,8 @@ final class GapsCache {
             String rest = line.substring(label.length() + 1);
             if (rest.startsWith("observer ")) {
                 state.liveness = rest.substring(9).trim();
+            } else if (rest.startsWith("uncached ")) {
+                state.uncached = rest.substring(9).trim();
             } else if (rest.startsWith("counters ")) {
                 for (Map.Entry<String, String> e : GapsRows.keys(rest.substring(9)).entrySet()) state.counters.put(e.getKey(), number(e.getValue()));
             } else if (rest.startsWith("dns-answers ")) {
@@ -207,7 +213,9 @@ final class GapsCache {
                 why = "the engine's owner counters moved";
             } else if (engine && (answered(before, peerState, "network") || answered(before, peerState, "failed"))) why = "an answer of the network's resolver, or none";
             else if (kind.equals("answer") && !block.newNetwork) why = "its block's network was not new";
-            else if (!block.uncachedAsAsked) why = "the time to live was not as asked";
+            else if (!block.uncachedAsAsked || probeState.uncached != null && !probeState.uncached.equals(block.zero ? "on" : "off")) {
+                why = "the time to live was not as asked";
+            }
             boolean clean = why == null;
             boolean probeReached = reached(first, probeUid, api);
             boolean peerReached = reached(second, peerUid, api);

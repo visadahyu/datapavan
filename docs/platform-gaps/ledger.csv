@@ -183,3 +183,4 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-12T23:53:48Z,20261212T225139Z-carried-by-system-api36-cache,carried-by-system,36,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261212T225139Z-carried-by-system-api36-cache
 2026-12-13T00:16:03Z,20261212T235348Z-short-lived-api37,short-lived,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
 2026-12-13T00:16:04Z,20261212T235348Z-short-lived-api37,short-lived,37,-,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261212T235348Z-short-lived-api37
+2026-12-13T07:14:45Z,20261213T070602Z-carried-by-system-api37-resolver-cache,carried-by-system,37,resolver+cache,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build

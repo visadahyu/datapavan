@@ -877,13 +877,15 @@ flows() {
 }
 # Starts the probe's step and reads the network part's flows every few seconds until the line $2 shows (at most $3
 # seconds): a step of many flows could push its first ones out of the 512 the network part keeps. flows-$1.txt gets the
-# flows of the step's window only, those listed before it left out. The probe's arguments follow $3.
+# flows of the step's window only, those listed before it left out. The probe's arguments follow $3. A caller may name
+# a function in WINDOW_OPEN, run inside the window before the probe's step: what it makes the system do is in the window.
 flows_during() {
     local label=$1 line=$2 seconds=$3
     shift 3
     a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *flow //p' >"$OUT/flows-$label.before"
     check_alone "before $label"
     quiet_check "before-$label"
+    "${WINDOW_OPEN:-true}"
     probe "$@"
     set -- "$label" "$line" "$seconds"
     : >"$OUT/flows-$1.tmp"
@@ -1336,24 +1338,44 @@ carried_tab_and_resolver() {
     carried_resolver
 }
 
+# Sets Private DNS to RESOLVE_MODE (strict mode with dns.google, which the lab never serves), waits for it to settle,
+# and records what Advanced reads of it.
+private_dns_set() {
+    if [ "$RESOLVE_MODE" = hostname ]; then a shell settings put global private_dns_specifier dns.google; fi
+    a shell settings put global private_dns_mode "$RESOLVE_MODE"
+    sleep 10
+    echo "private-dns $RESOLVE_MODE advanced=$(a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *private-dns //p' | tr ' ' _)" >>"$OUT/observed.txt"
+}
+
 carried_resolver() {
     case ,$PARTS, in *,resolver,*) ;; *) carried_cache; return ;; esac
     # The resolver, by Private DNS mode: off, automatic (Android's default) and strict with a provider. The reference
     # observer serves off and automatic only: strict mode's lookups wait for an encrypted connection that it never
     # carries to its end, so it would count Android's checks of the provider, not the lookups (M1's pre-registration).
-    local mode modes=(off opportunistic hostname)
+    # Strict mode is set inside its window (M1's pre-registration, correction of 2026-12-13): the system then tries its
+    # provider in the window, the control its row reads. Set before, as until then, the try could end before the window
+    # opened, and Android tries a failed provider again on its own schedule. The probe's lookups start after it, as before.
+    local mode modes=(off opportunistic hostname) WINDOW_OPEN RESOLVE_MODE
     [ "$OBSERVER" = advanced ] || modes=(off opportunistic)
     for mode in "${modes[@]}"; do
-        if [ "$mode" = hostname ]; then a shell settings put global private_dns_specifier dns.google; fi
-        a shell settings put global private_dns_mode "$mode"
-        sleep 10
-        echo "private-dns $mode advanced=$(a shell dumpsys activity service "$NETWORK_SERVICE" | tr -d '\r' | sed -n 's/^ *private-dns //p' | tr ' ' _)" >>"$OUT/observed.txt"
+        RESOLVE_MODE=$mode
+        WINDOW_OPEN=
+        if [ "$mode" = hostname ]; then WINDOW_OPEN=private_dns_set; else private_dns_set; fi
         flows_during "resolve-$mode" "carried-by-system resolve-$mode done" $((TRIALS * 6 + 120)) \
             "$PROBE" carried-by-system "resolve-$mode" --ei trials "$TRIALS"
     done
     a shell settings delete global private_dns_specifier >/dev/null
     a shell settings delete global private_dns_mode >/dev/null
     carried_cache
+}
+
+# Asks Advanced's debug build for answers with a time to live of 0 ($1 zero) or as it gives them ($1 normal), and
+# prints its echo, on or off, or - with none.
+uncached_set() {
+    local echoed
+    echoed=$(a shell dumpsys activity service "$NETWORK_SERVICE" dns-uncached "$([ "$1" = zero ] && echo on || echo off)" </dev/null |
+        tr -d '\r' | sed -n 's/^ *dns-uncached \(on\|off\)$/\1/p' | head -1)
+    echo "${echoed:--}"
 }
 
 # G10's shared cache, as two parts of carried-by-system (M1's pre-registration): the probe and its peer, two UIDs,
@@ -1396,14 +1418,17 @@ carried_cache() {
             check_alone "cache $kind block $block"
             # The VPN's network, as Android 12 and later and as Android 10 and 11 print it (lab/gaps-lib.sh).
             netid=$(a shell dumpsys connectivity </dev/null | tr -d '\r' | vpn_netid)
-            uncached=$(a shell dumpsys activity service "$NETWORK_SERVICE" dns-uncached "$([ "$ttl" = zero ] && echo on || echo off)" </dev/null |
-                tr -d '\r' | sed -n 's/^ *dns-uncached \(on\|off\)$/\1/p' | head -1)
+            uncached=$(uncached_set "$ttl")
             quiet_check "cache-$kind-$block"
             echo "block $block ttl=$ttl netid=${netid:--} previous_netid=$previous_netid uncached=${uncached:--}" >>"$OUT/cache-$kind.txt"
             previous_netid=${netid:--}
             cache_state "start $block" >>"$OUT/cache-$kind.txt"
             for j in 0 1 2 3 4 5; do
                 g=$((block * 6 + j))
+                # The time to live asked again before each trial, its echo with the trial (M1's pre-registration,
+                # correction of 2026-12-13): Advanced's own settings (the network beneath's proxy, the tunnels, a chain)
+                # set it again when they change, as when a new network settles, which once undid a block's setting.
+                echo "probe $g uncached $(uncached_set "$ttl")" >>"$OUT/cache-$kind.txt"
                 cache_lookup "$PROBE" probe "$kind" "$g" "$token"
                 cache_state "probe $g" >>"$OUT/cache-$kind.txt"
                 cache_lookup "$PEER" peer "$kind" "$g" "$token"
