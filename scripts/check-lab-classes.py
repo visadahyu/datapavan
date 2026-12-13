@@ -50,7 +50,9 @@ def lab_strings(lab):
     for path in list(pathlib.Path(lab).rglob("AndroidManifest.xml")) + list(pathlib.Path(lab).rglob("*.sh")):
         text = path.read_text(encoding="utf-8")
         found.update(re.findall(r'android:label="([^"]+)"', text))
-        found.update(re.findall(r'package="([^"]+)"', text))
+        # A package only where a <manifest> declares it: the lab's shell tests also hold dumps of Android's own
+        # screens, whose nodes name system packages (com.android.settings) that a release may rightly hold.
+        found.update(re.findall(r'<manifest\b[^>]*?\bpackage="([^"]+)"', text, re.S))
         found.update(re.findall(r"--rename-manifest-package\s+([\w.]+)", text))
     return sorted(found, key=len, reverse=True)
 
