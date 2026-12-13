@@ -5,7 +5,9 @@
 # - The measure: the private footprint, Private Dirty + SwapPss Dirty of `dumpsys meminfo -d`'s TOTAL line, the memory
 #   that is the process's own and that no other process would free (the audit of 2026-12-02, finding 2). PSS, Private
 #   Clean, RSS and the App Summary's parts are reported beside it.
-# - The points, in each cycle: `open`, the network screen open, 5 s after it showed "Turn off"; `alone`, the service
+# - The points, in each cycle: `open`, the network screen open, 5 s after it showed "Turn off" and once its Java heap holds
+#   no more than 2 MB beyond its own size, at most 60 s from it (BH1: the pages freed after the network part's start, which
+#   ART gives back within seconds; each look in open-heap.tsv); `alone`, the service
 #   alone, 60 s after the screen closed, unforced (finding 4); `load`, 5 s after a fixed workload (16 flows at once,
 #   64 MB in all, from the shell through the tunnel to the check's test server) with "Now" open; `after`, 60 s after
 #   "Now" and the network screen closed, once the workload ended (finding 5); `trim`, 10 s after a forced
@@ -14,7 +16,8 @@
 #   and recorded in audit.tsv (finding 3).
 # - Five cycles, each from a force-stop; the medians across them and their spread (finding 6). On an emulator a cycle
 #   whose screen-open read a burst (more than 1.5 times the run's median at `alone`) runs once again, at most two a run,
-#   said in reruns.txt (the review of 2026-12-03, minor 3).
+#   said in reruns.txt (the review of 2026-12-03, minor 3). The rule is unchanged by the wait at `open`, which leaves it
+#   only a heap still holding them at the wait's end.
 #
 # Sourced by scripts/verify-network-release.sh, which runs the cycles on the emulator after its own checks and gates
 # them (CI's activity shard). Run by itself:
@@ -50,6 +53,12 @@ NM_CYCLES=${NETWORK_MEMORY_CYCLES:-5}
 NM_BLOCK_CYCLES=${NETWORK_MEMORY_BLOCK_CYCLES:-5}
 NM_SETTLE_S=60
 NM_OPEN_SETTLE_S=5
+# The read at `open` waits, at most NM_OPEN_HEAP_WAIT_S from the screen's "Turn off", looking every NM_OPEN_HEAP_EVERY_S,
+# until the Java heap holds no more than NM_OPEN_HELD_KB of pages beyond its own size: pages its collector freed after the
+# screen's start and has not yet given back (BH1; docs/network-memory.md, "Screen-open bursts").
+NM_OPEN_HEAP_WAIT_S=${NETWORK_MEMORY_OPEN_WAIT_S:-60}
+NM_OPEN_HEAP_EVERY_S=2
+NM_OPEN_HELD_KB=2048
 NM_TRIM_SETTLE_S=10
 NM_LOAD_FLOWS=16
 NM_LOAD_MB=64
@@ -123,6 +132,45 @@ nm_read() {
             c, p, v["footprint"] / 1024, v["pss"] / 1024, v["private_clean"] / 1024, v["rss"] / 1024, pid }' "$dump.kb"
 }
 
+# The wait before the read at `open` in cycle $1, from $2 (SECONDS when the screen showed "Turn off"): the network
+# process's Java heap looked at every NM_OPEN_HEAP_EVERY_S until it holds no more than NM_OPEN_HELD_KB of pages beyond its
+# own size, at most NM_OPEN_HEAP_WAIT_S from the screen's start, and said. Each look goes to open-heap.tsv (cycle,
+# seconds, then the heap's rows in KB as network-memory.py held reads them); the first look's dump is kept beside the
+# cycle's. A heap still holding them at the end is read as it is, and the burst rule (network-memory.py rerun) decides.
+nm_open_settle() {
+    local c=$1 since=$2 pid look first held t kb
+    pid=$(nm_pid "$NM_PKG:network")
+    [ -n "$pid" ] || { echo "no network process at open of cycle $c" >&2; return 1; }
+    look="$NM_OUT/dumps/cycle$c-open-look.txt"
+    while :; do
+        { adb shell dumpsys meminfo -d "$pid" </dev/null || true; } | tr -d '\r' >"$look"
+        held=$(python3 -I "$ROOT/scripts/network-memory.py" held "$look") || return 1
+        t=$((SECONDS - since))
+        printf '%s\t%s\t%s\n' "$c" "$t" "$held" >>"$NM_OUT/open-heap.tsv"
+        if [ -z "${first:-}" ]; then
+            first=$held
+            mv "$look" "$NM_OUT/dumps/cycle$c-open-first.txt"
+        fi
+        if [ "$held" = none ]; then
+            echo "  cycle $c, open: the dump gives no Java heap's size; read at $t s"
+            break
+        fi
+        kb=$(awk '{ print $2 }' <<<"$held")
+        if [ "$kb" -le "$NM_OPEN_HELD_KB" ]; then
+            [ "$held" = "$first" ] || awk -v c="$c" -v t="$t" '{ v[$1] = $2 } END {
+                printf "  cycle %s, open: waited %s s from the screen'"'"'s start for the Java heap to give back the pages it freed: %.1f MB held beyond its size at the first look (large objects %.1f MB, regions %.1f MB dirty)\n",
+                    c, t, v["held"] / 1024, v["los"] / 1024, v["regions"] / 1024 }' <<<"$(tr ' ' '\n' <<<"$first" | paste - -)"
+            break
+        fi
+        if [ "$t" -ge "$NM_OPEN_HEAP_WAIT_S" ]; then
+            echo "  cycle $c, open: the Java heap still held $((kb / 1024)) MB beyond its size $t s from the screen's start; read as it is"
+            break
+        fi
+        sleep "$NM_OPEN_HEAP_EVERY_S"
+    done
+    rm -f "$look"
+}
+
 # The audit's state at point $2 of cycle $1, fixed: its screen in front and its process alive (pidof), recorded.
 nm_audit_state() {
     local main network focus
@@ -188,10 +236,12 @@ PY
 
 # One cycle, numbered $1, from a force-stop: the five points.
 nm_cycle() {
-    local c=$1 closed
+    local c=$1 closed shown
     nm_turn_on || { echo "the tunnel did not come up in cycle $c" >&2; return 1; }
     within 15 screen_has "Turn off" || { echo "the network screen did not show \"Turn off\" in cycle $c" >&2; return 1; }
+    shown=$SECONDS
     sleep "$NM_OPEN_SETTLE_S"
+    nm_open_settle "$c" "$shown" || return 1
     nm_read "$c" open || return 1
     adb shell input keyevent KEYCODE_BACK </dev/null
     closed=$SECONDS

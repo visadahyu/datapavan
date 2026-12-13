@@ -7,6 +7,9 @@ beside the scripts, and compares two APKs measured in turn (A B B A) with an exa
     python3 -I scripts/network-memory.py read DUMP
         `MEASURE KB` lines: the footprint (Private Dirty + SwapPss Dirty of the TOTAL line), PSS, Private Dirty and
         Clean, SwapPss Dirty, RSS, and the App Summary's parts (PSS)
+    python3 -I scripts/network-memory.py held DUMP
+        the Java heap's rows in KB on one line: `held` (its Private Dirty beyond its Heap Size), `dirty`, `size`, `alloc`,
+        `los` and `regions` (-1 where the dump details neither); `none` where it has no Dalvik Heap row to read
     python3 -I scripts/network-memory.py report RUN
         a run's medians, spreads and parts as Markdown, for the job summary
     python3 -I scripts/network-memory.py summary RUN
@@ -28,7 +31,8 @@ point measure kb`) and `env.tsv` (`key value`: the commit, the image's fingerpri
 emulator's source.properties, else `emulator -version`), with the first lines of both as `emulator_said` when the
 version could not be read, and the device's memory and screen). All values are KB, as dumpsys gives them.
 
-The points: `open` the network screen open, 5 s after it showed "Turn off"; `alone` the service alone, 60 s after the
+The points: `open` the network screen open, 5 s after it showed "Turn off" and once its Java heap gave back the pages
+it freed beyond its own size (`held`, read by the shell before the read, BH1); `alone` the service alone, 60 s after the
 screen closed, the audit's screen in front; `load` 5 s after a fixed workload, with "Now" open; `after` 60 s after
 "Now" and the network screen closed, once the workload ended; `trim` 10 s after a forced `am send-trim-memory
 RUNNING_LOW`, reported apart and never gated.
@@ -139,6 +143,41 @@ def read(text):
     if out["pss"] is None:
         raise ValueError("no PSS in the dump")
     return {k: v for k, v in out.items() if v is not None}
+
+
+def heap_held(text):
+    """The Java heap's rows of one `dumpsys meminfo`, in KB: `held`, the pages of the Java heap that are dirty beyond the
+    heap's own size (its Private Dirty less its Heap Size), freed by the collector and not yet given back; `dirty`,
+    `size` and `alloc`, the Dalvik Heap row's Private Dirty, Heap Size and Heap Alloc; and `los` and `regions`, the
+    Private Dirty of its large-object space and of its regions (`.LOS` and `.Heap`, where the dump details them). None
+    where the dump has no Dalvik Heap row with those columns (an Android that prints none)."""
+    lines = text.replace("\r", "").split("\n")
+    names = None
+    row = None
+    details = {}
+    for i, line in enumerate(lines):
+        if names is None and re.match(r"^\s+-{4,}(\s+-{4,})+\s*$", line) and i >= 2:
+            top, bottom = lines[i - 2].split(), lines[i - 1].split()
+            if len(top) == len(bottom):
+                names = [f"{a} {b}" for a, b in zip(top, bottom)]
+            continue
+        found = re.match(r"^\s*Dalvik Heap\s+(\d[\d\s]*)$", line)
+        if names is not None and row is None and found:
+            row = dict(zip(names, (int(v) for v in found.group(1).split())))
+            continue
+        found = re.match(r"^\s*\.(LOS|Heap)\s+(\d+)\s+(\d+)", line)
+        if found:
+            details[found.group(1)] = int(found.group(3))
+    if row is None or not {"Private Dirty", "Heap Size", "Heap Alloc"} <= row.keys():
+        return None
+    return {
+        "held": max(0, row["Private Dirty"] - row["Heap Size"]),
+        "dirty": row["Private Dirty"],
+        "size": row["Heap Size"],
+        "alloc": row["Heap Alloc"],
+        "los": details.get("LOS", -1),
+        "regions": details.get("Heap", -1),
+    }
 
 
 def mad(values):
@@ -561,6 +600,15 @@ Uptime: 1 Realtime: 1
         expect(f"{form} rss", got["rss"], 90000)
         expect(f"{form} private other", got["private_other"], 3352)
         expect(f"{form} system", got["system"], 14100)
+    # The Java heap's rows (BH1): within its size nothing is held; a burst's freed pages are its dirty pages beyond it.
+    expect("the Java heap held, within its size", heap_held(android11),
+           {"held": 0, "dirty": 4900, "size": 12000, "alloc": 9000, "los": -1, "regions": 3000})
+    burst = android11.replace("  Dalvik Heap     5000     4900", "  Dalvik Heap    36000    35700").replace(
+        "        .Heap     3000     3000        0        0     3000",
+        "        .Heap    20800    20800        0        0    20900\n         .LOS    14500    14500        0        0    16200")
+    expect("the Java heap held in a burst", heap_held(burst),
+           {"held": 23700, "dirty": 35700, "size": 12000, "alloc": 9000, "los": 14500, "regions": 20800})
+    expect("no Java heap's row", heap_held("Applications Memory Usage (in Kilobytes):\n"), None)
     # Where the kernel keeps no swap PSS, dumpsys names the column "Swap Dirty".
     no_swappss = android11.replace("SwapPss", "   Swap").replace("TOTAL    43900    29000     1800      700",
                                                                    "TOTAL    43900    29000     1800      500")
@@ -726,6 +774,11 @@ def main(args):
         with open(args[1], encoding="utf-8", errors="replace") as f:
             for key, value in read(f.read()).items():
                 print(key, value)
+        return 0
+    if len(args) == 2 and args[0] == "held":
+        with open(args[1], encoding="utf-8", errors="replace") as f:
+            held = heap_held(f.read())
+        print("none" if held is None else " ".join(f"{k} {v}" for k, v in held.items()))
         return 0
     if len(args) == 2 and args[0] == "report":
         print(report(args[1]))
