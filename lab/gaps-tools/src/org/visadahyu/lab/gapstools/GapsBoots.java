@@ -96,6 +96,17 @@ final class GapsBoots {
                 throw new IllegalStateException("a counted adb-trace run needs " + (advanced ? "two boots" : "two boots of each way")
                         + " (M3's pre-registration), and this one has " + shell + " shell and " + user + " user");
             }
+            // The registered order (lab/gaps-lib.sh's way_plan): shell, user, user, shell, and on in the same order, so
+            // that neither the order nor the image's first boot falls on one way (the review's minor 11).
+            if (top.counted() && !advanced) {
+                for (int i = 0; i < ways.length; i++) {
+                    String want = i % 4 == 0 || i % 4 == 3 ? "shell" : "user";
+                    if (!ways[i].equals(want)) {
+                        throw new IllegalStateException("a counted adb-trace run's ways are shell, user, user, shell in that order (M3's pre-registration), and boot "
+                                + (i + 1) + " is " + ways[i]);
+                    }
+                }
+            }
         }
         List<GapsRows.GapsRun> boots = new ArrayList<>();
         Map<String, List<GapsRows.GapsRun>> byObserver = new LinkedHashMap<>();

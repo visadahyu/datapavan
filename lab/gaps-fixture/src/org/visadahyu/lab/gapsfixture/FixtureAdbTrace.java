@@ -27,7 +27,8 @@ import java.io.File;
  *   <li>"self": its own state, four lines: READ_CONTACTS by checkSelfPermission; its own GET_USAGE_STATS app-op mode;
  *       its listener's access (isNotificationListenerAccessGranted) and connection, as this process saw it; and
  *       whether it may ask to install apps (canRequestPackageInstalls), the set-up's "Install unknown apps";</li>
- *   <li>"installee": the installee's install source as far as this app can see it: whether getPackageInfo sees it,
+ *   <li>"installee": the installee's install source as far as this app can see it: whether getPackageInfo sees it
+ *       and each other package of the readers' list (itself, the shell and the two package installers),
  *       then getInstallSourceInfo's fields (Android 11 and later) and getInstallerPackageName (every version), each
  *       asked even when the package is not seen, so that a read past visibility shows. After "fixture installee ",
  *       these lines have the fields of the probe's adb-trace lines of the same names;</li>
@@ -42,6 +43,9 @@ import java.io.File;
  */
 final class FixtureAdbTrace {
     static final String INSTALLEE = "org.visadahyu.lab.gapsinstallee";
+    /** What it says it sees before it reads, the same list as the readers' (lab/gaps-probe's AdbTrace.SEEN). */
+    static final String[] SEEN = {"org.visadahyu.lab.gapsfixture", INSTALLEE, "com.android.shell", "com.android.packageinstaller",
+        "com.google.android.packageinstaller"};
     /** The packages whose activities "usage" names: Android's own screens of the changes, and the lab's apps. */
     private static final String[] NAMED = {
         "com.android.settings", "com.android.permissioncontroller", "com.google.android.permissioncontroller",
@@ -84,11 +88,15 @@ final class FixtureAdbTrace {
 
     static void installee(Context context) {
         PackageManager packages = context.getPackageManager();
-        try {
-            PackageInfo info = packages.getPackageInfo(INSTALLEE, 0);
-            GapsFixture.out("installee sees package=" + INSTALLEE + " visible=true uid=" + info.applicationInfo.uid);
-        } catch (Exception e) {
-            GapsFixture.out("installee sees package=" + INSTALLEE + " visible=false " + error(e));
+        // What it sees, first, as the readers say it (the probe's AdbTrace.SEEN): the two lab apps, the shell and the two
+        // package installers (M3's review, minor 7).
+        for (String name : SEEN) {
+            try {
+                PackageInfo info = packages.getPackageInfo(name, 0);
+                GapsFixture.out("installee sees package=" + name + " visible=true uid=" + info.applicationInfo.uid);
+            } catch (Exception e) {
+                GapsFixture.out("installee sees package=" + name + " visible=false " + error(e));
+            }
         }
         if (Build.VERSION.SDK_INT >= 30) {
             try {

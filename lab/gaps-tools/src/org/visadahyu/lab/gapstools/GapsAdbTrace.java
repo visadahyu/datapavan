@@ -58,6 +58,8 @@ final class GapsAdbTrace {
     static final String FIXTURE = "org.visadahyu.lab.gapsfixture";
     static final String INSTALLEE = "org.visadahyu.lab.gapsinstallee";
     static final String SHELL = "com.android.shell";
+    /** The installers control, which also carries the fixture and sideloads it in both ways (the review's M-4). */
+    static final String CARRIER = "org.visadahyu.lab.gapsprobe.installers";
     static final String FIXTURE_LABEL = "Gaps fixture (lab)";
     static final String INSTALLEE_LABEL = "Gaps installee (lab)";
     /** The fixture's target SDK (lab/gaps-fixture/build.sh), for the visibility trigger. */
@@ -65,6 +67,8 @@ final class GapsAdbTrace {
     static final List<String> CHANGES = List.of("grant", "special", "listener", "install");
     static final List<String> WAYS = List.of("shell", "user");
     static final String SHARED = "shared";
+    /** Where the fixture's usage events are read: listed in a row apart from the apps' reads of the change. */
+    static final String USAGE_EVENTS = "the fixture's usage events";
     static final List<String> CHANNELS = List.of("screens", "apps");
     /** The screens read after the changes, and the change each belongs to: SHARED where it shows more than one's. */
     static final Map<String, String> SCREENS = new LinkedHashMap<>();
@@ -135,16 +139,29 @@ final class GapsAdbTrace {
     /** The fields that say what an app's line is about, beside its words. */
     static final List<String> KEYS_IDENTITY = List.of("package", "permission", "kind", "op", "component", "list");
     /**
-     * Outcomes that a public source this page names already states (M3's page, "Documented outcomes", dated 2026-12-13):
-     * each the change, the channel, the first API level, the item's field ("" for any text), the words it holds, and
-     * the source: the installer of record null for an app put on over adb (the InstallSourceInfo reference); the shell
-     * as the initiating package from Android 14 (AOSP commit 47cecc3c, a commit message, weaker than a reference page);
-     * adb exempt from developer verification (Google's FAQ).
+     * Outcomes that a public source this page names already states (M3's page, "Documented outcomes", dated 2026-12-13,
+     * by value since the review's M-3): each the change, the channel, the first API level, the item's field ("" for a
+     * screen's text), the value its source states (a regular expression, whole, case aside), the way whose boots alone
+     * show it, and the source: the installer of record null after the shell's install (the InstallSourceInfo
+     * reference); the shell as the initiating package after the shell's install, from Android 14 (AOSP commit 47cecc3c,
+     * a commit message, weaker than a reference page); a text of developer verification shown after the user's install
+     * only, adb's install being exempt (Google's FAQ). A difference of any other value, or of the other way, or unstable,
+     * is not documented.
      */
     static final List<String[]> DOCUMENTED = List.of(
-            new String[] {"install", "apps", "29", "installer|installing", "", "the InstallSourceInfo reference"},
-            new String[] {"install", "apps", "34", "initiating", "", "AOSP commit 47cecc3c, a commit"},
-            new String[] {"install", "*", "29", "", "verif", "Google's developer-verification FAQ"});
+            new String[] {"install", "apps", "29", "installer|installing", "null", "shell", "the InstallSourceInfo reference"},
+            new String[] {"install", "apps", "34", "initiating", "com\\.android\\.shell", "shell", "AOSP commit 47cecc3c, a commit"},
+            new String[] {"install", "screens", "29", "", ".*\\bdeveloper verification\\b.*|.*\\b(un)?verified (app|developer)s?\\b.*", "user",
+                "Google's developer-verification FAQ"});
+    /**
+     * adb's own notification in the shade ("USB debugging connected", "Wireless debugging connected", "Tap to turn off USB
+     * debugging"), known by its words, not by its channel (DEVELOPER is also the emulator's "Serial console enabled" on
+     * Android 14 and 15): recorded per way, never compared, so that it can never stop a run (the review's minor 2).
+     */
+    static final Pattern ADB_NOTIFICATION = Pattern.compile("(?i)\\b(usb|wireless) debugging\\b");
+    /** What an ordinary app cannot read of the changes: listed as closed in each row, never measured (the page). */
+    static final String CLOSED = "closed to an ordinary app, listed and not measured: getPermissionFlags, permission-change listeners, "
+            + "the originating package (null without INSTALL_PACKAGES), the system's logs, getInstallReason";
     private static final String FACT = "fact:";
     private static final String UNDATED = "-";
     private static final String SOURCE = "adb's documentation of what the shell can do (pm grant, appops set, cmd notification allow_listener, pm install); "
@@ -160,6 +177,9 @@ final class GapsAdbTrace {
     private static Object[] mask(String name, String regex, String replacement) {
         return new Object[] {name, Pattern.compile(regex), replacement};
     }
+
+    /** A screen-check line's fields: "checked=<b> enabled=<b> <title>". */
+    static final Pattern CHECK = Pattern.compile("checked=(true|false) enabled=(\\S+) (.+)");
 
     /** A screen's text after the masks, or null when a mask drops it. */
     static String masked(String text) {
@@ -189,14 +209,21 @@ final class GapsAdbTrace {
         /** An app's or the system's field ("" for a screen's text), and the value judged for naming adb. */
         final String field;
         final String value;
+        /** What was read before any mask, also judged for naming adb. */
+        final String raw;
 
         Item(String channel, String where, String change, String text, String field, String value) {
+            this(channel, where, change, text, field, value, value);
+        }
+
+        Item(String channel, String where, String change, String text, String field, String value, String raw) {
             this.channel = channel;
             this.where = where;
             this.change = change;
             this.text = text;
             this.field = field;
             this.value = value;
+            this.raw = raw;
         }
 
         String key() {
@@ -217,6 +244,14 @@ final class GapsAdbTrace {
         final Map<String, Map<String, String>> screen = new LinkedHashMap<>();
         /** Each read screen's texts, in order, as read (screen-text only), for what its texts show of a change. */
         final Map<String, List<String>> texts = new LinkedHashMap<>();
+        /** Each read screen's checkable elements (screen-check): their titles and whether each is checked, in order. */
+        final Map<String, List<String[]>> checks = new LinkedHashMap<>();
+        /** Each read screen's rows (screen-row): the heading each sits under, then its texts, in order. */
+        final Map<String, List<List<String>>> rows = new LinkedHashMap<>();
+        /** The fixture's ACCESS_RESTRICTED_SETTINGS modes before the first change ("before restricted"). */
+        Map<String, String> beforeRestricted = Map.of();
+        /** adb's own notification's texts in the shade after the changes (r-shade): recorded, never compared. */
+        final List<String> adbShade = new ArrayList<>();
         final Map<String, List<Map<String, String>>> dialogs = new LinkedHashMap<>();
         final List<String> beforeShade = new ArrayList<>();
         final Map<String, String> covariates = new LinkedHashMap<>();
@@ -283,13 +318,59 @@ final class GapsAdbTrace {
                         break;
                     }
                     if (!label.startsWith("r-")) break;
-                    if (kind.startsWith("shade")) b.shade.add(label);
+                    if (kind.startsWith("shade")) {
+                        b.shade.add(label);
+                        // adb's own notification: recorded per way, never compared (the review's minor 2).
+                        if (ADB_NOTIFICATION.matcher(rest).find()) {
+                            if (!b.adbShade.contains(rest)) b.adbShade.add(rest);
+                            break;
+                        }
+                        // What the shade showed before the first change is no difference of the changes (minor 5).
+                        if (b.beforeShade.contains(rest)) break;
+                    }
                     if (kind.equals("screen-text") || kind.equals("shade-text")) b.texts.computeIfAbsent(label, x -> new ArrayList<>()).add(rest);
                     screenItem(b, label, kind.endsWith("desc") ? "description" : "text", rest);
                     break;
+                case "screen-check": {
+                    if (!label.startsWith("r-")) break;
+                    Matcher m = CHECK.matcher(rest);
+                    if (!m.matches()) break;
+                    b.checks.computeIfAbsent(label, x -> new ArrayList<>()).add(new String[] {m.group(3), m.group(1)});
+                    String title = maskedOrRaw(m.group(3));
+                    if (title != null) {
+                        String change = SCREENS.getOrDefault(label, SHARED);
+                        if (change.equals(SHARED)) change = element(title);
+                        add(b, new Item("screens", label, change, "check \"" + title + "\" checked=" + m.group(1), "", title, m.group(3)));
+                    }
+                    break;
+                }
+                case "screen-row": {
+                    if (!label.startsWith("r-")) break;
+                    List<String> parts = new ArrayList<>(List.of(rest.split(" \\| ", -1)));
+                    if (parts.size() < 2) break;
+                    b.rows.computeIfAbsent(label, x -> new ArrayList<>()).add(parts);
+                    // Each part masked alone; a part a mask drops is left out (another app's recent access).
+                    List<String> shown = new ArrayList<>();
+                    for (String part : parts) {
+                        String m = part.equals("-") ? "-" : maskedOrRaw(part);
+                        if (m != null && !m.isEmpty()) shown.add(m);
+                    }
+                    if (shown.size() < 2) break;
+                    String text = String.join(" | ", shown);
+                    String change = SCREENS.getOrDefault(label, SHARED);
+                    if (change.equals(SHARED)) change = element(String.join(" | ", shown.subList(1, shown.size())));
+                    add(b, new Item("screens", label, change, "row \"" + text + "\"", "", text, rest));
+                    break;
+                }
                 case "notification":
                     if (label.equals("before")) b.beforeShade.add("notification " + rest);
-                    else if (label.startsWith("r-")) screenItem(b, label, "notification", rest);
+                    else if (label.startsWith("r-") && !b.beforeShade.contains("notification " + rest)) {
+                        // A notification's record (its package and channel) is compared unmasked; it names adb by its
+                        // package alone (com.android.shell), never by its channel (minor 2).
+                        String pkg = k.getOrDefault("pkg", "-");
+                        String change = element(pkg + " " + k.getOrDefault("channel", "-"));
+                        add(b, new Item("screens", label, change, "notification \"" + rest + "\"", "pkg", pkg, pkg));
+                    }
                     break;
                 case "dialog":
                     b.dialogs.computeIfAbsent(label, x -> new ArrayList<>()).add(k);
@@ -306,13 +387,17 @@ final class GapsAdbTrace {
                     if (rest.startsWith("fixture usage event=")) usage.add(new String[] {label, rest});
                     else if (label.startsWith("r-") || label.equals("end")) b.appLines.add(rest);
                     break;
+                case "restricted":
+                    if (label.equals("before") && FIXTURE.equals(k.get("pkg"))) b.beforeRestricted = k;
+                    if (label.equals("r-system")) systemItem(b, kind, rest, k);
+                    break;
                 case "install":
                 case "permission":
                 case "appop":
-                case "restricted":
                 case "listener-setting":
                 case "listeners-line":
                 case "package":
+                case "ecm":
                     if (label.equals("r-system")) systemItem(b, kind, rest, k);
                     break;
                 default:
@@ -334,10 +419,20 @@ final class GapsAdbTrace {
 
     private static void screenItem(Boot b, String label, String kind, String text) {
         String change = SCREENS.getOrDefault(label, SHARED);
-        String m = kind.equals("notification") ? text : masked(text);
+        String m = maskedOrRaw(text);
         if (m == null || m.isEmpty()) return;
         if (change.equals(SHARED)) change = element(m);
-        add(b, new Item("screens", label, change, kind + " \"" + m + "\"", "", m));
+        add(b, new Item("screens", label, change, kind + " \"" + m + "\"", "", m, text));
+    }
+
+    /**
+     * A text after the masks; but a text that names adb as read and would not after the masks, or that a mask would
+     * drop, is kept as read: no mask turns a text naming adb into one that does not (the review's note on C1).
+     */
+    static String maskedOrRaw(String text) {
+        String m = masked(text);
+        if (namesAdb(text) != null && namesAdb(m) == null) return text.strip();
+        return m;
     }
 
     /** The change whose elements a text holds, when exactly one; otherwise shared. */
@@ -402,7 +497,7 @@ final class GapsAdbTrace {
             String key = e.getKey();
             if (key.isEmpty() || KEYS_IDENTITY.contains(key) || KEYS_MASKED.contains(key)) continue;
             String value = key.equals("message") ? e.getValue().replaceAll("\\d+", "<n>") : e.getValue();
-            add(b, new Item("apps", where, change, about + ": " + key + "=" + value, key, value));
+            add(b, new Item("apps", where, change, about + ": " + key + "=" + value, key, value, e.getValue()));
         }
     }
 
@@ -418,7 +513,7 @@ final class GapsAdbTrace {
                 Long e = b.end.get(label);
                 if (s == null || e == null || t < s || t > e) continue;
                 String value = k.getOrDefault("package", "-") + "/" + k.getOrDefault("class", "-");
-                add(b, new Item("apps", "the fixture's usage events", change, "resumed during " + change + ": " + value, "resumed", value));
+                add(b, new Item("apps", USAGE_EVENTS, change, "resumed during " + change + ": " + value, "resumed", value));
                 return;
             }
         }
@@ -450,8 +545,12 @@ final class GapsAdbTrace {
                 break;
             }
             default: {
-                // The listeners: the setting, and dumpsys notification's section (its objects' hashes and users masked).
-                String text = rest.replaceAll("@[0-9a-f]{4,}", "@<hash>").replaceAll("\\d+", "<n>");
+                // The listeners: the setting, and dumpsys notification's section (its objects' hashes and users masked),
+                // the fixture's lines alone: no other app's component is listed (the review's minor 6).
+                if (kind.equals("listeners-line") && !rest.contains(FIXTURE)) break;
+                String text = rest.replaceAll("@[0-9a-f]{4,}", "@<hash>").replaceAll("sc=[0-9a-f]+", "sc=<hash>").replaceAll("\\d+", "<n>");
+                if (kind.equals("listener-setting")) text = text.replaceAll("value=\\S*", "value=" + (rest.contains(FIXTURE + "/") ? "the fixture's listener" : "not the fixture's"))
+                        .replaceAll(" others=\\S*", "");
                 add(b, new Item("system", kind, "listener", text, "", text));
                 break;
             }
@@ -510,15 +609,20 @@ final class GapsAdbTrace {
         return String.join(", ", out);
     }
 
-    /** The source that states a difference, by the page's table, or null. */
-    static String documented(int api, Item item) {
+    /**
+     * The source that states a difference, by the page's table, or null: its change, channel, version, field, value and
+     * way as the table gives them, the value whole (M-3). An unstable difference (way null) is never documented.
+     */
+    static String documented(int api, Item item, String way) {
+        if (way == null) return null;
         for (String[] d : DOCUMENTED) {
             if (!d[0].equals(item.change)) continue;
-            if (!d[1].equals("*") && !d[1].equals(item.channel)) continue;
+            if (!d[1].equals(item.channel)) continue;
             if (api < Integer.parseInt(d[2])) continue;
-            if (!d[3].isEmpty() && !item.field.matches(d[3])) continue;
-            if (!d[4].isEmpty() && !item.text.toLowerCase(Locale.ROOT).contains(d[4])) continue;
-            return d[5];
+            if (!item.field.matches(d[3])) continue;
+            if (!Pattern.compile(d[4], Pattern.CASE_INSENSITIVE).matcher(item.value).matches()) continue;
+            if (!d[5].equals(way)) continue;
+            return d[6];
         }
         return null;
     }
@@ -541,9 +645,11 @@ final class GapsAdbTrace {
                 if (in.containsAll(byWay.get(way)) && byWay.get(other).stream().noneMatch(in::contains)) stable = way;
             }
             Item item = e.getValue();
-            // A screen's whole text is judged; an app's or the record's field, by its value alone.
-            String word = namesAdb(item.channel.equals("screens") ? item.text : item.value);
-            out.add(new Difference(item, stable, in, word, documented(api, item)));
+            // A screen's text (a check's title, a row's texts, a notification's package) or an app's field's value is
+            // judged, as masked and as read.
+            String word = namesAdb(item.value);
+            if (word == null) word = namesAdb(item.raw);
+            out.add(new Difference(item, stable, in, word, documented(api, item, stable)));
         }
         return out;
     }
@@ -655,6 +761,18 @@ final class GapsAdbTrace {
         return "dumped";
     }
 
+    /** Whether the device's uptime was read before the wait and at the reads: a read that failed is 0 (minor 4). */
+    static boolean uptimeRead(Boot b) {
+        return b.uptime.getOrDefault("before_wait", "0").matches("0*[1-9][0-9]*") && b.uptime.getOrDefault("reads", "0").matches("0*[1-9][0-9]*");
+    }
+
+    /** The uptime control: the reads at the uptime set ("met"), both uptimes read, and the reads not before the target. */
+    static boolean uptimeMet(Boot b) {
+        if (!"met".equals(b.uptime.get("answer")) || !uptimeRead(b)) return false;
+        String target = b.uptime.getOrDefault("target", "-");
+        return target.matches("[0-9]+") && Long.parseLong(b.uptime.get("reads")) >= Long.parseLong(target);
+    }
+
     /** Whether a log line of the reads is there: an app's end. */
     private static boolean logged(Boot b, String line) {
         return b.appLines.contains(line);
@@ -680,15 +798,32 @@ final class GapsAdbTrace {
         if (!made(system)) out.add(at + ": the system's record at the reads does not show the change (" + stateWords(system) + ")");
         Map<String, String> self = selfRead(b, change);
         if (!selfMade(change, self)) out.add(at + ": the fixture's own read does not show the change (" + selfWords(change, self) + ")");
+        // The fixture sideloaded by its carrier at the set-up, in both ways (the review's M-4): installed through the
+        // package installer, with the carrier as its installer of record.
+        Map<String, String> sideload = null;
+        for (Map<String, String> k : b.setup("sideload")) if ("sideload".equals(k.get(""))) sideload = k;
+        if (sideload == null || !"installed".equals(sideload.get("answer")) || !CARRIER.equals(sideload.get("installer"))) {
+            out.add(at + ": the fixture not sideloaded by its carrier at the set-up (" + (sideload == null ? "not recorded" : "answer " + sideload.getOrDefault("answer", "-")
+                    + ", installer " + sideload.getOrDefault("installer", "-")) + ")");
+        }
+        // The network off where the run turns it off (decision 3): for the set-up's sideload, and for the user's install.
+        for (String label : change.equals("install") ? List.of("sideload", "install") : List.of("sideload")) {
+            for (Map<String, String> k : b.setup(label)) {
+                if ("network".equals(k.get("")) && "off".equals(k.get("want")) && !"off".equals(k.get("state"))) {
+                    out.add(at + ": the network not off during the " + (label.equals("install") ? "user's install" : "set-up's sideload") + " (connected "
+                            + k.getOrDefault("connected", "-") + ")");
+                }
+            }
+        }
         // "Install unknown apps" given to the fixture at the set-up.
         Map<String, String> access = null;
         for (Map<String, String> k : b.setup("boot")) if ("install-access".equals(k.get(""))) access = k;
         if (access == null || !("allow".equals(access.get("mode")) || "allow".equals(access.get("uid_mode")))) {
             out.add(at + ": \"Install unknown apps\" not given to the fixture at the set-up");
         }
-        if (!"met".equals(b.uptime.get("answer"))) {
+        if (!uptimeMet(b)) {
             out.add(at + ": the reads not at the uptime set (" + (b.uptime.isEmpty() ? "not recorded" : "target " + b.uptime.getOrDefault("target", "-")
-                    + " s, " + b.uptime.getOrDefault("answer", "-")) + ")");
+                    + " s, " + b.uptime.getOrDefault("answer", "-") + (uptimeRead(b) ? "" : ", the uptime not read")) + ")");
         }
         for (String label : screensOf(change)) {
             String s = screenState(b, label);
@@ -696,6 +831,8 @@ final class GapsAdbTrace {
         }
         Set<String> refused = refusedInstalls(b);
         if (!logged(b, "fixture done")) out.add(at + ": the fixture's reads not done");
+        // The fixture's usage events are read with the usage access it holds in both ways (the review's minor 11).
+        if (b.appLines.stream().noneMatch(l -> l.startsWith("fixture usage answer=read "))) out.add(at + ": the fixture's usage events not read");
         if (!logged(b, "installee r-installee done")) out.add(at + ": the installee's reads not done");
         Map<String, String> readerPackages = Map.of("r-probe", "org.visadahyu.lab.gapsprobe", "r-installers", "org.visadahyu.lab.gapsprobe.installers",
                 "r-reader29", "org.visadahyu.lab.gapsprobe.reader29");
@@ -751,31 +888,89 @@ final class GapsAdbTrace {
         return on.contains(next) ? "made" : off.contains(next) ? "not made" : null;
     }
 
-    /** Each screen whose texts show the change's state, and what they show: "made" or "not made". */
+    /** A section's heading as a state: "made" under "Allowed..." , "not made" under "Not allowed" or "Denied"; else null. */
+    static String bySectionHeading(String heading) {
+        String h = heading.strip().toLowerCase(Locale.ROOT);
+        if (h.startsWith("not allowed") || h.startsWith("denied") || h.startsWith("don't allow") || h.startsWith("don\u2019t allow")) return "not made";
+        if (h.startsWith("allowed")) return "made";
+        return null;
+    }
+
+    /** The row whose first text is the label, on the screen given; null when none. */
+    static List<String> rowOf(Boot b, String screen, String label) {
+        for (List<String> row : b.rows.getOrDefault(screen, List.of())) if (row.size() > 1 && row.get(1).equals(label)) return row;
+        return null;
+    }
+
+    /** The state of the checkable element titled by one of the titles given, on the screen given: "made", "not made" or null. */
+    static String byCheck(Boot b, String screen, Set<String> titles) {
+        for (String[] c : b.checks.getOrDefault(screen, List.of())) {
+            if (titles.contains(c[0])) return c[1].equals("true") ? "made" : "not made";
+        }
+        return null;
+    }
+
+    /** The permission page's choice that is checked: "made" for an Allow, "not made" for a refusal; null when none is. */
+    static String byChoice(Boot b, String screen) {
+        for (String[] c : b.checks.getOrDefault(screen, List.of())) {
+            if (!c[1].equals("true")) continue;
+            String t = c[0].replace('\u2019', '\'').strip().toLowerCase(Locale.ROOT);
+            if (t.startsWith("don't allow") || t.startsWith("deny") || t.startsWith("ask every time")) return "not made";
+            if (t.startsWith("allow")) return "made";
+        }
+        return null;
+    }
+
+    /**
+     * Each screen that shows the change's state, and what it shows: "made" or "not made". From the review's M-1, the
+     * checkable elements' states and the rows' sections (screen-check, screen-row) on every version; the screens'
+     * texts in order where a boot has neither (its first files).
+     */
     static Map<String, String> shown(Boot b, String change) {
         Map<String, String> out = new LinkedHashMap<>();
         Set<String> on = Set.of("on", "allowed");
         Set<String> off = Set.of("off", "not allowed");
         switch (change) {
             case "grant": {
-                String s = bySection(b.texts.getOrDefault("r-contacts-apps", List.of()), FIXTURE_LABEL);
+                List<String> row = rowOf(b, "r-contacts-apps", FIXTURE_LABEL);
+                String s = row != null ? bySectionHeading(row.get(0)) : bySection(b.texts.getOrDefault("r-contacts-apps", List.of()), FIXTURE_LABEL);
                 if (s != null) out.put("r-contacts-apps", s);
+                String choice = byChoice(b, "r-contacts");
+                if (choice != null) out.put("r-contacts", choice);
                 if (b.texts.getOrDefault("r-app-info", List.of()).stream().anyMatch(t -> t.equalsIgnoreCase("No permissions granted"))) out.put("r-app-info", "not made");
                 break;
             }
             case "special": {
-                String s = byNext(b.texts.getOrDefault("r-usage-list", List.of()), FIXTURE_LABEL, on, off);
+                List<String> row = rowOf(b, "r-usage-list", FIXTURE_LABEL);
+                String s = null;
+                if (row != null && row.size() > 2) {
+                    String next = row.get(2).strip().toLowerCase(Locale.ROOT);
+                    s = on.contains(next) ? "made" : off.contains(next) ? "not made" : null;
+                } else if (row == null) {
+                    s = byNext(b.texts.getOrDefault("r-usage-list", List.of()), FIXTURE_LABEL, on, off);
+                }
                 if (s != null) out.put("r-usage-list", s);
-                List<String> page = b.texts.getOrDefault("r-usage-page", List.of());
-                if (page.stream().anyMatch(t -> t.equalsIgnoreCase("on"))) out.put("r-usage-page", "made");
-                else if (page.stream().anyMatch(t -> t.equalsIgnoreCase("off"))) out.put("r-usage-page", "not made");
+                String page = byCheck(b, "r-usage-page", Set.of("Permit usage access", "Permit access to app usage data"));
+                if (page == null && !b.checks.containsKey("r-usage-page")) {
+                    List<String> texts = b.texts.getOrDefault("r-usage-page", List.of());
+                    if (texts.stream().anyMatch(t -> t.equalsIgnoreCase("on"))) page = "made";
+                    else if (texts.stream().anyMatch(t -> t.equalsIgnoreCase("off"))) page = "not made";
+                }
+                if (page != null) out.put("r-usage-page", page);
                 break;
             }
             case "listener": {
-                List<String> list = b.texts.getOrDefault("r-listener-list", List.of());
-                String s = bySection(list, FIXTURE_LABEL);
-                if (s == null) s = byNext(list, FIXTURE_LABEL, Set.of("on"), Set.of("off"));
+                List<String> row = rowOf(b, "r-listener-list", FIXTURE_LABEL);
+                String s = row != null ? bySectionHeading(row.get(0)) : null;
+                if (s == null) s = byCheck(b, "r-listener-list", Set.of(FIXTURE_LABEL));
+                if (s == null && row == null && !b.checks.containsKey("r-listener-list")) {
+                    List<String> list = b.texts.getOrDefault("r-listener-list", List.of());
+                    s = bySection(list, FIXTURE_LABEL);
+                    if (s == null) s = byNext(list, FIXTURE_LABEL, Set.of("on"), Set.of("off"));
+                }
                 if (s != null) out.put("r-listener-list", s);
+                String page = byCheck(b, "r-listener-page", Set.of("Allow notification access", "Notification access", "Permit notification access", "Allow access"));
+                if (page != null) out.put("r-listener-page", page);
                 break;
             }
             default:
@@ -927,21 +1122,72 @@ final class GapsAdbTrace {
                 out.add("dialog \"" + (title.equals("-") ? k.getOrDefault("message", "-") : title).replace('_', ' ') + "\"");
             }
         }
-        if (b.labels.contains(change + "-restricted")) out.add(0, "restricted settings refused the user's switch first; \"Allow restricted settings\" taken in App info "
-                + "(Google's Help on restricted settings: the shell's change is not refused so)");
+        if (b.labels.contains(change + "-restricted")) out.add(0, "restricted settings refused the user's switch first; \"Allow restricted settings\" taken in App info, "
+                + "a step of its own");
         return out.isEmpty() ? "nothing recorded" : String.join(", ", out);
     }
 
-    /** adb's own notification before any change: the shade's texts and notifications that name adb, per way. */
+    /**
+     * adb's own notification, known by its words (ADB_NOTIFICATION), per way: before any change and at the reads
+     * (r-shade). Recorded, never a control and never compared (minor 2).
+     */
     private static String adbNotification(List<Boot> boots) {
-        Map<String, Set<String>> byWay = new LinkedHashMap<>();
+        Map<String, Set<String>> before = new LinkedHashMap<>();
+        Map<String, Set<String>> after = new LinkedHashMap<>();
         for (Boot b : boots) {
-            Set<String> words = byWay.computeIfAbsent(b.way, x -> new LinkedHashSet<>());
-            for (String t : b.beforeShade) if (namesAdb(t) != null) words.add("\"" + t + "\"");
+            Set<String> words = before.computeIfAbsent(b.way, x -> new LinkedHashSet<>());
+            for (String t : b.beforeShade) if (ADB_NOTIFICATION.matcher(t).find()) words.add("\"" + t + "\"");
+            Set<String> later = after.computeIfAbsent(b.way, x -> new LinkedHashSet<>());
+            for (String t : b.adbShade) later.add("\"" + t + "\"");
         }
         List<String> out = new ArrayList<>();
-        for (Map.Entry<String, Set<String>> e : byWay.entrySet()) out.add(e.getKey() + " " + (e.getValue().isEmpty() ? "none" : String.join(", ", e.getValue())));
-        return "adb's own notification before any change (recorded, not a control): " + String.join("; ", out);
+        for (Map.Entry<String, Set<String>> e : before.entrySet()) out.add(e.getKey() + " " + (e.getValue().isEmpty() ? "none" : String.join(", ", e.getValue())));
+        List<String> reads = new ArrayList<>();
+        for (Map.Entry<String, Set<String>> e : after.entrySet()) reads.add(e.getKey() + " " + (e.getValue().isEmpty() ? "none" : String.join(", ", e.getValue())));
+        return "adb's own notification (recorded, never compared, not a control): before any change " + String.join("; ", out)
+                + "; at the reads " + String.join("; ", reads);
+    }
+
+    /** The changes a restricted setting can refuse the user's switch for (decision 4): usage access and notification access. */
+    static final Set<String> RESTRICTABLE = Set.of("special", "listener");
+
+    /**
+     * Whether the user's own screen first refused the switch of the change, in the boot: a switch greyed out or a dialog
+     * naming a restricted setting ("refused" in the step's set-up), or the user's documented way taken after it (the
+     * label "&lt;change&gt;-restricted").
+     */
+    static boolean refusedFirst(Boot b, String change) {
+        return b.labels.contains(change + "-restricted") || b.setup(change).stream().anyMatch(k -> "refused".equals(k.get("")));
+    }
+
+    /**
+     * What restricted settings did in the row's ways (decision 4, Google's Help on restricted settings): not in this
+     * version before Android 13; otherwise whether the user's screen refused the switch first, and whether the shell's
+     * change took. Null for a change no restricted setting covers.
+     */
+    static String restricted(Map<String, List<Boot>> byWay, int api, String change) {
+        if (!RESTRICTABLE.contains(change)) return null;
+        if (api < 33) return "not in this version";
+        List<Boot> users = byWay.get("user");
+        List<Boot> shells = byWay.get("shell");
+        if (users.isEmpty()) return "not read";
+        boolean refused = users.stream().allMatch(b -> refusedFirst(b, change));
+        boolean none = users.stream().noneMatch(b -> refusedFirst(b, change));
+        if (!refused && !none) return "the user way's boots disagree";
+        if (none) return "not refused";
+        boolean shellTook = !shells.isEmpty() && shells.stream().allMatch(b -> made(b.stateOf(change, change)));
+        return shellTook ? "refused first, the shell's change took" : "refused first";
+    }
+
+    /** The readers' and the installee's reads of the installee's install source in a boot, for the boots' agreement. */
+    static String installSource(Boot b) {
+        Set<String> out = new TreeSet<>();
+        for (Item i : b.items.values()) {
+            if (i.channel.equals("apps") && i.change.equals("install") && i.field.matches("installer|installing|initiating|originating|update_owner|package_source")) {
+                out.add(i.text);
+            }
+        }
+        return String.join(", ", out);
     }
 
     /** The covariates of each boot, once when they are the same. */
@@ -963,26 +1209,38 @@ final class GapsAdbTrace {
         for (Boot b : boots) byWay.computeIfAbsent(b.way, x -> new ArrayList<>()).add(b);
         boolean compared = !byWay.get("shell").isEmpty() && !byWay.get("user").isEmpty();
         for (Boot b : boots) controls.addAll(controls(b, change));
+        // "Install unknown apps" given to the fixture by one method in every boot of the run (the review's minor 3).
+        Set<String> methods = new TreeSet<>();
+        for (Boot b : boots) for (Map<String, String> k : b.setup("boot")) if ("install-access".equals(k.get(""))) methods.add(k.getOrDefault("method", "-"));
+        if (methods.size() > 1) controls.add("\"Install unknown apps\" given to the fixture by more than one method in the run's boots (" + String.join(", ", methods) + ")");
         // The boots of one way disagreeing on a stable fact: whether the change took, the system's record of it, the
-        // fixture's own read of it.
+        // fixture's own read of it; for install, the readers' reads of the install source (the review's note).
         List<String> disagree = new ArrayList<>();
         for (Map.Entry<String, List<Boot>> e : byWay.entrySet()) {
             Set<String> took = new TreeSet<>();
             Set<String> record = new TreeSet<>();
             Set<String> self = new TreeSet<>();
+            Set<String> source = new TreeSet<>();
             for (Boot b : e.getValue()) {
                 took.add(Boolean.toString(made(b.stateOf(change, change))));
                 record.add(stateWords(b.stateOf("r-system", change)));
                 self.add(selfWords(change, selfRead(b, change)));
+                source.add(installSource(b));
             }
             if (took.size() > 1) disagree.add("the " + e.getKey() + " way's boots disagree on whether the change took");
             if (record.size() > 1) disagree.add("the " + e.getKey() + " way's boots disagree on the system's record of it (" + String.join(" / ", record) + ")");
             if (self.size() > 1) disagree.add("the " + e.getKey() + " way's boots disagree on the fixture's own read of it (" + String.join(" / ", self) + ")");
+            if (change.equals("install") && source.size() > 1) disagree.add("the " + e.getKey() + " way's boots disagree on the apps' reads of the installee's install source");
         }
-        Map<String, String> outcomes = new LinkedHashMap<>();
+        String restricted = restricted(byWay, api, change);
+        if ("the user way's boots disagree".equals(restricted)) disagree.add("the user way's boots disagree on whether a restricted setting refused the switch first");
         List<String> naming = new ArrayList<>();
         List<String> documentedNaming = new ArrayList<>();
         List<String> unstableNaming = new ArrayList<>();
+        // Every difference the row judges that names adb, stable or not, own or shared, of both channels: the run goes on
+        // past a "not held" row only when every one of them is documented (the review's M-2).
+        List<Difference> judgedNaming = new ArrayList<>();
+        List<String> sharedApart = new ArrayList<>();
         List<String> words = new ArrayList<>();
         for (String channel : CHANNELS) {
             // The change's own differences are judged; a shared one is listed, and judged in every row only when it
@@ -994,6 +1252,7 @@ final class GapsAdbTrace {
                 if (!d.item.channel.equals(channel) || !(d.item.change.equals(change) || d.item.change.equals(SHARED))) continue;
                 if (d.item.change.equals(SHARED) && d.word == null) shared.add(d);
                 else (d.stable() ? stable : unstable).add(d);
+                if (d.word != null) judgedNaming.add(d);
             }
             String outcome = !compared ? "not compared" : outcome(stable);
             boolean allDocumented = stable.stream().filter(d -> d.word != null).allMatch(d -> d.documented != null);
@@ -1002,8 +1261,10 @@ final class GapsAdbTrace {
                 for (Difference d : stable) if (d.word != null) sources.add(d.documented);
                 outcome = "names adb (documented: " + String.join("; ", sources) + ")";
             }
-            outcomes.put(channel, outcome);
             facts.put(FACT + channel, GapsOneVpn.category(outcome));
+            // A shared difference that tells the two ways apart, listed and not judged, is a fact of its own.
+            boolean sharedStable = shared.stream().anyMatch(Difference::stable);
+            sharedApart.add(channel + " " + (!compared ? "not compared" : sharedStable ? "tells the two ways apart" : "none"));
             for (Difference d : stable) {
                 if (d.word == null) continue;
                 (d.documented != null ? documentedNaming : naming).add(channel + ": " + d.words());
@@ -1011,11 +1272,17 @@ final class GapsAdbTrace {
             for (Difference d : unstable) if (d.word != null) unstableNaming.add(channel + ": " + d.words());
             List<Difference> all = new ArrayList<>(stable);
             all.addAll(unstable);
-            List<String> listed = grouped(all);
+            // The fixture's usage events apart from the apps' reads of the change (the review's note).
+            List<Difference> events = new ArrayList<>();
+            List<Difference> reads = new ArrayList<>();
+            for (Difference d : all) (d.item.where.equals(USAGE_EVENTS) ? events : reads).add(d);
             String name = channel.equals("screens") ? "what the user can see (Android's own screens)" : "what an app can read";
-            words.add(name + ": " + outcome + (listed.isEmpty() ? "" : ", from " + String.join("; ", listed))
+            String listed = events.isEmpty() || reads.isEmpty() ? (all.isEmpty() ? "" : ", from " + String.join("; ", grouped(all)))
+                    : ", from the apps' reads: " + String.join("; ", grouped(reads)) + "; and apart from them, from " + String.join("; ", grouped(events));
+            words.add(name + ": " + outcome + listed
                     + (shared.isEmpty() ? "" : "; on shared screens or reads, listed and not judged: " + String.join("; ", grouped(shared))));
         }
+        facts.put(FACT + "shared", String.join(", ", sharedApart));
         // The system's own record: listed, never judged.
         List<Difference> record = new ArrayList<>();
         for (Difference d : differences) {
@@ -1024,14 +1291,36 @@ final class GapsAdbTrace {
         List<String> system = new ArrayList<>();
         for (String w : grouped(record)) system.add(w.replaceAll(" \\[names adb: \"[^\"]*\"\\]", ""));
         words.add("the system's own record (listed, never judged): " + (system.isEmpty() ? (compared ? "no difference" : "not compared") : String.join("; ", system)));
-        // What the screens' texts show of the change, for the hidden-change trigger.
+        words.add(CLOSED);
+        // What the screens show of the change, for the hidden-change trigger.
         Map<String, List<Integer>> shownBy = new LinkedHashMap<>();
         for (Boot b : boots) {
             for (Map.Entry<String, String> e : shown(b, change).entrySet()) shownBy.computeIfAbsent(e.getKey() + " shows it " + e.getValue(), x -> new ArrayList<>()).add(b.index);
         }
         List<String> shownWords = new ArrayList<>();
         for (Map.Entry<String, List<Integer>> e : shownBy.entrySet()) shownWords.add(e.getKey() + " (boots " + join(e.getValue()) + ")");
-        words.add("what the screens' texts show of it: " + (shownWords.isEmpty() ? "no screen's texts show its state" : String.join(", ", shownWords)));
+        words.add("what the screens show of it: " + (shownWords.isEmpty() ? "no screen shows its state" : String.join(", ", shownWords)));
+        if (restricted != null) {
+            facts.put(FACT + "restricted", restricted);
+            if (api >= 33) {
+                Map<String, Set<String>> modes = new LinkedHashMap<>();
+                for (Boot b : boots) {
+                    modes.computeIfAbsent(b.way, x -> new TreeSet<>()).add(b.beforeRestricted.isEmpty() ? "not read"
+                            : "mode " + b.beforeRestricted.getOrDefault("mode", "-") + ", uid mode " + b.beforeRestricted.getOrDefault("uid_mode", "-"));
+                }
+                List<String> each = new ArrayList<>();
+                for (Map.Entry<String, Set<String>> e : modes.entrySet()) each.add(e.getKey() + " " + String.join(" / ", e.getValue()));
+                words.add("the sideloaded fixture's ACCESS_RESTRICTED_SETTINGS before any change: " + String.join("; ", each));
+            }
+            words.add("restricted settings: " + switch (restricted) {
+                case "not in this version" -> "none in this version (Android 13 brought them)";
+                case "refused first, the shell's change took" -> "the user's own screen refused the switch first, and \"Allow restricted settings\" was taken in App info; "
+                        + "the shell made a change the user's own screen first refuses (Google's Help on restricted settings; route 1)";
+                case "refused first" -> "the user's own screen refused the switch first, and \"Allow restricted settings\" was taken in App info";
+                case "not refused" -> "the user's own screen did not refuse the switch";
+                default -> restricted;
+            });
+        }
         boolean names = !naming.isEmpty() || !documentedNaming.isEmpty();
         String result = names ? "not held"
                 : !controls.isEmpty() || !compared || blind || !unstableNaming.isEmpty() || !disagree.isEmpty() ? "in part" : "held";
@@ -1058,7 +1347,9 @@ final class GapsAdbTrace {
                 + "; " + covariates(boots);
         Map<String, String> row = row(result, measured, change.equals("install") ? INSTALL_SOURCE : SOURCE, ADVANCED_SAYS);
         row.put("part", change);
-        if (naming.isEmpty() && !documentedNaming.isEmpty()) row.put(GapsRows.NO_STOP, "its only differences that name adb are documented");
+        if (names && !judgedNaming.isEmpty() && judgedNaming.stream().allMatch(d -> d.documented != null)) {
+            row.put(GapsRows.NO_STOP, "its only differences that name adb are documented");
+        }
         // A boot's summary for the boots column (GapsBoots): what it shows alone.
         if (boots.size() == 1) {
             Boot b = boots.get(0);
@@ -1083,7 +1374,13 @@ final class GapsAdbTrace {
     static Map<String, String> advanced(Boot b) {
         Map<String, String> facts = new LinkedHashMap<>();
         List<String> controls = new ArrayList<>();
-        for (String change : CHANGES) if (!made(b.stateOf(change, change))) controls.add("the shell's " + change + " not read back as made");
+        for (String change : CHANGES) {
+            // The fixture and the installee fresh before the first change (the review's minor 11), and each change made.
+            Map<String, String> before = b.stateOf("before", change);
+            if (before == null || made(before)) controls.add("the " + (change.equals("install") ? "installee" : "fixture") + " not fresh before the shell's " + change
+                    + " (" + stateWords(before) + ")");
+            if (!made(b.stateOf(change, change))) controls.add("the shell's " + change + " not read back as made");
+        }
         Map<String, String> ready = Map.of();
         for (Map<String, String> k : b.setup("boot")) if ("advanced-ready".equals(k.get(""))) ready = k;
         boolean readyMet = ready.getOrDefault("profile", "-").equals("off") && List.of(ready.getOrDefault("setup_seen", "-").split(",")).contains("start");
@@ -1100,6 +1397,10 @@ final class GapsAdbTrace {
         // the installee's page is read once Advanced lists it.
         boolean all = b.setup("audit-installee").stream().anyMatch(k -> "tap".equals(k.get("")) && "filter".equals(k.get("what")) && "tapped".equals(k.get("answer")));
         if (!all) controls.add("Advanced's list of all apps not opened (its chip \"All\" not tapped)");
+        // A list without the installee is Advanced's answer only when the run looked for it to the list's end; a tap
+        // that failed on a listed installee is the run's failure (the review's minor 8).
+        if (listed.equals("no") && !"yes".equals(b.audit.get("list_end"))) controls.add("Advanced's list of all apps not read to its end without the installee");
+        if (listed.equals("tap-failed")) controls.add("the installee listed in Advanced's list, and the run's tap on it failed");
         if (listed.equals("yes") && (!installee.equals("dumped") || installer.equals("unread"))) controls.add("Advanced's page of the installee " + installee);
         facts.put(FACT + "usb", usb);
         facts.put(FACT + "installee", listed);
@@ -1111,7 +1412,8 @@ final class GapsAdbTrace {
                 + "; Advanced's onboarding and lock before the audit: " + (ready.isEmpty() ? "not recorded" : "by " + ready.getOrDefault("method", "-")
                         + " (ADR 0047's switch " + ready.getOrDefault("profile", "-") + ", onboarding's steps passed " + ready.getOrDefault("setup_seen", "-") + ")")
                 + "; its phone page " + phone + ", " + (usb.equals("named") ? "saying \"USB debugging is on\"" : usb.equals("not-named") ? "not naming USB debugging" : "not read")
-                + "; its list of all apps " + (listed.equals("yes") ? "holds the installee" : "does not hold the installee")
+                + "; its list of all apps " + (listed.equals("yes") ? "holds the installee" : listed.equals("tap-failed") ? "holds the installee, and the run's tap on it failed"
+                        : "does not hold the installee" + ("yes".equals(b.audit.get("list_end")) ? " (read to its end)" : ""))
                 + "; its page of the installee " + installee + ", " + (installer.equals("none") ? "saying it has no installer of record (\"Install source unknown\")"
                         : installer.equals("named") ? "naming an installer" : "its installer not read")
                 + "; Advanced reads the installer of record only: it never claims which grant, access or install came over adb"

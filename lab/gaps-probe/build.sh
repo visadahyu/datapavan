@@ -23,6 +23,15 @@
 # (com.android.packageinstaller, com.google.android.packageinstaller): the control of what the visibility of the
 # initiating and installing packages changes in what a reader reads of an install. It holds no INTERNET permission
 # either (ADR 0048's adb-trace amendment). M2's --reader29 is reused as the reader to which filtering does not apply.
+#
+# The installers control is also the fixture's carrier (the maintainer's decision on M3's review, M-4, 2026-12-13): the
+# fixture is sideloaded in both ways, so that restricted settings apply to it from Android 13. Its build alone adds
+# src-carrier (an activity that hands the fixture's APK to the package installer, and a read-only provider of its own),
+# REQUEST_INSTALL_PACKAGES, and the fixture's APK as an asset: build/gaps-fixture/gaps-fixture.apk, which
+# lab/gaps-fixture/build.sh makes first (it is built here when it is missing), and the same bytes beside this APK, as
+# build/gaps-probe-installers/gaps-fixture.apk, the copy a run records; the build fails if the packed asset and that
+# copy differ. The chain: the installee, then the fixture that carries it, then the carrier of the fixture. The probe
+# and its other builds are unchanged by it.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,6 +52,8 @@ esac
 OUT="$ROOT/build/$NAME"
 
 rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/dex"
+SOURCES=("$HERE/src")
+ASSETS=()
 if [ "$NAME" = gaps-probe-peer ]; then
     sed 's/android:label="Gaps probe (lab)"/android:label="Gaps probe peer (lab)"/' "$HERE/AndroidManifest.xml" >"$OUT/AndroidManifest.xml"
     RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.peer --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.peer)
@@ -68,6 +79,19 @@ elif [ "$NAME" = gaps-probe-installers ]; then
         { echo "the installers control's queries do not name the shell and both package installers" >&2; exit 1; }
     grep -q '<package android:name="org.visadahyu.lab.gapsinstallee" />' "$OUT/AndroidManifest.xml" ||
         { echo "the installers control's queries do not name the installee" >&2; exit 1; }
+    # The fixture's carrier (M-4): "Install unknown apps", its activity and its provider, and the fixture it carries.
+    sed -i -e 's|^    <queries>$|    <!-- adb-trace (M3): the fixture'"'"'s carrier, which hands it to the package installer. -->\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n\n    <queries>|' \
+        -e 's|^    </application>$|        <activity android:name="org.visadahyu.lab.gapsprobe.CarrierInstall" android:exported="true" />\n        <provider\n            android:name="org.visadahyu.lab.gapsprobe.CarrierApkProvider"\n            android:authorities="org.visadahyu.lab.gapsprobe.installers.apk"\n            android:exported="false"\n            android:grantUriPermissions="true" />\n    </application>|' \
+        "$OUT/AndroidManifest.xml"
+    [ "$(grep -c 'REQUEST_INSTALL_PACKAGES\|CarrierInstall\|CarrierApkProvider' "$OUT/AndroidManifest.xml")" = 3 ] ||
+        { echo "the installers control's manifest does not name the carrier's permission, activity and provider" >&2; exit 1; }
+    FIXTURE_APK="$ROOT/build/gaps-fixture/gaps-fixture.apk"
+    [ -f "$FIXTURE_APK" ] || FIXTURE_APK=$("$ROOT/lab/gaps-fixture/build.sh" | tail -1)
+    mkdir -p "$OUT/assets"
+    cp "$FIXTURE_APK" "$OUT/assets/gaps-fixture.apk"
+    cp "$FIXTURE_APK" "$OUT/gaps-fixture.apk"
+    SOURCES+=("$HERE/src-carrier")
+    ASSETS=(-A "$OUT/assets")
     RENAME=(--rename-manifest-package org.visadahyu.lab.gapsprobe.installers --rename-instrumentation-target-package org.visadahyu.lab.gapsprobe.installers)
 else
     cp "$HERE/AndroidManifest.xml" "$OUT/AndroidManifest.xml"
@@ -81,14 +105,14 @@ case $NAME in
             exit 1
         fi ;;
 esac
-javac --release 17 -XDsuppressNotes -cp "$PLATFORM" -d "$OUT/classes" $(find "$HERE/src" -name '*.java')
+javac --release 17 -XDsuppressNotes -cp "$PLATFORM" -d "$OUT/classes" $(find "${SOURCES[@]}" -name '*.java')
 "$TOOLS/d8" --min-api 29 --lib "$PLATFORM" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 # Each other build carries a label of its own, on its screen and its instrumentation alike.
 if [ "$NAME" != gaps-probe ] && grep -q 'android:label="Gaps probe (lab)"' "$OUT/AndroidManifest.xml"; then
     echo "$NAME: the probe's own label was left in its manifest" >&2
     exit 1
 fi
-if ! "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml" \
+if ! "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$OUT/AndroidManifest.xml" "${ASSETS[@]}" \
     --min-sdk-version 29 --target-sdk-version "$TARGET" --version-code 1 --version-name lab \
     "${RENAME[@]}" -o "$OUT/unsigned.apk"; then
     echo "$NAME: the SDK's aapt2 did not link it at target SDK $TARGET; the target is not raised" >&2
@@ -106,4 +130,13 @@ keytool -genkeypair -keystore "$OUT/lab.keystore" -storepass gapslab -keypass ga
     -alias lab -keyalg EC -validity 1 -dname "CN=Datapavan lab gaps probe" >/dev/null 2>&1
 "$TOOLS/apksigner" sign 2>/dev/null --ks "$OUT/lab.keystore" --ks-pass pass:gapslab --out "$OUT/$NAME.apk" "$OUT/aligned.apk"
 rm -f "$OUT/lab.keystore"
+# The fixture the carrier carries is the copy beside it, byte for byte.
+if [ "$NAME" = gaps-probe-installers ]; then
+    carried=$(unzip -p "$OUT/$NAME.apk" assets/gaps-fixture.apk | sha256sum | cut -d' ' -f1)
+    beside=$(sha256sum "$OUT/gaps-fixture.apk" | cut -d' ' -f1)
+    if [ "$carried" != "$beside" ]; then
+        echo "the fixture the carrier carries ($carried) is not the copy beside it ($beside)" >&2
+        exit 1
+    fi
+fi
 echo "$OUT/$NAME.apk"

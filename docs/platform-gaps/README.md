@@ -93,7 +93,11 @@ a release APK or bundle holds one of their classes.
   that the fixture carries. The probe names the installee in its `<queries>`, and a control build,
   `org.visadahyu.lab.gapsprobe.installers` (`--installers`, target 37, no INTERNET permission), also names
   `com.android.shell` and the package installers; each reader logs what it can see, the permission flags and the
-  install source of the fixture and the installee, and every exception.
+  install source of the fixture and the installee, and every exception. Since 2026-12-13 (the maintainer's decision on
+  the build's review) the installers control is also the fixture's carrier: its build alone adds "Install unknown
+  apps", an activity and a read-only provider of its own (`lab/gaps-probe/src-carrier`), and the fixture's APK as an
+  asset, the bytes of the fixture's build, so that each boot sideloads the fixture through Android's package installer
+  in both ways and restricted settings apply to it from Android 13; the probe and its other builds are unchanged.
 
 **Datapavan Advanced's network part** is the VPN under test, its debug build from the same commit, with its debug list of flows: each flow's
 protocol, addresses, the UID Android named for it (`-` when none) and its outcome. The probe changes nothing in
@@ -205,9 +209,11 @@ run's `run.txt`.
   over adb (`shell`: `pm grant`, `appops set`, `cmd notification allow_listener`, `pm install`) or through Android's own
   Settings screens and dialogs, tapped as a user taps them (`user`): a runtime grant (`READ_CONTACTS`, `grant`), usage
   access (`special`), notification access (`listener`), and an install of the installee (`install`), four boots in the
-  ways shell, user, user, shell. Both ways get the same set-up and the same reads, from the same uptime: Android's own
-  screens (App info, the Contacts permission's page and list, the usage-access and notification-access pages, the
-  installee's App info, Safety Center from 14, the shade), the apps' own reads (the fixture about itself and the
+  ways shell, user, user, shell. Both ways get the same set-up (the fixture sideloaded by its carrier, whose Install the
+  run taps) and the same reads, from the same uptime: Android's own screens (App info, the Contacts permission's page
+  and list, the usage-access and notification-access pages, the installee's App info, Safety Center's main page from
+  14, the shade), each screen's texts and also each switch's, check box's and radio button's state and each list row's
+  section ("Allowed", "Not allowed"), the apps' own reads (the fixture about itself and the
   installee, the installee about itself, the three readers about both, the fixture's usage events in each change's
   window), and the system's own record (`dumpsys package`, `appops`, the listeners), listed and never judged. Each text
   is masked for what changes on its own (the clock, dates, sizes, durations, the signal, counts: the
@@ -218,8 +224,10 @@ run's `run.txt`.
   must (the installee's "App installed from" line, which the two installs fill differently); not held when a difference
   names adb; a difference that a public source already states (the installer of record null after `pm install`, the
   `InstallSourceInfo` reference; the shell as the initiating package from 14, AOSP commit 47cecc3c) is recorded as
-  documented and holds no run. Restricted settings and Android 17's network-off install are handled as the
-  maintainer decided (the pre-registration). The part `advanced` runs the shell's four changes with M2's pinned build
+  documented, by the value and the way its source states, and a row holds no run only when every difference of it that
+  names adb is documented. adb's own notification ("USB debugging connected") is recorded per way and never compared.
+  Restricted settings (the user's documented way past them, recorded, from 13) and Android 17's network-off installs are
+  handled as the maintainer decided (the pre-registration). The part `advanced` runs the shell's four changes with M2's pinned build
   of Advanced, and is held when Advanced's audit says that USB debugging is on and lists the installee with no
   installer of record; it never claims which grant came over adb.
 

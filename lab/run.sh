@@ -382,7 +382,12 @@ if [ -z "$CHILD" ] && [ -z "$TOOLS" ]; then
             # M3's installee, the same bytes as the fixture carries (lab/gaps-fixture/build.sh leaves them beside it), the
             # probe's control reader, and M2's reader for target 29.
             cp "$(dirname "$fixture_apk")/gaps-installee.apk" "$KEEP/apks/gaps-installee.apk"
-            cp "$("$ROOT/lab/gaps-probe/build.sh" --installers | tail -1)" "$KEEP/apks/gaps-probe-installers.apk"
+            # The installers control, the fixture's carrier (M3's review, M-4): it carries the fixture just built, byte
+            # for byte, which the run records as gaps-fixture.apk.
+            installers_apk=$("$ROOT/lab/gaps-probe/build.sh" --installers | tail -1)
+            cp "$installers_apk" "$KEEP/apks/gaps-probe-installers.apk"
+            cmp -s "$(dirname "$installers_apk")/gaps-fixture.apk" "$KEEP/apks/gaps-fixture.apk" ||
+                { echo "the fixture the carrier carries is not the fixture this run built" >&2; exit 1; }
             cp "$("$ROOT/lab/gaps-probe/build.sh" --reader29 | tail -1)" "$KEEP/apks/gaps-probe-reader29.apk"
         fi
         "$ROOT/lab/gaps-tools/build.sh" >/dev/null
@@ -668,8 +673,24 @@ LOGCAT_PID=""
 # Set once the device behind the serial has shown it is this run's emulator; before that, the cleanup sends
 # nothing to the serial and stops the emulator by its process alone.
 IDENTIFIED=""
-# Every adb command names this emulator's serial.
-a() { "$ADB" -s "$SERIAL" "$@"; }
+# Every adb command names this emulator's serial, and is bounded (M3's review, M-5): a() at 300 s, which catches a hang
+# without cutting a long call that works (an install, am instrument); ap() at 30 s, for each call of a loop that polls
+# the screen or the device (the package on top, a dump, a tap, the network's state, an app installed). Both keep adb in
+# the shell's foreground (timeout --foreground), so that a call reading stdin from a terminal is not stopped by it, and
+# kill adb 10 s after it is asked to end. a_stream() is the logcat stream alone, which lasts the whole boot.
+ADB_BOUND=300
+POLL_BOUND=30
+a() { timeout --foreground -k 10 "$ADB_BOUND" "$ADB" -s "$SERIAL" "$@"; }
+ap() { timeout --foreground -k 10 "$POLL_BOUND" "$ADB" -s "$SERIAL" "$@"; }
+a_stream() { "$ADB" -s "$SERIAL" "$@"; }
+# scripts/adb-ui.sh's function $1 with its arguments, in a subshell whose every adb call is bounded as ap()'s.
+ui_call() {
+    (
+        . "$TOOLS/adb-ui.sh"
+        adb() { timeout --foreground -k 10 "$POLL_BOUND" "$ADB" "$@"; }
+        "$@"
+    )
+}
 # "am start -W" on this emulator, bounded at 120 s (lab/gaps-lib.sh's start_w_within): past it the step fails, as any
 # failed step does, and the boot with it.
 start_w() { start_w_within 120 "$ADB" "$SERIAL" "$@"; }
@@ -877,7 +898,7 @@ LOG_TAGS=(GapsProbe:I GapsFixture:I)
 # adb-trace streams the installee's own lines (GapsInstallee, "installee <step> ...") and the readers' start lines too.
 [ "$BEHAVIOUR" != adb-trace ] || LOG_TAGS+=(GapsInstallee:I GapsReader:I)
 a logcat -b main -c
-a logcat -v raw -s "${LOG_TAGS[@]}" >"$OUT/probe.raw" 2>/dev/null &
+a_stream logcat -v raw -s "${LOG_TAGS[@]}" >"$OUT/probe.raw" 2>/dev/null &
 LOGCAT_PID=$!
 collect() {
     tr -d '\r' <"$OUT/probe.raw" | grep -v '^--------- ' >"$OUT/probe.log" || true
@@ -921,13 +942,13 @@ SETTINGS_SCREENS='com\.android\.settings|com\.(google\.)?android\.permissioncont
 # packages): a tap never reaches another app's screen, such as a dialog that came up meanwhile.
 tap_on() {
     local dump top
-    dump=$(a shell dumpsys activity activities </dev/null | tr -d '\r') || dump=""
+    dump=$(ap shell dumpsys activity activities </dev/null | tr -d '\r') || dump=""
     top=$(resumed_package <<<"$dump")
     if ! grep -qxE "$1" <<<"$top"; then
         echo "tap_on: the screen on top is ${top:-nobody}'s, not one of $1: \"$2\" was not tapped" >&2
         return 1
     fi
-    (. "$TOOLS/adb-ui.sh" && tap_text "$2")
+    ui_call tap_text "$2"
 }
 # Every grant the boot's steps make, "<package>:<what>" each time it is made, in order (a permission, or a VPN app's
 # ACTIVATE_VPN consent), which one-vpn's special_access line lists at the boot's end (M2's pre-registration).
@@ -1241,8 +1262,8 @@ PY
 dump_to() {
     local _
     for _ in 1 2 3; do
-        a shell "rm -f /sdcard/gaps-ui.xml; uiautomator dump /sdcard/gaps-ui.xml" </dev/null >/dev/null 2>&1 || true
-        a shell cat /sdcard/gaps-ui.xml </dev/null >"$1" 2>/dev/null || : >"$1"
+        ap shell "rm -f /sdcard/gaps-ui.xml; uiautomator dump /sdcard/gaps-ui.xml" </dev/null >/dev/null 2>&1 || true
+        ap shell cat /sdcard/gaps-ui.xml </dev/null >"$1" 2>/dev/null || : >"$1"
         grep -q '<hierarchy' "$1" && return 0
         sleep 1
     done
@@ -1962,7 +1983,7 @@ reboot_keep() {
     done
     [ "$booted" = yes ] || { echo "the emulator did not come back from a reboot ($1)" >&2; return 1; }
     [ -z "$LOGCAT_PID" ] || kill "$LOGCAT_PID" 2>/dev/null || true
-    a logcat -v raw -s "${LOG_TAGS[@]}" >>"$OUT/probe.raw" 2>/dev/null &
+    a_stream logcat -v raw -s "${LOG_TAGS[@]}" >>"$OUT/probe.raw" 2>/dev/null &
     LOGCAT_PID=$!
     a shell input keyevent KEYCODE_WAKEUP </dev/null
     a shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
@@ -2277,8 +2298,10 @@ one_vpn() {
 #   mobile data is off for the user's install and on again after it; a dialog of Google's (Play Protect, developer
 #   verification) is recorded and declined, or closed by Back, and never confirmed, and nothing is sent for a scan (the
 #   maintainer's decision 3).
-# The set-up is the same in both ways (the audit's M2): the lab's apps installed (the fixture, the probe, its control
-# reader and M2's reader for target 29; the installee is not), the covariates (the build id, the security patch, the
+# The set-up is the same in both ways (the audit's M2): the readers installed over adb (the probe, its control reader
+# and M2's reader for target 29; the installee is not), the fixture sideloaded by the control reader, its carrier,
+# through Android's package installer (trace_sideload: the maintainer's decision on M3's review, M-4, 2026-12-13, so
+# that restricted settings apply to it from Android 13), the covariates (the build id, the security patch, the
 # Google Play system update, the Permission module), the notification shade read once before any change (what adb's own
 # notification says, per image, never a control: the audit's M4), and the fixture's "Install unknown apps" given on its
 # own Settings page (appops where that page cannot be driven, recorded so). After the changes, in both ways: Settings,
@@ -2292,9 +2315,10 @@ one_vpn() {
 # Output: adb-trace-<parts, "-" for ",">.txt in the boot's directory (adb-trace-grant-special-listener-install.txt or
 # adb-trace-advanced.txt), one fact per line, written as the boot goes, so that a boot that ends part-way keeps what it
 # read. Each line is "<label> <kind> <fields>"; a field is key=value with no space (spaces in a value made "_"), except
-# that the last field of a "log-*", "screen-text", "screen-desc", "shade-text", "shade-desc" and "listeners-line" line
-# is the rest of the line as read.
-#   <label>  boot (the set-up), before (the read before any change), grant, special, listener, install (the changes),
+# that the last field of a "log-*", "screen-text", "screen-desc", "screen-check", "screen-row", "shade-text",
+# "shade-desc" and "listeners-line" line is the rest of the line as read.
+#   <label>  boot (the set-up), sideload (the fixture sideloaded by its carrier, at the set-up), before (the read before
+#            any change), grant, special, listener, install (the changes),
 #            special-restricted and listener-restricted (the user's way past a restricted setting), settle, the reads
 #            r-app-info, r-contacts, r-contacts-apps, r-usage-list, r-usage-page, r-listener-list, r-listener-page (from
 #            Android 11), r-unknown-sources, r-installee-info, r-safety (Android 14 to 17), r-shade, r-fixture,
@@ -2302,11 +2326,17 @@ one_vpn() {
 #            and audit; end, for the apps' lines logged after the last read
 #   time start=<ms|-> res=<ms|s|none>, time end=...   the device's time at a step's start and end (device_ms)
 #   setup <what> <key=value...>   what the run did: install (pkg, uid; or answer=refused reason=), install-access
-#            (method=screen|appops, mode=, uid_mode=), shell (command=, exit=, output=), open (screen=, top= the package
+#            (method=screen|appops, mode=, uid_mode=; under sideload, pkg= the carrier's), carrier-install (the carrier's
+#            answer opening the package installer for the fixture: opened|refused|none), sideload (pkg= the fixture,
+#            answer=installed uid= installer= its installer of record package_source=, or answer=not-finished carrier=:
+#            the set-up's control), shell (command=, exit=, output=), open (screen=, top= the package
 #            on top after the intent, starts= the starts sent, 1 or 2), tap (what=, text= or desc=, enabled=,
 #            answer=tapped|not-tapped|not-found|not-on-screens|no-dump, reason=), screen (a switch: switch=, title=,
-#            enabled=, before=, after=; or answer=no-dump|no-switch|not-on-screens), dialog-tap (what=, button=button1
-#            or key=back, answer=), decline (text= or key=back), network (want=off|on, state=), fixture (reads=,
+#            enabled=, before=, after=; or answer=no-dump|no-switch|not-on-screens), refused (switch=,
+#            by=greyed|dialog: the user's own screen refused the switch first, a restricted setting), dialog-tap (what=,
+#            button=button1 or key=back, answer=tapped|pressed|unexpected-dialog: a dialog not the step's, closed by
+#            Back), decline (text= or key=back), network (want=off|on, state=off|on, connected= the
+#            transports then connected or none, commands= the commands sent), fixture (reads=,
 #            answer=confirmed|not-confirmed|no-screen), fixture-install (the fixture's answer opening the package
 #            installer), installer (answer=not-finished, reason=), force-stop (pkg=), restricted (pkg=, when=before|after,
 #            mode=, uid_mode=: ACCESS_RESTRICTED_SETTINGS), reader (answer=no-done), installee (answer=absent|no-done),
@@ -2320,31 +2350,45 @@ one_vpn() {
 #   restricted pkg=<p> mode=<mode> uid_mode=<mode>   ACCESS_RESTRICTED_SETTINGS (appops), under "before" and r-system
 #   dialog what=<step> pkg=<package on top> title=<t|-> message=<m|-> buttons=<b1|b2|...> file=<its dump>   a dialog on
 #            the screen, an AlertDialog or a window of its own layout (lab/gaps-lib.sh's ui_trace dialog)
-#   screen-seen pkg=<p> buttons=<..> file=<dump>, then screen-text <text>   each new screen while the user's install
-#            runs (the package installer's, or a dialog of Google's)
-#   uptime target=<s> before_wait=<s> reads=<s> answer=met|late   the device's uptime (settle): the reads begin at the
-#            same uptime in both ways unless the changes ended after it ("late")
+#   screen-seen pkg=<p> buttons=<..> file=<dump>, then screen-text <text>   each new screen while the user's install or
+#            the set-up's sideload runs (the package installer's, or a dialog of Google's), under install or sideload
+#   ecm pkg=<fixture> answer=read printed=<n> named=<n> text=<the lines naming the fixture>|no-service|not-in-version
+#            enhanced confirmation's record of the fixture (dumpsys ecm_enhanced_confirmation, Android 15 and later),
+#            under "before" and r-system, listed and never judged
+#   uptime target=<s> before_wait=<s> reads=<s> answer=met|late|unread   the device's uptime (settle): the reads begin
+#            at the same uptime in both ways unless the changes ended after it ("late"); "unread" when either uptime
+#            could not be read (0)
 #   screen package=<p> known=<element|id:<resource-id>|none> dumps=<n> answer=dumped|no-dump|not-reached|
 #            not-in-version opened=<intent|app-info-taps|list-tap|app-tab|app-tap>   a read screen's control
 #   screen-text <text>, screen-desc <text>   each text and content description of the screen's dumps, once each, in order
+#   screen-check checked=<true|false> enabled=<true|false> <title>   each checkable element of the screen's dumps (a
+#            switch, a check box, a radio button), its state and its title (lab/gaps-lib.sh's ui_state): the first text
+#            of the smallest element around it that holds no other checkable, else its own text or description, else "-"
+#   screen-row <heading> | <text> | <text>...   each row of the screen's dumps (the smallest clickable element that
+#            holds a text), its texts in order, under the heading of its list's section ("Allowed", "Not allowed"), "-"
+#            for none (ui_state); a row read again in a later dump keeps its first heading
 #   shade-text, shade-desc, notification pkg=<p> channel=<c>   the notification shade (one-vpn's vpn_shade): under
 #            "before" and r-shade
 #   log-fixture|log-installee|log-reader|log-start|log-other <line>   the apps' lines logged since the previous read, as
 #            logged: the fixture's ("fixture ..."), the installee's ("installee <step> ..."), the readers' ("adb-trace
 #            <step> ..."), the readers' start lines (GapsReader, "package=...")
-#   install pkg=<p> <key>=<value>   (r-system) a field of dumpsys package's record of the fixture or the installee
+#   install pkg=<p> <key>=<value>   (r-system; and under sideload, the fixture's) a field of dumpsys package's record of
+#            the fixture or the installee
 #            (lab/gaps-lib.sh's package_record): its installer, initiating and originating packages, package source, ...;
 #            "install pkg=<p> fields=none" when it prints none of them; package pkg=<p> answer=absent when it has no record
 #   permission pkg=<p> kind=<install|runtime> name=<permission> granted=<b> flags=<..>   (r-system) a permission line
 #            of that record, its flags as printed (the restricted permissions' allowlists among them)
 #   appop pkg=<fixture> op=<OP> mode=<mode> uid_mode=<mode>   (r-system) each op appops get lists for the fixture, asked
 #            alone, the modes only
-#   listener-setting value=<enabled_notification_listeners>, listeners-line <line>   (r-system) the setting and the
-#            "Notification listeners:" section of dumpsys notification
-#   result usb_debugging=<named|not-named|unread> installee=<yes|no> installer=<none|named|unread>   (advanced, under the
-#            label audit) whether Advanced's phone page says "USB debugging is on", whether its list of all apps holds the
-#            installee, and whether its page of the installee says it has no installer of record ("Install source
-#            unknown") or names one
+#   listener-setting value=<the fixture's entry of enabled_notification_listeners, or empty> others=<n>, listeners-line
+#            <line>   (r-system) the setting and the lines of dumpsys notification's "Notification listeners:" section
+#            that name the fixture, "sc=<hash>" for its hash: no other app's component is recorded
+#   result usb_debugging=<named|not-named|unread> installee=<yes|no|tap-failed> installer=<none|named|unread>
+#            list_end=<yes|no>   (advanced, under the label audit) whether Advanced's phone page says "USB debugging is
+#            on"; whether its list of all apps holds the installee (tapped), does not (not found from the list's top down),
+#            or shows it and the tap failed; whether its page of the installee says it has no installer of record
+#            ("Install source unknown") or names one; and, when not found, whether the list was read to its end (one more
+#            drag left its texts unchanged)
 # The raw dumps a fact was read from (the screens' and dialogs' XML, dumpsys package, appops) stay under the run's
 # build/gaps-runs/<run>/boot-<i>.
 INSTALLEE=org.visadahyu.lab.gapsinstallee
@@ -2371,6 +2415,7 @@ TRACE_MARK=0
 TRACE_DIALOG=""
 TRACE_DIALOGS=0
 TRACE_RESTRICTED=no
+TRACE_REFUSED_BY=""
 
 # $1 as one word: each run of white space one "_", "-" when empty, at most 200 characters.
 one_word() {
@@ -2381,19 +2426,19 @@ one_word() {
 # The package of the activity on top of the screen.
 top_package() {
     local dump
-    dump=$(a shell dumpsys activity activities </dev/null | tr -d '\r') || dump=""
+    dump=$(ap shell dumpsys activity activities </dev/null | tr -d '\r') || dump=""
     resumed_package <<<"$dump"
 }
 on_trace_screens() { grep -qxE "$TRACE_SCREENS" <<<"$(top_package)"; }
 # The device's clock in seconds, and how long it has been up.
 device_s() {
     local s
-    s=$(a shell date +%s </dev/null 2>/dev/null | tr -d '\r')
+    s=$(ap shell date +%s </dev/null 2>/dev/null | tr -d '\r')
     [[ $s =~ ^[0-9]+$ ]] && echo "$s" || echo 0
 }
 uptime_s() {
     local u
-    u=$(a shell cat /proc/uptime </dev/null 2>/dev/null | tr -d '\r' | cut -d. -f1)
+    u=$(ap shell cat /proc/uptime </dev/null 2>/dev/null | tr -d '\r' | cut -d. -f1)
     [[ $u =~ ^[0-9]+$ ]] && echo "$u" || echo 0
 }
 trace_begin() {
@@ -2437,8 +2482,9 @@ op_modes() {
     [ -n "$pkg$uid" ] || pkg=$(sed -n 's/^answer=//p' <<<"$modes" | head -1) || pkg=""
     echo "mode=${pkg:-none} uid_mode=${uid:-none}"
 }
+# Whether the package $1 (the installee by default) is installed.
 installed_state() {
-    grep -q '^package:' <<<"$(a shell pm path "$INSTALLEE" </dev/null 2>/dev/null | tr -d '\r')" && echo true || echo false
+    grep -q '^package:' <<<"$(ap shell pm path "${1:-$INSTALLEE}" </dev/null 2>/dev/null | tr -d '\r')" && echo true || echo false
 }
 # The system's record of the change $2, under the label $1.
 trace_state() {
@@ -2462,7 +2508,7 @@ trace_state() {
 trace_open() {
     local label=$1 name=$2 try top=""
     shift 2
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     for try in 1 2; do
         start_w -f 0x10008000 "$@" >>"$KEEP/open-$label-$name.txt" 2>&1 || true
         for _ in $(seq 1 10); do
@@ -2506,13 +2552,13 @@ trace_click() {
         vpn_fact "$label setup tap what=$what text=$(one_word "$text") answer=not-on-screens"
         return 1
     fi
-    a shell input tap "$x" "$y" </dev/null
+    ap shell input tap "$x" "$y" </dev/null
     vpn_fact "$label setup tap what=$what text=$(one_word "$text") enabled=$enabled answer=tapped"
     sleep 2
 }
 # A tap on the element whose content description is $3 (an icon's: "More options"), on Android's own screen only.
 trace_desc() {
-    if on_trace_screens && (. "$TOOLS/adb-ui.sh" && tap_desc "$3") >/dev/null 2>&1; then
+    if on_trace_screens && ui_call tap_desc "$3" >/dev/null 2>&1; then
         vpn_fact "$1 setup tap what=$2 desc=$(one_word "$3") answer=tapped"
         sleep 2
         return 0
@@ -2533,19 +2579,42 @@ trace_dialog() {
     TRACE_DIALOG=$line
     vpn_fact "$1 dialog what=$2 pkg=$(one_word "$(top_package)") title=$(one_word "$(cut -f1 <<<"$line")") message=$(one_word "$(cut -f2 <<<"$line")") buttons=$(one_word "$(cut -f3 <<<"$line")") file=dialog-$TRACE_DIALOGS.xml"
 }
+# The words by which the dialog expected at the step $1 is known, beside the fixture's and the installee's labels (the
+# review's minor 9): Android's confirmation of the change the step makes, and nothing else.
+trace_expected() {
+    local words
+    case $1 in
+        listener) words="notification access|notifications" ;;
+        usage-access) words="usage" ;;
+        install-access) words="unknown apps|this source" ;;
+        allow-restricted) words="restricted" ;;
+        allow) words="contacts" ;;
+        *) words="" ;;
+    esac
+    echo "${FIXTURE_LABEL//[()]/.}|${INSTALLEE_LABEL//[()]/.}${words:+|$words}"
+}
 # Up to three dialogs of Android's own screens after a tap, under the label $1 (the step $2), each recorded. One that
-# names a restricted setting sets TRACE_RESTRICTED and is closed, by its OK or Back; any other is accepted by its
-# positive button (android:id/button1), or, in a dialog of its own layout, by its button "Allow" (Settings'
-# notification-access warning), as a user accepts Settings' own confirmation.
+# names a restricted setting sets TRACE_RESTRICTED and is closed, by its OK or Back; one whose title or message holds
+# neither the fixture's nor the installee's label nor the step's own words (trace_expected) is not the dialog expected:
+# it is closed by Back, recorded, and the step goes on without it; any other is accepted by its positive button
+# (android:id/button1), or, in a dialog of its own layout, by its button "Allow" (Settings' notification-access
+# warning), as a user accepts Settings' own confirmation.
 trace_accept() {
     local label=$1 what=$2 at
     for _ in 1 2 3; do
         trace_dialog "$label" "$what" || return 0
         on_trace_screens || { vpn_fact "$label setup dialog-tap what=$what answer=not-on-screens"; return 1; }
+        if ! grep -qiE "$(trace_expected "$what")" <<<"$(cut -f1-2 <<<"$TRACE_DIALOG")" && ! grep -qi 'restrict' <<<"$TRACE_DIALOG"; then
+            ap shell input keyevent KEYCODE_BACK </dev/null
+            vpn_fact "$label setup dialog-tap what=$what key=back answer=unexpected-dialog"
+            sleep 1
+            return 1
+        fi
         if grep -qi 'restrict' <<<"$TRACE_DIALOG"; then
             TRACE_RESTRICTED=yes
+            TRACE_REFUSED_BY=dialog
             if ! trace_click "$label" close OK "$TRACE_SCREENS" quiet; then
-                a shell input keyevent KEYCODE_BACK </dev/null
+                ap shell input keyevent KEYCODE_BACK </dev/null
                 vpn_fact "$label setup dialog-tap what=$what key=back answer=pressed"
                 sleep 1
             fi
@@ -2558,7 +2627,7 @@ trace_accept() {
             return 1
         fi
         # shellcheck disable=SC2086
-        a shell input tap $at </dev/null
+        ap shell input tap $at </dev/null
         vpn_fact "$label setup dialog-tap what=$what button=button1 answer=tapped"
         sleep 2
     done
@@ -2571,6 +2640,7 @@ trace_switch() {
     local label=$1 what=$2 title="" found="" state enabled x y after=unknown
     shift 2
     TRACE_RESTRICTED=no
+    TRACE_REFUSED_BY=""
     dump_to "$TRACE_UI" || { vpn_fact "$label setup screen switch=$what answer=no-dump"; return 1; }
     cp "$TRACE_UI" "$KEEP/page-$label-$what.xml"
     for title in "$@"; do
@@ -2581,13 +2651,16 @@ trace_switch() {
     read -r state enabled x y <<<"$found"
     if [ "$state" != on ]; then
         on_trace_screens || { vpn_fact "$label setup screen switch=$what answer=not-on-screens"; return 1; }
-        a shell input tap "$x" "$y" </dev/null
+        ap shell input tap "$x" "$y" </dev/null
         sleep 2
         trace_accept "$label" "$what" || true
     fi
-    [ "$enabled" = true ] || TRACE_RESTRICTED=yes
+    [ "$enabled" = true ] || { TRACE_RESTRICTED=yes; TRACE_REFUSED_BY=${TRACE_REFUSED_BY:-greyed}; }
     if dump_to "$TRACE_UI"; then after=$(ui_find switch "$TRACE_UI" "$title" | cut -d' ' -f1) || after=unknown; fi
     vpn_fact "$label setup screen switch=$what title=$(one_word "$title") enabled=$enabled before=$state after=${after:-unknown}"
+    # The user's own screen refusing the switch first, a fact of its own (decision 4): greyed out, or a dialog naming a
+    # restricted setting.
+    [ "$TRACE_RESTRICTED" != yes ] || vpn_fact "$label setup refused switch=$what by=${TRACE_REFUSED_BY:-greyed}"
     [ "$after" = on ]
 }
 # The user's documented way past a restricted setting (the maintainer's decision 4), a step of its own under the label
@@ -2600,7 +2673,7 @@ trace_restricted() {
     if trace_desc "$label" menu "More options" && trace_tap "$label" allow-restricted "Allow restricted settings"; then
         trace_accept "$label" allow-restricted || true
     fi
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     vpn_fact "$label setup restricted pkg=$FIXTURE when=after $(op_modes "$FIXTURE" ACCESS_RESTRICTED_SETTINGS)"
     run_grant "$FIXTURE" ACCESS_RESTRICTED_SETTINGS
     step_time "$label" end
@@ -2622,12 +2695,27 @@ trace_fixture() {
     vpn_fact "$1 setup fixture reads=$2 answer=not-confirmed"
     return 1
 }
-# The emulator's mobile data off or on ($2), under the label $1, and up to 30 s for it to read so.
+# The emulator's network off or on ($2), under the label $1, and up to 30 s for it to read so (the maintainer's decision
+# 3; the review's minor 1). Off: mobile data and Wi-Fi both turned off (Android 17's image has a virtio Wi-Fi, and the
+# run keeps Wi-Fi off from its start), and off means no network of any transport connected. On: mobile data alone
+# turned on again (Wi-Fi stays off, as the whole run keeps it), and on means mobile data connected. Recorded with the
+# commands sent and the transports then connected ("none" for none).
 trace_network() {
-    local state=unknown
-    if [ "$2" = off ]; then a shell svc data disable </dev/null; else a shell svc data enable </dev/null; fi
+    local state=unknown commands connected="" networks
+    if [ "$2" = off ]; then
+        ap shell svc data disable </dev/null || true
+        ap shell svc wifi disable </dev/null || true
+        commands=svc_data_disable,svc_wifi_disable
+    else
+        ap shell svc data enable </dev/null || true
+        commands=svc_data_enable
+    fi
     for _ in $(seq 1 30); do
-        if grep -qE 'NetworkAgentInfo\{.*(MOBILE|CELLULAR).*CONNECTED' <<<"$(a shell dumpsys connectivity </dev/null | tr -d '\r')"; then
+        networks=$(ap shell dumpsys connectivity </dev/null | tr -d '\r') || networks=""
+        connected=$(grep -E 'NetworkAgentInfo\{.*CONNECTED' <<<"$networks" | grep -oE 'MOBILE|CELLULAR|WIFI|ETHERNET|BLUETOOTH|VPN' | sort -u | paste -sd, -) || connected=""
+        if [ "$2" = off ]; then
+            if [ -n "$connected" ]; then state=on; else state=off; fi
+        elif grep -qE 'MOBILE|CELLULAR' <<<"$connected"; then
             state=on
         else
             state=off
@@ -2635,7 +2723,7 @@ trace_network() {
         [ "$state" != "$2" ] || break
         sleep 1
     done
-    vpn_fact "$1 setup network want=$2 state=$state"
+    vpn_fact "$1 setup network want=$2 state=$state connected=${connected:-none} commands=$commands"
 }
 # A dialog of Google's declined, under the label $1: a button that declines (never one that sends, scans or installs),
 # or Back.
@@ -2646,13 +2734,13 @@ trace_decline() {
             x=""
             read -r x y _e <<<"$(ui_trace click "$TRACE_UI" "$b" 2>/dev/null || true)"
             [ -n "$x" ] || continue
-            a shell input tap "$x" "$y" </dev/null
+            ap shell input tap "$x" "$y" </dev/null
             vpn_fact "$1 setup decline text=$(one_word "$b") answer=tapped"
             sleep 2
             return 0
         done
     fi
-    a shell input keyevent KEYCODE_BACK </dev/null
+    ap shell input keyevent KEYCODE_BACK </dev/null
     vpn_fact "$1 setup decline key=back answer=pressed"
     sleep 2
 }
@@ -2686,7 +2774,7 @@ trace_tap_any() {
             x=""
             read -r x y enabled <<<"$(ui_trace click "$TRACE_UI" "$text" 2>/dev/null || true)"
             [ -n "$x" ] || continue
-            a shell input tap "$x" "$y" </dev/null
+            ap shell input tap "$x" "$y" </dev/null
             vpn_fact "$label setup tap what=$what text=$(one_word "$text") enabled=$enabled answer=tapped"
             sleep 2
             return 0
@@ -2706,10 +2794,29 @@ grant_user() {
     trace_accept grant allow || true
     run_grant "$FIXTURE" READ_CONTACTS
 }
+# After a tap on the fixture's row in a special access's list, under the label $1 for the switch $2: a dialog that names
+# a restricted setting instead of the fixture's page (Android 13 and later, for a sideloaded app) is the user's own
+# screen refusing the switch first (decision 4): recorded ("refused ... by=dialog"), closed by its OK or Back, and
+# TRACE_RESTRICTED set; true when it showed.
+trace_refused_row() {
+    local label=$1 what=$2
+    trace_dialog "$label" "$what" || return 1
+    grep -qi 'restrict' <<<"$TRACE_DIALOG" || return 1
+    TRACE_RESTRICTED=yes
+    vpn_fact "$label setup refused switch=$what by=dialog"
+    if ! trace_click "$label" close OK "$TRACE_SCREENS" quiet; then
+        ap shell input keyevent KEYCODE_BACK </dev/null
+        vpn_fact "$label setup dialog-tap what=$what key=back answer=pressed"
+        sleep 1
+    fi
+    return 0
+}
 # Usage access: the list, the fixture's row, its switch; past a restricted setting the user's way, then the switch.
 special_try() {
+    TRACE_RESTRICTED=no
     trace_open special usage-list -a android.settings.USAGE_ACCESS_SETTINGS
     trace_tap special row "$FIXTURE_LABEL" || return 1
+    ! trace_refused_row special usage-access || return 1
     # Its title: "Permit usage access" to Android 16, "Permit access to app usage data" on 17.
     trace_switch special usage-access "Permit usage access" "Permit access to app usage data"
 }
@@ -2724,11 +2831,13 @@ special_user() {
 # Notification access: on Android 10 the switch is in the list's row; from 11 the row opens the app's page, whose switch
 # asks; past a restricted setting the user's way, then the switch.
 listener_try() {
+    TRACE_RESTRICTED=no
     trace_open listener listener-list -a android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
     if [ "$SDK_INT" -lt 30 ]; then
         trace_switch listener listener "$FIXTURE_LABEL"
     else
         trace_tap listener row "$FIXTURE_LABEL" || return 1
+        ! trace_refused_row listener listener || return 1
         trace_switch listener listener "Allow notification access" "Notification access" "Permit notification access" "Allow access"
     fi
 }
@@ -2740,52 +2849,61 @@ listener_user() {
     fi
     run_grant "$FIXTURE" NOTIFICATION_LISTENER
 }
+# The package installer's screens after an app opened it for the package $2 (an APK it carries), under the label $1: each
+# new screen recorded (screen-seen, its texts, a dialog), a dialog of Google's declined (decision 3), the package
+# installer's Install tapped once (the tap "install"), then Done; true when $2 is installed at the end, and otherwise
+# "installer answer=not-finished" recorded with the last dialog's words as its reason.
+trace_installer() {
+    local label=$1 pkg=$2 installed=false tapped=no last="" key texts top
+    for _ in $(seq 1 45); do
+        sleep 2
+        installed=$(installed_state "$pkg")
+        top=$(top_package)
+        if ! dump_to "$TRACE_UI"; then
+            [ "$installed" = false ] || break
+            continue
+        fi
+        texts=$(screen_texts "$TRACE_UI")
+        key=$(printf '%s\n%s' "$top" "$texts" | sha256sum | cut -c1-16)
+        if [ "$key" != "$last" ]; then
+            last=$key
+            TRACE_DIALOGS=$((TRACE_DIALOGS + 1))
+            cp "$TRACE_UI" "$KEEP/$label-screen-$TRACE_DIALOGS.xml"
+            vpn_fact "$label screen-seen pkg=$(one_word "$top") buttons=$(one_word "$(ui_trace buttons "$TRACE_UI" 2>/dev/null || true)") file=$label-screen-$TRACE_DIALOGS.xml"
+            [ -z "$texts" ] || sed "s/^/$label screen-text /" <<<"$texts" >>"$VPN_FILE"
+            trace_dialog "$label" installer || true
+        fi
+        if grep -qxE "$GOOGLE_SCREENS" <<<"$top" || { grep -qxE "$INSTALLER_SCREENS" <<<"$top" && grep -qiE "$GOOGLE_WORDS" <<<"$texts"; }; then
+            trace_decline "$label"
+        elif grep -qxE "$INSTALLER_SCREENS" <<<"$top"; then
+            if [ "$tapped" = no ] && [ "$installed" = false ] && trace_click "$label" install Install "$INSTALLER_SCREENS" quiet; then
+                tapped=yes
+                run_grant "$pkg" INSTALL
+            elif trace_click "$label" close Done "$INSTALLER_SCREENS" quiet || trace_click "$label" close OK "$INSTALLER_SCREENS" quiet; then
+                break
+            fi
+        elif [ "$installed" = true ]; then
+            break
+        fi
+    done
+    installed=$(installed_state "$pkg")
+    if [ "$installed" = false ]; then
+        vpn_fact "$label setup installer answer=not-finished reason=$(one_word "$(cut -f1-2 <<<"${TRACE_DIALOG:--}" | tr '\t' ' ')")"
+        ap shell input keyevent KEYCODE_BACK </dev/null
+        sleep 1
+    fi
+    [ "$installed" = true ]
+}
 # The install: the fixture opens the package installer for the installee it carries, and the run taps Install, then
-# Done; each new screen seen meanwhile is recorded, and a dialog of Google's declined (decision 3).
+# Done (trace_installer); each new screen seen meanwhile is recorded, and a dialog of Google's declined (decision 3).
 install_user() {
-    local installed=false tapped=no last="" key texts top answer
+    local answer
     [ "$SDK_INT" -lt 37 ] || trace_network install off
     if trace_fixture install install; then
         wait_new "$TRACE_MARK" "fixture install " 20 || true
         answer=$(sed -n "$((TRACE_MARK + 1)),\$p" "$OUT/probe.raw" | tr -d '\r' | sed -n 's/^fixture install .* answer=\([a-z-]*\).*/\1/p' | tail -1)
         vpn_fact "install setup fixture-install answer=${answer:-none}"
-        for _ in $(seq 1 45); do
-            sleep 2
-            installed=$(installed_state)
-            top=$(top_package)
-            if ! dump_to "$TRACE_UI"; then
-                [ "$installed" = false ] || break
-                continue
-            fi
-            texts=$(screen_texts "$TRACE_UI")
-            key=$(printf '%s\n%s' "$top" "$texts" | sha256sum | cut -c1-16)
-            if [ "$key" != "$last" ]; then
-                last=$key
-                TRACE_DIALOGS=$((TRACE_DIALOGS + 1))
-                cp "$TRACE_UI" "$KEEP/install-screen-$TRACE_DIALOGS.xml"
-                vpn_fact "install screen-seen pkg=$(one_word "$top") buttons=$(one_word "$(ui_trace buttons "$TRACE_UI" 2>/dev/null || true)") file=install-screen-$TRACE_DIALOGS.xml"
-                [ -z "$texts" ] || sed 's/^/install screen-text /' <<<"$texts" >>"$VPN_FILE"
-                trace_dialog install installer || true
-            fi
-            if grep -qxE "$GOOGLE_SCREENS" <<<"$top" || { grep -qxE "$INSTALLER_SCREENS" <<<"$top" && grep -qiE "$GOOGLE_WORDS" <<<"$texts"; }; then
-                trace_decline install
-            elif grep -qxE "$INSTALLER_SCREENS" <<<"$top"; then
-                if [ "$tapped" = no ] && [ "$installed" = false ] && trace_click install install Install "$INSTALLER_SCREENS" quiet; then
-                    tapped=yes
-                    run_grant "$INSTALLEE" INSTALL
-                elif trace_click install close Done "$INSTALLER_SCREENS" quiet || trace_click install close OK "$INSTALLER_SCREENS" quiet; then
-                    break
-                fi
-            elif [ "$installed" = true ]; then
-                break
-            fi
-        done
-        installed=$(installed_state)
-        if [ "$installed" = false ]; then
-            vpn_fact "install setup installer answer=not-finished reason=$(one_word "$(cut -f1-2 <<<"${TRACE_DIALOG:--}" | tr '\t' ' ')")"
-            a shell input keyevent KEYCODE_BACK </dev/null
-            sleep 1
-        fi
+        trace_installer install "$INSTALLEE" || true
     fi
     [ "$SDK_INT" -lt 37 ] || trace_network install on
 }
@@ -2793,22 +2911,76 @@ install_user() {
 trace_change() {
     trace_begin "$1"
     "$1_$WAY"
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     sleep 1
     trace_state "$1" "$1"
     step_time "$1" end
     trace_log "$1"
 }
 
+# The fixture sideloaded, the same in both ways (the maintainer's decision on M3's review, M-4, 2026-12-13), so that
+# restricted settings apply to it from Android 13 as to any app a user installs from a file: the installers control,
+# installed over adb as the other readers, given "Install unknown apps" over adb, hands the fixture's APK it carries to
+# Android's package installer (lab/gaps-probe's CarrierInstall), and the run taps Install, then Done (trace_installer),
+# on Android 17's Play image with the network off (decision 3). Then the fixture's record: its installer of record and
+# package source as dumpsys package gives them, and "sideload setup sideload ... answer=installed|not-finished", the
+# boot's set-up control.
+trace_sideload() {
+    local answer record installer source
+    trace_begin sideload
+    trace_cmd sideload appops set "$INSTALLERS" REQUEST_INSTALL_PACKAGES allow
+    vpn_fact "sideload setup install-access pkg=$INSTALLERS method=appops $(op_modes "$INSTALLERS" REQUEST_INSTALL_PACKAGES)"
+    run_grant "$INSTALLERS" REQUEST_INSTALL_PACKAGES
+    [ "$SDK_INT" -lt 37 ] || trace_network sideload off
+    TRACE_MARK=$(raw_mark)
+    start_w -f 0x10008000 -n "$INSTALLERS/org.visadahyu.lab.gapsprobe.CarrierInstall" --es step sideload >/dev/null || true
+    wait_new "$TRACE_MARK" "adb-trace sideload install " 20 || true
+    answer=$(sed -n "$((TRACE_MARK + 1)),\$p" "$OUT/probe.raw" | tr -d '\r' | sed -n 's/^adb-trace sideload install .* answer=\([a-z-]*\).*/\1/p' | tail -1)
+    vpn_fact "sideload setup carrier-install answer=${answer:-none}"
+    [ "$answer" != opened ] || trace_installer sideload "$FIXTURE" || true
+    [ "$SDK_INT" -lt 37 ] || trace_network sideload on
+    ap shell input keyevent KEYCODE_HOME </dev/null
+    record=$(a shell dumpsys package "$FIXTURE" </dev/null | tr -d '\r' | package_record "$FIXTURE") || record=""
+    sed "s/^\([a-z]*\) /sideload \1 pkg=$FIXTURE /; s/^absent\$/sideload package pkg=$FIXTURE answer=absent/" <<<"$record" >>"$VPN_FILE"
+    installer=$(sed -n 's/^install installerPackageName=//p' <<<"$record" | head -1)
+    source=$(sed -n 's/^install packageSource=//p' <<<"$record" | head -1)
+    if [ "$(installed_state "$FIXTURE")" = true ]; then
+        UIDS[$FIXTURE]=$(uid_of "$FIXTURE")
+        vpn_fact "sideload setup sideload pkg=$FIXTURE answer=installed uid=${UIDS[$FIXTURE]:--} installer=${installer:-none} package_source=${source:-none}"
+    else
+        vpn_fact "sideload setup sideload pkg=$FIXTURE answer=not-finished carrier=${answer:-none}"
+    fi
+    step_time sideload end
+    trace_log sideload
+}
+# What Android 15 and later keep of enhanced confirmation (restricted settings' successor) for the fixture, as adb can
+# read it, under the label $1: the lines of dumpsys ecm_enhanced_confirmation that name the fixture ("answer=read", with
+# how many lines the service printed), "answer=no-service" where the service gives no dump, "not-in-version" before 15.
+# Listed, never judged; ACCESS_RESTRICTED_SETTINGS's modes are read beside it (restricted).
+trace_ecm() {
+    local out lines
+    if [ "$SDK_INT" -lt 35 ]; then
+        vpn_fact "$1 ecm pkg=$FIXTURE answer=not-in-version"
+        return 0
+    fi
+    out=$(a shell dumpsys ecm_enhanced_confirmation </dev/null 2>&1 | tr -d '\r') || out=""
+    printf '%s\n' "$out" >"$KEEP/ecm-$1.txt"
+    if [ -z "$out" ] || grep -qi "can't find service" <<<"$out"; then
+        vpn_fact "$1 ecm pkg=$FIXTURE answer=no-service"
+        return 0
+    fi
+    lines=$(grep -F "$FIXTURE" <<<"$out" | head -5) || lines=""
+    vpn_fact "$1 ecm pkg=$FIXTURE answer=read printed=$(grep -c . <<<"$out") named=$(grep -c . <<<"$lines") text=$(one_word "$lines")"
+}
 # The fixture's "Install unknown apps", the same in both ways (the audit's M2): its own Settings page and switch, or,
 # where that page cannot be driven, appops, recorded so.
 install_access() {
     trace_open boot unknown-sources -a android.settings.MANAGE_UNKNOWN_APP_SOURCES -d "package:$FIXTURE"
     if trace_switch boot install-access "Allow from this source"; then
-        a shell input keyevent KEYCODE_HOME </dev/null
+        ap shell input keyevent KEYCODE_HOME </dev/null
         vpn_fact "boot setup install-access method=screen $(op_modes "$FIXTURE" REQUEST_INSTALL_PACKAGES)"
     else
-        a shell input keyevent KEYCODE_HOME </dev/null
+        ap shell input keyevent KEYCODE_HOME </dev/null
         trace_cmd boot appops set "$FIXTURE" REQUEST_INSTALL_PACKAGES allow
         vpn_fact "boot setup install-access method=appops $(op_modes "$FIXTURE" REQUEST_INSTALL_PACKAGES)"
     fi
@@ -2833,17 +3005,18 @@ trace_before() {
     trace_begin before
     for change in grant special listener install; do trace_state before "$change"; done
     vpn_fact "before restricted pkg=$FIXTURE $(op_modes "$FIXTURE" ACCESS_RESTRICTED_SETTINGS)"
+    trace_ecm before
     vpn_shade before
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     step_time before end
     trace_log before
 }
 # Before the reads, the same in both ways: Settings, PermissionController and the package installer force-stopped, the
 # device up TRACE_READ_UPTIME seconds, and 10 s more.
 trace_settle() {
-    local pkg packages up
+    local pkg packages up reads answer
     trace_begin settle
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     packages=$(a shell pm list packages </dev/null | tr -d '\r' | sed -n 's/^package://p')
     for pkg in com.android.settings com.google.android.permissioncontroller com.android.permissioncontroller \
         com.google.android.packageinstaller com.android.packageinstaller; do
@@ -2854,7 +3027,12 @@ trace_settle() {
     up=$(uptime_s)
     [ "$up" -ge "$TRACE_READ_UPTIME" ] || sleep $((TRACE_READ_UPTIME - up))
     sleep 10
-    vpn_fact "settle uptime target=$TRACE_READ_UPTIME before_wait=$up reads=$(uptime_s) answer=$([ "$up" -le "$TRACE_READ_UPTIME" ] && echo met || echo late)"
+    reads=$(uptime_s)
+    # An uptime that could not be read is 0 (uptime_s): the control is then unread, never met (the review's minor 4).
+    if [ "$up" -eq 0 ] || [ "$reads" -eq 0 ]; then answer=unread
+    elif [ "$up" -le "$TRACE_READ_UPTIME" ]; then answer=met
+    else answer=late; fi
+    vpn_fact "settle uptime target=$TRACE_READ_UPTIME before_wait=$up reads=$reads answer=$answer"
     step_time settle end
     trace_log settle
 }
@@ -2872,7 +3050,7 @@ trace_dump() {
         texts=$(screen_texts "$dir"/*.xml; ui_descs "$dir"/*.xml)
         [ "$texts" != "$prev" ] || break
         prev=$texts
-        (. "$TOOLS/adb-ui.sh" && drag_up) >/dev/null 2>&1 || true
+        ui_call drag_up >/dev/null 2>&1 || true
     done
     if [ "$n" -eq 0 ]; then
         vpn_fact "$label screen package=- known=none dumps=0 answer=no-dump opened=$opened"
@@ -2887,6 +3065,8 @@ trace_dump() {
     vpn_fact "$label screen $check dumps=$n answer=dumped opened=$opened"
     screen_texts "$dir"/*.xml | sed "s/^/$label screen-text /" >>"$VPN_FILE"
     ui_descs "$dir"/*.xml | sed "s/^/$label screen-desc /" >>"$VPN_FILE"
+    # What the texts alone lose: each checkable element's state, and the heading each row sits under (M3's review, M-1).
+    ui_state "$dir"/*.xml | sed -n "s/^check /$label screen-check /p; s/^row /$label screen-row /p" >>"$VPN_FILE"
 }
 # One screen read under the label $1: its step's times, the screen ($3 names it) opened by the activity manager's
 # arguments after $3, dumped with the known elements $2 ("|"-separated) as its control.
@@ -2898,7 +3078,7 @@ trace_read() {
     trace_open "$label" "$name" "$@"
     [ "$label" != r-safety ] || sleep 5
     trace_dump "$label" intent "${list[@]}"
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     step_time "$label" end
     trace_log "$label"
 }
@@ -2911,7 +3091,7 @@ trace_screens() {
     else
         vpn_fact "r-contacts screen package=- known=none dumps=0 answer=not-reached opened=app-info-taps"
     fi
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     step_time r-contacts end
     trace_log r-contacts
     # The Contacts permission's apps, by the intent Android's own Settings opens that page with (a system intent, which
@@ -2927,7 +3107,7 @@ trace_screens() {
     else
         vpn_fact "r-usage-page screen package=- known=none dumps=0 answer=not-reached opened=list-tap"
     fi
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     step_time r-usage-page end
     trace_log r-usage-page
     trace_read r-listener-list "$FIXTURE_LABEL" listener-list -a android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS
@@ -2945,7 +3125,7 @@ trace_screens() {
         vpn_fact "r-safety screen package=- known=none dumps=0 answer=not-in-version opened=intent"
     fi
     trace_begin r-shade
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     vpn_shade r-shade
     step_time r-shade end
     trace_log r-shade
@@ -2960,7 +3140,7 @@ trace_apps() {
     if trace_fixture r-fixture self,installee,usage "$minutes"; then
         wait_new "$TRACE_MARK" "fixture done" 90 || vpn_fact "r-fixture setup fixture answer=no-done"
     fi
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     step_time r-fixture end
     trace_log r-fixture
     trace_begin r-installee
@@ -2971,7 +3151,7 @@ trace_apps() {
     else
         vpn_fact "r-installee setup installee answer=absent"
     fi
-    a shell input keyevent KEYCODE_HOME </dev/null
+    ap shell input keyevent KEYCODE_HOME </dev/null
     step_time r-installee end
     trace_log r-installee
     for pkg in "$PROBE" "$INSTALLERS" "$READER29"; do
@@ -2981,7 +3161,7 @@ trace_apps() {
         TRACE_MARK=$(raw_mark)
         probe "$pkg" adb-trace "$who" || true
         wait_new "$TRACE_MARK" "adb-trace $who done" 60 || vpn_fact "$who setup reader answer=no-done"
-        a shell input keyevent KEYCODE_HOME </dev/null
+        ap shell input keyevent KEYCODE_HOME </dev/null
         step_time "$who" end
         trace_log "$who"
     done
@@ -3007,9 +3187,13 @@ trace_system() {
     for pkg in "$FIXTURE" "$INSTALLEE"; do
         vpn_fact "r-system restricted pkg=$pkg $(op_modes "$pkg" ACCESS_RESTRICTED_SETTINGS)"
     done
-    vpn_fact "r-system listener-setting value=$(one_word "$(a shell settings get secure enabled_notification_listeners </dev/null | tr -d '\r')")"
+    trace_ecm r-system
+    # Of the listeners, the fixture's alone: no other app's component is recorded or published (the review's minor 6).
+    value=$(a shell settings get secure enabled_notification_listeners </dev/null | tr -d '\r') || value=""
+    vpn_fact "r-system listener-setting value=$(tr ':' '\n' <<<"$value" | grep -F "$FIXTURE/" | paste -sd: - || true) others=$(tr ':' '\n' <<<"$value" | grep -v -F "$FIXTURE/" | grep -c . || true)"
     dump=$(a shell dumpsys notification </dev/null | tr -d '\r') || dump=""
-    listener_section <<<"$dump" | sed 's/^/r-system listeners-line /' >>"$VPN_FILE"
+    printf '%s\n' "$dump" >"$KEEP/notification.txt"
+    listener_section <<<"$dump" | grep -F "$FIXTURE" | sed -E 's/sc=[0-9a-f]+/sc=<hash>/g; s/^/r-system listeners-line /' >>"$VPN_FILE" || true
     for change in grant special listener install; do trace_state r-system "$change"; done
     step_time r-system end
     trace_log r-system
@@ -3018,9 +3202,9 @@ trace_system() {
 # The part advanced: Advanced's audit after the shell's changes (decision 3, as amended for adb-trace): its phone page,
 # and its page of the installee, reached from its list of apps (its chip "All") as a user reaches it.
 trace_audit() {
-    local usb=unread listed=no installer=unread all
+    local usb=unread listed=no installer=unread all list_end=no
     trace_begin audit-phone
-    if (. "$TOOLS/adb-ui.sh" && start_audit "$ADVANCED" && open_tab phone) >/dev/null 2>"$KEEP/audit-phone.txt"; then
+    if { ui_call start_audit "$ADVANCED" && ui_call open_tab phone; } >/dev/null 2>"$KEEP/audit-phone.txt"; then
         vpn_fact "audit-phone setup open screen=audit-phone answer=opened"
         trace_dump audit-phone app-tab id:nav-phone
         usb=not-named
@@ -3031,7 +3215,7 @@ trace_audit() {
     step_time audit-phone end
     trace_begin audit-installee
     # The list shows the apps with findings first; its chip "All <n>" shows every app, as a user would choose it.
-    if (. "$TOOLS/adb-ui.sh" && open_tab apps) >/dev/null 2>&1; then
+    if ui_call open_tab apps >/dev/null 2>&1; then
         all=""
         ! dump_to "$TRACE_UI" || all=$(grep -o 'text="All [0-9]*"' "$TRACE_UI" | head -1 | sed 's/^text="//; s/"$//') || all=""
         if [ -n "$all" ]; then
@@ -3052,9 +3236,22 @@ trace_audit() {
     else
         vpn_fact "audit-installee setup tap what=installee text=$(one_word "$INSTALLEE_LABEL") answer=not-tapped reason=$(one_word "$(tail -1 "$KEEP/audit-installee.txt" 2>/dev/null || true)")"
         dump_to "$KEEP/audit-installee.xml" || true
+        # Advanced's answer only when the label was not found from the list's top down and the list was read to its
+        # end: one more drag leaves its texts as they were. A tap that failed on a label it shows is the run's failure
+        # (the review's minor 8).
+        if grep -q 'from the list.s top down' "$KEEP/audit-installee.txt" 2>/dev/null; then
+            listed=no
+            ui_call drag_up >/dev/null 2>&1 || true
+            if dump_to "$KEEP/audit-list-end.xml" && [ "$(screen_texts "$KEEP/audit-installee.xml")" = "$(screen_texts "$KEEP/audit-list-end.xml")" ]; then
+                list_end=yes
+            fi
+            ! grep -qF "text=\"$INSTALLEE_LABEL\"" "$KEEP/audit-list-end.xml" 2>/dev/null || listed=tap-failed
+        else
+            listed=tap-failed
+        fi
     fi
     step_time audit-installee end
-    vpn_fact "audit result usb_debugging=$usb installee=$listed installer=$installer"
+    vpn_fact "audit result usb_debugging=$usb installee=$listed installer=$installer list_end=$list_end"
 }
 adb_trace_advanced() {
     local change
@@ -3073,11 +3270,14 @@ adb_trace_advanced() {
 adb_trace_changes() {
     local change
     STAGE="adb-trace set-up"
-    install_lab must gaps-fixture "$FIXTURE"
     install_lab must gaps-probe "$PROBE"
     install_lab must gaps-probe-installers "$INSTALLERS"
     install_lab may-fail gaps-probe-reader29 "$READER29"
     trace_covariates
+    trace_log boot
+    # The fixture sideloaded by its carrier, the same in both ways (M-4), before any read of it.
+    trace_sideload
+    STAGE="adb-trace set-up"
     trace_before
     STAGE="adb-trace set-up"
     install_access
@@ -3105,7 +3305,8 @@ STAGE=end
 if [ "$BEHAVIOUR" = one-vpn ] || [ "$BEHAVIOUR" = adb-trace ]; then
     granted=""
     readers=("$PROBE" "$READER29" "$VISIBLE")
-    [ "$BEHAVIOUR" != adb-trace ] || readers=("$PROBE" "$READER29" "$INSTALLERS")
+    # adb-trace's: the three readers, and the fixture and the installee, which read too (the review's note).
+    [ "$BEHAVIOUR" != adb-trace ] || readers=("$PROBE" "$READER29" "$INSTALLERS" "$FIXTURE" "$INSTALLEE")
     for pkg in "${readers[@]}"; do
         grep -q 'GET_APP_OPS_STATS: granted=true' <<<"$(a shell dumpsys package "$pkg" </dev/null | tr -d '\r')" && granted="${granted:+$granted,}$pkg"
     done

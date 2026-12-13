@@ -235,9 +235,10 @@ lab_gates() {
         "$ROOT/lab/gaps-probe/build.sh" --peer >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --reader29 >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --visible >/dev/null
-        "$ROOT/lab/gaps-probe/build.sh" --installers >/dev/null
-        # The fixture's build builds the installee first (lab/gaps-installee/build.sh) and carries it (M3).
+        # The fixture's build builds the installee first (lab/gaps-installee/build.sh) and carries it (M3); the installers
+        # control carries the fixture so built (M3's review, M-4): the installee, the fixture, then its carrier.
         "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
+        "$ROOT/lab/gaps-probe/build.sh" --installers >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" --peer >/dev/null
         echo "== Lab: the fixture, the installee it carries, the reference observer and its peer, and the probe's three readers hold no INTERNET permission (ADR 0048, decision 5; M1, M2, M3)"
@@ -250,7 +251,7 @@ lab_gates() {
         no_internet "$ROOT/build/gaps-observer-peer/AndroidManifest.xml" "$ROOT/build/gaps-observer-peer/gaps-observer-peer.apk" \
             "the lab's reference observer's peer"
         no_internet "$ROOT/build/gaps-probe-installers/AndroidManifest.xml" "$ROOT/build/gaps-probe-installers/gaps-probe-installers.apk" \
-            "the probe's installers control"
+            "the probe's installers control, the fixture's carrier"
         # The installee as the fixture carries it and a run installs it over adb: the copy beside the fixture's APK.
         no_internet "$ROOT/lab/gaps-installee/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-installee.apk" "the lab's installee"
         echo "== Lab: the gaps tools' unit tests, and the README's tables against results.csv"

@@ -413,6 +413,99 @@ else:
 PY
 }
 
+# What the screens' texts alone lose (M3's review, M-1): the state of each checkable element and the section each
+# list's row sits under, from the uiautomator dumps given (one screen dumped page by page), once each, in order:
+#   check checked=<true|false> enabled=<true|false> <title>   each checkable element (a switch, a check box, a radio
+#            button, Compose's checkable View): its title is the first text of the smallest element around it that holds
+#            no other checkable, a checkable's own text ("ON", "OFF") aside; else its own text; else its content
+#            description; else "-"
+#   row <heading> | <text> | <text>...   each row (the smallest clickable element that holds a text) with its texts in
+#            order, and the heading it sits under: the last row of its list (a RecyclerView or ListView) before it that
+#            is not clickable, holds no checkable and has exactly one text ("Allowed", "Not allowed", "ALLOWED",
+#            "DENIED"), carried from one dump to the next as the list scrolls; "-" when there is none. A row read
+#            again in a later dump (the half screen two dumps share) keeps the heading of its first reading
+ui_state() {
+    python3 -I - "$@" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+def words(text):
+    return " ".join((text or "").replace("\n", " ").split())
+seen, out, carried, rows_seen = set(), [], {}, set()
+def emit(line):
+    if line not in seen:
+        seen.add(line)
+        out.append(line)
+for path in sys.argv[1:]:
+    try:
+        root = ET.parse(path).getroot()
+    except (ET.ParseError, OSError):
+        continue
+    parent = {child: node for node in root.iter() for child in node}
+    nodes = list(root.iter("node"))
+    def checkable(n):
+        return n.get("checkable") == "true"
+    def texts(n, skip_checkable_text=False):
+        out = []
+        for m in n.iter("node"):
+            if skip_checkable_text and checkable(m):
+                continue
+            t = words(m.get("text"))
+            if t and t not in out:
+                out.append(t)
+        return out
+    def list_of(n):
+        while n in parent:
+            n = parent[n]
+            if n.get("class", "").endswith(("RecyclerView", "ListView")):
+                return n
+        return None
+    def heading(n):
+        return n.get("clickable") != "true" and not any(checkable(m) for m in n.iter("node")) \
+            and not any(m.get("clickable") == "true" for m in n.iter("node")) and len(texts(n)) == 1
+    # Each list's headings, in order, carried from the dump before (the same list's class and resource-id).
+    current = {}
+    for n in nodes:
+        if checkable(n):
+            title = ""
+            up = n
+            while up in parent and parent[up].tag == "node":
+                up = parent[up]
+                if sum(1 for m in up.iter("node") if checkable(m)) > 1:
+                    break
+                found = texts(up, skip_checkable_text=True)
+                if found:
+                    title = found[0]
+                    break
+            title = title or words(n.get("text")) or words(n.get("content-desc")) or "-"
+            emit("check checked=%s enabled=%s %s" % (n.get("checked", "false"), n.get("enabled", "true"), title))
+    for lst in [n for n in nodes if n.get("class", "").endswith(("RecyclerView", "ListView"))]:
+        key = (lst.get("class", ""), lst.get("resource-id", ""))
+        last = carried.get(key, "-")
+        for child in lst:
+            if child.tag != "node":
+                continue
+            if heading(child):
+                last = texts(child)[0]
+            for m in child.iter("node"):
+                current[m] = last
+        carried[key] = last
+    for n in nodes:
+        if n.get("clickable") != "true":
+            continue
+        own = texts(n)
+        if not own:
+            continue
+        if any(m is not n and m.get("clickable") == "true" and texts(m) for m in n.iter("node")):
+            continue
+        # A row read again in the next dump keeps the heading it was first read under.
+        if tuple(own) in rows_seen:
+            continue
+        rows_seen.add(tuple(own))
+        emit("row %s | %s" % (current.get(n, "-"), " | ".join(own)))
+print("\n".join(out))
+PY
+}
+
 # The record `dumpsys package` (on stdin) keeps of the package $1, from its own block ("Package [<package>]") only,
 # one line per fact:
 #   install <key>=<value>   each field of the block that names where the package came from, as Android prints it,
