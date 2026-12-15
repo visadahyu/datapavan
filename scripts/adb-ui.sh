@@ -651,11 +651,12 @@ tap_text() {
 
 # The activity resumed on top and the window with the focus, as "package/class" each on a line of its own, the class
 # in full, from Android's activity manager (on Android 15 its dump holds both). Android 10 and 11 read apart
-# (resumed_and_focused_before_12).
+# (resumed_and_focused_before_12), and so does Android 12, whose dump has no topResumedActivity= either, only
+# "mResumedActivity:" (dp-api31, 2026-12-15, verify-plan.sh's way back from Android's settings).
 resumed_and_focused() {
     local dump line name
     dump=$(adb shell dumpsys activity activities </dev/null 2>/dev/null | tr -d '\r') || return 1
-    if sdk_below 31; then
+    if sdk_below 31 || ! grep -q 'topResumedActivity=ActivityRecord{' <<<"$dump"; then
         resumed_and_focused_before_12 "$dump"
         return
     fi

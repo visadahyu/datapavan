@@ -300,6 +300,18 @@ screen_off_landed() {
     held=$(held_screen_broadcasts "$PKG") || return 1
     ! grep -qx "$1:$PKG SCREEN_OFF" <<<"$held"
 }
+# Whether the audit's process $1 no longer has its screen-off held, a dump of the audit's own service made each time it
+# still has, saying what Android held before and after it. On Android 15 and 17 one dump hands it over; on Android 14
+# one did not within 20 s, and repeated dumps did, some 20 s on (dp-api34, 2026-12-15, step 3's wait and 3c's dump), so
+# the dump is made again each try rather than once.
+audit_dump_landed() {
+    screen_off_landed "$1" && return 0
+    echo "held before a dump of the audit's service: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
+    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.audit.ScanService" </dev/null >/dev/null
+    sleep 1
+    echo "held after it: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
+    screen_off_landed "$1"
+}
 # Why Android no longer holds the screen-off for the audit's process $1: it was handed over, or Android ended the process,
 # which takes what it held, with Android's reason from its events (on dp-api37-16k, 2026-12-13: "Sync transaction while
 # frozen", a synchronous call into the process while it was frozen: the network part's own read of the audit's scan,
@@ -607,8 +619,9 @@ phone_unlock
 [ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "the screen's turning off did not lock"
 # The network screen opens once Android has handed the app's processes the screen's broadcasts it may hold for them from
 # Android 14 on, until a screen of the app starts (docs/ci-flakes.md, 2026-12-12); step 3b opens one while one is held.
-within 20 screen_broadcasts_landed ||
-    fail "Android still held the screen's broadcasts for Advanced 20 s after the screen came on: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
+# On Android 14 ten dumps over some 20 s were needed (dp-api34, 2026-12-15), so the wait is 40 s.
+within 40 screen_broadcasts_landed ||
+    fail "Android still held the screen's broadcasts for Advanced 40 s after the screen came on: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
 open_network
 within 10 locked_screen || fail "after the screen turned off and on, the network screen opened without the code"
 unlock
@@ -695,7 +708,8 @@ else
         hold_audit_screen_off "$audit"
         case $how in
             dump)
-                adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.audit.ScanService" </dev/null >/dev/null
+                within 40 audit_dump_landed "$audit" ||
+                    fail "Android still held the audit's screen-off 40 s after dumps of its service, made each second ($how)"
                 expected="late=true front=false ended=1 trimmed=0 kept=0"
                 ;;
             own)
