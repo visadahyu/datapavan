@@ -248,6 +248,9 @@ case "${1:-}" in
         trap 'SHARD_SIGNAL=TERM; exit 143' TERM
         trap 'SHARD_SIGNAL=INT; exit 130' INT
         echo "== Emulator shard $shard on $ANDROID_SERIAL, its time $(adb shell "date '+%H:%M %Z'" </dev/null | tr -d '\r'): $checks"
+        # The system image's build, so that a run can be told apart from the last green one when sdkmanager has fetched
+        # a newer image (docs/ci-flakes.md, 2026-12-15: four runs, four shards).
+        echo "== its image: $(adb shell getprop ro.build.fingerprint </dev/null | tr -d '\r')"
         # The device's time before the shard's first check, from which shard_crashes reads.
         SHARD_MARK=$(log_mark) || { echo "== Emulator shard $shard: the device's clock could not be read for its crash mark" >&2; exit 1; }
         for check in $checks; do
