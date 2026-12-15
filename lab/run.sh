@@ -739,6 +739,23 @@ partial_output() {
         [ -f "$OUT/flows-$label.before" ] && [ ! -f "$OUT/flows-$label.txt" ] || continue
         new_flows "$OUT/flows-$label.before" <"$tmp" | awk -f "$TOOLS/redact-flows.awk" >"$OUT/flows-$label.txt"
     done
+    # lockdown (M4): the counters of a window left open, while the emulator still answers, and the capture's summary by
+    # window, so that the trigger check reads what the boot saw (a flow whose window's counters were never read is not
+    # judged, and the boot is in part).
+    if [ "$BEHAVIOUR" = lockdown ]; then
+        local w
+        for w in idle p0 p1; do
+            [ -f "$OUT/netstats-$w-before.txt" ] && [ ! -f "$OUT/netstats-$w-after.txt" ] || continue
+            if [ -n "$IDENTIFIED" ] && [ -n "$EMU_PID" ]; then
+                timeout 30 "$ADB" -s "$SERIAL" shell dumpsys netstats --poll </dev/null >/dev/null 2>&1
+                timeout 60 "$ADB" -s "$SERIAL" shell dumpsys netstats --uid --tag </dev/null 2>/dev/null | tr -d '\r' >"$KEEP/netstats-$w-after.txt"
+                awk '/^[^ ]/ { on = ($0 ~ /^UID (tag )?stats:$/) } on' "$KEEP/netstats-$w-after.txt" |
+                    sed -E 's/(subscriberId|networkId|wifiNetworkKey)=[^,}]*/\1=-/g' >"$OUT/netstats-$w-after.txt"
+            fi
+        done
+        [ ! -f "$KEEP/capture.pcap" ] || [ ! -f "$OUT/lockdown.txt" ] ||
+            timeout 300 python3 -I "$TOOLS/lockdown-flows.py" "$KEEP/capture.pcap" "$OUT/lockdown.txt" >"$OUT/lockdown-flows.txt"
+    fi
     set -e
 }
 cleanup() {

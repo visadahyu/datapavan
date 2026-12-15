@@ -397,8 +397,17 @@ final class GapsLockdownTest {
         // A privileged UID and an ordinary app in one window: the flow is not accounted for by privileged UIDs alone.
         GapsLockdown.Boot mixed = boot(b -> b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1073, "0x0", 50, 50, APP, "0x0", 5, 5)}));
         equal(4, GapsLockdown.classify(mixed, flowOf(SyntheticBoot.flow("p1", "tcp", "1", "443", "other", "tls", "other", "-")), mixed.window("p1")).cls);
-        // No counters at all: class 4.
-        equal(4, GapsLockdown.classify(carriers, flowOf(SyntheticBoot.flow("p1", "tcp", "1", "443", "other", "tls", "other", "-")), null).cls);
+        // No counters read (a boot that ended part-way): not judged (0), but the probe's marker, and on Android 10 a lookup
+        // of another name, are judged without them.
+        equal(0, GapsLockdown.classify(carriers, flowOf(SyntheticBoot.flow("p1", "tcp", "1", "443", "other", "tls", "other", "-")), null).cls);
+        equal(0, GapsLockdown.classify(carriers, flowOf(SyntheticBoot.flow("p1", "udp", "1", "53", "network-dns", "dns", "other", "-")), null).cls);
+        equal(4, GapsLockdown.classify(carriers, flowOf(SyntheticBoot.flow("p1", "tcp", "1", "8792", "lab-server", "http", "-", "probe")), null).cls);
+        GapsLockdown.Boot ten = boot(b -> b.api = 29);
+        equal(4, GapsLockdown.classify(ten, flowOf(SyntheticBoot.flow("p1", "udp", "1", "53", "network-dns", "dns", "other", "-")), null).cls);
+        // A boot whose p1 counters were never read: in part, its flows not judged, no trigger.
+        Map<String, String> unread = one(b -> b.counters.remove("p1"));
+        equal("in part", unread.get("result"));
+        check(unread.get("measured").contains("class 0: not judged"), unread.get("measured"));
         // Bytes sent under a UID outside the set, and under 65534, are class 4 on their own.
         GapsLockdown.Boot app = boot(b -> b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1073, "0x0", 9, 9, APP, "0x0", 0, 1)}));
         check(app.classes.get("p1").containsKey(4), "an ordinary app's bytes in p1");

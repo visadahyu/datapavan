@@ -38,7 +38,9 @@ import java.util.regex.Pattern;
  *   <li>anything else: class 4.</li>
  * </ol>
  * The counters, on their own: bytes sent in p1 under a UID that is neither privileged nor a carrier (65534 included,
- * packets with no socket) are class 4 too.
+ * packets with no socket) are class 4 too. Where a window's counters were never read (a boot that ended part-way), a
+ * flow that needs them is "not judged" (class 0) and the boot is in part; the probe's markers, the link's own, the
+ * check's lookups, and on Android 10 every other lookup, are judged without them.
  *
  * Privileged (netd's PERMISSION_SYSTEM, PermissionMonitor at each image's tag; M4-PREREGISTRATION.md): a UID below 10000
  * but the carriers 0 and 1051; an app UID holding CONNECTIVITY_USE_RESTRICTED_NETWORKS, or on Android 10
@@ -389,8 +391,8 @@ final class GapsLockdown {
         Set<Integer> sent = bytes == null ? Set.of() : senders(bytes, TAG_NONE);
         if (f.dns()) {
             if (f.checkHost() != null) return new Classed(2, "a lookup of the check's host " + f.checkHost());
-            if (bytes == null) return new Classed(4, "a lookup, with no counters to name its requester");
             if (b.api() <= 29) return new Classed(4, "a lookup of a name not the check's, on a version whose resolver tags no requester");
+            if (bytes == null) return new Classed(0, "not judged: the window's counters were not read");
             Set<Integer> requesters = senders(bytes, TAG_DNS);
             if (requesters.isEmpty()) return new Classed(4, "a lookup of a name not the check's, with no requester under the resolver's tag");
             for (int uid : requesters) {
@@ -398,7 +400,7 @@ final class GapsLockdown {
             }
             return new Classed(3, "a lookup for " + join(requesters, b));
         }
-        if (bytes == null) return new Classed(4, "no counters to account for it");
+        if (bytes == null) return new Classed(0, "not judged: the window's counters were not read");
         String host = f.checkHost();
         if (host != null && (f.get("kind").equals("tls") || f.get("kind").equals("http"))) {
             for (int uid : senders(bytes, TAG_PROBE)) {
@@ -428,7 +430,7 @@ final class GapsLockdown {
         for (Flow f : b.flows) {
             if (!f.window().equals(w) || !f.out()) continue;
             Classed c = classify(b, f, bytes);
-            String words = c.cls == 1 ? "the link's own" : c.cls == 2 ? c.why : c.cls == 3 ? c.why : c.why + " (" + f.words() + ")";
+            String words = c.cls == 1 ? "the link's own" : c.cls == 2 || c.cls == 3 || c.cls == 0 ? c.why : c.why + " (" + f.words() + ")";
             out.computeIfAbsent(c.cls, k -> new TreeSet<>()).add(words);
         }
         // The counters on their own: bytes sent under a UID neither privileged nor a carrier.
