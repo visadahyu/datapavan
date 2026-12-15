@@ -20,6 +20,8 @@ public final class GapsToolsTest {
         int passed = 0;
         List<Method> tests = new ArrayList<>();
         for (Method m : GapsToolsTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
+        // lockdown's (M4) tests live in a class of their own.
+        for (Method m : GapsLockdownTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
         tests.sort((a, b) -> a.getName().compareTo(b.getName()));
         for (Method test : tests) {
             try {

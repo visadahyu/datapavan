@@ -166,7 +166,7 @@ final class GapsBoots {
             boolean compared = adbTrace && !name.equals("advanced") || lockdown;
             for (int i = 0; i < boots.size(); i++) {
                 Map<String, String> mine = find(each.get(i), name);
-                String who = adbTrace ? boots.get(i).fact("way") : observed ? boots.get(i).observer() : "none";
+                String who = adbTrace ? boots.get(i).fact("way") : observed || lockdown ? boots.get(i).observer() : "none";
                 words.add((i + 1) + " " + who + " " + (mine == null ? "-" : timing ? mine.getOrDefault("events", "-") + "/" + mine.getOrDefault("trials", "-")
                         : compared ? mine.getOrDefault("fact:boot", "-") : mine.get("result")));
             }

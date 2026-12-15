@@ -435,7 +435,8 @@ final class GapsLockdown {
         if (bytes != null) {
             for (int uid : senders(bytes, TAG_NONE)) {
                 if (!CARRIERS.contains(uid) && privileged(b, uid) == null) {
-                    out.computeIfAbsent(4, k -> new TreeSet<>()).add("bytes sent under " + (uid == OVERFLOW ? "UID 65534, packets with no socket" : "a UID outside the privileged set"));
+                    out.computeIfAbsent(4, k -> new TreeSet<>()).add("bytes sent under " + (uid == OVERFLOW ? "UID 65534, packets with no socket"
+                            : uid == b.run.uid(PROBE) ? "the probe's UID" : "a UID outside the privileged set"));
                 }
             }
         }

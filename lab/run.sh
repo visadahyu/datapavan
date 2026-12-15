@@ -3394,7 +3394,8 @@ adb_trace() {
 #            captive_portal_https_url= captive_portal_fallback_url= captive_portal_other_fallback_urls=
 #            uids_allowed_on_restricted_networks= always_on_vpn_app= always_on_vpn_lockdown=
 #            always_on_vpn_lockdown_whitelist= airplane_mode_on= mobile_data=   (null for unset)
-#   netstats file=<name> lines=<n> answer=read|empty   the counters' read (before/after: "<window>-before|after" labels)
+#   netstats file=<name> lines=<n> answer=read|empty   the counters' read at a window's edge, under the window's label
+#            (netstats-<window>-before.txt and -after.txt)
 #   observer routes= apps= mode= tunnel= fd_open= since= starts= is_always_on= is_lockdown_enabled= kept= overflow=
 #            host=<ms> ...   the observer's own dump (absent where the service runs not: running=false)
 #   ip-rule family=<4|6> answer=read|refused prohibit=<n> priorities=<p,...|-> ranges=<a-b,...|->   the prohibit rules
@@ -3520,7 +3521,7 @@ lock_netstats() {
     awk '/^[^ ]/ { on = ($0 ~ /^UID (tag )?stats:$/) } on' "$KEEP/$file" |
         sed -E 's/(subscriberId|networkId|wifiNetworkKey)=[^,}]*/\1=-/g' >"$OUT/$file"
     lines=$(wc -l <"$OUT/$file")
-    vpn_fact "$1 netstats file=$file lines=$lines answer=$([ "$lines" -gt 0 ] && echo read || echo empty)"
+    vpn_fact "${1%-*} netstats file=$file lines=$lines answer=$([ "$lines" -gt 0 ] && echo read || echo empty)"
 }
 # The observer's dump under the label $1 (absent when the service runs not), its flows appended to $2 when given.
 lock_observer() {
