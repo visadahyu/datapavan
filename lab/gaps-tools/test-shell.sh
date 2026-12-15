@@ -19,7 +19,8 @@
 #   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page; and M3's
 #   (M3-PREREGISTRATION.md): an adb-trace run under m2, m3 for another behaviour or for one-vpn, a boot without its
 #   special_access line, the part advanced without a build or with M1's (M3 runs M2's pinned build), and tools older
-#   than M3's page;
+#   than M3's page; and M4's (M4-PREREGISTRATION.md): a lockdown run under m3, m4 for another behaviour or for adb-trace,
+#   a boot without its lockdown.txt, a lockdown run that names a build of Advanced, and tools older than M4's page;
 # - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
@@ -564,7 +565,7 @@ cp -a "$REAL/lab" "$R/lab"
 rm -rf "$R/lab/gaps-tools/test"
 cp "$REAL/scripts/adb-ui.sh" "$REAL/scripts/check-lab-privacy.py" "$R/scripts/"
 cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M2-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M3-PREREGISTRATION.md" \
-    "$R/docs/platform-gaps/"
+    "$REAL/docs/platform-gaps/M4-PREREGISTRATION.md" "$R/docs/platform-gaps/"
 head -1 "$REAL/docs/platform-gaps/ledger.csv" >"$R/docs/platform-gaps/ledger.csv"
 PIN=$(printf 'the pinned build' | sha256sum | cut -d' ' -f1)
 printf 'network_apk_sha256 %s\n' "$PIN" >"$R/docs/platform-gaps/m1-build.txt"
@@ -766,6 +767,44 @@ echo "A dated change." >>"$R/docs/platform-gaps/M3-PREREGISTRATION.md"
 git -C "$R" commit -qam "M3's pre-registration changed"
 refused "$m3older" "are older than the pre-registration's last commit"
 contains "$(tail -1 "$LEDGER")" "M3-PREREGISTRATION.md" "the refusal names M3's page"
+
+# M4's runs (docs/platform-gaps/M4-PREREGISTRATION.md): lockdown's, purpose m4, under M4's page, with no build of
+# Advanced. A synthetic run of three boots of lockdown under build/gaps-out/$1; the lines $2 added to every run.txt, the
+# purpose $3 (m4 by default) and probe_commit $4 (HEAD by default); $5 "no-facts" leaves boot 2's lockdown.txt out.
+synthetic_m4() {
+    local dir="$R/build/gaps-out/$1" i commit=${4:-$(git -C "$R" rev-parse --short=12 HEAD)}
+    mkdir -p "$dir"
+    printf 'behaviour lockdown\nandroid 15\napi 35\ndate 2026-12-16T01:00:00Z\nprobe_commit %s\npurpose %s\ntrials 1\nboots 3\nobservers reference,reference,reference\nparts tunnel-up\nrun runs/%s\n%s' \
+        "$commit" "${3:-m4}" "$1" "$2" >"$dir/run.txt"
+    echo x >"$dir/rows.csv"
+    for i in 1 2 3; do
+        mkdir -p "$dir/boot-$i"
+        printf 'behaviour lockdown\nandroid 15\napi 35\nprobe_commit %s\npurpose %s\nboot %s/3\nobserver reference\nparts tunnel-up\nalone yes\n%s' \
+            "$commit" "${3:-m4}" "$i" "$2" >"$dir/boot-$i/run.txt"
+        for file in image.txt capture.txt uids.txt lockdown.txt lockdown-flows.txt; do echo x >"$dir/boot-$i/$file"; done
+    done
+    [ "${5:-}" != no-facts ] || rm "$dir/boot-2/lockdown.txt"
+    echo "$dir"
+}
+refused "$(synthetic_m4 m4under-m3 "" m3)" "a lockdown run is counted under M4's pre-registration: its purpose is m4, not m3"
+m4other=$(synthetic m4-proc-net "")
+sed -i 's/^purpose m1$/purpose m4/' "$m4other/run.txt"
+refused "$m4other" "the purpose m4 is lockdown's (M4's pre-registration), not proc-net's"
+refused "$(synthetic_m3 m4-adb-trace grant,special,listener,install "$ACCESS
+alone yes
+" m4)" "an adb-trace run is counted under M3's pre-registration: its purpose is m3, not m4"
+refused "$(synthetic_m4 m4-no-facts "" "" "" no-facts)" "no boot-2/lockdown.txt in the run"
+refused "$(synthetic_m4 m4-advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+")" "a lockdown run names a build of Advanced"
+# A run that passes M4's checks reaches the rows' check (here its boots' raw output is a stub).
+refused "$(synthetic_m4 m4-rows "")" "GapsRows refuses its rows"
+# Tools older than M4's page's last commit are refused for an M4 run.
+m4older=$(synthetic_m4 m4-older "")
+echo "A dated change." >>"$R/docs/platform-gaps/M4-PREREGISTRATION.md"
+git -C "$R" commit -qam "M4's pre-registration changed"
+refused "$m4older" "are older than the pre-registration's last commit"
+contains "$(tail -1 "$LEDGER")" "M4-PREREGISTRATION.md" "the refusal names M4's page"
 
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
 free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)

@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
 # Promotes one run of lab/run.sh from build/ into the published runs, docs/platform-gaps/runs/, after its checks
 # (M1's pre-registration, docs/platform-gaps/M1-PREREGISTRATION.md; for one-vpn, M2's,
-# docs/platform-gaps/M2-PREREGISTRATION.md; for adb-trace, M3's, docs/platform-gaps/M3-PREREGISTRATION.md):
+# docs/platform-gaps/M2-PREREGISTRATION.md; for adb-trace, M3's, docs/platform-gaps/M3-PREREGISTRATION.md; for lockdown,
+# M4's, docs/platform-gaps/M4-PREREGISTRATION.md):
 #
 #   lab/promote.sh build/gaps-out/<run>
 #
 # - the run is not a smoke run, and its raw output is whole (run.txt, image.txt, capture.txt, uids.txt; in a run of
 #   several boots, in each boot's directory, beside the run's own run.txt and rows.csv);
 # - its purpose names the pre-registration it is counted under: one-vpn's runs are M2's ("m2"), adb-trace's M3's
-#   ("m3"), every other behaviour's M1's ("m1", or "third" for a timing row's third run);
+#   ("m3"), lockdown's M4's ("m4"), every other behaviour's M1's ("m1", or "third" for a timing row's third run);
 # - it ran the registered code on the registered build, in its run.txt and every boot's: its tools from a commit
 #   without changes not committed (probe_commit without "-dirty"), at or after the last commit of its
 #   pre-registration (M1-PREREGISTRATION.md for an M1 run, M2-PREREGISTRATION.md for an M2 run, M3-PREREGISTRATION.md
 #   for an M3 run), so never tools older than the rules they apply; and Advanced's APK is that step's build, the one
 #   docs/platform-gaps/m1-build.txt pins by its SHA-256 for M1 (m2-build.txt for M2 and for M3, which runs M2's build,
 #   whose parts advanced must name it), with lab/build-advanced.sh's record of a commit without changes
-#   (network_built_from neither "unrecorded", "record-does-not-match" nor "-dirty");
+#   (network_built_from neither "unrecorded", "record-does-not-match" nor "-dirty"); M4 pins no build: lockdown's VPN is
+#   the reference observer alone (its rows' "observers" says why), and a lockdown run that names a build of Advanced is
+#   refused; each of its boots holds lockdown.txt and lockdown-flows.txt;
 # - an M2 or M3 run's every boot records its grants and that no reader had special access: its "special_access" line
 #   lists every grant its steps made (run_grants, recorded, never refused), and must say hidden_api_policy unset
 #   ("null") and "get_app_ops_stats_granted=none";
@@ -76,22 +79,35 @@ fi
 case $(fact behaviour):$(fact purpose) in
     *:smoke) refuse "a smoke run tests the tools and is never promoted" ;;
     one-vpn:m2) STEP=M2 ;;
-    one-vpn:m1 | one-vpn:third | one-vpn:m3) refuse "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not $(fact purpose)" ;;
+    one-vpn:m1 | one-vpn:third | one-vpn:m3 | one-vpn:m4) refuse "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not $(fact purpose)" ;;
     adb-trace:m3) STEP=M3 ;;
-    adb-trace:m1 | adb-trace:third | adb-trace:m2) refuse "an adb-trace run is counted under M3's pre-registration: its purpose is m3, not $(fact purpose)" ;;
+    adb-trace:m1 | adb-trace:third | adb-trace:m2 | adb-trace:m4) refuse "an adb-trace run is counted under M3's pre-registration: its purpose is m3, not $(fact purpose)" ;;
+    lockdown:m4) STEP=M4 ;;
+    lockdown:*) refuse "a lockdown run is counted under M4's pre-registration: its purpose is m4, not $(fact purpose)" ;;
     *:m2) refuse "the purpose m2 is one-vpn's (M2's pre-registration), not $(fact behaviour)'s" ;;
     *:m3) refuse "the purpose m3 is adb-trace's (M3's pre-registration), not $(fact behaviour)'s" ;;
+    *:m4) refuse "the purpose m4 is lockdown's (M4's pre-registration), not $(fact behaviour)'s" ;;
     *:m1 | *:third) STEP=M1 ;;
-    *) refuse "the run names no purpose of M1's, M2's or M3's tools" ;;
+    *) refuse "the run names no purpose of M1's, M2's, M3's or M4's tools" ;;
 esac
 [ "$(fact run)" = "runs/$NAME" ] || refuse "run.txt names $(fact run), not runs/$NAME"
+# lockdown's own raw output (M4), in each boot: its facts and the capture's summary by window.
+if [ "$STEP" = M4 ] && [ -n "$(fact boots)" ]; then
+    for i in $(seq 1 "$(fact boots)"); do
+        for file in lockdown.txt lockdown-flows.txt; do
+            [ -s "$RUN/boot-$i/$file" ] || refuse "no boot-$i/$file in the run"
+        done
+    done
+fi
 [ ! -e "$DOCS/runs/$NAME" ] || refuse "a published run is named $NAME already"
 
 # The registered code and build, in the run's run.txt and in every boot's: the step's own pre-registration and pin.
 # M3 runs M2's build of Advanced (M3's pre-registration): its pin is m2-build.txt.
 PINNED=$([ "$STEP" = M3 ] && echo M2 || echo "$STEP")
 PIN="$DOCS/$(tr '[:upper:]' '[:lower:]' <<<"$PINNED")-build.txt"
-pinned=$(sed -n 's/^network_apk_sha256 \([0-9a-f]\{64\}\)$/\1/p' "$PIN" 2>/dev/null | head -1)
+# M4 pins no build (its VPN is the reference observer alone), so it has no pin file to read.
+pinned=""
+[ "$STEP" = M4 ] || pinned=$(sed -n 's/^network_apk_sha256 \([0-9a-f]\{64\}\)$/\1/p' "$PIN" 2>/dev/null | head -1)
 prereg=$(git -C "$ROOT" log -1 --format=%H -- "docs/platform-gaps/$STEP-PREREGISTRATION.md")
 [ -n "$prereg" ] || refuse "no commit of $STEP's pre-registration ($STEP-PREREGISTRATION.md) in this repository"
 texts=("$RUN/run.txt")
@@ -110,6 +126,10 @@ for text in "${texts[@]}"; do
         refuse "$where: its tools ($commit) are older than the pre-registration's last commit (${prereg:0:12}, $STEP-PREREGISTRATION.md)"
     sha=$(fact_of network_apk_sha256 "$text")
     from=$(fact_of network_built_from "$text")
+    # M4 runs no build of Advanced: the reference observer alone is lockdown's VPN (ADR 0048's lockdown amendment).
+    if [ "$STEP" = M4 ] && [ -n "$sha" ] && [ "$sha" != - ]; then
+        refuse "$where: a lockdown run names a build of Advanced ($sha); its VPN is the reference observer alone (M4's pre-registration)"
+    fi
     # M2's part advanced runs Advanced's build as its first VPN, and M3's reads Advanced's audit: the run and every boot
     # must name it.
     if { [ "$STEP" = M2 ] || [ "$STEP" = M3 ]; } && [ "$(fact parts)" = advanced ] && { [ -z "$sha" ] || [ "$sha" = - ]; }; then
