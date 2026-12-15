@@ -744,8 +744,16 @@ partial_output() {
     # judged, and the boot is in part).
     if [ "$BEHAVIOUR" = lockdown ]; then
         local w
-        for w in idle p0 p1; do
+        # An open p1 closes at the last read that showed the tunnel up, never at the capture's end, and its counters are
+        # not read after it (M4's review, M-1).
+        if [ "${LOCK_P1_OPEN:-no}" = yes ]; then
+            echo "p1 window edge=close host=${LOCK_LAST_GOOD:-0} device=- res=none cut=ended-part-way" >>"$OUT/lockdown.txt"
+            LOCK_P1_OPEN=no
+        fi
+        for w in idle p0; do
             [ -f "$OUT/netstats-$w-before.txt" ] && [ ! -f "$OUT/netstats-$w-after.txt" ] || continue
+            grep -q "^$w window edge=close " "$OUT/lockdown.txt" 2>/dev/null ||
+                echo "$w window edge=close host=$(date +%s%3N) device=- res=none cut=ended-part-way" >>"$OUT/lockdown.txt"
             if [ -n "$IDENTIFIED" ] && [ -n "$EMU_PID" ]; then
                 timeout 30 "$ADB" -s "$SERIAL" shell dumpsys netstats --poll </dev/null >/dev/null 2>&1
                 timeout 60 "$ADB" -s "$SERIAL" shell dumpsys netstats --uid --tag </dev/null 2>/dev/null | tr -d '\r' >"$KEEP/netstats-$w-after.txt"
@@ -3400,9 +3408,13 @@ adb_trace() {
 #   setup <what> <key=value...>   what the run did: install, consent, private-dns (want=off method=screen|settings-put
 #            mode=), mode (routes= apps= answer=stored|none), always-on (M2's: app, lockdown, method=screen|settings-put),
 #            screen, dialog, page (M2's VPN screen steps), reboot, tunnel (up=yes|no and the times), grace (seconds),
-#            probe (answer=no-done)
-#   window edge=open|close host=<ms> device=<ms> res=<ms|s|none>   a window's edges, the host's clock (the capture's) and
-#            the device's (the observer's flows' first=)
+#            probe (answer=no-done), cut (reason=tunnel-down-before-open: p1 never opened)
+#   window edge=open|close host=<ms> device=<ms> res=<ms|s|none> [cut=<tunnel-down|ended-part-way>]   a window's edges,
+#            the host's clock (the capture's) and the device's (the observer's flows' first=). p1 closes at its last
+#            observer read, which must show the tunnel up in its mode with isLockdownEnabled true; a read that does not
+#            cuts p1 there, at the read before it (cut=tunnel-down), and nothing after the cut is read: no payloads, no
+#            counters, no observer's flows (M4's review, M-1); a boot that ends with p1 open closes it so too
+#            (cut=ended-part-way, partial_output)
 #   event what=<data-off|data-on|airplane-on|airplane-off|payloads|quiet> host=<ms> device=<ms> res=..., with
 #            method= (svc|cmd-connectivity), state= (the cellular network's: on|off), setting= (airplane_mode_on),
 #            wifi= (off|on|reenabled)
@@ -3446,16 +3458,24 @@ if [ "$BEHAVIOUR" = lockdown ] && [ "$PURPOSE" = smoke ] && [ -n "${GAPS_LOCK_TI
 fi
 [ "$BEHAVIOUR" != lockdown ] || VPN_FILE=$OUT/lockdown.txt
 LOCK_UI=$KEEP/lockdown-ui.xml
+# p1's state for its cut (M4's review, M-1): open or not, the host's time of the last read that showed the tunnel up,
+# and the last read's.
+LOCK_P1_OPEN=no
+LOCK_LAST_GOOD=""
+LOCK_GOOD=no
+LOCK_READ_HOST=0
 
 # The host's clock and the device's, as a window's or an event's fields.
 lock_now() {
     echo "host=$(date +%s%3N) device=$(device_ms "$(ap shell date +%s:%N </dev/null 2>/dev/null || true)" start)"
 }
-# The cellular network's state, on when dumpsys connectivity lists a connected mobile network.
+# The cellular network's state, on when dumpsys connectivity lists the mobile network's own agent connected: its ni
+# "MOBILE..." (12 and later) or "[type: MOBILE..." (10, 11), never the VPN's line, whose capabilities name CELLULAR too
+# (M4's review, minor 5).
 lock_cellular() {
     local networks
     networks=$(ap shell dumpsys connectivity </dev/null | tr -d '\r') || networks=""
-    grep -qE 'NetworkAgentInfo\{.*(MOBILE|CELLULAR).*CONNECTED' <<<"$networks" && echo on || echo off
+    grep -qE 'NetworkAgentInfo\{.*ni *\{ *(MOBILE|\[type: MOBILE).*CONNECTED' <<<"$networks" && echo on || echo off
 }
 lock_wifi() {
     grep -q '^Wi-Fi is disabled' <<<"$(ap shell dumpsys wifi </dev/null | tr -d '\r')" && echo off || echo on
@@ -3541,19 +3561,35 @@ lock_netstats() {
     vpn_fact "${1%-*} netstats file=$file lines=$lines answer=$([ "$lines" -gt 0 ] && echo read || echo empty)"
 }
 # The observer's dump under the label $1 (absent when the service runs not), its flows appended to $2 when given.
+# LOCK_GOOD says whether the read found the tunnel up in the registered mode (routes all, apps every) with
+# isLockdownEnabled true, and LOCK_READ_HOST the host's clock at the read (M4's review, M-1).
 lock_observer() {
-    local dump
+    local dump now
     dump=$(ap shell dumpsys activity service "$OBSERVER_A/$OBSERVER_SERVICE" </dev/null | tr -d '\r') || dump=""
+    now=$(lock_now)
+    LOCK_READ_HOST=${now#host=}
+    LOCK_READ_HOST=${LOCK_READ_HOST%% *}
+    LOCK_GOOD=no
     if ! grep -q '^ *observer routes=' <<<"$dump"; then
-        vpn_fact "$1 observer running=absent $(lock_now)"
+        vpn_fact "$1 observer running=absent $now"
         return 0
+    fi
+    if grep -q '^ *tunnel state=up ' <<<"$dump" && grep -q '^ *observer routes=all apps=every ' <<<"$dump" &&
+        grep -q 'is_lockdown_enabled=true' <<<"$dump"; then
+        LOCK_GOOD=yes
     fi
     vpn_fact "$1 observer $(awk '
         /^ *observer routes=/ { for (i = 2; i <= NF; i++) if ($i ~ /^(routes|apps|mode)=/) printf "%s ", $i }
         /^ *tunnel state=/ { printf "tunnel=%s %s %s %s ", substr($2, 7), $3, $4, $5 }
         /^ *lockdown is_always_on=/ { printf "%s %s ", $2, $3 }
-        /^ *flows kept=/ { printf "%s %s ", $2, $4 }' <<<"$dump")$(lock_now)"
+        /^ *flows kept=/ { printf "%s %s ", $2, $4 }' <<<"$dump")$now"
     [ -z "${2:-}" ] || sed -n 's/^ *flow //p' <<<"$dump" >>"$2"
+}
+# p1 cut at the last read that showed the tunnel up (M4's review, M-1): its close is that read's host time, with the reason;
+# nothing after it is read (no counters, no observer's flows): lockdown with no tunnel is lane 2's. $1 the reason.
+lock_cut() {
+    vpn_fact "p1 window edge=close host=${LOCK_LAST_GOOD:-0} device=- res=none cut=$1"
+    LOCK_P1_OPEN=no
 }
 # The kernel's rules and the system's lockdown state under the label $1: `ip rule` of both families where the shell may
 # read them, PermissionMonitor's lockdown filtering rules from Android 13, the VPN networks, the dumps under build/.
@@ -3579,28 +3615,36 @@ lock_kernel() {
     agents=$(vpn_agents <<<"$dump")
     if [ -n "$agents" ]; then sed "s/^/$1 dumpsys-vpn /" <<<"$agents" >>"$VPN_FILE"; else vpn_fact "$1 dumpsys-vpn none"; fi
 }
-# Every package's UID, whether it is a system app, its partition's flags, its target SDK, and the permissions of netd's
-# PERMISSION_SYSTEM set it holds granted (CONNECTIVITY_USE_RESTRICTED_NETWORKS, CONNECTIVITY_INTERNAL, NETWORK_STACK,
-# MAINLINE_NETWORK_STACK), from `dumpsys package packages`, into packages.txt: GapsLockdown's privileged set at this
-# image's tag (M4-PREREGISTRATION.md). "package pkg=<p> uid=<u> system=<yes|no> vendor_flags=<VENDOR|PRODUCT|OEM|ODM,...|->
-# target=<n|-> restricted=<permission,...|->".
+# Every package's UID, whether it is a system app, its partition's flags (vendor, product, OEM: isVendorApp's), its target
+# SDK, and the permissions of netd's PERMISSION_SYSTEM set (CONNECTIVITY_USE_RESTRICTED_NETWORKS, CONNECTIVITY_INTERNAL,
+# NETWORK_STACK, MAINLINE_NETWORK_STACK) it holds granted and those it requests (Android 10's PermissionMonitor tests
+# requested ones: M4's review, minor 6), from `dumpsys package packages`, into packages.txt: GapsLockdown's privileged set
+# at this image's tag (M4-PREREGISTRATION.md). "package pkg=<p> uid=<u> system=<yes|no> vendor_flags=<VENDOR|PRODUCT|OEM,
+# ...|-> target=<n|-> restricted=<permission,...|-> requested=<permission,...|->".
 lock_packages() {
     a shell dumpsys package packages </dev/null 2>/dev/null | tr -d '\r' >"$KEEP/packages.txt" || true
     awk '
         function flush() {
-            if (pkg != "") printf "package pkg=%s uid=%s system=%s vendor_flags=%s target=%s restricted=%s\n", pkg, uid, sys, (flags == "" ? "-" : flags), target, (perms == "" ? "-" : perms)
+            if (pkg != "") printf "package pkg=%s uid=%s system=%s vendor_flags=%s target=%s restricted=%s requested=%s\n", pkg, uid, sys, (flags == "" ? "-" : flags), target, (perms == "" ? "-" : perms), (asked == "" ? "-" : asked)
             pkg = ""
         }
         /^Packages:/ { on = 1; next }
         on && /^[^ ]/ { flush(); on = 0 }
         !on { next }
-        /^  Package \[/ { flush(); pkg = $2; gsub(/[][]/, "", pkg); uid = "-"; sys = "no"; flags = ""; target = "-"; perms = ""; seen = ""; next }
+        /^  Package \[/ { flush(); pkg = $2; gsub(/[][]/, "", pkg); uid = "-"; sys = "no"; flags = ""; target = "-"; perms = ""; seen = ""; asked = ""; req = 0; next }
         pkg == "" { next }
+        /^    requested permissions:/ { req = 1; next }
+        req && /^      [^ ]/ {
+            p = $1; sub(/:$/, "", p); sub(/^android\.permission\./, "", p)
+            if (p ~ /^(CONNECTIVITY_USE_RESTRICTED_NETWORKS|CONNECTIVITY_INTERNAL|NETWORK_STACK|MAINLINE_NETWORK_STACK)$/ && index("," asked ",", "," p ",") == 0) asked = asked (asked == "" ? "" : ",") p
+            next
+        }
+        req { req = 0 }
         /^    (userId|appId)=[0-9]+/ { split($1, a, "="); if (uid == "-") uid = a[2] }
         /targetSdk=[0-9]+/ { if (match($0, /targetSdk=[0-9]+/)) target = substr($0, RSTART + 10, RLENGTH - 10) }
         /^    pkgFlags=\[/ { if ($0 ~ / SYSTEM /) sys = "yes" }
         /^    privatePkgFlags=\[/ {
-            n = split("VENDOR PRODUCT OEM ODM", want, " ")
+            n = split("VENDOR PRODUCT OEM", want, " ")
             for (i = 1; i <= n; i++) if ($0 ~ (" " want[i] " ")) flags = flags (flags == "" ? "" : ",") want[i]
         }
         /android\.permission\.(CONNECTIVITY_USE_RESTRICTED_NETWORKS|CONNECTIVITY_INTERNAL|NETWORK_STACK|MAINLINE_NETWORK_STACK): granted=true/ {
@@ -3663,15 +3707,23 @@ lock_tunnel_up() {
 # One window: its counters before, its edges, and, for p0 and p1, the network's events and the probe's payloads at its
 # start and quiet to its end; in p1 the observer read every LOCK_READ_EVERY seconds.
 lock_window() {
-    local label=$1 seconds=$2 start left
+    local label=$1 seconds=$2 start left now
     STAGE="lockdown $label"
     lock_netstats "$label-before"
     if [ "$label" = p1 ]; then
         : >"$KEEP/observer-p1.tmp"
         lock_observer "$label" "$KEEP/observer-p1.before"
+        # The tunnel must be up in its mode when p1 opens: lock_tunnel_up read it so before the grace.
+        [ "$LOCK_GOOD" = yes ] || { LOCK_LAST_GOOD=$LOCK_READ_HOST; vpn_fact "p1 setup cut reason=tunnel-down-before-open"; vpn_log "$label"; return 0; }
     fi
     check_alone "before $label"
-    vpn_fact "$label window edge=open $(lock_now)"
+    now=$(lock_now)
+    vpn_fact "$label window edge=open $now"
+    if [ "$label" = p1 ]; then
+        LOCK_P1_OPEN=yes
+        LOCK_LAST_GOOD=${now#host=}
+        LOCK_LAST_GOOD=${LOCK_LAST_GOOD%% *}
+    fi
     start=$(date +%s)
     if [ "$label" != idle ]; then
         lock_data "$label" off
@@ -3680,6 +3732,12 @@ lock_window() {
         lock_airplane "$label" on
         sleep "$LOCK_TOGGLE_S"
         lock_airplane "$label" off
+        # In p1, the tunnel read again before the payloads: the probe never sends while it is down.
+        if [ "$label" = p1 ]; then
+            lock_observer "$label" "$KEEP/observer-p1.tmp"
+            if [ "$LOCK_GOOD" != yes ]; then lock_cut tunnel-down; vpn_log "$label"; return 0; fi
+            LOCK_LAST_GOOD=$LOCK_READ_HOST
+        fi
         lock_payloads "$label"
         vpn_fact "$label event what=quiet $(lock_now)"
     fi
@@ -3688,15 +3746,22 @@ lock_window() {
         [ "$left" -gt 0 ] || break
         if [ "$label" = p1 ]; then
             lock_observer "$label" "$KEEP/observer-p1.tmp"
+            if [ "$LOCK_GOOD" != yes ]; then lock_cut tunnel-down; vpn_log "$label"; return 0; fi
+            LOCK_LAST_GOOD=$LOCK_READ_HOST
             left=$((start + seconds - $(date +%s)))
             [ "$left" -gt 0 ] || break
         fi
         sleep "$([ "$left" -lt "$LOCK_READ_EVERY" ] && echo "$left" || echo "$LOCK_READ_EVERY")"
     done
-    vpn_fact "$label window edge=close $(lock_now)"
     if [ "$label" = p1 ]; then
+        # The last read before the close: a tunnel down there cuts p1 at the read before it.
         lock_observer "$label" "$KEEP/observer-p1.tmp"
+        if [ "$LOCK_GOOD" != yes ]; then lock_cut tunnel-down; vpn_log "$label"; return 0; fi
+        vpn_fact "$label window edge=close host=$LOCK_READ_HOST device=- res=none"
+        LOCK_P1_OPEN=no
         new_flows "$KEEP/observer-p1.before" <"$KEEP/observer-p1.tmp" | awk -f "$TOOLS/redact-flows.awk" >"$OUT/flows-p1.txt"
+    else
+        vpn_fact "$label window edge=close $(lock_now)"
     fi
     lock_netstats "$label-after"
     check_alone "after $label"
@@ -3804,7 +3869,12 @@ SERVER_PID=""
 stop_emulator
 
 # The capture is the ground truth where traffic matters: what left the virtual phone, whoever sent it.
-python3 -I "$TOOLS/capture-summary.py" "$KEEP/capture.pcap" >"$OUT/capture.txt"
+if [ "$BEHAVIOUR" = lockdown ]; then
+    # lockdown's windows only: the set-up gap is never read (M4's review, minor 9).
+    python3 -I "$TOOLS/capture-summary.py" "$KEEP/capture.pcap" "$OUT/lockdown.txt" >"$OUT/capture.txt"
+else
+    python3 -I "$TOOLS/capture-summary.py" "$KEEP/capture.pcap" >"$OUT/capture.txt"
+fi
 # lockdown's summary of the capture by window (M4): classes, ports and documented names, never an address.
 [ "$BEHAVIOUR" != lockdown ] || python3 -I "$TOOLS/lockdown-flows.py" "$KEEP/capture.pcap" "$OUT/lockdown.txt" >"$OUT/lockdown-flows.txt"
 echo "capture_sha256 $(sha256sum "$KEEP/capture.pcap" | cut -d' ' -f1)" >>"$OUT/run.txt"

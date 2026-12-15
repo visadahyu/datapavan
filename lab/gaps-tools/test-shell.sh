@@ -874,7 +874,8 @@ case "$*" in
     # check's probes, the packages.
     "svc data disable") touch "$S/data-off" ;;
     "svc data enable") rm -f "$S/data-off" ;;
-    "cmd connectivity airplane-mode enable") touch "$S/airplane" ;;
+    # FAKE_TUNNEL=drop: the observer's tunnel goes down at p1's airplane mode (M4's review, M-1).
+    "cmd connectivity airplane-mode enable") touch "$S/airplane"; [ "${FAKE_TUNNEL:-}" != drop ] || [ ! -s "$S/always-on" ] || touch "$S/tunnel-down" ;;
     "cmd connectivity airplane-mode disable") rm -f "$S/airplane" ;;
     "settings get global airplane_mode_on") [ -f "$S/airplane" ] && echo 1 || echo 0 ;;
     "settings put global private_dns_mode off") echo off >"$S/private-dns" ;;
@@ -901,7 +902,8 @@ case "$*" in
         echo "vpn pkg=org.visadahyu.lab.gapsobserver action=mode routes=all apps=every stored=true time=1" >>"$S/logcat" ;;
     "dumpsys activity service org.visadahyu.lab.gapsobserver/org.visadahyu.lab.gapsobserver.ObserverService")
         if [ -s "$S/always-on" ]; then
-            printf 'running true\nobserver routes=all apps=every mode=stored ttl=300 since=5 list=every\ntunnel state=up fd_open=true since=5 starts=1\n'
+            if [ -f "$S/tunnel-down" ]; then tunnel="state=down fd_open=false"; else tunnel="state=up fd_open=true"; fi
+            printf 'running true\nobserver routes=all apps=every mode=stored ttl=300 since=5 list=every\ntunnel %s since=5 starts=1\n' "$tunnel"
             printf 'lockdown is_always_on=true is_lockdown_enabled=true\nflows kept=3 max=4096 overflow=0\n'
             if [ -f "$S/p1-sent" ]; then
                 echo "flow tcp 10.222.0.1:40020 10.0.2.2:8792 10210 seen first=7 ask_us=9 packets=3 - - -"
@@ -1241,5 +1243,29 @@ ok
 grep -q 'action stop\|force-stop org.visadahyu.lab.gapsobserver' "$H/state/adb.log" && fail "a lockdown step stopped the VPN"
 ok
 expect "emu kill" "$(grep -E '^emu kill' "$H/state/adb.log" | tail -1)" "the boot ends with the emulator killed"
-# Its counters' read from p0 on: the probe's bytes in p0, none moved in p1.
+# The events read back (M4's review, minor 5): the cellular network seen down and back by its own agent, the VPN's line
+# beside it notwithstanding; the capture's summary of the windows only (minor 9).
+contains "$(grep '^p1 event what=data-off' "$F")" "state=off" "the cellular network read down in p1 with the VPN up"
+contains "$(grep '^p1 event what=airplane-off' "$F")" "state=on" "the cellular network read back in p1"
+contains "$(cat "$L/boot-1/capture.txt")" "packets 0" "the capture's summary"
+contains "$(cat "$L/boot-1/lockdown-flows.txt")" "window name=p1 " "p1 in the capture's summary"
+contains "$(grep '^p1 window edge=close' "$F")" "device=- res=none" "p1 closed at its last read"
+grep -q 'cut=' "$F" && fail "a p1 with its tunnel up was cut"
+ok
+# M-1: the tunnel goes down in p1 (at its airplane mode): p1 is cut at the read before it, the probe sends nothing in it,
+# no counter or observer's flow is read after the cut, and the row says the boot was not read there.
+for f in data-off airplane always-on lockdown private-dns p0-sent p1-sent netstats-reads adb.log tunnel-down; do rm -f "$H/state/$f"; done
+code=0
+env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_TUNNEL=drop "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown-cut" >"$H/lockdown-cut.log" 2>&1 || code=$?
+expect 0 "$code" "a lockdown boot whose tunnel goes down in p1, to its row ($(tail -1 "$H/lockdown-cut.log"))"
+C="$R/build/gaps-out/lockdown-cut"
+contains "$(grep '^p1 window edge=close' "$C/boot-1/lockdown.txt")" "cut=tunnel-down" "p1 cut where the tunnel went down"
+expect "$(sed -n 's/^p1 window edge=open host=\([0-9]*\) .*/\1/p' "$C/boot-1/lockdown.txt")" \
+    "$(sed -n 's/^p1 window edge=close host=\([0-9]*\) .*/\1/p' "$C/boot-1/lockdown.txt")" "p1 cut at its last read with the tunnel up, its open"
+grep -q 'behaviour lockdown --es step p1' "$H/state/adb.log" && fail "the probe sent its payloads with the tunnel down"
+ok
+[ ! -e "$C/boot-1/netstats-p1-after.txt" ] && [ ! -e "$C/boot-1/flows-p1.txt" ] || fail "something was read after p1's cut"
+ok
+contains "$(cat "$C/rows.csv")" "p1 cut (tunnel-down): the tunnel went down or the boot ended in p1, not read (lane 2)" "the cut in the row"
+contains "$(cat "$C/boot-1/lockdown-flows.txt")" "cut=tunnel-down" "the cut in the capture's summary"
 echo "lab shell paths: $passed checks passed"
