@@ -7,7 +7,9 @@
   of the screen-off window kept by Datapavan and Android's own record shown within Android's own window (decision 2,
   option D, with option C as its floor); `GET_APP_OPS_STATS` only, held by both editions, read one operation at a time,
   and not declared by Basic on Google Play (decision 3); no long-running service in Basic (decision 4); sessions during
-  a call kept in the history as counts only (decision 16). This record was drafted with AI help.
+  a call kept in the history as counts only (decision 16). And on 2026-12-15, after this record's audit, «Yes, both»: a
+  session under `MODE_IN_COMMUNICATION` counts as a call only while Advanced sees two-way real-time traffic (decision 1,
+  "What counts as a call"). This record was drafted with AI help.
 - Builds on: ADRs [0003](0003-minimum-android-10.md), [0022](0022-network-use-and-unused-apps.md),
   [0040](0040-own-safety-in-an-untrusted-environment.md), [0048](0048-lab-probe-of-android-gaps.md) and
   [0059](0059-special-access-android-10-cannot-read.md).
@@ -106,10 +108,21 @@ this. While the tunnel runs it listens to:
 - the cameras' availability: each camera's start and end of use;
 - the call state: `AudioManager.getMode()` at each start, and its listener from Android 12 [doc: `AudioManager`],
   kept as the mode itself, never only as "a call": `MODE_IN_CALL`, `MODE_CALL_SCREENING` and `MODE_CALL_REDIRECT` as a
-  call of the phone's own; `MODE_IN_COMMUNICATION` and `MODE_COMMUNICATION_REDIRECT` as decided in "Open, for the
-  maintainer", item 1, since any app can set the first; BH2's spike tries call screening;
+  call of the phone's own; `MODE_IN_COMMUNICATION` and `MODE_COMMUNICATION_REDIRECT` by the rule below, since any app
+  can set the first; BH2's spike tries call screening;
 - the screen and the lock, as ADR 0046 decision 1 already reads them (the broadcasts and the usage events);
 - usage events, as ADR 0046 decision 1 reads them, for the candidates (decision 2).
+
+**What counts as a call** (the maintainer, 2026-12-15, «Yes, both»). A session under `MODE_IN_CALL`,
+`MODE_CALL_SCREENING` or `MODE_CALL_REDIRECT`, which only the phone's own call stack sets, counts as a call, as the
+plan's decision 16 (a) says. A session under `MODE_IN_COMMUNICATION` or `MODE_COMMUNICATION_REDIRECT` counts as a call
+**only while Advanced sees two-way real-time traffic**: a voice or video call moves media both ways over the network,
+and a local recording need not. Otherwise it is a session with no call, kept with its times and candidates. In
+measurable terms, first proposed here and set by BH2's spike from its measured calls and recordings: in each 5-second
+window of the session, one app other than Advanced (a chained app's traffic through the user's tool included) both sent
+and received at least 10 packets, at least 1 KB each way; a session is split where that starts or stops holding, so that
+its stretches with such traffic count as a call and the rest do not. The engine's per-second counts of packets each way
+(ADR 0061, decision 1) give it, in memory, with nothing more kept.
 
 Event-driven only: a callback per change, one incremental reading of usage events at each start and end within ADR
 0046's rates, no timer and no wake. The recording's own source (`VOICE_COMMUNICATION`) is kept as a fact; it is never
@@ -142,7 +155,7 @@ by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys:
 - **a session with no call up:** its times, its source or camera, silence, the screen and the lock, and its candidates
   (or the named app); the history's whole point is this record;
-- **a session while a call was up** (what counts as one: "Open, for the maintainer", item 1): only a count and minutes
+- **a session while a call was up** (what counts as one: decision 1): only a count and minutes
   for the day, for the microphone and for the cameras, with no time and no candidate, so that the history never becomes
   a record of the user's calls. ADR 0037's rows are appended in batches about 30 seconds apart, and the file shows how
   many rows each day has and their sizes, so a row written at a call's end would date the call by its place among the
@@ -244,7 +257,7 @@ ADR 0047 decision 6 stands as it is.
 "What this view cannot see" (ADR 0046, decision 5) adds, in plain words: which app records is inferred, unless the
 optional mode names it from Android's record; wake-word listening and the system's own recordings are not seen; on
 some phones face unlock and the torch use a camera; a call is told from Android's audio mode, which an app can set
-itself (decision 8's limits).
+itself, and for that mode from two-way traffic, which an app can also make (decision 8's limits).
 
 ### 7. How it is checked before it ships
 
@@ -254,8 +267,8 @@ itself (decision 8's limits).
   A40, with the screen on and off, and with a call between the project's own ends. It passes when every scripted
   session is recorded within one second of its start and end, its silence right, the lab app among the candidates every
   time and first wherever it was the only one, and no call recorded as use while the screen was off without a call. It
-  also measures the rule item 1 of "Open, for the maintainer" settles, with the lab app setting the communication mode
-  from the background and recording; it tries call screening; and it records what face unlock and the torch do on the
+  also measures decision 1's rule for what counts as a call, with the lab app setting the communication mode from the
+  background and recording, with and without two-way traffic, against the project's own calls; it tries call screening; and it records what face unlock and the torch do on the
   A40.
 - **BH3's spike,** after BH2's, whose lab app it uses, on the Android 10 to 17 emulators and the A40: with the grant,
   every app's entries on every version; without it, the exception on 10 and 11 and own entries only on 12 to 17, never
@@ -277,9 +290,12 @@ itself (decision 8's limits).
   while it records [code: `AudioService.java` `setMode`, android12- and android17-release, read by this record's audit].
   An app that records from a foreground service could so move its recording from the screen-off line to the minutes
   "during calls", keep it from the notice, and, if such sessions count as calls in the history, leave only a day's count
-  there: the stalkerware case the log is for. `MODE_IN_CALL` cannot be set so. How a `MODE_IN_COMMUNICATION` session
-  counts is open ("Open, for the maintainer", item 1); BH2's spike then measures the chosen rule, not the permission.
-  "Now" keeps every session's candidates live, and the grant names the app, whatever is chosen.
+  there: the stalkerware case the log is for. `MODE_IN_CALL` cannot be set so. Decision 1's rule closes most of it: a
+  `MODE_IN_COMMUNICATION` session counts as a call only while two-way real-time traffic flows. **What stays:** an app
+  that makes such traffic on purpose while it records, to any server, still passes as a call; a real call Advanced does
+  not carry (an app left out of the tunnel, ADR 0041, or while the tunnel is down) reads as no call and keeps its times
+  and candidates in the history. BH2's spike measures the rule on the lab's calls and recordings. "Now" keeps every
+  session's candidates live, and the grant names the app.
 - **Inference on makers' phones.** Every rule above was read in AOSP or measured on Google's images; the A40 is the only
   maker's build in the lab. Face unlock, the torch, makers' assistants, launchers, split screen and pop-up views are
   untested beyond it.
@@ -404,29 +420,12 @@ question on telling one steady upload from another applies there, not here.
 
 ## Open for the maintainer
 
-1. **Open, for the maintainer: what counts as a call for `MODE_IN_COMMUNICATION`** (the record's audit, major 1). The
-   plan's decision 16 (a) was weighed without the fact in the context: any app can set this mode, visible or not. The
-   choice reshapes decision 16, so it is not made here. What does not depend on it is written above (the code fact, the
-   mode kept as itself, "Now" unchanged). The options:
-   - **(a) A call only with two-way traffic.** A `MODE_IN_COMMUNICATION` session counts as a call only while Advanced
-     sees two-way real-time traffic from some app over it (a voice or video call moves audio both ways over the
-     network; a local recording need not); otherwise it is a session with no call, kept with its times and candidates.
-     BH2's spike then measures the rule. Against: a call over the user's tool or a carrier's own Wi-Fi calling, which
-     Advanced may not see as an app's traffic, would read as no call and keep its times; the rule is new and inferred.
-   - **(b) Only the phone's own call modes count as calls.** `MODE_IN_COMMUNICATION` sessions are kept with their times
-     and candidates in the history, and the screen-off line counts them with the screen off. Against: a messenger's
-     calls then leave their times and the messenger's name in the history, the derived call log decision 16 refused.
-   - **(c) As written now.** Any call mode counts as a call; the limit is stated and "Now" and the grant name the app.
-     Against: an app that sets the mode keeps its recording out of the screen-off line, the notice and the history's
-     sessions.
-   - `MODE_COMMUNICATION_REDIRECT` follows the choice for `MODE_IN_COMMUNICATION`; `MODE_IN_CALL`, `MODE_CALL_SCREENING`
-     and `MODE_CALL_REDIRECT` count as calls in every option.
-2. **The sentence taught against fake copies** (ADR 0045, decision 4) stays true as written: the grant is not the
+1. **The sentence taught against fake copies** (ADR 0045, decision 4) stays true as written: the grant is not the
   microphone, the camera or the call log. Whether it gains "Datapavan asks for a grant over USB only through its own
   guide, for one permission" is a choice of words for the maintainer, since a fake copy could ask for more.
-3. **Ship the sensor strings before the comprehension test of March 2027, or hold them** (the plan's decision 13):
+2. **Ship the sensor strings before the comprehension test of March 2027, or hold them** (the plan's decision 13):
   DESIGN ships them and changes them after the test.
-4. **Lane 2:** a check of the log against real stalkerware or recording apps would be lane 2; 0.2.2 does not wait for it
+3. **Lane 2:** a check of the log against real stalkerware or recording apps would be lane 2; 0.2.2 does not wait for it
   (the plan's decision 15).
 
 ## Consequences

@@ -8,8 +8,11 @@
   the next data pack, with ADR 0017 amended; the key that submits to the log kept offline beside ADR 0049's keys; the
   Sigsum project's maintained policy, its witnesses pinned in the app and replaceable by a signed data pack; the monitor
   as a scheduled CI job that opens an issue, the project's server as a second monitor later; a copy's own proof checked
-  only once one has been delivered; Basic on Google Play left out, pointed to its code transparency. This record was
-  drafted with AI help.
+  only once one has been delivered; Basic on Google Play left out, pointed to its code transparency. And on 2026-12-15,
+  after this record's audit, «Yes, both»: the check from outside the copy (decision 5): each edition checks the other
+  edition's installed APK against its proof, the computer route is published on the website, the Verifier's second
+  phone is named among the checks that hold against changed code, and the self-check is a sign in ADR 0040's terms. This
+  record was drafted with AI help.
 - Builds on: ADRs [0024](0024-fake-copies-of-datapavan.md), [0040](0040-own-safety-in-an-untrusted-environment.md),
   [0049](0049-signing-keys-of-the-editions.md) (decision 6: one Sigsum entry for each file a user runs or the app reads)
   and [0057](0057-code-transparency-on-google-play.md).
@@ -17,7 +20,7 @@
   [0043](0043-release-integrity-and-repository-controls.md) (decisions 2 and 6), ADR [0017](0017-data-pack-format.md) (a
   dataset of proofs, the pinned policies, decision 8's transparency, a second dependency), ADR 0049 (decisions 4 and 6,
   "What this does not decide"), ADR [0015](0015-dataset-licences.md) (decisions 2 and 7), DESIGN §8 (and §13.3's BH9,
-  only as item 1 of "Open, for the maintainer" decides),
+  BH9's "done when", decision 5),
   [docs/RELEASE.md](../RELEASE.md), [docs/DATA-PACKS.md](../DATA-PACKS.md) and [PRIVACY.md](../../PRIVACY.md).
 
 ## Context
@@ -151,7 +154,19 @@ On "Is this copy genuine?", in each edition:
   as a targeted build that changed only its bundled data. What holds against changed code is a check from outside the
   copy: the APK pulled from the phone (`adb shell pm path`, then `adb pull`) and checked with `sigsum-verify`, the
   project's key and the policy on a computer, as anyone can today; and, once it is built, the Verifier's second phone (ADR
-  0040, decision 6). Whether the editions also check each other ("Open, for the maintainer", item 1) is not decided here.
+  0040, decision 6).
+- **The other edition, from outside** (the maintainer, 2026-12-15). Each edition also hashes the other edition's
+  installed APK (`ApplicationInfo.sourceDir`, which each can read with the package visibility it already has) and checks
+  it against that APK's proof, the same way: Basic checks Advanced, as ADR 0045 decision 2 already has it check
+  Advanced from outside, and Advanced checks Basic; Basic on Google Play checks Advanced. The two editions are signed
+  with separate keys (ADR 0049), so a copy changed and signed with one edition's leaked key cannot write the other
+  edition's verdict about it. The other edition's page says the result as a fact about that app, with its date as
+  above; until the other edition's proof has arrived (its own proof file, or a pack that carries it), it says that
+  none has. With one edition installed, the page says that the check from outside needs the other edition, the
+  computer or the Verifier.
+- **The computer route, on the website:** a page says how to pull the APK from the phone and check it with
+  `sigsum-verify`, the project's submit key and the policy, step by step, the check that holds for a user with one
+  edition.
 - **The data pack in use:** a pack the user imported is checked the same way against its own proof, from a proof file
   or from a later pack's proofs. The APK's own payload needs none: the APK's proof covers it.
 - **What a pass says, and does not:** that these exact bytes were published in the open, where anyone can see them and
@@ -231,12 +246,20 @@ since packs are the project's bytes.
    publishing only after both proofs and files are in place.
 6. **docs/DATA-PACKS.md:** the two datasets, `transparency/policy` and `transparency/proofs`, and that a pack is logged
    before it is published.
-7. **PRIVACY.md:** both editions read their own APK to hash it, and read proofs and packs the user imports, with no
+7. **PRIVACY.md:** both editions read their own APK and the other edition's, where it is installed, to hash them, and read proofs and packs the user imports, with no
    network; an imported proof is kept beside the packs, under the profile too; nothing is sent.
 8. **ADR 0015:** decision 7's record of datasets gains `transparency/policy`, copied from sigsum-go's builtin policy
    under the BSD 2-Clause licence, whose notice travels with it in its `LICENSE` and SPDX line, and
    `transparency/proofs`, the project's own compilation under CC0 (decision 2's list gains it); whether the logs state
    terms for the tree heads and signatures the proofs repeat is checked before it ships [unverified].
+9. **DESIGN §13.3's BH9,** "Both editions check, with no network, a proof they are given against the checksum of their
+   own installed APK or of the pack they import", becomes: "Each edition checks, with no network, a proof it is given
+   against the checksum of the other edition's installed APK, where it is installed, and of the pack it imports, and
+   says the result; its check of its own APK is shown as a sign (ADR 0040). Basic on Google Play checks Advanced's.
+   The website says how to check an APK pulled from the phone with `sigsum-verify`, and the Verifier's second phone is
+   named among the checks that hold against changed code (ADR 0062)." Its test adds a proof for the other edition's
+   bytes that fails against a changed copy of it.
+10. **The website** gains the page of the computer route (decision 5).
 
 ## Against the field, and the verdict
 
@@ -246,41 +269,30 @@ since packs are the project's bytes.
 | F-Droid's binary transparency log | A git-based record of the repository's signed indexes, so that anyone can check that a file they got was publicly released (F-Droid's "All our APIs" page, by search on 2026-12-15) |
 | Sigsum's own tools | `sigsum-verify` checks a proof offline on a computer |
 
-**Verdict, which depends on item 1 below.** The log, the offline submit key, the witnesses and the monitor are at the
-field's standard, and the monitor is what catches a targeted build signed with a stolen key. The check on the phone is
-above the references read (none checks on the phone itself), but only as strong as what checks: **as written, a sign**,
-since a copy checks itself, which catches a copy with honest code and changed bytes and not a copy with changed code.
-**S-tier, above the field,** if a check from outside the copy is added (item 1, option b), with the computer route and,
-later, the Verifier for what no check on the same phone can reach. Basic on Google Play is outside the APK check, and
-says so. **No frontier research is needed:** Sigsum,
+**Verdict: S-tier, above the field,** on the check from outside the copy. The log, the offline submit key, the witnesses
+and the monitor are at the field's standard, and the monitor is what catches a targeted build signed with a stolen key.
+On the phone, each edition checks the other's installed APK offline against its proof, under the other edition's key,
+which none of the references read does on the phone; the computer route and, once built, the Verifier's second phone
+cover a user with one edition and what no check on the same phone can reach. A copy's check of itself stays a sign: it
+catches a copy with honest code and changed bytes, not a copy with changed code. Basic on Google Play's own APK is
+outside the check, and says so; it still checks Advanced's. **No frontier research is needed:** Sigsum,
 witnessing and monitoring are documented practice; the work is the build and the ceremony's steps.
 
 ## Open for the maintainer
 
-1. **Open, for the maintainer: the check of "this copy"** (this record's audit, major 3). DESIGN §13.3's BH9 says both
-   editions check a proof "against the checksum of their own installed APK"; that is the copy attesting itself. What does
-   not depend on the choice is written above: the self-check worded as a sign, its limit, and the computer route. The
-   options:
-   - **(a) The self-check only, as a sign** (BH9 as written, its words changed to a sign). Cheapest; catches a copy with
-     honest code and changed bytes; a changed copy can fake its own pass.
-   - **(b) Each edition also checks the other's installed APK** (`ApplicationInfo.sourceDir`, readable with the
-     visibility each already has), as ADR 0045 decision 2 has Basic check Advanced from outside, under separate keys (ADR
-     0049): Basic checks Advanced's proof and Advanced checks Basic's; Basic on Google Play checks Advanced's. A copy
-     changed and signed with one edition's leaked key cannot fake the other edition's verdict about it. Against: it needs
-     both editions installed, and the other edition's proof delivered too; BH9's "done when" changes.
-   - **(c) (b), and the computer route documented on the website** as the check that holds for a user with one edition.
-2. **The TXT record under `_sigsum_v1.datapavan.org`,** if the logs ask for a rate-limit token: a change in the
+1. **The TXT record under `_sigsum_v1.datapavan.org`,** if the logs ask for a rate-limit token: a change in the
   domain's DNS, which is the maintainer's. Sigsum's tools page says that public logs are expected to apply domain-based
   rate limits, so the record is likely needed; it is checked against the policy's two logs before the first ceremony.
-3. **How far back a pack's proofs reach** (decision 4, first: two years), against the pack's size.
-4. **The second monitor on the project's server,** and when.
+2. **How far back a pack's proofs reach** (decision 4, first: two years), against the pack's size.
+3. **The second monitor on the project's server,** and when.
 
 ## Consequences
 
 - **The signing ceremony gains a step** (the requests) and a key; publishing waits for the proofs, about ten seconds a
   file by Sigsum's guide, which measured it on its test policy, not the production logs, and a release waits for them when they do not.
 - **A public record per file,** naming no person, as ADR 0043 already accepts.
-- **A user who never imports a proof or a pack is not checked:** the page says that no proof has arrived. The check is a
+- **A user who never imports a proof or a pack is not checked:** the page says that no proof has arrived. The check from
+  outside needs both editions installed, or the computer, or the Verifier once built. The check is a
   user's to ask for, as every other check of the copy's genuineness is.
 - **A dependence on two logs and three witnesses run by others,** which a pack can add to or retire, as a trust change; a log that stops leaves
   its past proofs valid, since they are checked offline.
