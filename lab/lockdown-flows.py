@@ -429,6 +429,9 @@ def self_test():
         _frame(3501, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 6, _tcp(40031, 443, b"y" * 100))),
         _frame(3600, NET_MAC, PHONE_MAC, 0x0800, _ipv4(far, phone, 6, _tcp(40032, 8080, b"", 0x02))),
         _frame(3601, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 6, _tcp(8080, 40032, b"", 0x12))),
+        # A packet in, then the phone's own SYN on the same ports: the phone began it (no payload sent yet).
+        _frame(3700, NET_MAC, PHONE_MAC, 0x0800, _ipv4(far, phone, 6, _tcp(443, 40033, b"", 0x04))),
+        _frame(3701, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 6, _tcp(40033, 443, b"", 0x02))),
         # After p1's close: never read.
         _frame(9000, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 17, _udp(40010, 53, _dns("after.example.org")))),
     ]
@@ -449,7 +452,7 @@ def self_test():
     want("lockdown-flows link=ethernet windows=idle,p0,p1", "the windows")
     want("window name=idle open=1000 close=2000 closed=yes cut=- packets=1 bytes=", "idle's window")
     want(" arp=1 ", "ARP counted")
-    want("window name=p1 open=3000 close=4000 closed=yes cut=- packets=9", "p1's packets")
+    want("window name=p1 open=3000 close=4000 closed=yes cut=- packets=11", "p1's packets")
     want("ipv6_global=yes", "IPv6 seen in p1")
     want("flow window=idle proto=udp family=4 dir=out sent=44 lport=40001 rport=53 peer=network-dns kind=dns name=other marker=-", "idle's lookup")
     want("rport=53 peer=network-dns kind=dns name=probe:p0-abc.lockdown.gaps.example marker=probe", "the probe's lookup")
@@ -468,18 +471,19 @@ def self_test():
     want("dir=in sent=100 lport=40031 rport=443 peer=other", "a flow begun before the window, the phone sending in it")
     # A SYN from outside: begun outside, the phone sending nothing.
     want("dir=in sent=0 lport=8080 rport=40032 peer=other", "a SYN from outside")
+    want("dir=out sent=0 lport=40033 rport=443 peer=other", "the phone's SYN after a packet in")
     want(" replies=1 ", "the ICMP error with the flow it answers")
     for word in ("gap.example.com", "after.example.org", "192.0.2.10", "10.0.2.15", "2001:db8", "fec0:", "android.clients.google.com", "time.android.com", "dns.google"):
         if word in text:
             failures.append(f"the summary holds <{word}>, which it must never print")
     # A window that never closed runs to the capture's end.
     unclosed = "\n".join(summarise(pcap, "p1 window edge=open host=3000 device=3 res=ms"))
-    if "window name=p1 open=3000 close=- closed=no cut=- packets=10" not in unclosed:
+    if "window name=p1 open=3000 close=- closed=no cut=- packets=12" not in unclosed:
         failures.append("an unclosed last window does not run to the capture's end:\n" + unclosed)
     # An unclosed window ends where the next opens (minor 3): p1's packets never count in p0.
     early = "\n".join(summarise(pcap, "p0 window edge=open host=2000 device=2 res=ms\np1 window edge=open host=3000 device=3 res=ms\n"
                                        "p1 window edge=close host=4000 device=4 res=ms cut=tunnel-down"))
-    if "window name=p0 open=2000 close=- closed=no cut=- packets=8 " not in early or "window name=p1 open=3000 close=4000 closed=yes cut=tunnel-down packets=9" not in early:
+    if "window name=p0 open=2000 close=- closed=no cut=- packets=8 " not in early or "window name=p1 open=3000 close=4000 closed=yes cut=tunnel-down packets=11" not in early:
         failures.append("an unclosed window ran past the next one's open, or a cut was not printed:\n" + early)
     # A raw-IP capture that holds IPv6 is refused (minor 2).
     raw = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 101)

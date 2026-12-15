@@ -859,7 +859,9 @@ case "$*" in
     "dumpsys connectivity")
         [ -f "$S/data-off" ] || [ -f "$S/airplane" ] || echo "  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}"
         if [ -s "$S/always-on" ]; then
-            echo "  NetworkAgentInfo{network{101}  handle{2}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver} nc{[ Transports: CELLULAR|VPN OwnerUid: 10211 ]}}"
+            # The VPN's capabilities name CELLULAR before its own CONNECTED, as a pattern that does not read the agent's
+            # own ni would take for the cellular network (M4's review, minor 5).
+            echo "  NetworkAgentInfo{network{101}  handle{2}  nc{[ Transports: CELLULAR|VPN OwnerUid: 10211 ]}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver}}"
             printf 'Lockdown filtering rules:\n  UIDs: 0-10210\n  UIDs: 10212-99999\n\n'
         fi ;;
     "dumpsys package com.google.android.modulemetadata") echo "    versionName=2024-07-01" ;;
@@ -1035,6 +1037,8 @@ echo "$avd" >"$S/avd"
 echo $$ >"$S/emu.pid"
 if [ "${FAKE_PCAP:-}" = corrupt ]; then printf 'xyz' >"$pcap"
 else printf '\xd4\xc3\xb2\xa1\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00\x01\x00\x00\x00' >"$pcap"; fi
+# FAKE_PCAP=frame: one frame more, stamped at the epoch's first second, outside any window of a run.
+[ "${FAKE_PCAP:-}" != frame ] || printf '\x01\x00\x00\x00\x00\x00\x00\x00\x0e\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00' >>"$pcap"
 exec sleep 600
 EOF
 cat >"$SDK/cmdline-tools/latest/bin/avdmanager" <<'EOF'
@@ -1194,7 +1198,7 @@ expect "" "$bad" "every line of adb-trace's file has a label and a kind of its o
 # the boot is in part; every phase and read is in its file; no step stops the VPN, and the emulator is killed at the end.
 for f in data-off airplane always-on lockdown private-dns p0-sent p1-sent netstats-reads adb.log; do rm -f "$H/state/$f"; done
 code=0
-env GAPS_LOCK_TIMES=0,1,4,0,0 "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown" >"$H/lockdown.log" 2>&1 || code=$?
+env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_PCAP=frame "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown" >"$H/lockdown.log" 2>&1 || code=$?
 expect 0 "$code" "a lockdown boot to its row ($(tail -1 "$H/lockdown.log"))"
 contains "$(tail -1 "$LEDGER")" ",lockdown,35,-,smoke,-,done,rows in build" "the lockdown run's ledger line"
 L="$R/build/gaps-out/lockdown"
@@ -1247,7 +1251,8 @@ expect "emu kill" "$(grep -E '^emu kill' "$H/state/adb.log" | tail -1)" "the boo
 # beside it notwithstanding; the capture's summary of the windows only (minor 9).
 contains "$(grep '^p1 event what=data-off' "$F")" "state=off" "the cellular network read down in p1 with the VPN up"
 contains "$(grep '^p1 event what=airplane-off' "$F")" "state=on" "the cellular network read back in p1"
-contains "$(cat "$L/boot-1/capture.txt")" "packets 0" "the capture's summary"
+# The capture holds one frame, outside every window: the summary of the windows only counts none of it.
+contains "$(cat "$L/boot-1/capture.txt")" "packets 0" "the capture's summary of the windows only"
 contains "$(cat "$L/boot-1/lockdown-flows.txt")" "window name=p1 " "p1 in the capture's summary"
 contains "$(grep '^p1 window edge=close' "$F")" "device=- res=none" "p1 closed at its last read"
 grep -q 'cut=' "$F" && fail "a p1 with its tunnel up was cut"

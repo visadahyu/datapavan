@@ -163,7 +163,7 @@ def self_test():
             failures.append(f"a longer name was taken for an offload: {check(other)}")
         if len(check(apk("reflect", [("Ljava/lang/Class;", "getMethod")], ["registerQuicConnectionClosePayload"]))) != 1:
             failures.append("an offload's name held as a string (reflection) was not found")
-        for word in sorted(STRING_ONLY):
+        for word in ("startNattKeepaliveWithFd", "startTcpKeepalive"):
             if len(check(apk("binder", [("Ljava/lang/Class;", "getMethod")], [word]))) != 1:
                 failures.append(f"the binder name {word} held as a string was not found")
         if len(check(apk("named", [("Lorg/visadahyu/lab/X;", "openUdpEncapsulationSocket")]))) != 1:

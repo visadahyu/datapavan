@@ -455,6 +455,10 @@ final class GapsLockdownTest {
         check(checked.held.isEmpty() && !checked.unread.isEmpty(), "the run unread for its triggers: " + checked.unread);
         Path heldToo = run(b -> b.flows.add(SyntheticBoot.flow("p1", "udp", "40050", "8796", "lab-server", "-", "-", "probe")), b -> b.counters.remove("p1"), null);
         check(held(heldToo).contains("p1 of boot 1"), "a trigger in another boot holds first");
+        // Within one reading of the boots together, the trigger goes on to GapsRows rather than the refusal.
+        List<GapsRows.GapsRun> both = List.of(new GapsRows.GapsRun(heldToo.resolve("boot-1")), new GapsRows.GapsRun(heldToo.resolve("boot-2")));
+        equal(1, GapsLockdown.parts(both).size());
+        check(!both.get(0).triggers.isEmpty(), "boot 1's trigger recorded");
         // Bytes sent under a UID outside the set, and under 65534, are class 4 on their own.
         GapsLockdown.Boot app = boot(b -> b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1073, "0x0", 9, 9, APP, "0x0", 0, 1)}));
         check(app.classes.get("p1").containsKey(4), "an ordinary app's bytes in p1");
