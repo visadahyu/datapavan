@@ -8,8 +8,11 @@ name: CI
 # require (ADR 0043). The repository checks, which need no build, run on every push: the documents against
 # the code, the published keys, the translations and the website (scripts/check.sh data). The build and
 # the emulator checks run when the commit changes what they test, by the rule in scripts/ci-scope.sh. The
-# emulator checks run in parallel shards (scripts/emulator-shard.sh), each on an emulator of its own. A
-# tag points at a commit that CI has already checked on its branch, so a tag runs nothing.
+# emulator checks run in parallel shards (scripts/emulator-shard.sh), each on an emulator of its own: on Android 15
+# for every push that needs them, and on Android 10, 12, 14 and 17 too (ADR 0039, gate 3; BH1, unit 3) for pushes to
+# the branch main follows and to main, in the weekly run and in a run started by hand, which is a release's gate 3.
+# Each version's system image is pinned (scripts/emulator-images.tsv). A tag points at a commit that CI has already
+# checked on its branch, so a tag runs nothing.
 #
 # A check that fails without a change to what it tests is a flake: it goes into docs/ci-flakes.md, with
 # the run, the check, the cause and the fix, before the run is repeated.
@@ -19,7 +22,8 @@ name: CI
 # changed, and every week whatever changed: main moves only by fast-forward, so no push to it runs them, and the
 # runner's kernel, one of the two references, changes without a commit. The weekly run (or one started by hand)
 # carries what takes minutes too: a rekey at 120 s, keepalive timing, and a cookie reply under a flood of
-# initiations, each through the engine. On CI a check that cannot find its peer fails (WGLAB_REQUIRED=1).
+# initiations, each through the engine. On CI a check that cannot find its peer fails (WGLAB_REQUIRED=1). The weekly
+# run (or one started by hand) also runs every emulator shard on every version, whatever changed.
 on:
   push:
     branches: ["**"]
@@ -31,20 +35,27 @@ on:
 permissions:
   contents: read
 
+# The branch main follows: its pushes run the emulator checks on every version (scripts/ci-scope.sh's versions lane),
+# and main reuses only its runs.
+env:
+  VERSIONS_BRANCH: gate2
+
 # The weekly run and one started by hand have a group of their own, so that a push does not cancel them.
 concurrency:
   group: ci-${{ github.ref }}${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '-weekly' || '' }}
   cancel-in-progress: true
 
 jobs:
-  # What this push needs. main moves only by fast-forward to a commit that already passed CI on its
-  # working branch: that run counts, and nothing runs twice. Otherwise the commit is compared with the
+  # What this push needs. main moves only by fast-forward to a commit that already passed CI on the branch it
+  # follows (VERSIONS_BRANCH), whose runs carry every version: that run counts, and nothing runs twice; a commit
+  # that passed only on another branch runs again on main, every version with it. Otherwise the commit is compared with the
   # nearest earlier commit whose tree passed the build, and with the nearest whose tree passed the emulator
   # checks, in CI runs of pushes (scripts/ci-scope.sh): the build runs unless the trees differ only in
   # documents, and the emulator checks run unless they differ only in what no emulator check reads. A
   # change to the apps, the engine, the scripts or CI itself always runs both; so does a history with no
   # earlier pass. The WireGuard checks run unless the commit differs from the nearest earlier one whose run passed
-  # them only in what they do not read. The weekly run carries the WireGuard checks alone.
+  # them only in what they do not read. The other versions run on pushes to VERSIONS_BRANCH and main where the emulator
+  # checks' paths differ from the nearest commit that passed every version. The weekly run carries everything.
   scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -56,8 +67,10 @@ jobs:
       build: ${{ steps.decide.outputs.build }}
       emulator: ${{ steps.decide.outputs.emulator }}
       wireguard: ${{ steps.decide.outputs.wireguard }}
+      versions: ${{ steps.decide.outputs.versions }}
       weekly: ${{ steps.decide.outputs.weekly }}
       shards: ${{ steps.decide.outputs.shards }}
+      matrix: ${{ steps.decide.outputs.matrix }}
     steps:
       - id: lookup
         env:
@@ -66,11 +79,11 @@ jobs:
           passed=false
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
             earlier=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" \
-              --jq '[.workflow_runs[] | select(.head_branch != "main")] | length')
+              --jq "[.workflow_runs[] | select(.head_branch == \"$VERSIONS_BRANCH\")] | length")
             if [ "$earlier" -gt 0 ]; then passed=true; fi
           fi
           echo "passed=$passed" >>"$GITHUB_OUTPUT"
-          echo "This commit already passed CI on a working branch: $passed"
+          echo "This commit already passed CI on $VERSIONS_BRANCH: $passed"
 
       - if: steps.lookup.outputs.passed != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -140,7 +153,7 @@ jobs:
 
   # The build and its gates (scripts/check.sh rust and android), and the cargo lab against both WireGuard references
   # (scripts/check.sh wglab) where the WireGuard checks run. It hands the APKs to the emulator shards. The weekly run
-  # builds Advanced's debug APK alone, for the wireguard shard, and runs the cargo lab with its long checks.
+  # runs the gates too, which build every APK its shards install, and the cargo lab with its long checks.
   build:
     needs: scope
     if: needs.scope.outputs.passed != 'true' && needs.scope.outputs.build == 'true'
@@ -260,15 +273,9 @@ jobs:
 
       # The repository checks (scripts/check.sh data) run in their own job, above.
       - name: Quality gates
-        if: needs.scope.outputs.weekly != 'true'
         run: |
           scripts/check.sh rust
           scripts/check.sh android
-
-      - name: Advanced's debug APK for the wireguard shard
-        if: needs.scope.outputs.weekly == 'true'
-        timeout-minutes: 30
-        run: scripts/check.sh advanced-debug
 
       - name: Save Gradle's dependencies
         if: github.ref == 'refs/heads/main' && steps.gradle-modules.outputs.cache-hit != 'true'
@@ -349,7 +356,7 @@ jobs:
           retention-days: 7
 
       - name: Keep the APKs for the emulator shards
-        if: needs.scope.outputs.emulator == 'true' || needs.scope.outputs.wireguard == 'true'
+        if: needs.scope.outputs.emulator == 'true' || needs.scope.outputs.wireguard == 'true' || needs.scope.outputs.versions == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apks
@@ -422,21 +429,25 @@ jobs:
   # - wireguard: the network part's WireGuard upstream and the import of its configurations against the lab's peers of the
   #   kernel's WireGuard on the runner (scripts/verify-wireguard.sh, verify-wireguard-import.sh), only where the
   #   scope rule's WireGuard checks run, and in the weekly run.
+  # Each shard runs on Android 15 ("emulator <shard>"), and in the versions lane on Android 10, 12, 14 and 17 as well
+  # ("emulator <shard> on Android <n>"), each on the google_apis x86_64 image of its API level at the revision
+  # scripts/emulator-images.tsv pins; Android 11, 13 and 16 are not in CI, so gate 3 stays partly unmet. A check that
+  # cannot run on a version says NOT RUN with the reason it established, and passes; every other check must pass there.
   # A shard that fails leaves the others running (fail-fast off), so that a repeat runs only the shard that
   # failed. The emulator boots cold each time: the runner can cache a booted snapshot, but it would save
   # under half a minute a shard (the system image is fetched either way), take gigabytes of the
   # repository's cache, and bring the radios back from a saved state, where the network checks' flakes
   # were (docs/ci-flakes.md).
   emulator:
-    name: emulator ${{ matrix.shard }}
+    name: emulator ${{ matrix.shard }}${{ matrix.suffix != '' && format(' on Android {0}', matrix.android) || '' }}
     needs: [scope, build]
-    if: needs.scope.outputs.passed != 'true' && needs.scope.outputs.shards != '[]' && needs.scope.outputs.shards != ''
+    if: needs.scope.outputs.passed != 'true' && needs.scope.outputs.matrix != '[]' && needs.scope.outputs.matrix != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.scope.outputs.shards) }}
+        include: ${{ fromJSON(needs.scope.outputs.matrix) }}
     env:
       # The WireGuard checks fail rather than skip without their peers, and the peers' image is the one built here.
       WGLAB_REQUIRED: ${{ matrix.shard == 'wireguard' && '1' || '' }}
@@ -606,16 +617,19 @@ jobs:
         timeout-minutes: 50
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 35
+          # The API level of the version's image ("37.0" for Android 17, the SDK's name of its line).
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           # The emulator's own build, pinned to the one the network part's memory baseline was measured on (W9 part 4,
           # scripts/testdata/network-memory-baseline.tsv): Android Emulator 37.3.10, the build the local dp-api35-ci
-          # runs. The system image is not pinned: it is the SDK's newest of its line, and its fingerprint is kept with
-          # the baseline. While both match, as on 2026-12-02, the baseline gates CI's runs as it gates dp-api35-ci's;
-          # a changed one is not compared, with a warning on the run, and needs a new baseline before the next merge
-          # (docs/network-memory.md, "A baseline not compared").
+          # runs. The system image is pinned too, by its revision (scripts/emulator-images.tsv, BH1 unit 3): the runner
+          # installs the SDK's newest, and the AVD boots the pinned one whatever that is (scripts/emulator-image.sh);
+          # its fingerprint is printed by each shard and kept with the baseline. While both match, as on 2026-12-02, the
+          # baseline gates CI's runs as it gates dp-api35-ci's; a changed one is not compared, with a warning on the run,
+          # and needs a new baseline before the next merge (docs/network-memory.md, "A baseline not compared").
           emulator-build: 16970787
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
           # A phone-sized screen; without a profile the emulator is 320 x 640, smaller than any phone.
           profile: pixel_7
           disable-animations: true
@@ -638,7 +652,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: evidence-${{ matrix.shard }}
+          name: evidence-${{ matrix.shard }}${{ matrix.suffix }}
           path: build/emulator-shards/evidence/
           if-no-files-found: ignore
           retention-days: 7
@@ -647,7 +661,7 @@ jobs:
         if: failure() && matrix.shard == 'wireguard'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wglab-logs-emulator
+          name: wglab-logs-emulator${{ matrix.suffix }}
           path: build/wglab/
           if-no-files-found: ignore
           retention-days: 7
@@ -665,7 +679,7 @@ jobs:
         if: failure() && matrix.shard == 'dns'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dnslab-logs-emulator
+          name: dnslab-logs-emulator${{ matrix.suffix }}
           path: build/dnslab/
           if-no-files-found: ignore
           retention-days: 7
@@ -674,7 +688,7 @@ jobs:
         if: failure() && matrix.shard == 'proxies'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: proxylab-logs-emulator
+          name: proxylab-logs-emulator${{ matrix.suffix }}
           path: build/proxylab/
           if-no-files-found: ignore
           retention-days: 7
@@ -685,7 +699,7 @@ jobs:
         if: always() && matrix.shard == 'activity'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: network-memory
+          name: network-memory${{ matrix.suffix }}
           path: build/network-memory/
           if-no-files-found: ignore
           retention-days: 90
@@ -694,7 +708,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: screenshots-${{ matrix.shard }}
+          name: screenshots-${{ matrix.shard }}${{ matrix.suffix }}
           path: build/screenshots/
           if-no-files-found: ignore
 
@@ -715,16 +729,17 @@ jobs:
           NEEDS_BUILD: ${{ needs.scope.outputs.build }}
           NEEDS_EMULATOR: ${{ needs.scope.outputs.emulator }}
           NEEDS_WIREGUARD: ${{ needs.scope.outputs.wireguard }}
+          NEEDS_VERSIONS: ${{ needs.scope.outputs.versions }}
           WEEKLY: ${{ needs.scope.outputs.weekly }}
           REPOSITORY: ${{ needs.repository.result }}
           BUILD: ${{ needs.build.result }}
           EMULATOR: ${{ needs.emulator.result }}
         run: |
-          echo "scope: $SCOPE (passed before: $PASSED, needs the build: $NEEDS_BUILD, the emulator: $NEEDS_EMULATOR, WireGuard: $NEEDS_WIREGUARD, weekly: $WEEKLY)"
+          echo "scope: $SCOPE (passed before: $PASSED, needs the build: $NEEDS_BUILD, the emulator: $NEEDS_EMULATOR, WireGuard: $NEEDS_WIREGUARD, the other versions: $NEEDS_VERSIONS, weekly: $WEEKLY)"
           echo "repository: $REPOSITORY; build: $BUILD; emulator: $EMULATOR"
           [ "$SCOPE" = success ] || exit 1
           [ "$PASSED" != true ] || exit 0
           [ "$WEEKLY" = true ] || [ "$REPOSITORY" = success ] || exit 1
           [ "$NEEDS_BUILD" = false ] || [ "$BUILD" = success ] || exit 1
-          { [ "$NEEDS_EMULATOR" = false ] && [ "$NEEDS_WIREGUARD" = false ]; } || [ "$EMULATOR" = success ] || exit 1
+          { [ "$NEEDS_EMULATOR" = false ] && [ "$NEEDS_WIREGUARD" = false ] && [ "$NEEDS_VERSIONS" = false ]; } || [ "$EMULATOR" = success ] || exit 1
           echo "Everything this push needed passed."
