@@ -5,6 +5,9 @@
 - Amended on 2026-11-23: decision 8's test with real users includes people who use assistive technology (the accessibility unit).
 - Amended on 2026-12-03: decision 4's sentence says "only for your apps' traffic and to look up names" and "It sends
   nothing to the project", in place of "the servers you choose" (the maintainer; the reason is under decision 4).
+- Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day:
+  decision 2's check counts `GET_APP_OPS_STATS` among Advanced's permissions, decision 4's sentence gains its clause on
+  the grant over USB («Yes, accept all»), and decision 9's allowlists gain it and its never-requested list `DUMP`.
 - Decisions 11 and 12 accepted by the maintainer on 2026-11-05; the app's words for the network part on 2026-11-22.
 
 ## Context
@@ -44,7 +47,8 @@ log in a separate app that the Google Play build could not read.
    | Datapavan Enterprise | Decided when stage 2 begins | Stage 2's edition for organisations. Its path is reviewed afresh then; ADR 0033's first path would make it Basic in a managed mode | As that review decides |
 
 2. **Basic and Advanced may be installed together, and Basic checks Advanced from outside:**
-   - by its signing key and its permissions on the phone;
+   - by its signing key and its permissions on the phone, `GET_APP_OPS_STATS` among them, and whether Advanced holds
+     that grant (`PackageManager.checkPermission`), said as a fact (ADR 0060);
    - from a second phone, through the Verifier and key attestation.
 
    For a person at risk, the advice is Basic alone, or Basic beside Advanced. Advanced alone protects less: the
@@ -54,8 +58,10 @@ log in a separate app that the Google Play build could not read.
    Verifier's challenge, it reads it through the camera app or as a typed code.
 4. **The sentence taught against fake copies** (ADR 0024, point 8) becomes: "Genuine Datapavan Basic never has
    internet access. Genuine Datapavan Advanced uses it only for your apps' traffic and to look up names. It sends
-   nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log. No
-   Datapavan app ever asks you for money." Where the text allows a link, it links the privacy policy's list of each
+   nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log.
+   Datapavan asks for a grant over USB only through its own guide, for one permission. No Datapavan app ever asks you
+   for money." The clause on the grant over USB comes with 0.2.2, which brings the grant (ADR 0060); the app's string,
+   the README and the website take it then, translated and reviewed as ADR 0030 sets out. Where the text allows a link, it links the privacy policy's list of each
    connection ([PRIVACY.md](../../PRIVACY.md#what-datapavan-advanced-connects-to)).
    - *Amended by the maintainer on 2026-12-03.* The sentence said "uses it only for your own apps' traffic and the
      servers you choose", which the code of 0.2.0 does not bear out:
@@ -98,7 +104,8 @@ log in a separate app that the Google Play build could not read.
    said ([ACCESSIBILITY.md](../ACCESSIBILITY.md), added on 2026-11-23).
 9. **Build rules that follow the package, not the module:**
    - one allowlist of permissions per edition (Basic, Basic on Play, Advanced), checked on the merged manifest in
-     Gradle and in the release rehearsal;
+     Gradle and in the release rehearsal; Basic's and Advanced's hold `GET_APP_OPS_STATS`, Basic on Play's does not
+     (ADR 0060);
    - `android:sharedUserId` refused everywhere, since packages sharing a UID share their permissions;
    - no network crate in Basic's native code;
    - in both editions, the audit's hostile parsers (DEX, APK, attestation) run in an `isolatedProcess` service,
@@ -144,7 +151,9 @@ log in a separate app that the Google Play build could not read.
   - ADR 0040's Verifier is a mode of Basic;
   - ADR 0033's organisational edition is named Enterprise. Its path stays open until stage 2's review.
 - **The loss:** someone with Advanced alone gets verdicts from the app that parses network input and holds ADB
-  rights. The isolated parsers narrow that, and the advice in decision 2 says it plainly.
+  rights. The isolated parsers narrow that, and the advice in decision 2 says it plainly. With the grant over USB in
+  Advanced, the widest read of the phone, every app's last use of every operation, sits in that app too (ADR 0060); the
+  isolated parsers' processes hold none of the app's permissions, this one included.
 
 ## How decisions 9 and 10 are built
 
@@ -176,7 +185,8 @@ log in a separate app that the Google Play build could not read.
     in `allowedExportedAdvanced`, which W9's part 2 fills with its two Quick Settings tiles, which only SystemUI binds
     (`BIND_QUICK_SETTINGS_TILE`), and the tiles' long-press activity, which reads nothing of its intent;
   - the permissions an edition never requests, by name: INTERNET in Basic; the camera, microphone, location,
-    contacts, messages and call log in Advanced. A wider allowlist cannot quietly break the sentence of decision 4;
+    contacts, messages and call log in Advanced; `DUMP` in every edition (ADR 0060; `ProfileInstallReceiver` stays
+    guarded by it, which is not a request). A wider allowlist cannot quietly break the sentence of decision 4;
   - each APK's native libraries: Basic holds `libdatapavan.so` and never `libdatapavan_network.so`; Advanced
     holds both and keeps the methods the network part's library calls back by name;
   - in the Rust gates (`scripts/check.sh`), that Basic's native library depends on no network crate;

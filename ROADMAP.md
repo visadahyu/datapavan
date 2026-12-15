@@ -185,7 +185,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-13: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-15: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -253,6 +253,11 @@ on 2026-12-09), and the special access Android 10 does not let the audit read, w
 ([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), accepted by the maintainer on 2026-12-10).
 Their later steps, B and a watcher of the ops, are studied in the maintainer's notes of 2026-12-10; B's prototype is
 built on the branch `next`, to be decided after 0.2.1.
+The four records that 0.2.2's BH2 waited for were accepted by the maintainer on 2026-12-15, after their audit: the sensor log
+and the grant over USB ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)), traffic shapes and the
+destination split ([ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)), ranges for kinds of
+app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log
+([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)).
 
 The items, in order:
 
@@ -264,9 +269,9 @@ The items, in order:
 - Apps that bypass Datapavan's resolver are flagged; TLS fingerprints identify the client library.
 - A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off. Outside the app only counts appear: the summary notification's minutes of use while the screen was off, and an opt-in notice that names no app (ADR 0025's list of what may show outside the app, amended for 0.2.2). Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
 - Apps that keep their own always-on connection instead of the system push service are flagged.
-- An optional advanced mode, granted once over USB, reads Android's own history of microphone and camera use and names the app exactly.
+- An optional advanced mode, granted once over USB, reads Android's own record of each app's last use of the microphone and cameras, and names the app where one fits; Android's history of that use stays closed to apps ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)).
 - Cross-checks report contradictions: our sensor log against Android's record, and Android's per-app data accounting against what the VPN saw.
-- Changes in behaviour: what each app sends is compared with its own past on the device, and what differs is stated as a fact on its page, never as a warning; a steady upload is stated by its rhythm and size, for example many small packets a second while the microphone was in use, never by what it may carry. Because a learned baseline only detects change, uploads are also split by destination (content, analytics, advertising) and compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated and reported; they get their own ADR first (ADR 0025, point 5).
+- Changes in behaviour: what each app sends is compared with its own past on the device, and what differs is stated as a fact on its page, never as a warning; a steady upload is stated by its rhythm and size, for example many small packets a second while the microphone was in use, never by what it may carry. Because a learned baseline only detects change, uploads are also split by destination (analytics, advertising and the other kinds of tracker, the app's own company, and other destinations, not on the tracker list; [ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)) and, in the guided check only, compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated; their ADR ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md), accepted 2026-12-15) ships no range until the lab's phones, its pilot and its legal review exist, and leaves reports from users to ADR 0016's own procedure.
 
 - A Quick Settings tile that turns the local VPN on and off, and an optional widget that shows only its
   state and the date of the last check, never a count of problems.

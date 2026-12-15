@@ -2,6 +2,8 @@
 
 - Status: Accepted (by the maintainer on 2026-11-09; the rules of decisions 2, 3 and 6 found while building it, on 2026-11-10)
 - Date: 2026-11-09
+- Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day:
+  decision 7, a second kind of record, the sensor log's.
 
 ## Context
 
@@ -143,6 +145,20 @@ Option 3.
    sequences of writes, reads, the clock moving on and back, changes of time zone, restarts, locking,
    changes of retention, wipes, the expiry job, a full or failing database and a failing Keystore, and
    checks after each what must and must not be read back.
+7. **Sensor records** ([ADR 0060](0060-sensor-log-and-the-usb-grant.md), decision 3). A second kind of record, sealed
+   under the same day keys and tokens, with its own format version, written and read from one fixture both sides
+   share, as decision 1 requires of flows:
+   - **a session with no call up:** its times, its source or camera, whether Android gave it silence, the screen and
+     the lock, and its ranked candidates or the app Android's record named;
+   - **a day record of sessions during calls:** the day's count and minutes for the microphone and for the cameras, with
+     no time and no candidate. It is held in the network part's memory through the day and written once the day is
+     over, at the first write after the day's end, as a late record of an earlier day is, so that neither its place
+     among the rows nor the batches date a call. A stop or a death of the process before the day ends loses that day's
+     counts, an accepted limit, as for any record not yet handed to the log.
+
+   Expiry, the wipe and retention "none" cover them as they cover flows. Decision 6's tests and the model-based test
+   include them, and a day written with calls at different times and without calls holds the same rows, in the same
+   order, sizes and batches, but for the day record's values.
 
 ## With ADR 0047's profile
 

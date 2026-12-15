@@ -6,6 +6,10 @@
   surfaces only; [ADR 0034](0034-network-permissions.md), by one exported component (the widget), and its line on
   `PACKAGE_USAGE_STATS`; [ADR 0022](0022-network-use-and-unused-apps.md) decision 2, for Advanced only, which also
   reads the event stream; DESIGN.md's W5 row; the roadmap's line on the widget.
+- Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md) (the sensor log's line in the summary, the
+  flag notice's second input, "What this view cannot see") and [ADR 0061](0061-traffic-shapes-and-the-destination-split.md)
+  (bytes by kind of destination and the rhythm statement in "Now", the flags by kind, the baseline of at most eleven
+  numbers), both accepted by the maintainer that day.
 - See also: [ADR 0053](0053-tracker-blocking.md), decision 1 (e), Proposed, not accepted: it would change decision 4's
   "Trackers are named only from the εxodus network signatures" so that εxodus names the tracker, and its hosts come
   from εxodus's signature or from Datapavan's graded table with a primary source; decision 2 (d)'s same-company rule
@@ -144,6 +148,10 @@ channel of its own: low importance, silent, no badge, updated without alerting a
 - "While the screen was off (2 h 10 min), 4 apps you were not using sent 6.3 MB." This form shows for a few
   minutes after the screen comes on, then the first returns.
 - "In the last 10 minutes, no app you were not using sent data."
+- With the "While the screen was off" form, one more line from the sensor log ([ADR
+  0060](0060-sensor-log-and-the-usb-grant.md), decision 3): the minutes the microphone and the cameras were in use while
+  the screen was off, with the minutes during calls apart, for example "The microphone was in use for 4 min while the
+  screen was off, and 12 min during calls." No app is named; the line never reaches the widget or the tile.
 
 Its window starts at 10 minutes, and the lab run of decision 4 sets it. It counts the apps "in the background" that
 sent more than a floor set by the lab run (a messenger's keep-alive is not news). A tap opens the "Now" view, behind
@@ -188,6 +196,9 @@ and go as the panel closes ([VPN.md](../VPN.md), "Onboarding, the checklist and 
   instead; and where several trackers of one company share one broad signature, one mark names the company
   (settled by the maintainer on 2026-11-19; "How it is built", part 3, gives how a tracker's company is found);
 - the flags of decision 4 beside the app they concern;
+- per app and state, its bytes sent by kind of destination, and a steady upload stated by its rhythm and size only
+  ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md), decisions 2 and 3); and the sensor log's sessions with
+  their candidates ([ADR 0060](0060-sensor-log-and-the-usb-grant.md));
 - a tap on an app opens its history: W5's "who did this app talk to?" as a timeline from the log, with the state of
   each segment, for the days the user chose to keep.
 
@@ -230,9 +241,9 @@ by:
 
 | Surface | Who can see it | What it may show |
 |---|---|---|
-| Summary notification | Anyone who unlocks the phone, notification listeners, the notification history | Counts and sizes only. Hidden on the lock screen (`VISIBILITY_SECRET`), local only (not sent to a smartwatch) |
+| Summary notification | Anyone who unlocks the phone, notification listeners, the notification history | Counts and sizes only, and the minutes the microphone and cameras were in use while the screen was off, during calls apart (ADR 0060). Hidden on the lock screen (`VISIBILITY_SECRET`), local only (not sent to a smartwatch) |
 | Widget | Anyone at the home screen, the launcher | Counts, sizes and the network part's state |
-| Flag notice (opt-in) | As the summary | A count of new flags only. Hidden on the lock screen, local only |
+| Flag notice (opt-in) | As the summary | A count of new flags and of sensor sessions while the screen was off with no call up (ADR 0060) only. Hidden on the lock screen, local only |
 | Tile | Anyone who pulls down Quick Settings, locked or not | The network part's state; counts only while unlocked |
 | "Now" and the history | Whoever unlocks the phone and passes Advanced's own lock, if set | Apps, destinations, sizes, times and flags; blocked from screenshots |
 
@@ -324,7 +335,9 @@ history comes from one of two places:
 - **A minimal baseline, by the user's choice,** offered in the settings and off by default, so that flags work with
   a shorter retention or with none. It holds one number per app: the most the app sent in the background in one
   day, before today. It holds no time, no date for the app, no destination and no day-by-day series; the only date
-  is when the user turned it on, for the seven days of learning. Today's total stays in memory and replaces the
+  is when the user turned it on, for the seven days of learning. Since [ADR
+  0061](0061-traffic-shapes-and-the-destination-split.md) it holds at most eleven numbers per app: that most, and the
+  most it sent in the background in one day to each kind of destination; still no time, no destination and no series. Today's total stays in memory and replaces the
   number at midnight if larger. With it, flag 2 reads "Before today, the most it sent in one day while you were
   not using it was [Y]", and an app with no number yet, after the learning days, gives flag 1. It is kept apart
   from the log, in Advanced's private storage, sealed with a Keystore key that works only while the phone is unlocked
@@ -337,10 +350,15 @@ history comes from one of two places:
 past the user's retention and without asking, which apps sent in the background, when, and how much, day by day: a
 timeline of the phone's use. A search of a phone with the minimal baseline learns, for each installed app that has
 sent in the background since the user turned it on, the size of its largest day, and when the user turned it on.
-It learns no time, no destination and no pattern. The app list already shows which apps are installed, and
+It learns no time, no destination and no pattern; with ADR 0061's numbers, also which kinds of destination each app
+reached in the background. The app list already shows which apps are installed, and
 Android's own data-usage screen already shows each app's background data for the last month to anyone who unlocks
 the phone (ADR 0022). So the baseline adds almost nothing that a search finds elsewhere, and only for users who
 chose it.
+
+ADR 0061 adds two more flags of the same form, by kind of destination and on background bytes only: an app's first
+send to a kind in the days kept, and a day above its own most to a kind. They are flags like these two, beside the app
+and counted in the flag notice.
 
 Set aside: comparing with other apps or with lab ranges per kind of app. Those ranges need their own ADR first (ADR
 0025, point 5). With neither the log for seven days nor the baseline, there are no flags, and the view says why and
@@ -357,14 +375,17 @@ it or to remove what they need.
 **A flag notice, only if the user turns it on.** A separate setting, off by default, lets a new flag raise a silent
 notification on a channel of its own: a count only, with no app and no destination named, for example "1 event to
 look at. Tap to see it." It follows the summary's rules (hidden on the lock screen, local only, no colour, no
-badge), opens "Now" behind Advanced's own lock, and never exists under the inspection profile. The words avoid
+badge), opens "Now" behind Advanced's own lock, and never exists under the inspection profile. Its one other input is
+a recording or a camera session while the screen was off and no call was up (ADR 0060); nothing else feeds it. The words avoid
 "unusual", which ADR 0025's list rules out.
 
 **What this changes in ADR 0025.** Decision 1 is amended for Advanced's live surfaces, and only so far as this:
 - a count across all apps of those that sent while not in use, with sizes and no app named, may appear in the
   summary notification and the widget;
 - a count of new flags, with no app or destination named, may appear in the flag notice, once the user turned it
-  on.
+  on;
+- and, by ADR 0060, the sensor log's minutes while the screen was off (calls apart) in the summary, and its count of
+  sessions while the screen was off with no call up in the flag notice.
 
 Nothing about one app becomes a notification, a badge, a colour, a score or a rank, and decision 4's words hold
 everywhere.
@@ -381,9 +402,15 @@ A short section "What this view cannot see" sits at the end of "Now", in plain w
   that sender, not the app that asked. A messenger that fetches a message after a push shows its own fetch, in the
   background, which is ordinary.
 - **Content is not seen.** Encrypted traffic shows its size, destination and time, never what was sent.
-- **Use on the device is not seen.** Whether an app read contacts, files, photos or messages on the phone is not
-  visible to any app without root: Android's history of such access (AppOps) needs a permission that apps cannot
-  hold. Only the sending shows.
+- **Use on the device is not seen.** Whether an app read contacts, files, photos or messages on the phone: Android's
+  history of such access is closed to apps. With the optional mode, a permission granted once over USB, Datapavan reads
+  only each app's last use of the microphone and cameras (ADR 0060). Only the sending shows.
+- **Which app records is inferred,** unless the optional mode names it from Android's record; wake-word listening and
+  the system's own recordings are not seen; on some phones face unlock and the torch use a camera; a call is told from
+  Android's audio mode, which an app can set itself, and for that mode from two-way traffic, which an app can also make
+  (ADR 0060).
+- **An upload's rhythm and size do not say what it carries;** a tracker reached under a name Datapavan cannot read, or
+  through the app's own servers, counts as another destination (ADR 0061).
 - **Some apps cannot be told apart.** Apps that share one UID count together (ADR 0022). Keyboards, live
   wallpapers and other services that the system binds have no activity of their own: a keyboard is counted "in use"
   while the screen is on, since it may be shown, and "in the background" while the screen is off (ADR 0025's
@@ -433,7 +460,7 @@ On the emulators with Android 10, 11, 15 and 17, by script, with debug builds' s
 6. Without usage access, and before the first unlock after a restart, flows show without a state and the summary is
    off.
 7. The minimal baseline: off by default; with it on and retention "none", flags appear after the learning days;
-   its file holds one number per app and no destination or time; it cannot be read while the phone is locked; it is
+   its file holds at most eleven numbers per app (ADR 0061) and no destination or time; it cannot be read while the phone is locked; it is
    gone after the log's wipe, after an app's removal (that app's number), and when the inspection profile is turned
    on.
 8. Battery: the paired A40 measurement of decision 2, and W9's window on the A56 with the summary on; the widget's

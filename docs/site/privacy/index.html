@@ -239,7 +239,9 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <li><strong>Updated:</strong> 2026-12-09, with Datapavan Advanced&rsquo;s lines for 0.2.0, which is not yet released, what the audit
 reads about the phone&rsquo;s identity (ADR 0056), the question both editions ask first (ADR 0047), the signs about
 Datapavan&rsquo;s own copy, with the screenshots and recordings Android tells it of (ADR 0040), and Advanced&rsquo;s
-notifications and network permissions</li>
+notifications and network permissions; and 2026-12-15, with what 0.2.2 brings to both editions (ADRs 0060, 0061 and
+0062): the sensor log, the grant over USB, the counts by kind of destination, the baseline and its flags, and the
+proofs of the transparency log</li>
 <li><strong>Responsible:</strong> the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established</li>
 </ul>
 <p><strong>Datapavan collects no data about you.</strong></p>
@@ -254,18 +256,35 @@ notifications and network permissions</li>
 </ul>
 <h2 id="what-datapavan-keeps-on-your-phone">What Datapavan keeps on your phone</h2>
 <ul>
-<li><strong>The remediation plan&rsquo;s journal.</strong> For each change you make through the plan: the app&rsquo;s package
+<li>
+<p><strong>The remediation plan&rsquo;s journal.</strong> For each change you make through the plan: the app&rsquo;s package
 name, the time, the screen it opened, and what the app held before and after (its sensitive
 permissions, special access and VPN permission, and whether it was enabled and installed). It lets
-you undo a change and see whether one has come back. The journal screen deletes it in one tap.</li>
-<li><strong>The strict sensor review:</strong> which access each app had when you reviewed it.</li>
-<li><strong>Your settings:</strong> the appearance, and before Android 13 the language you chose.</li>
-<li><strong>The tracker scan&rsquo;s results,</strong> so that unchanged apps are not scanned again, and <strong>data packs</strong> you
-imported.</li>
-<li><strong>Signs about Datapavan&rsquo;s own copy, in memory only</strong> (from 0.2.0): what each of its processes reads of itself to
+you undo a change and see whether one has come back. The journal screen deletes it in one tap.</p>
+</li>
+<li>
+<p><strong>The strict sensor review:</strong> which access each app had when you reviewed it.</p>
+</li>
+<li>
+<p><strong>Your settings:</strong> the appearance, and before Android 13 the language you chose.</p>
+</li>
+<li>
+<p><strong>The tracker scan&rsquo;s results,</strong> so that unchanged apps are not scanned again, and <strong>data packs</strong> you
+imported.</p>
+</li>
+<li>
+<p><strong>Signs about Datapavan&rsquo;s own copy, in memory only</strong> (from 0.2.0): what each of its processes reads of itself to
 tell whether a debugger, another app that runs Datapavan inside itself, or a tool that changes how apps run is
 present, and how many screenshots Android said were taken of its screens since it started. They are shown on the
-page &ldquo;Is this copy genuine?&rdquo;, never kept on disk and never sent.</li>
+page &ldquo;Is this copy genuine?&rdquo;, never kept on disk and never sent.</p>
+</li>
+<li>
+<p><strong>Proofs of the transparency log you imported</strong> (from 0.2.2): each one says that a file Datapavan published, such as
+one of its apps or a data pack, is in a public log of its releases. Datapavan reads its own installed app and the
+other edition&rsquo;s, where it is installed, to compare them with the proofs, and keeps no result; a proof itself says
+only which version is installed, which the phone shows anyway, so it is kept with &ldquo;Keep nothing on this phone&rdquo; too,
+as data packs are.</p>
+</li>
 </ul>
 <p>All of it stays in app-private storage and is never backed up or sent. Anyone who can open Datapavan on
 your unlocked phone can see it, as they can see the rest of the app.</p>
@@ -295,6 +314,13 @@ vendor part&rsquo;s, and reads whether developer options and debugging are on.
 Datapavan never asks Android for the phone&rsquo;s IMEI or serial number, which Android keeps from it. The hardware&rsquo;s
 statement can carry a number of the secure hardware itself; Datapavan checks it and keeps none of it. None of this
 is kept or sent: each audit reads it again.</p>
+<p><strong>Android&rsquo;s record of each app&rsquo;s last use of the microphone and cameras</strong> (from 0.2.2, only if you grant it): if you
+give Datapavan the permission <code>GET_APP_OPS_STATS</code> once over USB from a computer, with its guide, each app&rsquo;s page shows
+when that app last used the microphone or a camera, as Android recorded it, and Datapavan Advanced names the app that
+recorded where one fits. Datapavan keeps none of it: Android keeps that record, and Datapavan reads it when it shows it,
+one kind of use at a time, only the microphone&rsquo;s and the cameras&rsquo;. With &ldquo;Keep nothing on this phone&rdquo;, it shows only what
+Android&rsquo;s own privacy screens show to anyone who unlocks the phone: the past 24 hours on Android 12 and later, nothing
+on 10 and 11. Datapavan Basic from Google Play does not ask for it.</p>
 <p><strong>Datapavan Advanced, from 0.2.0, also keeps:</strong></p>
 <ul>
 <li><strong>A connection log, only if you choose to keep one.</strong> You choose none, 1, 7 or 30 days; until you choose, it
@@ -353,7 +379,22 @@ each of them last connected to its maker&rsquo;s network, which counts for ten m
 WhatsApp looked up through Datapavan, as hashes that cannot be read back, each for an hour; and when Signal last
 reached a payment&rsquo;s or a debug log&rsquo;s server, which counts for ten minutes. Nothing of it is written anywhere.
 With tracker blocking on, it also counts in memory how many lookups and connections blocking stopped for each
-app and tracker, and since when.</li>
+app and tracker, and since when. From 0.2.2 it also counts in memory, for each app, its packets each way, the bytes it
+sent to each kind of destination (such as analytics or advertising trackers, the app&rsquo;s own company, or other
+destinations), and a short code of each connection&rsquo;s first encrypted greeting, which names nothing and is never
+shown or written.</li>
+<li><strong>The sensor log</strong> (from 0.2.2): when the microphone or a camera was in use, from what Android tells every app
+without naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether
+the screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and
+which services ran (or the app Android&rsquo;s record names, with the grant above). In memory for the &ldquo;Now&rdquo; view; if you
+keep a connection log, also in it, encrypted as its records are, for the days you chose: sessions without a call
+with their times and apps, and sessions during calls only as each day&rsquo;s count and minutes, with no time and no app,
+so that the log never becomes a record of your calls. With &ldquo;Keep nothing on this phone&rdquo;, only this screen-on
+session&rsquo;s, in memory, and nothing while the screen is off.</li>
+<li><strong>A baseline for each app, only if you turn it on</strong> (off until you do; never with &ldquo;Keep nothing on this phone&rdquo;): at
+most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of
+destination, with no time, no destination and only the date you turned it on, encrypted under a key that opens only
+while the phone is unlocked, so that &ldquo;Now&rdquo; can say when an app sent more than on the other days Datapavan keeps.</li>
 <li><strong>Your circumvention tool&rsquo;s settings:</strong> whether apps go through it and which ones, the tool&rsquo;s host and port, and
 the user name and password Datapavan made for it, which are encrypted under a key that Android&rsquo;s keystore protects.
 Since 0.2.0 the user name is 12 random letters and digits made with the password, so that your tool&rsquo;s own settings,
@@ -489,7 +530,7 @@ camera app takes the photo for it, or you pick a picture.</p>
 <h2 id="permissions-and-why-they-are-needed">Permissions and why they are needed</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Privacy policy"><table>
 <thead><tr><th>Permission</th><th>Used for</th><th>From</th></tr></thead>
-<tbody><tr><td>See installed apps</td><td>Listing apps and their permissions</td><td>v0.1</td></tr><tr><td>Usage access (granted by you in Settings; optional)</td><td>Showing how much data each app has sent and received, and which apps you have not opened for a long time. For this, Datapavan reads only totals and the date each app was last used, and keeps none of it; Datapavan Basic never reads which app you opened when. When you check one activity in an app, it also reads the phone&rsquo;s total traffic counters, which need no permission, to see whether Android&rsquo;s count is up to date; these numbers stay in memory while the check is on screen</td><td>v0.1</td></tr><tr><td>Usage access, in Datapavan Advanced</td><td>Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android&rsquo;s record, back to the phone&rsquo;s start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for the &ldquo;Now&rdquo; view, and, if you keep a connection log, as the state of each record, for the days you chose</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Network state</td><td>Telling whether a VPN is active. It does not allow any connection</td><td>v0.1</td></tr><tr><td>Hide other apps&rsquo; overlays</td><td>From Android 12: while Datapavan is on the screen, other apps cannot draw over it. It does not allow any connection</td><td>Datapavan Basic after 0.1.2, and Datapavan Advanced</td></tr><tr><td>Detect screenshots and screen recording</td><td>From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android&rsquo;s screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection</td><td>Both editions, from 0.2.0</td></tr><tr><td>VPN (granted by you)</td><td>The <strong>local</strong> firewall. Traffic is filtered on the phone and never sent to us</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Internet</td><td>Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Notifications (granted by you, from Android 13)</td><td>Two notices about the WireGuard configurations: when one kept under &ldquo;Keep nothing on this phone&rdquo; waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone&rsquo;s key store is reset, and holds your apps until you choose. If you turn it on, one while the names of apps that go directly go to your network&rsquo;s resolver, since no encrypted way answers. If you choose it, and only without &ldquo;Keep nothing on this phone&rdquo;, the summary: how many apps you were not using sent data in the last 10 minutes, and how much, hidden on the lock screen and not sent to a paired Wear OS watch. None of them names an app, a provider or a configuration</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Local network (granted by you, from Android 17, which lists it under &ldquo;Nearby devices&rdquo;)</td><td>From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router&rsquo;s page) as Datapavan Advanced&rsquo;s, since it leaves the phone through Datapavan&rsquo;s VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in &ldquo;Now&rdquo;</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Change network state</td><td>On Android 10 and 11 only: following the network beneath the VPN (Wi-Fi or mobile data) as it changes, since Datapavan&rsquo;s own connections run inside its own VPN. From Android 12 it is not requested</td><td>Datapavan Advanced, from 0.2.0</td></tr></tbody>
+<tbody><tr><td>See installed apps</td><td>Listing apps and their permissions</td><td>v0.1</td></tr><tr><td>Usage access (granted by you in Settings; optional)</td><td>Showing how much data each app has sent and received, and which apps you have not opened for a long time. For this, Datapavan reads only totals and the date each app was last used, and keeps none of it; Datapavan Basic never reads which app you opened when. When you check one activity in an app, it also reads the phone&rsquo;s total traffic counters, which need no permission, to see whether Android&rsquo;s count is up to date; these numbers stay in memory while the check is on screen</td><td>v0.1</td></tr><tr><td>Usage access, in Datapavan Advanced</td><td>Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android&rsquo;s record, back to the phone&rsquo;s start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for the &ldquo;Now&rdquo; view, and, if you keep a connection log, as the state of each record, for the days you chose</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Network state</td><td>Telling whether a VPN is active. It does not allow any connection</td><td>v0.1</td></tr><tr><td>Hide other apps&rsquo; overlays</td><td>From Android 12: while Datapavan is on the screen, other apps cannot draw over it. It does not allow any connection</td><td>Datapavan Basic after 0.1.2, and Datapavan Advanced</td></tr><tr><td>Detect screenshots and screen recording</td><td>From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android&rsquo;s screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection</td><td>Both editions, from 0.2.0</td></tr><tr><td>VPN (granted by you)</td><td>The <strong>local</strong> firewall. Traffic is filtered on the phone and never sent to us</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Internet</td><td>Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Notifications (granted by you, from Android 13)</td><td>Two notices about the WireGuard configurations: when one kept under &ldquo;Keep nothing on this phone&rdquo; waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone&rsquo;s key store is reset, and holds your apps until you choose. If you turn it on, one while the names of apps that go directly go to your network&rsquo;s resolver, since no encrypted way answers. If you choose it, and only without &ldquo;Keep nothing on this phone&rdquo;, the summary: how many apps you were not using sent data in the last 10 minutes, and how much (from 0.2.2 also how</td><td></td></tr><tr><td>many minutes the microphone and the cameras were in use while the screen was off, calls apart, naming no app), hidden on the lock screen and not sent to a paired Wear OS watch. None of them names an app, a provider or a configuration</td><td>Datapavan Advanced, from 0.2.0</td><td></td></tr><tr><td>Local network (granted by you, from Android 17, which lists it under &ldquo;Nearby devices&rdquo;)</td><td>From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router&rsquo;s page) as Datapavan Advanced&rsquo;s, since it leaves the phone through Datapavan&rsquo;s VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in &ldquo;Now&rdquo;</td><td>Datapavan Advanced, from 0.2.0</td></tr><tr><td>Android&rsquo;s record of app operations (<code>GET_APP_OPS_STATS</code>; granted by you over USB, from a computer, never in the app)</td><td>Reading each app&rsquo;s last use of the microphone and cameras, from Android&rsquo;s own record, one kind of use at a time. Whoever holds this permission could read every app&rsquo;s last use of every kind of access, such as location, contacts, SMS or the call log; Datapavan reads only the microphone&rsquo;s and the cameras&rsquo;. It does nothing until you grant it, and you can take it back by uninstalling</td><td>Both editions from 0.2.2, from GitHub, F-Droid and Obtainium; not Datapavan Basic from Google Play</td></tr><tr><td>Change network state</td><td>On Android 10 and 11 only: following the network beneath the VPN (Wi-Fi or mobile data) as it changes, since Datapavan&rsquo;s own connections run inside its own VPN. From Android 12 it is not requested</td><td>Datapavan Advanced, from 0.2.0</td></tr></tbody>
 </table></div><h2 id="optional-updates-of-tracker-lists-planned">Optional updates of tracker lists (planned)</h2>
 <p>Datapavan itself only imports signed list files. If optional downloads come, they will be fetched
 from a public mirror, and only if you turn this on. Like any download:</p>

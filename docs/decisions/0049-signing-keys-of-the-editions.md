@@ -4,6 +4,9 @@
 - Date: 2026-11-14
 - Decided by: the maintainer, 2026-11-14 (decisions 1 to 6); decision 4 replaced at the maintainer's word on
   2026-12-05, the split backup by encrypted backup sticks of every key (the Record, 2026-12-05); drafted with AI help.
+- Amended on 2026-12-15 by [ADR 0062](0062-transparency-log-of-releases.md), accepted by the maintainer that day: the
+  Sigsum submit key on Basic's key stick and in the backups (decision 4), the proofs outside `SHA256SUMS` and the
+  key that signs the entries (decision 6).
 - Builds on: ADRs [0018](0018-app-signing-certificates.md), [0024](0024-fake-copies-of-datapavan.md),
   [0031](0031-datapavan-basic-on-google-play.md), [0039](0039-release-gates.md),
   [0043](0043-release-integrity-and-repository-controls.md) and [0045](0045-three-editions-of-one-app.md).
@@ -278,8 +281,10 @@ to keep (the Record, 2026-12-05). Its text stays below, under "Decision 4 until 
 it and this section differ, this section holds.
 
 - **Two key sticks, as decision 1 makes them.** Basic's (LUKS with no label, ext4 `datapavan-keys`) holds Basic's
-  APK key, the data-signing and release-notes keys, Play's upload key and, once it is made, the code transparency
-  key (ADR 0057). Advanced's (LUKS `datapavan-advanced`, ext4 `dp-advanced-keys`) holds Advanced's APK key.
+  APK key, the data-signing and release-notes keys, Play's upload key, once it is made, the code transparency
+  key (ADR 0057), and from 0.2.2 the Sigsum submit key (ADR 0062). Whoever takes that stick and its passphrases holds
+  Basic's APK key, the data key and the submit key together, and could sign a Basic APK and log it; only the monitor of
+  the log, which sees every entry, catches it (ADR 0062, decision 2). Advanced's (LUKS `datapavan-advanced`, ext4 `dp-advanced-keys`) holds Advanced's APK key.
 - **Backup sticks of every key.** An encrypted stick (LUKS2 and ext4, both labelled `dp-backup-1` or `dp-backup-2`)
   holds every file of both key sticks: `basic/` and `advanced/`, each exactly as on its key stick with that stick's
   own `SHA256SUMS`, and `BACKUP.txt`, a record of what came from where (each stick's labels, its files and their
@@ -489,13 +494,15 @@ is still built and signed from it.
   The store changelog and the sentence to teach (which already names both) close it. `prepare-signing.sh` prepares
   both editions in one directory, and `verify-signed.py` reads both blocks. The edition argument stays for the
   rehearsals.
-- **One `SHA256SUMS`** lists every file of the tag except itself. It is written on the offline system after
+- **One `SHA256SUMS`** lists every file of the tag except itself and the Sigsum proofs, which are added to the tag after
+  signing and are authenticated by their own signatures (ADR 0062). It is written on the offline system after
   signing. It is not signed. The notes are, and they name each APK's and the pack's hash. `verify-signed.py`
   checks that the list agrees with them.
 - **One Sigsum entry for each file a user runs or the app reads** ([ADR 0043](0043-release-integrity-and-repository-controls.md),
   decision 2): each APK, the data pack, and the notes. A build of one edition made for a few people then shows up
-  even when the other edition's is honest. ADR 0043's build decides which key signs the entries and how they leave
-  the offline system. It is never an APK key.
+  even when the other edition's is honest. The entries are signed offline with the Sigsum submit key, an Ed25519 key of
+  its own, and submitted from an online computer ([ADR 0062](0062-transparency-log-of-releases.md)). It is never an APK
+  key.
 
 ## Against the field
 
@@ -540,7 +547,8 @@ is still built and signed from it.
 - **Enterprise's key,** with stage 2.
 - **A Play listing for Advanced,** and the key Google would hold for it.
 - **The backups' places,** which stay private. The second key holder, and what is handed to them, at 1.0 (ADR 0039).
-- **The key that signs Sigsum entries,** which ADR 0043's build decides.
+- **The key that signs Sigsum entries:** decided in [ADR 0062](0062-transparency-log-of-releases.md), an Ed25519 key
+  on Basic's key stick and in the backups.
 
 ## How it is built
 

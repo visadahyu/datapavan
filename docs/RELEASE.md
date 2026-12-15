@@ -131,6 +131,13 @@ paper, never typed on an online computer; no dice and no printed word list (the 
 10. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
     `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13
     emulators and the newest one. Its result and date go into "The rotation rehearsal" below.
+11. **Before 0.2.2: the Sigsum submit key** ([ADR 0062](decisions/0062-transparency-log-of-releases.md), decision 2,
+    to be built in DESIGN §13.3's BH9). An Ed25519 key of its own, made offline on Basic's key stick in a signing
+    session, never an APK key, the data key or the code transparency key, its public key published and pinned in both
+    editions' code in the release commit, and the backups written again with it (`ceremony.sh --backup --reformat`).
+    The maintainer adds the TXT record of the rate-limit token's key under `_sigsum_v1.datapavan.org` if the policy's
+    logs ask for one, checked against both logs before the first ceremony. Debug builds pin Sigsum's test policy and a
+    test key from `scripts/testdata` instead.
 
 ## Every release
 
@@ -282,7 +289,13 @@ paper, never typed on an online computer; no dice and no printed word list (the 
 
    On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
    `verify-shortcuts.sh`.
-8. **Publish.** First, on the main system, the tag run's attestations: for each of its three unsigned files,
+8. **Publish.** From 0.2.2 (ADR 0062, BH9), first the transparency log: the requests signed offline in step 5, after
+   the APKs (`sigsum-submit -k`, one for each signed APK, the data pack and `notes.txt`), leave with the signed files;
+   on the main system `transparency/published.tsv` gains their rows in a commit before the submission, so that the
+   monitor never meets the project's own entry first; then the requests are submitted from an online computer, each
+   proof is checked with `sigsum-verify`, the project's key and the pinned policy, and nothing is published until every
+   file has its proof. The proofs go beside the files (`<file>.proof`), outside `SHA256SUMS`, which was written before
+   them. Then, on the main system, the tag run's attestations: for each of its three unsigned files,
    `gh attestation verify <file> --repo visadahyu/datapavan --signer-workflow
    visadahyu/datapavan/.github/workflows/release-build.yml --source-ref refs/tags/v<version> --source-digest <commit>
    --deny-self-hosted-runners`, and the same with `--predicate-type https://cyclonedx.org/bom` for its SBOM's

@@ -61,6 +61,20 @@ already covers. `BundledDataTask` in `android/app/build.gradle.kts` builds it fr
 values come from [`data/PACK`](../data/PACK), and files are sorted by path, so the same data always gives
 the same bytes.
 
+## The transparency datasets
+
+From 0.2.2 ([ADR 0062](decisions/0062-transparency-log-of-releases.md), built in DESIGN §13.3's BH9), every pack is
+logged to Sigsum before it is published, and two datasets serve the check of proofs on the phone; the format keeps its
+version 1:
+- **`transparency/policy`:** the Sigsum project's vetted trust policies, each kept by its name (first
+  `sigsum-generic-2025-1`), under the BSD 2-Clause licence of sigsum-go, from which they are copied. A pack that adds a
+  policy, or marks one no longer accepted for new proofs, makes a trust change that the app shows before it is taken.
+- **`transparency/proofs`:** for each file the project published in the two years before the pack, its name, its
+  SHA-256, the policy it was logged under and its proof, CC0. A pack never carries its own proof; its proof comes in a
+  later pack, or as the file beside it.
+
+A pack never changes the Sigsum submit key: only an app release does.
+
 ## How the app checks a pack
 
 The Rust engine (`core/engine/src/datapack.rs`) reads every pack, and it is fuzzed like the other parsers.

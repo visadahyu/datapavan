@@ -2,6 +2,8 @@
 
 - Status: Accepted (by the maintainer on 2026-11-09)
 - Date: 2026-11-09
+- Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day: item
+  7, `GET_APP_OPS_STATS`, which Android grants only over USB; `DUMP` is never requested.
 - See also: [ADR 0045](0045-three-editions-of-one-app.md), decisions 9 and 10: the network part is a library that only
   Advanced includes, and each edition's merged manifest is checked against its own allowlist;
   [ADR 0040](0040-own-safety-in-an-untrusted-environment.md) for `HIDE_OVERLAY_WINDOWS` (item 6);
@@ -170,6 +172,14 @@ not checked.
    connection and acts only on Advanced's own windows. On Android 10 and 11 there is no such permission, and
    overlays stay possible.
 
+7. **`GET_APP_OPS_STATS`** (signature, privileged and development on every version from 10 to 17; [ADR
+   0060](0060-sensor-log-and-the-usb-grant.md), from 0.2.2). A development permission that Android grants only over
+   adb, so it does nothing until the user grants it with a computer, through Advanced's guide. With it, the network part
+   reads, at each start and end of a recording or a camera session in the sensor log, Android's own record of each
+   app's last use of the microphone and cameras, one operation at a time, and names the app where exactly one fits.
+   Whoever holds it can read every app's last access to every operation; Datapavan asks only for those. `DUMP`, also a
+   development permission, is never requested.
+
 ### Package visibility: one `<queries>` entry, not `QUERY_ALL_PACKAGES`
 
 The network part's own screens name only the user's tool and the apps the user picks for the chain. The log
@@ -268,7 +278,7 @@ part, and so no connection log, which fits ADR 0031: it stays without the VPN.
   (`ACTION_OPEN_DOCUMENT`) otherwise. Neither needs a permission [doc]. The decoder must bring no
   manifest entries of its own (ZXing's core library, for example, rather than ML Kit, which relies on
   Google Play services) [unverified]. A camera permission in the app that holds `INTERNET` would
-  undercut the trust story and, later, the sensor log of 0.2.1. The cost: a QR code shown on another
+  undercut the trust story and, later, the sensor log (ADR 0060). The cost: a QR code shown on another
   screen must first be photographed with the camera app, and Advanced then says that the photo holds the
   private key and should be deleted. A configuration can also come from a file or be pasted.
 - **`WAKE_LOCK`.** The engine is event-driven (VPN.md), and the spike's night ran without a wake lock
@@ -316,6 +326,7 @@ traffic only for apps holding their own grant goes beyond what these apps were s
 | `POST_NOTIFICATIONS` | no such permission; notifications on | same | same | runtime, asked in context | runtime | runtime | runtime | runtime |
 | `ACCESS_LOCAL_NETWORK` | unknown, ignored; LAN open | same | same | same | same | same | ignored; LAN open (adb test mode only) | runtime; without it LAN through the tunnel fails, DNS at port 53 works |
 | `HIDE_OVERLAY_WINDOWS` | no such permission; overlays stay | same | install: overlays hidden over Advanced | same | same | same | same | same |
+| `GET_APP_OPS_STATS` | development: granted only over adb | same | same, and reads the call and wake-word operations too | same | same | same | same | same |
 | `<queries>` MAIN/LAUNCHER | no effect: every app visible | launchable apps visible | same | same | same | same | same | same |
 | Not requested: `QUERY_ALL_PACKAGES` | would change nothing | would add apps without a launcher | same | same | same | same | same | same |
 | Not requested: foreground service | system binding keeps the network part | same | same | same (and not in Task Manager) | fallback would be `systemExempted` | same | same | same |
@@ -340,6 +351,7 @@ android.permission.ACCESS_NETWORK_STATE
 android.permission.CHANGE_NETWORK_STATE        (android:maxSdkVersion="30" required)
 android.permission.POST_NOTIFICATIONS
 android.permission.ACCESS_LOCAL_NETWORK
+android.permission.GET_APP_OPS_STATS
 org.visadahyu.datapavan.advanced.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 ```
 
@@ -380,8 +392,8 @@ amendment.
 
 - **The build check** of W1 is an allowlist over permissions, permission definitions, `<queries>` and
   exported components, not only a deny list.
-- **What users read.** The privacy policy, the store texts and F-Droid's listing name the network part's five
-  permissions (one only on Android 10 and 11, one only on 17) plus AndroidX's internal one, and say
+- **What users read.** The privacy policy, the store texts and F-Droid's listing name the network part's seven
+  permissions (one only on Android 10 and 11, one only on 17, one granted only over USB) plus AndroidX's internal one, and say
   that the network part can see the apps that
   have an icon, to name the user's tool and the apps the user picks, and keeps no list of them beyond
   the chain's own settings: the tool it last went through and the apps the user picked. Since W9's threat model's
@@ -408,8 +420,8 @@ amendment.
   Android 17 blocks loopback traffic across profiles [doc].
 - **Planned amendments if the tests fail:** `<package>` entries, then `QUERY_ALL_PACKAGES` (question
   1); a `systemExempted` foreground service (2); `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (8).
-- **Outside this ADR:** 0.2.1's sensor log, and the advanced mode with `GET_APP_OPS_STATS` and `DUMP`
-  granted over USB, which DESIGN says needs its own ADR.
+- **The sensor log and the optional mode:** [ADR 0060](0060-sensor-log-and-the-usb-grant.md), which adds
+  `GET_APP_OPS_STATS` (item 7) and refuses `DUMP`.
 
 ## Open questions (device tests)
 
