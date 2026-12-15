@@ -171,6 +171,11 @@ name. Only flows the phone began are judged; a flow begun from outside is listed
 6. **Anything else: class 4.** And on their own, bytes sent in a window under a UID that is neither privileged nor a
    carrier (UID 65534, packets with no socket, included) are class 4.
 
+A window whose counters were never read (a boot that ended part-way, read for its trigger) leaves a flow that needs them
+**not judged** (class 0), and its boot `in part`; the probe's markers, the link's own, the check's lookups, and on
+Android 10 every other lookup are judged without them. For such a boot the run reads, while the emulator still answers,
+the counters of the window left open and the capture so far.
+
 **The check's URLs** are read on each device, where `dumpsys network_stack` prints them, and the NetworkStack module's
 version is recorded beside them (the images ship Google's module). AOSP's defaults, the same at android10-release to
 android17-release (NetworkStack's `res/values/config.xml`): `http://connectivitycheck.gstatic.com/generate_204`,
