@@ -4,9 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.IBinder
 import android.os.Looper
 import android.os.Parcel
+import android.os.Process
 import android.os.RemoteException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -22,10 +24,24 @@ object ScanShare {
     /** The audit's service, in the main process. */
     const val SERVICE = "org.visadahyu.datapavan.audit.ScanService"
 
-    /** The one call: the scan's text, as the file would hold it, or null for none. */
-    const val READ = IBinder.FIRST_CALL_TRANSACTION
+    /**
+     * The one call, one way: the asker's binder, which the audit answers with [ANSWER], one way too. Never a synchronous
+     * call: the audit's process may be frozen by Android's freezer while it sits in the background, and from Android 14
+     * Android ends a frozen process that a synchronous call reached (at its next thaw, and at once on Android 17,
+     * "Sync transaction while frozen"), so a synchronous read took the audit's memory and its held screen-off with it
+     * (BH1, unit 3: seen on the Android 17 emulator, the network part's call code 1 into the frozen audit). A one-way
+     * call waits in the frozen process's queue and is answered once it runs again; the read gives up before that.
+     */
+    const val ASK = IBinder.FIRST_CALL_TRANSACTION + 1
 
-    /** The scan's text from the audit's memory, waiting at most [waitMs]; null where none is there. Never the main thread. */
+    /** The audit's answer to [ASK]: the scan's text, as the file would hold it, or null for none. */
+    const val ANSWER = IBinder.FIRST_CALL_TRANSACTION
+
+    /**
+     * The scan's text from the audit's memory, waiting at most [waitMs] for the audit's service and as long again for its
+     * answer; null where none is there or none came in time (an audit frozen in the background answers only once it runs
+     * again, too late for this read). Never the main thread.
+     */
     fun read(context: Context, waitMs: Long = 500): String? {
         check(Looper.myLooper() != Looper.getMainLooper()) { "The scan is read off the main thread" }
         val ready = CountDownLatch(1)
@@ -51,18 +67,54 @@ object ScanShare {
         }
         return try {
             if (!ready.await(waitMs, TimeUnit.MILLISECONDS)) return null
+            val answer = Answer()
             val data = Parcel.obtain()
-            val reply = Parcel.obtain()
             try {
-                if (binder?.transact(READ, data, reply, 0) != true) null else reply.readString()
+                data.writeStrongBinder(answer)
+                if (binder?.transact(ASK, data, null, IBinder.FLAG_ONEWAY) != true) return null
             } catch (e: RemoteException) {
-                null
+                return null
             } finally {
                 data.recycle()
-                reply.recycle()
             }
+            answer.await(waitMs)
         } finally {
             context.unbindService(connection)
         }
+    }
+
+    /**
+     * The audit's side of [ASK], on its service's binder thread: answers the asker the call [data] holds with [scan], one
+     * way. A call from another UID is refused by the service before this.
+     */
+    fun answer(data: Parcel, scan: String?) {
+        val asker = data.readStrongBinder() ?: return
+        val out = Parcel.obtain()
+        try {
+            out.writeString(scan)
+            asker.transact(ANSWER, out, null, IBinder.FLAG_ONEWAY)
+        } catch (e: RemoteException) {
+            // The asker has gone: it no longer waits.
+        } finally {
+            out.recycle()
+        }
+    }
+
+    /** The asker's binder: takes the one answer, only from this app's own UID. */
+    private class Answer : Binder() {
+        private val done = CountDownLatch(1)
+
+        @Volatile
+        private var text: String? = null
+
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            if (code != ANSWER) return super.onTransact(code, data, reply, flags)
+            if (getCallingUid() != Process.myUid()) return false
+            text = data.readString()
+            done.countDown()
+            return true
+        }
+
+        fun await(waitMs: Long): String? = if (done.await(waitMs, TimeUnit.MILLISECONDS)) text else null
     }
 }

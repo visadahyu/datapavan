@@ -17,9 +17,11 @@ import org.visadahyu.datapavan.safety.ScanShare
 class ScanService : Service() {
     private val binder = object : Binder() {
         override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
-            if (code != ScanShare.READ) return super.onTransact(code, data, reply, flags)
+            if (code != ScanShare.ASK) return super.onTransact(code, data, reply, flags)
             if (getCallingUid() != Process.myUid()) return false
-            reply?.writeString(SessionMemory.scan)
+            // Asked one way and answered one way: never a synchronous call into this process, which Android may have
+            // frozen (ScanShare.ASK).
+            ScanShare.answer(data, SessionMemory.scan)
             return true
         }
     }
