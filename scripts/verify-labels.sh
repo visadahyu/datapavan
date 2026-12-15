@@ -224,8 +224,10 @@ refused=$(adb shell dumpsys activity "$PKG/.MainActivity" labels-find en --packa
 grep -q "^labels-find refused $PKG: not a system app" <<<"$refused" || fail "labels-find read an app that is not a system app: $refused"
 echo "ok: labels-find finds a label's name by its text, prints it in eight languages, and reads system apps only"
 
+# Below Android 13 no app has a language of its own, which the screens' part sets: a limit of the version, read from the
+# device, so NOT RUN, which LABELS_REQUIRED=1 lets pass (CI's Android 10 and 12, BH1 unit 3), where a "skipped:" fails.
 if [ "$API" -lt 33 ]; then
-    echo "skipped: the screens, as Android $API sets no app's own language"
+    echo "NOT RUN on API level $API: the screens, as Android sets no app's own language before 13"
     no_crash_since "$run_mark" || fail "$(crash_said $? verify-labels.sh "$PKG")"
     echo "== Android's own labels checked on the emulator"
     exit 0

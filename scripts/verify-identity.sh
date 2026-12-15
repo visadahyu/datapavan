@@ -214,11 +214,18 @@ vendor_build=$(build_of vendor)
 echo "ok: the probe reads system $system_build and vendor $vendor_build"
 [ "${system_build#*/}" = "${vendor_build#*/}" ] || echo "note: the system's incremental is not the vendor's on this image"
 
-# 4, the probe's half: its second key fails with code 8.
-if [ "$sdk" -ge 31 ]; then
+# 4, the probe's half: its second key fails with code 8. Android 12 has the second key (setDevicePropertiesAttestationIncluded,
+# API 31) but gives apps no numeric code (KeyStoreException.getNumericErrorCode, API 33): there the key must fail in the
+# keystore, and the code says NOT RUN (dp-api31, 2026-12-15, BH1 unit 3).
+if [ "$sdk" -ge 33 ]; then
     grep -q '^key props generate failed .*\[numeric=8\]' <<<"$probe" ||
         fail "the probe's second key did not fail with code 8: $(grep '^key props' <<<"$probe" | head -2)"
     echo "ok: the probe's second key fails with code 8"
+elif [ "$sdk" -ge 31 ]; then
+    grep -q '^key props generate failed .*KeyStoreException' <<<"$probe" ||
+        fail "the probe's second key did not fail in the keystore: $(grep '^key props' <<<"$probe" | head -2)"
+    echo "ok: the probe's second key fails in the keystore"
+    echo "NOT RUN on API level $sdk: its code 8, which the keystore gives apps from Android 13 (API 33)"
 fi
 
 # 2. Developer options: 1, then 0, then deleted.
