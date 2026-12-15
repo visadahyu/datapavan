@@ -371,6 +371,36 @@ decision 4 after that day:
   off during the user's install; Google's verification and Play Protect dialogs are recorded and dismissed, never
   confirmed, and nothing is sent for a scan; an install that cannot finish makes the row `in part`, with the reason.
 
+**Accepted 2026-12-15 by the maintainer** («Accept all four»), for roadmap step M4, the gaps report's G9:
+
+- **A behaviour more, `lockdown`:** with always-on VPN and "Block connections without VPN" set for a lab VPN that
+  forwards nothing and takes every app and every route, what leaves the virtual phone outside the tunnel while the
+  tunnel is up, and whose it is. Measured on decision 2's versions: an idle window and a control with no VPN, then
+  lockdown with the tunnel up; network events (mobile data and airplane mode toggled) in the control and in lockdown;
+  Private DNS off; the emulator's capture, Android's per-UID and per-tag traffic counters of the cellular network, and
+  the VPN's own log read in each. Lockdown with no tunnel up is not measured here: DNS leaving while the VPN is down was
+  reported by Mullvad in 2024, and testing a reported flaw is the analysis machine's (ADR 0051).
+  - **Public sources:** Android's developer guide on VPNs (the switch blocks "any network traffic that doesn't use the
+    VPN"); the `DevicePolicyManager` reference ("System apps can always bypass VPN"; the lockdown allowlist);
+    `VpnService.protect()`; Google's comment on issue 250529027 (connectivity checks, privileged apps, IWLAN and
+    tethering exempted, as intended); Mullvad's 2022 post (connectivity checks on Android 13).
+  - **Sources and routes for this behaviour:** AOSP's code and its comments at a release tag count as a source weaker
+    than a reference page, only to define which UIDs are privileged (netd's PERMISSION_SYSTEM set). A flow in a
+    documented class (the connectivity check; a privileged component's own flow) takes route 1 with its sources; any
+    other flow outside the tunnel takes route 2. The offloads reported in 2026 are cited and never reproduced.
+- **The VPN under test** (decision 1): none of Advanced's; the reference observer alone is the VPN, as a sink, and the
+  rows' `observers` field says so, with the reason (Advanced forwards apps' traffic outside its tunnel by design).
+- **Lab apps:** the reference observer stores a mode set on its screen and uses it when Android starts it, and dumps
+  its mode and `isLockdownEnabled`; no lab app calls a keepalive offload or a QUIC close-payload API, and the lab's
+  check fails one that does. Lab apps as decision 1 says.
+- **Runs:** `lockdown` runs alone (it drives Android's VPN screen and uses the lab's server).
+- **What Advanced shows** (decision 3): Advanced recommends lockdown and fails closed; it does not see traffic that
+  Android sends outside its tunnel, and says so for the connectivity checks (ADR 0042). Proposed words, in the public
+  reference's terms (strings under ADR 0030): "Even with 'Block connections without VPN', Android sends some traffic
+  outside the VPN: its connectivity checks, and traffic of system apps."
+- **Settings:** a run sets always-on and lockdown, and Private DNS off, on Android's own screens, as a user does; the
+  network's events (mobile data, airplane mode) are toggled over adb and named as such.
+
 ## Sources
 
 - Android 10 privacy changes: https://developer.android.com/about/versions/10/privacy/changes (read on 2026-11-14)
@@ -398,6 +428,20 @@ decision 4 after that day:
 - Google's issue tracker, 37095758, "Allow Multiple VPN interfaces to be active simultaneously" (a feature request of
   2016, closed as "Won't Fix (Obsolete)" in 2020): https://issuetracker.google.com/issues/37095758 (read on 2026-12-12)
 - Custom Tabs overview: https://developer.chrome.com/docs/android/custom-tabs
+- Android's developer guide, "VPN" (always-on VPN, blocked connections): https://developer.android.com/develop/connectivity/vpn
+  (read on 2026-12-15)
+- `DevicePolicyManager.setAlwaysOnVpnPackage` (the lockdown allowlist; "System apps can always bypass VPN"):
+  https://developer.android.com/reference/android/app/admin/DevicePolicyManager
+- `VpnService.protect()`: https://developer.android.com/reference/android/net/VpnService
+- Google's issue tracker, 250529027, "Add option to disable connectivity checks when VPN lockdown is enabled" (Mullvad,
+  2022; Won't Fix, Intended Behavior, Google's comment of 2022-10-06): https://issuetracker.google.com/issues/250529027
+  (read on 2026-12-15)
+- Google's issue tracker, 249990229, "Incorrect VPN lockdown documentation" (Mullvad, 2022; an open bug):
+  https://issuetracker.google.com/issues/249990229 (read on 2026-12-15)
+- Mullvad, "Android leaks connectivity check traffic", 2022-10-10:
+  https://mullvad.net/en/blog/2022/10/10/android-leaks-connectivity-check-traffic/
+- Mullvad, "DNS traffic can leak outside the VPN tunnel on Android", 2024-05-03:
+  https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android
 - NetGuard FAQ, items 8 and 66: https://github.com/M66B/NetGuard/blob/master/FAQ.md (read on 2026-11-14)
 - PCAPdroid FAQ, "I see the 'unknown' app in PCAPdroid": https://emanuele-f.github.io/PCAPdroid/faq (read on
   2026-11-14)
