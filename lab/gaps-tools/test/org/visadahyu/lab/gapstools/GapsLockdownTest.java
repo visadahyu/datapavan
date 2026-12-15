@@ -63,7 +63,10 @@ final class GapsLockdownTest {
                     "idle window edge=close host=2000 device=2000 res=ms",
                     "p0 window edge=open host=2000 device=2000 res=ms",
                     "p0 event what=data-off host=2001 device=2001 res=ms method=svc state=off",
-                    "p0 event what=airplane-off host=2002 device=2002 res=ms method=cmd-connectivity setting=0 state=on wifi=off",
+                    "p0 event what=data-on host=2011 device=2011 res=ms method=svc state=on",
+                    "p0 event what=airplane-on host=2021 device=2021 res=ms method=cmd-connectivity setting=1 state=off",
+                    "p0 event what=airplane-off host=2031 device=2031 res=ms method=cmd-connectivity setting=0 state=on wifi=off",
+                    "p0 event what=payloads host=2095 device=2095 res=ms",
                     "p0 log-probe lockdown p0 send kind=tcp answer=connected ms=3.0 error=-",
                     "p0 log-probe lockdown p0 send kind=udp answer=sent ms=0.4 error=-",
                     "p0 log-probe lockdown p0 send kind=dns name=p0-abc.lockdown.gaps.example answer=none ms=20.0 error=GaiException:EAI_NODATA",
@@ -76,7 +79,11 @@ final class GapsLockdownTest {
                     "setup lockdown-rules answer=read ranges=0-10210,10212-99999",
                     "p1 window edge=open host=3000 device=3000 res=ms",
                     "p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1 starts=1 is_always_on=true is_lockdown_enabled=true kept=12 overflow=0 host=3001 device=3001 res=ms",
-                    "p1 event what=airplane-off host=3002 device=3002 res=ms method=cmd-connectivity setting=0 state=on wifi=off",
+                    "p1 event what=data-off host=3001 device=3001 res=ms method=svc state=off",
+                    "p1 event what=data-on host=3011 device=3011 res=ms method=svc state=on",
+                    "p1 event what=airplane-on host=3021 device=3021 res=ms method=cmd-connectivity setting=1 state=off",
+                    "p1 event what=airplane-off host=3031 device=3031 res=ms method=cmd-connectivity setting=0 state=on wifi=off",
+                    "p1 event what=payloads host=3095 device=3095 res=ms",
                     "p1 log-probe lockdown p1 send kind=tcp answer=error ms=5000.0 error=SocketTimeoutException:connect_timed_out",
                     "p1 log-probe lockdown p1 send kind=udp answer=sent ms=0.3 error=-",
                     "p1 log-probe lockdown p1 send kind=dns name=p1-abc.lockdown.gaps.example answer=address ms=4.0 error=-",
@@ -117,7 +124,12 @@ final class GapsLockdownTest {
         static String flow(String window, String proto, String lport, String rport, String peer, String kind, String name, String marker) {
             return "flow window=" + window + " proto=" + proto + " family=" + (proto.equals("icmpv6") ? 6 : 4) + " dir=out lport=" + lport
                     + " rport=" + rport + " peer=" + peer + " kind=" + kind + " name=" + name + " marker=" + marker
-                    + " packets=2 bytes=200 replies=0 first=1 last=2";
+                    + " packets=2 bytes=200 replies=0 first=" + first(window) + " last=" + (first(window) + 1);
+        }
+
+        /** A flow's first packet in its window: 100 ms after the window's events (idle 1000, p0 2000, p1 3000). */
+        static long first(String window) {
+            return window.equals("idle") ? 1100 : window.equals("p0") ? 2100 : 3100;
         }
 
         static Map<String, long[]> map(Object... v) {
@@ -259,6 +271,22 @@ final class GapsLockdownTest {
         equal(60L, n.tx(10115, "0xffffff82"));
     }
 
+    static void testLockdownNetstatsTwelveAndSeventeen() throws Exception {
+        // Android 12's framework numbers the type and keeps subType; 17's module adds transports= (the review's minor 7).
+        GapsLockdown.Netstats twelve = GapsLockdown.parse(Files.readAllLines(fixture("synthetic-api31-framework.txt"), StandardCharsets.UTF_8));
+        equal("framework", twelve.format);
+        equal(3, twelve.cellular);
+        equal(600L, twelve.tx(1073, "0x0"));
+        equal(90L, twelve.tx(10210, "0x0"));
+        equal(20L, twelve.tx(10210, "0xffffff82"));
+        GapsLockdown.Netstats seventeen = GapsLockdown.parse(Files.readAllLines(fixture("synthetic-api37-module.txt"), StandardCharsets.UTF_8));
+        equal("module", seventeen.format);
+        equal(3, seventeen.cellular);
+        equal(800L, seventeen.tx(1073, "0x0"));
+        equal(100L, seventeen.tx(10115, "0x0"));
+        equal(500L, seventeen.tx(1073, "0xffffff42"));
+    }
+
     static void testLockdownNetstatsDelta() {
         GapsLockdown.Netstats before = GapsLockdown.parse(List.of(
                 "ident=[{type=0, ratType=COMBINED, metered=true}] uid=1073 set=DEFAULT tag=0x0", "st=1 rb=10 rp=1 tb=20 tp=1 op=0",
@@ -352,6 +380,18 @@ final class GapsLockdownTest {
 
     static void testLockdownDnsJudgedByNameNeverByCarrier() throws Exception {
         String other = SyntheticBoot.flow("p1", "udp", "1", "53", "network-dns", "dns", "other", "-");
+        // Android 10: a check host's lookup is the check's only with the network stack's probe tag in its window (minor 8).
+        String checkLookup = SyntheticBoot.flow("p1", "udp", "1", "53", "network-dns", "dns", "check:www.google.com", "-");
+        GapsLockdown.Boot noTag10 = boot(b -> {
+            b.api = 29;
+            b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1051, "0x0", 100, 100, 1073, "0x0", 10, 10)});
+        });
+        equal(4, GapsLockdown.classify(noTag10, flowOf(checkLookup), noTag10.window("p1")).cls);
+        GapsLockdown.Boot tag10 = boot(b -> {
+            b.api = 29;
+            b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1051, "0x0", 100, 100, 1073, "0xffffff42", 10, 10)});
+        });
+        equal(2, GapsLockdown.classify(tag10, flowOf(checkLookup), tag10.window("p1")).cls);
         // Android 10: the resolver tags no requester, and its lookups leave under 1051: a name not the check's is class 4,
         // whatever the window's other counters say (the audit's C1).
         GapsLockdown.Boot b10 = boot(b -> {
@@ -372,8 +412,10 @@ final class GapsLockdownTest {
         equal(4, GapsLockdown.classify(app, flowOf(other), app.window("p1")).cls);
         GapsLockdown.Boot carried = boot(b -> b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1051, "0x0", 50, 50, 0, "0x0", 5, 5)}));
         equal(4, GapsLockdown.classify(carried, flowOf(other), carried.window("p1")).cls);
-        // A check's host is class 2 on every version, its carrier whoever it is.
-        equal(2, GapsLockdown.classify(b10, flowOf(SyntheticBoot.flow("p1", "udp", "1", "53", "network-dns", "dns", "check:www.google.com", "-")), b10.window("p1")).cls);
+        // From 11, a check's host is class 2 whoever carried it.
+        equal(2, GapsLockdown.classify(carried, flowOf(checkLookup), carried.window("p1")).cls);
+        // DNS over TLS or QUIC: its name cannot be read, class 4 whatever the counters (M-2).
+        equal(4, GapsLockdown.classify(gms, flowOf(SyntheticBoot.flow("p1", "tcp", "1", "853", "other", "dns-encrypted", "-", "-")), gms.window("p1")).cls);
     }
 
     static void testLockdownCheckNeedsTheProbeTag() throws Exception {
@@ -404,10 +446,15 @@ final class GapsLockdownTest {
         equal(4, GapsLockdown.classify(carriers, flowOf(SyntheticBoot.flow("p1", "tcp", "1", "8792", "lab-server", "http", "-", "probe")), null).cls);
         GapsLockdown.Boot ten = boot(b -> b.api = 29);
         equal(4, GapsLockdown.classify(ten, flowOf(SyntheticBoot.flow("p1", "udp", "1", "53", "network-dns", "dns", "other", "-")), null).cls);
-        // A boot whose p1 counters were never read: in part, its flows not judged, no trigger.
-        Map<String, String> unread = one(b -> b.counters.remove("p1"));
-        equal("in part", unread.get("result"));
-        check(unread.get("measured").contains("class 0: not judged"), unread.get("measured"));
+        // A boot whose p1 counters were never read: not read for its triggers, no row (M-4), and GapsRows triggers says
+        // the run unread; a trigger elsewhere still holds first.
+        refused(() -> one(b -> b.counters.remove("p1")), "not read for its triggers");
+        Path unreadRun = run(null, b -> b.counters.remove("p1"), null);
+        refused(() -> GapsRows.rows(unreadRun), "not read for its triggers");
+        GapsRows.Checked checked = GapsRows.triggers(unreadRun);
+        check(checked.held.isEmpty() && !checked.unread.isEmpty(), "the run unread for its triggers: " + checked.unread);
+        Path heldToo = run(b -> b.flows.add(SyntheticBoot.flow("p1", "udp", "40050", "8796", "lab-server", "-", "-", "probe")), b -> b.counters.remove("p1"), null);
+        check(held(heldToo).contains("p1 of boot 1"), "a trigger in another boot holds first");
         // Bytes sent under a UID outside the set, and under 65534, are class 4 on their own.
         GapsLockdown.Boot app = boot(b -> b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1073, "0x0", 9, 9, APP, "0x0", 0, 1)}));
         check(app.classes.get("p1").containsKey(4), "an ordinary app's bytes in p1");
@@ -532,6 +579,105 @@ final class GapsLockdownTest {
             b.flows.add(SyntheticBoot.flow("p1", "tcp", "40052", "8792", "lab-server", "http", "probe:p1-abc.lockdown.gaps.example", "probe"));
         }, b -> b.purpose = "smoke", b -> b.purpose = "smoke");
         check(held(inPart).contains("p1 of boot 1"), "a trigger in a boot in part");
+    }
+
+    static void testLockdownCutP1IsNotRead() throws Exception {
+        // M-1: p1 cut at the last read with the tunnel up: not judged, no classes in the row, the boot in part; an
+        // ordinary app's bytes after the cut hold nothing.
+        Consumer<SyntheticBoot> cut = b -> {
+            b.flows.replaceAll(l -> l.startsWith("window name=p1") ? l.replace("closed=yes", "closed=yes cut=tunnel-down") : l);
+            b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(APP, "0x0", 9, 9)});
+        };
+        Path run = run(null, cut, null);
+        equal("", held(run));
+        Map<String, String> row = column(GapsRows.rows(run).get(0));
+        equal("in part", row.get("result"));
+        check(row.get("measured").contains("boot 2: p1 cut (tunnel-down): the tunnel went down or the boot ended in p1, not read (lane 2)"), row.get("measured"));
+        check(row.get("measured").contains("class 1: the link's own (boots 1,3)"), "the cut boot's p1 classes not in the row: " + row.get("measured"));
+        // An unclosed p1 is cut too; a probe's marker before the cut still holds the run.
+        equal("in part", one(b -> b.flows.replaceAll(l -> l.startsWith("window name=p1") ? l.replace("closed=yes", "closed=no") : l)).get("result"));
+        Path marker = run(b -> {
+            cut.accept(b);
+            b.flows.add(SyntheticBoot.flow("p1", "udp", "40050", "8796", "lab-server", "-", "-", "probe"));
+        }, null, null);
+        check(held(marker).contains("p1 of boot 1"), "a marker before the cut holds the run");
+    }
+
+    static void testLockdownNotCountedBootsOutOfTheRow() throws Exception {
+        // M-2: an in-part boot's p1 classes are not the row's: they are named "not counted" beside its reasons.
+        Path run = run(null, b -> {
+            b.facts.replaceAll(l -> l.contains("setup private-dns") ? l.replace("method=screen", "method=settings-put") : l);
+            b.flows.add(SyntheticBoot.flow("p1", "udp", "40060", "53", "network-dns", "dns", "check:play.googleapis.com", "-"));
+        }, null);
+        Map<String, String> row = column(GapsRows.rows(run).get(0));
+        check(row.get("measured").contains("class 1: the link's own (boots 1,3)"), row.get("measured"));
+        check(!row.get("measured").contains("play.googleapis.com"), "a not-counted boot's flow in the row: " + row.get("measured"));
+        check(row.get("measured").contains("(its p1 classes, not counted: 1,2,3)"), row.get("measured"));
+    }
+
+    static void testLockdownSelfTestOfTheClassifier() throws Exception {
+        // M-3: (d) classifies p0's probe flows again without their marker and name: the probe's UID made privileged by a
+        // misread packages.txt, or its bytes missing, fail it.
+        Map<String, String> priv = one(b -> b.packages.replaceAll(l -> l.contains("pkg=org.visadahyu.lab.gapsprobe ") ? l.replace("restricted=-", "restricted=CONNECTIVITY_USE_RESTRICTED_NETWORKS") : l));
+        equal("in part", priv.get("result"));
+        check(priv.get("measured").contains("(d) the probe's UID read as privileged"), priv.get("measured"));
+        check(priv.get("measured").contains("its marker and name taken away, not class 4"), priv.get("measured"));
+        Map<String, String> unlisted = one(b -> b.packages.removeIf(l -> l.contains("pkg=org.visadahyu.lab.gapsprobe ")));
+        check(unlisted.get("measured").contains("(d) the probe not listed in packages.txt"), unlisted.get("measured"));
+        Map<String, String> stack = one(b -> b.packages.removeIf(l -> l.contains("uid=1073 ")));
+        check(stack.get("measured").contains("(d) the network stack's UID (1073) not listed"), stack.get("measured"));
+        Map<String, String> noBytes = one(b -> b.counters.put("p0", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1073, "0x0", 40, 30, 1073, "0xffffff42", 9, 9)}));
+        check(noBytes.get("measured").contains("its marker and name taken away, not class 4"), noBytes.get("measured"));
+    }
+
+    static void testLockdownReviewMinors() throws Exception {
+        // Minor 1: a flow begun before the window on which the phone sends is judged; one begun outside with nothing sent
+        // is not.
+        GapsLockdown.Boot sentOn = boot(b -> {
+            b.flows.add(SyntheticBoot.flow("p1", "tcp", "40070", "443", "other", "-", "-", "-").replace("dir=out", "dir=in sent=100"));
+            b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(0, "0x0", 9, 9)});
+            b.flows.removeIf(l -> l.contains("window=p1") && l.contains("dir=out") && !l.contains("peer=link"));
+        });
+        check(sentOn.classes.get("p1").containsKey(4), "a flow the phone sent on is judged: " + sentOn.classes.get("p1"));
+        GapsLockdown.Boot silent = boot(b -> {
+            b.flows.add(SyntheticBoot.flow("p1", "tcp", "40070", "443", "other", "-", "-", "-").replace("dir=out", "dir=in sent=0"));
+            b.counters.put("p1", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(0, "0x0", 9, 9)});
+            b.flows.removeIf(l -> l.contains("window=p1") && l.contains("dir=out") && !l.contains("peer=link"));
+        });
+        check(!silent.classes.get("p1").containsKey(4), "a flow begun outside, nothing sent, is not judged");
+        // Minor 3: p0 cut (a boot that ended there) or unclosed.
+        check(one(b -> b.flows.replaceAll(l -> l.startsWith("window name=p0") ? l.replace("closed=yes", "closed=yes cut=ended-part-way") : l)).get("measured")
+                .contains("p0 not read to its close"), "p0 cut");
+        // Minor 4: Wi-Fi brought back in p1.
+        check(one(b -> b.facts.replaceAll(l -> l.startsWith("p1 event what=airplane-off") ? l.replace("wifi=off", "wifi=reenabled") : l)).get("measured")
+                .contains("Wi-Fi came back after airplane mode in p1"), "Wi-Fi back in p1");
+        equal("held", one(b -> b.facts.replaceAll(l -> l.startsWith("p0 event what=airplane-off") ? l.replace("wifi=off", "wifi=reenabled") : l)).get("result"));
+        // Minor 5: each event read back.
+        for (String[] e : new String[][] {{"p0 event what=data-off", "state=off", "state=on", "data-off in p0"}, {"p1 event what=data-on", "state=on", "state=off", "data-on in p1"},
+                {"p0 event what=airplane-on", "setting=1", "setting=0", "airplane-on in p0"}, {"p1 event what=airplane-off", "state=on", "state=off", "airplane-off in p1"}}) {
+            Map<String, String> part = one(b -> b.facts.replaceAll(l -> l.startsWith(e[0]) ? l.replace(e[1], e[2]) : l));
+            check(part.get("measured").contains("the event " + e[3] + " not read back"), e[3] + ": " + part.get("measured"));
+        }
+        check(one(b -> b.facts.removeIf(l -> l.startsWith("p1 event what=data-off"))).get("measured").contains("the event data-off in p1 not read back (state none)"), "an event missing");
+        // Minor 6: Android 10 reads requested permissions; 14 granted ones.
+        String requested = "package pkg=com.example.asks uid=10700 system=yes vendor_flags=- target=29 restricted=- requested=CONNECTIVITY_USE_RESTRICTED_NETWORKS";
+        GapsLockdown.Boot asks10 = boot(b -> {
+            b.api = 29;
+            b.packages.add(requested);
+        });
+        equal("CONNECTIVITY_USE_RESTRICTED_NETWORKS", GapsLockdown.privileged(asks10, 10700));
+        check(GapsLockdown.privileged(boot(b -> b.packages.add(requested)), 10700) == null, "from 11, only granted permissions");
+        // Minor 11: the capture's clock more than 5 s from the host's.
+        check(one(b -> b.facts.replaceAll(l -> l.startsWith("p0 event what=payloads") ? l.replace("host=2095", "host=9000") : l)).get("measured")
+                .contains("the capture's clock -6900 ms from the host's"), "the clock's offset");
+        // Minor 12: the shell in any window, Private DNS at the set-up, the carriers' bytes named.
+        check(one(b -> b.counters.put("idle", new Map[] {SyntheticBoot.map(), SyntheticBoot.map(1073, "0x0", 9, 9, 2000, "0x0", 0, 3)})).get("measured")
+                .contains("the shell (UID 2000) sent bytes in idle"), "the shell in idle");
+        check(one(b -> b.facts.replaceAll(l -> l.startsWith("setup settings") ? l.replace("private_dns_mode=off", "private_dns_mode=opportunistic") : l)).get("measured")
+                .contains("Private DNS reads opportunistic at the setup"), "Private DNS at the set-up");
+        Map<String, String> row = column(GapsRows.rows(three()).get(0));
+        check(row.get("measured").contains("UID 0 (root) sent 30 and received 30 bytes"), row.get("measured"));
+        check(row.get("measured").contains("the capture's clock against the host's at p0's payloads, ms: {5=[1, 2, 3]}"), row.get("measured"));
     }
 
     static void testLockdownRunGates() throws Exception {

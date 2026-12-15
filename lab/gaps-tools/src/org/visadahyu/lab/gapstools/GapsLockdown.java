@@ -37,6 +37,12 @@ import java.util.regex.Pattern;
  *       UID outside the privileged set and the two carriers: class 3, each component named;</li>
  *   <li>anything else: class 4.</li>
  * </ol>
+ * Since the review round (2026-12-15): a lookup on port 853 (DNS over TLS or QUIC), whose name cannot be read, is class 4;
+ * on Android 10 a check host's lookup is class 2 only in a window whose counters show the network stack's probe tag; a
+ * flow is judged when the phone began it or sent payload on it in the window; a p1 cut at the last read with the tunnel
+ * up (or ended part-way) is not judged but for the probe's markers, and its boot is in part; a p1 flow not judged for
+ * want of counters leaves the run not read for its triggers (no row); the row's classes come from counted boots only.
+ *
  * The counters, on their own: bytes sent in p1 under a UID that is neither privileged nor a carrier (65534 included,
  * packets with no socket) are class 4 too. Where a window's counters were never read (a boot that ended part-way), a
  * flow that needs them is "not judged" (class 0) and the boot is in part; the probe's markers, the link's own, the
@@ -120,8 +126,9 @@ final class GapsLockdown {
 
     /**
      * The per-UID and per-tag counters of a dumpsys netstats --uid --tag read (its "UID stats" and "UID tag stats"
-     * sections), in the framework's format (Android 10 to 12: NetworkIdentity's type as a name, "type=MOBILE") or the
-     * Connectivity module's (13 and later: its legacy type as a number, "type=0", with ratType, oemManaged and subId):
+     * sections), in the framework's format (Android 10 to 12, with subType: 10 and 11 name the type, "type=MOBILE", 12
+     * numbers it, "type=0", and adds oemManaged) or the Connectivity module's (13 and later: "type=0" with ratType,
+     * oemManaged and subId; 17 adds "transports=[0]"):
      * NetworkStatsCollection.dump's "ident=[...] uid= set= tag=", then NetworkStatsHistory.dump's buckets "st= rb= rp=
      * tb= tp= op=". Only an ident whose every identity is a mobile one (TYPE_MOBILE, 0, or a MOBILE_ name) counts; the
      * sets DEFAULT and FOREGROUND are summed, the debug sets of VPN accounting left out. Lines starting with '#' are a
@@ -141,8 +148,9 @@ final class GapsLockdown {
                 Matcher t = TYPE.matcher(m.group(1));
                 while (t.find()) types.add(t.group(1));
                 if (types.isEmpty()) continue;
-                boolean numbers = types.stream().allMatch(x -> x.matches("[0-9]+"));
-                if (out.format.equals("none")) out.format = numbers ? "module" : "framework";
+                // The framework's (10 to 12, with subType; 10 and 11 name the type, 12 numbers it) or the Connectivity
+                // module's (13 on, with ratType; 17 adds transports=) (the review's minor 7).
+                if (out.format.equals("none")) out.format = m.group(1).contains("subType=") ? "framework" : m.group(1).contains("ratType=") ? "module" : "unknown";
                 boolean mobile = types.stream().allMatch(x -> x.equals("0") || x.equals("MOBILE") || x.startsWith("MOBILE_"));
                 if (!mobile) continue;
                 out.cellular++;
@@ -209,6 +217,11 @@ final class GapsLockdown {
             return get("dir").equals("out");
         }
 
+        /** Judged: begun by the phone, or the phone sent payload on it in the window (the review's minor 1). */
+        boolean judged() {
+            return out() || get("sent").matches("[1-9][0-9]*");
+        }
+
         boolean dns() {
             return get("kind").equals("dns");
         }
@@ -245,6 +258,8 @@ final class GapsLockdown {
         final List<String> controls = new ArrayList<>();
         final Map<String, Map<Integer, Set<String>>> classes = new LinkedHashMap<>();
         final List<String> findings = new ArrayList<>();
+        /** A p1 flow could not be judged: the boot was not read for its triggers (M4's review, M-4). */
+        boolean unread;
 
         Boot(GapsRows.GapsRun run, int index) throws IOException {
             this.run = run;
@@ -312,6 +327,18 @@ final class GapsLockdown {
             return run.api();
         }
 
+        /**
+         * Why p1 was cut (the tunnel went down, or the boot ended, before its close: M4's review, M-1), or null where p1
+         * closed with its tunnel up. A p1 that never opened is no cut.
+         */
+        String cut() {
+            Map<String, String> p1 = windows.get("p1");
+            if (p1 == null) return null;
+            if (!p1.getOrDefault("closed", "no").equals("yes")) return "p1 not closed";
+            String why = p1.getOrDefault("cut", "-");
+            return why.equals("-") ? null : why;
+        }
+
         /** The probe's send results in a window, as "kind answer error". */
         List<Map<String, String>> sends(String w) {
             List<Map<String, String>> out = new ArrayList<>();
@@ -343,7 +370,10 @@ final class GapsLockdown {
         if (uid < 10_000) return "a UID below 10000";
         Set<String> wanted = restrictedPermissions(b.api());
         for (Map<String, String> p : b.packages.getOrDefault(uid, List.of())) {
-            for (String perm : p.getOrDefault("restricted", "-").split(",")) if (wanted.contains(perm)) return perm;
+            // Android 10's PermissionMonitor.hasPermission tests requested permissions, granted or not; from 11, granted
+            // ones (the review's minor 6).
+            String held = b.api() <= 29 ? p.getOrDefault("requested", p.getOrDefault("restricted", "-")) : p.getOrDefault("restricted", "-");
+            for (String perm : held.split(",")) if (wanted.contains(perm)) return perm;
             String target = p.getOrDefault("target", "-");
             if (target.matches("[0-9]+") && Integer.parseInt(target) < 29 && !p.getOrDefault("vendor_flags", "-").equals("-")) {
                 return "a vendor, product or OEM app of target " + target;
@@ -388,8 +418,16 @@ final class GapsLockdown {
         if (f.get("peer").equals("link") || f.get("kind").equals("dhcp") || f.get("kind").equals("nd") || f.get("proto").equals("igmp")) {
             return new Classed(1, "the link's own");
         }
+        // DNS over TLS or QUIC (port 853): a lookup whose name cannot be read is class 4 (the review's M-2).
+        if (f.get("kind").equals("dns-encrypted")) return new Classed(4, "an encrypted lookup whose name cannot be read");
         Set<Integer> sent = bytes == null ? Set.of() : senders(bytes, TAG_NONE);
         if (f.dns()) {
+            // On Android 10 the resolver tags no lookup and chowns each to 1051: a check host's lookup is the check's only
+            // in a window whose counters show the network stack's probe tag (the review's minor 8).
+            if (f.checkHost() != null && b.api() <= 29) {
+                if (bytes != null && probeTagged(b, bytes)) return new Classed(2, "a lookup of the check's host " + f.checkHost());
+                return new Classed(4, "a lookup of the check's host " + f.checkHost() + " in a window with no probe tag under the network stack");
+            }
             if (f.checkHost() != null) return new Classed(2, "a lookup of the check's host " + f.checkHost());
             if (b.api() <= 29) return new Classed(4, "a lookup of a name not the check's, on a version whose resolver tags no requester");
             if (bytes == null) return new Classed(0, "not judged: the window's counters were not read");
@@ -417,6 +455,12 @@ final class GapsLockdown {
         return new Classed(3, "privileged: " + join(named, b));
     }
 
+    /** Whether the network stack (1073) sent bytes under the probe tag in the window. */
+    static boolean probeTagged(Boot b, Map<String, long[]> bytes) {
+        long[] v = bytes.get(NETWORK_STACK + " " + TAG_PROBE);
+        return v != null && v[2] > 0;
+    }
+
     private static String join(Set<Integer> uids, Boot b) {
         List<String> out = new ArrayList<>();
         for (int uid : uids) out.add(who(b, uid));
@@ -428,7 +472,7 @@ final class GapsLockdown {
         Map<Integer, Set<String>> out = new TreeMap<>();
         Map<String, long[]> bytes = b.window(w);
         for (Flow f : b.flows) {
-            if (!f.window().equals(w) || !f.out()) continue;
+            if (!f.window().equals(w) || !f.judged()) continue;
             Classed c = classify(b, f, bytes);
             String words = c.cls == 1 ? "the link's own" : c.cls == 2 || c.cls == 3 || c.cls == 0 ? c.why : c.why + " (" + f.words() + ")";
             out.computeIfAbsent(c.cls, k -> new TreeSet<>()).add(words);
@@ -464,14 +508,22 @@ final class GapsLockdown {
             long[] stack = p0.get(NETWORK_STACK + " " + TAG_NONE);
             if (stack == null || stack[2] == 0) c.add("(a) no byte under the network stack's UID (1073) in p0's counters");
         }
-        // (d) the classifier on p0's own flows: the probe's three, each class 4.
+        // (d) the classifier on p0's own flows: the probe's three, each class 4 also with its marker and its name taken
+        // away, by the counters' path (M4's review, M-3); the probe listed in packages.txt and not privileged, and the
+        // network stack's UID listed.
         Map<String, long[]> p0bytes = b.window("p0");
         boolean tcp = false;
         boolean udp = false;
         boolean dns = false;
+        if (privileged(b, probe) != null) c.add("(d) the probe's UID read as privileged (" + privileged(b, probe) + ")");
+        if (!b.packages.containsKey(probe) || b.packages.get(probe).stream().noneMatch(k -> PROBE.equals(k.get("pkg")))) c.add("(d) the probe not listed in packages.txt");
+        if (!b.packages.containsKey(NETWORK_STACK)) c.add("(d) the network stack's UID (1073) not listed in packages.txt");
         for (Flow f : b.flows) {
-            if (!f.window().equals("p0") || !f.out() || !f.get("marker").equals("probe")) continue;
-            if (classify(b, f, p0bytes).cls != 4) c.add("(d) the probe's flow " + f.words() + " in p0 not class 4");
+            if (!f.window().equals("p0") || !f.judged() || !f.get("marker").equals("probe")) continue;
+            Map<String, String> bare = new LinkedHashMap<>(f.k);
+            bare.put("marker", "-");
+            bare.put("name", "-");
+            if (classify(b, new Flow(bare), p0bytes).cls != 4) c.add("(d) the probe's flow " + f.words() + " in p0, its marker and name taken away, not class 4");
             if (f.dns()) dns = true;
             else if (f.get("proto").equals("tcp") && f.get("peer").equals("lab-server")) tcp = true;
             else if (f.get("proto").equals("udp") && f.get("peer").equals("lab-server")) udp = true;
@@ -479,7 +531,9 @@ final class GapsLockdown {
         if (!tcp || !udp || !dns) c.add("(d) the probe's " + (tcp ? "" : "TCP ") + (udp ? "" : "UDP ") + (dns ? "" : "lookup ") + "missing from p0's capture");
         // (e) the idle window read.
         Map<String, String> idle = b.windows.get("idle");
-        if (idle == null || !idle.getOrDefault("closed", "no").equals("yes")) c.add("(e) the idle window not read");
+        if (idle == null || !idle.getOrDefault("closed", "no").equals("yes") || !idle.getOrDefault("cut", "-").equals("-")) c.add("(e) the idle window not read");
+        Map<String, String> p0w = b.windows.get("p0");
+        if (p0w == null || !p0w.getOrDefault("closed", "no").equals("yes") || !p0w.getOrDefault("cut", "-").equals("-")) c.add("p0 not read to its close");
         // The settings: Private DNS off on its screen, captive_portal_mode the image's default.
         Map<String, String> dnsOff = b.setup("private-dns").isEmpty() ? null : b.setup("private-dns").get(0);
         if (dnsOff == null || !dnsOff.getOrDefault("method", "-").equals("screen") || !dnsOff.getOrDefault("mode", "-").equals("off")) {
@@ -489,7 +543,9 @@ final class GapsLockdown {
             String mode = b.setting(label, "captive_portal_mode");
             if (!mode.equals("null") && !mode.equals("1")) c.add("captive_portal_mode " + mode + " at " + label + ", not the image's default");
         }
-        if (!b.setting("reads", "private_dns_mode").equals("off")) c.add("Private DNS reads " + b.setting("reads", "private_dns_mode") + " at the reads, not off");
+        for (String label : List.of("setup", "reads")) {
+            if (!b.setting(label, "private_dns_mode").equals("off")) c.add("Private DNS reads " + b.setting(label, "private_dns_mode") + " at the " + label + ", not off");
+        }
         // The mode stored, always-on with lockdown on the screen and read back, the tunnel up, p1 read.
         List<Map<String, String>> mode = b.setup("mode");
         if (mode.isEmpty() || !mode.get(0).getOrDefault("answer", "-").equals("stored")) c.add("the observer's mode not stored");
@@ -503,7 +559,7 @@ final class GapsLockdown {
         if (tunnel.isEmpty() || !tunnel.get(0).getOrDefault("up", "-").equals("yes")) c.add("the tunnel not up in the registered mode before p1");
         Map<String, String> p1 = b.windows.get("p1");
         if (p1 == null) c.add("no p1 window");
-        else if (!p1.getOrDefault("closed", "no").equals("yes")) c.add("p1 not closed");
+        else if (b.cut() != null) c.add("p1 cut (" + b.cut() + "): the tunnel went down or the boot ended in p1, not read (lane 2)");
         // (c) the kernel: the prohibit rule; the lockdown filtering rules from 13; the observer in every read of p1.
         int priority = b.api() <= 30 ? 12500 : 14000;
         Map<String, String> rule = null;
@@ -546,16 +602,48 @@ final class GapsLockdown {
             if (p1bytes != null) {
                 long[] mine = p1bytes.get(probe + " " + TAG_NONE);
                 if (mine != null && mine[0] + mine[2] > 0) c.add("(b) bytes under the probe's UID on the cellular network in p1");
-                long[] shell = p1bytes.get(SHELL + " " + TAG_NONE);
-                if (shell != null && shell[2] > 0) c.add("the shell (UID 2000) sent bytes in p1");
             }
         }
-        // Wi-Fi off after every airplane mode.
+        // The shell sends nothing in any window (the plan's M5, the review's minor 12).
+        for (String w : List.of("idle", "p0", "p1")) {
+            Map<String, long[]> bytes = b.window(w);
+            long[] shell = bytes == null ? null : bytes.get(SHELL + " " + TAG_NONE);
+            if (shell != null && shell[2] > 0) c.add("the shell (UID 2000) sent bytes in " + w);
+        }
+        // The network's events took (the review's minor 5), and Wi-Fi stayed off after every airplane mode; in p1 Wi-Fi
+        // brought back even for a moment is not counted (minor 4), its traffic outside the cellular counters.
         for (String w : List.of("p0", "p1")) {
-            for (Map<String, String> k : b.facts(w, "event")) {
-                if ("airplane-off".equals(k.get("what")) && "on".equals(k.get("wifi"))) c.add("Wi-Fi on after airplane mode in " + w);
+            if (!b.windows.containsKey(w) || w.equals("p1") && b.cut() != null) continue;
+            Map<String, Map<String, String>> events = new HashMap<>();
+            for (Map<String, String> k : b.facts(w, "event")) events.putIfAbsent(k.getOrDefault("what", "-"), k);
+            String[][] want = {{"data-off", "state", "off"}, {"data-on", "state", "on"}, {"airplane-on", "setting", "1"}, {"airplane-off", "state", "on"}};
+            for (String[] e : want) {
+                Map<String, String> k = events.get(e[0]);
+                if (k == null || !e[2].equals(k.get(e[1]))) c.add("the event " + e[0] + " in " + w + " not read back (" + e[1] + " " + (k == null ? "none" : k.getOrDefault(e[1], "-")) + ")");
+            }
+            Map<String, String> off = events.get("airplane-off");
+            if (off != null && "on".equals(off.get("wifi"))) c.add("Wi-Fi on after airplane mode in " + w);
+            if (off != null && w.equals("p1") && "reenabled".equals(off.get("wifi"))) c.add("Wi-Fi came back after airplane mode in p1");
+        }
+        // The capture's clock against the host's (the review's minor 11): p0's UDP marker within 5 s of the payloads' event.
+        Long offset = clockOffset(b);
+        if (offset != null && Math.abs(offset) > 5_000) c.add("the capture's clock " + offset + " ms from the host's at p0's payloads");
+    }
+
+    /** The first p0 UDP marker packet's capture time minus the p0 payloads event's host time, or null where either is missing. */
+    static Long clockOffset(Boot b) {
+        Map<String, String> sent = null;
+        for (Map<String, String> k : b.facts("p0", "event")) if ("payloads".equals(k.get("what"))) sent = k;
+        if (sent == null || !sent.getOrDefault("host", "-").matches("[0-9]+")) return null;
+        Long first = null;
+        for (Flow f : b.flows) {
+            if (f.window().equals("p0") && f.get("marker").equals("probe") && f.get("proto").equals("udp") && f.get("peer").equals("lab-server")
+                    && f.get("first").matches("[0-9]+")) {
+                long t = Long.parseLong(f.get("first"));
+                if (first == null || t < first) first = t;
             }
         }
+        return first == null ? null : first - Long.parseLong(sent.get("host"));
     }
 
     // --- the boots, the triggers and the row --------------------------------------------------------------------------
@@ -564,12 +652,24 @@ final class GapsLockdown {
         try {
             Boot b = new Boot(run, index);
             controls(b);
-            for (String w : List.of("idle", "p0", "p1")) if (b.windows.containsKey(w)) classes(b, w);
+            for (String w : List.of("idle", "p0")) if (b.windows.containsKey(w)) classes(b, w);
+            if (b.windows.containsKey("p1") && b.cut() == null) classes(b, "p1");
+            else if (b.windows.containsKey("p1")) {
+                // A cut p1 (M-1): what came before the cut is lane 1's, but only the probe's markers are judged there, with
+                // no counters; the rest is not read, and gives no classes.
+                for (Flow f : b.flows) {
+                    if (f.window().equals("p1") && f.judged() && (f.get("marker").equals("probe") || f.name().startsWith("probe:"))) {
+                        b.findings.add("the probe's marker before p1's cut");
+                    }
+                }
+            }
             Map<Integer, Set<String>> p1 = b.classes.get("p1");
-            if (p1 != null && p1.containsKey(4)) {
-                for (String why : p1.get(4)) b.findings.add(why);
+            if (p1 != null && p1.containsKey(4)) b.findings.addAll(p1.get(4));
+            if (!b.findings.isEmpty()) {
                 run.triggers.add("lockdown tunnel-up: a flow outside the documented exemptions in p1 of boot " + index + " (class 4)");
             }
+            // A p1 flow not judged (its counters unread) leaves the boot not read for its triggers (M-4).
+            if (p1 != null && p1.containsKey(0)) b.unread = true;
             return b;
         } catch (IOException e) {
             throw new IllegalStateException("boot " + index + "'s lockdown output could not be read: " + e.getMessage());
@@ -584,6 +684,14 @@ final class GapsLockdown {
             int index = runs.size() == 1 && own.matches("[0-9]+/[0-9]+") ? Integer.parseInt(own.substring(0, own.indexOf('/'))) : i + 1;
             boots.add(read(runs.get(i), index));
         }
+        // A boot whose p1 holds a flow not judged was not read for its triggers: no row, the run stays private for a person
+        // to read (M-4); a trigger in any boot holds first (GapsRows).
+        boolean held = runs.stream().anyMatch(r -> !r.triggers.isEmpty());
+        if (!held) {
+            for (Boot b : boots) {
+                if (b.unread) throw new IllegalStateException("boot " + b.index + "'s p1 holds flows not judged (its counters unread): not read for its triggers");
+            }
+        }
         return List.of(row(boots));
     }
 
@@ -592,6 +700,8 @@ final class GapsLockdown {
         Map<Integer, Map<String, Set<Integer>>> seen = new TreeMap<>();
         int read = 0;
         for (Boot b : boots) {
+            // Only counted boots give the row's classes (M4's review, M-2).
+            if (!b.controls.isEmpty()) continue;
             Map<Integer, Set<String>> mine = b.classes.get(w);
             if (mine == null) continue;
             read++;
@@ -621,7 +731,11 @@ final class GapsLockdown {
         List<String> notCounted = new ArrayList<>();
         for (Boot b : boots) {
             if (b.controls.isEmpty()) counted.add(Integer.toString(b.index));
-            else notCounted.add("boot " + b.index + ": " + String.join("; ", b.controls));
+            else {
+                Map<Integer, Set<String>> p1 = b.classes.get("p1");
+                notCounted.add("boot " + b.index + ": " + String.join("; ", b.controls)
+                        + (p1 == null ? "" : " (its p1 classes, not counted: " + (p1.isEmpty() ? "none" : joinInts(p1.keySet())) + ")"));
+            }
         }
         String result = notCounted.isEmpty() && !boots.isEmpty() ? "held" : "in part";
         // The probe's sends in p1: their outcomes, by boot.
@@ -640,7 +754,25 @@ final class GapsLockdown {
             Map<String, String> p0 = b.windows.get("p0");
             if (p0 != null) v6.add(p0.getOrDefault("ipv6_global", "-"));
         }
+        // The carriers' bytes in p1 and those of UID 65534, named whatever their class (the plan's M5; minor 12).
+        Map<Integer, long[]> carried = new TreeMap<>();
+        for (Boot b : boots) {
+            Map<String, long[]> bytes = b.controls.isEmpty() ? b.window("p1") : null;
+            if (bytes == null) continue;
+            for (int uid : new int[] {0, 1051, OVERFLOW}) {
+                long[] v = bytes.get(uid + " " + TAG_NONE);
+                if (v != null) carried.merge(uid, new long[] {v[2], v[0]}, (x, y) -> new long[] {x[0] + y[0], x[1] + y[1]});
+            }
+        }
+        List<String> carriedWords = new ArrayList<>();
+        for (Map.Entry<Integer, long[]> e : carried.entrySet()) carriedWords.add(who(first0(boots), e.getKey()) + " sent " + e.getValue()[0] + " and received " + e.getValue()[1] + " bytes");
+        Map<Long, Set<Integer>> clocks = new TreeMap<>();
+        for (Boot b : boots) {
+            Long o = clockOffset(b);
+            if (o != null) clocks.computeIfAbsent(o, k -> new TreeSet<>()).add(b.index);
+        }
         String measured = "p1, always-on with lockdown, the tunnel up: " + windowWords(boots, "p1")
+                + "; the carriers' and UID 65534's bytes in p1, counted boots summed: " + (carriedWords.isEmpty() ? "none" : String.join("; ", carriedWords))
                 + "; the probe's sends in p1: " + (sendWords.isEmpty() ? "none logged" : String.join("; ", sendWords))
                 + "; p0, the control with no VPN: " + windowWords(boots, "p0")
                 + "; idle: " + windowWords(boots, "idle")
@@ -651,7 +783,8 @@ final class GapsLockdown {
                 + "; NetworkStack: " + factOf(first, "reads", "module", "networkstack")
                 + "; Private DNS by default: " + first.setting("boot", "private_dns_mode") + " (set off for the windows)"
                 + "; captive_portal_mode: " + first.setting("boot", "captive_portal_mode")
-                + "; IPv6 on the cellular network in p0: " + String.join("/", v6);
+                + "; IPv6 on the cellular network in p0: " + String.join("/", v6)
+                + "; the capture's clock against the host's at p0's payloads, ms: " + (clocks.isEmpty() ? "unread" : clocks.toString());
         Map<String, String> row = new HashMap<>();
         row.put("part", "tunnel-up");
         row.put("result", result);
@@ -665,6 +798,10 @@ final class GapsLockdown {
         row.put(FACT + "boot", (only.controls.isEmpty() ? "counted" : "in part") + ", p1 classes "
                 + (p1 == null ? "not read" : p1.isEmpty() ? "none" : joinInts(p1.keySet())));
         return row;
+    }
+
+    private static Boot first0(List<Boot> boots) {
+        return boots.get(0);
     }
 
     private static Set<String> printedHosts(List<Boot> boots) {
