@@ -13,6 +13,10 @@
     the lab's own. Its service is exported, so that another app's package queries match it as they match any VPN
     app's, and stays guarded by BIND_VPN_SERVICE, which only the system holds. ACCESS_NETWORK_STATE is for its
     self-read of its own VPN network through getAllNetworks.
+
+    M4 (ADR 0048's lockdown): its screen stores a mode (routes all, apps every) that the service takes when Android
+    starts it without extras, as it starts an always-on VPN app; its dump reads isAlwaysOn and isLockdownEnabled live.
+    No lab app calls a keepalive offload or a QUIC close-payload API (scripts/check.sh lab checks the dex).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.visadahyu.lab.gapsobserver">
