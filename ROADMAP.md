@@ -185,7 +185,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-13: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-15: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -253,6 +253,11 @@ on 2026-12-09), and the special access Android 10 does not let the audit read, w
 ([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), accepted by the maintainer on 2026-12-10).
 Their later steps, B and a watcher of the ops, are studied in the maintainer's notes of 2026-12-10; B's prototype is
 built on the branch `next`, to be decided after 0.2.1.
+The four records that 0.2.2's BH2 waits for are drafted and proposed on 2026-12-15, not yet accepted: the sensor log
+and the grant over USB ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)), traffic shapes and the
+destination split ([ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)), ranges for kinds of
+app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log
+([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)).
 
 The items, in order:
 

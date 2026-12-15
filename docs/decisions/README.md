@@ -8,8 +8,8 @@ When a decision changes, its record is edited to state the decision as it now st
 decision no longer holds is deleted. Git keeps the history (the maintainer, 2026-11-22). A record's number is
 never used again, and its numbered decisions, points and questions keep their numbers, since the code cites
 them: an item that no longer holds stays as "N. (Removed.)" (the numbering rule of the editions cleanup's brief).
-The numbers 0002 and 0029 are not used; 0028 is kept for the ranges of kinds of app from the lab (ADR 0025,
-point 5).
+The numbers 0002 and 0029 are not used; 0028 was kept for the ranges of kinds of app from the lab (ADR 0025,
+point 5), and holds them.
 
 | # | Decision | Status |
 |---|---|---|
@@ -40,7 +40,7 @@ point 5).
 | [0025](0025-guided-check-and-traffic-facts.md) | The guided check of one activity, and two traffic facts that need no comparison | Accepted |
 | [0026](0026-remediation-plan-v0.1.md) | The remediation plan's part for v0.1 | Accepted |
 | [0027](0027-app-structure-and-settings.md) | The app's structure and settings | Accepted |
-| 0028 | Kept for the ranges of kinds of app from the lab (ADR 0025, point 5) | – |
+| [0028](0028-ranges-for-kinds-of-app-from-the-lab.md) | Ranges for kinds of app, from the project's lab | Proposed |
 | 0029 | Not used | – |
 | [0030](0030-more-languages-reviewed-by-independent-models.md) | Spanish, Russian, Chinese and Arabic at launch, reviewed by independent models | Accepted |
 | [0031](0031-datapavan-basic-on-google-play.md) | Datapavan Basic on Google Play: its own package and key | Accepted, being built |
@@ -72,6 +72,9 @@ point 5).
 | [0057](0057-code-transparency-on-google-play.md) | Code transparency for Datapavan Basic on Google Play | Accepted |
 | [0058](0058-lookups-android-names-no-app-for.md) | Lookups Android names no app for | Accepted |
 | [0059](0059-special-access-android-10-cannot-read.md) | Special access Android 10 does not let the audit read | Accepted |
+| [0060](0060-sensor-log-and-the-usb-grant.md) | The sensor log, and Android's record of each app's last use through a grant made once over USB | Proposed |
+| [0061](0061-traffic-shapes-and-the-destination-split.md) | Traffic shapes and the split by kind of destination | Proposed |
+| [0062](0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Proposed |
 
 ## Template
 

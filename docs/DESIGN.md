@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.2 (draft, revised 2026-12-13: 0.2.2's plan, §13.3; three editions, ADR 0045; what apps sent while not in use, shown live, ADR 0046, accepted 2026-11-15; a profile for phones that may be searched, ADR 0047, accepted 2026-11-15; a lab probe of where stock Android leaves privacy tools blind or exposed, ADR 0048, accepted 2026-11-15; the editions' names and one version line, the maintainer, 2026-11-14; a signing key for each edition, ready to rotate, backed up in shares, ADR 0049, accepted 2026-11-15; mobile operators and SIM cards, ADR 0050, accepted 2026-11-15; two lanes of work and an isolated machine for suspect apps, ADR 0051, accepted 2026-11-15; apps' built-in proxies named, ADR 0052, proposed 2026-11-20, its fix round 2026-11-21, accepted 2026-11-25 with the proxy record's unit C; tracker blocking with a one-tap undo, ADR 0053, proposed 2026-11-21, accepted 2026-12-09; an ODoH relay of the project's own, ADR 0055, proposed 2026-11-22; Android's own labels read from the phone, ADR 0054, accepted 2026-11-21; the phone's identity in the audit, ADR 0056, proposed 2026-11-28, accepted 2026-12-09; the lab probe's amendment for M1, ADR 0048, accepted 2026-11-29; its disclosure deadline of 45 days, ADR 0048, accepted 2026-12-11; its behaviour one-vpn, ADR 0048, accepted 2026-12-11; its behaviour adb-trace, ADR 0048, accepted 2026-12-12; code transparency for Basic on Google Play, ADR 0057, proposed 2026-11-30, accepted 2026-12-09) |
+| Version | 0.2 (draft, revised 2026-12-15: the four ADRs before 0.2.2's BH2 proposed, ADRs 0028, 0060, 0061 and 0062; 0.2.2's plan, §13.3, 2026-12-13; three editions, ADR 0045; what apps sent while not in use, shown live, ADR 0046, accepted 2026-11-15; a profile for phones that may be searched, ADR 0047, accepted 2026-11-15; a lab probe of where stock Android leaves privacy tools blind or exposed, ADR 0048, accepted 2026-11-15; the editions' names and one version line, the maintainer, 2026-11-14; a signing key for each edition, ready to rotate, backed up in shares, ADR 0049, accepted 2026-11-15; mobile operators and SIM cards, ADR 0050, accepted 2026-11-15; two lanes of work and an isolated machine for suspect apps, ADR 0051, accepted 2026-11-15; apps' built-in proxies named, ADR 0052, proposed 2026-11-20, its fix round 2026-11-21, accepted 2026-11-25 with the proxy record's unit C; tracker blocking with a one-tap undo, ADR 0053, proposed 2026-11-21, accepted 2026-12-09; an ODoH relay of the project's own, ADR 0055, proposed 2026-11-22; Android's own labels read from the phone, ADR 0054, accepted 2026-11-21; the phone's identity in the audit, ADR 0056, proposed 2026-11-28, accepted 2026-12-09; the lab probe's amendment for M1, ADR 0048, accepted 2026-11-29; its disclosure deadline of 45 days, ADR 0048, accepted 2026-12-11; its behaviour one-vpn, ADR 0048, accepted 2026-12-11; its behaviour adb-trace, ADR 0048, accepted 2026-12-12; code transparency for Basic on Google Play, ADR 0057, proposed 2026-11-30, accepted 2026-12-09) |
 | Date | 2026-10-28 |
 | Scope | Stage 1: the layer app for stock Android, with no root |
 | Status | The whole design, much of it not built yet. The [README](../README.md) says what exists today |
@@ -1487,7 +1487,7 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0025](decisions/0025-guided-check-and-traffic-facts.md) | The guided check of one activity, and two traffic facts that need no comparison | Accepted |
 | [0026](decisions/0026-remediation-plan-v0.1.md) | The remediation plan's part for v0.1 | Accepted |
 | [0027](decisions/0027-app-structure-and-settings.md) | The app's structure and settings | Accepted |
-| 0028 | Kept for the ranges of kinds of app from the lab (ADR 0025, point 5) | – |
+| [0028](decisions/0028-ranges-for-kinds-of-app-from-the-lab.md) | Ranges for kinds of app, from the project's lab | Proposed |
 | 0029 | Not used | – |
 | [0030](decisions/0030-more-languages-reviewed-by-independent-models.md) | Spanish, Russian, Chinese and Arabic at launch, reviewed by independent models | Accepted |
 | [0031](decisions/0031-datapavan-basic-on-google-play.md) | Datapavan Basic on Google Play: its own package and key | Accepted, being built |
@@ -1519,6 +1519,9 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0057](decisions/0057-code-transparency-on-google-play.md) | Code transparency for Datapavan Basic on Google Play | Accepted |
 | [0058](decisions/0058-lookups-android-names-no-app-for.md) | Lookups Android names no app for | Accepted |
 | [0059](decisions/0059-special-access-android-10-cannot-read.md) | Special access Android 10 does not let the audit read | Accepted |
+| [0060](decisions/0060-sensor-log-and-the-usb-grant.md) | The sensor log, and Android's record of each app's last use through a grant made once over USB | Proposed |
+| [0061](decisions/0061-traffic-shapes-and-the-destination-split.md) | Traffic shapes and the split by kind of destination | Proposed |
+| [0062](decisions/0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Proposed |
 
 ## 15. Names
 
