@@ -174,8 +174,10 @@ data_gates() {
     # The network part's memory (W9 part 4): reading `dumpsys meminfo` in the forms of Android 11 (the A40's) and 15 and
     # with a "Swap Dirty" column, the medians, the baseline's rule (a rise, another image not compared, an environment
     # value not read, the ratchet), the return after the load, the screen-open bursts' re-run, and the relative gate's
-    # exact rank-sum p-values and Holm's correction, on made-up runs; and the baseline beside the scripts readable.
+    # exact rank-sum p-values and Holm's correction, on made-up runs; the wait at `open` (BH1), its decisions, report
+    # and verdicts, and the shell's loop with adb stubbed; and the baseline beside the scripts readable.
     python3 -I "$ROOT/scripts/network-memory.py" --self-test || failed=1
+    "$ROOT/scripts/network-memory.sh" --self-test || failed=1
     python3 -I - "$ROOT/scripts/testdata/network-memory-baseline.tsv" <<'PY' || failed=1
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("network_memory", sys.argv[1].rsplit("/testdata/", 1)[0] + "/network-memory.py")

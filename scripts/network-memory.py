@@ -7,6 +7,12 @@ beside the scripts, and compares two APKs measured in turn (A B B A) with an exa
     python3 -I scripts/network-memory.py read DUMP
         `MEASURE KB` lines: the footprint (Private Dirty + SwapPss Dirty of the TOTAL line), PSS, Private Dirty and
         Clean, SwapPss Dirty, RSS, and the App Summary's parts (PSS)
+    python3 -I scripts/network-memory.py held DUMP
+        the Java heap's rows in KB on one line: `held` (its Private Dirty beyond its Heap Size), `dirty`, `size`, `alloc`,
+        `los` and `regions` (-1 where the dump details neither); `none` where it has no Dalvik Heap row to read
+    python3 -I scripts/network-memory.py look RUN CYCLE SECONDS DUMP --bound-s S
+        one look of the wait at `open`: DUMP's Java heap added to RUN's open-heap.tsv with the decision, which is
+        printed first (`wait`, `settled`, `steady`, `bound` or `none`; below), then what the run's output says, if anything
     python3 -I scripts/network-memory.py report RUN
         a run's medians, spreads and parts as Markdown, for the job summary
     python3 -I scripts/network-memory.py summary RUN
@@ -28,7 +34,9 @@ point measure kb`) and `env.tsv` (`key value`: the commit, the image's fingerpri
 emulator's source.properties, else `emulator -version`), with the first lines of both as `emulator_said` when the
 version could not be read, and the device's memory and screen). All values are KB, as dumpsys gives them.
 
-The points: `open` the network screen open, 5 s after it showed "Turn off"; `alone` the service alone, 60 s after the
+The points: `open` the network screen open, 5 s after it showed "Turn off" and once its Java heap has settled (`look`,
+BH1): it holds no more than 2 MB beyond its own size, or what it holds fell less than 1 MB in 4 s, or 60 s have passed;
+each look goes to open-heap.tsv, the report lists them and the verdicts say them; `alone` the service alone, 60 s after the
 screen closed, the audit's screen in front; `load` 5 s after a fixed workload, with "Now" open; `after` 60 s after
 "Now" and the network screen closed, once the workload ended; `trim` 10 s after a forced `am send-trim-memory
 RUNNING_LOW`, reported apart and never gated.
@@ -55,7 +63,9 @@ At `open` each side's bursts are left out, unless that would leave fewer than ha
 show is a rise). `load` is reported and not gated here: its cycles spread too widely (SD about 2 MB) to catch a 10 %
 rise in 9 runs of 10 with five cycles a block, and the same release's check gates it against the baseline.
 """
+import contextlib
 import functools
+import io
 import math
 import os
 import re
@@ -69,7 +79,8 @@ BUDGETED_POINTS = ["open", "alone"]
 # The budget at `open` is gated on CI's image alone, the image the baseline was taken on and the budget was set on (the
 # maintainer, 2026-12-09, «فقط تصویر CI»); on another image it is reported. The screen-open point reads how the runtime
 # keeps the screen's pages, which differs by Android version: on Android 11 ART held 24.8 MB of the Java heap's pages
-# dirty for a heap of 12 MB, about 6 MB of it live, as on 10 and 17 (F.2, 2026-12-09). `alone`, the service's own
+# dirty for a heap of 12 MB, about 6 MB of it live, as on 10 and 17 (F.2, 2026-12-09), read at 5 s, before ART gave them
+# back (by 7 s, BH1). `alone`, the service's own
 # lasting memory, is gated on every image. Without a baseline, which image is CI's is not known, and both are gated.
 IMAGE_BUDGETED_POINTS = ["open"]
 MEASURES = [
@@ -92,6 +103,17 @@ ENV_FORMS = {
 }
 BURST_RATIO = 1.5
 BURST_RERUNS = 2
+# The wait at `open` (BH1, docs/network-memory.md, "The wait at `open`"): it ends when the Java heap holds no more than
+# OPEN_HELD_KB beyond its size, above every heap read without a burst on Android 11, 15 and 17 (0 or under, about -7 MB
+# on 15) and under every burst (12.6 MB or more on Android 11, 21.9 or more on 15); or when what it holds fell less than
+# OPEN_STEADY_KB in OPEN_STEADY_S or more, at the third look at the earliest: a heap that holds pages ART does not give
+# back with the screen open, none seen yet; or at the shell's bound (60 s). It warns, never fails, past OPEN_WARN_S
+# (every wait measured ended by 7 s) or when the first look held more than OPEN_WARN_FIRST_KB (a burst held 22 to 24 MB).
+OPEN_HELD_KB = 2048
+OPEN_STEADY_KB = 1024
+OPEN_STEADY_S = 4
+OPEN_WARN_S = 15
+OPEN_WARN_FIRST_KB = 30 * 1024
 COMPARE_POINTS = ["open", "alone", "after"]
 COMPARE_ALPHA = 0.05
 COMPARE_FLOOR = 0.05
@@ -139,6 +161,159 @@ def read(text):
     if out["pss"] is None:
         raise ValueError("no PSS in the dump")
     return {k: v for k, v in out.items() if v is not None}
+
+
+def heap_held(text):
+    """The Java heap's rows of one `dumpsys meminfo`, in KB: `held`, its Private Dirty less its Heap Size, which is the
+    pages of the Java heap dirty beyond the heap's own size, freed by the collector and not yet given back, when it is
+    over 0, and how far under its size the dirty pages are when it is under 0 (a settled heap on Android 15 reads about
+    -7 MB); `dirty`, `size` and `alloc`, the Dalvik Heap row's Private Dirty, Heap Size and Heap Alloc; and `los` and
+    `regions`, the Private Dirty of its large-object space and of its regions (`.LOS` and `.Heap`, where the dump details
+    them, -1 where not). Every value is read by the column's name in the table's header, as `-d` and `-a` print
+    different columns. None where the dump has no Dalvik Heap row with those columns (an Android that prints none)."""
+    lines = text.replace("\r", "").split("\n")
+    names = None
+    row = None
+    details = {}
+    for i, line in enumerate(lines):
+        if names is None and re.match(r"^\s+-{4,}(\s+-{4,})+\s*$", line) and i >= 2:
+            top, bottom = lines[i - 2].split(), lines[i - 1].split()
+            if len(top) == len(bottom):
+                names = [f"{a} {b}" for a, b in zip(top, bottom)]
+            continue
+        if names is None:
+            continue
+        found = re.match(r"^\s*Dalvik Heap\s+(\d[\d\s]*)$", line)
+        if row is None and found:
+            row = dict(zip(names, (int(v) for v in found.group(1).split())))
+            continue
+        found = re.match(r"^\s*\.(LOS|Heap)\s+(\d[\d\s]*)$", line)
+        if found:
+            detail = dict(zip(names, (int(v) for v in found.group(2).split())))
+            if "Private Dirty" in detail:
+                details[found.group(1)] = detail["Private Dirty"]
+    if row is None or not {"Private Dirty", "Heap Size", "Heap Alloc"} <= row.keys():
+        return None
+    return {
+        "held": row["Private Dirty"] - row["Heap Size"],
+        "dirty": row["Private Dirty"],
+        "size": row["Heap Size"],
+        "alloc": row["Heap Alloc"],
+        "los": details.get("LOS", -1),
+        "regions": details.get("Heap", -1),
+    }
+
+
+def detail(kb):
+    """A row of the Java heap's detail in MB, or "" where the dump details none (-1)."""
+    return "" if kb == -1 else mb(kb)
+
+
+def parse_held(said):
+    """The `key value` pairs `held` prints, as a dict of ints; None for `none`."""
+    if said.strip() == "none":
+        return None
+    words = said.split()
+    return {k: int(v) for k, v in zip(words[::2], words[1::2])}
+
+
+def load_looks(run):
+    """The looks of the wait at `open` (open-heap.tsv): {cycle: [(seconds, heap or None, decision), ...]}, in order. A
+    row of a run before the decision column (BH1's first three runs) has the decision ""."""
+    looks = {}
+    path = os.path.join(run, "open-heap.tsv")
+    if not os.path.exists(path):
+        return looks
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            cells = line.rstrip("\n").split("\t")
+            if len(cells) < 3 or not cells[0].isdigit():
+                continue
+            looks.setdefault(int(cells[0]), []).append(
+                (int(cells[1]), parse_held(cells[2]), cells[3] if len(cells) > 3 else ""))
+    return looks
+
+
+def decide(looks, bound_s):
+    """Whether the wait at `open` ends after its latest look, and why, from the cycle's looks so far, [(seconds, held KB
+    or None), ...]: "settled" when the heap holds no more than OPEN_HELD_KB beyond its size; "steady" when its held
+    pages fell less than OPEN_STEADY_KB since the latest look at least OPEN_STEADY_S before (pages that ART does not
+    give back with the screen open); "bound" at bound_s from the screen's start; "none" for a dump with no
+    Java heap's row; otherwise "wait"."""
+    t, held = looks[-1]
+    if held is None:
+        return "none"
+    if held <= OPEN_HELD_KB:
+        return "settled"
+    earlier = [h for s, h in looks[:-1] if t - s >= OPEN_STEADY_S and h is not None]
+    if earlier and earlier[-1] - held < OPEN_STEADY_KB:
+        return "steady"
+    if t >= bound_s:
+        return "bound"
+    return "wait"
+
+
+def look(run, cycle, seconds, dump, bound_s):
+    """One look of the wait at `open` in cycle `cycle`, `seconds` from the screen's start: the dump's Java heap added to
+    open-heap.tsv with the decision (`decide`), which is returned with a line for the run's output, or "" where there is
+    nothing to say (a heap settled at its first look, or a wait that goes on)."""
+    with open(dump, encoding="utf-8", errors="replace") as f:
+        heap = heap_held(f.read())
+    before = [(s, h["held"] if h else None) for s, h, _ in load_looks(run).get(cycle, [])]
+    decision = decide(before + [(seconds, heap["held"] if heap else None)], bound_s)
+    said = "none" if heap is None else " ".join(f"{k} {v}" for k, v in heap.items())
+    with open(os.path.join(run, "open-heap.tsv"), "a", encoding="utf-8") as f:
+        f.write(f"{cycle}\t{seconds}\t{said}\t{decision}\n")
+    first = load_looks(run)[cycle][0]
+    first_s, first_heap = first[0], first[1]
+    if decision == "none":
+        line = f"cycle {cycle}, open: the dump at {seconds} s gives no Java heap's row to read"
+    elif decision == "settled" and first_s == seconds:
+        line = ""
+    elif decision == "settled":
+        line = (f"cycle {cycle}, open: waited {seconds} s from the screen's start for the Java heap to give back the "
+                f"pages it freed: {mb(first_heap['held'])} MB held beyond its size at {first_s} s (large objects "
+                f"{detail(first_heap['los']) or '-'} MB, regions {detail(first_heap['regions']) or '-'} MB dirty), "
+                f"{mb(heap['held'])} MB now")
+    elif decision == "steady":
+        line = (f"cycle {cycle}, open: the Java heap held {mb(first_heap['held'])} MB beyond its size at {first_s} s and "
+                f"{mb(heap['held'])} MB at {seconds} s, less than {mb(OPEN_STEADY_KB)} MB fewer in {OPEN_STEADY_S} s: "
+                f"settled as it is, read now")
+    elif decision == "bound":
+        line = (f"cycle {cycle}, open: the Java heap still held {mb(heap['held'])} MB beyond its size {seconds} s from "
+                f"the screen's start, the wait's bound: read as it is")
+    else:
+        line = ""
+    return decision, line
+
+
+def wait_lines(looks):
+    """The verdicts' lines on the wait at `open`: an `info` line on how it went, a `warn` line for each wait past
+    OPEN_WARN_S or first look over OPEN_WARN_FIRST_KB (never on how many cycles waited, which CI's bursts of 2026-12-13
+    would have failed), and a FAIL for a look whose dump had no Java heap's row (a defect of the reading)."""
+    if not looks:
+        return []
+    out, waited = [], []
+    for cycle, rows in sorted(looks.items()):
+        first_s, first_heap, _ = rows[0]
+        last_s, last_heap, decision = rows[-1]
+        if any(h is None for _, h, _ in rows):
+            out.append(f"FAIL: cycle {cycle}'s dump at open gave no Java heap's row: the wait at open could not look, a "
+                       f"defect of the reading")
+            continue
+        if len(rows) > 1:
+            waited.append(f"{cycle} ({mb(first_heap['held'])} MB held at {first_s} s, {decision or 'ended'} at {last_s} s"
+                          f" with {mb(last_heap['held'])} MB)")
+        if last_s > OPEN_WARN_S:
+            out.append(f"warn: cycle {cycle}'s read at open waited until {last_s} s from the screen's start, past "
+                       f"{OPEN_WARN_S} s ({decision or 'ended'}, {mb(last_heap['held'])} MB held beyond the Java heap's "
+                       f"size): the screen's start frees what ART gives back later than it did")
+        if first_heap["held"] > OPEN_WARN_FIRST_KB:
+            out.append(f"warn: cycle {cycle}'s Java heap held {mb(first_heap['held'])} MB beyond its size at its first "
+                       f"look at open, more than {mb(OPEN_WARN_FIRST_KB)} MB: the screen's start frees more than it did")
+    said = "; ".join(waited) if waited else "none"
+    out.insert(0, f"info: the read at open waited for the Java heap in {len(waited)} of {len(looks)} cycles: {said}")
+    return out
 
 
 def mad(values):
@@ -221,6 +396,20 @@ def report(run):
             continue
         lines.append(f"| {point} | " + " | ".join(
             mb(rows[(point, p)]["median"]) if (point, p) in rows else "" for p in parts) + " |")
+    looks = load_looks(run)
+    if looks:
+        lines += ["", "The read at `open`: the Java heap's pages beyond its size (Private Dirty less Heap Size; under 0, "
+                  "how far under it), in MB, at the first look and at the read, seconds from the screen's start, every "
+                  "cycle run (open-heap.tsv):", ""]
+        lines.append("| Cycle | First look | Held | Large objects | Regions | Read at | Held | Ended |")
+        lines.append("|---|---|---|---|---|---|---|---|")
+        for cycle, rows_of in sorted(looks.items()):
+            (first_s, first, _), (last_s, last, decision) = rows_of[0], rows_of[-1]
+            if first is None or last is None:
+                lines.append(f"| {cycle} | {first_s} s | no Java heap's row | | | {last_s} s | | {decision or 'none'} |")
+                continue
+            lines.append(f"| {cycle} | {first_s} s | {mb(first['held'])} | {detail(first['los'])} | {detail(first['regions'])} | "
+                         f"{last_s} s | {mb(last['held'])} | {decision or '-'} |")
     return "\n".join(lines)
 
 
@@ -298,14 +487,18 @@ def gate(run, baseline_path, budget_mb, load_slack_pct):
     if os.path.exists(os.path.join(run, "reruns.txt")):
         with open(os.path.join(run, "reruns.txt"), encoding="utf-8") as f:
             reruns = [line.rstrip("\n") for line in f if line.strip()]
-    return gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns)
+    return gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns, load_looks(run))
 
 
-def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns=()):
+def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns=(), looks=None):
     """The verdicts on one run's cycles, as lines, and whether it failed. A line "note: baseline not compared ..." names
-    each reason a footprint's row of the baseline was not compared; the run "holds to its baseline" only without one."""
+    each reason a footprint's row of the baseline was not compared; the run "holds to its baseline" only without one.
+    `looks` are the wait at `open`'s (load_looks), said by wait_lines."""
     rows = summarise(cycles)
     out, failed = [f"note: {line}" for line in reruns], False
+    waits = wait_lines(looks or {})
+    out += waits
+    failed |= any(line.startswith("FAIL") for line in waits)
     ci_image = baseline.get(("open", "footprint"), {}).get("fingerprint") if baseline else None
     for point in BUDGETED_POINTS:
         row = rows.get((point, "footprint"))
@@ -491,7 +684,13 @@ def compare_cycles(a_cycles, b_cycles):
 def compare(run_a, run_b):
     a_cycles, _ = load_run(run_a)
     b_cycles, _ = load_run(run_b)
-    return compare_cycles(a_cycles, b_cycles)
+    out, failed = compare_cycles(a_cycles, b_cycles)
+    for side, run in (("A", run_a), ("B", run_b)):
+        for line in wait_lines(load_looks(run)):
+            verdict, said = line.split(": ", 1)
+            out.append(f"{verdict}: {side}, {said}")
+            failed |= verdict == "FAIL"
+    return out, failed
 
 
 def baseline(runs, commit):
@@ -561,6 +760,34 @@ Uptime: 1 Realtime: 1
         expect(f"{form} rss", got["rss"], 90000)
         expect(f"{form} private other", got["private_other"], 3352)
         expect(f"{form} system", got["system"], 14100)
+    # The Java heap's rows (BH1): within its size nothing is held; a burst's freed pages are its dirty pages beyond it.
+    expect("the Java heap held, within its size: how far under it", heap_held(android11),
+           {"held": -7100, "dirty": 4900, "size": 12000, "alloc": 9000, "los": -1, "regions": 3000})
+    burst = android11.replace("  Dalvik Heap     5000     4900", "  Dalvik Heap    36000    35700").replace(
+        "        .Heap     3000     3000        0        0     3000",
+        "        .Heap    20800    20800        0        0    20900\n         .LOS    14500    14500        0        0    16200")
+    expect("the Java heap held in a burst", heap_held(burst),
+           {"held": 23700, "dirty": 35700, "size": 12000, "alloc": 9000, "los": 14500, "regions": 20800})
+    expect("no Java heap's row", heap_held("Applications Memory Usage (in Kilobytes):\n"), None)
+    # `-a` prints Pss Clean second: every value is read by its column's name.
+    full = burst.replace("Pss  Private  Private  SwapPss", "Pss      Pss  Private  Private  SwapPss").replace(
+        "Total    Dirty    Clean    Dirty", "Total    Clean    Dirty    Clean    Dirty").replace(
+        "                ------   ------", "                ------   ------   ------").replace(
+        "  Dalvik Heap    36000    35700", "  Dalvik Heap    36000      111    35700").replace(
+        "         .LOS    14500    14500", "         .LOS    14500      222    14500").replace(
+        "        .Heap    20800    20800", "        .Heap    20800      333    20800")
+    expect("the Java heap's rows by the columns' names (-a)", heap_held(full),
+           {"held": 23700, "dirty": 35700, "size": 12000, "alloc": 9000, "los": 14500, "regions": 20800})
+    # The wait at open's decision, look after look (seconds, held KB).
+    expect("settled at once", decide([(5, -7000)], 60), "settled")
+    expect("a burst waits", decide([(5, 23900)], 60), "wait")
+    expect("given back by the next look", decide([(5, 23900), (7, -7000)], 60), "settled")
+    expect("13 MB held, 2 s on", decide([(5, 13000), (7, 12950)], 60), "wait")
+    expect("13 MB held, 4 s on: steady", decide([(5, 13000), (7, 12950), (9, 12900)], 60), "steady")
+    expect("still falling, 1 MB or more in 4 s", decide([(5, 30000), (7, 29400), (9, 28900)], 60), "wait")
+    expect("growing is steady", decide([(5, 13000), (7, 14000), (9, 15000)], 60), "steady")
+    expect("its bound", decide([(5, 40000), (7, 38000), (9, 36000), (11, 34000), (13, 32000)], 13), "bound")
+    expect("no Java heap's row", decide([(5, None)], 60), "none")
     # Where the kernel keeps no swap PSS, dumpsys names the column "Swap Dirty".
     no_swappss = android11.replace("SwapPss", "   Swap").replace("TOTAL    43900    29000     1800      700",
                                                                    "TOTAL    43900    29000     1800      500")
@@ -686,6 +913,48 @@ Uptime: 1 Realtime: 1
         expect("no burst, no re-run", rerun(run_dir(f"{tmp}/calm", [cycle(30000, 26000)] * 5)), [])
         expect("the rerun command", main(["rerun", run_dir(f"{tmp}/calm-command", [cycle(30000, 26000)] * 5)]), 0)
 
+        # The wait at open: each look in open-heap.tsv with its decision, said in the run's output, the report and the
+        # verdicts; a warning past 15 s or over 30 MB at the first look, never a failure on how many cycles waited.
+        waits = run_dir(f"{tmp}/waits", [cycle(30300, 20100)] * 5)
+        dumps = {}
+        for held in (-7000, 23900, 13000, 12900, 33000):
+            dumps[held] = os.path.join(tmp, f"dump{held}")
+            with open(dumps[held], "w", encoding="utf-8") as f:
+                f.write(android11.replace("  Dalvik Heap     5000     4900", f"  Dalvik Heap     5000 {12000 + held:8d}"))
+        expect("a heap settled at its first look says nothing", look(waits, 1, 5, dumps[-7000], 60), ("settled", ""))
+        decision, line = look(waits, 2, 5, dumps[23900], 60)
+        expect("a burst's first look waits", (decision, line), ("wait", ""))
+        decision, line = look(waits, 2, 7, dumps[-7000], 60)
+        expect("its return is said", (decision, "waited 7 s" in line and "23.3 MB held beyond its size at 5 s" in line),
+               ("settled", True))
+        for t, held in ((5, 13000), (7, 12900), (9, 12900)):
+            decision, line = look(waits, 3, t, dumps[held], 60)
+        expect("a steady heap is said", (decision, "12.7 MB beyond its size at 5 s and 12.6 MB at 9 s" in line),
+               ("steady", True))
+        look(waits, 4, 5, dumps[33000], 60)
+        look(waits, 4, 18, dumps[-7000], 60)
+        with open(os.path.join(waits, "open-heap.tsv"), encoding="utf-8") as f:
+            expect("every look kept with its decision", [l.split("\t")[3].strip() for l in f],
+                   ["settled", "wait", "settled", "wait", "wait", "steady", "wait", "settled"])
+        lines, failed = gate(waits, path, 48, 10)
+        expect("waits never fail the gate", failed, False)
+        expect("the waits are said", [l for l in lines if l.startswith("info: the read at open")][0].startswith(
+            "info: the read at open waited for the Java heap in 3 of 4 cycles: 2 (23.3 MB held at 5 s, settled at 7 s"),
+            True)
+        expect("a wait past 15 s and a first look over 30 MB warn", [l.split(":")[1] for l in lines if l.startswith("warn")],
+               [" cycle 4's read at open waited until 18 s from the screen's start, past 15 s (settled, -6.8 MB held beyond the Java heap's size)",
+                " cycle 4's Java heap held 32.2 MB beyond its size at its first look at open, more than 30.0 MB"])
+        text = report(waits)
+        expect("the report lists the reads at open", "| 3 | 5 s | 12.7 |  | 2.9 | 9 s | 12.6 | steady |" in text, True)
+        with open(os.path.join(waits, "open-heap.tsv"), "a", encoding="utf-8") as f:
+            f.write("5\t5\tnone\tnone\n")
+        lines, failed = gate(waits, path, 48, 10)
+        expect("a look with no Java heap's row fails the gate", (failed, any(
+            l.startswith("FAIL: cycle 5's dump at open gave no Java heap's row") for l in lines)), (True, True))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            expect("the look command", main(["look", waits, "6", "5", dumps[-7000], "--bound-s", "60"]), 0)
+        expect("prints its decision", printed.getvalue(), "settled\n")
+
         # The relative gate: eight cycles a side, as --compare's four blocks of four give.
         afters = [27000, 27300, 26800, 27500, 26900, 27200, 27600, 26700]
 
@@ -711,6 +980,9 @@ Uptime: 1 Realtime: 1
         expect("a burst in every cycle of B is a rise, not left out", failed, True)
         lines, failed = compare(a, side("b-load", opens, alones))
         expect("load is reported, not gated", any(l.startswith("info: the footprint at load") for l in lines), True)
+        lines, failed = compare(a, waits)
+        expect("the relative gate says each side's waits", any(l.startswith("warn: B, cycle 4's read at open") for l in lines),
+               True)
 
     if failures:
         print("network-memory.py: self-test FAILED:\n  " + "\n  ".join(failures), file=sys.stderr)
@@ -726,6 +998,15 @@ def main(args):
         with open(args[1], encoding="utf-8", errors="replace") as f:
             for key, value in read(f.read()).items():
                 print(key, value)
+        return 0
+    if len(args) == 2 and args[0] == "held":
+        with open(args[1], encoding="utf-8", errors="replace") as f:
+            held = heap_held(f.read())
+        print("none" if held is None else " ".join(f"{k} {v}" for k, v in held.items()))
+        return 0
+    if len(args) == 7 and args[0] == "look" and args[5] == "--bound-s":
+        decision, line = look(args[1], int(args[2]), int(args[3]), args[4], int(args[6]))
+        print(f"{decision} {line}".rstrip())
         return 0
     if len(args) == 2 and args[0] == "report":
         print(report(args[1]))
