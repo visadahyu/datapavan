@@ -24,11 +24,17 @@ The methods, read in Android's references and in AOSP's Connectivity module on 2
 - android.net.ConnectivityManager.registerQuicConnectionClosePayload and unregisterQuicConnectionClosePayload
   (hidden): the QUIC connection close payload that the system sends for an app that loses network access.
   https://android.googlesource.com/platform/packages/modules/Connectivity/+/refs/heads/main/framework/src/android/net/ConnectivityManager.java
+- the binder methods startNattKeepaliveWithFd and startTcpKeepalive (IConnectivityManager.aidl at AOSP main), which only
+  reflection could reach: matched among the dex's strings alone.
 """
 import struct
 import sys
 import zipfile
 
+# Names reachable by reflection on the binder interface (IConnectivityManager.aidl at AOSP main, read 2026-12-15:
+# startNattKeepaliveWithFd, startTcpKeepalive), never referenced as a method of the SDK: matched among the dex's strings
+# only (M4's review, minor 10).
+STRING_ONLY = {"startNattKeepaliveWithFd", "startTcpKeepalive"}
 OFFLOAD = {
     ("Landroid/net/ConnectivityManager;", "createSocketKeepalive"),
     ("Landroid/net/ConnectivityManager;", "createNattKeepalive"),
@@ -91,7 +97,7 @@ def check(apk):
                 for ref in sorted(set(found) & OFFLOAD):
                     problems.append(f"{apk}!{name}: references {ref[0][1:-1].replace('/', '.')}.{ref[1]}, an offload API (ADR 0048's lockdown)")
                 referenced = {n for _, n in found}
-                for word in sorted((strings & {n for _, n in OFFLOAD}) - referenced):
+                for word in sorted((strings & ({n for _, n in OFFLOAD} | STRING_ONLY)) - referenced):
                     problems.append(f"{apk}!{name}: holds the string {word}, an offload method's name (reflection)")
                 for word in sorted(referenced & {n for _, n in OFFLOAD}):
                     if not any((c, word) in OFFLOAD for c, n in found if n == word):
@@ -157,6 +163,9 @@ def self_test():
             failures.append(f"a longer name was taken for an offload: {check(other)}")
         if len(check(apk("reflect", [("Ljava/lang/Class;", "getMethod")], ["registerQuicConnectionClosePayload"]))) != 1:
             failures.append("an offload's name held as a string (reflection) was not found")
+        for word in sorted(STRING_ONLY):
+            if len(check(apk("binder", [("Ljava/lang/Class;", "getMethod")], [word]))) != 1:
+                failures.append(f"the binder name {word} held as a string was not found")
         if len(check(apk("named", [("Lorg/visadahyu/lab/X;", "openUdpEncapsulationSocket")]))) != 1:
             failures.append("another class's method with an offload's name was not found")
         if not check(apk("empty", None)):
