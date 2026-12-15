@@ -3407,6 +3407,8 @@ adb_trace() {
 #   module networkstack=<package@code|none>   the NetworkStack module's version
 #   trafficcontroller answer=printed|empty|in-netstats lines=<n>   its maps' dump (netd's on 10 to 12; from 13 part of
 #            dumpsys netstats), kept under build/gaps-runs, a cross-check only
+#   packages answer=read|empty listed=<n>   packages.txt written (lock_packages): each package's UID and the permissions of
+#            netd's PERMISSION_SYSTEM set it holds
 #   log-probe|log-observer|log-other <line>   the apps' lines logged since the previous read (the probe's send results:
 #            "lockdown <phase> send kind=... answer=... error=...")
 # flows-p1.txt: the observer's flows new in p1, redacted (lab/redact-flows.awk), each with its first packet's time; the
@@ -3559,6 +3561,37 @@ lock_kernel() {
     agents=$(vpn_agents <<<"$dump")
     if [ -n "$agents" ]; then sed "s/^/$1 dumpsys-vpn /" <<<"$agents" >>"$VPN_FILE"; else vpn_fact "$1 dumpsys-vpn none"; fi
 }
+# Every package's UID, whether it is a system app, its partition's flags, its target SDK, and the permissions of netd's
+# PERMISSION_SYSTEM set it holds granted (CONNECTIVITY_USE_RESTRICTED_NETWORKS, CONNECTIVITY_INTERNAL, NETWORK_STACK,
+# MAINLINE_NETWORK_STACK), from `dumpsys package packages`, into packages.txt: GapsLockdown's privileged set at this
+# image's tag (M4-PREREGISTRATION.md). "package pkg=<p> uid=<u> system=<yes|no> vendor_flags=<VENDOR|PRODUCT|OEM|ODM,...|->
+# target=<n|-> restricted=<permission,...|->".
+lock_packages() {
+    a shell dumpsys package packages </dev/null 2>/dev/null | tr -d '\r' >"$KEEP/packages.txt" || true
+    awk '
+        function flush() {
+            if (pkg != "") printf "package pkg=%s uid=%s system=%s vendor_flags=%s target=%s restricted=%s\n", pkg, uid, sys, (flags == "" ? "-" : flags), target, (perms == "" ? "-" : perms)
+            pkg = ""
+        }
+        /^Packages:/ { on = 1; next }
+        on && /^[^ ]/ { flush(); on = 0 }
+        !on { next }
+        /^  Package \[/ { flush(); pkg = $2; gsub(/[][]/, "", pkg); uid = "-"; sys = "no"; flags = ""; target = "-"; perms = ""; seen = ""; next }
+        pkg == "" { next }
+        /^    (userId|appId)=[0-9]+/ { split($1, a, "="); if (uid == "-") uid = a[2] }
+        /targetSdk=[0-9]+/ { if (match($0, /targetSdk=[0-9]+/)) target = substr($0, RSTART + 10, RLENGTH - 10) }
+        /^    pkgFlags=\[/ { if ($0 ~ / SYSTEM /) sys = "yes" }
+        /^    privatePkgFlags=\[/ {
+            n = split("VENDOR PRODUCT OEM ODM", want, " ")
+            for (i = 1; i <= n; i++) if ($0 ~ (" " want[i] " ")) flags = flags (flags == "" ? "" : ",") want[i]
+        }
+        /android\.permission\.(CONNECTIVITY_USE_RESTRICTED_NETWORKS|CONNECTIVITY_INTERNAL|NETWORK_STACK|MAINLINE_NETWORK_STACK): granted=true/ {
+            p = $1; sub(/^android\.permission\./, "", p); sub(/:$/, "", p)
+            if (index("," seen ",", "," p ",") == 0) { seen = seen (seen == "" ? "" : ",") p; perms = seen }
+        }
+        END { flush() }' "$KEEP/packages.txt" >"$OUT/packages.txt"
+    vpn_fact "$1 packages answer=$([ -s "$OUT/packages.txt" ] && echo read || echo empty) listed=$(wc -l <"$OUT/packages.txt")"
+}
 # Private DNS off on Android's own screen, as a user sets it: Network & internet, "Private DNS" (under "Advanced" where
 # the version folds it), its dialog's "Off", then "Save"; true when the setting then reads off.
 lock_private_dns_screen() {
@@ -3697,6 +3730,7 @@ lockdown() {
         vpn_log setup
     fi
     STAGE="lockdown reads"
+    lock_packages reads
     lock_observer reads
     lock_settings reads
     lock_kernel reads

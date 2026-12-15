@@ -2128,7 +2128,8 @@ public final class GapsToolsTest {
         refused(() -> GapsRows.rows(purpose(m1("one-vpn", "35", "parts slot\nalone yes\n", Map.of("one-vpn-slot.txt", slot)), "third")), "not third");
         refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m2")), "the purpose m2 is one-vpn's");
         refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m3")), "the purpose m3 is adb-trace's");
-        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m4")), "names the purpose m4");
+        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m4")), "the purpose m4 is lockdown's");
+        refused(() -> GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "m5")), "names the purpose m5");
         // M1's purposes stay M1's: proc-net under m1 and under third gives its row.
         equal(1, GapsRows.rows(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES")))).size());
         equal(1, GapsRows.rows(purpose(m1("proc-net", "35", "", Map.of("probe.log", procNetLog("EACCES"))), "third")).size());

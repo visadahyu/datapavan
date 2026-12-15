@@ -1,0 +1,31 @@
+# SYNTHETIC, not read from a device: written by hand on 2026-12-15 from AOSP's android14-release dump code of the
+# Connectivity module, as lab/run.sh keeps a read of `dumpsys netstats --uid --tag` (its "UID stats" and "UID tag stats"
+# sections, the subscriber and network identifiers blanked): service-t's NetworkStatsService.dump and
+# NetworkStatsRecorder.dumpLocked, framework-t's NetworkStatsCollection.dump, NetworkIdentitySet and
+# NetworkIdentity.toString ("[{type=0, ratType=COMBINED, ..., oemManaged=OEM_NONE, subId=1}]") and
+# NetworkStatsHistory.dump, at platform/packages/modules/Connectivity, android14-release. To be replaced by the read of
+# a smoke run on Android 14 (and one on 17).
+UID stats:
+  Pending bytes: 0
+  History since boot:
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=1500 rp=12 tb=1000 tp=11 op=0
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10115 set=FOREGROUND tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=2000 rp=8 tb=700 tp=6 op=0
+    ident=[{type=17, ratType=COMBINED, metered=false, defaultNetwork=true, oemManaged=OEM_NONE, subId=-1}] uid=10210 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=500 rp=5 tb=500 tp=5 op=0
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=-5 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=10 rp=1 tb=10 tp=1 op=0
+UID tag stats:
+  Pending bytes: 0
+  History since boot:
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=DEFAULT tag=0xffffff42
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=1100 rp=8 tb=750 tp=7 op=0
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10115 set=DEFAULT tag=0xffffff82
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=120 rp=2 tb=60 tp=2 op=0

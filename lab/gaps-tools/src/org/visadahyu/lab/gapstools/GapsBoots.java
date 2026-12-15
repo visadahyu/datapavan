@@ -37,6 +37,10 @@ import java.util.TreeSet;
  * four changes' rows compare the boots of the two ways (GapsAdbTrace), which also decides when boots of one way
  * disagree; "boots" names each boot's way and what it shows alone. Its part advanced is compared as one-vpn's parts.
  * A counted adb-trace run has at least two boots of each way, or, for advanced, at least two boots of the shell's.
+ *
+ * lockdown (M4) runs the reference observer alone, as its VPN under test: its one row is of all the boots together
+ * (GapsLockdown), "boots" names what each boot shows alone, and "observers" says why it has the reference observer only.
+ * A counted lockdown run has at least three boots.
  */
 final class GapsBoots {
     /** The image's identity, which every boot of a run must share. */
@@ -80,6 +84,9 @@ final class GapsBoots {
         String behaviour = top.fact("behaviour");
         boolean observed = GapsRows.OBSERVED_BY_ADVANCED.contains(behaviour);
         boolean adbTrace = behaviour.equals("adb-trace");
+        boolean lockdown = behaviour.equals("lockdown");
+        // lockdown (M4): three boots at least, of the reference observer alone (M4's pre-registration).
+        if (lockdown && top.counted() && count < 3) throw new IllegalStateException("a counted lockdown run needs three boots (M4's pre-registration), and this one has " + count);
         String[] ways = top.fact("ways").split(",");
         if (adbTrace) {
             if (ways.length != count) throw new IllegalStateException("run.txt names " + count + " boots and " + ways.length + " ways");
@@ -156,7 +163,7 @@ final class GapsBoots {
             Map<String, String> row = new HashMap<>(part);
             List<String> words = new ArrayList<>();
             // adb-trace's four changes: each boot's way, and what it shows alone (the comparison is GapsAdbTrace's).
-            boolean compared = adbTrace && !name.equals("advanced");
+            boolean compared = adbTrace && !name.equals("advanced") || lockdown;
             for (int i = 0; i < boots.size(); i++) {
                 Map<String, String> mine = find(each.get(i), name);
                 String who = adbTrace ? boots.get(i).fact("way") : observed ? boots.get(i).observer() : "none";
@@ -187,7 +194,8 @@ final class GapsBoots {
             }
             row.put("boots", String.join("; ", words));
             String why = notServed(behaviour, name);
-            if (!observed) row.put("observers", behaviour.equals("one-vpn")
+            if (lockdown) row.put("observers", GapsLockdown.OBSERVERS);
+            else if (!observed) row.put("observers", behaviour.equals("one-vpn")
                     ? "none (the behaviour's VPNs, the lab's two or Advanced and the lab's, are its fixtures, not observers)"
                     : "none (no VPN in this behaviour)");
             else if (reference == null) row.put("observers", "advanced only (" + (why == null ? "the reference observer did not run" : why) + ")");
