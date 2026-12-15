@@ -157,6 +157,16 @@ time, and every release costs an offline signing session and texts reviewed in e
    [DESIGN.md §13.3](docs/DESIGN.md#133-v022-behaviour) (2026-12-13); what of them needs no network comes to Datapavan Basic 0.2.2 as well. Their
    feasibility spikes come first, so 0.2.0 does not wait for their results. They were planned as 0.2.1, a number that
    went to the release of 0.2.0's fix (2026-12-11).
+3. **After 0.2.2, a provider's WireGuard configuration in a few taps** (proposed on 2026-12-15; an ADR comes first).
+   Today the user makes the file on the provider's account page, downloads it and imports it into Advanced. Two steps
+   would make this nearly automatic, with Datapavan never holding the provider's password:
+   - for every provider, the tool's guide opens the provider's own download page in the user's browser, the user signs
+     in there, and the downloaded file opens straight in Advanced, which then offers to delete the downloaded copy;
+   - where a provider allows it, Advanced makes the key pair on the phone and registers only the public key, so the
+     private key never becomes a file. Mullvad's accounts, for example, are a number with no password; whether a
+     provider's terms let another app register keys is read first, provider by provider.
+
+   Never: storing a provider's password, driving its sign-in page, or solving its CAPTCHAs.
 
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
