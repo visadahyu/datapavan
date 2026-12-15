@@ -276,6 +276,8 @@ lab_gates() {
     echo "== Lab: no published run holds an address or a name of the network that ran it"
     python3 -I "$ROOT/scripts/check-lab-privacy.py" --self-test
     python3 -I "$ROOT/scripts/check-lab-privacy.py"
+    echo "== Lab: lockdown's capture summary prints windows, classes and names, never an address (M4)"
+    python3 -I "$ROOT/lab/lockdown-flows.py" --self-test
     echo "== Lab: no lab app references a keepalive offload or a QUIC close-payload method (ADR 0048's lockdown, M4)"
     python3 -I "$ROOT/scripts/check-lab-offload.py" --self-test
     # Every lab APK the gate built, M4's observer and probe among them: each run installs only these builds.
