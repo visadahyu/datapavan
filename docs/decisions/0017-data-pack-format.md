@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-10-30
 - Decided by: mehdashti
+- Amended on 2026-12-15 by [ADR 0062](0062-transparency-log-of-releases.md), accepted by the maintainer that day: the
+  transparency datasets, decision 8's Sigsum log, decision 10, and a second dependency.
 
 ## Context
 ADR 0015 (decision 11) decided that datasets travel as signed packs: the app checks an Ed25519 signature
@@ -62,7 +64,8 @@ The constraints:
      so it shows the pack's date and warns on the overview when the data is more than six months old.
    - **A pack signed with a stolen key and given to a few people:** every pack's SHA-256 fingerprint is
      published with it and shown on the *Data sources* screen, so a pack that matches no published
-     fingerprint stands out. This is a small form of transparency.
+     fingerprint stands out. This is a small form of transparency; and every pack is logged to Sigsum, its proof
+     reaching the phone in a later pack or as a file (ADR 0062).
    - **The signature library:** it is tested against Project Wycheproof's 210 Ed25519 vectors.
      Every valid signature must verify and every invalid one must fail, and keys of small order are
      refused.
@@ -74,9 +77,16 @@ The constraints:
    - **The key lives on an offline computer, under a passphrase, not on a hardware token:** `signify`
      does not support tokens. This is revisited together with multiple signatures.
 
+10. **The transparency datasets** (ADR 0062, from 0.2.2). The pack's format keeps its version 1: the proofs
+    (`transparency/proofs`) and the Sigsum policies (`transparency/policy`, each kept by its name) are datasets, not
+    header lines. The policies are a trusted setting: an imported pack that adds one, or marks one no longer accepted
+    for new proofs, makes a trust change shown before it is taken, which the user may refuse; it never alters a named
+    one. A pack never changes the Sigsum submit key, which only an app release does, and never carries its own proof.
+
 ## Consequences
 - The engine has its first dependency, which `cargo deny` checks like any other. The `Cargo.lock` change
-  is reviewed.
+  is reviewed. `sha2` is its second, for the transparency proofs (ADR 0062), already in the workspace's lock for the
+  network part and under ADR 0044's review.
 - The maintainer generates the data-signing key on an offline computer before the first release that can
   import packs. Until then, release builds say that they cannot import, and debug builds accept only
   test packs.

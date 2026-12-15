@@ -2,6 +2,8 @@
 
 - Status: Accepted (by the maintainer on 2026-11-12)
 - Date: 2026-11-12
+- Amended on 2026-12-15 by [ADR 0062](0062-transparency-log-of-releases.md), accepted by the maintainer that day:
+  decision 2 as built in 0.2.2, and decision 6's list.
 
 ## Context
 
@@ -21,8 +23,13 @@ the code is written with AI coding agents, to the maintainer's design and under 
 1. **Matching hashes before signing.** Before any offline signing, starting with Datapavan Advanced 0.2.0, the APK
    built in CI and the APK built from F-Droid's build image must both match the bytes to be signed. A mismatch stops
    the release.
-2. **A public transparency log.** The hash of each release and of each data pack is published to a Sigsum
-   log. A build or pack made for a few people would then show up, or fail to verify.
+2. **A public transparency log.** The hash of each release's files that a user runs or the app reads, and of each data
+   pack, is logged to Sigsum before it is published, under a submit key kept offline; each file's proof is published
+   beside it, and later packs carry the proofs of the files before them; each edition checks the other edition's
+   installed APK and the packs it imports against their proofs with no network, against keys pinned in the app, its own
+   copy's proof shown as a sign; and a monitor reports any entry the project did not publish ([ADR
+   0062](0062-transparency-log-of-releases.md)). A build or pack made for a few people would then show up, or fail to
+   verify.
 3. **Build provenance.** CI publishes SLSA provenance for each release build: which commit, which workflow,
    which runner.
 4. **Rules on main.** A ruleset on `main` requires green CI and signed commits, and forbids force-pushes and
@@ -39,7 +46,8 @@ the code is written with AI coding agents, to the maintainer's design and under 
    - attestation;
    - data-pack signatures;
    - the log's sealing;
-   - the JNI boundary.
+   - the JNI boundary;
+   - Sigsum proofs and their check (ADR 0062).
 
    With one maintainer this is the independent review of ADR 0039. A second maintainer adds a review of every
    change to these paths.
@@ -54,5 +62,5 @@ the code is written with AI coding agents, to the maintainer's design and under 
 - **Pushing changes for agents.** Unsigned commits are refused on `main`, and the push-cadence rule follows: a
   change reaches `main` only through a green run.
 - **Sigsum and provenance add public records.** They name no person. They show that a release or pack exists
-  and where it came from.
+  and where it came from; and a TXT record under `_sigsum_v1.datapavan.org` if the logs ask for a rate-limit token.
 - **The single maintainer remains a limit.** Rule 6 covers it in part until a second person joins.

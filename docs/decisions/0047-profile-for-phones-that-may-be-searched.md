@@ -10,6 +10,10 @@
   has run to its end, as Android's always-on VPN after a wipe, holds every app until onboarding's start step is passed
   (W9 part 1's review, N5), and the forgotten-code wipe keeps the PanicKit pin, as built («بله، بساز», "yes, build it",
   as the coordinator relayed it).
+- Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md) (decision 3's rows on the sensor log and
+  Android's record, its "Now" row, decision 8's limit; decision 6 unchanged) and [ADR
+  0061](0061-traffic-shapes-and-the-destination-split.md) (the baseline's row, decision 11's checks), both accepted by
+  the maintainer that day, after the plan's decision 2 of 2026-12-13 (option D).
 - Date: 2026-11-14
 
 ## Context
@@ -128,11 +132,13 @@ asks the question and keeps its own switch; each says that the other edition has
 | ADR 0046's widget | Offered | Its provider is disabled, so it cannot be added. One already placed shows only the app's mark, and the switch's screen asks the user to remove it, since no app can remove a widget from a launcher |
 | ADR 0046's summary notification | Asked at onboarding, with this profile's question | Off. If Advanced still posts an ongoing notification, its text is a neutral "On": no count, no app, no tool and no word for VPN; hidden on the lock screen (`VISIBILITY_SECRET`); silent |
 | ADR 0046's Quick Settings tile | Its state and summary | On and off only, no count. Opening the "Now" view from it asks for the phone's unlock first (`unlockAndRun`) |
-| ADR 0046's "Now" view | As ADR 0046 decides | Shows only this screen-on session, behind Advanced's lock, and only while the phone is interactive and this screen-on's clear has run, checked at every drawing and not only at its first open (W9, part 3, review N6 of part 1) |
+| ADR 0046's "Now" view | As ADR 0046 decides | Shows only this screen-on session, behind Advanced's lock, and only while the phone is interactive and this screen-on's clear has run, checked at every drawing and not only at its first open (W9, part 3, review N6 of part 1); and, with the optional mode on Android 12 and later, Android's own record of the microphone's and cameras' use within Android's own window (ADR 0060) |
+| The sensor log (Advanced, ADR 0060) | In "Now", and with the retention in the history: sessions with no call with their times and candidates, sessions during calls as a day's count only | Memory for this screen-on session only, behind Advanced's lock, cleared with the live view; sessions while the screen is off not recorded; nothing in the history. "Now" points to Android's privacy dashboard on Android 12 and later |
+| Android's record of each app's last use of the microphone and cameras (both editions, with the grant over USB; ADR 0060) | As Android keeps it, read when shown, never kept by Datapavan | Only within the window Android's own privacy screens show: the past 24 hours on Android 12 and later, nothing on 10 and 11; in Basic, which has no lock, likewise |
 | Apps' own proxies (Advanced, ADR 0052) | Where the proxy is (its address, name and network, and a messenger's cover name) is shown in "Now" while the connection is open and for ten minutes after it ends. It is logged, with where the app asked it to go, only with "Log where apps connect through your tool, WireGuard or a proxy", or for an app the user chose to log one by one (the row below). The history keeps the kind and the facts that name nothing | Nothing is recorded. The proxy's address, name and network are shown within the screen-on session only, behind Advanced's lock, for R2's window: the switch is off (the row on chained flows). The screen-off clear takes it with the table of the connections' ends, and sets back to nought every counter that tells a kind of app behaviour, the proxies' among them (ADR 0052, decision 8, R9; W9, part 3). It keeps the substitution's memory, the coordinator's decision of 2026-11-30, confirmed by the maintainer that day: forgetting it would name a messenger's next ordinary flow "through a proxy" for up to ten minutes after each screen-on, a false fact on screen, while none of it is shown and its entries expire by themselves |
 | The apps whose own proxies the user chose to log (Advanced, ADR 0052, decision 8, R3), and the tools whose own connections the user chose to log (R10) | Kept, by package and first install time, behind Advanced's lock (W9, part 1), listed one by one behind it with a "Stop" for each (W9, part 3), and wiped by a wipe (`LoggedApps.wipe`) | In memory only (`LoggedApps.setProfile`), cleared when the screen turns off (`LoggedApps.clearSession`, the running engine handed the choice without them before the live view is cleared) and by a wipe. Since nothing is recorded, a choice only changes what "Now" shows, a chosen app's destinations included, and a chosen tool's servers with no window, within the screen-on session, and is named for that: "Show in full where APP connects through a proxy", "Show where TOOL connects for itself" (W9, part 3). The list shows only this session's, and says it empties when the screen turns off. Turning the profile off writes nothing of them |
 | ADR 0046's opt-in flag notice | Kept, if the user opted in | Never kept |
-| ADR 0046's optional baseline for each app: one number per app, the most it sent in the background in a day | Kept, if the user turned it on | Never kept, so flags that need it are not raised |
+| ADR 0046's optional baseline for each app: at most eleven numbers per app, the most it sent in the background in a day, in all and to each kind of destination (ADR 0061) | Kept, if the user turned it on | Never kept, so flags that need it are not raised |
 | Advanced's own lock (ADR 0040) | Offered, off | On, with a code of its own, so that a forced unlock of the phone does not open it; it locks as soon as the last of the network part's screens leaves the screen, or the screen turns off. Going back from them into the audit ends only the network part's own screens and keeps the audit's task; leaving the app, the screen turning off, a wipe and a PanicKit lock end every task of the app (W9, part 1, review N3); a screen-off Android hands over once the screen is on again ends every task of before, never a screen opened since (BH1, the note below) |
 | The plan's journal (Basic, and the audit in Advanced) | Kept on disk | Held in memory only, and cleared when the screen turns off or the app's process ends. Leaving the app to make a change in Settings keeps it, so the plan still works within a session |
 | The strict sensor review | Kept on disk | In memory only, cleared in the same way |
@@ -317,6 +323,9 @@ phones that may be searched, `site/content/phone-search/`, says them in English 
   connections ends, its servers, bridges and relays, and the sites it reaches directly for the apps you send through
   it, are in "Now" within this screen-on session, behind Advanced's own code. Someone who gets that code sees them,
   and can have a bridge or a server blocked for everyone who uses it. Said in Advanced only (`profile_tool_servers`).
+- **Screen-off use of the microphone and cameras.** Datapavan does not show what used the microphone or a camera while
+  the screen was off. On Android 12 and later Android's privacy dashboard does, and with the grant over USB "Now" shows
+  Android's own record of it; on Android 10 and 11 nothing does (ADR 0060).
 - **Some things are lost.** The plan's undo and its check that a change came back work only until the screen
   turns off; each audit scans every app again; a wipe means choosing the chained apps again.
 - **To leave no trace of the apps at all,** uninstall them before the search and install them again afterwards
@@ -431,7 +440,9 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
     no wrapped day key, no log key pair in the Keystore, no tool, host or port, and no key the user pinned or
     confirmed;
   - the network screen and the "Now" view show nothing from before the screen turned off;
-  - ADR 0046's flag notice and baseline for each app left nothing in storage;
+  - ADR 0046's flag notice and baseline for each app (with ADR 0061's numbers) left nothing in storage, and the
+    sensor log, the counts by kind of destination and the hellos' hashes (ADRs 0060 and 0061) nothing in memory from
+    before the screen turned off;
   - no chained destination appears on any screen or in logcat;
   - `dumpsys notification` shows no ongoing notification but the neutral one, hidden on the lock screen;
   - the widget provider is disabled, and a widget placed before shows only the mark;
