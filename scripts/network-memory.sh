@@ -5,10 +5,12 @@
 # - The measure: the private footprint, Private Dirty + SwapPss Dirty of `dumpsys meminfo -d`'s TOTAL line, the memory
 #   that is the process's own and that no other process would free (the audit of 2026-12-02, finding 2). PSS, Private
 #   Clean, RSS and the App Summary's parts are reported beside it.
-# - The points, in each cycle: `open`, the network screen open, 5 s after it showed "Turn off" and once its Java heap holds
-#   no more than 2 MB beyond its own size, at most 60 s from it (BH1: the pages freed after the network part's start, which
-#   ART gives back within seconds; each look in open-heap.tsv); `alone`, the service
-#   alone, 60 s after the screen closed, unforced (finding 4); `load`, 5 s after a fixed workload (16 flows at once,
+# - The points, in each cycle: `open`, the network screen open, 5 s after it showed "Turn off" and once its Java heap has
+#   settled: it holds no more than 2 MB beyond its own size, or what it holds fell less than 1 MB in 4 s, or 60 s have
+#   passed since the screen showed (BH1: the pages freed after the network part's start, which ART gives back about 2 s
+#   later on Android 15 and holds on Android 11; each look in open-heap.tsv, the report's table and the verdicts, which
+#   warn on a wait past 15 s or a first look over 30 MB); `alone`, the service alone, 60 s after the screen closed,
+#   unforced (finding 4); `load`, 5 s after a fixed workload (16 flows at once,
 #   64 MB in all, from the shell through the tunnel to the check's test server) with "Now" open; `after`, 60 s after
 #   "Now" and the network screen closed, once the workload ended (finding 5); `trim`, 10 s after a forced
 #   `am send-trim-memory RUNNING_LOW`, reported apart with the command's output and never gated.
@@ -40,8 +42,13 @@
 #       (docs/network-memory.md). scripts/verify-signed-release.sh advanced runs it after the signed APK's own release
 #       check, which gates it absolutely, by the budget and the baseline: the two together.
 #
+#   scripts/network-memory.sh --self-test
+#       the wait at `open`'s loop, on made-up dumps and no device: given back, steady, its bound, and a dump with no
+#       Java heap's row (a failure on an emulator, a verdict on a phone).
+#
 # NETWORK_MEMORY_OUT names the results' folder; NETWORK_MEMORY_CYCLES the cycles (5); NETWORK_MEMORY_COMMIT the
-# commit recorded where git cannot say it.
+# commit recorded where git cannot say it; NETWORK_MEMORY_OPEN_WAIT_S the wait at `open`'s bound in whole seconds from
+# the screen's start (60), for a try of the bound only.
 set -euo pipefail
 
 ROOT=${ROOT:-"$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"}
@@ -54,11 +61,16 @@ NM_BLOCK_CYCLES=${NETWORK_MEMORY_BLOCK_CYCLES:-5}
 NM_SETTLE_S=60
 NM_OPEN_SETTLE_S=5
 # The read at `open` waits, at most NM_OPEN_HEAP_WAIT_S from the screen's "Turn off", looking every NM_OPEN_HEAP_EVERY_S,
-# until the Java heap holds no more than NM_OPEN_HELD_KB of pages beyond its own size: pages its collector freed after the
-# screen's start and has not yet given back (BH1; docs/network-memory.md, "Screen-open bursts").
+# until the Java heap has settled (network-memory.py look: its margin of 2 MB and its rule of 1 MB in 4 s): pages its
+# collector freed after the screen's start and has given back, or holds (BH1; docs/network-memory.md, "The points").
 NM_OPEN_HEAP_WAIT_S=${NETWORK_MEMORY_OPEN_WAIT_S:-60}
 NM_OPEN_HEAP_EVERY_S=2
-NM_OPEN_HELD_KB=2048
+case $NM_OPEN_HEAP_WAIT_S in
+    '' | *[!0-9]*)
+        echo "NETWORK_MEMORY_OPEN_WAIT_S is \"$NM_OPEN_HEAP_WAIT_S\": the wait at open's bound in whole seconds (60)" >&2
+        return 2 2>/dev/null || exit 2
+        ;;
+esac
 NM_TRIM_SETTLE_S=10
 NM_LOAD_FLOWS=16
 NM_LOAD_MB=64
@@ -133,40 +145,35 @@ nm_read() {
 }
 
 # The wait before the read at `open` in cycle $1, from $2 (SECONDS when the screen showed "Turn off"): the network
-# process's Java heap looked at every NM_OPEN_HEAP_EVERY_S until it holds no more than NM_OPEN_HELD_KB of pages beyond its
-# own size, at most NM_OPEN_HEAP_WAIT_S from the screen's start, and said. Each look goes to open-heap.tsv (cycle,
-# seconds, then the heap's rows in KB as network-memory.py held reads them); the first look's dump is kept beside the
-# cycle's. A heap still holding them at the end is read as it is, and the burst rule (network-memory.py rerun) decides.
+# process's Java heap looked at every NM_OPEN_HEAP_EVERY_S until it has settled (network-memory.py look decides: no more
+# than 2 MB beyond its size, less than 1 MB fewer in 4 s, or NM_OPEN_HEAP_WAIT_S from the screen's start), and said. Each
+# look goes to open-heap.tsv (cycle, seconds, the heap's rows in KB as network-memory.py held reads them, the decision);
+# the first look's dump is kept beside the cycle's. A heap still holding pages at the end is read as it is, and the burst
+# rule (network-memory.py rerun) decides. A dump with no Java heap's row is a defect of the reading: it fails on an
+# emulator, whose gate would otherwise read the bursts again; on a phone, whose verdicts gate nothing, the read goes on
+# and the verdicts say it.
 nm_open_settle() {
-    local c=$1 since=$2 pid look first held t kb
+    local c=$1 since=$2 pid look said first=1
     pid=$(nm_pid "$NM_PKG:network")
     [ -n "$pid" ] || { echo "no network process at open of cycle $c" >&2; return 1; }
     look="$NM_OUT/dumps/cycle$c-open-look.txt"
     while :; do
         { adb shell dumpsys meminfo -d "$pid" </dev/null || true; } | tr -d '\r' >"$look"
-        held=$(python3 -I "$ROOT/scripts/network-memory.py" held "$look") || return 1
-        t=$((SECONDS - since))
-        printf '%s\t%s\t%s\n' "$c" "$t" "$held" >>"$NM_OUT/open-heap.tsv"
-        if [ -z "${first:-}" ]; then
-            first=$held
+        said=$(python3 -I "$ROOT/scripts/network-memory.py" look "$NM_OUT" "$c" $((SECONDS - since)) "$look" \
+            --bound-s "$NM_OPEN_HEAP_WAIT_S") || return 1
+        if [ -n "$first" ]; then
+            first=""
             mv "$look" "$NM_OUT/dumps/cycle$c-open-first.txt"
         fi
-        if [ "$held" = none ]; then
-            echo "  cycle $c, open: the dump gives no Java heap's size; read at $t s"
-            break
-        fi
-        kb=$(awk '{ print $2 }' <<<"$held")
-        if [ "$kb" -le "$NM_OPEN_HELD_KB" ]; then
-            [ "$held" = "$first" ] || awk -v c="$c" -v t="$t" '{ v[$1] = $2 } END {
-                printf "  cycle %s, open: waited %s s from the screen'"'"'s start for the Java heap to give back the pages it freed: %.1f MB held beyond its size at the first look (large objects %.1f MB, regions %.1f MB dirty)\n",
-                    c, t, v["held"] / 1024, v["los"] / 1024, v["regions"] / 1024 }' <<<"$(tr ' ' '\n' <<<"$first" | paste - -)"
-            break
-        fi
-        if [ "$t" -ge "$NM_OPEN_HEAP_WAIT_S" ]; then
-            echo "  cycle $c, open: the Java heap still held $((kb / 1024)) MB beyond its size $t s from the screen's start; read as it is"
-            break
-        fi
-        sleep "$NM_OPEN_HEAP_EVERY_S"
+        [ "${said#* }" = "$said" ] || echo "  ${said#* }"
+        case ${said%% *} in
+            wait) sleep "$NM_OPEN_HEAP_EVERY_S" ;;
+            none)
+                [ -n "$NM_PHONE" ] || { echo "the network process's dump at open of cycle $c has no Java heap's row (dumps/cycle$c-open-first.txt or the last look): the wait cannot look" >&2; return 1; }
+                break
+                ;;
+            *) break ;;
+        esac
     done
     rm -f "$look"
 }
@@ -377,8 +384,19 @@ nm_finish() {
         sed -n 's/^note: baseline not compared //p' "$NM_OUT/verdicts.txt" | sed 's/%/%25/g' |
             sed 's/^/::warning title=Network memory baseline not compared::baseline not compared /'
     fi
+    # The wait at `open`'s warnings (a wait past 15 s, a first look over 30 MB): on the run's page and at the top of the
+    # job summary, never a failure (BH1's review, finding 1).
+    if [ -n "${GITHUB_ACTIONS:-}" ] && [ -z "$NM_PHONE" ]; then
+        sed -n 's/^warn: //p' "$NM_OUT/verdicts.txt" | sed 's/%/%25/g' |
+            sed 's/^/::warning title=Network memory, the wait at open::/'
+    fi
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         {
+            if grep -q '^warn: ' "$NM_OUT/verdicts.txt"; then
+                echo "**The network part's memory, the wait at open:** $(sed -n 's/^warn: //p' "$NM_OUT/verdicts.txt" | paste -sd ' ' -)"
+                echo "What it means: docs/network-memory.md, \"The points\"."
+                echo
+            fi
             if [ -n "$NM_NOT_COMPARED" ]; then
                 echo "**The network part's memory was not compared with its baseline:** $NM_NOT_COMPARED. What it means"
                 echo "and what to do: docs/network-memory.md, \"A baseline not compared\"."
@@ -522,6 +540,65 @@ nm_compare() {
     echo "ok: the signed release's memory is the unsigned release's, by the relative gate, in $(((SECONDS - began) / 60)) min (${base#"$ROOT/"}/)"
 }
 
+# The self-test of the wait at `open`'s loop: adb and sleep stubbed, made-up dumps of the network process's Java heap
+# whose held pages (Private Dirty less Heap Size, Heap Size 12 MB) follow a list in KB, one a look; "x" is a dump with no
+# Java heap's row.
+nm_self_test() {
+    local failed=0 out
+    NM_OUT=$(mktemp -d)
+    mkdir -p "$NM_OUT/dumps"
+    NM_HELD_FILE="$NM_OUT/held.list"
+    adb() {
+        local held
+        case "$*" in
+            *pidof*) echo 4242 ;;
+            *meminfo*)
+                held=$(head -1 "$NM_HELD_FILE")
+                sed -i 1d "$NM_HELD_FILE"
+                if [ "$held" = x ]; then echo "Applications Memory Usage (in Kilobytes):"; return 0; fi
+                printf '%s\n' "** MEMINFO in pid 4242 [$NM_PKG:network] **" \
+                    "                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap" \
+                    "                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free" \
+                    "                ------   ------   ------   ------   ------   ------   ------   ------" \
+                    "  Dalvik Heap $((12288 + held)) $((12288 + held))        0       20     6000    12288     6000     6288" \
+                    "         .LOS     9700     9700        0        0     9700"
+                ;;
+        esac
+    }
+    sleep() { SECONDS=$((SECONDS + $1)); }
+    # $1 the case, $2 the held list, $3 what the run's output must say (a grep pattern), $4 the decision of the last
+    # look, $5 the looks; NM_PHONE, NM_OPEN_HEAP_WAIT_S and NM_TRY_STATUS (the loop's status, 0) set for the call.
+    nm_try() {
+        local want_status=${NM_TRY_STATUS:-0} status=0
+        tr ' ' '\n' <<<"$2" >"$NM_HELD_FILE"
+        rm -f "$NM_OUT/open-heap.tsv"
+        SECONDS=0
+        out=$(nm_open_settle 1 -5 2>&1) || status=$?
+        if [ "$status" != "$want_status" ] || ! grep -q -- "$3" <<<"$out" ||
+            [ "$(awk -F'\t' 'END { print $4 }' "$NM_OUT/open-heap.tsv")" != "$4" ] ||
+            [ "$(grep -c . "$NM_OUT/open-heap.tsv")" != "$5" ]; then
+            echo "network-memory.sh self-test: $1: status $status, said: $out; open-heap.tsv:" >&2
+            sed 's/^/    /' "$NM_OUT/open-heap.tsv" >&2
+            failed=1
+        fi
+    }
+    NM_PHONE=""
+    nm_try "settled at once" "-7000" "^$" settled 1
+    nm_try "given back after one look" "23900 -7000" "waited [0-9]* s .* 23.3 MB held beyond its size at 5 s" settled 2
+    nm_try "Android 11's steady 13 MB" "13000 12950 12900" "12.7 MB .* at 5 s and 12.6 MB at [0-9]* s" steady 3
+    NM_OPEN_HEAP_WAIT_S=13 nm_try "still falling until the bound" "40000 38000 36000 34000 32000 30000" \
+        "still held 31.2 MB beyond its size [0-9]* s .* the wait's bound" bound 5
+    NM_TRY_STATUS=1 nm_try "no Java heap's row on an emulator fails" "x" "has no Java heap's row" none 1
+    NM_PHONE=1 nm_try "no Java heap's row on a phone goes on" "x" "gives no Java heap's row" none 1
+    rm -rf "$NM_OUT"
+    unset -f adb sleep
+    [ "$failed" = 0 ] || { echo "network-memory.sh: self-test FAILED" >&2; return 1; }
+    echo "network-memory.sh: self-test passed"
+}
+
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-    nm_main "$@"
+    case ${1:-} in
+        --self-test) nm_self_test ;;
+        *) nm_main "$@" ;;
+    esac
 fi
