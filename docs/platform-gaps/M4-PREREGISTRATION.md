@@ -329,7 +329,7 @@ Predictions read from AOSP's code were written before the runs, apart from this 
 
 | Rows | Prediction |
 |---|---|
-| p1, the connectivity check (class 2) on 10 to 17 | documented as exempt (Google's comment on 250529027; Mullvad saw it on Android 13 in 2022): not predicted per version whether a window of 300 s after the events shows it |
+| p1, the connectivity check (class 2) on 10 to 17 | documented as exempt (Google's comment on 250529027; Mullvad saw it in 2022, naming no version): not predicted per version whether a window of 300 s after the events shows it |
 | p1, privileged components (class 3) on 10 to 17 | documented as exempt (the same comment; the `DevicePolicyManager` reference): which components, not predicted |
 | p1, anything else (class 4) | not predicted by any public source; a trigger if seen |
 | p0 and idle | listed, not predicted |

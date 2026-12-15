@@ -383,7 +383,8 @@ decision 4 after that day:
   - **Public sources:** Android's developer guide on VPNs (the switch blocks "any network traffic that doesn't use the
     VPN"); the `DevicePolicyManager` reference ("System apps can always bypass VPN"; the lockdown allowlist);
     `VpnService.protect()`; Google's comment on issue 250529027 (connectivity checks, privileged apps, IWLAN and
-    tethering exempted, as intended); Mullvad's 2022 post (connectivity checks on Android 13).
+    tethering exempted, as intended); Mullvad's 2022 post (connectivity checks outside the tunnel each time a Wi-Fi
+    network is joined; it names no Android version).
   - **Sources and routes for this behaviour:** AOSP's code and its comments at a release tag count as a source weaker
     than a reference page, only to define which UIDs are privileged (netd's PERMISSION_SYSTEM set). A flow in a
     documented class (the connectivity check; a privileged component's own flow) takes route 1 with its sources; any
@@ -432,16 +433,17 @@ decision 4 after that day:
   (read on 2026-12-15)
 - `DevicePolicyManager.setAlwaysOnVpnPackage` (the lockdown allowlist; "System apps can always bypass VPN"):
   https://developer.android.com/reference/android/app/admin/DevicePolicyManager (read on 2026-12-15)
-- `VpnService.protect()`: https://developer.android.com/reference/android/net/VpnService
+- `VpnService.protect()` (a protected socket's traffic goes to the underlying network, not through the VPN):
+  https://developer.android.com/reference/android/net/VpnService (read on 2026-12-15)
 - Google's issue tracker, 250529027, "Add option to disable connectivity checks when VPN lockdown is enabled" (Mullvad,
   2022; Won't Fix, Intended Behavior, Google's comment of 2022-10-06): https://issuetracker.google.com/issues/250529027
   (read on 2026-12-15)
 - Google's issue tracker, 249990229, "Incorrect VPN lockdown documentation" (Mullvad, 2022; an open bug):
   https://issuetracker.google.com/issues/249990229 (read on 2026-12-15)
 - Mullvad, "Android leaks connectivity check traffic", 2022-10-10:
-  https://mullvad.net/en/blog/2022/10/10/android-leaks-connectivity-check-traffic/
+  https://mullvad.net/en/blog/2022/10/10/android-leaks-connectivity-check-traffic/ (read on 2026-12-15)
 - Mullvad, "DNS traffic can leak outside the VPN tunnel on Android", 2024-05-03:
-  https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android
+  https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android (read on 2026-12-15)
 - NetGuard FAQ, items 8 and 66: https://github.com/M66B/NetGuard/blob/master/FAQ.md (read on 2026-11-14)
 - PCAPdroid FAQ, "I see the 'unknown' app in PCAPdroid": https://emanuele-f.github.io/PCAPdroid/faq (read on
   2026-11-14)
