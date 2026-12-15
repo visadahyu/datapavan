@@ -1,6 +1,7 @@
 # 0028. Ranges for kinds of app, from the project's lab
 
-- Status: Proposed (drafted in 0.2.2; no range ships until the lab's equipment, its pilot and its legal review exist)
+- Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the
+  same day); drafted in 0.2.2, and no range ships until the lab's equipment, its pilot and its legal review exist
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): this record is drafted in 0.2.2 and the
   ranges come later, with no purchase now («بدون خرید», the plan's decision 6, option A); device tests stay on Samsung
@@ -168,12 +169,11 @@ read bytes and shares, which is the comprehension test's. The first is the resea
 decision of 2026-12-13, with ground truth from the lab's own phones; until it is answered, decision 2's words say that a
 range is the lab's, on its phones, and not a rule for every phone.
 
-## Open for the maintainer
+## Settled by the maintainer on 2026-12-15
 
-- **The equipment and its timing:** two phones that count with eBPF of two makers and a capture access point. The plan's
-  decision 6 noted that the phones would also bring the first makers other than Samsung into every device test.
-- **Test accounts and their terms,** service by service (decision 5).
-- **Whether reports from users are wanted at all,** which starts ADR 0016's procedure (decision 6).
+With the acceptance («Yes, accept all»): the equipment (two phones that count with eBPF, of two makers, and a capture
+access point), the test accounts and their terms, and reports from users all wait, with no purchase now. Until then
+decision 8's steps do not start, and the guided check says that the lab has no range yet.
 
 ## Consequences
 

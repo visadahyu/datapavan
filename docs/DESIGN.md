@@ -1487,7 +1487,7 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0025](decisions/0025-guided-check-and-traffic-facts.md) | The guided check of one activity, and two traffic facts that need no comparison | Accepted |
 | [0026](decisions/0026-remediation-plan-v0.1.md) | The remediation plan's part for v0.1 | Accepted |
 | [0027](decisions/0027-app-structure-and-settings.md) | The app's structure and settings | Accepted |
-| [0028](decisions/0028-ranges-for-kinds-of-app-from-the-lab.md) | Ranges for kinds of app, from the project's lab | Proposed |
+| [0028](decisions/0028-ranges-for-kinds-of-app-from-the-lab.md) | Ranges for kinds of app, from the project's lab | Accepted |
 | 0029 | Not used | – |
 | [0030](decisions/0030-more-languages-reviewed-by-independent-models.md) | Spanish, Russian, Chinese and Arabic at launch, reviewed by independent models | Accepted |
 | [0031](decisions/0031-datapavan-basic-on-google-play.md) | Datapavan Basic on Google Play: its own package and key | Accepted, being built |
@@ -1519,9 +1519,9 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0057](decisions/0057-code-transparency-on-google-play.md) | Code transparency for Datapavan Basic on Google Play | Accepted |
 | [0058](decisions/0058-lookups-android-names-no-app-for.md) | Lookups Android names no app for | Accepted |
 | [0059](decisions/0059-special-access-android-10-cannot-read.md) | Special access Android 10 does not let the audit read | Accepted |
-| [0060](decisions/0060-sensor-log-and-the-usb-grant.md) | The sensor log, and Android's record of each app's last use through a grant made once over USB | Proposed |
-| [0061](decisions/0061-traffic-shapes-and-the-destination-split.md) | Traffic shapes and the split by kind of destination | Proposed |
-| [0062](decisions/0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Proposed |
+| [0060](decisions/0060-sensor-log-and-the-usb-grant.md) | The sensor log, and Android's record of each app's last use through a grant made once over USB | Accepted |
+| [0061](decisions/0061-traffic-shapes-and-the-destination-split.md) | Traffic shapes and the split by kind of destination | Accepted |
+| [0062](decisions/0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Accepted |
 
 ## 15. Names
 

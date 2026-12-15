@@ -1,6 +1,6 @@
 # 0061. Traffic shapes and the split by kind of destination
 
-- Status: Proposed
+- Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the same day)
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them a
   handful of numbers per app for comparisons with its own past, with no time of day and no destination (the plan's
@@ -10,7 +10,7 @@
 - Builds on: ADRs [0020](0020-same-company-trackers.md), [0036](0036-ip-to-organisation-dataset.md),
   [0044](0044-udp-mapping-and-budgets.md), [0052](0052-apps-built-in-proxies.md) and
   [0060](0060-sensor-log-and-the-usb-grant.md) (the sensor log, beside which a steady upload is stated).
-- Amends (each change in the section "Amends"; the amended texts are edited only once this record is accepted): ADR
+- Amends (each change in the section "Amends", made in the amended texts on its acceptance, 2026-12-15): ADR
   [0046](0046-live-activity.md), decisions 2 (d), 3 and 4 (its two flags and its minimal baseline), which this record
   extends; ADR [0047](0047-profile-for-phones-that-may-be-searched.md), decision 3's baseline row and decision 11's
   test; DESIGN §8.1; [PRIVACY.md](../../PRIVACY.md); [VPN.md](../VPN.md), "Behaviour analysis".
@@ -219,12 +219,12 @@ file holding at most eleven numbers an app and no time or destination; the strin
   lane's too. How people read these facts is the product's comprehension test of March 2027 (ADR 0046, decision 6,
   item 11), not a paper's study.
 
-## Open for the maintainer
+## Settled by the maintainer on 2026-12-15
 
-- **The name of the fourth kind on screen:** "other destinations, not on the tracker list" (proposed), or ROADMAP's
-  "content", which reads as if Datapavan knew what the bytes were.
-- **Whether a later release logs the rhythm statement** beside the sensor session in the history, with the user's
-  retention: one small record more, which would let a user find it days later.
+With the acceptance («Yes, accept all»):
+- **The fourth kind is named "other destinations, not on the tracker list"** on screen; ROADMAP's "content" follows.
+- **The rhythm statement is not logged in the history** until BH6's measurements; a later record may add it beside the
+  sensor session, with the user's retention.
 
 ## Consequences
 

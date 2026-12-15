@@ -1,6 +1,6 @@
 # 0062. The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network
 
-- Status: Proposed
+- Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the same day)
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-11-30 (decision D3 of W9's part 4: Sigsum comes with 0.2.2, under a record that adds
   checking its proofs in the app and a monitor of the log), and 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every
@@ -16,7 +16,7 @@
 - Builds on: ADRs [0024](0024-fake-copies-of-datapavan.md), [0040](0040-own-safety-in-an-untrusted-environment.md),
   [0049](0049-signing-keys-of-the-editions.md) (decision 6: one Sigsum entry for each file a user runs or the app reads)
   and [0057](0057-code-transparency-on-google-play.md).
-- Amends (each change in the section "Amends"; the amended texts are edited only once this record is accepted): ADR
+- Amends (each change in the section "Amends", made in the amended texts on its acceptance, 2026-12-15): ADR
   [0043](0043-release-integrity-and-repository-controls.md) (decisions 2 and 6), ADR [0017](0017-data-pack-format.md) (a
   dataset of proofs, the pinned policies, decision 8's transparency, a second dependency), ADR 0049 (decisions 4 and 6,
   "What this does not decide"), ADR [0015](0015-dataset-licences.md) (decisions 2 and 7), DESIGN §8 (and §13.3's BH9,
@@ -131,7 +131,7 @@ Both ways, so that neither waits for the other:
 - **In a later data pack:** a dataset of proofs, `data/transparency/proofs`, one text file holding, for each logged file
   of the releases and packs before it, the file's name, its SHA-256, the policy's name it was collected under, and its
   proof. A pack carries the proofs of every
-  file published before it, back to a bound the dataset's `SOURCE` states (first: the releases of the last two years),
+  file published before it, back two years (the maintainer, 2026-12-15), a bound the dataset's `SOURCE` states,
   never its own. So the APK of release N carries, in its own payload, the proofs of the releases before N; the proof of
   N itself arrives with the next pack the user imports (a pack published between releases, or release N+1's), or as
   N's proof file.
@@ -206,7 +206,8 @@ since packs are the project's bytes.
   against the tag's `SHA256SUMS`; so the monitor never meets the project's own entry before its row. **An entry not in the list opens an issue** at once, and is handled as ADR 0049 decision 3's suspected
   compromise. The job keeps where it stopped in each log, and a read that fails is retried and, after a day, opens an
   issue of its own, so that a silent monitor is seen.
-- **The project's server as a second monitor later,** so that one compromised account cannot silence both.
+- **The project's server as a second monitor after 0.2.2,** so that one compromised account cannot silence both; a
+  monitor run by an outside party is invited.
 - **Anyone can monitor:** the submit key and the list are public, and the website says how.
 
 ## Amends
@@ -278,13 +279,14 @@ catches a copy with honest code and changed bytes, not a copy with changed code.
 outside the check, and says so; it still checks Advanced's. **No frontier research is needed:** Sigsum,
 witnessing and monitoring are documented practice; the work is the build and the ceremony's steps.
 
-## Open for the maintainer
+## Settled by the maintainer on 2026-12-15
 
-1. **The TXT record under `_sigsum_v1.datapavan.org`,** if the logs ask for a rate-limit token: a change in the
-  domain's DNS, which is the maintainer's. Sigsum's tools page says that public logs are expected to apply domain-based
-  rate limits, so the record is likely needed; it is checked against the policy's two logs before the first ceremony.
-2. **How far back a pack's proofs reach** (decision 4, first: two years), against the pack's size.
-3. **The second monitor on the project's server,** and when.
+With the acceptance («Yes, accept all»):
+- **Proofs in a pack reach back two years** (decision 4).
+- **The TXT record under `_sigsum_v1.datapavan.org`** is the maintainer's to add, checked against the policy's two logs
+  before the first ceremony (decision 2).
+- **The second monitor, on the project's server,** comes after 0.2.2; a monitor run by an outside party is invited, and
+  the website says how (decision 7).
 
 ## Consequences
 

@@ -1,6 +1,6 @@
 # 0060. The sensor log, and Android's record of each app's last use through a grant made once over USB
 
-- Status: Proposed
+- Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the same day)
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -13,8 +13,7 @@
 - Builds on: ADRs [0003](0003-minimum-android-10.md), [0022](0022-network-use-and-unused-apps.md),
   [0040](0040-own-safety-in-an-untrusted-environment.md), [0048](0048-lab-probe-of-android-gaps.md) and
   [0059](0059-special-access-android-10-cannot-read.md).
-- Amends (the section "Amends" says each change; the amended records, DESIGN.md, PRIVACY.md and ROADMAP.md are edited
-  only once this record is accepted): ADRs [0014](0014-v0.1-permissions.md), [0025](0025-guided-check-and-traffic-facts.md)
+- Amends (the section "Amends" says each change, made in the amended texts on its acceptance, 2026-12-15): ADRs [0014](0014-v0.1-permissions.md), [0025](0025-guided-check-and-traffic-facts.md)
   (decision 1), [0034](0034-network-permissions.md), [0037](0037-connection-log-storage.md),
   [0045](0045-three-editions-of-one-app.md) (decisions 2 and 9), [0046](0046-live-activity.md) (decisions 3, 4 and 5) and [0047](0047-profile-for-phones-that-may-be-searched.md) (decisions 3 and 8; decision 6
   unchanged); DESIGN §8 and §13.3's BH3 (a quoted switch); [PRIVACY.md](../../PRIVACY.md).
@@ -311,7 +310,7 @@ itself, and for that mode from two-way traffic, which an app can also make (deci
 
 ## Amends
 
-Each change below lands in the amended text once this record is accepted, and not before.
+Each change below was made in the amended text on this record's acceptance, 2026-12-15.
 
 1. **ADR 0014** (Basic's permissions) gains one item: "`GET_APP_OPS_STATS` (ADR 0060): a development permission that
    Android grants only over adb, so it does nothing until the user grants it with a computer; with it, the audit's page
@@ -418,15 +417,18 @@ Android's record on the user's own phone has no equal found. **No frontier resea
 open questions are measurements (BH2 and BH3). Where the log meets traffic shapes (ADR 0061), the research lane's
 question on telling one steady upload from another applies there, not here.
 
-## Open for the maintainer
+## Settled by the maintainer on 2026-12-15
 
-1. **The sentence taught against fake copies** (ADR 0045, decision 4) stays true as written: the grant is not the
-  microphone, the camera or the call log. Whether it gains "Datapavan asks for a grant over USB only through its own
-  guide, for one permission" is a choice of words for the maintainer, since a fake copy could ask for more.
-2. **Ship the sensor strings before the comprehension test of March 2027, or hold them** (the plan's decision 13):
-  DESIGN ships them and changes them after the test.
-3. **Lane 2:** a check of the log against real stalkerware or recording apps would be lane 2; 0.2.2 does not wait for it
-  (the plan's decision 15).
+With the acceptance («Yes, accept all»):
+1. **The sentence taught against fake copies** (ADR 0045, decision 4) gains "Datapavan asks for a grant over USB only
+   through its own guide, for one permission", since a fake copy could ask for more (amended there).
+2. **The sensor and shape strings get a small comprehension check** with about five people before 0.2.2's release,
+   with the full test of March 2027 staying (ADR 0046, decision 6, item 11); it replaces shipping them untested (the
+   plan's decision 13). DESIGN §13.3's BH11 holds it.
+3. **Lane 2:** a check of the log against real stalkerware or recording apps stays apart, on the analysis machine; 0.2.2
+   does not wait for it.
+4. **What stays for research:** the call rule of decision 1 is not robust against an app that fakes two-way traffic on
+   purpose; telling such traffic from a call is the research lane's question on steady uploads (ADR 0061).
 
 ## Consequences
 
