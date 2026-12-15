@@ -8,21 +8,25 @@
 LOCKDOWN.txt is the boot's facts: its "<label> window edge=open|close host=<ms>" lines give each window's edges on
 the host's clock, the capture's, and its "check-urls hosts=" line the hosts of the connectivity check's URLs that the
 device printed. Only packets inside a window are read: the set-up gap (lockdown set, the tunnel not yet up) and every
-other moment outside the windows are never summed or printed. A window with no close (a boot that ended part-way) runs
-to the capture's end and says closed=no.
+other moment outside the windows are never summed or printed. A window with no close ends where the next one opens, or,
+the last, at the capture's end, and says closed=no; lab/run.sh closes p1 itself at its last read with the tunnel up,
+with the reason (cut=) when it was cut there (M4's review, M-1, minor 3).
 
 Each packet, IPv4 and IPv6, over Ethernet (the emulator's capture) or raw IP, belongs to a flow: its protocol, its two
-ends and ports, the side that sent its first packet ("dir", out from the virtual phone or in to it), and the name it
-carries: a DNS question (UDP or TCP to or from port 53), a TLS ClientHello's server name, or an HTTP request's Host.
+ends and ports, the side that began it ("dir": the side of a TCP SYN in the window, else of its first packet in the
+window), the payload bytes the phone sent on it ("sent", by which a flow begun before the window is still judged), and
+the name it carries: a DNS question (UDP or TCP to or from port 53), a TLS ClientHello's server name, or an HTTP
+request's Host. Port 853 (DNS over TLS or QUIC) is kind dns-encrypted, a lookup whose name cannot be read. A raw-IP
+capture that holds IPv6 is refused: without Ethernet addresses the phone's IPv6 side cannot be told.
 An ICMP error the phone sends (IPv4 types 3, 4, 5, 11, 12; ICMPv6 1 to 4) is counted with the flow it answers, found by
 the packet it quotes. The phone's own addresses are those of the emulator's network (10.0.2.0/24, but the host at .2
 and its DNS at .3) and every address its Ethernet address sends from.
 
 What it prints has no address, only classes, ports and names a reader may see:
   lockdown-flows link=<ethernet|raw> windows=<names>
-  window name=<w> open=<ms> close=<ms> closed=<yes|no> packets=<n> bytes=<n> arp=<n> ipv6_global=<yes|no>
-  flow window=<w> proto=<tcp|udp|icmp|icmpv6|igmp|ip-<n>> family=<4|6> dir=<out|in> lport=<n|-> rport=<n|->
-       peer=<lab-server|network-dns|network|link|other> kind=<dns|tls|http|quic|dhcp|nd|icmp|-> name=<n>
+  window name=<w> open=<ms> close=<ms> closed=<yes|no> cut=<reason|-> packets=<n> bytes=<n> arp=<n> ipv6_global=<yes|no>
+  flow window=<w> proto=<tcp|udp|icmp|icmpv6|igmp|ip-<n>> family=<4|6> dir=<out|in> sent=<n> lport=<n|-> rport=<n|->
+       peer=<lab-server|network-dns|network|link|other> kind=<dns|dns-encrypted|tls|http|quic|dhcp|nd|icmp|-> name=<n>
        marker=<probe|-> packets=<n> bytes=<n> replies=<n> first=<ms> last=<ms>
   (one line per flow) where name is "check:<host>" for a host of the check's URLs (the device's, and AOSP's defaults,
   NetworkStack's res/values/config.xml at android10-release to android17-release: connectivitycheck.gstatic.com,
@@ -49,9 +53,11 @@ ND6 = {133, 134, 135, 136, 137}
 
 
 def windows_of(text):
-    """The windows (name, open ms, close ms or None) in their order, and the check's hosts, from LOCKDOWN.txt's lines."""
+    """The windows (name, open ms, close ms or None, the cut's reason or "-") in their order, and the check's hosts,
+    from LOCKDOWN.txt's lines."""
     opened = OrderedDict()
     closed = {}
+    cut = {}
     hosts = set(CHECK_DEFAULTS)
     for line in text.splitlines():
         f = line.split()
@@ -62,11 +68,12 @@ def windows_of(text):
                     opened.setdefault(f[0], int(keys["host"]))
                 elif keys.get("edge") == "close":
                     closed[f[0]] = int(keys["host"])
+                    cut[f[0]] = keys.get("cut", "-")
         elif len(f) >= 3 and f[1] == "check-urls":
             for w in f[2:]:
                 if w.startswith("hosts=") and w != "hosts=none":
                     hosts.update(h for h in w[6:].split(",") if h)
-    return [(name, start, closed.get(name)) for name, start in opened.items()], hosts
+    return [(name, start, closed.get(name), cut.get(name, "-")) for name, start in opened.items()], hosts
 
 
 def packets(data):
@@ -218,7 +225,20 @@ def summarise(data, facts):
     windows, hosts = windows_of(facts)
     frames = list(packets(data))
     end = max((t for t, _, _ in frames), default=0)
-    spans = [(name, start, close if close is not None else end + 1, close is not None) for name, start, close in windows]
+    # A window with no close ends where the next one opens, or at the capture's end for the last (M4's review, minor 3);
+    # lab/run.sh closes p1 itself, at its last read with the tunnel up, whatever happens (M-1).
+    spans = []
+    for i, (name, start, close, _) in enumerate(windows):
+        if close is None:
+            close_at = windows[i + 1][1] if i + 1 < len(windows) else end + 1
+        else:
+            close_at = close
+        spans.append((name, start, close_at, close is not None))
+    cuts = {name: why for name, _, _, why in windows}
+    # A raw-IP capture has no Ethernet address, by which the phone's IPv6 side is known: refused when it holds IPv6
+    # (the review's minor 2). The emulator's own capture is Ethernet.
+    if frames and frames[0][1] != 1 and any(f[:1] and f[0] >> 4 == 6 for _, _, f in frames):
+        raise ValueError("a raw-IP capture that holds IPv6: the phone's IPv6 side cannot be told")
 
     # The phone's Ethernet address: the one that sends from its IPv4 address on the emulator's network.
     macs = {}
@@ -280,6 +300,9 @@ def summarise(data, facts):
             kind_word = "-"
             if proto in (6, 17) and 53 in (lport, rport):
                 kind_word = "dns"
+            elif proto in (6, 17) and 853 in (lport, rport):
+                # DNS over TLS or over QUIC: a lookup whose name cannot be read (the review's M-2).
+                kind_word = "dns-encrypted"
             elif proto == 17 and {lport, rport} & {67, 68, 546, 547}:
                 kind_word = "dhcp"
             elif proto == 17 and 443 in (rport, lport):
@@ -291,19 +314,25 @@ def summarise(data, facts):
             flow = flows[key] = {"window": window, "proto": PROTOS.get(proto, f"ip-{proto}"), "family": family,
                                  "dir": "out" if out else "in", "lport": lport, "rport": rport,
                                  "peer": peer_class(remote), "kind": kind_word, "name": None, "marker": False,
-                                 "packets": 0, "bytes": 0, "replies": 0, "first": t, "last": t}
+                                 "packets": 0, "bytes": 0, "replies": 0, "first": t, "last": t, "syn": None, "sent": 0}
             if kind_word == "dhcp" or (kind_word == "nd") or proto == 2:
                 flow["peer"] = "link"
         flow["packets"] += 1
         flow["bytes"] += length
         flow["last"] = t
         data_bytes = transport_data(proto, payload)
+        # Who began the flow: the side of a TCP SYN (no ACK) in the window, else the first packet's; and what the phone
+        # sent of payload, by which a flow begun before the window is still judged (the review's minor 1).
+        if proto == 6 and len(payload) >= 14 and payload[13] & 0x12 == 0x02 and flow["syn"] is None:
+            flow["syn"] = "out" if out else "in"
+        if out:
+            flow["sent"] += len(data_bytes) if proto in (6, 17) else len(payload)
         if any(m in data_bytes or m in payload for m in MARKERS):
             flow["marker"] = True
         if flow["name"] is None and data_bytes:
             if flow["kind"] == "dns":
                 flow["name"] = dns_name(data_bytes[2:] if proto == 6 else data_bytes)
-            elif proto == 6:
+            elif proto == 6 and flow["kind"] == "-":
                 found = sni(data_bytes)
                 if found:
                     flow["name"], flow["kind"] = found, "tls"
@@ -318,9 +347,9 @@ def summarise(data, facts):
     for name, start, close, was_closed in spans:
         s = stats[name]
         lines.append(f"window name={name} open={start} close={close if was_closed else '-'} closed={'yes' if was_closed else 'no'} "
-                     f"packets={s['packets']} bytes={s['bytes']} arp={s['arp']} ipv6_global={'yes' if s['v6'] else 'no'}")
+                     f"cut={cuts.get(name, '-')} packets={s['packets']} bytes={s['bytes']} arp={s['arp']} ipv6_global={'yes' if s['v6'] else 'no'}")
     for f in sorted(flows.values(), key=lambda f: ([n for n, _, _, _ in spans].index(f["window"]), f["first"], f["proto"], str(f["lport"]), str(f["rport"]))):
-        lines.append(f"flow window={f['window']} proto={f['proto']} family={f['family']} dir={f['dir']} "
+        lines.append(f"flow window={f['window']} proto={f['proto']} family={f['family']} dir={f['syn'] or f['dir']} sent={f['sent']} "
                      f"lport={f['lport'] if f['lport'] is not None else '-'} rport={f['rport'] if f['rport'] is not None else '-'} "
                      f"peer={f['peer']} kind={f['kind']} name={name_class(f['name'], hosts)} marker={'probe' if f['marker'] else '-'} "
                      f"packets={f['packets']} bytes={f['bytes']} replies={f['replies']} first={f['first']} last={f['last']}")
@@ -393,6 +422,13 @@ def self_test():
         _frame(3200, PHONE_MAC, NET_MAC, 0x86DD, _ipv6(phone6, far6, 17, _udp(40008, 53, _dns("time.android.com")))),
         _frame(3300, NET_MAC, PHONE_MAC, 0x0800, _ipv4(far, phone, 17, _udp(123, 40009, b"x" * 48))),
         _frame(3301, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 1, bytes([3, 3, 0, 0, 0, 0, 0, 0]) + _ipv4(far, phone, 17, _udp(123, 40009, b"x" * 48))[:28])),
+        # DNS over TLS, with the server's name in its hello; a flow begun before the window, its first packet in it coming
+        # in, the phone then sending; a SYN from outside answered.
+        _frame(3400, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 6, _tcp(40030, 853, _hello("dns.google")))),
+        _frame(3500, NET_MAC, PHONE_MAC, 0x0800, _ipv4(far, phone, 6, _tcp(443, 40031, b"", 0x10))),
+        _frame(3501, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 6, _tcp(40031, 443, b"y" * 100))),
+        _frame(3600, NET_MAC, PHONE_MAC, 0x0800, _ipv4(far, phone, 6, _tcp(40032, 8080, b"", 0x02))),
+        _frame(3601, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 6, _tcp(8080, 40032, b"", 0x12))),
         # After p1's close: never read.
         _frame(9000, PHONE_MAC, NET_MAC, 0x0800, _ipv4(phone, far, 17, _udp(40010, 53, _dns("after.example.org")))),
     ]
@@ -411,28 +447,49 @@ def self_test():
             failures.append(f"{why}: no line holds <{fragment}>")
 
     want("lockdown-flows link=ethernet windows=idle,p0,p1", "the windows")
-    want("window name=idle open=1000 close=2000 closed=yes packets=1 bytes=", "idle's window")
+    want("window name=idle open=1000 close=2000 closed=yes cut=- packets=1 bytes=", "idle's window")
     want(" arp=1 ", "ARP counted")
-    want("window name=p1 open=3000 close=4000 closed=yes packets=4", "p1's packets")
+    want("window name=p1 open=3000 close=4000 closed=yes cut=- packets=9", "p1's packets")
     want("ipv6_global=yes", "IPv6 seen in p1")
-    want("flow window=idle proto=udp family=4 dir=out lport=40001 rport=53 peer=network-dns kind=dns name=other marker=-", "idle's lookup")
+    want("flow window=idle proto=udp family=4 dir=out sent=44 lport=40001 rport=53 peer=network-dns kind=dns name=other marker=-", "idle's lookup")
     want("rport=53 peer=network-dns kind=dns name=probe:p0-abc.lockdown.gaps.example marker=probe", "the probe's lookup")
     want("lport=40003 rport=8796 peer=lab-server kind=- name=- marker=probe", "the probe's UDP payload")
     want("lport=40004 rport=8792 peer=lab-server kind=http name=probe:p0-abc.lockdown.gaps.example marker=probe packets=3", "the probe's TCP")
     want("name=check:connectivitycheck.gstatic.com marker=-", "the check's lookup")
     want("rport=443 peer=other kind=tls name=check:www.google.com", "the check's TLS")
     want("rport=80 peer=other kind=http name=check:connectivitycheck.gstatic.com", "the check's HTTP")
-    want("proto=icmpv6 family=6 dir=out lport=- rport=- peer=link kind=nd", "the router solicitation is the link's")
-    want("family=6 dir=out lport=40008 rport=53 peer=other kind=dns name=other", "an IPv6 lookup")
-    want("proto=udp family=4 dir=in lport=40009 rport=123 peer=other kind=- name=- marker=- packets=2 bytes=", "the flow in")
+    want("proto=icmpv6 family=6 dir=out sent=8 lport=- rport=- peer=link kind=nd", "the router solicitation is the link's")
+    want("family=6 dir=out sent=34 lport=40008 rport=53 peer=other kind=dns name=other", "an IPv6 lookup")
+    want("proto=udp family=4 dir=in sent=0 lport=40009 rport=123 peer=other kind=- name=- marker=- packets=2 bytes=", "the flow in")
+    # DNS over TLS: a lookup whose name cannot be read, never "tls" with its server's name (the review's M-2).
+    want("proto=tcp family=4 dir=out sent=", "a flow out")
+    want("lport=40030 rport=853 peer=other kind=dns-encrypted name=- marker=-", "DNS over TLS")
+    # A flow whose first packet in the window comes in but on which the phone sends: its payload counted (minor 1).
+    want("dir=in sent=100 lport=40031 rport=443 peer=other", "a flow begun before the window, the phone sending in it")
+    # A SYN from outside: begun outside, the phone sending nothing.
+    want("dir=in sent=0 lport=8080 rport=40032 peer=other", "a SYN from outside")
     want(" replies=1 ", "the ICMP error with the flow it answers")
-    for word in ("gap.example.com", "after.example.org", "192.0.2.10", "10.0.2.15", "2001:db8", "fec0:", "android.clients.google.com", "time.android.com"):
+    for word in ("gap.example.com", "after.example.org", "192.0.2.10", "10.0.2.15", "2001:db8", "fec0:", "android.clients.google.com", "time.android.com", "dns.google"):
         if word in text:
             failures.append(f"the summary holds <{word}>, which it must never print")
     # A window that never closed runs to the capture's end.
     unclosed = "\n".join(summarise(pcap, "p1 window edge=open host=3000 device=3 res=ms"))
-    if "window name=p1 open=3000 close=- closed=no packets=5" not in unclosed:
-        failures.append("an unclosed window does not run to the capture's end:\n" + unclosed)
+    if "window name=p1 open=3000 close=- closed=no cut=- packets=10" not in unclosed:
+        failures.append("an unclosed last window does not run to the capture's end:\n" + unclosed)
+    # An unclosed window ends where the next opens (minor 3): p1's packets never count in p0.
+    early = "\n".join(summarise(pcap, "p0 window edge=open host=2000 device=2 res=ms\np1 window edge=open host=3000 device=3 res=ms\n"
+                                       "p1 window edge=close host=4000 device=4 res=ms cut=tunnel-down"))
+    if "window name=p0 open=2000 close=- closed=no cut=- packets=8 " not in early or "window name=p1 open=3000 close=4000 closed=yes cut=tunnel-down packets=9" not in early:
+        failures.append("an unclosed window ran past the next one's open, or a cut was not printed:\n" + early)
+    # A raw-IP capture that holds IPv6 is refused (minor 2).
+    raw = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 101)
+    packet6 = _ipv6(phone6, far6, 17, _udp(1, 53, _dns("x.example")))
+    raw += struct.pack("<4I", 3, 0, len(packet6), len(packet6)) + packet6
+    try:
+        summarise(raw, "p1 window edge=open host=0 device=0 res=ms")
+        failures.append("a raw-IP capture with IPv6 was summed")
+    except ValueError:
+        pass
     for f in failures:
         print(f"lockdown-flows self-test: {f}", file=sys.stderr)
     if failures:
@@ -452,7 +509,12 @@ def main(args):
         data = f.read()
     with open(args[1], encoding="utf-8") as f:
         facts = f.read()
-    for line in summarise(data, facts):
+    try:
+        lines = summarise(data, facts)
+    except ValueError as e:
+        print(f"lockdown-flows: refused: {e}", file=sys.stderr)
+        sys.exit(1)
+    for line in lines:
         print(line)
 
 
