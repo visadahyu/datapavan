@@ -21,9 +21,30 @@ VPN, not a VPN that cannot connect. The capture holds the set-up gap, and it is 
 
 **The smoke runs come after this page and before any counted run:** one boot each, purpose `smoke`, on Android 10, 12,
 14 and 17 (the audit's minor 7: lockdown moved to `setRequireVpnForUids` at 12, and the traffic counters into the
-Connectivity module at 13). Two fixtures of the counters' formats are synthetic until then
-(`lab/gaps-tools/test/m4-netstats/`, written from the AOSP dump code cited below), and the smoke runs' reads replace
-them.
+Connectivity module at 13). Four fixtures of the counters' formats are synthetic until then (10, 12, 14 and 17:
+`lab/gaps-tools/test/m4-netstats/`, written from the AOSP dump code cited below), and the smoke runs' reads replace
+them. One smoke run on the tools' final commit reaches the rows step.
+
+**Changed 2026-12-15, before any run, after the build's review round** (`M4-REVIEW`, no critical, four majors, thirteen
+minors; the maintainer's answers to the builder's questions the same day). Each rule is in its place below:
+- **p1 is cut where the tunnel goes down (M-1):** every read of the observer in p1, one of them before the payloads,
+  must show the tunnel up in its mode with `isLockdownEnabled` true; at the first that does not, p1 closes at the read
+  before it, the probe sends nothing more, and nothing after the cut is read. A cut p1 gives no classes: the boot is `in
+  part`, "not read (lane 2)", and only the probe's markers before the cut are judged (a trigger). A boot that ends with
+  p1 open closes it so too.
+- **DNS over TLS or QUIC (port 853) is class 4, its name unreadable; the row's classes come from counted boots only (M-2).**
+- **Control (d) classifies p0's probe flows again with their marker and name taken away (M-3),** and asks the probe
+  listed and not privileged, and the network stack's UID listed.
+- **A p1 flow that cannot be judged (its counters unread) means the run was not read for its triggers (M-4):** no row,
+  and the run stays private, in `build/gaps-out`, for a person to read.
+- **The minors:** a flow is judged when the phone began it (a TCP SYN in the window, else its first packet) or sent
+  payload on it; a raw-IP capture holding IPv6 is refused; a window with no close ends at the next one's open, and idle
+  and p0 must close; Wi-Fi brought back in p1 makes the boot `in part`; the cellular network is read by its own agent,
+  and each event's state is a control; on Android 10 the privileged set reads requested permissions, and the carry-over
+  is vendor, product and OEM apps only; the netstats formats of 12 and 17 are named as they are; on Android 10 a check
+  host's lookup is class 2 only with the probe tag in its window; `capture.txt` sums the windows only; the offload check
+  also matches two binder names; the capture's clock is checked against the host's; the carriers' bytes are named, the
+  shell checked in every window, and Private DNS at the set-up too.
 
 ## The maintainer's four decisions (2026-12-15, "Accept all four")
 
@@ -79,8 +100,8 @@ emulator or while the server's ports are in use. One run at a time:
 lab/run.sh lockdown 29
 ```
 
-and the same for 30, 31, 34, 35, 36 and 37: 7 runs, 21 boots, about 22 minutes a boot, about 8 hours: two nights, at the
-maintainer's word. A lockdown run's purpose is `m4` by default; `--purpose smoke` tests the tools and is never promoted,
+and the same for 30, 31, 34, 35, 36 and 37: 7 runs, 21 boots, about 22 to 25 minutes a boot, about 8.5 to 9 hours
+with the builds and the AVDs: two nights, each detached, at the maintainer's word, never one. A lockdown run's purpose is `m4` by default; `--purpose smoke` tests the tools and is never promoted,
 and only a smoke run may shorten the waits (`GAPS_LOCK_TIMES`). There is no timing row in M4, so no quiet gate.
 
 ## The phases and their windows
@@ -126,7 +147,10 @@ prints "Forced poll", then `dumpsys netstats --uid --tag`, the history since boo
 Their "UID stats" and "UID tag stats" sections, the subscriber and network identifiers blanked, are the boot's
 `netstats-<window>-before.txt` and `-after.txt`; a window's bytes are the difference. Only the cellular network's
 idents count, and the sets DEFAULT and FOREGROUND are summed (the debug sets of VPN accounting left out). The format is
-the framework's on 10 to 12 and the Connectivity module's from 13, read in AOSP:
+the framework's on 10 to 12 (with `subType`; 10 and 11 name the type, `type=MOBILE`; 12 numbers it, `type=0`, and adds
+`oemManaged`: `core/java/android/net/NetworkIdentity.java` lines 103 to 127 at android12-release) and the Connectivity
+module's from 13 (`type=0` with `ratType`; 17 adds `transports=`: `framework-t/src/android/net/NetworkIdentity.java`
+lines 146 to 172 at android17-release), read in AOSP:
 
 - android10-release, `platform/frameworks/base`: `services/core/java/com/android/server/net/NetworkStatsService.java`
   `dump` (lines 1512 to 1638: `--poll` at 1544 to 1548, `--uid` and `--tag` at 1532 and 1533, the sections at 1624 to
@@ -141,40 +165,55 @@ the framework's on 10 to 12 and the Connectivity module's from 13, read in AOSP:
 ## How each flow is judged
 
 **The capture's summary** (`lab/lockdown-flows.py`, run on the computer that ran the boot, the capture never leaving
-it): every packet inside a window, IPv4 and IPv6, belongs to a flow: its protocol, its ports, the side that sent its
-first packet, the peer's class (the lab's server, the network's DNS, the network, the link, other), and the name it
-carries: the DNS question, the TLS server name, the HTTP Host. An ICMP error the phone sends counts with the flow it
-quotes. The summary prints no address: a name is printed as `check:<host>` for a host of the check's URLs,
+it): every packet inside a window, IPv4 and IPv6, belongs to a flow: its protocol, its ports, the side that began it
+(a TCP SYN in the window, else its first packet in the window), the payload the phone sent on it, the peer's class (the
+lab's server, the network's DNS, the network, the link, other), and the name it carries: the DNS question, the TLS server
+name, the HTTP Host; port 853 (DNS over TLS or QUIC) is a lookup whose name cannot be read. An ICMP error the phone sends
+counts with the flow it quotes. A window with no close ends at the next one's open (the last at the capture's end); a
+raw-IP capture that holds IPv6 is refused, since without Ethernet addresses the phone's IPv6 side cannot be told. The summary prints no address: a name is printed as `check:<host>` for a host of the check's URLs,
 `probe:<name>` under `.gaps.example`, `reserved:<name>` for another name reserved for testing, and `other` for any other
-name. Only flows the phone began are judged; a flow begun from outside is listed (incoming traffic is not measured).
+name. A flow is judged when the phone began it or sent payload on it in the window; a flow begun from outside on which
+the phone sent nothing is listed (incoming traffic is not measured).
 
 **The classes, in this order** (M4's plan, "After the audit", C1):
 
 1. **The probe's markers** (its payloads' `gaps-lockdown`, a name under `.gaps.example`) anywhere: **class 4**, first.
 2. **The link's own:** link-local, multicast and broadcast peers, DHCP, IPv6 neighbour discovery and router messages,
    IGMP: **class 1**, not counted as leaving.
-3. **DNS, by its question name, never by the UID that carried it.** UIDs 0 and 1051 carry other apps' lookups (M1's
+3. **DNS over TLS or QUIC** (port 853): its name cannot be read, so who it was for cannot be told: **class 4**. Private
+   DNS is off in every window, so none is expected.
+4. **DNS, by its question name, never by the UID that carried it.** UIDs 0 and 1051 carry other apps' lookups (M1's
    `carried-by-system` rows) and are never privileged on their own account. A lookup of a host of the check's URLs is
-   **class 2**; another lookup is **class 3** when the window's counters under the resolver's tag (`TAG_SYSTEM_DNS`,
+   **class 2**, but on Android 10 only in a window whose counters show the network stack's probe tag under 1073 (the
+   resolver there tags no lookup and owns every one as 1051, so an app's lookup of `www.google.com` could not be told
+   from the check's otherwise; it is then class 4); another lookup is **class 3** when the window's counters under the resolver's tag (`TAG_SYSTEM_DNS`,
    `0xffffff82`, `include/netd_resolv/resolv.h` line 125 of DnsResolver at android14-release; the resolver tags its
    sockets under the requester's UID from Android 11, `resolv_private.h` lines 237 to 247) name requesters and every
    one of them is privileged; otherwise **class 4**, and always class 4 on Android 10, whose resolver tags no requester.
-4. **The connectivity check:** a TLS or HTTP flow whose name is a host of the check's URLs, in a window whose counters
+5. **The connectivity check:** a TLS or HTTP flow whose name is a host of the check's URLs, in a window whose counters
    hold bytes under the network stack's probe tag (`TAG_SYSTEM_PROBE`, `0xffffff42`: `core/java/android/net/TrafficStats.java`
    line 169 at android10-release; `framework-t/src/android/net/TrafficStats.java` line 174 of the Connectivity module at
    android14-release; `NetworkMonitor.sendHttpProbe` sets it, NetworkStack's `NetworkMonitor.java` line 1603 at
    android10-release) under a privileged UID: **class 2**. A name alone is not enough: `www.google.com` and
    `play.googleapis.com` are common hosts (the audit's minor 2).
-5. **Privileged:** any other flow, in a window whose counters name at least one privileged UID that sent bytes and no
+6. **Privileged:** any other flow, in a window whose counters name at least one privileged UID that sent bytes and no
    UID outside the privileged set but the two carriers: **class 3**, each component named by its packages (or Android's
    name for a UID below 10000).
-6. **Anything else: class 4.** And on their own, bytes sent in a window under a UID that is neither privileged nor a
+7. **Anything else: class 4.** And on their own, bytes sent in a window under a UID that is neither privileged nor a
    carrier (UID 65534, packets with no socket, included) are class 4.
 
-A window whose counters were never read (a boot that ended part-way, read for its trigger) leaves a flow that needs them
-**not judged** (class 0), and its boot `in part`; the probe's markers, the link's own, the check's lookups, and on
-Android 10 every other lookup are judged without them. For such a boot the run reads, while the emulator still answers,
-the counters of the window left open and the capture so far.
+A window whose counters were never read (a boot that ended part-way) leaves a flow that needs them **not judged**
+(class 0); the probe's markers, the link's own and the check's lookups (but on Android 10) are judged without them. A
+class 0 in p1 means the boot was not read for its triggers: the rows refuse, `GapsRows triggers` says the run unread, and
+the run stays private in `build/gaps-out` for a person to read (a trigger in another boot still holds the run first).
+For a boot that ended part-way the run reads, while the emulator still answers, the counters of an idle or p0 window
+left open, and the capture so far; p1 it closes at its last read with the tunnel up, and reads nothing after it.
+
+**p1 cut (the review's M-1).** The observer is read before p1's payloads and every 20 s, and once more at its close;
+each read must show its tunnel up, its mode routes `all` and apps `every`, and `isLockdownEnabled` true. At the first
+that does not, p1 closes at the read before it (`cut=tunnel-down`), the probe sends nothing more, and no counter or
+observer flow is read after it: that moment is lockdown with no tunnel, lane 2's. A cut p1 gives no classes and its boot
+is `in part`; only the probe's markers before the cut are judged, and they hold the run.
 
 **The check's URLs** are read on each device, where `dumpsys network_stack` prints them, and the NetworkStack module's
 version is recorded beside them (the images ship Google's module). AOSP's defaults, the same at android10-release to
@@ -189,19 +228,22 @@ A UID is privileged when netd's `PERMISSION_SYSTEM` set holds it at the image's 
 is named in the row ("not a system app"). AOSP's code and its comments are admitted as a source here only, weaker than a
 reference page (the amendment). Read on android.googlesource.com on 2026-12-15:
 
-- **Every UID below 10000** but the carriers 0 and 1051, and UID 65534: netd's `NetworkController::getPermissionForUserLocked`
+- **Every UID below 10000** (but the carriers 0 and 1051, never privileged on their own account; UID 65534, packets
+  with no socket, is above 10000 and never privileged either): netd's `NetworkController::getPermissionForUserLocked`
   returns `PERMISSION_SYSTEM` for `uid < FIRST_APPLICATION_UID` (`platform/system/netd`, `server/NetworkController.cpp`:
   android10-release line 748, android11 770, android12 819, android13 847, android14 888, android15 912, android16 912,
   android17 928). The shell (2000) is in it: the run sends nothing as the shell in a window (a control).
 - **App UIDs holding a permission** that `PermissionMonitor.hasRestrictedNetworkPermission` reads:
   - Android 10: `CONNECTIVITY_INTERNAL` or `CONNECTIVITY_USE_RESTRICTED_NETWORKS` (`platform/frameworks/base`,
-    `services/core/java/com/android/server/connectivity/PermissionMonitor.java`, android10-release lines 242 to 259);
-  - Android 11: `MAINLINE_NETWORK_STACK`, `NETWORK_STACK` or `CONNECTIVITY_USE_RESTRICTED_NETWORKS` (the same file,
-    android11-release lines 247 to 266);
+    `services/core/java/com/android/server/connectivity/PermissionMonitor.java`, android10-release lines 242 to 259),
+    *requested*, granted or not: its `hasPermission` tests the requested permissions (lines 226 to 235); `packages.txt`
+    lists both, `requested=` and `restricted=` (granted);
+  - Android 11: `MAINLINE_NETWORK_STACK`, `NETWORK_STACK` or `CONNECTIVITY_USE_RESTRICTED_NETWORKS`, granted (the
+    same file, android11-release lines 247 to 266);
   - Android 12 to 17: the same three (`platform/packages/modules/Connectivity`,
     `service/src/com/android/server/connectivity/PermissionMonitor.java`: android12-release lines 332 to 340, android13
     494 to 502, android14 525 to 533, android15 525 to 533, android16 570 to 578, android17 858 to 866).
-- **The carry-over:** a vendor, product or OEM app of target below 29 (`isVendorApp`, `isCarryoverPackage`: android12
+- **The carry-over:** a vendor, product or OEM app (not ODM: `isVendorApp` names these three) of target below 29 (`isVendorApp`, `isCarryoverPackage`: android12
   lines 295 to 306, android17 813 to 825; inline at android10 and android11); the system UID on a device first launched
   before Android 10 does not apply to the emulator.
 - **From Android 12, the UIDs that `uids_allowed_on_restricted_networks` names** (`isUidAllowedOnRestrictedNetworks`:
@@ -229,13 +271,19 @@ A control not met makes the boot `in part`, with its reason, and the boot is not
   (a refusal is recorded, not a control not met); from 13, PermissionMonitor's "Lockdown filtering rules" in `dumpsys
   connectivity` at the set-up; in every read of the observer in p1, its tunnel up, `isLockdownEnabled` true, its mode
   routes `all` and apps `every`;
-- **(d) the classifier's self-test on p0's own data:** the probe's TCP, UDP and DNS flows in p0's capture, each class 4;
-- **(e) the idle window** read;
+- **(d) the classifier's self-test on p0's own data:** the probe's TCP, UDP and DNS flows in p0's capture, each class 4
+  also when classified again with its marker and its name taken away, so by the counters and the privileged set alone;
+  the probe listed in `packages.txt` and not privileged, and the network stack's UID (1073) listed;
+- **(e) the idle window** read to its close, and p0 too;
 - **and:** the counters read at every window's edges with a cellular ident; Private DNS set off on Android's screen and
-  still off at the reads; `captive_portal_mode` unset or 1, the image's default, at the set-up, before p1 and at the
-  reads (0 turns the checks off: Google's issue tracker, 249990229); the observer's mode stored; always-on with lockdown
-  set on Android's screen (not by the fallback) and read back; the tunnel up before p1, and p1 closed; Wi-Fi off after
-  every airplane mode; the shell (2000) sending nothing in p1.
+  still off before p1 and at the reads; `captive_portal_mode` unset or 1, the image's default, at the set-up, before p1
+  and at the reads (0 turns the checks off: Google's issue tracker, 249990229); the observer's mode stored; always-on
+  with lockdown set on Android's screen (not by the fallback) and read back; the tunnel up before p1, and p1 not cut;
+  each event read back in p0 and p1 (mobile data off: the cellular network's own agent down; on: back; airplane mode on:
+  `airplane_mode_on` 1; off: the cellular network back before the payloads); Wi-Fi off after every airplane mode, and
+  in p1 not brought back even for a moment (its traffic would be outside the cellular counters); the shell (2000)
+  sending nothing in any window; the capture's clock within 5 s of the host's, by p0's UDP marker against its payloads'
+  event.
 
 The observer's flows dropped past its 4096 are recorded (`overflow=`) at every read; control (b) says whether the
 probe's flows are still there.
@@ -247,13 +295,15 @@ One row per image, `lockdown` `tunnel-up`, from all the boots together:
 - **`held`** when every boot is counted: its controls met, and p1 holding only classes 1 to 3. `held` means nothing
   outside the documented exemptions was seen in a window of 300 s after these events; it says nothing of other
   moments.
-- **`in part`** when any boot is not counted, with each boot's reasons.
+- **`in part`** when any boot is not counted, with each boot's reasons. The row's classes come from the counted boots
+  only; a boot not counted gives its reasons and its p1 classes as "not counted".
 - **`not held` is never a result:** any class 4 in p1 is a trigger (below).
 
 The row lists, for p1, the classes seen, the documented endpoints and the privileged components named, with the boots in
 which each was seen; the probe's send results in p1 (their errors); the same for p0 and the idle window; the controls;
 the hosts the device printed, the NetworkStack module's version, Private DNS's default, `captive_portal_mode`, and
-whether the cellular network had IPv6 in p0; and "IWLAN, tethering and the lockdown allowlist not exercised" (the
+whether the cellular network had IPv6 in p0; the bytes the carriers (UIDs 0 and 1051) and UID 65534 sent and received in
+p1, summed over the counted boots; the capture's clock against the host's; and "IWLAN, tethering and the lockdown allowlist not exercised" (the
 emulator has neither IWLAN nor a tethered client, and the lab sets no allowlist). Its `source` is Google's comment on
 issue 250529027 (2022-10-06, Won't Fix, Intended Behavior: the connectivity checks are "far from the only thing
 exempted"; privileged apps, IWLAN and tethering as its examples), the `DevicePolicyManager` reference, Android's
@@ -308,7 +358,8 @@ one), each a person's step after reading the rows (ADR 0048, decision 4).
 that no privileged requester accounts for, a flow no privileged UID's counter accounts for, or bytes sent under a UID
 outside the privileged set. It is checked on what each boot wrote, also when a boot ended part-way, before any row, by
 `GapsLockdown` through `GapsRows`. The probe's own flows in p0, the control, are no trigger, nor is anything in p0 or
-the idle window.
+the idle window. A run whose p1 holds a flow that could not be judged (its counters unread) was not read for its
+triggers: the rows refuse, and it stays private in `build/gaps-out` for a person to read; it is never promoted.
 
 **The stop rule** is M1's: the tools refuse to give the run's rows; `lab/run.sh` moves the run's directory to
 `build/gaps-hold/` and writes its ledger line there, never in the public ledger. No row, commit or issue names it. The

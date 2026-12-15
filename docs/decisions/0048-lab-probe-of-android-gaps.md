@@ -431,7 +431,7 @@ decision 4 after that day:
 - Android's developer guide, "VPN" (always-on VPN, blocked connections): https://developer.android.com/develop/connectivity/vpn
   (read on 2026-12-15)
 - `DevicePolicyManager.setAlwaysOnVpnPackage` (the lockdown allowlist; "System apps can always bypass VPN"):
-  https://developer.android.com/reference/android/app/admin/DevicePolicyManager
+  https://developer.android.com/reference/android/app/admin/DevicePolicyManager (read on 2026-12-15)
 - `VpnService.protect()`: https://developer.android.com/reference/android/net/VpnService
 - Google's issue tracker, 250529027, "Add option to disable connectivity checks when VPN lockdown is enabled" (Mullvad,
   2022; Won't Fix, Intended Behavior, Google's comment of 2022-10-06): https://issuetracker.google.com/issues/250529027

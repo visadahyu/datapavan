@@ -254,12 +254,15 @@ run's `run.txt`.
   and per-tag traffic counters of the cellular network before and after each window (`dumpsys netstats --poll`, then
   `--uid --tag`), the observer's own flows and state, the kernel's prohibit rule and from 13 the lockdown filtering
   rules, the connectivity check's URLs as the device prints them, and the packages that netd's privileged set holds.
-  Each flow the phone began falls in a class, in order: the probe's markers (4), the link's own (1), DNS by its question
-  name and never by the UID that carried it (2 for the check's hosts; 3 when the resolver's tag names only privileged
-  requesters; else 4), the check by the network stack's probe tag (2), privileged when the window's counters name only
-  UIDs of netd's `PERMISSION_SYSTEM` set at the image's tag (3, each component named), else 4. Held when every boot's
-  controls are met and p1 holds only classes 1 to 3; in part when a boot's control is not met; any class 4 in p1 holds
-  the run as a possible new finding. IWLAN, tethering and the lockdown allowlist are not exercised, and no lab app
+  Each flow the phone began or sent on falls in a class, in order: the probe's markers (4), the link's own (1), DNS over
+  TLS or QUIC, its name unreadable (4), DNS by its question name and never by the UID that carried it (2 for the check's
+  hosts, on Android 10 only with the probe tag in its window; 3 when the resolver's tag names only privileged requesters;
+  else 4), the check by the network stack's probe tag (2), privileged when the window's counters name only UIDs of netd's
+  `PERMISSION_SYSTEM` set at the image's tag (3, each component named), else 4. p1 is cut at the last read of the
+  observer that showed its tunnel up, and a cut p1 is not read. Held when every boot's controls are met and p1 holds
+  only classes 1 to 3, the row's classes from counted boots only; in part when a boot's control is not met; any class 4
+  in p1 holds the run as a possible new finding, and a p1 flow that could not be judged keeps the run unread and
+  private. IWLAN, tethering and the lockdown allowlist are not exercised, and no lab app
   references a keepalive offload or a QUIC close-payload method (`scripts/check.sh lab` checks every lab APK's dex).
 
 **Timing.** A behaviour that depends on timing (`short-lived`, the resolver's part of `carried-by-system`) is run
