@@ -14,8 +14,10 @@
 #   screen is counted under the network part, not as the audit's.
 #
 # What no emulator shows here: an app cloner and a hooking framework, which are apps and tools this project did not
-# build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator's Android
-# version cannot take says NOT RUN, and the check fails on it where OWN_COPY_REQUIRED=1 (CI's Android 15).
+# build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator cannot take
+# says NOT RUN and why, and the check fails on it where OWN_COPY_REQUIRED=1, as on CI, unless the reason is the Android
+# version itself, read from the device: Android tells apps of screenshots from 14 and of recordings from 15, so on CI's
+# Android 10 and 12 those steps say NOT RUN and pass (BH1, unit 3).
 #
 # It installs Basic's debug APK with its question answered "No" (profile_off), and Advanced's, which it removes after.
 #
@@ -60,6 +62,10 @@ fail() {
 not_run() {
     [ "${OWN_COPY_REQUIRED:-}" != 1 ] || fail "$1, and OWN_COPY_REQUIRED=1"
     echo "NOT RUN: $1"
+}
+# A step this Android version has no API for, read from the device ($sdk): NOT RUN and passing, OWN_COPY_REQUIRED or not.
+not_on_version() {
+    echo "NOT RUN on API level $sdk: $1"
 }
 
 # The texts of the dumped elements inside the element tagged $1, one per line, from a fresh dump.
@@ -188,7 +194,7 @@ if [ "$sdk" -ge 34 ]; then
         fail "a screenshot with the screenshot key is not on the page"
     echo "ok: a screenshot taken with the screenshot key is noticed"
 else
-    not_run "a screenshot: Android tells apps of screenshots from Android 14"
+    not_on_version "a screenshot: Android tells apps of screenshots from Android 14"
 fi
 
 # A recording through MediaProjection, from Android 15.
@@ -207,7 +213,7 @@ if [ "$sdk" -ge 35 ]; then
     adb uninstall "$FIXTURE" >/dev/null
     echo "ok: a recording through MediaProjection is shown while it runs"
 else
-    not_run "a recording: Android tells apps of recordings from Android 15"
+    not_on_version "a recording: Android tells apps of recordings from Android 15"
 fi
 
 # Advanced: its network part answers for itself, while it runs.
@@ -249,7 +255,7 @@ if [ "$sdk" -ge 34 ]; then
     ! texts_under own-host | grep -q "while Datapavan.s audit was on screen" || fail "a screenshot of the network screen was counted as the audit's"
     echo "ok: a screenshot of the network part's screen is counted under the network part"
 else
-    not_run "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
+    not_on_version "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
 fi
 no_crash_since "$run_mark" "$ADVANCED" || fail "$(crash_said $? verify-own-copy.sh "$ADVANCED")"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-own-copy.sh "$PKG")"

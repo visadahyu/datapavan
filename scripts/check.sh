@@ -15,8 +15,6 @@
 #                             Compose project datapavan-wglab (scripts/wglab.sh); needs Docker, the wireguard module
 #                             and /dev/net/tun; about a minute, stopped at the end; WGLAB_LONG=1 adds the checks that
 #                             take minutes
-#   scripts/check.sh advanced-debug
-#                             Advanced's debug APK alone, for the wireguard emulator shard of CI's weekly run
 #   scripts/check.sh resolve  Gradle's plugins and dependencies of both editions, resolved and fetched, nothing built,
 #                             tried up to three times, 60 s then 180 s apart, saying what the repositories answer after
 #                             each failed try: CI's build job runs it before its gates
@@ -670,16 +668,10 @@ case "$WHAT" in
         echo "== Rust: the engine's WireGuard against the kernel's and wireguard-go (scripts/wglab.sh)"
         "$ROOT/scripts/wglab.sh"
         ;;
-    advanced-debug)
-        echo "== Android: Advanced's debug APK"
-        cd "$ROOT/android"
-        ./gradlew --no-daemon --stacktrace -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced \
-            :app:assembleDebug
-        ;;
     resolve) resolve_gate ;;
     prepush) prepush_gates ;;
     all) data_gates; lab_gates; rust_gates; android_gates ;;
-    *) echo "usage: $0 [all|rust|android|data|lab|wglab|advanced-debug|resolve|prepush]" >&2; exit 2 ;;
+    *) echo "usage: $0 [all|rust|android|data|lab|wglab|resolve|prepush]" >&2; exit 2 ;;
 esac
 
 echo "== all requested gates passed"

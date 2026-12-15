@@ -173,7 +173,11 @@ paper, never typed on an online computer; no dice and no printed word list (the 
    (2026-11-07, with the 64-bit build too). For a release of Datapavan Advanced, `python3 -I scripts/dns-latency.py`
    on a residential network measures the names of direct apps against plain DNS and fails when the default ODoH pair
    is over the speed budget of [ADR 0039](decisions/0039-release-gates.md) or does not answer; its output goes into
-   the release notes' record. CI must be green on the release commit. A CI check that failed
+   the release notes' record. CI must be green on the release commit, every emulator shard on Android 10, 12, 14, 15
+   and 17 among it (gate 3 of [ADR 0039](decisions/0039-release-gates.md)): the run of the branch main follows
+   (`gate2`) that main took the commit from carries every version, and so does a run of the workflow started by hand on
+   the release commit, which runs every shard on every version whatever changed. Android 11, 13 and 16 are not in CI,
+   so the notes name gate 3 as partly met. A CI check that failed
    while nothing it tests had changed goes into [ci-flakes.md](ci-flakes.md), with the run, the check, its
    cause and its fix, before the run is repeated.
 
