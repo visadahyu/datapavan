@@ -14,8 +14,10 @@
   [0049](0049-signing-keys-of-the-editions.md) (decision 6: one Sigsum entry for each file a user runs or the app reads)
   and [0057](0057-code-transparency-on-google-play.md).
 - Amends (each change in the section "Amends"; the amended texts are edited only once this record is accepted): ADR
-  [0043](0043-release-integrity-and-repository-controls.md) (decision 2), ADR [0017](0017-data-pack-format.md) (a dataset
-  of proofs and a pinned policy, decision 8's transparency), ADR 0049 ("What this does not decide"), DESIGN §8,
+  [0043](0043-release-integrity-and-repository-controls.md) (decisions 2 and 6), ADR [0017](0017-data-pack-format.md) (a
+  dataset of proofs, the pinned policies, decision 8's transparency, a second dependency), ADR 0049 (decisions 4 and 6,
+  "What this does not decide"), ADR [0015](0015-dataset-licences.md) (decisions 2 and 7), DESIGN §8 (and §13.3's BH9,
+  only as item 1 of "Open, for the maintainer" decides),
   [docs/RELEASE.md](../RELEASE.md), [docs/DATA-PACKS.md](../DATA-PACKS.md) and [PRIVACY.md](../../PRIVACY.md).
 
 ## Context
@@ -83,10 +85,20 @@ log, as every entry does; the project's list of releases (decision 5) marks them
   that submits, its public key in a TXT record under `_sigsum_v1.datapavan.org`. It can only spend the project's share of
   a log's submissions, never log anything, since every leaf needs the submit key. Whether the logs ask for it is checked
   before the first ceremony.
-- **Its loss or theft:** a stolen submit key can log checksums under the project's name; the monitor (decision 5) sees
-  each one, and an entry the project did not make is ADR 0049 decision 3's sign of a compromise. The key is replaced by a
-  new one, published with its date, pinned in the next release and announced in a pack signed by the data key; the old
-  key stays trusted only for the entries the project's list names.
+- **Pinned in the app's code, changed only by an app release.** The submit key is a constant of each edition's build,
+  never a dataset: no data pack can add, replace or revoke it. A pack signed by the data key could otherwise make phones
+  trust a submit key of its signer's own, unseen by the monitor, which reads entries under the keys it knows.
+- **One stick holds it with other keys,** said plainly: Basic's key stick holds the submit key beside Basic's APK key,
+  the data-signing key and the release-notes key (ADR 0049, decision 4), and each backup stick holds them all. Whoever
+  takes that stick and its passphrases can sign a Basic APK and log it under the project's submit key, and the phones
+  would accept its proof. Transparency still catches it, only because every leaf is public and watched: the monitor
+  (decision 7) sees the entry and opens an issue. It does not prevent it.
+- **Its loss or theft:** a stolen submit key can log checksums under the project's name; the monitor sees each one, and
+  an entry the project did not make is ADR 0049 decision 3's sign of a compromise. The key is replaced by a new one, made
+  offline as above, published with its date and pinned in the next release of both editions. That release also lists,
+  in its code, the SHA-256 of each file the project logged under the old key that it still accepts; any other proof under
+  the old key fails. Until a phone updates, it still accepts the old key's proofs, as it still accepts an update signed
+  with a leaked APK key (DESIGN §8.2, A15): the race the monitor's issue starts.
 
 ### 3. The policy, pinned
 
@@ -95,15 +107,27 @@ quorum of two of three, as a dataset of the data pack (`data/transparency/policy
 payload under the APK's signature. An imported pack may replace it, as a **trust change** that the app shows change by
 change before it is taken, as it shows a changed key or root today (DESIGN §8.2, A10), and the user may keep the policy
 in use. A pack is the way to follow the Sigsum project's next generic policy, or to drop a log or witness that stops.
+Since the data-signing key shares a stick with the submit key (decision 2), a pack signed by whoever holds that stick
+could bring a policy of logs and witnesses of their own, where the monitor does not read; the trust change shown before
+it is taken, which the user may refuse, is then the guard, as it is for a new data-signing key today.
+
+**Each policy is kept by its name.** Sigsum gives each new generic policy a new name and leaves the old one unchanged
+(its policy maintenance document), and a proof is cosigned under the policy of its time. So the app keeps every policy
+it was given, by name; the proofs dataset (decision 4) records for each proof the policy it was collected under; and a
+proof is checked against that policy, so that an earlier release's valid proof does not fail once a later policy is
+pinned. A pack may add a policy (a trust change) or mark one no longer accepted for new proofs; it never alters a
+named one.
 
 ### 4. How a proof reaches the phone, apart from the file it proves
 
 Both ways, so that neither waits for the other:
 - **A proof file beside each published file:** `<file>.proof`, Sigsum's plain text, in the tag's assets and on the
-  website, and listed in `SHA256SUMS`. On the page "Is this copy genuine?" (ADR 0024, ADR 0040), the user can import it
+  website. It is not listed in `SHA256SUMS`, which is written on the offline system before any proof exists (ADR
+  0049, decision 6); a proof needs no sums, since the log's and the witnesses' signatures authenticate it. On the page "Is this copy genuine?" (ADR 0024, ADR 0040), the user can import it
   from the documents screen, which needs no permission; Basic has no internet and needs none for this.
 - **In a later data pack:** a dataset of proofs, `data/transparency/proofs`, one text file holding, for each logged file
-  of the releases and packs before it, the file's name, its SHA-256 and its proof. A pack carries the proofs of every
+  of the releases and packs before it, the file's name, its SHA-256, the policy's name it was collected under, and its
+  proof. A pack carries the proofs of every
   file published before it, back to a bound the dataset's `SOURCE` states (first: the releases of the last two years),
   never its own. So the APK of release N carries, in its own payload, the proofs of the releases before N; the proof of
   N itself arrives with the next pack the user imports (a pack published between releases, or release N+1's), or as
@@ -112,23 +136,40 @@ Both ways, so that neither waits for the other:
 ### 5. How both editions check, with no network
 
 On "Is this copy genuine?", in each edition:
-- **This copy:** the app hashes its own installed APK, then, given a proof for that hash (imported, or in an imported
-  pack's proofs), checks it as Sigsum's specification sets: the leaf's signature by the pinned submit key over
-  `H(H(file))`; the tree head's signature by a pinned log's key; the cosignatures of at least two of the three pinned
-  witnesses; and the leaf's inclusion. The page says the result in plain words: "This copy's bytes are in the public
-  log of Datapavan's releases, signed by the project's key, and two independent witnesses saw the log by [date]" (the
-  older of the two cosignatures' times). **Until a proof for this copy has arrived, it says that none has,** and how to
-  get one: the proof file beside the release, or a later pack.
+- **This copy, as a sign:** the app hashes its own installed APK, then, given a proof for that hash (imported, or in an
+  imported pack's proofs), checks it as Sigsum's specification sets: the leaf's signature by the pinned submit key over
+  `H(H(file))`; the tree head's signature by a key of the policy the proof names; the cosignatures of at least two of
+  that policy's three witnesses; and the leaf's inclusion. The page says the result in plain words, as one of ADR 0040
+  decision 4's signs about the app's own copy, "never as proof": "A sign that this copy's bytes are in the public log of
+  Datapavan's releases: signed by the project's key, and seen by two independent witnesses by [date]". The date is the
+  time by which the quorum had cosigned: of the valid cosignatures, the second earliest, since only then had two
+  witnesses seen the log. **Until a proof for this copy has arrived, it says that none has,** and how to get one: the
+  proof file beside the release, or a later pack.
+- **Why it is a sign and not a proof** (this record's audit, major 3): the copy checks itself. A copy built for a few
+  people and signed with a leaked APK key (DESIGN §8.2, A15) runs its own code, which decides what this page says, so it
+  can show a pass whatever its bytes are. The check does catch a copy whose code is honest and whose bytes differ, such
+  as a targeted build that changed only its bundled data. What holds against changed code is a check from outside the
+  copy: the APK pulled from the phone (`adb shell pm path`, then `adb pull`) and checked with `sigsum-verify`, the
+  project's key and the policy on a computer, as anyone can today; and, once it is built, the Verifier's second phone (ADR
+  0040, decision 6). Whether the editions also check each other ("Open, for the maintainer", item 1) is not decided here.
 - **The data pack in use:** a pack the user imported is checked the same way against its own proof, from a proof file
   or from a later pack's proofs. The APK's own payload needs none: the APK's proof covers it.
 - **What a pass says, and does not:** that these exact bytes were published in the open, where anyone can see them and
   the monitor watches; not that the release is good, nor that it is the newest. When an imported pack carries the proofs
   of this copy's version and none of them is for this copy's bytes, the page says so, calmly, as a sign that the copy may
   have been made for a few people.
-- **The reader is hostile input:** it parses in the engine's Rust (`core/engine`), with `unsafe` forbidden, fuzzed with
-  the other parsers, its signatures by `ed25519-compact` (ADR 0017) and SHA-256 by RustCrypto's `sha2`, which the
-  network part already carries and ADR 0044's review covers; it gains no network crate, so Basic's rule holds (ADR 0045,
-  decision 9). A proof altered by one byte, one signed by another key, one for other bytes, one with one witness only,
+- **The reader is hostile input:** a proof is parsed before anything about it is verified, so it is read in the isolated
+  `:parser` process with the other hostile parsers (ADR 0045, decision 9), which holds none of the app's permissions and
+  hands back only the verdict and the date. It parses in the engine's Rust (`core/engine`), with `unsafe` forbidden,
+  fuzzed with the other parsers, its signatures by `ed25519-compact` (ADR 0017) and SHA-256 by RustCrypto's `sha2`. That
+  is a second dependency of Basic's native library, which has had one (ADR 0017's Consequences): `sha2` is already in the
+  workspace's lock for the network part and under ADR 0044's review, and keeping the Merkle path's hashing beside the
+  signatures in Rust spares a crossing of the JNI boundary for each node, where Kotlin's `MessageDigest` would need no
+  dependency; `cargo deny` checks it as any other, and it is no network crate, so Basic's rule holds (ADR 0045, decision
+  9).
+- **What is kept:** an imported proof file is kept in app-private storage beside the imported packs, so that the check
+  need not be imported again; it says only which version of the app is installed, which the phone shows anyway. Under
+  the profile it is kept, as data packs are (ADR 0047, decision 3), and wipes keep it as they keep packs. A proof altered by one byte, one signed by another key, one for other bytes, one with one witness only,
   and one whose inclusion path is cut all fail in a test, and every verdict is compared with `sigsum-verify`'s on the
   same proofs, valid and altered.
 - **Debug builds** pin Sigsum's test policy (`sigsum-test1-2025`) and a test submit key from `scripts/testdata`, so the
@@ -142,11 +183,12 @@ since packs are the project's bytes.
 
 ### 7. The monitor
 
-- **A scheduled CI job,** daily, reads every log of the pinned policy for entries under the project's submit key
-  (`sigsum-monitor`, or the same reads), and compares each entry's checksum with the project's list of what it published:
+- **A scheduled CI job,** daily, reads every log of every policy the app has pinned for entries under every submit key
+  ever pinned (`sigsum-monitor`, or the same reads), and compares each entry's checksum with the project's list of what it published:
   `transparency/published.tsv` in the repository, one row per logged file (name, SHA-256, release or pack, date, and
-  whether withdrawn), written in the release commit and checked in RELEASE.md's steps against the tag's
-  `SHA256SUMS`. **An entry not in the list opens an issue** at once, and is handled as ADR 0049 decision 3's suspected
+  whether withdrawn), written in a commit made after the signing and before the submission, since the tag is pushed
+  before signing (DESIGN §8.2, A12) and the signed files' hashes exist only after it, and checked in RELEASE.md's steps
+  against the tag's `SHA256SUMS`; so the monitor never meets the project's own entry before its row. **An entry not in the list opens an issue** at once, and is handled as ADR 0049 decision 3's suspected
   compromise. The job keeps where it stopped in each log, and a read that fails is retried and, after a day, opens an
   issue of its own, so that a silent monitor is seen.
 - **The project's server as a second monitor later,** so that one compromised account cannot silence both.
@@ -158,31 +200,43 @@ since packs are the project's bytes.
    or the app reads, and of each data pack, is logged to Sigsum before it is published, under a submit key kept offline;
    each file's proof is published beside it, and later packs carry the proofs of the files before them; both editions
    check a proof with no network against keys pinned in the app, and a monitor reports any entry the project did not
-   publish ([ADR 0062](0062-transparency-log-of-releases.md))." Its Consequences' "Sigsum and provenance add public
+   publish ([ADR 0062](0062-transparency-log-of-releases.md))." Decision 6's list of code for the outside reviewer gains
+   "Sigsum proofs and their check". Its Consequences' "Sigsum and provenance add public
    records" adds: "and a TXT record under `_sigsum_v1.datapavan.org` if the logs ask for a rate-limit token".
 2. **ADR 0017:**
    - decision 2 is unchanged (the pack's format keeps its version 1: proofs and the policy are datasets, not header
      lines);
    - decision 8's "small form of transparency" (fingerprints published and shown) adds: "and every pack is logged to
      Sigsum; a pack's proof reaches the phone in a later pack or as a file (ADR 0062)";
-   - a new rule beside decision 5: the transparency policy (`transparency/policy`) is a trusted setting, and an imported
-     pack that changes it is a trust change shown before it is taken; a pack never carries its own proof.
+   - a new rule beside decision 5: the transparency policies (`transparency/policy`, each kept by its name) are a
+     trusted setting, and an imported pack that adds one or marks one no longer accepted makes a trust change shown
+     before it is taken; a pack never changes the submit key, which only an app release does, and never carries its own
+     proof;
+   - its Consequences' "The engine has its first dependency" gains: "`sha2` is its second, for the transparency proofs
+     (ADR 0062)".
 3. **ADR 0049,** "What this does not decide": the line "The key that signs Sigsum entries, which ADR 0043's build decides"
    is replaced by "The key that signs Sigsum entries: ADR 0062, an Ed25519 key on Basic's key stick and in the backups";
-   decision 4's list of what Basic's key stick holds adds it; decision 6's Sigsum bullet links ADR 0062.
+   decision 4's list of what Basic's key stick holds adds it, with the sentence that one stick's theft gives the APK key,
+   the data key and the submit key together; decision 6's "One `SHA256SUMS` lists every file of the tag except itself"
+   adds "and the proofs, which are added after signing and authenticated by their own signatures (ADR 0062)", and its
+   Sigsum bullet links ADR 0062.
 4. **DESIGN §8.1,** the release keys' row adds "the Sigsum submit key"; the channels' row adds the proof files, the
    published list and the monitor. **§8.2:** A10 adds to its mitigation "a proof of each published file in a public log,
    checked on the phone once delivered (ADR 0062)", and to its limit "a copy checked before its proof arrives is only as
    good as its channel; Basic on Play is not checked"; A12 adds "a build made for a few people and signed would have no
    proof unless it is logged, where the monitor sees it". A14 lists proofs among the parsed input.
 5. **docs/RELEASE.md:** "Once" gains the submit key's making and pinning and, if needed, the rate-limit token and its TXT
-   record; "Every release" gains, after signing, the requests signed offline, their submission, the proofs checked with
-   `sigsum-verify` and published beside the files, `published.tsv` updated, and publishing only after both proofs and
-   files are in place.
+   record; "Every release" gains, after signing, the requests signed offline, `published.tsv` written in a commit before
+   the submission, the submission, the proofs checked with `sigsum-verify` and published beside the files, and
+   publishing only after both proofs and files are in place.
 6. **docs/DATA-PACKS.md:** the two datasets, `transparency/policy` and `transparency/proofs`, and that a pack is logged
    before it is published.
 7. **PRIVACY.md:** both editions read their own APK to hash it, and read proofs and packs the user imports, with no
-   network; nothing is sent.
+   network; an imported proof is kept beside the packs, under the profile too; nothing is sent.
+8. **ADR 0015:** decision 7's record of datasets gains `transparency/policy`, copied from sigsum-go's builtin policy
+   under the BSD 2-Clause licence, whose notice travels with it in its `LICENSE` and SPDX line, and
+   `transparency/proofs`, the project's own compilation under CC0 (decision 2's list gains it); whether the logs state
+   terms for the tree heads and signatures the proofs repeat is checked before it ships [unverified].
 
 ## Against the field, and the verdict
 
@@ -192,26 +246,43 @@ since packs are the project's bytes.
 | F-Droid's binary transparency log | A git-based record of the repository's signed indexes, so that anyone can check that a file they got was publicly released (F-Droid's "All our APIs" page, by search on 2026-12-15) |
 | Sigsum's own tools | `sigsum-verify` checks a proof offline on a computer |
 
-**Verdict: S-tier, above the field** as far as read, if each edition checks its own proof offline once one is delivered
-and the monitor runs: the check runs in the app the user holds, with no network and with witnesses pinned, for each
-edition and each pack. Basic on Google Play is outside it, and says so. **No frontier research is needed:** Sigsum,
+**Verdict, which depends on item 1 below.** The log, the offline submit key, the witnesses and the monitor are at the
+field's standard, and the monitor is what catches a targeted build signed with a stolen key. The check on the phone is
+above the references read (none checks on the phone itself), but only as strong as what checks: **as written, a sign**,
+since a copy checks itself, which catches a copy with honest code and changed bytes and not a copy with changed code.
+**S-tier, above the field,** if a check from outside the copy is added (item 1, option b), with the computer route and,
+later, the Verifier for what no check on the same phone can reach. Basic on Google Play is outside the APK check, and
+says so. **No frontier research is needed:** Sigsum,
 witnessing and monitoring are documented practice; the work is the build and the ceremony's steps.
 
 ## Open for the maintainer
 
-- **The TXT record under `_sigsum_v1.datapavan.org`,** if the logs ask for a rate-limit token: a change in the
-  domain's DNS, which is the maintainer's.
-- **How far back a pack's proofs reach** (decision 4, first: two years), against the pack's size.
-- **The second monitor on the project's server,** and when.
+1. **Open, for the maintainer: the check of "this copy"** (this record's audit, major 3). DESIGN §13.3's BH9 says both
+   editions check a proof "against the checksum of their own installed APK"; that is the copy attesting itself. What does
+   not depend on the choice is written above: the self-check worded as a sign, its limit, and the computer route. The
+   options:
+   - **(a) The self-check only, as a sign** (BH9 as written, its words changed to a sign). Cheapest; catches a copy with
+     honest code and changed bytes; a changed copy can fake its own pass.
+   - **(b) Each edition also checks the other's installed APK** (`ApplicationInfo.sourceDir`, readable with the
+     visibility each already has), as ADR 0045 decision 2 has Basic check Advanced from outside, under separate keys (ADR
+     0049): Basic checks Advanced's proof and Advanced checks Basic's; Basic on Google Play checks Advanced's. A copy
+     changed and signed with one edition's leaked key cannot fake the other edition's verdict about it. Against: it needs
+     both editions installed, and the other edition's proof delivered too; BH9's "done when" changes.
+   - **(c) (b), and the computer route documented on the website** as the check that holds for a user with one edition.
+2. **The TXT record under `_sigsum_v1.datapavan.org`,** if the logs ask for a rate-limit token: a change in the
+  domain's DNS, which is the maintainer's. Sigsum's tools page says that public logs are expected to apply domain-based
+  rate limits, so the record is likely needed; it is checked against the policy's two logs before the first ceremony.
+3. **How far back a pack's proofs reach** (decision 4, first: two years), against the pack's size.
+4. **The second monitor on the project's server,** and when.
 
 ## Consequences
 
 - **The signing ceremony gains a step** (the requests) and a key; publishing waits for the proofs, about ten seconds a
-  file by Sigsum's guide when the log and witnesses answer, and a release waits for them when they do not.
+  file by Sigsum's guide, which measured it on its test policy, not the production logs, and a release waits for them when they do not.
 - **A public record per file,** naming no person, as ADR 0043 already accepts.
 - **A user who never imports a proof or a pack is not checked:** the page says that no proof has arrived. The check is a
   user's to ask for, as every other check of the copy's genuineness is.
-- **A dependence on two logs and three witnesses run by others,** which a pack can replace; a log that stops leaves
+- **A dependence on two logs and three witnesses run by others,** which a pack can add to or retire, as a trust change; a log that stops leaves
   its past proofs valid, since they are checked offline.
 - **New parsers and datasets,** fuzzed and tested, in both editions; the engine gains `sha2`, reviewed already.
 

@@ -9,8 +9,10 @@
   [0022](0022-network-use-and-unused-apps.md), [0025](0025-guided-check-and-traffic-facts.md) (point 5, which asks for this
   record) and [0030](0030-more-languages-reviewed-by-independent-models.md); the lab plan,
   [docs/LAB.md](../LAB.md). The number 0028 was kept for this record (the index's note).
-- Amends: nothing yet. Decision 6 names the change to ADR 0016 that reports from users would need, and leaves it to ADR
-  0016's own procedure.
+- Amends, with the first range and not before (decision 7): ADR [0017](0017-data-pack-format.md), decision 4 (the
+  datasets whose date the app reads gain `data/ranges/`); ADR [0015](0015-dataset-licences.md), decisions 2 and 7 (the
+  project's own CC0 lists and the record of every dataset gain it). Decision 6 names the change to ADR 0016 that reports
+  from users would need, and leaves it to ADR 0016's own procedure.
 
 ## Context
 
@@ -40,12 +42,22 @@ moved (ADR 0025's spike), so it serves comparisons, not ranges.
 
 ### 1. What a range is
 
-For one scenario of LAB.md, one app version identified by its signing certificate (ADR 0018), and one kind of phone:
-the lowest to the highest of the lab's runs, with the number of runs, the phones, their Android versions and kernel
+For one scenario of LAB.md, one app version (its version code, with its signing certificate telling the genuine app,
+ADR 0018), and one kind of phone: the lowest to the highest of the lab's runs, with the number of runs, the phones, their Android versions and kernel
 accounting, and the dates. Distributions of traffic are skewed, so the lab works on a logarithmic scale and keeps the
 spread between phones apart from the spread between runs. **Sent bytes come first:** in scenarios that only receive,
 what an app sends depends far less on the account's content, the region's ads or the network than what it receives.
-Received bytes are shown, and compared only with care. A range for a kind of app, rather than one app, is published only
+Received bytes are shown, and compared only with care. **What a range is of:** sent bytes per minute for every
+scenario, and, for the scenarios that only receive, sent bytes as a share of received bytes, the measure ADR 0025's
+check already shows; received bytes are given beside them, never compared.
+
+**A kind of phone** is its kernel's accounting (eBPF or `xt_qtaguid`, which counts resent packets in sent bytes, ADR
+0025's spike) and its Android version, with each maker's runs kept apart as the spread between phones; the pilot sets
+whether neighbouring versions can share a range. How many users' phones a range then covers is not known until the
+pilot: it is reported with the pilot, from the lab's own makers and versions against public figures of Android
+versions in use, and every check on a kind the lab did not run says "not compared", never a guess.
+
+A range for a kind of app, rather than one app, is published only
 as the set of its apps' ranges, never as one number that stands for apps the lab did not run.
 
 ### 2. Where a range is used: the guided check only
@@ -62,7 +74,11 @@ scenario when the pack has one, else it says that the lab has none:
   the result;
 - a range older than six months, measured on an app version far from the user's (a rule the pilot sets), on a kind of
   phone the lab did not run, or for a copy not signed with the app's recorded certificate, is shown as **not compared**,
-  with the reason; a modified copy is never compared with the genuine app's runs.
+  with the reason; a modified copy is never compared with the genuine app's runs;
+- **ADR 0025's exclusions hold:** no comparison, with the reason, for proxy and VPN apps, apps that share a UID, system
+  components, a check with less than 1 MB received, and kernels older than 4.9, where sent bytes include resent packets
+  more than elsewhere (ADR 0025, decision 2); and, as ADR 0025 point 5 says, the traffic of VPN and proxy apps beyond
+  their own overhead gets no range here: Advanced's network part sees it, and a range for it would need its own method.
 
 ### 3. A second run before anything else
 
@@ -117,8 +133,9 @@ never findings: only what the lab reproduces is published, after the maker has b
 - **Every run** is published as a dataset under CC0 with the method, the phones, the versions, the dates and a
   changelog.
 - **Ranges reach phones only in signed data packs** (ADR 0017), as a dataset of their own (`data/ranges/`, with its
-  `LICENSE` and `SOURCE`); its `SOURCE` dates each range, and the pack rule of ADR 0017 decision 4 for dated lists
-  applies to it, so that the app can tell a range's age.
+  `LICENSE`, CC0, and `SOURCE`); its `SOURCE` dates each range, and ADR 0017 decision 4's rule for dated datasets, so
+  far the attestation revocation list, gains it, so that the app can tell a range's age. ADR 0015's record of datasets
+  (decision 7) and its list of the project's own CC0 lists (decision 2) gain it before it ships.
 - **Makers are asked for comment** before a range that names their app ships, with a set time to answer; objections
   are logged and answered, and anyone, the maker included, disputes an entry through `data/CORRECTIONS.md`, as ADR 0015
   decision 10 sets for every entry that names a company. A range states a measurement, never a judgement of the app.

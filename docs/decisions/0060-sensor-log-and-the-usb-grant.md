@@ -14,9 +14,8 @@
 - Amends (the section "Amends" says each change; the amended records, DESIGN.md, PRIVACY.md and ROADMAP.md are edited
   only once this record is accepted): ADRs [0014](0014-v0.1-permissions.md), [0025](0025-guided-check-and-traffic-facts.md)
   (decision 1), [0034](0034-network-permissions.md), [0037](0037-connection-log-storage.md),
-  [0045](0045-three-editions-of-one-app.md) (decisions 2 and 9), [0046](0046-live-activity.md) (decisions 3 and 5, and
-  the flag notice) and [0047](0047-profile-for-phones-that-may-be-searched.md) (decisions 3 and 8; decision 6
-  unchanged); DESIGN §8; [PRIVACY.md](../../PRIVACY.md).
+  [0045](0045-three-editions-of-one-app.md) (decisions 2 and 9), [0046](0046-live-activity.md) (decisions 3, 4 and 5) and [0047](0047-profile-for-phones-that-may-be-searched.md) (decisions 3 and 8; decision 6
+  unchanged); DESIGN §8 and §13.3's BH3 (a quoted switch); [PRIVACY.md](../../PRIVACY.md).
 
 ## Context
 
@@ -27,7 +26,8 @@ BH2.
 
 What Android lets an installed app see. Tags as in [ADR 0034](0034-network-permissions.md): **[doc]** Android's
 documentation; **[code]** AOSP source, read on android.googlesource.com on 2026-12-13 for 0.2.2's plan and checked by
-its audit the same day, not read again for this record and not run on a device; **[lab]** measured by the project,
+its audit the same day (but for the cameras' availability, which that audit did not read again), or, where said, read by
+this record's own audit on 2026-12-15; not read again for this record and not run on a device; **[lab]** measured by the project,
 with its record; **[unverified]** not checked against a primary source.
 
 - **That a recording runs, never by whom.** `AudioManager.registerAudioRecordingCallback` and
@@ -73,8 +73,18 @@ with its record; **[unverified]** not checked against a primary source.
   `GET_APP_OPS_STATS` granted over adb [lab: the platform gaps register, `appops-closed`,
   [docs/platform-gaps/README.md](../platform-gaps/README.md)]. Android 10 keeps no history at all.
 - **What Android itself shows.** On Android 12 and later the status bar's indicator names the app that records, and the
-  privacy dashboard shows each permission's use for the "Past 24 hours" [lab: the register's `indicators` rows, 12 to 17,
-  on Google's emulator images]. On 10 and 11 there is neither. Makers' windows are not measured.
+  privacy dashboard shows each permission's use for the "Past 24 hours" [lab: the register's `indicators` rows for 12, 14,
+  15, 16 and 17, on Google's emulator images; 13 has no row]. On 10 and 11 there is neither. Makers' windows are not measured.
+- **What counts as a call, and who can set it.** Android counts a call as up while `AudioManager.getMode()` is
+  `MODE_IN_CALL` or `MODE_IN_COMMUNICATION` [doc: "Sharing audio input"]. `AudioService.setMode` lets any app with
+  `MODIFY_AUDIO_SETTINGS`, a normal permission granted at install, set `MODE_IN_COMMUNICATION`, and checks neither
+  whether the caller is visible nor whether a call exists; `MODE_IN_CALL` needs `MODIFY_PHONE_STATE`, which only the
+  phone's own call stack holds, and on 17 so do `MODE_CALL_REDIRECT` and `MODE_COMMUNICATION_REDIRECT`; on 17 a caller
+  that records stays active past `CHECK_MODE_FOR_UID_PERIOD_MS` (6 s), so it keeps the mode while it records [code:
+  `AudioService.java`, `setMode` and `MSG_CHECK_MODE_FOR_UID`, android12-release and android17-release, read by this
+  record's audit on 2026-12-15]. `MODE_CALL_SCREENING` (API 30) and the two redirect modes (API 33) are call states
+  too [doc: `AudioManager`]; who may set call screening is not read [unverified]. So "a call was up" is the phone's own
+  word only for `MODE_IN_CALL` and the modes that need `MODIFY_PHONE_STATE`; `MODE_IN_COMMUNICATION` is any app's word.
 
 Earlier decisions bind it. Nothing about an app becomes a notification, a badge, a colour, a score or a rank (ADR
 0025, decision 1); outside the app, counts and sizes only (ADR 0046, decision 3). Advanced never asks for the camera,
@@ -94,8 +104,10 @@ this. While the tunnel runs it listens to:
 - the recording callbacks: each recording's start, change and end, its audio source and whether Android gave it
   silence;
 - the cameras' availability: each camera's start and end of use;
-- the call state: `AudioManager.getMode()` at each start (`MODE_IN_CALL` or `MODE_IN_COMMUNICATION`), and its listener
-  from Android 12 [doc: `AudioManager`];
+- the call state: `AudioManager.getMode()` at each start, and its listener from Android 12 [doc: `AudioManager`],
+  kept as the mode itself, never only as "a call": `MODE_IN_CALL`, `MODE_CALL_SCREENING` and `MODE_CALL_REDIRECT` as a
+  call of the phone's own; `MODE_IN_COMMUNICATION` and `MODE_COMMUNICATION_REDIRECT` as decided in "Open, for the
+  maintainer", item 1, since any app can set the first; BH2's spike tries call screening;
 - the screen and the lock, as ADR 0046 decision 1 already reads them (the broadcasts and the usage events);
 - usage events, as ADR 0046 decision 1 reads them, for the candidates (decision 2).
 
@@ -130,15 +142,24 @@ by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys:
 - **a session with no call up:** its times, its source or camera, silence, the screen and the lock, and its candidates
   (or the named app); the history's whole point is this record;
-- **a session while a call was up:** only a count and minutes for the day, for the microphone and for the cameras, with
-  no time and no candidate, so that the history never becomes a record of the user's calls.
+- **a session while a call was up** (what counts as one: "Open, for the maintainer", item 1): only a count and minutes
+  for the day, for the microphone and for the cameras, with no time and no candidate, so that the history never becomes
+  a record of the user's calls. ADR 0037's rows are appended in batches about 30 seconds apart, and the file shows how
+  many rows each day has and their sizes, so a row written at a call's end would date the call by its place among the
+  flows of its batch, and a run of such rows would give each call's length. So the day's counts are **held in
+  `:network`'s memory** and written as **one record per day, once the day is over**: at the first write after the day's
+  end, as a late record of an earlier day is, under a key of its own (ADR 0037, decision 2). Its place in the file then
+  says only that a day ended. What it costs: a stop or a death of the network part before the day ends loses that day's
+  counts so far, as any record not yet handed to the log is lost (ADR 0037); they are not written at a stop, since
+  several stops a day would each leave a partial count and so date the calls between them. Under retention "none" and the profile, nothing is written.
 
 **Outside the app, two surfaces only, and both opt-in or silent:**
-- **The summary's count line** (ADR 0046's summary, which the user chose at onboarding): with its "While the screen
-  was off" form, the minutes the microphone and the cameras were in use while the screen was off, with the minutes
+- **The summary's count line** (ADR 0046's summary, on by default for users without the profile, asked at
+  onboarding): with its "While the screen was off" form, the minutes the microphone and the cameras were in use while the screen was off, with the minutes
   during a call given apart, for example "The microphone was in use for 4 min while the screen was off, and 12 min
   during calls." Calls are counted apart, never left out: leaving them out would hide call recording, the classic
-  stalkerware feature. No app is named.
+  stalkerware feature. No app is named. The line never reaches the widget or the tile, which show traffic's counts
+  only (ADR 0046, decision 2 (b) and (c)).
 - **The opt-in notice** (ADR 0046's flag notice, off by default): one more input, a recording or a camera session
   while the screen was off and no call was up. Its text stays a count: "1 event to look at."
 
@@ -162,11 +183,15 @@ until granted: Android grants it only over adb.
 
 **How it is granted and checked.** A guide in each edition walks the user through turning on developer options and USB
 debugging for one command from a computer, `adb shell pm grant <package> android.permission.GET_APP_OPS_STATS`, and
-then checks that USB debugging and developer options are off again, and says so if they are not. The guide names the
-makers' extra switches that adb's grants need (Xiaomi's "USB debugging (Security settings)", OPPO's and OnePlus's
-"Disable permission monitoring", from [Shizuku's setup guide](https://shizuku.rikka.app/guide/setup), read on
-2026-12-13, not tested on those phones), tested where the lab has the phone. It says how to give the grant up
-(`pm revoke`, or uninstalling).
+then checks that USB debugging and developer options are off again, and says so if they are not. For that one command
+a computer holds full adb over the phone (it could install apps, read shared storage and grant permissions), and the
+phone keeps the computer's authorisation: so the guide asks for a computer the user trusts, never one at a shop or a
+stranger's, and ends with "Revoke USB debugging authorisations" in developer options before they are turned off. The
+guide names the makers' extra switches that adb's grants need, as a third party's guide lists them, not the makers'
+own documents, and says so until the lab tests them: Xiaomi's "USB debugging (Security options)", OPPO's and OnePlus's
+"Disable permission monitoring", and Meizu's "Flyme payment protection" ([Shizuku's setup
+guide](https://shizuku.rikka.app/guide/setup), read on 2026-12-13 and by this record's audit on 2026-12-15). It says how
+to give the grant up (`pm revoke`, or uninstalling).
 
 **How it reads, narrowly.** The app decides whether it holds the grant from `checkSelfPermission`, **never from what the
 call returns**: on 12 to 17 a call without the grant returns Datapavan's own entries, which read as "no app used the
@@ -199,6 +224,10 @@ ADR 0047 decision 6 stands as it is.
 - **The sensor log** lives in memory for the screen-on session, behind Advanced's lock, and is cleared with the live
   view at each screen-off and screen-on. A session still running at the clear shows again from then, as this session's,
   as an open flow does. Nothing goes to the history. The summary and the notice do not exist under the profile.
+- **Sessions while the screen is off are not recorded at all** under the profile: the screen-on's clear would remove
+  them before any view could show them, so holding them would only leave them in `:network`'s memory (DESIGN §8.2,
+  A4 (c)) for no one's use. A session that began while the screen was on is kept to its end in that session's view, and
+  one still running at the screen-on shows from then.
 - **Datapavan keeps nothing of the screen-off window across the clear** (the maintainer's decision of 2026-12-13). In its
   place, on Android 12 and later, "Now" points to Android's own privacy dashboard (through `Settings.ACTION_PRIVACY_SETTINGS`, one tap from it [unverified per maker];
   the dashboard's own intent is a system API [code: `Intent.java`, android17-release]) and, with the grant, shows
@@ -225,8 +254,9 @@ itself (decision 8's limits).
   A40, with the screen on and off, and with a call between the project's own ends. It passes when every scripted
   session is recorded within one second of its start and end, its silence right, the lab app among the candidates every
   time and first wherever it was the only one, and no call recorded as use while the screen was off without a call. It
-  also records whether the lab app, with no call, can set the communication mode from the background and so be counted
-  "during a call", and what face unlock and the torch do on the A40.
+  also measures the rule item 1 of "Open, for the maintainer" settles, with the lab app setting the communication mode
+  from the background and recording; it tries call screening; and it records what face unlock and the torch do on the
+  A40.
 - **BH3's spike,** after BH2's, whose lab app it uses, on the Android 10 to 17 emulators and the A40: with the grant,
   every app's entries on every version; without it, the exception on 10 and 11 and own entries only on 12 to 17, never
   shown as a result; the lab app's entry running during each of BH2's sessions and matching it within a second after;
@@ -236,15 +266,20 @@ itself (decision 8's limits).
 - **Tests:** the narrow read (one operation per call, never `null`, `checkSelfPermission` first) by a unit test and a
   lint rule; ADR 0046 decision 6 item 4 (nothing outside the app names an app) over the new line and the notice;
   ADR 0047 decision 11's scripted session with sensor sessions in it; the history's record of a session during a call
-  holding no time and no candidate; the model-based test of ADR 0037 with sensor records among its writes.
+  holding no time and no candidate; a day's log file written with calls at different times, and without calls, holding
+  the same rows, in the same order, of the same sizes, in the same batches, but for the one day record's values, so that
+  neither the rows, their order nor their batches tell when a call was; the model-based test of ADR 0037 with sensor records among its writes.
 
 ### 8. Accepted limits
 
-- **Calls are told from the audio mode.** `MODE_IN_COMMUNICATION` is set by voice and video apps, and an app can set the
-  mode itself (`AudioManager.setMode`, which needs only a normal permission [doc]). Whether an app with no call and no
-  screen can hold it is not verified per version [unverified]; BH2's spike tries it. An app that can would move its
-  recording from the screen-off line to the minutes "during calls", and out of the history's sessions into the day's
-  count. "Now" keeps its candidates live, and the grant names it.
+- **Calls are told from the audio mode, and any app can claim one.** `MODE_IN_COMMUNICATION` is set by voice and video
+  apps, and any app with `MODIFY_AUDIO_SETTINGS`, a normal permission, can set it, visible or not, and on 17 keep it
+  while it records [code: `AudioService.java` `setMode`, android12- and android17-release, read by this record's audit].
+  An app that records from a foreground service could so move its recording from the screen-off line to the minutes
+  "during calls", keep it from the notice, and, if such sessions count as calls in the history, leave only a day's count
+  there: the stalkerware case the log is for. `MODE_IN_CALL` cannot be set so. How a `MODE_IN_COMMUNICATION` session
+  counts is open ("Open, for the maintainer", item 1); BH2's spike then measures the chosen rule, not the permission.
+  "Now" keeps every session's candidates live, and the grant names the app, whatever is chosen.
 - **Inference on makers' phones.** Every rule above was read in AOSP or measured on Google's images; the A40 is the only
   maker's build in the lab. Face unlock, the torch, makers' assistants, launchers, split screen and pop-up views are
   untested beyond it.
@@ -269,7 +304,8 @@ Each change below lands in the amended text once this record is accepted, and no
 2. **ADR 0034** (Advanced's permissions): "The network part requests these permissions" gains item 7,
    `GET_APP_OPS_STATS`, with the text of item 1 above and Advanced's use (decision 4); the table by Android version gains
    its row ("development: granted only over adb, on every version"); the allowlist for the build check gains
-   `android.permission.GET_APP_OPS_STATS`; the title's count of permissions goes from five to six; the Consequences' line
+   `android.permission.GET_APP_OPS_STATS`; the count of "five permissions" in its Consequences, already short of the
+   six items it lists, and in the index's line for ADR 0034, follows the items as they then stand; the Consequences' line
    "Outside this ADR: 0.2.1's sensor log, and the advanced mode with `GET_APP_OPS_STATS` and `DUMP` ..." is replaced by
    "The sensor log and the optional mode: ADR 0060, which adds `GET_APP_OPS_STATS` and refuses `DUMP`." The line under
    `CAMERA` that speaks of "the sensor log of 0.2.1" reads "the sensor log (ADR 0060)".
@@ -298,12 +334,14 @@ Each change below lands in the amended text once this record is accepted, and no
    what shows outside the app.
 6. **ADR 0037** gains a second kind of record, the sensor session of decision 3, sealed under the same day keys with its
    own format version, written and read from one fixture both sides share, as decision 1 requires of flows; and the
-   day's counts of sessions during calls, with no time and no candidate. Expiry, the wipe and retention "none" cover them
+   day record of sessions during calls, with no time and no candidate, held in memory through the day and written once
+   the day is over, as decision 3 says, with its loss at a stop or a death of the process
+   among decision 1's accepted limits. Expiry, the wipe and retention "none" cover them
    as they cover flows; decision 6's tests and the model-based test include them.
 7. **ADR 0047:**
    - Decision 3's table gains two rows. "The sensor log (Advanced)": ordinary users, in "Now" and, with the retention,
      in the history as ADR 0060 decision 3 keeps it; with the profile, memory for this screen-on session only, cleared
-     with the live view, nothing in the history. "Android's record of each app's last use (both editions, with the
+     with the live view, sessions while the screen is off not recorded, nothing in the history. "Android's record of each app's last use (both editions, with the
      grant)": ordinary users, as Android keeps it; with the profile, only within the window Android's own privacy
      screens show (the past 24 hours on 12 and later, nothing on 10 and 11), read when shown and kept by Android.
    - Decision 3's "Now" row ("Shows only this screen-on session") gains: "and, with the optional mode on Android 12 and
@@ -318,6 +356,15 @@ Each change below lands in the amended text once this record is accepted, and no
    And a row for the grant itself: "Android's record of every app's last use of every operation, readable by whoever runs
    as an edition holding `GET_APP_OPS_STATS` | Both (not Basic on Play) | Android's own store, not Datapavan's |
    Datapavan reads one operation per call, the microphone's and cameras' only; the grant is the user's, given over USB".
+   **§8.2's A2** limit adds: "Whoever gets Advanced's code also sees this screen-on session's sensor sessions with their
+   candidates and, with the grant on Android 12 and later, Android's record of the past 24 hours; Basic, which has no
+   lock, shows each app's last microphone and camera use to anyone who opens it, within the same window under the
+   profile, which Android's own dashboard shows too." A row for the grant's session: "A computer used for the grant |
+   For that one command it holds full adb over the phone, and the phone keeps its authorisation | The guide asks for a
+   trusted computer and ends with revoking USB debugging authorisations, then checks that debugging and developer
+   options are off | A computer the user does not control could act on the phone while debugging is on".
+   **A4 (c)** limit adds: "outside the profile, the sensor sessions of this run and the day's counts of sessions during
+   calls; under it, this screen-on session's sessions only".
    **§8.2's A4 (b)** limit adds: "with the grant, the code also reads every app's last access to every operation
    (location, contacts, SMS, the call log, the clipboard, the cameras)". **A14's** limit adds: "with the grant, a parser
    taken over in `:network` runs in a process that holds that read and the internet; the audit's parsers run isolated
@@ -327,7 +374,9 @@ Each change below lands in the amended text once this record is accepted, and no
    `GET_APP_OPS_STATS` (both editions from GitHub, F-Droid and Obtainium; granted only by the user over USB; what it lets
    any holder read, and the one Datapavan reads); and the line that the summary may carry the minutes of the microphone
    and cameras.
-10. **ROADMAP.md's** line "An optional advanced mode, granted once over USB, reads Android's own history of microphone
+10. **DESIGN §13.3's BH3** quotes Xiaomi's switch as "USB debugging (Security settings)"; Shizuku's guide says
+    "USB debugging (Security options)", and BH3 takes that, with Meizu's switch beside it.
+11. **ROADMAP.md's** line "An optional advanced mode, granted once over USB, reads Android's own history of microphone
     and camera use and names the app exactly" becomes "... reads Android's own record of each app's last use of the
     microphone and cameras, and names the app where one fits": the history stays closed (the register's `appops-closed`).
 
@@ -355,12 +404,29 @@ question on telling one steady upload from another applies there, not here.
 
 ## Open for the maintainer
 
-- **The sentence taught against fake copies** (ADR 0045, decision 4) stays true as written: the grant is not the
+1. **Open, for the maintainer: what counts as a call for `MODE_IN_COMMUNICATION`** (the record's audit, major 1). The
+   plan's decision 16 (a) was weighed without the fact in the context: any app can set this mode, visible or not. The
+   choice reshapes decision 16, so it is not made here. What does not depend on it is written above (the code fact, the
+   mode kept as itself, "Now" unchanged). The options:
+   - **(a) A call only with two-way traffic.** A `MODE_IN_COMMUNICATION` session counts as a call only while Advanced
+     sees two-way real-time traffic from some app over it (a voice or video call moves audio both ways over the
+     network; a local recording need not); otherwise it is a session with no call, kept with its times and candidates.
+     BH2's spike then measures the rule. Against: a call over the user's tool or a carrier's own Wi-Fi calling, which
+     Advanced may not see as an app's traffic, would read as no call and keep its times; the rule is new and inferred.
+   - **(b) Only the phone's own call modes count as calls.** `MODE_IN_COMMUNICATION` sessions are kept with their times
+     and candidates in the history, and the screen-off line counts them with the screen off. Against: a messenger's
+     calls then leave their times and the messenger's name in the history, the derived call log decision 16 refused.
+   - **(c) As written now.** Any call mode counts as a call; the limit is stated and "Now" and the grant name the app.
+     Against: an app that sets the mode keeps its recording out of the screen-off line, the notice and the history's
+     sessions.
+   - `MODE_COMMUNICATION_REDIRECT` follows the choice for `MODE_IN_COMMUNICATION`; `MODE_IN_CALL`, `MODE_CALL_SCREENING`
+     and `MODE_CALL_REDIRECT` count as calls in every option.
+2. **The sentence taught against fake copies** (ADR 0045, decision 4) stays true as written: the grant is not the
   microphone, the camera or the call log. Whether it gains "Datapavan asks for a grant over USB only through its own
   guide, for one permission" is a choice of words for the maintainer, since a fake copy could ask for more.
-- **Ship the sensor strings before the comprehension test of March 2027, or hold them** (the plan's decision 13):
+3. **Ship the sensor strings before the comprehension test of March 2027, or hold them** (the plan's decision 13):
   DESIGN ships them and changes them after the test.
-- **Lane 2:** a check of the log against real stalkerware or recording apps would be lane 2; 0.2.2 does not wait for it
+4. **Lane 2:** a check of the log against real stalkerware or recording apps would be lane 2; 0.2.2 does not wait for it
   (the plan's decision 15).
 
 ## Consequences

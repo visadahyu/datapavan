@@ -12,7 +12,8 @@
   [0060](0060-sensor-log-and-the-usb-grant.md) (the sensor log, beside which a steady upload is stated).
 - Amends (each change in the section "Amends"; the amended texts are edited only once this record is accepted): ADR
   [0046](0046-live-activity.md), decisions 2 (d), 3 and 4 (its two flags and its minimal baseline), which this record
-  extends; DESIGN §8.1; [PRIVACY.md](../../PRIVACY.md); [VPN.md](../VPN.md), "Behaviour analysis".
+  extends; ADR [0047](0047-profile-for-phones-that-may-be-searched.md), decision 3's baseline row and decision 11's
+  test; DESIGN §8.1; [PRIVACY.md](../../PRIVACY.md); [VPN.md](../VPN.md), "Behaviour analysis".
 
 ## Context
 
@@ -27,10 +28,10 @@ What exists:
   ([ADR 0046](0046-live-activity.md), "How it is built", W5's parts 2 and 3). A count costs 12.5 to 13.2 ns on the
   development machine, and a count that notes a second's mark 106 to 116 ns (the same section).
 - **Each destination is marked** from the εxodus network signatures of the data pack, or told as the same company as
-  the app by ADR 0020's tables, as ADR 0046 decision 2 (d) settled it. The εxodus table gives each tracker its kinds:
-  in the table of the current pack, 193 trackers are marked Analytics, 119 Advertisement, 58 Location, 50 Profiling, 22
-  Identification and 16 Crash reporting, and 116 have no kind (`data/exodus/trackers.tsv`, counted on 2026-12-15; a
-  tracker may have several).
+  the app by ADR 0020's tables, as ADR 0046 decision 2 (d) settled it. The εxodus table gives each tracker its kinds.
+  Only the 260 of its 432 trackers that have a network signature can mark a destination; of those, 120 are marked
+  Analytics, 58 Advertisement, 33 Location, 27 Profiling, 13 Identification and 3 Crash reporting, and 86 have no kind
+  (`data/exodus/trackers.tsv`, counted on 2026-12-15; a tracker may have several).
 - **ADR 0046's two flags compare an app only with itself:** its first send in the background in the days kept, and a
   day above its own most. Their history is the log kept seven days or more, or a minimal baseline the user turns on,
   one number per app: its most sent in the background in a day.
@@ -52,14 +53,20 @@ no app secretly sending microphone audio: the base rate is low, which is ADR 002
 
 Per app and state, beside ADR 0046's bytes, for each second: the **packets** each way, and the packets sent that are
 **small** (a payload at or under a size BH6's spike sets, first 300 bytes). And per app, state and minute, the bytes sent
-to each **kind of destination** (decision 2). Nothing new is written to the log: the log's records already carry each
+to each **kind of destination** (decision 2), for the windows "Now" shows (the minutes of the last hour, as ADR
+0046 keeps bytes by state), and the same since the screen came on. Nothing new is written to the log: the log's records already carry each
 flow's destination, from which the split is read again (decision 2), and the rhythm statements are live only (decision
 3).
 
 **Bounds** (each held by a test at its edge): the per-second counts for the last 60 seconds of each app, for the
-rhythm, at most 512 apps as ADR 0046's windows, under 1 KB an app (under 0.5 MB in all); the minutes by kind only for
-minutes that hold bytes, the ten kinds of decision 2, under 5 KB an app at worst (under 2.6 MB for 512). The app with bytes the
-longest ago gives way past a bound, as in ADR 0046.
+rhythm, at most 512 apps as ADR 0046's windows, under 1 KB an app (under 0.5 MB in all). The bytes by kind are kept
+sparsely, one entry for each minute, state and kind that holds bytes, 8 bytes each (the minute, state and kind in 4,
+the bytes in 4); held densely, 60 minutes, three states and ten kinds would be 14.4 KB an app at 8 bytes a count, about
+7.4 MB for 512 apps, a fifth of the memory gate, so the entries have a bound of their own: at most 65,536 in all
+(512 KB), each app at most a quarter of them, as ADR 0046 shares its other bounds. Past its share an app gives up its
+oldest minutes; past the bound of all, the app with bytes the longest ago does. The window since the screen came on
+keeps each app's ten kinds by its three states, 240 bytes an app (123 KB for 512). Worst case for this record: under
+1.2 MB, held by a test at the bounds. The window while the screen was off keeps no kinds: the summary needs none.
 
 **Budgets.** The network part stays within its memory gate, 36 MB of footprint at `open` and `alone`, and its baseline
 ([docs/network-memory.md](../network-memory.md), `scripts/verify-network-release.sh`), with the counters on, on the
@@ -73,7 +80,7 @@ paired run, the new work's cost below a tenth of the network part's own share.
 Every byte an app sends is counted under the kinds of its destination, ten in all, from the marks ADR 0046 already
 makes:
 - **the εxodus kinds** of the tracker its destination matches (Analytics, Advertisement, Profiling, Identification,
-  Location, Crash reporting), and "a tracker of no stated kind" for the 116 with none; a tracker with several kinds
+  Location, Crash reporting), and "a tracker of no stated kind" for the 86 with none; a tracker with several kinds
   counts its bytes under each, so the kinds' bytes may add up to more than the total, and the view says so;
 - **the same company group as the app,** where ADR 0046 decision 2 (d) tells the destination so (ADR 0020: the group can
   combine this data with what its other apps collect; never a discount);
@@ -109,13 +116,19 @@ cannot know that the user only received.
 
 ADR 0046's two flags stay as they are, with the thresholds BH5's lab run sets. They gain one more comparison, by kind
 of destination:
-- **first send to a kind:** "First time in the days Datapavan keeps: [app] sent [X] to advertising trackers.";
-- **a day above its own most to a kind:** "[App] sent [X] to analytics trackers today. On the other days Datapavan
-  keeps, it sent at most [Y] in a day."
+- **first send to a kind:** "First time in the days Datapavan keeps: [app] sent [X] to advertising trackers while you
+  were not using it.";
+- **a day above its own most to a kind:** "[App] sent [X] to analytics trackers today while you were not using it. On
+  the other days Datapavan keeps, it sent at most [Y] in a day."
+
+Both count **bytes sent in the background only**, as ADR 0046's flags do: what the user sent while using an app is the
+user's own, and keeping only background bytes keeps a search from learning the user's own posting by kind. Both are
+**flags of ADR 0046 decision 4**: beside the app they concern, and counted, with nothing named, in the opt-in flag
+notice, which ADR 0025 decision 1 already allows ("a count of new flags"); no new surface outside the app.
 
 Their history is the log kept seven days or more, read as in ADR 0046; or **the minimal baseline, by the user's choice
-and off by default,** which now holds per app the day's most sent in the background (as now) and the day's most sent to
-each kind of destination: at most eleven numbers an app. **No time of day, no date but when the user turned it on, no
+and off by default,** which now holds per app the day's most sent in the background (as now) and the day's most sent in
+the background to each kind of destination: at most eleven numbers an app. **No time of day, no date but when the user turned it on, no
 destination, no day-by-day series.** It is sealed, kept, wiped and deleted as ADR 0046 decision 4 keeps its one number,
 and never kept under the profile. A search of a phone with it learns, for each app, the size of its largest day to each
 kind of destination since the baseline was turned on: which kinds each app reached, and no routine.
@@ -129,7 +142,8 @@ or "more than usual"; absolute numbers first; nothing names what an upload carri
   its runs are in, the ordinary apps on the A40 and the proxy SDKs, which are suspect samples and so lane 2; if they land
   before 0.2.2's release, the flag joins it with the maintainer's word on the thresholds.
 - **Fingerprints of TLS and QUIC hellos:** the engine may compute, per connection, a hash of the project's own over the
-  first hello's fields, in memory, for the lab and as an input of the counting above. Nothing is shown to the user or
+  first hello's fields, in memory, for the lab and as an input of the counting above, kept with its connection only
+  while the connection is held and cleared with the live view under the profile. Nothing is shown to the user or
   logged in a release build. Not JA4's: its client fingerprint is BSD 3-Clause, but FoxIO's licence FAQ says "all JA4+
   methods are patent pending" (found by search on 2026-12-13), a status not checked; JA4 only once it is. Naming a
   client library to the user waits for the research lane.
@@ -138,7 +152,7 @@ or "more than usual"; absolute numbers first; nothing names what an upload carri
 
 Nothing is kept: no baseline, no comparison with the past, no flag. The split and the rhythm statement, which need no
 history, show within the screen-on session and are cleared with the live view at each screen-off and screen-on (ADR
-0047, decision 6); the counters of this record are among those the clear takes.
+0047, decision 6); the counters of this record, and the hellos' hashes of decision 5, are among those the clear takes.
 
 ### 7. What it cannot see, said on the view
 
@@ -166,13 +180,19 @@ file holding at most eleven numbers an app and no time or destination; the strin
    acceptable") adds that a search then learns which kinds of destination each app reached, and still no time, no
    destination and no pattern; the two flags gain the comparison by kind of decision 4 above. Decision 6, item 7, checks
    the baseline's file for eleven numbers an app at most. Decision 5 gains decision 7's lines.
-2. **DESIGN §8.1:** the live view's row names the new counters among what the clear takes under the profile; a row for
+2. **ADR 0047,** decision 3's row on ADR 0046's baseline, "one number per app, the most it sent in the background in a
+   day", reads "at most eleven numbers per app: the most it sent in the background in a day, in all and to each kind of
+   destination (ADR 0061)"; still never kept. Decision 11's check that the flag notice and the baseline left nothing in
+   storage covers the larger baseline, and its scripted session checks that the split's counters and the hellos' hashes
+   are gone after the screen-off and screen-on.
+3. **DESIGN §8.1:** the live view's row names the new counters among what the clear takes under the profile; a row for
    the minimal baseline (Advanced, sealed under a key that needs an unlocked phone, off by default, never under the
    profile), which §8.1 does not list today.
-3. **PRIVACY.md:** "Each app's recent traffic, for the "Now" view" adds the packets counted and the bytes by kind of
-   destination, in memory only; the baseline, where PRIVACY.md lists it with ADR 0046's flags, holds the numbers of
-   decision 4.
-4. **VPN.md,** "Behaviour analysis": "a steady, low-rate upstream of small packets at regular intervals looks like
+4. **PRIVACY.md:** "Each app's recent traffic, for the "Now" view" adds the packets counted, the bytes by kind of
+   destination and a hash of each connection's first TLS or QUIC hello, all in memory only. PRIVACY.md does not list
+   ADR 0046's flags or its minimal baseline today: it gains them, the baseline with the numbers of decision 4, off by
+   default and never under "Keep nothing on this phone".
+5. **VPN.md,** "Behaviour analysis": "a steady, low-rate upstream of small packets at regular intervals looks like
    compressed audio" becomes "is stated by its rhythm and size, never by what it may carry (ADR 0061)".
 
 ## Against the field, and the verdict
@@ -185,7 +205,7 @@ file holding at most eleven numbers an app and no time or destination; the strin
 | AntMonitor, ReCon | On-device monitoring through a VPN, in research (not read here) |
 
 **Verdict.**
-- **The destination split: at or above the field.** Bytes sent per kind of destination, per app and state, on the
+- **The destination split: at least at the field's level.** Bytes sent per kind of destination, per app and state, on the
   phone, with no decryption: TrackerControl names the companies and purposes; whether it shows the bytes sent to each was not
   checked for this record.
 - **Comparisons with the app's own past and the rhythm statement: S-tier in design, unproven in accuracy.** Facts
