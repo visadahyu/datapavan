@@ -286,7 +286,9 @@ for _ in $(seq 1 12); do
     [ "$got" = 10.53.5.5 ] && break
     sleep 5
 done
-[ "$got" = 10.53.5.5 ] || fail "under strict Private DNS with an app routed, probe.dnslab.test did not resolve by the provider: '$got' (Android: $(android_private_dns))"
+# The failure names Android's resolver's flows to the provider's port 853 too, which the engine's state below it does not
+# (docs/ci-flakes.md, 2026-12-13: the engine's ways failed as strict mode began, and no query reached the provider).
+[ "$got" = 10.53.5.5 ] || fail "under strict Private DNS with an app routed, probe.dnslab.test did not resolve by the provider: '$got' (Android: $(android_private_dns); flows to $PROVIDER:853: $(grep -E "^tcp [^ ]+ ${PROVIDER//./\\.}:853 " <<<"$(flows)" | awk '{print $4, $5}' | sort | uniq -c | tr '\n' ';'))"
 # A fresh name, which every way of the lab answers alike: by the provider, or, where Android 10's resolver sent it to the
 # network part's DNS address (seen once on dp-api29, 2026-12-09), by the network part's encrypted way (ADR 0058,
 # decision 4); never by the network's resolver in plain.
