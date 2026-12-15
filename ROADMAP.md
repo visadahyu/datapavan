@@ -167,6 +167,20 @@ time, and every release costs an offline signing session and texts reviewed in e
      provider's terms let another app register keys is read first, provider by provider.
 
    Never: storing a provider's password, driving its sign-in page, or solving its CAPTCHAs.
+4. **After 0.2.2, a check of the user's own network** (proposed on 2026-12-15; research and an ADR come first). In
+   Advanced, it says whether the network the phone is on blocks or tampers with connections, and how: names changed in
+   DNS, server names refused in TLS, addresses blocked, QUIC or other UDP refused, transfers cut or slowed after a few
+   kilobytes. From that it says which kinds of tunnel are likely to pass, matches them against the table of tools, and
+   adds what is known about each way still open: whether it is encrypted end to end, and the flaws on record for the
+   tools that use it. It has two layers:
+   - published measurements of the user's network from OONI's open data, which send no test over the network;
+   - tests of its own, run only when the user asks and after a plain statement that the network's operator can see
+     them, never in the background.
+
+   Every finding carries how sure it is, and the methods are published so that anyone can repeat them. Open
+   questions for the research first: how reliably a phone can tell kinds of blocking apart, and from ordinary
+   congestion; how findings map to the tools that work, against measured ground truth; and how the risk of a way left
+   open is stated. OONI's own engine is GPL-3.0, so whether any of it can be reused is part of the ADR.
 
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
