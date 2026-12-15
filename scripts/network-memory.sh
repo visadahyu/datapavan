@@ -7,8 +7,8 @@
 #   Clean, RSS and the App Summary's parts are reported beside it.
 # - The points, in each cycle: `open`, the network screen open, 5 s after it showed "Turn off" and once its Java heap has
 #   settled: it holds no more than 2 MB beyond its own size, or what it holds fell less than 1 MB in 4 s, or 60 s have
-#   passed since the screen showed (BH1: the pages freed after the network part's start, which ART gives back about 2 s
-#   later on Android 15 and holds on Android 11; each look in open-heap.tsv, the report's table and the verdicts, which
+#   passed since the screen showed (BH1: the pages freed after the network part's start, which ART gave back within 2 s
+#   of the look at 5 s on Android 15 and 11; each look in open-heap.tsv, the report's table and the verdicts, which
 #   warn on a wait past 15 s or a first look over 30 MB); `alone`, the service alone, 60 s after the screen closed,
 #   unforced (finding 4); `load`, 5 s after a fixed workload (16 flows at once,
 #   64 MB in all, from the shell through the tunnel to the check's test server) with "Now" open; `after`, 60 s after
@@ -585,7 +585,7 @@ nm_self_test() {
     NM_PHONE=""
     nm_try "settled at once" "-7000" "^$" settled 1
     nm_try "given back after one look" "23900 -7000" "waited [0-9]* s .* 23.3 MB held beyond its size at 5 s" settled 2
-    nm_try "Android 11's steady 13 MB" "13000 12950 12900" "12.7 MB .* at 5 s and 12.6 MB at [0-9]* s" steady 3
+    nm_try "a heap that holds 13 MB steady" "13000 12950 12900" "12.7 MB .* at 5 s and 12.6 MB at [0-9]* s" steady 3
     NM_OPEN_HEAP_WAIT_S=13 nm_try "still falling until the bound" "40000 38000 36000 34000 32000 30000" \
         "still held 31.2 MB beyond its size [0-9]* s .* the wait's bound" bound 5
     NM_TRY_STATUS=1 nm_try "no Java heap's row on an emulator fails" "x" "has no Java heap's row" none 1

@@ -79,7 +79,8 @@ BUDGETED_POINTS = ["open", "alone"]
 # The budget at `open` is gated on CI's image alone, the image the baseline was taken on and the budget was set on (the
 # maintainer, 2026-12-09, «فقط تصویر CI»); on another image it is reported. The screen-open point reads how the runtime
 # keeps the screen's pages, which differs by Android version: on Android 11 ART held 24.8 MB of the Java heap's pages
-# dirty for a heap of 12 MB, about 6 MB of it live, as on 10 and 17 (F.2, 2026-12-09). `alone`, the service's own
+# dirty for a heap of 12 MB, about 6 MB of it live, as on 10 and 17 (F.2, 2026-12-09), read at 5 s, before ART gave them
+# back (by 7 s, BH1). `alone`, the service's own
 # lasting memory, is gated on every image. Without a baseline, which image is CI's is not known, and both are gated.
 IMAGE_BUDGETED_POINTS = ["open"]
 MEASURES = [
@@ -102,12 +103,12 @@ ENV_FORMS = {
 }
 BURST_RATIO = 1.5
 BURST_RERUNS = 2
-# The wait at `open` (BH1, docs/network-memory.md, "The points"): it ends when the Java heap holds no more than
-# OPEN_HELD_KB beyond its size, above every heap that held no burst on Android 15 and 17 (0 or under, about -7 MB on 15)
-# and under every burst (22 MB or more on Android 15); or when what it holds fell less than
-# OPEN_STEADY_KB in OPEN_STEADY_S or more, two looks after the first, as Android 11's steady 13 MB does; or at the
-# shell's bound (60 s). It warns, never fails, past OPEN_WARN_S (every wait on Android 15 ended by 7 s) or when the first
-# look held more than OPEN_WARN_FIRST_KB (a burst held 22 to 24 MB).
+# The wait at `open` (BH1, docs/network-memory.md, "The wait at `open`"): it ends when the Java heap holds no more than
+# OPEN_HELD_KB beyond its size, above every heap read without a burst on Android 11, 15 and 17 (0 or under, about -7 MB
+# on 15) and under every burst (12.6 MB or more on Android 11, 21.9 or more on 15); or when what it holds fell less than
+# OPEN_STEADY_KB in OPEN_STEADY_S or more, at the third look at the earliest: a heap that holds pages ART does not give
+# back with the screen open, none seen yet; or at the shell's bound (60 s). It warns, never fails, past OPEN_WARN_S
+# (every wait measured ended by 7 s) or when the first look held more than OPEN_WARN_FIRST_KB (a burst held 22 to 24 MB).
 OPEN_HELD_KB = 2048
 OPEN_STEADY_KB = 1024
 OPEN_STEADY_S = 4
@@ -236,8 +237,8 @@ def load_looks(run):
 def decide(looks, bound_s):
     """Whether the wait at `open` ends after its latest look, and why, from the cycle's looks so far, [(seconds, held KB
     or None), ...]: "settled" when the heap holds no more than OPEN_HELD_KB beyond its size; "steady" when its held
-    pages fell less than OPEN_STEADY_KB since the latest look at least OPEN_STEADY_S before (Android 11's 13 MB, which
-    it does not give back with the screen open); "bound" at bound_s from the screen's start; "none" for a dump with no
+    pages fell less than OPEN_STEADY_KB since the latest look at least OPEN_STEADY_S before (pages that ART does not
+    give back with the screen open); "bound" at bound_s from the screen's start; "none" for a dump with no
     Java heap's row; otherwise "wait"."""
     t, held = looks[-1]
     if held is None:
@@ -781,8 +782,8 @@ Uptime: 1 Realtime: 1
     expect("settled at once", decide([(5, -7000)], 60), "settled")
     expect("a burst waits", decide([(5, 23900)], 60), "wait")
     expect("given back by the next look", decide([(5, 23900), (7, -7000)], 60), "settled")
-    expect("Android 11's 13 MB, 2 s on", decide([(5, 13000), (7, 12950)], 60), "wait")
-    expect("Android 11's 13 MB, 4 s on: steady", decide([(5, 13000), (7, 12950), (9, 12900)], 60), "steady")
+    expect("13 MB held, 2 s on", decide([(5, 13000), (7, 12950)], 60), "wait")
+    expect("13 MB held, 4 s on: steady", decide([(5, 13000), (7, 12950), (9, 12900)], 60), "steady")
     expect("still falling, 1 MB or more in 4 s", decide([(5, 30000), (7, 29400), (9, 28900)], 60), "wait")
     expect("growing is steady", decide([(5, 13000), (7, 14000), (9, 15000)], 60), "steady")
     expect("its bound", decide([(5, 40000), (7, 38000), (9, 36000), (11, 34000), (13, 32000)], 13), "bound")
