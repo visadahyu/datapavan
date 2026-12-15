@@ -237,6 +237,30 @@ run's `run.txt`.
   restriction is read by its dialog and the refusal of the switch. The part `advanced` runs the shell's four changes with M2's pinned build
   of Advanced, and is held when Advanced's audit says that USB debugging is on and lists the installee with no
   installer of record; it never claims which grant came over adb.
+- `lockdown` (M4, [ADR 0048](../decisions/0048-lab-probe-of-android-gaps.md)'s amendment of 2026-12-15, [M4's
+  pre-registration](M4-PREREGISTRATION.md)): what leaves the virtual phone outside the tunnel while always-on VPN with
+  "Block connections without VPN" holds and the tunnel is up, and whose it is (the part `tunnel-up`). The VPN is the
+  lab's reference observer alone, a sink that holds no INTERNET permission and forwards nothing, its mode stored on its
+  screen as every route and every app, so that every packet of the emulator's capture beyond the link's own left
+  outside the tunnel; none of Advanced's builds runs, since Advanced forwards apps' traffic outside its own tunnel by
+  design. Each of three boots, alone, with Private DNS set off on Android's own screen: a settle to 300 s of uptime, an
+  idle window of 180 s, then a control with no VPN (p0) and lockdown with the tunnel up (p1), each a window of 300 s
+  that opens with the network's events (mobile data off and on, airplane mode on and off, over adb) and the probe's
+  three marked payloads (TCP and UDP to the lab's server, a lookup under `.lockdown.gaps.example`). Always-on with
+  lockdown is set on Android's own VPN screen, and p1 opens only once the observer's own dump shows its tunnel up in
+  that mode with `isLockdownEnabled` true, and 60 s more: the moment of lockdown with no tunnel is never read (it is a
+  reported flaw, measured only in the analysis machine, ADR 0051), and no step stops the VPN. The reads: the capture by
+  window (`lab/lockdown-flows.py`, IPv4 and IPv6, each flow's ports, peer class and name, no address), Android's per-UID
+  and per-tag traffic counters of the cellular network before and after each window (`dumpsys netstats --poll`, then
+  `--uid --tag`), the observer's own flows and state, the kernel's prohibit rule and from 13 the lockdown filtering
+  rules, the connectivity check's URLs as the device prints them, and the packages that netd's privileged set holds.
+  Each flow the phone began falls in a class, in order: the probe's markers (4), the link's own (1), DNS by its question
+  name and never by the UID that carried it (2 for the check's hosts; 3 when the resolver's tag names only privileged
+  requesters; else 4), the check by the network stack's probe tag (2), privileged when the window's counters name only
+  UIDs of netd's `PERMISSION_SYSTEM` set at the image's tag (3, each component named), else 4. Held when every boot's
+  controls are met and p1 holds only classes 1 to 3; in part when a boot's control is not met; any class 4 in p1 holds
+  the run as a possible new finding. IWLAN, tethering and the lockdown allowlist are not exercised, and no lab app
+  references a keepalive offload or a QUIC close-payload method (`scripts/check.sh lab` checks every lab APK's dex).
 
 **Timing.** A behaviour that depends on timing (`short-lived`, the resolver's part of `carried-by-system`) is run
 at least 100 times, and its row gives the count of events, the rate and Wilson's 95 % interval. The resolver's
@@ -286,8 +310,8 @@ to be read and dated.
 
 | Column | What it holds | Values |
 |---|---|---|
-| `behaviour` | The behaviour of ADR 0048's table | `vpn-seen`, `appops-closed`, `proc-net`, `loopback`, `indicators`, `carried-by-system`, `short-lived`, `webview`, `one-vpn`, `adb-trace` |
-| `part` | The part of a behaviour that has several | `download`, `tab`, `push`, `resolver-off`, `resolver-opportunistic`, `resolver-hostname`, `resolver-cache-answer`, `resolver-cache-nxdomain` (`carried-by-system`); `udp`, `tcp` (`short-lived`); `slot`, `owner`, `advanced` (`one-vpn`); `grant`, `special`, `listener`, `install`, `advanced` (`adb-trace`); `-` |
+| `behaviour` | The behaviour of ADR 0048's table | `vpn-seen`, `appops-closed`, `proc-net`, `loopback`, `indicators`, `carried-by-system`, `short-lived`, `webview`, `one-vpn`, `adb-trace`, `lockdown` |
+| `part` | The part of a behaviour that has several | `download`, `tab`, `push`, `resolver-off`, `resolver-opportunistic`, `resolver-hostname`, `resolver-cache-answer`, `resolver-cache-nxdomain` (`carried-by-system`); `udp`, `tcp` (`short-lived`); `slot`, `owner`, `advanced` (`one-vpn`); `grant`, `special`, `listener`, `install`, `advanced` (`adb-trace`); `tunnel-up` (`lockdown`); `-` |
 | `android` | Android's version | `10` to `17` |
 | `api` | The API level of the image | `29` to `37` |
 | `image` | The system image's SDK package | for example `system-images;android-35;google_apis;x86_64` |
@@ -314,7 +338,7 @@ to be read and dated.
 | `run` | The raw output, beside this page | `runs/<run>` |
 | `capture_sha256` | The SHA-256 of the run's capture; for a run of several boots, of its boots' captures' SHA-256s, one line `<sha256>  boot-<i>` each, in order | 64 hex digits |
 | `boots` | Since M1, each boot of the run: its number, its observer (`advanced`, `reference`, or `none` where no VPN runs; for `adb-trace`, its way, `shell` or `user`) and its counts (`events/trials`) or its result; for a timing row, the design effect over the boots that give the row; "the boots disagree (<facts>)" when a one-trial row's boots of one observer differ | text, or `-` before M1's boots |
-| `observers` | Since M1, Advanced against the reference observer, by [M1's pre-registered rules](M1-PREREGISTRATION.md) | `agree (...)`, `disagree (...)`, `advanced only (<why>)`, `none (no VPN in this behaviour)`, or `-` before M1's boots |
+| `observers` | Since M1, Advanced against the reference observer, by [M1's pre-registered rules](M1-PREREGISTRATION.md) | `agree (...)`, `disagree (...)`, `advanced only (<why>)`, `none (no VPN in this behaviour)`, `the reference observer alone, ...` (`lockdown`, with the reason), or `-` before M1's boots |
 | `repeated` | The project's own later runs of the row, on the same build of Advanced and two boots of the same image, against the row's run, by [M1's pre-registered rules](M1-PREREGISTRATION.md) (proposed in ADR 0048's amendment of 2026-11-29); never a replication | `not yet`, or one entry per later run: `runs/<run>: agrees`, `disagrees (<facts>)`, `consistent (<events>/<trials>, difference <low> to <high>)` or `not consistent (...)` |
 | `replicated` | Who outside the project ran the same command and sent raw output that matches | `not yet`, or the person or organisation, the date and the SHA-256 of their output |
 
@@ -495,6 +519,11 @@ boots (`rows.csv`), and one directory `boot-<i>` for each boot, which holds what
   run did before each read, the VPN networks and the always-on settings Android lists, the lab VPNs' states and
   lines, each reader's lines, the lookups and their flows, and the shade's texts; the raw dumps stay under
   `build/gaps-runs`;
+- `lockdown.txt` (M4): one fact per line, `<label> <kind> <fields>`, as `lab/run.sh` describes it: the windows' edges,
+  the network's events, the settings, the observer's reads, the kernel's rules, the counters' reads, the check's hosts,
+  the probe's send results; `lockdown-flows.txt`, the capture by window with no address; `netstats-<window>-before.txt`
+  and `-after.txt`, the counters' UID sections, identifiers blanked; `flows-p1.txt`, the observer's own flows in p1,
+  redacted as every flow is; `packages.txt`, each package's UID and the privileged set's permissions it holds;
 - `capture.txt`: the capture's summary; `server.log`: what the lab's server received;
 - `uids.txt`: the image's packages and their UIDs, by which a flow's UID is named;
 - `rows.csv`: the rows the boot gives alone.
