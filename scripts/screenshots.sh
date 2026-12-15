@@ -29,8 +29,11 @@ PKG=org.visadahyu.datapavan
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 
-if [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ]; then
-    echo "skip: app-specific languages need Android 13 or newer"
+# Each language is set for the app alone (`cmd locale set-app-locales`), which Android has from 13: below it the check
+# says NOT RUN, with the API level read from the device, and passes, as on CI's Android 10 and 12 (BH1, unit 3).
+sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+if [ "$sdk" -lt 33 ]; then
+    echo "NOT RUN on API level $sdk: app-specific languages, which this check sets for each screenshot, need Android 13 or newer"
     exit 0
 fi
 
