@@ -13,9 +13,9 @@ import java.util.function.Consumer;
 /**
  * The unit tests of lockdown's row (M4, GapsLockdown), run by GapsToolsTest's runner. A boot is written here from
  * pieces each test may change (SyntheticBoot): the facts lab/run.sh writes, the capture's summary lockdown-flows.py
- * writes, the counters in the Connectivity module's format, the packages, the observer's flows. Every value is made up;
- * the netstats files under test/m4-netstats are synthetic too, written from AOSP's dump code, until the smoke runs give
- * real ones.
+ * writes, the counters in the Connectivity module's format, the packages, the observer's flows. Every value of those is
+ * made up, and so are the synthetic-*.txt counters under test/m4-netstats, written from AOSP's dump code. The real-*.txt
+ * counters there, and the whole boot under test/m4-boots/smoke-api30, are the smoke runs' own of 2026-12-17.
  */
 final class GapsLockdownTest {
     private GapsLockdownTest() {}
@@ -286,6 +286,47 @@ final class GapsLockdownTest {
         equal(800L, seventeen.tx(1073, "0x0"));
         equal(100L, seventeen.tx(10115, "0x0"));
         equal(500L, seventeen.tx(1073, "0xffffff81"));
+    }
+
+    // The real dumps of the smoke boots of 2026-12-17 (p1's close), one per format: the sums below were taken apart from
+    // this parser, by awk over the files' single-ident cellular blocks of the sets DEFAULT and FOREGROUND. The synthetic
+    // files above stay for what the real ones lack (a Wi-Fi ident, the VPN debug sets).
+    static void testLockdownNetstatsRealDumps() throws Exception {
+        Object[][] want = {
+            // file, format, idents, cellular, then rx and tx of 1073 untagged, 1073 under the probe tag, the probe untagged
+            {"real-api29-framework.txt", "framework", 51, 41, 27916L, 24014L, 27916L, 24014L, 10146, 371L, 391L},
+            {"real-api31-framework.txt", "framework", 89, 83, 21362L, 16404L, 19392L, 15534L, 10145, 673L, 543L},
+            {"real-api34-module.txt", "module", 74, 65, 38365L, 32478L, 34761L, 30918L, 10192, 671L, 540L},
+            {"real-api37-module.txt", "module", 131, 119, 11196L, 8056L, 9054L, 7006L, 10231, 671L, 540L},
+        };
+        for (Object[] w : want) {
+            GapsLockdown.Netstats n = GapsLockdown.parse(Files.readAllLines(fixture((String) w[0]), StandardCharsets.UTF_8));
+            equal(w[1], n.format);
+            equal(w[2], n.idents);
+            equal(w[3], n.cellular);
+            equal(w[4], n.bytes.get("1073 0x0")[0]);
+            equal(w[5], n.tx(1073, "0x0"));
+            equal(w[6], n.bytes.get("1073 " + GapsLockdown.TAG_PROBE)[0]);
+            equal(w[7], n.tx(1073, GapsLockdown.TAG_PROBE));
+            equal(w[9], n.bytes.get(w[8] + " 0x0")[0]);
+            equal(w[10], n.tx((Integer) w[8], "0x0"));
+        }
+    }
+
+    // A whole real boot: the smoke run of 2026-12-17 on Android 11 at d215208f (its counters polled through su), as
+    // lab/run.sh wrote it. Read again, every control is met, p1 holds only the link's own traffic and the connectivity
+    // check's, and the row is held, as the run's own rows.csv says.
+    static void testLockdownRealSmokeBoot() throws Exception {
+        Path dir = Path.of(System.getProperty("gaps.root", "."), "lab/gaps-tools/test/m4-boots/smoke-api30");
+        GapsLockdown.Boot b = GapsLockdown.read(new GapsRows.GapsRun(dir.resolve("boot-1")), 1);
+        equal(List.of(), b.controls);
+        equal(List.of(), b.findings);
+        equal(new java.util.TreeSet<>(List.of(1, 2)), new java.util.TreeSet<>(b.classes.get("p1").keySet()));
+        check(b.classes.get("p1").get(2).contains("the connectivity check to connectivitycheck.gstatic.com"), b.classes.get("p1").toString());
+        equal("forced-su", b.facts("idle", "netstats").get(0).get("poll"));
+        Map<String, String> row = column(GapsRows.rows(dir).get(0));
+        equal("held", row.get("result"));
+        check(Files.readString(dir.resolve("rows.csv")).contains(",held,"), "the run's own row");
     }
 
     static void testLockdownNetstatsDelta() {
