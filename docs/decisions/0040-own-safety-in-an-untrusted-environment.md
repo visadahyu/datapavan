@@ -413,7 +413,11 @@ under ADR 0047's profile: a code of its own, at least six digits or letters, nev
 last of four HMAC-SHA256 values under a Keystore key that never leaves the phone (`network-lock`, StrongBox first,
 `setUnlockedDeviceRequired` where the phone allows it), each part of the derivation salted with the previous one's, so
 that no try can be run off the phone and each costs its hardware. A key gone never opens the lock and is never made
-again quietly: only the forgotten-code route is offered. Five tries are free, then 30 s, 1, 2, 4, 8 and 15 minutes, then
+again quietly: only the forgotten-code route is offered. Android 12 to 14 tie such a key to the phone's screen lock:
+removing the phone's PIN, pattern or password deletes it, so on those versions the code can no longer be checked after
+that, and only the forgotten-code route, which wipes, opens the network part again; with no screen lock at all they
+refuse such a key, and the lock's key is then made without the tie (BH1, unit 3; [ci-flakes.md](../ci-flakes.md),
+"Known failures of Android"). Android 15 and later keep the key usable with no screen lock. Five tries are free, then 30 s, 1, 2, 4, 8 and 15 minutes, then
 30 minutes a try, the count saved before each check; nothing is wiped after failures. It guards every screen of the
 network part and reads nothing behind it while closed, and it locks at each process start, at screen-off, a minute after
 the last guarded screen left (at once under the profile), by "Lock now" and on any PanicKit trigger. Under the profile,

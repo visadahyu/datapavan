@@ -687,12 +687,31 @@ echo "ok: the photo was deleted, and MediaStore holds no copy ($before images be
 # for the unlock; at the unlock the tunnel comes back and the notification goes. W9 wires the profile's switch; the
 # debug builds' dump turns it on and off here.
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+key_mark=$(log_mark)
 moved=$(sed -n 's/^ *tunnel-profile on moved //p' <<<"$(dump tunnel-profile on)")
-[ "$moved" = "2 unmoved 0" ] || fail "the profile did not move both configurations under key B: ${moved:-nothing said}"
 keys=$(grep -E '^ *tunnel-key-of ' <<<"$(dump tunnel-store)" | sed 's/^ *//' | tr '\n' ' ')
-[ "$keys" = "tunnel-key-of 1 b tunnel-key-of 2 b " ] || fail "the configurations are not under key B: $keys"
+key_b_later=""
+# Android 12 to 14 refuse key B, which needs an unlocked phone, while the phone has no screen lock (adb-ui.sh's
+# keystore_refused_unlocked_key_since; CI's Android 12 and 14, run 49556583015). The store then does as it is built
+# to: both configurations stay under key A, listed as not moved, and a later call moves them. That is a known failure of
+# Android's, printed as such; the move is then asserted once the phone has its PIN, below. Anywhere else it fails.
+if [ "$moved" = "0 unmoved 2" ] && keystore_refused_unlocked_key_since "$key_mark"; then
+    [ "$keys" = "tunnel-key-of 1 a tunnel-key-of 2 a " ] || fail "with key B refused, the configurations are not kept under key A: $keys"
+    echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with no screen lock, the Keystore refused key B, which needs an unlocked phone (\"User ECDH key missing\"); the profile kept both configurations under key A and listed them as not moved, and moves them once the phone has a screen lock (asserted below)"
+    key_b_later=1
+else
+    [ "$moved" = "2 unmoved 0" ] || fail "the profile did not move both configurations under key B: ${moved:-nothing said}"
+    [ "$keys" = "tunnel-key-of 1 b tunnel-key-of 2 b " ] || fail "the configurations are not under key B: $keys"
+fi
 PIN=4927
 adb shell locksettings set-pin "$PIN" >/dev/null
+if [ -n "$key_b_later" ]; then
+    moved=$(sed -n 's/^ *tunnel-profile on moved //p' <<<"$(dump tunnel-profile on)")
+    [ "$moved" = "2 unmoved 0" ] || fail "with the phone's PIN set, the profile did not move both configurations under key B: ${moved:-nothing said}"
+    keys=$(grep -E '^ *tunnel-key-of ' <<<"$(dump tunnel-store)" | sed 's/^ *//' | tr '\n' ' ')
+    [ "$keys" = "tunnel-key-of 1 b tunnel-key-of 2 b " ] || fail "with the phone's PIN set, the configurations are not under key B: $keys"
+    echo "ok: with the phone's PIN set, the profile moved both configurations under key B"
+fi
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')

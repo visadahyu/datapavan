@@ -196,13 +196,29 @@ grep -qE "^udp $SHELL_UID $HOST:$((PORT + 1)) up=10 down=10 (continues|ended) " 
 echo "ok: the log holds the shell's TCP flow and its UDP flow so far, with their bytes"
 
 # The screen says of earlier days only what holds: this emulator has no screen lock, so they can be
-# opened at any time, and the screen does not say "only while the phone is unlocked".
+# opened at any time, and the screen does not say "only while the phone is unlocked". Android 12 to 14 refuse the log's
+# key tied to the screen lock while the phone has none (adb-ui.sh's keystore_refused_unlocked_key_since, Android's own
+# "User ECDH key missing"; CI's Android 12 and 14, run 49556583015): the log then makes its key without that tie (ADR
+# 0037, "Keystore behaviour") and the screen says that the phone did not let it, which is as true. That is a known
+# failure of Android's, printed as such and never as an ok, read from the network part's own state and Android's line;
+# anywhere else that sentence fails the check (docs/ci-flakes.md, "Known failures of Android").
 if [ -n "$english" ]; then
     adb shell wm dismiss-keyguard
     said=$(lock_sentence)
     # The setting's name is Android's, read from the phone (ADR 0054).
-    case "$said" in "This phone has no PIN, pattern or password set under the \""*) ;; *) fail "with no screen lock, the screen said: $said" ;; esac
-    echo "ok: with no screen lock, the screen says that earlier days can be opened at any time"
+    case "$said" in
+        "This phone has no PIN, pattern or password set under the \""*)
+            echo "ok: with no screen lock, the screen says that earlier days can be opened at any time"
+            ;;
+        "This phone did not let Datapavan tie the records to its screen lock"*)
+            grep -qE '^ *log .* lock any-time ' <<<"$(network_dump)" ||
+                fail "the screen says that the phone refused the log's key tied to the screen lock, and the network part does not: $(network_dump | grep -E '^ *log ' | head -1)"
+            keystore_refused_unlocked_key_since "$run_mark" ||
+                fail "with no screen lock, the screen said: $said, and Android logged no refusal of a key tied to the screen lock on API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with no screen lock, the Keystore refused the log's key tied to the screen lock (\"User ECDH key missing\"); the log made its key without that tie, and the screen says that records of earlier days can be opened at any time"
+            ;;
+        *) fail "with no screen lock, the screen said: $said" ;;
+    esac
 else
     echo "skipped: the screen checks, as the phone's language is not English"
 fi
