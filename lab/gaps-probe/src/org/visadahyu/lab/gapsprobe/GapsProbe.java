@@ -60,6 +60,7 @@ public final class GapsProbe extends Activity {
                     case "vpn-owner": VpnOwner.run(this, step, getIntent()); break;
                     case "vpn-watch": VpnWatch.run(this, step); break;
                     case "adb-trace": AdbTrace.run(this, step); break;
+                    case "lockdown": Lockdown.run(step); break;
                     default: out(behaviour, step, "unknown");
                 }
             } catch (Throwable t) {

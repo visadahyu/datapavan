@@ -1,0 +1,24 @@
+# SYNTHETIC, not read from a device: written by hand on 2026-12-15 from AOSP's android17-release dump code of the
+# Connectivity module, as lab/run.sh keeps a read of `dumpsys netstats --uid --tag` (its "UID stats" and "UID tag stats"
+# sections, the subscriber and network identifiers blanked): as at android14-release, and NetworkIdentity.toString at
+# platform/packages/modules/Connectivity android17-release, framework-t/src/android/net/NetworkIdentity.java lines 146
+# to 172, which adds "transports=" (the set of the network's transports). To be replaced by the read of a smoke run on
+# Android 17.
+UID stats:
+  Pending bytes: 0
+  History since boot:
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1, transports=[0]}] uid=1073 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=1300 rp=10 tb=800 tp=9 op=0
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1, transports=[0]}] uid=10115 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=200 rp=2 tb=100 tp=2 op=0
+    ident=[{type=17, ratType=COMBINED, metered=false, defaultNetwork=true, oemManaged=OEM_NONE, subId=-1, transports=[4]}] uid=10115 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=700 rp=7 tb=700 tp=7 op=0
+UID tag stats:
+  Pending bytes: 0
+  History since boot:
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1, transports=[0]}] uid=1073 set=DEFAULT tag=0xffffff81
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=800 rp=6 tb=500 tp=5 op=0

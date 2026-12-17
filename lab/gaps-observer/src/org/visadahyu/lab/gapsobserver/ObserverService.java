@@ -2,6 +2,7 @@ package org.visadahyu.lab.gapsobserver;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.VpnService;
@@ -31,13 +32,27 @@ import java.util.Map;
  * query to its own address is answered (ObserverPackets.answer). It forwards nothing and opens no socket.
  *
  * Its record is read with `dumpsys activity service org.visadahyu.lab.gapsobserver/.ObserverService`:
- * "running", "observer routes=... ttl=... since=...", then one line per flow in the columns of Advanced's debug flows,
- * so that lab/run.sh and lab/redact-flows.awk read both alike:
+ * "running", "observer routes=<lab|all> apps=<lab|every> mode=<extras|stored|-> ttl=... since=... list=...", then one
+ * line per flow in the columns of Advanced's debug flows, so that lab/run.sh and lab/redact-flows.awk read both alike:
  *
  *   flow <tcp|udp> <app address:port> <destination:port> <uid or -> seen first=<ms, UTC epoch> ask_us=<µs> packets=<n> - <query name or -> -
  *
  * The argument "dns-uncached on|off" sets its answers' time to live to 0 or back to 300 seconds, and the line
- * "dns-uncached on|off" says it was done. The record's last line is "vpn pkg=<package> fd_open=<true|false>".
+ * "dns-uncached on|off" says it was done. Since M4 (ADR 0048's lockdown) the record also holds, before the flows:
+ * <ul>
+ *   <li>"tunnel state=<up|down> fd_open=<b> since=<ms|0> starts=<n>": its tunnel now, read when the dump is asked;</li>
+ *   <li>"lockdown is_always_on=<b> is_lockdown_enabled=<b>": VpnService.isAlwaysOn() and isLockdownEnabled() (API 29,
+ *       the observer's minimum) read live at the dump, the system's own word on this app, never a value kept from a
+ *       start that came before lockdown was set;</li>
+ *   <li>"flows kept=<n> max=4096 overflow=<n>": the flows it holds and how many it dropped, eldest first, to stay at
+ *       4096 (a run reads it often, and records an overflow).</li>
+ * </ul>
+ * The record's last line is "vpn pkg=<package> fd_open=<true|false>".
+ *
+ * The mode (M4): started with the extras "routes" and "apps" (by its screen), it takes them; started without them, as
+ * Android starts an always-on VPN app, it takes the mode its screen stored (GapsObserver's action "mode"), lab and lab
+ * when none was stored, as before M4. It has no switch that holds its tunnel down and no step that stops it for a
+ * phase: lockdown with no tunnel is not measured with it (ADR 0048's lockdown amendment).
  *
  * Two builds (M2, ADR 0048's one-vpn): this package, and its peer (lab/gaps-observer/build.sh --peer,
  * org.visadahyu.lab.gapsobserver.peer), which takes its own session name (its package), tunnel addresses, DNS
@@ -72,12 +87,17 @@ public final class ObserverService extends VpnService {
     private volatile boolean zero;
     private String routes = "lab";
     private boolean every;
+    private String modeFrom = "-";
     private long since;
+    private int starts;
+    private long overflow;
     private final List<String> apps = new ArrayList<>();
     private final Map<String, Flow> flows = new LinkedHashMap<String, Flow>(KEPT, 0.75f, false) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Flow> eldest) {
-            return size() > KEPT;
+            if (size() <= KEPT) return false;
+            overflow++;
+            return true;
         }
     };
 
@@ -101,6 +121,17 @@ public final class ObserverService extends VpnService {
             return PEER.equals(packageName) ? new Tunnel(PEER, TUN4_PEER, DNS4_PEER, TUN6_PEER, 1400)
                     : new Tunnel("Gaps observer (lab)", TUN4, DNS4, TUN6, 1500);
         }
+    }
+
+    /** The stored mode's file (M4). */
+    private static final String MODE = "observer-mode";
+
+    /** Stores the mode routes ("lab" or "all") and apps ("lab" or "every") for a start without extras; true once written. */
+    static boolean storeMode(Context context, String routes, String apps) {
+        return context.getSharedPreferences(MODE, Context.MODE_PRIVATE).edit()
+                .putString("routes", "all".equals(routes) ? "all" : "lab")
+                .putString("apps", "every".equals(apps) ? "every" : "lab")
+                .commit();
     }
 
     /** One line of M2's: the package first, so that the two builds' lines are told apart in one logcat. */
@@ -141,8 +172,18 @@ public final class ObserverService extends VpnService {
             return START_NOT_STICKY;
         }
         if (tun == null) {
-            routes = intent != null && "all".equals(intent.getStringExtra("routes")) ? "all" : "lab";
-            every = intent != null && "every".equals(intent.getStringExtra("apps"));
+            if (intent != null && intent.hasExtra("routes")) {
+                routes = "all".equals(intent.getStringExtra("routes")) ? "all" : "lab";
+                every = "every".equals(intent.getStringExtra("apps"));
+                modeFrom = "extras";
+            } else {
+                // Android's own start of an always-on VPN app carries none of the app's extras (M4).
+                SharedPreferences stored = getSharedPreferences(MODE, MODE_PRIVATE);
+                routes = "all".equals(stored.getString("routes", "lab")) ? "all" : "lab";
+                every = "every".equals(stored.getString("apps", "lab"));
+                modeFrom = "stored";
+            }
+            say(this, "start mode=" + modeFrom + " routes=" + routes + " apps=" + (every ? "every" : "lab") + " intent=" + (intent != null));
             try {
                 establish();
             } catch (Exception e) {
@@ -182,6 +223,7 @@ public final class ObserverService extends VpnService {
                 + " tun4=" + tunnel.tun4 + " dns4=" + tunnel.dns4 + " mtu=" + tunnel.mtu);
         if (tun == null) throw new IOException("not prepared");
         since = System.currentTimeMillis();
+        starts++;
         ParcelFileDescriptor mine = tun;
         reader = new Thread(() -> read(mine), "gaps-observer");
         reader.start();
@@ -251,8 +293,12 @@ public final class ObserverService extends VpnService {
             }
         }
         writer.println("running " + (tun != null));
-        writer.println("observer routes=" + routes + " ttl=" + (zero ? 0 : ObserverPackets.TTL) + " since=" + since + " apps=" + String.join(",", apps));
+        writer.println("observer routes=" + routes + " apps=" + (every ? "every" : "lab") + " mode=" + modeFrom + " ttl=" + (zero ? 0 : ObserverPackets.TTL)
+                + " since=" + since + " list=" + String.join(",", apps));
+        writer.println("tunnel state=" + (open() ? "up" : "down") + " fd_open=" + open() + " since=" + since + " starts=" + starts);
+        writer.println("lockdown is_always_on=" + isAlwaysOn() + " is_lockdown_enabled=" + isLockdownEnabled());
         synchronized (flows) {
+            writer.println("flows kept=" + flows.size() + " max=" + KEPT + " overflow=" + overflow);
             for (Map.Entry<String, Flow> e : flows.entrySet()) {
                 Flow f = e.getValue();
                 writer.println("flow " + e.getKey() + " " + f.uid + " seen first=" + f.first + " ask_us=" + f.askMicros + " packets=" + f.packets

@@ -40,13 +40,13 @@ import java.util.regex.Pattern;
  * or that measures what no public source states, is a possible new finding and is not added (ADR 0048,
  * decision 4): adding is a person's decision, after reading the row. The triggers that M1, M2 and M3 registered before
  * their runs (docs/platform-gaps/M1-PREREGISTRATION.md, M2-PREREGISTRATION.md for one-vpn, M3-PREREGISTRATION.md for
- * adb-trace) are checked here: when one
+ * adb-trace, M4-PREREGISTRATION.md for lockdown) are checked here: when one
  * holds, no row is given, and the tool exits with 3, which lab/run.sh and lab/promote.sh take as the stop rule.
  */
 public final class GapsRows {
     /** The behaviours in the order of ADR 0048's table. */
     static final List<String> ORDER = List.of("vpn-seen", "appops-closed", "proc-net", "loopback", "indicators",
-            "carried-by-system", "short-lived", "webview", "one-vpn", "adb-trace");
+            "carried-by-system", "short-lived", "webview", "one-vpn", "adb-trace", "lockdown");
     /** The behaviours whose runs install Datapavan Advanced, whose build a repeat must share. */
     static final Set<String> OBSERVED_BY_ADVANCED = Set.of("vpn-seen", "loopback", "carried-by-system", "short-lived", "webview");
     private static final String PROBE = "org.visadahyu.lab.gapsprobe";
@@ -351,6 +351,10 @@ public final class GapsRows {
             if (gates && boot.counted() && boot.fact("behaviour").equals("adb-trace") && !boot.fact("alone").equals("yes")) {
                 throw new IllegalStateException("an adb-trace run without \"alone yes\" in run.txt");
             }
+            // lockdown drives Android's VPN screen and uses the lab's server: alone (M4's pre-registration).
+            if (gates && boot.counted() && boot.fact("behaviour").equals("lockdown") && !boot.fact("alone").equals("yes")) {
+                throw new IllegalStateException("a lockdown run without \"alone yes\" in run.txt");
+            }
         }
         // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
         boolean ended = boots.stream().allMatch(b -> b.facts.containsKey("alone") || !b.m1());
@@ -368,6 +372,8 @@ public final class GapsRows {
             // The comparison of the two ways is of all the boots together (M3's pre-registration): each boot alone
             // gives its controls and triggers, and rows that compare nothing.
             case "adb-trace": parts.addAll(GapsAdbTrace.parts(boots)); break;
+            // lockdown's row is of all the boots together (M4's pre-registration): a class 4 in any boot is a trigger.
+            case "lockdown": parts.addAll(GapsLockdown.parts(boots)); break;
             default: throw new IllegalArgumentException("no behaviour in " + run.dir.resolve("run.txt"));
         }
         for (Map<String, String> part : parts) {
@@ -393,8 +399,15 @@ public final class GapsRows {
         String purpose = run.fact("purpose");
         boolean oneVpn = run.fact("behaviour").equals("one-vpn");
         boolean adbTrace = run.fact("behaviour").equals("adb-trace");
-        if (!List.of("m1", "m2", "m3", "third", "smoke").contains(purpose)) {
-            throw new IllegalStateException("run.txt names the purpose " + purpose + ", not m1, m2, m3, third or smoke");
+        boolean lockdown = run.fact("behaviour").equals("lockdown");
+        if (!List.of("m1", "m2", "m3", "m4", "third", "smoke").contains(purpose)) {
+            throw new IllegalStateException("run.txt names the purpose " + purpose + ", not m1, m2, m3, m4, third or smoke");
+        }
+        if (lockdown && !List.of("m4", "smoke").contains(purpose)) {
+            throw new IllegalStateException("a lockdown run's purpose is m4 (M4's pre-registration) or smoke, not " + purpose);
+        }
+        if (!lockdown && purpose.equals("m4")) {
+            throw new IllegalStateException("the purpose m4 is lockdown's (M4's pre-registration), not " + run.fact("behaviour") + "'s");
         }
         if (oneVpn && !List.of("m2", "smoke").contains(purpose)) {
             throw new IllegalStateException("a one-vpn run's purpose is m2 (M2's pre-registration) or smoke, not " + purpose);
@@ -428,6 +441,9 @@ public final class GapsRows {
         // such a run ("boot <i>/<n>"), read alone as lab/run.sh's child reads it, gives rows that compare nothing.
         if (run.fact("behaviour").equals("adb-trace") && run.counted() && !run.facts.containsKey("boot")) {
             throw new IllegalStateException("a counted adb-trace run is a run of boots, and this one names none");
+        }
+        if (run.fact("behaviour").equals("lockdown") && run.counted() && !run.facts.containsKey("boot")) {
+            throw new IllegalStateException("a counted lockdown run is a run of boots, and this one names none");
         }
         return new Loaded(run, parts(run));
     }

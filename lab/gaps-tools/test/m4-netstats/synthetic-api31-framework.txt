@@ -1,0 +1,24 @@
+# SYNTHETIC, not read from a device: written by hand on 2026-12-15 from AOSP's android12-release dump code, as
+# lab/run.sh keeps a read of `dumpsys netstats --uid --tag` (its "UID stats" and "UID tag stats" sections, the
+# subscriber and network identifiers blanked): the framework's NetworkStatsService, NetworkStatsRecorder,
+# NetworkStatsCollection and NetworkStatsHistory as at android10-release, and NetworkIdentity.toString at
+# platform/frameworks/base android12-release, core/java/android/net/NetworkIdentity.java lines 103 to 127: the type as a
+# number ("type=0"), subType, oemManaged. To be replaced by the read of a smoke run on Android 12.
+UID stats:
+  Pending bytes: 0
+  History since boot:
+    ident=[{type=0, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=0}] uid=1073 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=900 rp=7 tb=600 tp=6 op=0
+    ident=[{type=1, subType=COMBINED, networkId=-, metered=false, defaultNetwork=true, oemManaged=0}] uid=1073 set=DEFAULT tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=5000 rp=50 tb=5000 tp=50 op=0
+    ident=[{type=0, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=0}] uid=10210 set=FOREGROUND tag=0x0
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=40 rp=1 tb=90 tp=1 op=0
+UID tag stats:
+  Pending bytes: 0
+  History since boot:
+    ident=[{type=0, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=0}] uid=10210 set=DEFAULT tag=0xffffff82
+      NetworkStatsHistory: bucketDuration=7200
+        st=1765800000 rb=30 rp=1 tb=20 tp=1 op=0

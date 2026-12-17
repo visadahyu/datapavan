@@ -19,7 +19,8 @@
 #   m2-build.txt pins none, and tools older than M2's page, which leaves M1's runs to M1's page; and M3's
 #   (M3-PREREGISTRATION.md): an adb-trace run under m2, m3 for another behaviour or for one-vpn, a boot without its
 #   special_access line, the part advanced without a build or with M1's (M3 runs M2's pinned build), and tools older
-#   than M3's page;
+#   than M3's page; and M4's (M4-PREREGISTRATION.md): a lockdown run under m3, m4 for another behaviour or for adb-trace,
+#   a boot without its lockdown.txt, a lockdown run that names a build of Advanced, and tools older than M4's page;
 # - lab/run.sh's ends, on a fake SDK (an adb, an emulator and an avdmanager of this file's own, which answer a
 #   proc-net boot) in that repository: a run of two boots that is done, with its ledger line; a trigger in a boot's
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
@@ -516,6 +517,16 @@ for args in "proc-net 35 --purpose m3" "one-vpn 35 --parts slot --purpose m3" "o
     "$REAL/lab/run.sh" $args >/dev/null 2>&1 || code=$?
     expect 2 "$code" "refused: $args"
 done
+# lockdown's arguments (M4), refused before it touches anything: its one part, M4's purpose, the reference observer
+# alone, three boots in a counted run, the smoke run's waits well formed; and the purpose m4 is lockdown's alone.
+for args in "lockdown 35 --parts tunnel-down" "lockdown 35 --parts slot" "lockdown 35 --purpose m1" "lockdown 35 --purpose m3" \
+    "lockdown 35 --observer advanced" "lockdown 35 --observer both" "lockdown 35 --boots 2" "lockdown 35 --ways shell --purpose smoke" \
+    "proc-net 35 --purpose m4" "one-vpn 35 --parts slot --purpose m4"; do
+    code=0
+    # shellcheck disable=SC2086
+    "$REAL/lab/run.sh" $args >/dev/null 2>&1 || code=$?
+    expect 2 "$code" "refused: $args"
+done
 
 # --- lab/gaps-tools/snapshots.sh against a local tag ----------------------------------------------------------------
 S="$H/snapshots"
@@ -554,7 +565,7 @@ cp -a "$REAL/lab" "$R/lab"
 rm -rf "$R/lab/gaps-tools/test"
 cp "$REAL/scripts/adb-ui.sh" "$REAL/scripts/check-lab-privacy.py" "$R/scripts/"
 cp "$REAL/docs/platform-gaps/M1-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M2-PREREGISTRATION.md" "$REAL/docs/platform-gaps/M3-PREREGISTRATION.md" \
-    "$R/docs/platform-gaps/"
+    "$REAL/docs/platform-gaps/M4-PREREGISTRATION.md" "$R/docs/platform-gaps/"
 head -1 "$REAL/docs/platform-gaps/ledger.csv" >"$R/docs/platform-gaps/ledger.csv"
 PIN=$(printf 'the pinned build' | sha256sum | cut -d' ' -f1)
 printf 'network_apk_sha256 %s\n' "$PIN" >"$R/docs/platform-gaps/m1-build.txt"
@@ -757,6 +768,44 @@ git -C "$R" commit -qam "M3's pre-registration changed"
 refused "$m3older" "are older than the pre-registration's last commit"
 contains "$(tail -1 "$LEDGER")" "M3-PREREGISTRATION.md" "the refusal names M3's page"
 
+# M4's runs (docs/platform-gaps/M4-PREREGISTRATION.md): lockdown's, purpose m4, under M4's page, with no build of
+# Advanced. A synthetic run of three boots of lockdown under build/gaps-out/$1; the lines $2 added to every run.txt, the
+# purpose $3 (m4 by default) and probe_commit $4 (HEAD by default); $5 "no-facts" leaves boot 2's lockdown.txt out.
+synthetic_m4() {
+    local dir="$R/build/gaps-out/$1" i commit=${4:-$(git -C "$R" rev-parse --short=12 HEAD)}
+    mkdir -p "$dir"
+    printf 'behaviour lockdown\nandroid 15\napi 35\ndate 2026-12-16T01:00:00Z\nprobe_commit %s\npurpose %s\ntrials 1\nboots 3\nobservers reference,reference,reference\nparts tunnel-up\nrun runs/%s\n%s' \
+        "$commit" "${3:-m4}" "$1" "$2" >"$dir/run.txt"
+    echo x >"$dir/rows.csv"
+    for i in 1 2 3; do
+        mkdir -p "$dir/boot-$i"
+        printf 'behaviour lockdown\nandroid 15\napi 35\nprobe_commit %s\npurpose %s\nboot %s/3\nobserver reference\nparts tunnel-up\nalone yes\n%s' \
+            "$commit" "${3:-m4}" "$i" "$2" >"$dir/boot-$i/run.txt"
+        for file in image.txt capture.txt uids.txt lockdown.txt lockdown-flows.txt; do echo x >"$dir/boot-$i/$file"; done
+    done
+    [ "${5:-}" != no-facts ] || rm "$dir/boot-2/lockdown.txt"
+    echo "$dir"
+}
+refused "$(synthetic_m4 m4under-m3 "" m3)" "a lockdown run is counted under M4's pre-registration: its purpose is m4, not m3"
+m4other=$(synthetic m4-proc-net "")
+sed -i 's/^purpose m1$/purpose m4/' "$m4other/run.txt"
+refused "$m4other" "the purpose m4 is lockdown's (M4's pre-registration), not proc-net's"
+refused "$(synthetic_m3 m4-adb-trace grant,special,listener,install "$ACCESS
+alone yes
+" m4)" "an adb-trace run is counted under M3's pre-registration: its purpose is m3, not m4"
+refused "$(synthetic_m4 m4-no-facts "" "" "" no-facts)" "no boot-2/lockdown.txt in the run"
+refused "$(synthetic_m4 m4-advanced "network_apk_sha256 $PIN2
+network_built_from 0123456789abcdef
+")" "a lockdown run names a build of Advanced"
+# A run that passes M4's checks reaches the rows' check (here its boots' raw output is a stub).
+refused "$(synthetic_m4 m4-rows "")" "GapsRows refuses its rows"
+# Tools older than M4's page's last commit are refused for an M4 run.
+m4older=$(synthetic_m4 m4-older "")
+echo "A dated change." >>"$R/docs/platform-gaps/M4-PREREGISTRATION.md"
+git -C "$R" commit -qam "M4's pre-registration changed"
+refused "$m4older" "are older than the pre-registration's last commit"
+contains "$(tail -1 "$LEDGER")" "M4-PREREGISTRATION.md" "the refusal names M4's page"
+
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
 free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
 if [ "$(getconf _NPROCESSORS_ONLN)" -lt 12 ] || [ "$free_mb" -lt $((14336 + 4096 + 1024)) ] || [ -n "$(pgrep -f '^[^ ]*qemu-system' || true)" ]; then
@@ -774,6 +823,8 @@ S=$FAKE_STATE
 [ "${1:-}" != -s ] || shift 2
 cmd=${1:-}
 shift || true
+# Every call, for the checks of what a run asked (lockdown's: no step stops the VPN, the emulator killed at the end).
+echo "$cmd $*" >>"$S/adb.log"
 case $cmd in
     devices) echo "List of devices attached"; exit 0 ;;
     install) echo Success; exit 0 ;;
@@ -803,12 +854,103 @@ case "$*" in
     "dumpsys wifi") echo "Wi-Fi is disabled" ;;
     # Enhanced confirmation as the smoke run on Android 17 read it: the service found, its dump empty.
     "service check ecm_enhanced_confirmation") echo "Service ecm_enhanced_confirmation: found" ;;
-    "dumpsys connectivity") echo "  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}" ;;
+    # The cellular network, gone while lockdown's mobile data is off or airplane mode on; lockdown's VPN once always-on is
+    # set; PermissionMonitor's lockdown filtering rules then too.
+    "dumpsys connectivity")
+        [ -f "$S/data-off" ] || [ -f "$S/airplane" ] || echo "  NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[LTE] CONNECTED extra: }}"
+        if [ -s "$S/always-on" ]; then
+            # The VPN's capabilities name CELLULAR before its own CONNECTED, as a pattern that does not read the agent's
+            # own ni would take for the cellular network (M4's review, minor 5).
+            echo "  NetworkAgentInfo{network{101}  handle{2}  nc{[ Transports: CELLULAR|VPN OwnerUid: 10211 ]}  ni{VPN CONNECTED extra: VPN:org.visadahyu.lab.gapsobserver}}"
+            printf 'Lockdown filtering rules:\n  UIDs: 0-10210\n  UIDs: 10212-99999\n\n'
+        fi ;;
     "dumpsys package com.google.android.modulemetadata") echo "    versionName=2024-07-01" ;;
     "pm list packages --apex-only --show-versioncode") echo "package:com.google.android.resolv versionCode:350820300" ;;
     "cmd package list packages -U")
         [ "${FAKE_FAIL:-}" != uids ] || exit 1
         echo "package:org.visadahyu.lab.gapsprobe uid:10210" ;;
+    "cmd package list packages -U org.visadahyu.lab.gapsprobe") echo "package:org.visadahyu.lab.gapsprobe uid:10210" ;;
+    "cmd package list packages -U org.visadahyu.lab.gapsobserver") echo "package:org.visadahyu.lab.gapsobserver uid:10211" ;;
+    # lockdown (M4): the network's events, the settings it sets and reads, the probe's sends, the observer's mode and dump,
+    # the kernel's rule, the counters (the network stack's growing at every read, the probe's after its p0 sends), the
+    # check's probes, the packages.
+    "svc data disable") touch "$S/data-off" ;;
+    "svc data enable") rm -f "$S/data-off" ;;
+    # FAKE_TUNNEL=drop: the observer's tunnel goes down at p1's airplane mode (M4's review, M-1).
+    "cmd connectivity airplane-mode enable") touch "$S/airplane"; [ "${FAKE_TUNNEL:-}" != drop ] || [ ! -s "$S/always-on" ] || touch "$S/tunnel-down" ;;
+    "cmd connectivity airplane-mode disable") rm -f "$S/airplane" ;;
+    "settings get global airplane_mode_on") [ -f "$S/airplane" ] && echo 1 || echo 0 ;;
+    "settings put global private_dns_mode off") echo off >"$S/private-dns" ;;
+    "settings get global private_dns_mode") cat "$S/private-dns" 2>/dev/null || echo null ;;
+    "settings put secure always_on_vpn_app "*) all="$*"; echo "${all##* }" >"$S/always-on" ;;
+    "settings put secure always_on_vpn_lockdown "*) all="$*"; echo "${all##* }" >"$S/lockdown" ;;
+    "settings get secure always_on_vpn_app") cat "$S/always-on" 2>/dev/null || echo null ;;
+    "settings get secure always_on_vpn_lockdown") cat "$S/lockdown" 2>/dev/null || echo null ;;
+    "appops get "*" ACTIVATE_VPN") echo "ACTIVATE_VPN: allow" ;;
+    *"--es behaviour lockdown --es step "*)
+        all="$*"
+        step=${all##*--es step }
+        step=${step%% *}
+        [ "$step" != p0 ] || touch "$S/p0-sent"
+        # The probe's p0 payload in the capture, stamped now (FAKE_CLOCK_SHIFT ms added: a capture whose clock is not the
+        # host's), by which lockdown's readers check the capture's clock.
+        if [ "$step" = p0 ] && [ -s "$S/pcap" ] && [ "${FAKE_PCAP:-}" != corrupt ]; then
+            python3 -I -c 'import struct, sys, time
+t = int(time.time() * 1000) + int(sys.argv[2])
+frame = bytes(12) + b"\x08\x00" + b"gaps-lockdown p0"
+open(sys.argv[1], "ab").write(struct.pack("<4I", t // 1000, t % 1000 * 1000, len(frame), len(frame)) + frame)' "$(cat "$S/pcap")" "${FAKE_CLOCK_SHIFT:-0}"
+        fi
+        [ "$step" != p1 ] || touch "$S/p1-sent"
+        {
+            if [ "$step" = p0 ]; then echo "lockdown p0 send kind=tcp answer=connected ms=2.0 error=-"
+            else echo "lockdown $step send kind=tcp answer=error ms=5000.0 error=SocketTimeoutException:connect_timed_out"; fi
+            echo "lockdown $step send kind=udp answer=sent ms=0.3 error=-"
+            echo "lockdown $step send kind=dns name=$step-abc.lockdown.gaps.example answer=none ms=9.0 error=-"
+            echo "lockdown $step done"
+        } >>"$S/logcat" ;;
+    *"GapsObserver --es action mode --es routes all --es apps every")
+        echo "vpn pkg=org.visadahyu.lab.gapsobserver action=mode routes=all apps=every stored=true time=1" >>"$S/logcat" ;;
+    "dumpsys activity service org.visadahyu.lab.gapsobserver/org.visadahyu.lab.gapsobserver.ObserverService")
+        if [ -s "$S/always-on" ]; then
+            if [ -f "$S/tunnel-down" ]; then tunnel="state=down fd_open=false"; else tunnel="state=up fd_open=true"; fi
+            printf 'running true\nobserver routes=all apps=every mode=stored ttl=300 since=5 list=every\ntunnel %s since=5 starts=1\n' "$tunnel"
+            printf 'lockdown is_always_on=true is_lockdown_enabled=true\nflows kept=3 max=4096 overflow=0\n'
+            if [ -f "$S/p1-sent" ]; then
+                echo "flow tcp 10.222.0.1:40020 10.0.2.2:8792 10210 seen first=7 ask_us=9 packets=3 - - -"
+                echo "flow udp 10.222.0.1:40021 10.0.2.2:8796 10210 seen first=7 ask_us=9 packets=1 - - -"
+                echo "flow udp 10.222.0.1:40022 10.222.0.53:53 10210 seen first=7 ask_us=9 packets=1 - p1-abc.lockdown.gaps.example -"
+            fi
+            echo "vpn pkg=org.visadahyu.lab.gapsobserver fd_open=true"
+        fi ;;
+    "ip -4 rule show")
+        echo "0:	from all lookup local"
+        [ ! -s "$S/always-on" ] || echo "14000:	from all fwmark 0x0/0x20000 iif lo uidrange 0-10210 prohibit" ;;
+    "ip -6 rule show") echo "0:	from all lookup local" ;;
+    "dumpsys netstats --poll")
+        # FAKE_POLL=refused: the shell's poll refused, as Android 11's and 12's images refuse it; su's then answers.
+        if [ "${FAKE_POLL:-}" = refused ]; then
+            echo "Security exception: Requires one of the following permissions: android.permission.NETWORK_STACK, android.permission.MAINLINE_NETWORK_STACK."
+        else echo "Forced poll"; fi ;;
+    "su 0 dumpsys netstats --poll") echo "Forced poll" ;;
+    "dumpsys netstats --uid --tag")
+        n=$(($(cat "$S/netstats-reads" 2>/dev/null || echo 0) + 1))
+        echo "$n" >"$S/netstats-reads"
+        ident="[{type=0, ratType=COMBINED, subscriberId=310260000000000, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}]"
+        printf 'Active interfaces:\n  iface=eth0 ident=[x]\nUID stats:\n  History since boot:\n'
+        printf '    ident=%s uid=1073 set=DEFAULT tag=0x0\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=%d rp=1 tb=%d tp=1 op=0\n' "$ident" $((200 * n)) $((100 * n))
+        [ ! -f "$S/p0-sent" ] || printf '    ident=%s uid=10210 set=DEFAULT tag=0x0\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=300 rp=1 tb=500 tp=1 op=0\n' "$ident"
+        printf 'UID tag stats:\n  History since boot:\n'
+        printf '    ident=%s uid=1073 set=DEFAULT tag=0xffffff81\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=%d rp=1 tb=%d tp=1 op=0\n' "$ident" $((80 * n)) $((50 * n))
+        printf 'InterfaceMapUpdater:\n  x\n' ;;
+    "dumpsys network_stack")
+        echo "  PROBE_DNS connectivitycheck.gstatic.com 3ms OK 192.0.2.7"
+        echo "  PROBE_HTTP http://connectivitycheck.gstatic.com/generate_204 time=10ms ret=204 request={} headers={}"
+        echo "  PROBE_HTTPS https://www.google.com/generate_204 time=12ms ret=204 request={} headers={}" ;;
+    "pm list packages --show-versioncode") echo "package:com.google.android.networkstack versionCode:350000000" ;;
+    "dumpsys package packages")
+        printf 'Packages:\n  Package [com.android.networkstack.tethering] (a):\n    userId=1073\n    versionCode=35 minSdk=30 targetSdk=35\n'
+        printf '    pkgFlags=[ SYSTEM HAS_CODE ]\n    privatePkgFlags=[ PRIVILEGED ]\n    install permissions:\n      android.permission.NETWORK_STACK: granted=true\n'
+        printf '  Package [org.visadahyu.lab.gapsprobe] (b):\n    appId=10210\n    versionCode=1 minSdk=29 targetSdk=37\n    pkgFlags=[ HAS_CODE ]\n' ;;
     *"--es behaviour proc-net --es step once"*)
         {
             for f in tcp tcp6 udp udp6 unix route; do
@@ -909,6 +1051,9 @@ echo "$avd" >"$S/avd"
 echo $$ >"$S/emu.pid"
 if [ "${FAKE_PCAP:-}" = corrupt ]; then printf 'xyz' >"$pcap"
 else printf '\xd4\xc3\xb2\xa1\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00\x01\x00\x00\x00' >"$pcap"; fi
+echo "$pcap" >"$S/pcap"
+# FAKE_PCAP=frame: one frame more, stamped at the epoch's first second, outside any window of a run.
+[ "${FAKE_PCAP:-}" != frame ] || printf '\x01\x00\x00\x00\x00\x00\x00\x00\x0e\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00' >>"$pcap"
 exec sleep 600
 EOF
 cat >"$SDK/cmdline-tools/latest/bin/avdmanager" <<'EOF'
@@ -1063,4 +1208,94 @@ done
 bad=$(awk '$1 !~ /^(boot|sideload|before|grant|special|listener|install|special-restricted|listener-restricted|settle|r-app-info|r-contacts|r-contacts-apps|r-usage-list|r-usage-page|r-listener-list|r-listener-page|r-unknown-sources|r-installee-info|r-safety|r-shade|r-fixture|r-installee|r-probe|r-installers|r-reader29|r-system|end)$/ ||
     $2 !~ /^(time|setup|covariates|state|restricted|dialog|screen-seen|uptime|screen|screen-text|screen-desc|screen-check|screen-row|shade-text|shade-desc|notification|ecm|log-(fixture|installee|reader|start|other)|install|permission|appop|listener-setting|listeners-line|package)$/' "$F")
 expect "" "$bad" "every line of adb-trace's file has a label and a kind of its own"
+# M4's lockdown, a smoke boot on the fake SDK with its waits shortened (GAPS_LOCK_TIMES), to its end: Android's VPN
+# screen and the Private DNS screen are not in the fake's dumps, so both settings come by their recorded fallbacks and
+# the boot is in part; every phase and read is in its file; no step stops the VPN, and the emulator is killed at the end.
+for f in data-off airplane always-on lockdown private-dns p0-sent p1-sent netstats-reads adb.log; do rm -f "$H/state/$f"; done
+code=0
+env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_PCAP=frame "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown" >"$H/lockdown.log" 2>&1 || code=$?
+expect 0 "$code" "a lockdown boot to its row ($(tail -1 "$H/lockdown.log"))"
+contains "$(tail -1 "$LEDGER")" ",lockdown,35,-,smoke,-,done,rows in build" "the lockdown run's ledger line"
+L="$R/build/gaps-out/lockdown"
+expect 1 "$(grep -c '^lockdown,tunnel-up,' "$L/rows.csv")" "lockdown's one row"
+contains "$(cat "$L/rows.csv")" "in part" "a boot of fallbacks is in part"
+contains "$(cat "$L/rows.csv")" "always-on set by the settings fallback" "the fallback named in the row"
+grep -q "always-on with lockdown not read back" "$L/rows.csv" && fail "always-on read back as the fallback set it"
+ok
+contains "$(cat "$L/rows.csv")" "the reference observer alone, as a sink" "the row's observers"
+contains "$(cat "$L/run.txt")" "observers reference" "the run's observer"
+contains "$(cat "$L/run.txt")" "lab_apk_sha256 gaps-observer.apk " "the observer's APK in the run's record"
+contains "$(cat "$L/boot-1/run.txt")" "observer_routes all" "the boot's observer routes"
+contains "$(cat "$L/boot-1/run.txt")" "observer_apps every" "the boot's observer apps"
+F="$L/boot-1/lockdown.txt"
+for line in "boot setup install pkg=org.visadahyu.lab.gapsprobe uid=10210" "boot setup consent pkg=org.visadahyu.lab.gapsobserver want=allow" \
+    "boot settings private_dns_mode=null" "boot ip-rule family=4 answer=read prohibit=0 priorities=- ranges=-" \
+    "boot setup private-dns want=off method=settings-put mode=off" "settle uptime target=0 before_wait=1000 answer=late" \
+    "idle netstats file=netstats-idle-before.txt lines=10 answer=read" "idle window edge=open host=" "idle window edge=close host=" \
+    "p0 event what=data-off host=" "method=svc state=off" "p0 event what=data-on" "p0 event what=airplane-on" \
+    "p0 event what=airplane-off" "method=cmd-connectivity setting=0 state=on wifi=off" "p0 event what=payloads" \
+    "p0 log-probe lockdown p0 send kind=tcp answer=connected" "p0 event what=quiet" \
+    "setup setup mode routes=all apps=every answer=stored" "setup setup always-on app=org.visadahyu.lab.gapsobserver lockdown=on method=settings-put reboot=yes" \
+    "setup setup reboot wipe=no" "setup setup tunnel up=yes" "setup setup grace seconds=0" \
+    "setup observer routes=all apps=every mode=stored tunnel=up fd_open=true since=5 starts=1 is_always_on=true is_lockdown_enabled=true kept=3 overflow=0 host=" \
+    "setup settings private_dns_mode=off" "always_on_vpn_app=org.visadahyu.lab.gapsobserver always_on_vpn_lockdown=1" \
+    "setup ip-rule family=4 answer=read prohibit=1 priorities=14000 ranges=0-10210" "setup lockdown-rules answer=read ranges=0-10210,10212-99999" \
+    "setup dumpsys-vpn netid=101 state=CONNECTED owner=10211" "p1 window edge=open" "p1 observer routes=all apps=every" \
+    "p1 log-probe lockdown p1 send kind=tcp answer=error" "p1 window edge=close" "p1 netstats file=netstats-p1-after.txt" \
+    "reads packages answer=read listed=2" "reads check-urls hosts=connectivitycheck.gstatic.com,www.google.com probes=3" \
+    "reads module networkstack=com.google.android.networkstack@350000000" "reads trafficcontroller answer=in-netstats"; do
+    grep -qF -- "$line" "$F" || fail "lockdown's file lacks <$line>"
+    ok
+done
+# Every line is "<label> <kind> ...", of the labels and kinds lab/run.sh's lockdown section names.
+bad=$(awk '$1 !~ /^(boot|settle|idle|p0|setup|p1|reads|end)$/ ||
+    $2 !~ /^(time|setup|window|event|uptime|settings|netstats|observer|ip-rule|lockdown-rules|dumpsys-vpn|check-urls|module|trafficcontroller|packages|log-(probe|observer|other))$/' "$F")
+expect "" "$bad" "every line of lockdown's file has a label and a kind of its own"
+contains "$(cat "$L/boot-1/packages.txt")" "package pkg=com.android.networkstack.tethering uid=1073 system=yes vendor_flags=- target=35 restricted=NETWORK_STACK" "the packages' privileged permissions"
+contains "$(cat "$L/boot-1/flows-p1.txt")" "tcp 10.222.0.1:40020 10.0.2.2:8792 10210 seen" "the observer's own flows in p1"
+contains "$(cat "$L/boot-1/lockdown-flows.txt")" "window name=p1 " "the capture's summary by window"
+contains "$(cat "$L/boot-1/netstats-p0-after.txt")" "uid=10210 set=DEFAULT tag=0x0" "the counters' UID sections"
+grep -q 'subscriberId=310' "$L/boot-1/netstats-p0-after.txt" && fail "the subscriber's identifier was not blanked"
+grep -q 'Active interfaces\|InterfaceMapUpdater' "$L/boot-1/netstats-p0-after.txt" && fail "the counters' read holds more than the UID sections"
+ok
+# No step stops the VPN: the observer's screen is never asked to stop, nor its process; the emulator is killed.
+grep -q 'action stop\|force-stop org.visadahyu.lab.gapsobserver' "$H/state/adb.log" && fail "a lockdown step stopped the VPN"
+ok
+expect "emu kill" "$(grep -E '^emu kill' "$H/state/adb.log" | tail -1)" "the boot ends with the emulator killed"
+# The events read back (M4's review, minor 5): the cellular network seen down and back by its own agent, the VPN's line
+# beside it notwithstanding; the capture's summary of the windows only (minor 9).
+contains "$(grep '^p1 event what=data-off' "$F")" "state=off" "the cellular network read down in p1 with the VPN up"
+contains "$(grep '^p1 event what=airplane-off' "$F")" "state=on" "the cellular network read back in p1"
+# The capture holds one frame outside every window and the probe's p0 payload inside p0: the summary of the windows only
+# counts the payload alone, on a clock checked against the host's by it (the smoke runs of 2026-12-15).
+contains "$(cat "$L/boot-1/capture.txt")" "packets 1" "the capture's summary of the windows only"
+contains "$(cat "$L/boot-1/capture.txt")" "clock answer=checked source=p0-marker shifted=no residual=" "the capture's clock checked in its summary"
+contains "$(cat "$L/boot-1/lockdown-flows.txt")" "clock answer=checked source=p0-marker shifted=no residual=" "the capture's clock checked by window"
+contains "$(cat "$L/boot-1/lockdown-flows.txt")" "window name=p1 " "p1 in the capture's summary"
+contains "$(grep '^p1 window edge=close' "$F")" "device=- res=none" "p1 closed at its last read"
+grep -q 'cut=' "$F" && fail "a p1 with its tunnel up was cut"
+ok
+# M-1: the tunnel goes down in p1 (at its airplane mode): p1 is cut at the read before it, the probe sends nothing in it,
+# no counter or observer's flow is read after the cut, and the row says the boot was not read there.
+for f in data-off airplane always-on lockdown private-dns p0-sent p1-sent netstats-reads adb.log tunnel-down; do rm -f "$H/state/$f"; done
+code=0
+env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_TUNNEL=drop FAKE_CLOCK_SHIFT=-18000000 FAKE_POLL=refused "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown-cut" >"$H/lockdown-cut.log" 2>&1 || code=$?
+expect 0 "$code" "a lockdown boot whose tunnel goes down in p1, to its row ($(tail -1 "$H/lockdown-cut.log"))"
+C="$R/build/gaps-out/lockdown-cut"
+contains "$(grep '^p1 window edge=close' "$C/boot-1/lockdown.txt")" "cut=tunnel-down" "p1 cut where the tunnel went down"
+expect "$(sed -n 's/^p1 window edge=open host=\([0-9]*\) .*/\1/p' "$C/boot-1/lockdown.txt")" \
+    "$(sed -n 's/^p1 window edge=close host=\([0-9]*\) .*/\1/p' "$C/boot-1/lockdown.txt")" "p1 cut at its last read with the tunnel up, its open"
+grep -q 'behaviour lockdown --es step p1' "$H/state/adb.log" && fail "the probe sent its payloads with the tunnel down"
+ok
+[ ! -e "$C/boot-1/netstats-p1-after.txt" ] && [ ! -e "$C/boot-1/flows-p1.txt" ] || fail "something was read after p1's cut"
+ok
+contains "$(cat "$C/rows.csv")" "p1 cut (tunnel-down): the tunnel went down or the boot ended in p1, not read (lane 2)" "the cut in the row"
+contains "$(cat "$C/boot-1/lockdown-flows.txt")" "cut=tunnel-down" "the cut in the capture's summary"
+# Its capture ran 5 hours behind the host's clock: shifted by the whole step its p0 payload shows, then read, and the
+# shift's size never printed; the boot is in part (the emulator did not run in UTC).
+contains "$(cat "$C/boot-1/lockdown-flows.txt")" "clock answer=checked source=p0-marker shifted=yes residual=" "a capture behind the host's clock, shifted"
+contains "$(cat "$C/boot-1/capture.txt")" "packets 1" "a capture behind the host's clock, summed by window"
+# The shell's poll refused (Android 11 and 12): polled as root through su, and said so.
+contains "$(grep '^idle netstats file=netstats-idle-before.txt' "$C/boot-1/lockdown.txt")" "poll=forced-su" "the counters polled through su where the shell is refused"
+contains "$(grep '^idle netstats file=netstats-idle-before.txt' "$L/boot-1/lockdown.txt")" "poll=forced" "the counters polled as the shell"
 echo "lab shell paths: $passed checks passed"

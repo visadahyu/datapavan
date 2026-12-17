@@ -24,7 +24,11 @@ import android.util.Log;
  *   <li>"establish": starts the VPN service whatever prepare would say, so that establish's own answer is logged;</li>
  *   <li>"stop": has the VPN service close the tunnel's descriptor and stop;</li>
  *   <li>"self-read": logs, for each VPN network getAllNetworks lists, getOwnerUid() (Android 11 and later) and the
- *       transport info's toString(), as this app reads them about itself.</li>
+ *       transport info's toString(), as this app reads them about itself;</li>
+ *   <li>"mode" (M4, ADR 0048's lockdown): stores the mode named by the extras "routes" (lab or all) and "apps" (lab or
+ *       every), which the VPN service takes whenever it is started without them, as Android starts an always-on VPN
+ *       app; it starts nothing. The stored mode stays lab and lab until a run stores another, so that M1's and M2's
+ *       steps, which never store one, see the observer as before.</li>
  * </ul>
  * Each of these logs "vpn pkg=&lt;package&gt; ..." lines (ObserverService.say), prepare's result included.
  */
@@ -51,6 +55,11 @@ public final class GapsObserver extends Activity {
             startService(new Intent(this, ObserverService.class).putExtra("stop", true));
         } else if (action.equals("self-read")) {
             selfRead();
+        } else if (action.equals("mode")) {
+            String routes = "all".equals(getIntent().getStringExtra("routes")) ? "all" : "lab";
+            String apps = "every".equals(getIntent().getStringExtra("apps")) ? "every" : "lab";
+            boolean stored = ObserverService.storeMode(this, routes, apps);
+            ObserverService.say(this, "action=mode routes=" + routes + " apps=" + apps + " stored=" + stored);
         } else {
             ObserverService.say(this, "action=" + ObserverService.word(action) + " unknown");
         }
