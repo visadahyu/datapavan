@@ -613,17 +613,31 @@ tap_more_places() {
 # that the dumps read together are of one list. Up to sixteen steps, the tap or half a screen each, each dump read with
 # those before it, as network_now reads its second dump; a row that ended without the place, or is still open after
 # them, fails the caller's check, named. The dumps are kept in the files $2 and $2.N, then $2.all and $2.all.N.
-# The button is tapped by where it is in the app's row, whatever count it shows (tap_more_places).
+# The button is tapped by where it is in the app's row, whatever count it shows (tap_more_places). "Now" is paused while
+# the row is read, as a user would before reading a list that moves, and its updates resumed after: it reads the engine
+# every second, and the network part's own exchanges through the tool added and reordered the tool's places between two
+# dumps, which then shared no line (CI run 50034443557, Android 12: "a dump shares no line with the one before it"), and
+# grew the button's count before its tap (gate2's CI run 50034320316). The row is read again from the list's top once
+# paused; what it must show is unchanged.
+now_paused() { scroll_to_top; tap_tag now-pause && within 10 screen_has "Resume updates"; }
+now_resumed() { scroll_to_top; tap_tag now-pause && within 10 screen_has "Pause updates"; }
 now_row() {
     local app=$1 file=$2 want=${3:-} also=${4:-} read i more="" expanded="" dumps=("$2") at=$2
     read=$(network_now "$PKG" "$app" "$file")
+    if now_paused >&2; then
+        dump_screen && adb shell cat "$DUMP" >"$file" 2>/dev/null &&
+            read=$(python3 -I "$ROOT/scripts/now-screen.py" "$file" "$app") ||
+            echo "  note: $app's row in \"Now\" could not be read again once paused" >&2
+    else
+        echo "  note: \"Now\" did not pause its updates for the reading of $app's row" >&2
+    fi
     for i in $(seq 1 16); do
         [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && { [ -z "$also" ] || grep -qxF "$also" <<<"$read"; } && break
         more=$(sed -n 's/^more-places //p' <<<"$read" | head -1)
         if [ -n "$want" ] && [ -n "$more" ] && [ -z "$expanded" ]; then
             expanded=1
             echo "  note: $app's row in \"Now\" shows its first places only: \"$more\" tapped" >&2
-            tap_more_places "$app" || break
+            tap_more_places "$app" >&2 || break
             scroll_to_top
             at=$file.all
             dump_screen && adb shell cat "$DUMP" >"$at" 2>/dev/null || break
@@ -644,6 +658,7 @@ now_row() {
             break
         fi
     done
+    now_resumed >&2 || echo "  note: \"Now\" did not resume its updates after the reading of $app's row" >&2
     printf '%s\n' "$read"
 }
 chained_screen=$(now_row "$WORKLOAD" "$SCREENS/now.xml")

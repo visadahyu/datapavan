@@ -373,10 +373,21 @@ sleep 2
 result=$(earlier_day)
 [ "$result" = "open 1" ] || fail "the earlier day was '$result' once the phone was unlocked"
 # The network screen, back in front after the unlock, reads the screen lock again.
+# Where Android refused the log's key tied to the screen lock (above), the screen keeps saying so with the PIN set, which
+# holds: that key opens earlier days at any time (CI run 50034443557, Android 12 and 14); anywhere else it says that they
+# open only on the unlocked phone.
 if [ -n "$english" ]; then
     said=$(lock_sentence)
-    case "$said" in "Records of earlier days can be opened only while the phone is unlocked."*) ;; *) fail "with a PIN, the screen said: $said" ;; esac
-    echo "ok: with a PIN, the screen says that earlier days open only while the phone is unlocked"
+    if log_key_refused; then
+        case "$said" in
+            "This phone did not let Datapavan tie the records to its screen lock"*) ;;
+            *) fail "with a PIN and the log's key made without the tie to the screen lock, the screen said: $said" ;;
+        esac
+        echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with a PIN set later, the screen still says that the phone did not let Datapavan tie the records to its screen lock, as holds for the log's key made without it (above)"
+    else
+        case "$said" in "Records of earlier days can be opened only while the phone is unlocked."*) ;; *) fail "with a PIN, the screen said: $said" ;; esac
+        echo "ok: with a PIN, the screen says that earlier days open only while the phone is unlocked"
+    fi
 fi
 adb shell locksettings clear --old "$PIN" >/dev/null
 PIN_SET=""

@@ -382,7 +382,10 @@ adb install "$OBSERVER_APK" >/dev/null
 echo "== 1. a first start opens onboarding"
 first_start
 within 30 has_id setup-what || fail "Advanced's first start did not open onboarding's first step"
-top_is "$PKG/$SETUP" || fail "onboarding is not the screen on top at the first start"
+# The window's focus comes a moment after the screen draws: on CI's Android 14 (run 50034443557, the page about this copy
+# run before, Basic's screen in front) onboarding was resumed and drawn, and its window took the focus 1.1 s after it was
+# resumed, after a single read had found it elsewhere. Waited for, at most 10 s, and named.
+within 10 top_is "$PKG/$SETUP" || fail "onboarding is not the screen on top at the first start (the focus: $(focused))"
 summary_posted && fail "a summary was posted before the question"
 add_tiles "$TILE" "$PAUSE" ||
     fail "Android's Quick Settings list does not name both tiles after they were added: $(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')"

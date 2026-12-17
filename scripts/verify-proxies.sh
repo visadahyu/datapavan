@@ -861,6 +861,15 @@ PY
     fi
     adb shell pm grant "$OWNER" android.permission.ACCESS_FINE_LOCATION
     adb shell cmd location set-location-enabled true >/dev/null 2>&1 || true
+    # Android 10 sets the location app-op of a granted permission a moment after the grant: on CI's Android 10 (run
+    # 50034443557) the device owner asked for the saved networks half a second after it, and Wi-Fi refused it ("UID ...
+    # has no location permission"). Waited for, at most 10 s, and named.
+    location_allowed() {
+        local mode
+        mode=$(adb shell appops get "$OWNER" FINE_LOCATION </dev/null | tr -d '\r') || return 1
+        ! grep -qE 'FINE_LOCATION: (ignore|deny|errored)' <<<"$mode"
+    }
+    within 10 location_allowed || fail "Android did not allow the device owner's location within 10 s of its grant: $(adb shell appops get "$OWNER" FINE_LOCATION </dev/null | tr -d '\r')"
     adb shell svc data disable
     DATA_OFF=1
     within 30 wifi_default || fail "Wi-Fi is not the default network with mobile data off"
@@ -976,8 +985,12 @@ PY
     routes=$(routes_through)
     before=$(fixture_flows)
     line=$(fetch)
-    sleep 1
-    outcomes=$(outcomes_since "$before")
+    # The engine's list of the fixture's new flows, waited for at most 10 s rather than read once a second after the
+    # request: on CI's Android 14 (run 50034443557) it was read empty a second after the request had failed. What the
+    # flows must be is unchanged.
+    outcomes=""
+    outcomes_seen() { outcomes=$(outcomes_since "$before"); [ -n "$outcomes" ]; }
+    within 10 outcomes_seen || true
     [[ $line == "get failed "* ]] || fail "with the switch on and no proxy to be had, the fixture's request answered: ${line:-no answer}"
     [[ $outcomes == *unreachable=* && $outcomes != *opened=* ]] || fail "the engine's flows of the fixture with the switch's hold: ${outcomes:-none}"
     # Only the routes kept since the fetch: the engine keeps its latest 512 flows, so an older proxied flow of the
