@@ -10,7 +10,8 @@
 # language can be reviewed (docs/ACCESSIBILITY.md).
 #
 # Needs Android 13 or newer for app-specific languages, and python3 for the check. Run
-# scripts/smoke.sh first, which installs the debug APK.
+# scripts/smoke.sh first, which installs the debug APK. Below Android 13 only the passes in the phone's own language run,
+# where that is English (below).
 #
 # With --now, Datapavan Advanced's view "Now" and an app's history (ADR 0046, W5's third part) instead, from
 # Advanced's debug APK, installed first: with the tunnel up, a request of adb's shell to a test server on this
@@ -29,13 +30,35 @@ PKG=org.visadahyu.datapavan
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 
-# Each language is set for the app alone (`cmd locale set-app-locales`), which Android has from 13: below it the check
-# says NOT RUN, with the API level read from the device, and passes, as on CI's Android 10 and 12 (BH1, unit 3).
+# Each language is set for the app alone (`cmd locale set-app-locales`), which Android has from 13. Below it, as on CI's
+# Android 10 and 12, the passes that need no language of the app's own run in the phone's own language where that is
+# English: every destination with its accessibility check, dark mode, the largest text (WCAG 1.4.4) and the keyboard
+# walk; the other languages and the pseudo-locales say NOT RUN, with the API level read from the device (BH1, unit 3,
+# and its review's minor 5: a NOT RUN of the whole check had covered far more than the missing API). "Now" (--now) needs
+# them all.
 sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+OWN_LANGUAGES=1
 if [ "$sdk" -lt 33 ]; then
-    echo "NOT RUN on API level $sdk: app-specific languages, which this check sets for each screenshot, need Android 13 or newer"
-    exit 0
+    if [ -n "$NOW" ]; then
+        echo "NOT RUN on API level $sdk: \"Now\" in each language, as app-specific languages need Android 13 or newer"
+        exit 0
+    fi
+    phone_language="$(adb shell getprop persist.sys.locale | tr -d '\r')"
+    phone_language=${phone_language:-$(adb shell getprop ro.product.locale | tr -d '\r')}
+    case $phone_language in
+        en*) ;;
+        *)
+            echo "NOT RUN on API level $sdk: app-specific languages need Android 13 or newer, and the phone's own language is '$phone_language', not English"
+            exit 0
+            ;;
+    esac
+    OWN_LANGUAGES=""
+    echo "NOT RUN on API level $sdk: the screens in French, German, Spanish, Russian, Chinese, Arabic and Persian and in the pseudo-locales, as app-specific languages need Android 13 or newer; the passes in the phone's own English run"
 fi
+# The languages of a pass ($1): all of them from Android 13, English alone before, where the pass has it.
+languages() {
+    if [ -n "$OWN_LANGUAGES" ]; then echo "$1"; else case " $1 " in *" en "*) echo en ;; esac; fi
+}
 
 mkdir -p "$OUT"
 density=$(adb shell wm density | tr -d '\r' | sed -n 's/.*: \([0-9]*\)$/\1/p' | tail -1)
@@ -71,6 +94,11 @@ adb shell settings put secure font_weight_adjustment 0
 # contrast read 1.11:1).
 holds_language() { adb shell cmd locale get-app-locales "$PKG" | tr -d '\r' | grep -qF "are [$1]"; }
 set_language() {
+    # Below Android 13 the app follows the phone's own English (above).
+    if [ -z "$OWN_LANGUAGES" ]; then
+        [ "$1" = en ] || { echo "SCREENSHOTS FAILED: $1 asked for on API level $sdk, which sets no app's own language" >&2; exit 1; }
+        return 0
+    fi
     adb shell cmd locale set-app-locales "$PKG" --locales "$1"
     within 10 holds_language "$1" || { echo "SCREENSHOTS FAILED: Android did not hold $1 as Datapavan's language within 10 s" >&2; exit 1; }
 }
@@ -188,15 +216,15 @@ profile_off "$PKG"
 # pseudo-locales, dark in English and Persian.
 for mode in light dark large; do
     case $mode in
-        dark) locales="en fa"; adb shell cmd uimode night yes >/dev/null ;;
+        dark) locales=$(languages "en fa"); adb shell cmd uimode night yes >/dev/null ;;
         large)
-            locales="${LARGE_LOCALES-en fa}"
+            locales=$(languages "${LARGE_LOCALES-en fa}")
             adb shell cmd uimode night no >/dev/null
             adb shell settings put system font_scale 2.0
             adb shell settings put secure font_weight_adjustment 300
             adb shell wm density "$density_largest"
             min_px=$((48 * density_largest / 160)) ;;
-        *) locales="en fr de es ru zh-CN ar fa en-XA ar-XB"; adb shell cmd uimode night no >/dev/null ;;
+        *) locales=$(languages "en fr de es ru zh-CN ar fa en-XA ar-XB"); adb shell cmd uimode night no >/dev/null ;;
     esac
     for locale in $locales; do
         set_language "$locale"
@@ -266,7 +294,7 @@ key_walk() {
     done
     python3 -I "$ROOT/scripts/a11y-check.py" keys "$PKG" "$rtl" "$OUT/keys-$name-$locale-0.xml" "${steps[@]}" || passed=""
 }
-for locale in ${KEYS_LOCALES-en fa}; do
+for locale in $(languages "${KEYS_LOCALES-en fa}"); do
     set_language "$locale"
     adb shell am force-stop "$PKG"
     adb shell am start -n "$PKG/.MainActivity" --ez screenshots_for_tests true >/dev/null

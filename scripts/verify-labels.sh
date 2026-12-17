@@ -34,13 +34,19 @@ PDI=$'⁩'
 # language, the API level, the text it shows, and why. Translations are revised within a release: Android 15's Google
 # APIs image (revision 9, build AE3A.240806.043 of August 2024, the local dp-api35-ci's) shows android-15.0.0_r1's
 # text for these three, which r10 and r20 revised (read from android.googlesource.com on 2026-11-22). An image with
-# the last tag's text passes too. Android 11's (dp-api30, RSR1.240422.006) shows 11.0.0_r20's Arabic accessibility. The
-# phone's own text is what Datapavan reads either way; the fallback stays the last tag's.
+# the last tag's text passes too. Android 11's (dp-api30, RSR1.240422.006) shows 11.0.0_r20's Arabic accessibility.
+# Android 14's (revision 14, UE1A.230829.050 of August 2023, CI's pin and the local dp-api34's) shows android-14.0.0_r1's
+# Chinese usage access and French screen lock, which r75, the last tag, revised (Settings' values-zh-rCN and values-fr
+# at android-14.0.0_r1, r2 and r75, read on 2026-12-17 from the public mirror aosp-mirror/platform_packages_apps_settings;
+# CI run 49556583015 failed on these two). The phone's own text is what Datapavan reads either way; the fallback stays
+# the last tag's.
 KNOWN=$(printf '%s\t%s\t%s\t%s\t%s\n' \
     accessibility zh 35 '无障碍' "android-15.0.0_r1's text, revised in r10" \
     developer_options fa 35 'گزینه‌های برنامه‌نویسان' "android-15.0.0_r1's text, revised in r10" \
     notification_access zh 35 '阅读、回复和控制通知' "android-15.0.0_r1's text, revised by r20" \
-    accessibility ar 30 'إمكانية الوصول' "android-11.0.0_r1's to r20's text, revised by r35")
+    accessibility ar 30 'إمكانية الوصول' "android-11.0.0_r1's to r20's text, revised by r35" \
+    permit_usage_access zh 34 '允许查看使用情况' "android-14.0.0_r1's and r2's text, revised by r75" \
+    screen_lock fr 34 "Verrouillage de l'écran" "android-14.0.0_r1's and r2's text, revised by r75")
 
 if ! is_emulator; then
     echo "verify-labels.sh changes the phone's language and runs on emulators only" >&2

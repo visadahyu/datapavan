@@ -220,6 +220,11 @@ fi
 [ -f "$ADVANCED_APK" ] || fail "no Advanced debug APK at $ADVANCED_APK"
 adb install -r --no-incremental "$ADVANCED_APK" >/dev/null
 profile_off "$ADVANCED"
+# A tile of Advanced's left in Quick Settings has SystemUI start its service, in the network part's process, which the
+# page then rightly reads as running (dp-api34, 2026-12-17: the pause tile verify-onboarding.sh had added): said so.
+qs_tiles=$(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')
+! grep -qF "custom($ADVANCED/" <<<"$qs_tiles" ||
+    fail "a tile of Advanced is still in Quick Settings, so SystemUI may start the network part's process for it: $qs_tiles"
 open_own_copy "$ADVANCED"
 section_has own-host-network "^The network part is not running now" 10 || fail "Advanced's page did not say that its network part does not run"
 # The network screen, opened on the audit's task, starts the network process; Back returns to the page, which asks it.

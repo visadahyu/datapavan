@@ -216,7 +216,9 @@ echo "ok: the probe reads system $system_build and vendor $vendor_build"
 
 # 4, the probe's half: its second key fails with code 8. Android 12 has the second key (setDevicePropertiesAttestationIncluded,
 # API 31) but gives apps no numeric code (KeyStoreException.getNumericErrorCode, API 33): there the key must fail in the
-# keystore, and the code says NOT RUN (dp-api31, 2026-12-15, BH1 unit 3).
+# keystore for KeyMint's CANNOT_ATTEST_IDS, as the probe's message names it ([km=CANNOT_ATTEST_IDS]) or else the
+# keystore's own line since the check began ("ErrorCode(-66)", KeyMint's number for it), never for any other keystore
+# error; and the code says NOT RUN (dp-api31, 2026-12-15, BH1 unit 3; its review's minor 9).
 if [ "$sdk" -ge 33 ]; then
     grep -q '^key props generate failed .*\[numeric=8\]' <<<"$probe" ||
         fail "the probe's second key did not fail with code 8: $(grep '^key props' <<<"$probe" | head -2)"
@@ -224,7 +226,14 @@ if [ "$sdk" -ge 33 ]; then
 elif [ "$sdk" -ge 31 ]; then
     grep -q '^key props generate failed .*KeyStoreException' <<<"$probe" ||
         fail "the probe's second key did not fail in the keystore: $(grep '^key props' <<<"$probe" | head -2)"
-    echo "ok: the probe's second key fails in the keystore"
+    keystore_log=$(adb logcat -d -T "$run_mark" -s keystore2 </dev/null 2>/dev/null | tr -d '\r' || true)
+    if grep -q '^key props generate failed .*\[km=CANNOT_ATTEST_IDS\]' <<<"$probe"; then
+        echo "ok: the probe's second key fails in the keystore, its message naming CANNOT_ATTEST_IDS"
+    elif grep -q 'ErrorCode(-66)' <<<"$keystore_log"; then
+        echo "ok: the probe's second key fails in the keystore, whose own line names KeyMint's CANNOT_ATTEST_IDS (-66)"
+    else
+        fail "the probe's second key failed in the keystore, and neither its message nor the keystore's lines name CANNOT_ATTEST_IDS: $(grep '^key props' <<<"$probe" | head -2); $(grep -E 'ErrorCode|Error::' <<<"$keystore_log" | sort -u | head -3 | tr '\n' ' ')"
+    fi
     echo "NOT RUN on API level $sdk: its code 8, which the keystore gives apps from Android 13 (API 33)"
 fi
 
