@@ -55,7 +55,9 @@ jobs:
   # change to the apps, the engine, the scripts or CI itself always runs both; so does a history with no
   # earlier pass. The WireGuard checks run unless the commit differs from the nearest earlier one whose run passed
   # them only in what they do not read. The other versions run on pushes to VERSIONS_BRANCH and main where the emulator
-  # checks' paths differ from the nearest commit that passed every version. The weekly run carries everything.
+  # checks' paths differ from the nearest commit that passed every version, and the wireguard shard there where the
+  # WireGuard checks' paths differ from the nearest commit that passed it on every other version (its own proof, so that
+  # a proof on Android 15 alone never stands for them). The weekly run carries everything.
   scope:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -68,6 +70,7 @@ jobs:
       emulator: ${{ steps.decide.outputs.emulator }}
       wireguard: ${{ steps.decide.outputs.wireguard }}
       versions: ${{ steps.decide.outputs.versions }}
+      wireguard-versions: ${{ steps.decide.outputs['wireguard-versions'] }}
       weekly: ${{ steps.decide.outputs.weekly }}
       shards: ${{ steps.decide.outputs.shards }}
       matrix: ${{ steps.decide.outputs.matrix }}
@@ -356,7 +359,7 @@ jobs:
           retention-days: 7
 
       - name: Keep the APKs for the emulator shards
-        if: needs.scope.outputs.emulator == 'true' || needs.scope.outputs.wireguard == 'true' || needs.scope.outputs.versions == 'true'
+        if: needs.scope.outputs.emulator == 'true' || needs.scope.outputs.wireguard == 'true' || needs.scope.outputs.versions == 'true' || needs.scope.outputs['wireguard-versions'] == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apks
@@ -370,7 +373,7 @@ jobs:
       # The import check draws its QR code with the ZXing jar the app is built with, checked against the verification
       # metadata's SHA-256; the emulator's runner has no Gradle cache, so the build hands it over.
       - name: Keep ZXing's jar for the wireguard shard
-        if: needs.scope.outputs.wireguard == 'true'
+        if: needs.scope.outputs.wireguard == 'true' || needs.scope.outputs['wireguard-versions'] == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zxing
@@ -430,9 +433,12 @@ jobs:
   #   kernel's WireGuard on the runner (scripts/verify-wireguard.sh, verify-wireguard-import.sh), only where the
   #   scope rule's WireGuard checks run, and in the weekly run.
   # Each shard runs on Android 15 ("emulator <shard>"), and in the versions lane on Android 10, 12, 14 and 17 as well
-  # ("emulator <shard> on Android <n>"), each on the google_apis x86_64 image of its API level at the revision
-  # scripts/emulator-images.tsv pins; Android 11, 13 and 16 are not in CI, so gate 3 stays partly unmet. A check that
-  # cannot run on a version says NOT RUN with the reason it established, and passes; every other check must pass there.
+  # ("emulator <shard> on Android <n>"; the wireguard shard by its own proof there), each on the google_apis x86_64 image
+  # of its API level at the revision and build scripts/emulator-images.tsv pins, which the shard checks before any check
+  # runs; Android 11, 13 and 16 are not in CI, so gate 3 stays partly unmet. A check that cannot run on a version says NOT
+  # RUN with the reason it established, and one that meets a known failure of Android's says KNOWN FAILURE with its
+  # evidence and asserts the app's answer to it (docs/ci-flakes.md), and passes; every other check must pass there. Each
+  # such line is listed in the job's summary.
   # A shard that fails leaves the others running (fail-fast off), so that a repeat runs only the shard that
   # failed. The emulator boots cold each time: the runner can cache a booted snapshot, but it would save
   # under half a minute a shard (the system image is fetched either way), take gigabytes of the
@@ -639,6 +645,12 @@ jobs:
           # AVDs have four.
           cores: 4
           ram-size: 4096M
+          # Android 17's data partition: at its default, its /data was full at the first boot and every shard failed at
+          # its first install ("Requested internal only, but not enough space", CI run 49556583015; installd: "/data has
+          # 0 free"). Android 17 (the local dp-api37-16k, a Play image with more apps than CI's) used 2.0 GB of /data
+          # after its first boot and 2.3 GB with the shards' two debug APKs (2026-12-17), so 6 GB leaves the checks,
+          # their fixtures and logs over 3.5 GB. The other versions keep the size their shards passed with.
+          disk-size: ${{ matrix.api == '37.0' && '6G' || '' }}
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
           # The runner's emulator listens on its default port: the shard runs only on a serial it is given. Once the
           # shard passed, the emulator is stopped within a bound (scripts/emulator-stop.sh, docs/ci-flakes.md).
@@ -730,16 +742,17 @@ jobs:
           NEEDS_EMULATOR: ${{ needs.scope.outputs.emulator }}
           NEEDS_WIREGUARD: ${{ needs.scope.outputs.wireguard }}
           NEEDS_VERSIONS: ${{ needs.scope.outputs.versions }}
+          NEEDS_WIREGUARD_VERSIONS: ${{ needs.scope.outputs['wireguard-versions'] }}
           WEEKLY: ${{ needs.scope.outputs.weekly }}
           REPOSITORY: ${{ needs.repository.result }}
           BUILD: ${{ needs.build.result }}
           EMULATOR: ${{ needs.emulator.result }}
         run: |
-          echo "scope: $SCOPE (passed before: $PASSED, needs the build: $NEEDS_BUILD, the emulator: $NEEDS_EMULATOR, WireGuard: $NEEDS_WIREGUARD, the other versions: $NEEDS_VERSIONS, weekly: $WEEKLY)"
+          echo "scope: $SCOPE (passed before: $PASSED, needs the build: $NEEDS_BUILD, the emulator: $NEEDS_EMULATOR, WireGuard: $NEEDS_WIREGUARD, the other versions: $NEEDS_VERSIONS, WireGuard on them: $NEEDS_WIREGUARD_VERSIONS, weekly: $WEEKLY)"
           echo "repository: $REPOSITORY; build: $BUILD; emulator: $EMULATOR"
           [ "$SCOPE" = success ] || exit 1
           [ "$PASSED" != true ] || exit 0
           [ "$WEEKLY" = true ] || [ "$REPOSITORY" = success ] || exit 1
           [ "$NEEDS_BUILD" = false ] || [ "$BUILD" = success ] || exit 1
-          { [ "$NEEDS_EMULATOR" = false ] && [ "$NEEDS_WIREGUARD" = false ] && [ "$NEEDS_VERSIONS" = false ]; } || [ "$EMULATOR" = success ] || exit 1
+          { [ "$NEEDS_EMULATOR" = false ] && [ "$NEEDS_WIREGUARD" = false ] && [ "$NEEDS_VERSIONS" = false ] && [ "$NEEDS_WIREGUARD_VERSIONS" = false ]; } || [ "$EMULATOR" = success ] || exit 1
           echo "Everything this push needed passed."
