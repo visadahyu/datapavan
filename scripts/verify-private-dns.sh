@@ -260,12 +260,21 @@ fi
 # afresh for this check, before strict mode depends on them for the provider's own name. In CI run 49556583015 (Android
 # 14) and on 2026-12-13 (Android 15) the step failed with every way failing as strict mode began; on Android 14 no way
 # had answered at all since the network part started (its dump: odoh 0 doh 0 dot 0, 56 failed), the relay's one line
-# after the lab's start a TLS handshake its client ended (docs/ci-flakes.md). probe.dnslab.test is each encrypted way's
-# own address there (10.53.1.1 to 10.53.4.4), never the network's resolver's (10.53.5.5).
-ways_answer() { case $(lookup probe.dnslab.test) in 10.53.[1-4].[1-4]) return 0 ;; *) sleep 4; return 1 ;; esac; }
+# after the lab's start a TLS handshake its client ended (docs/ci-flakes.md). Read from the network part's own count of
+# answers by an encrypted way, a lookup made each try: the routed app itself gets a stand-in address for a name
+# (198.18.0.1 in CI run 50013518656), never a way's answer.
+encrypted_answers() {
+    sed -n 's/^ *dns-answers odoh \([0-9]*\) doh \([0-9]*\) dot \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | awk '{ print $1 + $2 + $3 }'
+}
+ways_answer() {
+    lookup "ways-$RANDOM.dnslab.test" >/dev/null
+    [ "$(encrypted_answers)" -gt 0 ] 2>/dev/null && return 0
+    sleep 4
+    return 1
+}
 within 60 ways_answer ||
-    fail "the network part's encrypted ways did not answer through the lab within 60 s of its start, before strict mode: $(lookup probe.dnslab.test); its state: $(dump | grep -E '^ *dns-(way|answers|validated|held) ' | sed 's/^ *//' | tr '\n' ';')"
-echo "ok: the network part's encrypted ways answer through the lab before strict mode"
+    fail "the network part's encrypted ways did not answer through the lab within 60 s of its start, before strict mode: $(dump | grep -E '^ *dns-(way|answers|validated|held) ' | sed 's/^ *//' | tr '\n' ';')"
+echo "ok: the network part's encrypted ways answer through the lab before strict mode ($(encrypted_answers) answers)"
 
 # Strict Private DNS, to the lab's DoT resolver by its name.
 adb shell settings put global private_dns_specifier resolver.dnslab.test

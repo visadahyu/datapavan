@@ -559,11 +559,12 @@ within 10 store_has 1 "routes 1$" || fail "the app's way did not move back to th
 echo "ok: the app moved to the second configuration under Each app's way, reached the second peer from 10.77.0.4, and moved back"
 
 # Starts the network part again from its screen's debug extra, the check's stand-in for Android's own start of the VPN
-# at a boot. Android 10 and 11 let no app start a service while its screen is behind the keyguard ("Not allowed to start
-# service ... app is in background", which crashed the network process at step 5b on dp-api29 and dp-api30, 2026-12-09);
-# Android's own start needs no such call, so there the app is put on the temporary allowlist for the start.
+# at a boot. Android 10 to 12 let no app start a service while its screen is behind the keyguard ("Not allowed to start
+# service ... app is in background", which crashed the network process at step 5b on dp-api29 and dp-api30, 2026-12-09,
+# and on CI's Android 12 in run 50013518656, BackgroundServiceStartNotAllowedException); Android's own start needs no such
+# call, so there the app is put on the temporary allowlist for the start. Android 14, 15 and 17 started it so.
 start_network_part() {
-    if sdk_below 31; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
+    if sdk_below 33; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
     start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 }
 
@@ -775,12 +776,14 @@ grep -q '^tcp$' <<<"$(sentinel_since)" || fail "the sentinel did not see the con
 echo "ok: removed with its apps waiting, the configuration's app sent nothing out directly; the control's direct connection reached the sentinel"
 
 # 7. The measure of setUnlockedDeviceRequired (ADR 0035, W7, part 2): a key that needs an unlocked phone, and the
-#   network part's.
+#   network part's. The probe's key is made once the phone has its PIN: Android 12 to 14 refuse such a key while the
+#   phone has no screen lock (step 5b's known failure), and the debug dump's make then ended the network process (CI's
+#   Android 14, run 50013518656: "No key for the configurations").
 probe() { sed -n "s/^ *tunnel-key-probe //p" <<<"$(dump tunnel-key-probe "$1")"; }
-made=$(probe make)
-opened=$(sed -n 's/^ *tunnel-opened 2 //p' <<<"$(dump tunnel-key-time)")
 PIN=4927
 adb shell locksettings set-pin "$PIN" >/dev/null
+made=$(probe make)
+opened=$(sed -n 's/^ *tunnel-opened 2 //p' <<<"$(dump tunnel-key-time)")
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 locked=$(probe open)

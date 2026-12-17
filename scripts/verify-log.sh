@@ -195,6 +195,12 @@ grep -qE "^udp $SHELL_UID $HOST:$((PORT + 1)) up=10 down=10 (continues|ended) " 
     fail "the log has no segment of the shell's UDP flow with 10 bytes each way; the shell's records: $(grep "^[a-z]* $SHELL_UID " <<<"$today" | tr '\n' ';')"
 echo "ok: the log holds the shell's TCP flow and its UDP flow so far, with their bytes"
 
+# Whether Android refused the log's key tied to the screen lock, so that the log made it without the tie: the network
+# part's own state and Android's line (the known failure below, Android 12 to 14 with no screen lock).
+log_key_refused() {
+    grep -qE '^ *log .* lock any-time ' <<<"$(network_dump)" && keystore_refused_unlocked_key_since "$run_mark"
+}
+
 # The screen says of earlier days only what holds: this emulator has no screen lock, so they can be
 # opened at any time, and the screen does not say "only while the phone is unlocked". Android 12 to 14 refuse the log's
 # key tied to the screen lock while the phone has none (adb-ui.sh's keystore_refused_unlocked_key_since, Android's own
@@ -213,7 +219,7 @@ if [ -n "$english" ]; then
         "This phone did not let Datapavan tie the records to its screen lock"*)
             grep -qE '^ *log .* lock any-time ' <<<"$(network_dump)" ||
                 fail "the screen says that the phone refused the log's key tied to the screen lock, and the network part does not: $(network_dump | grep -E '^ *log ' | head -1)"
-            keystore_refused_unlocked_key_since "$run_mark" ||
+            log_key_refused ||
                 fail "with no screen lock, the screen said: $said, and Android logged no refusal of a key tied to the screen lock on API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
             echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with no screen lock, the Keystore refused the log's key tied to the screen lock (\"User ECDH key missing\"); the log made its key without that tie, and the screen says that records of earlier days can be opened at any time"
             ;;
@@ -331,7 +337,16 @@ PIN_SET=1
 adb shell input keyevent KEYCODE_SLEEP
 earlier_day() { network_dump log-day "$earlier" | sed -n "s/^log-day $earlier //p"; }
 earlier_is() { result=$(earlier_day); [ "$result" = "$1" ]; }
-within 15 earlier_is locked || fail "the earlier day was '$result' 15 s after the phone was locked"
+if log_key_refused; then
+    # The known failure above: the key made without the tie to the screen lock opens the earlier day at any time, as
+    # the screen says, also once a screen lock is set later (CI run 50013518656, Android 12 and 14). That is asserted,
+    # and said; anywhere else the earlier day must lock.
+    sleep 5
+    earlier_is "open 1" || fail "the log's key made without the tie to the screen lock did not open the earlier day on the locked phone: '$result'"
+    echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): the log's key, made without the tie to the screen lock that Android refused (above), opens the earlier day on the locked phone too, as the screen says, though the phone now has a PIN"
+else
+    within 15 earlier_is locked || fail "the earlier day was '$result' 15 s after the phone was locked"
+fi
 # The PIN is typed once Android shows its keyguard's PIN entry, and typed again only while Android still
 # shows its keyguard 10 s later, up to three times. The earlier day must then open within 2 s of the
 # unlock, as before.
