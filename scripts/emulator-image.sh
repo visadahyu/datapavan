@@ -5,8 +5,10 @@
 # size and the build's fingerprint.
 #
 # What proves an image (BH1 unit 3's fix round): the revision sdkmanager recorded in the image's own package.xml, which
-# is the listing's, and the build's fingerprint in its build.prop (ro.system.build.fingerprint, which the device then
-# reports as ro.build.fingerprint). Never the archive's source.properties: Google's archives carry a stale Pkg.Revision
+# is the listing's, and the build in its build.prop: the version, build ID and number of ro.system.build.fingerprint,
+# which are the device's ro.build.fingerprint's too. The rest may differ: Android 17's system partition says
+# google/generic_system_google/generic where the device says google/sdk_gphone64_x86_64/emu64xa (CI run 50013518656),
+# so the table holds what the device reports, and the shard compares that whole. Never the archive's source.properties: Google's archives carry a stale Pkg.Revision
 # (x86_64-31_r14.zip says 12, x86_64-37.0_r08.zip says 7; CI run 49556583015 failed every Android 12 and 17 job on it).
 # An archive fetched here is proved by its size and SHA-1, and then its build.prop's fingerprint must be the table's.
 #
@@ -52,6 +54,9 @@ built_fingerprint() {
     sed -n 's/^ro\.system\.build\.fingerprint=//p' "$1/build.prop" | tr -d '\r' | head -1
 }
 
+# A fingerprint's build: its version, build ID and number ("17/CE2A.260420.051.A3/16571990"), or nothing.
+build_of() { sed -n 's#^[^:]*:\([0-9.]*/[^/:]*/[^/:]*\):.*$#\1#p' <<<"$1"; }
+
 # Fetches archive $1 into file $2, at most three tries $FETCH_WAIT seconds apart.
 fetch() {
     local try
@@ -85,7 +90,7 @@ pin() {
     built=$(built_fingerprint "$sdk/$dir")
     if [ "$installed" = "$revision" ]; then
         # sdkmanager's own record says the pinned revision: its build must then be the pinned one, or the table is wrong.
-        [ "$built" = "$fingerprint" ] ||
+        [ -n "$built" ] && [ "$(build_of "$built")" = "$(build_of "$fingerprint")" ] ||
             { echo "sdkmanager installed revision $revision of $package, whose build is '${built:-none}', not the table's $fingerprint" >&2; return 1; }
         echo "Android $android's image: $package google_apis x86_64, revision $revision, as pinned ($fingerprint)"
         printf '%s revision %s %s\n' "$package" "$revision" "$fingerprint" >"$PIN_MARK"
@@ -109,7 +114,7 @@ pin() {
     rm -rf "$work"
     # The archive is proved by its SHA-1; its build must still be the one the table names, so that a wrong row is told.
     built=$(built_fingerprint "$sdk/$pinned/x86_64")
-    [ "$built" = "$fingerprint" ] ||
+    [ -n "$built" ] && [ "$(build_of "$built")" = "$(build_of "$fingerprint")" ] ||
         { echo "the pinned archive $archive holds the build '${built:-none}', not the table's $fingerprint" >&2; return 1; }
     sed -i "s#^image.sysdir.1=.*#image.sysdir.1=$pinned/x86_64/#" "$config"
     echo "Android $android's image: $package google_apis x86_64, revision $revision, as pinned, from $archive ($fingerprint)"
@@ -166,6 +171,10 @@ run_tests() {
         grep -q 'revision 9, as pinned (' <<<"$out" && [ "$(sysdir)" = system-images/android-35/google_apis/x86_64/ ] &&
         grep -qF "android-35 revision 9 $fp35" "$work/mark" ||
         { echo "pin with the pinned revision recorded: $out" >&2; failed=1; }
+    # pin, where the system partition names another product with the same build, as Android 17's does: as pinned.
+    fake_sdk 9 "google/generic_system_google/generic:15/AE3A.240806.043/12960925:userdebug/dev-keys" 9
+    out=$(pin_35 "$TABLE" "file:///nonexistent") && grep -q 'revision 9, as pinned (' <<<"$out" && [ -s "$work/mark" ] ||
+        { echo "pin with the system partition's own product and the pinned build: $out" >&2; failed=1; }
     # pin, where the record says the pinned revision but the build is another: refused, no mark.
     fake_sdk 9 "google/sdk_gphone64_x86_64/emu64xa:15/AE3A.000000.000/1:userdebug/dev-keys" 9
     ! out=$(pin_35 "$TABLE" "file:///nonexistent") && grep -q "not the table's" <<<"$out" && [ ! -e "$work/mark" ] ||

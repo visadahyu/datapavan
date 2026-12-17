@@ -1,12 +1,11 @@
 # CI's system images, one per Android version its emulator checks run on (ADR 0039, gate 3; BH1, unit 3): the
 # google_apis x86_64 image of each API level, pinned by its revision and its archive's SHA-1 and size as Google's SDK
 # repository lists them (sys-img/google_apis, read on 2026-10-28; the archives checked to be served at those sizes on
-# 2026-12-15), and by its build's fingerprint (build.prop's ro.system.build.fingerprint, which the device reports as
-# ro.build.fingerprint). The fingerprints of Android 10, 12, 14 and 15 are those of the local images whose sdkmanager
-# record is the pinned revision, and each is what CI run 49556583015's emulators reported; Android 17's is what that
-# run's emulators reported from the image sdkmanager installed, the newest of the listing, revision 8, whose archive's
-# source.properties says 7 as the pinned archive's does: scripts/emulator-image.sh fails, naming the build it found,
-# where the image of the pinned revision is another build. scripts/emulator-image.sh boots the pinned revision whatever
+# 2026-12-15), and by the device's ro.build.fingerprint, whose version, build ID and number build.prop's
+# ro.system.build.fingerprint holds too. The fingerprints of Android 10, 12, 14 and 15 are those of the local images whose
+# sdkmanager record is the pinned revision, and each is what CI run 49556583015's emulators reported; Android 17's is
+# what the emulators of runs 49556583015 and 50013518656 reported from the image sdkmanager recorded as revision 8, whose
+# system partition names its build google/generic_system_google/generic:17/CE2A.260420.051.A3/16571990. scripts/emulator-image.sh boots the pinned revision whatever
 # sdkmanager fetched, and each shard on CI fails where the device is not the pinned build. Android 15 runs on every push
 # that needs the emulator checks, the others where ci-scope.sh's versions lane runs. Android 11, 13 and 16 are not in CI
 # (DESIGN §13.3, BH1).
