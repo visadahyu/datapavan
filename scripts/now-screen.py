@@ -5,6 +5,11 @@
 found by its package name, which each row shows under the app's label.
 
     python3 -I scripts/now-screen.py DUMP.xml [DUMP.xml...] PACKAGE
+    python3 -I scripts/now-screen.py --more-at DUMP.xml PACKAGE
+
+--more-at prints the bounds, "LEFT TOP RIGHT BOTTOM", of the button for the rest of PACKAGE's places in that one dump,
+whatever count its words give, or nothing where the dump shows no such button in the app's row: the count can grow
+while a check waits to tap it (gate2's CI run 50034320316: "Show 1 more place" became "Show 2 more places").
 
 PACKAGE `-` reads the whole screen as one row, as for an app's history. Several dumps, as of a screen and
 then of it scrolled, are read as one, in order.
@@ -52,6 +57,38 @@ def texts(path):
     return found
 
 
+# The button for a row's other places, whatever its count (NowScreen's FIRST_PLACES).
+MORE = re.compile(r"^Show [0-9]+ more places?$")
+
+
+def nodes_with_bounds(path):
+    """Each text as texts() reads them, in the same order, with its node's bounds as four numbers."""
+    root = ET.parse(path).getroot()
+    found = []
+    for node in root.iter("node"):
+        numbers = re.findall(r"[0-9]+", node.get("bounds") or "")
+        for attribute in ("text", "content-desc"):
+            value = (node.get(attribute) or "").translate(ISOLATES)
+            if value:
+                found.append((value, numbers))
+    return found
+
+
+def more_at(path, package):
+    """The bounds of the button for the rest of the package's places in the dump at path, or None (--more-at)."""
+    found = nodes_with_bounds(path)
+    lines = [value for value, _ in found]
+    named = re.compile(r"(?<![\w.])" + re.escape(package) + r"(?!\w|\.\w)")
+    at = [i for i, line in enumerate(lines) if named.search(line)]
+    if not at:
+        return None
+    first = at[-1]
+    for value, numbers in found[first:row_end(lines, first, False)]:
+        if MORE.match(value) and len(numbers) == 4:
+            return " ".join(numbers)
+    return None
+
+
 # Where a destination's name came from: the line under each destination's own.
 NAMED = ("name the connection sent", "name from a DNS answer", "owner of the network", "no name known")
 
@@ -74,8 +111,8 @@ def self_test():
     """The reader against dumps it must read, among them a row whose destination looks like a package."""
     import tempfile
 
-    def dump(texts):
-        nodes = "".join(f'<node text="{t}" content-desc="" bounds="[0,0][1,1]"/>' for t in texts)
+    def dump(texts, bounds=None):
+        nodes = "".join(f'<node text="{t}" content-desc="" bounds="{(bounds or {}).get(t, "[0,0][1,1]")}"/>' for t in texts)
         folder = tempfile.mkdtemp()
         path = os.path.join(folder, "dump.xml")
         with open(path, "w", encoding="utf-8") as f:
@@ -106,6 +143,13 @@ def self_test():
     assert "more-places Show 1 more place" in more and "open" not in more, more
     assert "more-places Show 3 more places" in read([dump(chained + ["Show 3 more places"])], "org.example.w")
     assert not any(line.startswith("more-places ") for line in shown), shown
+    # --more-at: the app's own button, by where it is, whatever count it shows, and none of another row's.
+    two_more = chained + ["example.org", "name from a DNS answer", "Show 2 more places", "Maps", "org.example.maps",
+                          "Now: in the background", "maps.example", "name the connection sent", "Show 1 more place"]
+    at_bounds = {"Show 2 more places": "[42,1700][1038,1810]", "Show 1 more place": "[42,2100][1038,2210]"}
+    assert more_at(dump(two_more, at_bounds), "org.example.w") == "42 1700 1038 1810"
+    assert more_at(dump(two_more, at_bounds), "org.example.maps") == "42 2100 1038 2210"
+    assert more_at(dump(chained), "org.example.w") is None and more_at(dump(chained), "org.example.x") is None
     # A tool's row (the proxy record's unit D): another tool's, with a place shown there only, and connections no
     # longer shown; the chain's tool says only that it is.
     tool = ["Tool", "org.example.t", "Now: in the background", "A circumvention tool. Datapavan does not send apps through it.",
@@ -246,4 +290,9 @@ def main(paths, package):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
+    if len(sys.argv) == 4 and sys.argv[1] == "--more-at":
+        found = more_at(sys.argv[2], sys.argv[3])
+        if found:
+            print(found)
+        sys.exit(0)
     sys.exit(main(sys.argv[1:-1], sys.argv[-1]))

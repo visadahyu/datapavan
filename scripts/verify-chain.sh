@@ -562,12 +562,58 @@ echo "ok: the live view keeps no destination of the picked app, marks the tool, 
 # and a tool's card (unit D's lines on its places and its choice) holds its places below the screen, ordered by their
 # bytes, so the place wanted may come after others (on two local runs of 2026-11-27, the tool's connections to three
 # encrypted DNS resolvers showed above the test server's address, and a read that stopped at the first place failed).
+# Taps the app $1's button for the rest of its places in "Now", whatever count its words give: the network part's own
+# exchanges through the tool add places while the check waits (gate2's CI run 50034320316, Android 15: "Show 1 more place"
+# became "Show 2 more places", and tap_text, which waits for the exact words to stay, found them nowhere). It is found in
+# the app's row on the screen, from the list's top down, by half screens, at most twelve (now-screen.py --more-at), and
+# tapped once its bounds are the same in two dumps a second apart, at most five, at the part its list shows; it says on
+# stderr why where it gives up.
+tap_more_places() {
+    local at="" previous="" step bounds height
+    for step in $(seq 0 12); do
+        if [ "$step" = 1 ]; then scroll_to_top; elif [ "$step" -gt 1 ]; then drag_up; fi
+        dump_screen || continue
+        adb shell cat "$DUMP" >"$SCREENS/more.xml" 2>/dev/null || continue
+        at=$(python3 -I "$ROOT/scripts/now-screen.py" --more-at "$SCREENS/more.xml" "$1") || at=""
+        [ -z "$at" ] || break
+    done
+    [ -n "$at" ] || { echo "tap_more_places: no button for more places in $1's row, from the list's top down" >&2; return 1; }
+    for _ in 1 2 3 4 5; do
+        [ "$at" = "$previous" ] && break
+        previous=$at
+        sleep 1
+        dump_screen || continue
+        adb shell cat "$DUMP" >"$SCREENS/more.xml" 2>/dev/null || continue
+        at=$(python3 -I "$ROOT/scripts/now-screen.py" --more-at "$SCREENS/more.xml" "$1") || at=""
+    done
+    if [ -z "$at" ] || [ "$at" != "$previous" ]; then
+        echo "tap_more_places: $1's button for more places did not stay in one place over 5 dumps a second apart (at ${at:-nowhere}, before ${previous:-nowhere})" >&2
+        return 1
+    fi
+    set -- $at
+    # At the bottom edge the gesture bar takes the tap: moved up first, as tap_text does, and read again.
+    height=$(adb shell wm size | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
+    if [ "$4" -gt $((height * 7 / 8)) ]; then
+        adb shell input swipe $(( ($1 + $3) / 2 )) $((height * 3 / 5)) $(( ($1 + $3) / 2 )) $((height * 2 / 5)) 300
+        sleep 1
+        dump_screen || true
+        adb shell cat "$DUMP" >"$SCREENS/more.xml" 2>/dev/null || true
+        at=$(python3 -I "$ROOT/scripts/now-screen.py" --more-at "$SCREENS/more.xml" "$1") || at=""
+        [ -n "$at" ] || { echo "tap_more_places: the button went from the screen when it was moved up from the bottom edge" >&2; return 1; }
+        set -- $at
+    fi
+    bounds=$(shown_part "$@") || { echo "tap_more_places: the button lies outside its list" >&2; return 1; }
+    set -- $bounds
+    adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
 # A row shows its first five places, and the rest behind its button "Show N more places": on CI run 46052462725 the
 # test server's address was the tool's sixth, below five such resolvers, and no scrolling reached it. Where the row
 # offers the button and the place has not shown, it is tapped once, and the row read again from the list's top, so
 # that the dumps read together are of one list. Up to sixteen steps, the tap or half a screen each, each dump read with
 # those before it, as network_now reads its second dump; a row that ended without the place, or is still open after
 # them, fails the caller's check, named. The dumps are kept in the files $2 and $2.N, then $2.all and $2.all.N.
+# The button is tapped by where it is in the app's row, whatever count it shows (tap_more_places).
 now_row() {
     local app=$1 file=$2 want=${3:-} also=${4:-} read i more="" expanded="" dumps=("$2") at=$2
     read=$(network_now "$PKG" "$app" "$file")
@@ -577,7 +623,7 @@ now_row() {
         if [ -n "$want" ] && [ -n "$more" ] && [ -z "$expanded" ]; then
             expanded=1
             echo "  note: $app's row in \"Now\" shows its first places only: \"$more\" tapped" >&2
-            tap_text "$more" || break
+            tap_more_places "$app" || break
             scroll_to_top
             at=$file.all
             dump_screen && adb shell cat "$DUMP" >"$at" 2>/dev/null || break
