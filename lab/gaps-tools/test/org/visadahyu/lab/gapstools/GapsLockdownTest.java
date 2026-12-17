@@ -58,7 +58,7 @@ final class GapsLockdownTest {
                     "boot ip-rule family=4 answer=read prohibit=0 priorities=- ranges=-",
                     "boot setup private-dns want=off method=screen mode=off",
                     "settle uptime target=300 before_wait=120 answer=met",
-                    "idle netstats file=netstats-idle-before.txt lines=9 answer=read",
+                    "idle netstats file=netstats-idle-before.txt lines=9 answer=read poll=forced",
                     "idle window edge=open host=1000 device=1000 res=ms",
                     "idle window edge=close host=2000 device=2000 res=ms",
                     "p0 window edge=open host=2000 device=2000 res=ms",
@@ -533,6 +533,9 @@ final class GapsLockdownTest {
         // The capture's clock (the smoke runs of 2026-12-15): refused by lockdown-flows.py, or no clock line at all.
         unmet.put("the capture's clock not checked against the host's (no-p0-marker)", b -> b.flows.replaceAll(l -> l.startsWith("clock ") ? "clock answer=refused why=no-p0-marker" : l));
         unmet.put("the capture's clock not checked against the host's (no clock line)", b -> b.flows.removeIf(l -> l.startsWith("clock ")));
+        // The counters' poll (the research lane's check of 2026-12-17): refused to the shell and to su, or not recorded.
+        unmet.put("the counters' read netstats-idle-before.txt without a forced poll (refused)", b -> b.facts.replaceAll(l -> l.replace("poll=forced", "poll=refused")));
+        unmet.put("the counters' read netstats-idle-before.txt without a forced poll (none)", b -> b.facts.replaceAll(l -> l.replace(" poll=forced", "")));
         unmet.put("the capture's clock shifted by a time zone's step", b -> b.flows.replaceAll(l -> l.startsWith("clock ") ? l.replace("shifted=no", "shifted=yes") : l));
         for (Map.Entry<String, Consumer<SyntheticBoot>> e : unmet.entrySet()) {
             Map<String, String> part = one(e.getValue());
@@ -555,6 +558,11 @@ final class GapsLockdownTest {
         Map<String, String> row = column(GapsRows.rows(run(null, b -> b.observer.remove(1), null)).get(0));
         equal("in part", row.get("result"));
         check(row.get("measured").contains("met in boots 1,3; not counted: boot 2: (b) the probe's UDP"), row.get("measured"));
+    }
+
+    // Android 11 and 12 refuse the shell's poll; run.sh polls as root through su there, which counts as a poll.
+    static void testLockdownPollThroughSu() throws Exception {
+        equal("held", one(b -> b.facts.replaceAll(l -> l.replace("poll=forced", "poll=forced-su"))).get("result"));
     }
 
     static void testLockdownTriggerHoldsTheRun() throws Exception {

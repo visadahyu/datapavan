@@ -926,6 +926,12 @@ open(sys.argv[1], "ab").write(struct.pack("<4I", t // 1000, t % 1000 * 1000, len
         echo "0:	from all lookup local"
         [ ! -s "$S/always-on" ] || echo "14000:	from all fwmark 0x0/0x20000 iif lo uidrange 0-10210 prohibit" ;;
     "ip -6 rule show") echo "0:	from all lookup local" ;;
+    "dumpsys netstats --poll")
+        # FAKE_POLL=refused: the shell's poll refused, as Android 11's and 12's images refuse it; su's then answers.
+        if [ "${FAKE_POLL:-}" = refused ]; then
+            echo "Security exception: Requires one of the following permissions: android.permission.NETWORK_STACK, android.permission.MAINLINE_NETWORK_STACK."
+        else echo "Forced poll"; fi ;;
+    "su 0 dumpsys netstats --poll") echo "Forced poll" ;;
     "dumpsys netstats --uid --tag")
         n=$(($(cat "$S/netstats-reads" 2>/dev/null || echo 0) + 1))
         echo "$n" >"$S/netstats-reads"
@@ -1273,7 +1279,7 @@ ok
 # no counter or observer's flow is read after the cut, and the row says the boot was not read there.
 for f in data-off airplane always-on lockdown private-dns p0-sent p1-sent netstats-reads adb.log tunnel-down; do rm -f "$H/state/$f"; done
 code=0
-env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_TUNNEL=drop FAKE_CLOCK_SHIFT=-18000000 "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown-cut" >"$H/lockdown-cut.log" 2>&1 || code=$?
+env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_TUNNEL=drop FAKE_CLOCK_SHIFT=-18000000 FAKE_POLL=refused "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown-cut" >"$H/lockdown-cut.log" 2>&1 || code=$?
 expect 0 "$code" "a lockdown boot whose tunnel goes down in p1, to its row ($(tail -1 "$H/lockdown-cut.log"))"
 C="$R/build/gaps-out/lockdown-cut"
 contains "$(grep '^p1 window edge=close' "$C/boot-1/lockdown.txt")" "cut=tunnel-down" "p1 cut where the tunnel went down"
@@ -1289,4 +1295,7 @@ contains "$(cat "$C/boot-1/lockdown-flows.txt")" "cut=tunnel-down" "the cut in t
 # shift's size never printed; the boot is in part (the emulator did not run in UTC).
 contains "$(cat "$C/boot-1/lockdown-flows.txt")" "clock answer=checked source=p0-marker shifted=yes residual=" "a capture behind the host's clock, shifted"
 contains "$(cat "$C/boot-1/capture.txt")" "packets 1" "a capture behind the host's clock, summed by window"
+# The shell's poll refused (Android 11 and 12): polled as root through su, and said so.
+contains "$(grep '^idle netstats file=netstats-idle-before.txt' "$C/boot-1/lockdown.txt")" "poll=forced-su" "the counters polled through su where the shell is refused"
+contains "$(grep '^idle netstats file=netstats-idle-before.txt' "$L/boot-1/lockdown.txt")" "poll=forced" "the counters polled as the shell"
 echo "lab shell paths: $passed checks passed"

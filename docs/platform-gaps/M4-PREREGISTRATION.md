@@ -152,6 +152,11 @@ host's offset from UTC.)
 
 **The counters,** before each window opens and after it closes: `dumpsys netstats --poll`, which forces a poll and
 prints "Forced poll", then `dumpsys netstats --uid --tag`, the history since boot of every UID and of every UID and tag.
+Android 11's and 12's images refuse the poll to the shell ("Security exception: Requires one of the following
+permissions: android.permission.NETWORK_STACK, ..."), and their counters then hold only what the last network change
+recorded (the smoke runs of 2026-12-15 and 17 on 12 missed p0's bytes so); there the run polls as root through the
+image's own `su` (these userdebug images carry it). Each read records how its poll went (`poll=forced`, `forced-su` or
+`refused`), and a read with no forced poll is a control not met.
 Their "UID stats" and "UID tag stats" sections, the subscriber and network identifiers blanked, are the boot's
 `netstats-<window>-before.txt` and `-after.txt`; a window's bytes are the difference. Only the cellular network's
 idents count, and the sets DEFAULT and FOREGROUND are summed (the debug sets of VPN accounting left out). The format is

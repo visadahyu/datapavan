@@ -514,6 +514,17 @@ final class GapsLockdown {
             // Read on the shifted clock, but the emulator did not run in UTC as lab/run.sh asks (its size never printed).
             c.add("the capture's clock shifted by a time zone's step: the emulator did not run in UTC");
         }
+        // Every counters' read after a forced poll: Android 11 and 12 refuse the shell's, where lab/run.sh polls as root
+        // through the image's su; a read with no poll holds only what an earlier network change recorded (the research
+        // lane's check of 2026-12-17).
+        for (String w : List.of("idle", "p0", "p1")) {
+            for (Map<String, String> k : b.facts(w, "netstats")) {
+                String poll = k.getOrDefault("poll", "none");
+                if (!poll.equals("forced") && !poll.equals("forced-su")) {
+                    c.add("the counters' read " + k.getOrDefault("file", "-") + " without a forced poll (" + poll + ")");
+                }
+            }
+        }
         // (a) the counters' positive control.
         Map<String, long[]> p0 = b.window("p0");
         int probe = b.run.uid(PROBE);

@@ -755,7 +755,7 @@ partial_output() {
             grep -q "^$w window edge=close " "$OUT/lockdown.txt" 2>/dev/null ||
                 echo "$w window edge=close host=$(date +%s%3N) device=- res=none cut=ended-part-way" >>"$OUT/lockdown.txt"
             if [ -n "$IDENTIFIED" ] && [ -n "$EMU_PID" ]; then
-                timeout 30 "$ADB" -s "$SERIAL" shell dumpsys netstats --poll </dev/null >/dev/null 2>&1
+                lock_poll >/dev/null 2>&1 || true
                 timeout 60 "$ADB" -s "$SERIAL" shell dumpsys netstats --uid --tag </dev/null 2>/dev/null | tr -d '\r' >"$KEEP/netstats-$w-after.txt"
                 awk '/^[^ ]/ { on = ($0 ~ /^UID (tag )?stats:$/) } on' "$KEEP/netstats-$w-after.txt" |
                     sed -E 's/(subscriberId|networkId|wifiNetworkKey)=[^,}]*/\1=-/g' >"$OUT/netstats-$w-after.txt"
@@ -3425,8 +3425,8 @@ adb_trace() {
 #            captive_portal_https_url= captive_portal_fallback_url= captive_portal_other_fallback_urls=
 #            uids_allowed_on_restricted_networks= always_on_vpn_app= always_on_vpn_lockdown=
 #            always_on_vpn_lockdown_whitelist= airplane_mode_on= mobile_data=   (null for unset)
-#   netstats file=<name> lines=<n> answer=read|empty   the counters' read at a window's edge, under the window's label
-#            (netstats-<window>-before.txt and -after.txt)
+#   netstats file=<name> lines=<n> answer=read|empty poll=forced|forced-su|refused   the counters' read at a window's
+#            edge, under the window's label (netstats-<window>-before.txt and -after.txt), and how its poll went
 #   observer routes= apps= mode= tunnel= fd_open= since= starts= is_always_on= is_lockdown_enabled= kept= overflow=
 #            host=<ms> ...   the observer's own dump (absent where the service runs not: running=false)
 #   ip-rule family=<4|6> answer=read|refused prohibit=<n> priorities=<p,...|-> ranges=<a-b,...|->   the prohibit rules
@@ -3551,16 +3551,29 @@ lock_settings() {
     done
     vpn_fact "$1 settings${line}"
 }
+# The counters' forced poll: as the shell, and where the image refuses it to the shell ("Security exception: Requires
+# one of the following permissions: android.permission.NETWORK_STACK, ...", Android 11's and 12's google_apis images:
+# the research lane's check of 2026-12-17, whose smoke boot on 12 read p0's bytes only after the next network change),
+# as root through the image's own su, which userdebug images carry. Prints forced, forced-su or refused; only "Forced
+# poll" in the answer counts.
+lock_poll() {
+    local out
+    out=$(ap shell dumpsys netstats --poll </dev/null 2>&1 | tr -d '\r' || true)
+    if grep -q '^Forced poll' <<<"$out"; then echo forced; return; fi
+    out=$(ap shell su 0 dumpsys netstats --poll </dev/null 2>&1 | tr -d '\r' || true)
+    if grep -q '^Forced poll' <<<"$out"; then echo forced-su; return; fi
+    echo refused
+}
 # The counters under the label $1 (<window>-before or -after): a poll, then the per-UID and per-tag history since boot;
 # the dump whole under build/gaps-runs, its UID sections with identifiers blanked into the boot's output.
 lock_netstats() {
-    local file=netstats-$1.txt lines
-    ap shell dumpsys netstats --poll </dev/null >/dev/null 2>&1 || true
+    local file=netstats-$1.txt lines poll
+    poll=$(lock_poll)
     a shell dumpsys netstats --uid --tag </dev/null 2>/dev/null | tr -d '\r' >"$KEEP/$file" || true
     awk '/^[^ ]/ { on = ($0 ~ /^UID (tag )?stats:$/) } on' "$KEEP/$file" |
         sed -E 's/(subscriberId|networkId|wifiNetworkKey)=[^,}]*/\1=-/g' >"$OUT/$file"
     lines=$(wc -l <"$OUT/$file")
-    vpn_fact "${1%-*} netstats file=$file lines=$lines answer=$([ "$lines" -gt 0 ] && echo read || echo empty)"
+    vpn_fact "${1%-*} netstats file=$file lines=$lines answer=$([ "$lines" -gt 0 ] && echo read || echo empty) poll=$poll"
 }
 # The observer's dump under the label $1 (absent when the service runs not), its flows appended to $2 when given.
 # LOCK_GOOD says whether the read found the tunnel up in the registered mode (routes all, apps every) with
