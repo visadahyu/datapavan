@@ -116,12 +116,23 @@ internal class BlockingFacts(
         /**
          * Under ADR 0047's profile, reads the audit's scan from its memory into this process's copy ([ScanMemory]), as
          * the audit tells this process once a scan is done (`Profile.ACTION_SCAN`; W9, part 3). Never the main thread.
+         * The audit has just announced its scan and is running, so the read waits [ANNOUNCED_WAIT_MS] for its answer,
+         * not the half second of a read at a screen or tunnel change, which an audit frozen in the background could
+         * hold: an answer later than that under load would leave the code-dependent rows waiting until the next change
+         * (BH1 unit 3's review, minor 8). A missed answer is logged, with no content, so that the checks can say so.
          */
         fun readScan(context: Context) {
             if (!Profile.on(context)) return
             val versions = installed(context.packageManager).associate { it.packageName to it.lastUpdate }
-            ScanMemory.merge(ScanShare.read(context)?.let(ScanResults::parse).orEmpty(), versions)
+            val text = ScanShare.read(context, ANNOUNCED_WAIT_MS)
+            if (text == null) android.util.Log.w(TAG, "scan-share: no answer within $ANNOUNCED_WAIT_MS ms of the audit's announcement")
+            ScanMemory.merge(text?.let(ScanResults::parse).orEmpty(), versions)
         }
+
+        /** How long [readScan] waits for the audit's service, and as long again for its answer. */
+        private const val ANNOUNCED_WAIT_MS = 3_000L
+
+        private const val TAG = "NetworkBlocking"
 
         /** The scan's file, as the audit keeps it without the profile; none where it cannot be read. */
         fun fileScans(context: Context): Map<String, ScanResults.Scan> = try {
