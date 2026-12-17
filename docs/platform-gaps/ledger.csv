@@ -278,3 +278,12 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-13T15:52:38Z,20261213T155226Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,failed,exit 1 at build
 2026-12-13T16:08:16Z,20261213T154809Z-adb-trace-api37-grant-special-listener-install,adb-trace,37,grant+special+listener+install,smoke,-,done,rows in build
 2026-12-13T16:26:52Z,20261213T160816Z-adb-trace-api29-grant-special-listener-install,adb-trace,29,grant+special+listener+install,smoke,-,done,rows in build
+2026-12-15T18:39:20Z,20261215T181934Z-lockdown-api29,lockdown,29,-,smoke,-,done,rows in build
+2026-12-15T18:59:17Z,20261215T183920Z-lockdown-api31,lockdown,31,-,smoke,-,done,rows in build
+2026-12-15T19:12:14Z,20261215T185917Z-lockdown-api34,lockdown,34,-,smoke,-,done,rows in build
+2026-12-17T08:15:39Z,20261217T075552Z-lockdown-api29,lockdown,29,-,smoke,-,done,rows in build
+2026-12-17T08:35:32Z,20261217T081539Z-lockdown-api31,lockdown,31,-,smoke,-,done,rows in build
+2026-12-17T08:55:28Z,20261217T083532Z-lockdown-api34,lockdown,34,-,smoke,-,done,rows in build
+2026-12-17T09:15:27Z,20261217T085528Z-lockdown-api37,lockdown,37,-,smoke,-,done,rows in build
+2026-12-17T10:20:32Z,20261217T100024Z-lockdown-api30,lockdown,30,-,smoke,-,done,rows in build
+2026-12-17T10:40:29Z,20261217T102032Z-lockdown-api31,lockdown,31,-,smoke,-,done,rows in build
