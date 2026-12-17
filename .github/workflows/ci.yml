@@ -651,7 +651,13 @@ jobs:
           # after its first boot and 2.3 GB with the shards' two debug APKs (2026-12-17), so 6 GB leaves the checks,
           # their fixtures and logs over 3.5 GB. The other versions keep the size their shards passed with.
           disk-size: ${{ matrix.api == '37.0' && '6G' || '' }}
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
+          # Android 17's graphics, on trial (the maintainer, 2026-12-17: one trial, then out): under swiftshader_indirect
+          # its SurfaceFlinger aborted 5 to 10 times a job ("Assertion failed:
+          # !rcEnc->featureInfo()->hasReadColorBufferDma", CI run 50034443557), and the system server restarted with it,
+          # so every shard failed. Android 17 tries swangle_indirect (SwiftShader through ANGLE); if it fails the same
+          # way, Android 17 leaves the versions lane with the notes saying so. The other versions keep the mode their
+          # shards and Android 15's memory baseline passed with.
+          emulator-options: -no-window -gpu ${{ matrix.api == '37.0' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
           # The runner's emulator listens on its default port: the shard runs only on a serial it is given. Once the
           # shard passed, the emulator is stopped within a bound (scripts/emulator-stop.sh, docs/ci-flakes.md). The shard
           # has 44 minutes of the step's 50, the rest being the image's pin and the boot: at that bound its process group
