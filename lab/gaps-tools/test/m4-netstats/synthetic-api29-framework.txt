@@ -29,6 +29,6 @@ UID stats:
 UID tag stats:
   Pending bytes: 0
   History since boot:
-    ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1073 set=DEFAULT tag=0xffffff42
+    ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1073 set=DEFAULT tag=0xffffff81
       NetworkStatsHistory: bucketDuration=7200
         st=1765800000 rb=900 rp=6 tb=600 tp=5 op=0

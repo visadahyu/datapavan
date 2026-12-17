@@ -824,8 +824,10 @@ FIXTURE_APK=$GAPS_APKS/gaps-fixture.apk
 echo no | "$AVDMANAGER" create avd -n "$AVD" -k "$IMAGE" -d pixel_7 >/dev/null
 sed -i -e "s/^hw.ramSize=.*/hw.ramSize=$RAM_MB/" -e 's/^hw.cpu.ncore=.*/hw.cpu.ncore=4/' "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
 # In UTC: the emulator's clock shows in screenshots, and the project keeps the local time zone out of all it
-# publishes.
-taskset -c "$CORES" "$EMULATOR" -avd "$AVD" -port "$PORT" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$KEEP/capture.pcap" \
+# publishes. TZ=UTC for the emulator's own process too: its capture's timestamps were off the host's clock by the
+# host's offset from UTC (the smoke runs of 2026-12-15), as a start time taken from the clock's date by the process's
+# local zone would be; lockdown's readers check that clock against the p0 marker in any case.
+TZ=UTC taskset -c "$CORES" "$EMULATOR" -avd "$AVD" -port "$PORT" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$KEEP/capture.pcap" \
     -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none >"$KEEP/emulator.log" 2>&1 &
 EMU_PID=$!
 booted=no

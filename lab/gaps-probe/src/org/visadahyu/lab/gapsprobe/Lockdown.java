@@ -69,6 +69,14 @@ final class Lockdown {
             byte[] payload = (MARKER + " " + step).getBytes(StandardCharsets.US_ASCII);
             socket.send(new DatagramPacket(payload, payload.length, InetAddress.getByName(GapsProbe.LAB_HOST), 8796));
             answer = "sent";
+            // Kept open 3 s, as M1's short-lived "open" step keeps its sockets: an observer asks the datagram's owner at
+            // its first packet, and a socket already closed has none (the smoke runs of 2026-12-15 saw the UDP flow in
+            // p1 with no owner, control (b) unmet).
+            try {
+                Thread.sleep(3_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         } catch (Exception e) {
             answer = "error";
             error = GapsProbe.word(e.getClass().getSimpleName() + ":" + e.getMessage());

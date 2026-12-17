@@ -892,6 +892,14 @@ case "$*" in
         step=${all##*--es step }
         step=${step%% *}
         [ "$step" != p0 ] || touch "$S/p0-sent"
+        # The probe's p0 payload in the capture, stamped now (FAKE_CLOCK_SHIFT ms added: a capture whose clock is not the
+        # host's), by which lockdown's readers check the capture's clock.
+        if [ "$step" = p0 ] && [ -s "$S/pcap" ] && [ "${FAKE_PCAP:-}" != corrupt ]; then
+            python3 -I -c 'import struct, sys, time
+t = int(time.time() * 1000) + int(sys.argv[2])
+frame = bytes(12) + b"\x08\x00" + b"gaps-lockdown p0"
+open(sys.argv[1], "ab").write(struct.pack("<4I", t // 1000, t % 1000 * 1000, len(frame), len(frame)) + frame)' "$(cat "$S/pcap")" "${FAKE_CLOCK_SHIFT:-0}"
+        fi
         [ "$step" != p1 ] || touch "$S/p1-sent"
         {
             if [ "$step" = p0 ]; then echo "lockdown p0 send kind=tcp answer=connected ms=2.0 error=-"
@@ -926,7 +934,7 @@ case "$*" in
         printf '    ident=%s uid=1073 set=DEFAULT tag=0x0\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=%d rp=1 tb=%d tp=1 op=0\n' "$ident" $((200 * n)) $((100 * n))
         [ ! -f "$S/p0-sent" ] || printf '    ident=%s uid=10210 set=DEFAULT tag=0x0\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=300 rp=1 tb=500 tp=1 op=0\n' "$ident"
         printf 'UID tag stats:\n  History since boot:\n'
-        printf '    ident=%s uid=1073 set=DEFAULT tag=0xffffff42\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=%d rp=1 tb=%d tp=1 op=0\n' "$ident" $((80 * n)) $((50 * n))
+        printf '    ident=%s uid=1073 set=DEFAULT tag=0xffffff81\n      NetworkStatsHistory: bucketDuration=7200\n        st=1 rb=%d rp=1 tb=%d tp=1 op=0\n' "$ident" $((80 * n)) $((50 * n))
         printf 'InterfaceMapUpdater:\n  x\n' ;;
     "dumpsys network_stack")
         echo "  PROBE_DNS connectivitycheck.gstatic.com 3ms OK 192.0.2.7"
@@ -1037,6 +1045,7 @@ echo "$avd" >"$S/avd"
 echo $$ >"$S/emu.pid"
 if [ "${FAKE_PCAP:-}" = corrupt ]; then printf 'xyz' >"$pcap"
 else printf '\xd4\xc3\xb2\xa1\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00\x01\x00\x00\x00' >"$pcap"; fi
+echo "$pcap" >"$S/pcap"
 # FAKE_PCAP=frame: one frame more, stamped at the epoch's first second, outside any window of a run.
 [ "${FAKE_PCAP:-}" != frame ] || printf '\x01\x00\x00\x00\x00\x00\x00\x00\x0e\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00' >>"$pcap"
 exec sleep 600
@@ -1251,8 +1260,11 @@ expect "emu kill" "$(grep -E '^emu kill' "$H/state/adb.log" | tail -1)" "the boo
 # beside it notwithstanding; the capture's summary of the windows only (minor 9).
 contains "$(grep '^p1 event what=data-off' "$F")" "state=off" "the cellular network read down in p1 with the VPN up"
 contains "$(grep '^p1 event what=airplane-off' "$F")" "state=on" "the cellular network read back in p1"
-# The capture holds one frame, outside every window: the summary of the windows only counts none of it.
-contains "$(cat "$L/boot-1/capture.txt")" "packets 0" "the capture's summary of the windows only"
+# The capture holds one frame outside every window and the probe's p0 payload inside p0: the summary of the windows only
+# counts the payload alone, on a clock checked against the host's by it (the smoke runs of 2026-12-15).
+contains "$(cat "$L/boot-1/capture.txt")" "packets 1" "the capture's summary of the windows only"
+contains "$(cat "$L/boot-1/capture.txt")" "clock answer=checked source=p0-marker shifted=no residual=" "the capture's clock checked in its summary"
+contains "$(cat "$L/boot-1/lockdown-flows.txt")" "clock answer=checked source=p0-marker shifted=no residual=" "the capture's clock checked by window"
 contains "$(cat "$L/boot-1/lockdown-flows.txt")" "window name=p1 " "p1 in the capture's summary"
 contains "$(grep '^p1 window edge=close' "$F")" "device=- res=none" "p1 closed at its last read"
 grep -q 'cut=' "$F" && fail "a p1 with its tunnel up was cut"
@@ -1261,7 +1273,7 @@ ok
 # no counter or observer's flow is read after the cut, and the row says the boot was not read there.
 for f in data-off airplane always-on lockdown private-dns p0-sent p1-sent netstats-reads adb.log tunnel-down; do rm -f "$H/state/$f"; done
 code=0
-env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_TUNNEL=drop "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown-cut" >"$H/lockdown-cut.log" 2>&1 || code=$?
+env GAPS_LOCK_TIMES=0,1,4,0,0 FAKE_TUNNEL=drop FAKE_CLOCK_SHIFT=-18000000 "$R/lab/run.sh" lockdown 35 --purpose smoke --boots 1 --out "$R/build/gaps-out/lockdown-cut" >"$H/lockdown-cut.log" 2>&1 || code=$?
 expect 0 "$code" "a lockdown boot whose tunnel goes down in p1, to its row ($(tail -1 "$H/lockdown-cut.log"))"
 C="$R/build/gaps-out/lockdown-cut"
 contains "$(grep '^p1 window edge=close' "$C/boot-1/lockdown.txt")" "cut=tunnel-down" "p1 cut where the tunnel went down"
@@ -1273,4 +1285,8 @@ ok
 ok
 contains "$(cat "$C/rows.csv")" "p1 cut (tunnel-down): the tunnel went down or the boot ended in p1, not read (lane 2)" "the cut in the row"
 contains "$(cat "$C/boot-1/lockdown-flows.txt")" "cut=tunnel-down" "the cut in the capture's summary"
+# Its capture ran 5 hours behind the host's clock: shifted by the whole step its p0 payload shows, then read, and the
+# shift's size never printed; the boot is in part (the emulator did not run in UTC).
+contains "$(cat "$C/boot-1/lockdown-flows.txt")" "clock answer=checked source=p0-marker shifted=yes residual=" "a capture behind the host's clock, shifted"
+contains "$(cat "$C/boot-1/capture.txt")" "packets 1" "a capture behind the host's clock, summed by window"
 echo "lab shell paths: $passed checks passed"

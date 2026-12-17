@@ -140,7 +140,15 @@ Each boot, on a fresh emulator, Wi-Fi off and mobile data up (the capture sees t
    a cross-check only.
 
 No step stops the VPN: the boot ends as every boot does, the emulator killed, the tunnel still up. Each window's edges
-are the host's clock, the capture's; the device's clock is recorded beside them.
+are the host's clock; the device's clock is recorded beside them. The emulator runs with `TZ=UTC`, and the capture's
+clock is aligned with the host's before any window is read: the first frame holding the probe's p0 payload against
+p0's payloads event, less a whole number of quarter hours (a time zone's step, at most 14 hours) by which the capture is
+shifted, within 15 s (enough to tell the step, never one step from the next); otherwise the capture is not read at all
+(`clock answer=refused`), and the boot is in part. The control is stricter: the payload's flow within 5 s of the event
+once aligned (below). A capture that needed the shift is read, but its boot is in part too (the emulator did not run in
+UTC). Neither the shift's size nor a refused capture's offset is ever printed, only the remainder within the step, so
+that no run says the machine's zone. (The smoke runs of 2026-12-15 found the emulator's dump off the host's clock by the
+host's offset from UTC.)
 
 **The counters,** before each window opens and after it closes: `dumpsys netstats --poll`, which forces a poll and
 prints "Forced poll", then `dumpsys netstats --uid --tag`, the history since boot of every UID and of every UID and tag.
@@ -191,10 +199,13 @@ the phone sent nothing is listed (incoming traffic is not measured).
    sockets under the requester's UID from Android 11, `resolv_private.h` lines 237 to 247) name requesters and every
    one of them is privileged; otherwise **class 4**, and always class 4 on Android 10, whose resolver tags no requester.
 5. **The connectivity check:** a TLS or HTTP flow whose name is a host of the check's URLs, in a window whose counters
-   hold bytes under the network stack's probe tag (`TAG_SYSTEM_PROBE`, `0xffffff42`: `core/java/android/net/TrafficStats.java`
-   line 169 at android10-release; `framework-t/src/android/net/TrafficStats.java` line 174 of the Connectivity module at
-   android14-release; `NetworkMonitor.sendHttpProbe` sets it, NetworkStack's `NetworkMonitor.java` line 1603 at
-   android10-release) under a privileged UID: **class 2**. A name alone is not enough: `www.google.com` and
+   hold bytes under the network stack's probe tag (`TAG_SYSTEM_PROBE`, `0xffffff81`:
+   `core/java/com/android/internal/util/TrafficStatsConstants.java` line 42 at android10-release, which NetworkStack's
+   `NetworkMonitor.java` sets at line 1603 there; `NetworkStackConstants.java` line 255 of frameworks/libs/net at
+   android14-release, which `NetworkMonitor.java` sets at line 2617 there) under a privileged UID: **class 2**. The
+   framework's own `TrafficStats.TAG_SYSTEM_PROBE`, `0xffffff42` (`core/java/android/net/TrafficStats.java` line 169 at
+   android10-release, "remove this constant when Wifi code is updated"), is another constant, which the network stack
+   does not set: the smoke runs of 2026-12-15 counted the check's bytes under `0xffffff81` on Android 10 and 12. A name alone is not enough: `www.google.com` and
    `play.googleapis.com` are common hosts (the audit's minor 2).
 6. **Privileged:** any other flow, in a window whose counters name at least one privileged UID that sent bytes and no
    UID outside the privileged set but the two carriers: **class 3**, each component named by its packages (or Android's
@@ -282,8 +293,8 @@ A control not met makes the boot `in part`, with its reason, and the boot is not
   each event read back in p0 and p1 (mobile data off: the cellular network's own agent down; on: back; airplane mode on:
   `airplane_mode_on` 1; off: the cellular network back before the payloads); Wi-Fi off after every airplane mode, and
   in p1 not brought back even for a moment (its traffic would be outside the cellular counters); the shell (2000)
-  sending nothing in any window; the capture's clock within 5 s of the host's, by p0's UDP marker against its payloads'
-  event.
+  sending nothing in any window; the capture's clock checked (above) and within 5 s of the host's, by p0's UDP marker
+  against its payloads' event.
 
 The observer's flows dropped past its 4096 are recorded (`overflow=`) at every read; control (b) says whether the
 probe's flows are still there.

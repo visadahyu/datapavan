@@ -12,6 +12,15 @@ other moment outside the windows are never summed or printed. A window with no c
 the last, at the capture's end, and says closed=no; lab/run.sh closes p1 itself at its last read with the tunnel up,
 with the reason (cut=) when it was cut there (M4's review, M-1, minor 3).
 
+The capture's clock is checked against the host's before any window is read (the smoke runs of 2026-12-15: the
+emulator's dump was off the host's clock by the host's offset from UTC, and no packet fell in a window). The first frame that
+holds the probe's p0 payload ("gaps-lockdown p0") is set against the facts' "p0 event what=payloads host=<ms>": their
+difference, less a whole number of quarter hours (a time zone's step, at most 14 hours) by which the capture is then
+shifted, must be within 15 s (enough to tell the step; GapsLockdown's control, the review's minor 11, then asks 5 s of
+the aligned flows). Without that event or that frame, or with a larger difference, the boot's capture is refused: no
+window and no flow is printed, only the clock's line, so that nothing is ever read on a clock not checked. Neither the
+shift's size nor a refused offset is printed, only the remainder within the step.
+
 Each packet, IPv4 and IPv6, over Ethernet (the emulator's capture) or raw IP, belongs to a flow: its protocol, its two
 ends and ports, the side that began it ("dir": the side of a TCP SYN in the window, else of its first packet in the
 window), the payload bytes the phone sent on it ("sent", by which a flow begun before the window is still judged), and
@@ -23,7 +32,8 @@ the packet it quotes. The phone's own addresses are those of the emulator's netw
 and its DNS at .3) and every address its Ethernet address sends from.
 
 What it prints has no address, only classes, ports and names a reader may see:
-  lockdown-flows link=<ethernet|raw> windows=<names>
+  lockdown-flows link=<ethernet|raw> windows=<names|none>
+  clock answer=checked source=p0-marker shifted=<yes|no> residual=<ms>   or   clock answer=refused why=<reason>
   window name=<w> open=<ms> close=<ms> closed=<yes|no> cut=<reason|-> packets=<n> bytes=<n> arp=<n> ipv6_global=<yes|no>
   flow window=<w> proto=<tcp|udp|icmp|icmpv6|igmp|ip-<n>> family=<4|6> dir=<out|in> sent=<n> lport=<n|-> rport=<n|->
        peer=<lab-server|network-dns|network|link|other> kind=<dns|dns-encrypted|tls|http|quic|dhcp|nd|icmp|-> name=<n>
@@ -43,6 +53,10 @@ from collections import OrderedDict
 
 CHECK_DEFAULTS = ("connectivitycheck.gstatic.com", "www.google.com", "play.googleapis.com")
 MARKERS = (b"gaps-lockdown", b"\x04gaps\x07example\x00")
+P0_MARKER = b"gaps-lockdown p0"
+ZONE_STEP_MS = 15 * 60 * 1000
+MAX_SHIFT_MS = 14 * 3600 * 1000
+CLOCK_TOLERANCE_MS = 15 * 1000
 RESERVED = re.compile(r"(^|\.)(example|test|invalid|localhost)$|(^|\.)example\.(com|net|org)$")
 HOST_IP4 = "10.0.2.2"
 DNS_IP4 = "10.0.2.3"
@@ -74,6 +88,34 @@ def windows_of(text):
                 if w.startswith("hosts=") and w != "hosts=none":
                     hosts.update(h for h in w[6:].split(",") if h)
     return [(name, start, closed.get(name), cut.get(name, "-")) for name, start in opened.items()], hosts
+
+
+def clock_of(frames, facts):
+    """The capture's clock against the host's: (shift ms, residual ms, None), the shift to add to every frame's time,
+    or (None, None, why) where it cannot be checked. The residual is the host's p0 payloads event less the first p0
+    marker's time once shifted; the shift is a whole number of quarter hours, at most 14 hours."""
+    event = None
+    for line in facts.splitlines():
+        f = line.split()
+        if len(f) >= 3 and f[0] == "p0" and f[1] == "event":
+            keys = dict(w.split("=", 1) for w in f[2:] if "=" in w)
+            if keys.get("what") == "payloads" and keys.get("host", "").isdigit():
+                event = int(keys["host"])
+                break
+    if event is None:
+        return None, None, "no-p0-payloads-event"
+    marker = next((t for t, _, frame in frames if P0_MARKER in frame), None)
+    if marker is None:
+        return None, None, "no-p0-marker"
+    offset = event - marker
+    shift = round(offset / ZONE_STEP_MS) * ZONE_STEP_MS
+    residual = offset - shift
+    # Never the offset itself in the reason: with the shift, it would say the machine's zone (the review of 2026-12-17).
+    if abs(shift) > MAX_SHIFT_MS:
+        return None, None, "shift-beyond-14h"
+    if abs(residual) > CLOCK_TOLERANCE_MS:
+        return None, None, f"residual={residual}"
+    return shift, residual, None
 
 
 def packets(data):
@@ -224,6 +266,15 @@ PROTOS = {6: "tcp", 17: "udp", 1: "icmp", 58: "icmpv6", 2: "igmp"}
 def summarise(data, facts):
     windows, hosts = windows_of(facts)
     frames = list(packets(data))
+    link_name = "ethernet" if frames and frames[0][1] == 1 else "raw"
+    # A raw-IP capture has no Ethernet address, by which the phone's IPv6 side is known: refused when it holds IPv6
+    # (the review's minor 2). The emulator's own capture is Ethernet.
+    if frames and frames[0][1] != 1 and any(f[:1] and f[0] >> 4 == 6 for _, _, f in frames):
+        raise ValueError("a raw-IP capture that holds IPv6: the phone's IPv6 side cannot be told")
+    shift, residual, why = clock_of(frames, facts)
+    if why is not None:
+        return [f"lockdown-flows link={link_name} windows=none", f"clock answer=refused why={why}"]
+    frames = [(t + shift, link, frame) for t, link, frame in frames]
     end = max((t for t, _, _ in frames), default=0)
     # A window with no close ends where the next one opens, or at the capture's end for the last (M4's review, minor 3);
     # lab/run.sh closes p1 itself, at its last read with the tunnel up, whatever happens (M-1).
@@ -235,10 +286,6 @@ def summarise(data, facts):
             close_at = close
         spans.append((name, start, close_at, close is not None))
     cuts = {name: why for name, _, _, why in windows}
-    # A raw-IP capture has no Ethernet address, by which the phone's IPv6 side is known: refused when it holds IPv6
-    # (the review's minor 2). The emulator's own capture is Ethernet.
-    if frames and frames[0][1] != 1 and any(f[:1] and f[0] >> 4 == 6 for _, _, f in frames):
-        raise ValueError("a raw-IP capture that holds IPv6: the phone's IPv6 side cannot be told")
 
     # The phone's Ethernet address: the one that sends from its IPv4 address on the emulator's network.
     macs = {}
@@ -258,7 +305,6 @@ def summarise(data, facts):
 
     stats = OrderedDict((name, {"packets": 0, "bytes": 0, "arp": 0, "v6": False}) for name, _, _, _ in spans)
     flows = OrderedDict()
-    link_name = "ethernet" if frames and frames[0][1] == 1 else "raw"
     for t, link, frame in frames:
         window = next((name for name, start, close, _ in spans if start <= t < close), None)
         if window is None:
@@ -343,7 +389,8 @@ def summarise(data, facts):
         if flow["name"] and flow["name"].endswith(".gaps.example"):
             flow["marker"] = True
 
-    lines = [f"lockdown-flows link={link_name} windows={','.join(n for n, _, _, _ in spans) or 'none'}"]
+    lines = [f"lockdown-flows link={link_name} windows={','.join(n for n, _, _, _ in spans) or 'none'}",
+             f"clock answer=checked source=p0-marker shifted={'yes' if shift else 'no'} residual={residual}"]
     for name, start, close, was_closed in spans:
         s = stats[name]
         lines.append(f"window name={name} open={start} close={close if was_closed else '-'} closed={'yes' if was_closed else 'no'} "
@@ -438,7 +485,8 @@ def self_test():
     pcap = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1) + b"".join(records)
     facts = "\n".join([
         "idle window edge=open host=1000 device=1 res=ms", "idle window edge=close host=2000 device=2 res=ms",
-        "p0 window edge=open host=2000 device=2 res=ms", "p0 window edge=close host=3000 device=3 res=ms",
+        "p0 window edge=open host=2000 device=2 res=ms", "p0 event what=payloads host=2100 device=2 res=ms",
+        "p0 window edge=close host=3000 device=3 res=ms",
         "p1 window edge=open host=3000 device=3 res=ms", "p1 window edge=close host=4000 device=4 res=ms",
         "reads check-urls hosts=connectivitycheck.gstatic.com,www.google.com probes=3",
     ])
@@ -450,6 +498,7 @@ def self_test():
             failures.append(f"{why}: no line holds <{fragment}>")
 
     want("lockdown-flows link=ethernet windows=idle,p0,p1", "the windows")
+    want("clock answer=checked source=p0-marker shifted=no residual=-10", "the capture's clock checked by the p0 marker")
     want("window name=idle open=1000 close=2000 closed=yes cut=- packets=1 bytes=", "idle's window")
     want(" arp=1 ", "ARP counted")
     want("window name=p1 open=3000 close=4000 closed=yes cut=- packets=11", "p1's packets")
@@ -477,14 +526,36 @@ def self_test():
         if word in text:
             failures.append(f"the summary holds <{word}>, which it must never print")
     # A window that never closed runs to the capture's end.
-    unclosed = "\n".join(summarise(pcap, "p1 window edge=open host=3000 device=3 res=ms"))
+    payloads = "p0 event what=payloads host=2100 device=2 res=ms\n"
+    unclosed = "\n".join(summarise(pcap, payloads + "p1 window edge=open host=3000 device=3 res=ms"))
     if "window name=p1 open=3000 close=- closed=no cut=- packets=12" not in unclosed:
         failures.append("an unclosed last window does not run to the capture's end:\n" + unclosed)
     # An unclosed window ends where the next opens (minor 3): p1's packets never count in p0.
-    early = "\n".join(summarise(pcap, "p0 window edge=open host=2000 device=2 res=ms\np1 window edge=open host=3000 device=3 res=ms\n"
+    early = "\n".join(summarise(pcap, payloads + "p0 window edge=open host=2000 device=2 res=ms\np1 window edge=open host=3000 device=3 res=ms\n"
                                        "p1 window edge=close host=4000 device=4 res=ms cut=tunnel-down"))
     if "window name=p0 open=2000 close=- closed=no cut=- packets=8 " not in early or "window name=p1 open=3000 close=4000 closed=yes cut=tunnel-down packets=11" not in early:
         failures.append("an unclosed window ran past the next one's open, or a cut was not printed:\n" + early)
+    # The capture's clock (the smoke runs of 2026-12-15): a capture 5 hours behind the host's clock is shifted by the
+    # whole zone step its p0 marker shows, and read as the same windows.
+    ahead = re.sub(r"host=(\d+)", lambda m: f"host={int(m.group(1)) + 18_000_000}", facts)
+    shifted = "\n".join(summarise(pcap, ahead))
+    for fragment in ("clock answer=checked source=p0-marker shifted=yes residual=-10",
+                     "window name=p1 open=18003000 close=18004000 closed=yes cut=- packets=11",
+                     "rport=53 peer=network-dns kind=dns name=probe:p0-abc.lockdown.gaps.example marker=probe"):
+        if fragment not in shifted:
+            failures.append(f"a capture behind the host's clock: no line holds <{fragment}>:\n" + shifted)
+    # Without the payloads event, without the p0 marker, or with a difference that is no zone step within 15 s, or a
+    # step over 14 hours: refused, no window and no flow printed, and never the offset itself.
+    no_marker = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1) + b"".join(r for r in records if P0_MARKER not in r)
+    for case, capture, text_facts, why in (
+            ("no payloads event", pcap, facts.replace("p0 event what=payloads", "p0 event what=quiet"), "no-p0-payloads-event"),
+            ("no p0 marker", no_marker, facts, "no-p0-marker"),
+            ("a difference of 20 s", pcap, facts.replace("what=payloads host=2100", "what=payloads host=22110"), "residual=20000"),
+            ("a zone step and 20 s", pcap, facts.replace("what=payloads host=2100", "what=payloads host=18022110"), "residual=20000"),
+            ("a step of 15 hours", pcap, facts.replace("what=payloads host=2100", "what=payloads host=54002110"), "shift-beyond-14h")):
+        out = summarise(capture, text_facts)
+        if out != ["lockdown-flows link=ethernet windows=none", f"clock answer=refused why={why}"]:
+            failures.append(f"{case}: not refused as <{why}>:\n" + "\n".join(out))
     # A raw-IP capture that holds IPv6 is refused (minor 2).
     raw = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 101)
     packet6 = _ipv6(phone6, far6, 17, _udp(1, 53, _dns("x.example")))
@@ -499,7 +570,7 @@ def self_test():
     if failures:
         print(text, file=sys.stderr)
         sys.exit(1)
-    print("lockdown-flows self-test: windows, classes, names, markers, IPv6 and ICMP errors right, no address printed")
+    print("lockdown-flows self-test: the clock, windows, classes, names, markers, IPv6 and ICMP errors right, no address printed")
 
 
 def main(args):

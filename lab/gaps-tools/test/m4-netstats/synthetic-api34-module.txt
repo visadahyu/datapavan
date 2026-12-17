@@ -23,7 +23,7 @@ UID stats:
 UID tag stats:
   Pending bytes: 0
   History since boot:
-    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=DEFAULT tag=0xffffff42
+    ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=DEFAULT tag=0xffffff81
       NetworkStatsHistory: bucketDuration=7200
         st=1765800000 rb=1100 rp=8 tb=750 tp=7 op=0
     ident=[{type=0, ratType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10115 set=DEFAULT tag=0xffffff82

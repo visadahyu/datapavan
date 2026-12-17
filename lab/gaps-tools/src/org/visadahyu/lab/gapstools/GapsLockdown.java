@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  *       (TAG_SYSTEM_DNS, 0xffffff82, Android 11 and later) name requesters and every one of them is privileged; else
  *       class 4;</li>
  *   <li>the connectivity check: a flow whose name (TLS server name, HTTP Host) is a host of the check's URLs, in a
- *       window whose counters hold bytes under the network stack's probe tag (TAG_SYSTEM_PROBE, 0xffffff42) and a
+ *       window whose counters hold bytes under the network stack's probe tag (TAG_SYSTEM_PROBE, 0xffffff81) and a
  *       privileged UID: class 2;</li>
  *   <li>privileged: any other flow, in a window whose counters name at least one privileged UID that sent bytes and no
  *       UID outside the privileged set and the two carriers: class 3, each component named;</li>
@@ -76,7 +76,11 @@ final class GapsLockdown {
     static final String PROBE = "org.visadahyu.lab.gapsprobe";
     static final String OBSERVER = "org.visadahyu.lab.gapsobserver";
     static final String TAG_NONE = "0x0";
-    static final String TAG_PROBE = "0xffffff42";
+    /** The network stack's own probe tag (TrafficStatsConstants at android10-release, line 42; NetworkStackConstants of
+     *  frameworks/libs/net at android14-release, line 255), which NetworkMonitor sets: never the framework's
+     *  TrafficStats.TAG_SYSTEM_PROBE, 0xffffff42, a leftover the network stack does not use (the smoke runs of
+     *  2026-12-15 counted the check's bytes under 0xffffff81 on Android 10 and 12). */
+    static final String TAG_PROBE = "0xffffff81";
     static final String TAG_DNS = "0xffffff82";
     static final int NETWORK_STACK = 1073;
     static final int SHELL = 2000;
@@ -260,6 +264,9 @@ final class GapsLockdown {
         final List<String> findings = new ArrayList<>();
         /** A p1 flow could not be judged: the boot was not read for its triggers (M4's review, M-4). */
         boolean unread;
+        /** lockdown-flows.txt's clock line: the capture's clock checked against the host's by the p0 marker, or refused
+         *  (the smoke runs of 2026-12-15); null where the file has none. */
+        Map<String, String> clock;
 
         Boot(GapsRows.GapsRun run, int index) throws IOException {
             this.run = run;
@@ -267,6 +274,7 @@ final class GapsLockdown {
             facts = GapsRows.lines(run.dir.resolve("lockdown.txt"));
             for (String line : GapsRows.lines(run.dir.resolve("lockdown-flows.txt"))) {
                 if (line.startsWith("flow ")) flows.add(new Flow(GapsRows.keys(line.substring(5))));
+                else if (line.startsWith("clock ")) clock = GapsRows.keys(line.substring(6));
                 else if (line.startsWith("window ")) {
                     Map<String, String> k = GapsRows.keys(line.substring(7));
                     windows.put(k.getOrDefault("name", "-"), k);
@@ -498,6 +506,13 @@ final class GapsLockdown {
         for (String w : List.of("idle", "p0", "p1")) {
             if (w.equals("p1") && !b.windows.containsKey("p1")) continue;
             if (b.window(w) == null) c.add("the counters of " + w + " not read with a cellular ident");
+        }
+        // The capture's clock, checked against the host's before any window was read (the smoke runs of 2026-12-15).
+        if (b.clock == null || !b.clock.getOrDefault("answer", "-").equals("checked")) {
+            c.add("the capture's clock not checked against the host's (" + (b.clock == null ? "no clock line" : b.clock.getOrDefault("why", "-")) + ")");
+        } else if (!b.clock.getOrDefault("shifted", "-").equals("no")) {
+            // Read on the shifted clock, but the emulator did not run in UTC as lab/run.sh asks (its size never printed).
+            c.add("the capture's clock shifted by a time zone's step: the emulator did not run in UTC");
         }
         // (a) the counters' positive control.
         Map<String, long[]> p0 = b.window("p0");
