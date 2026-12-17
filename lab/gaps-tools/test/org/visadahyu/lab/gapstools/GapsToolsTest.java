@@ -523,6 +523,62 @@ public final class GapsToolsTest {
         check(column(GapsRows.rows(normal).get(0)).get("measured").contains("5 valid of 6 trials"), "normal block");
     }
 
+    /**
+     * A reference observer's cache run of two blocks whose flow lines give packet counts, as the observer writes them,
+     * with the flow of the given port counted with one more packet from the read named on, and, if asked, a flow of a
+     * system UID listed in every read.
+     */
+    private static Path joinedRun(Trial trial, String from, int port, String uid, boolean system) throws Exception {
+        Path dir = cacheRun("37", "nxdomain", 2, trial, true);
+        Path cache = dir.resolve("cache-nxdomain.txt");
+        StringBuilder out = new StringBuilder();
+        boolean after = false;
+        for (String line : Files.readString(cache).split("\n")) {
+            if (line.equals(from + " read")) after = true;
+            String own = "10.1.10.1:" + port + " 10.1.10.3:53 " + uid + " opened - ";
+            if (line.contains(" flow ")) {
+                line = line.contains(own) && after ? line.replace(own, own.replace(" opened - ", " opened packets=2 "))
+                        : line.replace(" opened - ", " opened packets=1 ");
+            }
+            out.append(line).append('\n');
+            if (system && line.endsWith(" read")) {
+                String label = line.substring(0, line.length() - 5);
+                out.append(label).append(" flow udp 10.1.10.1:30000 10.1.10.3:53 1000 opened packets=").append(after ? 2 : 1).append(" - - - - -\n");
+            }
+        }
+        Files.writeString(cache, out.toString());
+        return dir;
+    }
+
+    // M1's correction of 2026-12-17: where the observer counts each flow's packets, a trial in which a flow of the lab
+    // apps' known before its window gained packets inside it (a lookup whose five-tuple an earlier lookup had used) is
+    // excluded, neither reached, nor served by the cache, nor a trigger.
+    static void testCacheLookupThatJoinedAnEarlierFlow() throws Exception {
+        // Trial 7's peer lookup left no new flow: without the counts, a trigger.
+        Trial servedAt7 = (g, zero) -> new String[] {"10210", zero && g == 7 ? null : zero ? "10211" : null, "0"};
+        trigger(cacheRun("37", "nxdomain", 2, servedAt7, true), "trial 7, an answer of time to live 0 served from the cache");
+        // The same, but trial 1's probe flow (port 20001) gained a packet in trial 7's peer window: excluded.
+        Map<String, String> peer = column(GapsRows.rows(joinedRun(servedAt7, "peer 7", 20001, "10210", false)).get(0));
+        check(peer.get("measured").contains("(the control): 5 valid of 6, 5 reached the reference observer"), peer.get("measured"));
+        check(peer.get("measured").contains("1 (a lookup that joined an earlier flow (its five-tuple was used again))"), peer.get("measured"));
+        check(peer.get("measured").contains("6 valid of 6 trials, 6 answered by Android's shared cache"), peer.get("measured"));
+        // The peer's own earlier flow (trial 6's, port 20007) counts the same.
+        Map<String, String> own = column(GapsRows.rows(joinedRun(servedAt7, "peer 7", 20007, "10211", false)).get(0));
+        check(own.get("measured").contains("1 (a lookup that joined an earlier flow"), own.get("measured"));
+        // In the probe's window: trial 9's probe lookup left no new flow, and trial 2's flow (port 20002) gained a packet.
+        Trial probeLost9 = (g, zero) -> new String[] {g == 9 ? null : "10210", zero ? "10211" : null, "0"};
+        Map<String, String> probe = column(GapsRows.rows(joinedRun(probeLost9, "probe 9", 20002, "10210", false)).get(0));
+        check(probe.get("measured").contains("1 (a lookup that joined an earlier flow"), probe.get("measured"));
+        check(!probe.get("measured").contains("the probe's lookup left no flow under its UID"), probe.get("measured"));
+        // A flow gaining packets one window late (in the next trial's) moves only that trial.
+        Map<String, String> late = column(GapsRows.rows(joinedRun(CACHED, "peer 8", 20001, "10210", false)).get(0));
+        check(late.get("measured").contains("(the control): 5 valid of 6"), late.get("measured"));
+        // A system UID's flow gaining packets is not a lab app's lookup: trial 7 is judged as before, a trigger.
+        trigger(joinedRun(servedAt7, "peer 7", 0, "-", true), "trial 7, an answer of time to live 0 served from the cache");
+        // Counts that stay the same change nothing.
+        trigger(joinedRun(servedAt7, "peer 7", 0, "-", false), "trial 7, an answer of time to live 0 served from the cache");
+    }
+
     /** A resolver run as M1's tools write it, strict mode's window holding the flows given. */
     private static Path strictRun(String hostnameFlows, String capture) throws Exception {
         StringBuilder log = new StringBuilder();
