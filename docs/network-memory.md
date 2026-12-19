@@ -327,10 +327,13 @@ for the allocators to give pages back by themselves, were not taken.
 - **What the check measures is unchanged:** `alone` and `after` are read 60 s after the screen closed, as a user closes
   it, and the give-back comes about 5 s after that close by the app's own doing. No wait was added to the check and no
   gate moved.
-- **Not measured yet:** no emulator ran for the change (the product lane's emulator checks run on GitHub since
-  2026-12-17), so CI's next run is the first to read its effect, on every version. If Android 15's `alone` or `after`
-  then sits clearly below the baseline, the gate says so, and the baseline is lowered in a commit that says why (the
-  ratchet).
+- **What it gave back,** in CI run 50472434552 (e357186f), the first with it, against run 50458609334 the day before,
+  the medians at `alone`: Android 10 31.8 MB against 38.2, within the budget; Android 12 27.8 against 30.7; Android 14
+  22.6 against 29.2; Android 15 17.4 against 25.9, its native heap 8.5 MB against 16.4, and `after` 18.9 against
+  27.2. `open`, read with the screen open, is as before (27.4 MB on Android 15). Android 15's `alone` and `after` now
+  sit clearly below the baseline (-8.4 and -8.3 MB, the thresholds 2.6 and 2.7), which the gate notes and does not fail:
+  the baseline is to be lowered from runs enough to give its spread, in a commit that says why (the ratchet), not from
+  this one run of five cycles.
 
 ## The record
 

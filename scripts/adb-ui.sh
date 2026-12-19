@@ -281,9 +281,15 @@ old_screens_gone() {
 # the boot, the first mCurrentFocus= of the whole dump is that one, a window that may no longer exist: on CI run
 # 50055542414 (Android 14) the memory measure read a launcher's window that neither the windows' list nor the check's log
 # held, for 10 s after the audit had taken the focus, and failed. Every reading of the window in front goes through it.
+# The saved state holds a header of its own, "WINDOW MANAGER DISPLAY CONTENTS", above its displays' dump with their
+# focus of then (AOSP's saveANRStateLocked ends with RootWindowContainer.dumpDisplayContents), so only another section's
+# header ends it, the policy's, which comes next: on CI run 50472434552 (Android 14) a skip that ended at that header read
+# the launcher's focus of the ANR for 10 s while SetupActivity had held the focus since 12:17:09.911.
 window_dump_now() {
     { adb shell dumpsys window </dev/null 2>/dev/null || true; } | tr -d '\r' |
-        awk '/^WINDOW MANAGER LAST ANR/ { skip = 1; next } skip && /^WINDOW MANAGER / { skip = 0 } !skip'
+        awk '/^WINDOW MANAGER LAST ANR/ { skip = 1; next }
+            skip && /^WINDOW MANAGER / && !/^WINDOW MANAGER DISPLAY CONTENTS/ { skip = 0 }
+            !skip'
 }
 
 # True when the activity $1, "package/class" with the class in full, is stopped or gone: the activity manager's history
