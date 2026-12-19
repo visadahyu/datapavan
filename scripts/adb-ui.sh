@@ -258,11 +258,14 @@ keystore_refused_unlocked_key_since() {
 
 # Whether Android lists no screen of the package $1 ($PKG by default) in any task. The dump is read whole before it is
 # searched: under pipefail, a grep -q that stops at its first match ends the pipe's writer with SIGPIPE, and the pipe's
-# failure then read as "none listed" (BH1 unit 3's review, minor 10).
+# failure then read as "none listed" (BH1 unit 3's review, minor 10). Only the tasks' own lists count, their
+# "* Hist #N: ActivityRecord{...}" lines: the same dump keeps the screens of a rotation in its RotationHistory
+# ("source=ActivityRecord{...}") long after they are gone, which on gate2's run 50513032917 (Android 14 and 15) held
+# clear_data 10 s after verify-activity.sh's and verify-onboarding.sh's rotations and failed it.
 no_screen_listed() {
     local dump
     dump=$(adb shell dumpsys activity activities </dev/null 2>/dev/null | tr -d '\r') || return 1
-    ! grep -q "ActivityRecord{[0-9a-f]* u0 ${1:-$PKG}/" <<<"$dump"
+    ! grep -qE "\* Hist +#[0-9]+: ActivityRecord\{[0-9a-f]+ u0 ${1:-$PKG}/" <<<"$dump"
 }
 
 # Before a screen of the package $1 ($PKG by default) is started after a force-stop or a clear: while no process of it
