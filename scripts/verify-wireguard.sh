@@ -184,7 +184,7 @@ host_server --sentinel "$WORK/sentinel.log" || exit 1
 # the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
 adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 WORKLOAD_UID=$(adb shell cmd package list packages -U "$WORKLOAD" | tr -d '\r' | sed -n "s/^package:$WORKLOAD uid:\([0-9]*\)$/\1/p")

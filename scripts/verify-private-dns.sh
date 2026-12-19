@@ -201,7 +201,7 @@ fi
 [ -f "$ROOT/build/test-tool/test-tool.apk" ] || "$ROOT/scripts/test-tool/build.sh" >/dev/null
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
 adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 adb uninstall "$TOOL" >/dev/null 2>&1 || true

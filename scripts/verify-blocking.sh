@@ -162,7 +162,7 @@ ok "the blocking lab answers on this computer's loopback: DNS $DNS_PORT, TCP $TC
 # The device's time before the install: a crash of the app from here on fails the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 for role in a b browser; do
     adb uninstall "$FIXTURE.$role" >/dev/null 2>&1 || true
     adb install "$ROOT/build/blocking-fixture/blocking-fixture-$role.apk" >/dev/null

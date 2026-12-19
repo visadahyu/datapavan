@@ -86,7 +86,7 @@ check_evidence_on cleanup
 # the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null </dev/null
-adb shell pm clear "$PKG" >/dev/null </dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 adb uninstall "$TOOL" >/dev/null 2>&1 </dev/null || true
 adb uninstall "$STRANGER" >/dev/null 2>&1 </dev/null || true
 adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null </dev/null
