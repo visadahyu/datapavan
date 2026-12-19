@@ -656,13 +656,16 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
           # The runner's emulator listens on its default port: the shard runs only on a serial it is given. Once the
-          # shard passed, the emulator is stopped within a bound (scripts/emulator-stop.sh, docs/ci-flakes.md). The shard
-          # has 44 minutes of the step's 50, the rest being the image's pin and the boot: at that bound its process group
-          # gets a TERM, and the check that hangs keeps its evidence (adb-ui.sh's check_exit), where the step's own bound
-          # left none (CI run 50013518656, the network shard on Android 10: no line for 15 minutes).
+          # shard ended, passed or failed, the emulator is stopped within a bound (scripts/emulator-stop.sh,
+          # docs/ci-flakes.md), and the step ends with the shard's status: the runner runs each line of the script apart
+          # and stops at the first that fails, so the stop is on the shard's line. Its own stop after a failed shard
+          # waited on an emulator that did not end until the step's 50 minutes ran out (CI run 50500354366, the activity
+          # shard on Android 14). The shard has 44 minutes of the step's 50, the rest being the image's pin and the
+          # boot: at that bound its process group gets a TERM, and the check that hangs keeps its evidence (adb-ui.sh's
+          # check_exit), where the step's own bound left none (CI run 50013518656, the network shard on Android 10: no
+          # line for 15 minutes).
           script: |
-            ANDROID_SERIAL=emulator-5554 timeout -k 30 44m scripts/emulator-shard.sh ${{ matrix.shard }}
-            scripts/emulator-stop.sh emulator-5554
+            ANDROID_SERIAL=emulator-5554 timeout -k 30 44m scripts/emulator-shard.sh ${{ matrix.shard }}; shard=$?; scripts/emulator-stop.sh emulator-5554; exit $shard
 
       # What each failed check kept of the emulator's state (scripts/adb-ui.sh's keep_evidence): the screen, the task
       # stack, the windows, the log since the check began (docs/ci-flakes.md, "What a failed check keeps").
