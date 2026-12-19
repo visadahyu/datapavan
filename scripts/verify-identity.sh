@@ -142,23 +142,6 @@ read_phone_page() {
 probe_done() { adb logcat -d -s "$PROBE_TAG:I" | grep ' done$' >/dev/null; }
 lab_done() { adb logcat -d -s "$LAB_TAG:I" | grep ' end$' >/dev/null; }
 
-# True when the activity $1, "package/class" with the class in full, is stopped or gone: the activity manager's history
-# holds it only as stopped or being destroyed. Read whole: under pipefail, a grep -q that stops reading early fails the
-# pipe.
-activity_stopped() {
-    local pkg=${1%%/*} class=${1#*/} activities
-    case $class in "$pkg".*) class=${class#"$pkg"} ;; esac
-    activities=$(adb shell dumpsys activity activities | tr -d '\r') || return 1
-    [ -n "$activities" ] || return 1
-    awk -v want=" $pkg/$class " '
-        /\* Hist +#[0-9]+: ActivityRecord\{/ { mine = index($0, want) > 0; next }
-        mine && $1 ~ /^state=/ {
-            if ($1 != "state=STOPPED" && $1 != "state=DESTROYING" && $1 != "state=DESTROYED") started = 1
-            mine = 0
-        }
-        END { exit started }' <<<"$activities"
-}
-
 # Fails when the phone's page, as read_phone_page read it, holds a text that starts with $1.
 expect_absent() {
     if grep -q -F -x -e "$1" <<<"$PAGE_TEXTS" || grep -q "^$1" <<<"$PAGE_TEXTS"; then

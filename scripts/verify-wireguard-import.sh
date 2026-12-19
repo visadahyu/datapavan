@@ -423,7 +423,7 @@ fi
 # screen that opened says which: the documents screen's package, or the photo picker's, whatever its package.
 picker=""
 picker_opened() {
-    picker=$(adb shell dumpsys window | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^/ }]*\)\/.*/\1/p' | head -1)
+    picker=$(window_dump_now | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^/ }]*\)\/.*/\1/p' | head -1)
     [ -n "$picker" ] && [ "$picker" != "$PKG" ]
 }
 within 20 picker_opened || fail "the network screen's picture button opened no picker"

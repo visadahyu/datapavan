@@ -96,8 +96,7 @@ nm_pid() {
 
 # The window in front, as package/activity.
 nm_focus() {
-    { adb shell dumpsys window </dev/null 2>/dev/null || true; } | tr -d '\r' |
-        sed -n '/mCurrentFocus=Window{/ { s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^}]*\)}.*/\1/p; q; }'
+    window_dump_now | sed -n '/mCurrentFocus=Window{/ { s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^}]*\)}.*/\1/p; q; }'
 }
 nm_front_is() { [ "$(nm_focus)" = "$1" ]; }
 

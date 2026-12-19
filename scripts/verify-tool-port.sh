@@ -174,10 +174,16 @@ echo "ok: taken back in, the tool carries the shell again"
 
 # The search a refusal wakes (the review's E10; C1's J3) and the chain section's line (E9): the chain as the screen's
 # switch sets it, for every app (the debug builds' `chain-stored`), which the service's own search chains through the
-# tool; then the tool moves to its second port in the debug builds' table and the stranger takes its first. The shell's
-# next connection reaches the stranger, which receives no byte; the engine's refusal wakes a search, which finds the tool
-# on its new port, and the shell's next connection goes through it, with no restart. The test tool takes no password
-# here: the engine offers SOCKS5's no-password way beside the network part's own password, and the tool takes the first.
+# tool; then the tool moves to its second port in the debug builds' table and the stranger takes its first. The next
+# connection of any app reaches the stranger, which receives no byte; the engine's refusal wakes a search, which finds the
+# tool on its new port, and the shell's next connection goes through it, with no restart. With every app chained, the
+# first connection refused need not be the shell's: on CI run 50055542414 (Android 14) two connections of other apps
+# reached the stranger half a second after it listened, before the check had read the engine's count, and the search
+# they woke had moved the chain before the shell asked. So the count of refusals for the stranger is read before the
+# stranger takes the port, while no app listens there, so that only a refusal for the stranger can grow it, and it must
+# have grown once the chain moved, with the stranger's own log showing a connection it accepted. The test tool takes no
+# password here: the engine offers SOCKS5's no-password way beside the network part's own password, and the tool takes
+# the first.
 NEW_PORT=10871
 chain_port() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$1" ]; }
 tool_listening() { grep -q "^listening $1" <<<"$(tool_log)"; }
@@ -193,26 +199,31 @@ device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 within 10 tool_asked || fail "the stored chain did not carry the shell through the tool"
 adb shell am force-stop "$TOOL" </dev/null
 clear_log
+before=$(counter "$STRANGER_PLACE")
+moved=$SECONDS
 adb shell am start-foreground-service -n "$STRANGER/.StrangerService" --ei port "$TOOL_PORT" >/dev/null </dev/null
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$NEW_PORT" >/dev/null </dev/null
 within 10 stranger_listening "$TOOL_PORT" || fail "the stranger does not hold the tool's first port"
 within 10 tool_listening "$NEW_PORT" || fail "the test tool does not listen on its second port"
-before=$(counter "$STRANGER_PLACE")
-moved=$SECONDS
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 within 30 chain_port "$NEW_PORT" || fail "the refusal woke no search that found the tool on its second port: $(dump chain-tool | grep chain-tool)"
 woke=$((SECONDS - moved))
-[ $(( $(counter "$STRANGER_PLACE") - before )) -ge 1 ] || fail "the engine counted no session refused for the stranger"
+refused=$(( $(counter "$STRANGER_PLACE") - before ))
+[ "$refused" -ge 1 ] || fail "the engine counted no session refused for the stranger"
+accepted=$(grep -c '^accepted ' <<<"$(stranger_log)" || true)
+[ "$accepted" -ge 1 ] || fail "the engine counted $refused sessions refused for the stranger, and the stranger accepted none"
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 within 10 tool_asked || fail "the tool on its second port was not asked for the shell's destination"
 received=$(grep -E '^bytes [0-9]+ [1-9]' <<<"$(stranger_log)" || true)
 [ -z "$received" ] || fail "the stranger on the tool's first port received bytes: $received"
-echo "ok: with the stranger on the tool's first port, the refusal woke a search that found the tool on its second port within ${woke} s, and the shell went through it; the stranger received no byte"
+echo "ok: with the stranger on the tool's first port, $refused sessions refused for it woke a search that found the tool on its second port within ${woke} s of the move, and the shell went through it; the stranger accepted $accepted connections and received no byte"
 # E9: the chain section says, in one calm line, that another app held the tool's port. The screen, in front since the
 # start, read the chain's setting before `chain-stored` changed it: it is left and opened again, as it reads its
-# settings at each start.
+# settings at each start. Opened again only once Android has stopped it: Android stops the screen under the launcher
+# only once the launcher is idle, and on CI run 50055542414 (Android 10) the screen, brought back one second after Home,
+# was still paused, so it resumed with no new start and showed the setting it had read before.
 adb shell input keyevent KEYCODE_HOME </dev/null
-sleep 1
+within 15 activity_stopped "$PKG/$NETWORK_SCREEN" || fail "the network screen did not stop within 15 s of Home"
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
 echo "ok: the chain section says that another app held the tool's port"

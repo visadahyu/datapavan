@@ -276,6 +276,35 @@ old_screens_gone() {
     within 10 no_screen_listed "$pkg" || echo "note: Android still lists a screen of $pkg 10 s after its processes ended" >&2
 }
 
+# The window manager's dump as it stands now: `dumpsys window` with its first section left out, the window state Android
+# saved at its last ANR ("WINDOW MANAGER LAST ANR"), which holds the mCurrentFocus= of that moment. After any ANR since
+# the boot, the first mCurrentFocus= of the whole dump is that one, a window that may no longer exist: on CI run
+# 50055542414 (Android 14) the memory measure read a launcher's window that neither the windows' list nor the check's log
+# held, for 10 s after the audit had taken the focus, and failed. Every reading of the window in front goes through it.
+window_dump_now() {
+    { adb shell dumpsys window </dev/null 2>/dev/null || true; } | tr -d '\r' |
+        awk '/^WINDOW MANAGER LAST ANR/ { skip = 1; next } skip && /^WINDOW MANAGER / { skip = 0 } !skip'
+}
+
+# True when the activity $1, "package/class" with the class in full, is stopped or gone: the activity manager's history
+# holds it only as stopped or being destroyed. Read whole: under pipefail, a grep -q that stops reading early fails the
+# pipe. Android stops the screen under a new one only once the new one is idle, so a screen left by Home or by another
+# app's screen can stay started, paused, for seconds; one brought back before its stop resumes with no new start
+# (verify-identity.sh, verify-tool-port.sh: CI run 50055542414, Android 10, a screen back one second after Home).
+activity_stopped() {
+    local pkg=${1%%/*} class=${1#*/} activities
+    case $class in "$pkg".*) class=${class#"$pkg"} ;; esac
+    activities=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 1
+    [ -n "$activities" ] || return 1
+    awk -v want=" $pkg/$class " '
+        /\* Hist +#[0-9]+: ActivityRecord\{/ { mine = index($0, want) > 0; next }
+        mine && $1 ~ /^state=/ {
+            if ($1 != "state=STOPPED" && $1 != "state=DESTROYING" && $1 != "state=DESTROYED") started = 1
+            mine = 0
+        }
+        END { exit started }' <<<"$activities"
+}
+
 # A check's failure for no_crash_since's status $1, the check $2 and the package $3: a crash, or a crash buffer that
 # could not be read, which says nothing either way.
 crash_said() {
@@ -490,8 +519,8 @@ dump_screen() {
             *'resource-id="android:id/aerr_wait"'*) ;;
             *) return 0 ;;
         esac
-        owner=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' |
-            sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([^}]*\)}.*/\1/p' | head -1) || owner=""
+        owner=$(window_dump_now | sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([^}]*\)}.*/\1/p' | head -1) ||
+            owner=""
         case $owner in
             "" | org.visadahyu.datapavan*) return 0 ;;
         esac
@@ -735,7 +764,7 @@ resumed_and_focused_before_12() {
     echo "${resumed:-none}"
     focus=$(record_named mCurrentFocus=Window "$1")
     if [ -z "$focus" ]; then
-        windows=$(adb shell dumpsys window </dev/null 2>/dev/null | tr -d '\r') || return 1
+        windows=$(window_dump_now) || return 1
         focus=$(record_named mCurrentFocus=Window "$windows")
         [[ -n $focus || $windows == *mCurrentFocus=* ]] || focus=$resumed
     fi

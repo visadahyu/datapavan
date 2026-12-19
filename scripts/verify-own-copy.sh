@@ -197,13 +197,50 @@ else
     not_on_version "a screenshot: Android tells apps of screenshots from Android 14"
 fi
 
-# A recording through MediaProjection, from Android 15.
+# A recording through MediaProjection, from Android 15. The fixture's PROJECT_MEDIA app-op spares Android's question,
+# so that the recording starts with no tap. On CI runs 49494248864 and 50055542414 (Android 15) Android showed its
+# consent screen anyway (SystemUI's MediaProjectionPermissionActivity on top, logPermissionRequestDisplayed), so no
+# recording began and the page, under the screen, was not read: the app-op had been written 20 ms after the install
+# returned and never read back. Now it is written until Android reads it allowed, at most five times two seconds apart;
+# where Android still shows its consent screen, the run says so, the screen is cancelled and the fixture asked once
+# more, and a second consent screen fails the step naming it and the app-op as Android reads it. What the page must
+# show is unchanged.
+projection_op() { adb shell appops get "$FIXTURE" PROJECT_MEDIA </dev/null | tr -d '\r' | paste -sd' ' -; }
+allow_projection() {
+    local _
+    for _ in 1 2 3 4 5; do
+        adb shell appops set "$FIXTURE" PROJECT_MEDIA allow </dev/null
+        sleep 2
+        grep -q 'PROJECT_MEDIA: allow' <<<"$(projection_op)" && return 0
+    done
+    return 1
+}
+consent_on_top() {
+    local activities
+    activities=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 1
+    grep -q 'ResumedActivity.*MediaProjectionPermissionActivity' <<<"$activities"
+}
+consent_gone() { ! consent_on_top; }
 if [ "$sdk" -ge 35 ]; then
     "$ROOT/scripts/recording-fixture/build.sh" >/dev/null
     adb install -r --no-incremental "$ROOT/build/recording-fixture/recording-fixture.apk" >/dev/null
-    adb shell appops set "$FIXTURE" PROJECT_MEDIA allow </dev/null
+    allow_projection || fail "Android did not read the recording fixture's PROJECT_MEDIA app-op as allowed: $(projection_op)"
     adb shell am start -n "$FIXTURE/.Start" </dev/null >/dev/null
-    section_has own-host "^Android says this screen is being recorded now" 20 || fail "a recording through MediaProjection is not on the page"
+    if ! section_has own-host "^Android says this screen is being recorded now" 20; then
+        consent_on_top || fail "a recording through MediaProjection is not on the page"
+        said="Android showed its consent screen for the recording fixture, whose PROJECT_MEDIA app-op it read as: $(projection_op)"
+        echo "::warning title=Android's consent screen for the recording fixture::$said; cancelled and asked once more (docs/ci-flakes.md, CI run 50055542414)"
+        echo "  note: $said; cancelled and asked once more" >&2
+        adb shell input keyevent KEYCODE_BACK </dev/null
+        adb shell am force-stop "$FIXTURE" </dev/null
+        within 10 consent_gone || fail "Android's consent screen for the recording fixture did not go after Back"
+        allow_projection || fail "Android did not read the recording fixture's PROJECT_MEDIA app-op as allowed: $(projection_op)"
+        adb shell am start -n "$FIXTURE/.Start" </dev/null >/dev/null
+        if ! section_has own-host "^Android says this screen is being recorded now" 20; then
+            ! consent_on_top || fail "a recording through MediaProjection is not on the page: Android showed its consent screen again, the fixture's PROJECT_MEDIA app-op reading $(projection_op)"
+            fail "a recording through MediaProjection is not on the page"
+        fi
+    fi
     adb shell am force-stop "$FIXTURE" </dev/null
     for _ in $(seq 1 15); do
         texts_under own-host | grep -q "being recorded now" || break

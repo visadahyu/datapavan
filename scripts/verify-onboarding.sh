@@ -127,7 +127,7 @@ tile_log() { tag_log DatapavanTile; }
 last_tile() { tile_log | grep "^tile $1 state" | tail -1; }
 # The window with the focus, as "package/class", from the window manager's dump, which Android 11 to 17 all print
 # (adb-ui.sh's resumed_and_focused reads topResumedActivity, which Android 11's dump lacks).
-focused() { adb shell dumpsys window </dev/null | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\)}.*/\1/p' | head -1; }
+focused() { window_dump_now | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\)}.*/\1/p' | head -1; }
 top_is() { [ "$(focused)" = "$1" ]; }
 # Presses Back and waits until the window $1 has the focus.
 back_to_window() {
