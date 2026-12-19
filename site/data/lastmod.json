@@ -25,7 +25,7 @@
  },
  "/ar/news/": {
   "date": "2026-12-19",
-  "sha256": "e50f22a2fe1a8514d7a194a539c78985177fd6d06f0e4754de6f5d407ea50b46"
+  "sha256": "970f08a309b30cd788fdc65c68471f388af42f3909aa5b48b45ba7a972a6bef2"
  },
  "/ar/phone-search/": {
   "date": "2026-12-11",
@@ -57,7 +57,7 @@
  },
  "/de/news/": {
   "date": "2026-12-19",
-  "sha256": "3f6555512ca802f92fc1e56dca7a14cddddacc49bc9383b855f7dbe7610e62cb"
+  "sha256": "70ec24d3072d7a84abe6b8f75945d61571e477035b0bcdaefc5505681ecbf9a7"
  },
  "/de/phone-search/": {
   "date": "2026-12-11",
@@ -85,7 +85,7 @@
  },
  "/es/news/": {
   "date": "2026-12-19",
-  "sha256": "a66c3e38328aa096807124df699d3e8adab61f7d4fac83f1e5c328c08b0d0d37"
+  "sha256": "13e6927f8bd94b9e928b4f12a2b023f5388c2cf9dddc9c7c39f76179370f53f4"
  },
  "/es/phone-search/": {
   "date": "2026-12-11",
@@ -113,7 +113,7 @@
  },
  "/fa/news/": {
   "date": "2026-12-19",
-  "sha256": "1e8eb6cd432b671051f984525792704e52d73e7fef4935707fb2e4ce32854467"
+  "sha256": "8a35e1a0a54fb22b56e4945f35d004029fc416bdd09fb82f15d46535c5cc6dad"
  },
  "/fa/phone-search/": {
   "date": "2026-12-11",
@@ -141,7 +141,7 @@
  },
  "/fr/news/": {
   "date": "2026-12-19",
-  "sha256": "51f874e40b874e9fcadd3365215d64ca38c5f69d2717a8a49ff145e40240ac62"
+  "sha256": "7f4c621256fe6781bd0a4fbff6d51c4951ff3443662150682d431a3949f3723d"
  },
  "/fr/phone-search/": {
   "date": "2026-12-11",
@@ -357,7 +357,7 @@
  },
  "/news/": {
   "date": "2026-12-19",
-  "sha256": "bb149001ea9e18b61f38e7b710d76b2377ee35fd70bbadb70331f94d2fb1dd40"
+  "sha256": "e21d7074b8e8671a274d03759116e9f152c47cece467d8f3387b83ba0244f4e9"
  },
  "/phone-search/": {
   "date": "2026-12-11",
@@ -385,7 +385,7 @@
  },
  "/ru/news/": {
   "date": "2026-12-19",
-  "sha256": "34e7197388f9bd40020692222c00fef29cb766e835c157e1792017a63139b4d5"
+  "sha256": "4cf5cabbcab2657144190da88d8e8e8821bce369d45d5ceeff596da1237a6325"
  },
  "/ru/phone-search/": {
   "date": "2026-12-11",
@@ -413,7 +413,7 @@
  },
  "/zh/news/": {
   "date": "2026-12-19",
-  "sha256": "85d68c709fcb826e41d39e5fc7a0242a9bc38f0c3d1e1532303fa5cdec2c915b"
+  "sha256": "52d4a94b7350724988a76523c33d220b55b143d73c4befca744aa2edbf7d076e"
  },
  "/zh/phone-search/": {
   "date": "2026-12-11",
