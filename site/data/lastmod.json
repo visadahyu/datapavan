@@ -33,7 +33,7 @@
  },
  "/ar/privacy/": {
   "date": "2026-12-19",
-  "sha256": "c5030cb12549bdc725a340a232f9a01c66ad37c9df56cbe0bb1a00da9a4a0430"
+  "sha256": "4b86143c98f146bedfe94caac027b481eec30d65fced0c82a5ae6a11ddd9712b"
  },
  "/bots/": {
   "date": "2026-11-23",
@@ -65,7 +65,7 @@
  },
  "/de/privacy/": {
   "date": "2026-12-19",
-  "sha256": "450ce427667993427171116d780ab3ee116c2b0536ee000312f65f5d80c98aae"
+  "sha256": "f78250863179cc34f46079812713908409e1225baf9a05e4835ee64885516ef5"
  },
  "/es/": {
   "date": "2026-12-13",
@@ -93,7 +93,7 @@
  },
  "/es/privacy/": {
   "date": "2026-12-19",
-  "sha256": "db94b4fc818e914af965fa0b26d0ecad6bd8ba2a5d767172fb79e5ea8c620a1a"
+  "sha256": "5fedaac7dd67e628249c5c9f261b3f6246bcf08d1c6704424185241bb0abc8ed"
  },
  "/fa/": {
   "date": "2026-12-13",
@@ -121,7 +121,7 @@
  },
  "/fa/privacy/": {
   "date": "2026-12-19",
-  "sha256": "5f2487f515cb7ddde9168200ed44baf8568f4f35b05591cd5a3ffae4fbf4d260"
+  "sha256": "ad7c349d90971557789fe10cd43ea9d175b08478e35f2399dcfb63603a22c8c0"
  },
  "/fr/": {
   "date": "2026-12-13",
@@ -149,7 +149,7 @@
  },
  "/fr/privacy/": {
   "date": "2026-12-19",
-  "sha256": "42c9296a0982fc5de3974b4d48200e381c9a2f256157b9fe34eb19d9ee1df959"
+  "sha256": "584aacb81e4f0bfe8a82593fe656cd9fe183bb85d0f513c1be3063870ec4284f"
  },
  "/guides/": {
   "date": "2026-11-26",
@@ -393,7 +393,7 @@
  },
  "/ru/privacy/": {
   "date": "2026-12-19",
-  "sha256": "7b79b4468690a52df1b633c1c5a8020182d22878897f168d6c9d941de0b4455e"
+  "sha256": "5155505e28f39db5de8ada4a8250689e72e14d16bb22f099d20ea3d05b557eec"
  },
  "/zh/": {
   "date": "2026-12-13",
@@ -421,6 +421,6 @@
  },
  "/zh/privacy/": {
   "date": "2026-12-19",
-  "sha256": "e8739b55c8a250c19efc5e74ba7bd3ccaa3472a087133fc5627c81302e6c4476"
+  "sha256": "ac2e386c9f9e10ced1a3efdcd1cbc9804801b9faf0245901cf00db713c2b91f6"
  }
 }
