@@ -30,11 +30,12 @@
 #                                        earlier pass against a small repository built for the test
 #
 # The emulator checks run on Android 15 (CI's image of every push) and, in the versions lane, on the other versions of
-# scripts/emulator-images.tsv: Android 10, 12, 14 and 17 (ADR 0039, gate 3; BH1, unit 3). The versions lane runs on
+# scripts/emulator-images.tsv: Android 10, 12 and 14 (ADR 0039, gate 3; BH1, unit 3; Android 17 left it on 2026-12-17,
+# docs/ci-flakes.md says why). The versions lane runs on
 # pushes to the branch main follows (VERSIONS_BRANCH, gate2) and to main itself, where a path the emulator checks read
 # differs from the nearest earlier commit whose run passed every shard on every version, and in the weekly run and a
-# run by hand, whatever changed. Every other branch's push runs Android 15 alone: five versions on every push would
-# be some fifty emulator jobs a push against the organisation's twenty at once, and would hold every other push behind
+# run by hand, whatever changed. Every other branch's push runs Android 15 alone: four versions on every push would
+# be some forty emulator jobs a push against the organisation's twenty at once, and would hold every other push behind
 # them. main moves only to a commit whose run on VERSIONS_BRANCH passed, so every commit of main has passed every
 # version, and so has every release tagged on it. The wireguard shard has a proof of its own on the other versions, as on
 # Android 15 (wireguard-versions: the build and the wireguard shard passed on each of them), and runs there where a path
@@ -452,10 +453,10 @@ TABLE
         grep -qxF "    name: emulator \${{ matrix.shard }}\${{ matrix.suffix != '' && format(' on Android {0}', matrix.android) || '' }}" "$ROOT/.github/workflows/ci.yml" &&
         [ "$(shards_json true true)" = "[$(sed 's/.*/"&"/' <<<"$listed" | paste -sd,)]" ] &&
         [ "$(matrix_json true true true true | python3 -I -c 'import json, sys; [print(e["shard"], e["api"], e["android"]) for e in json.load(sys.stdin)]')" = "$expected" ] &&
-        [ "$(other_versions | cut -d' ' -f1 | paste -sd' ')" = "10 12 14 17" ]; then
-        echo "ok: ci.yml's matrix runs the shards this rule chooses from scripts/emulator-shard.sh's list, on Android 15 and in the versions lane on 10, 12, 14 and 17, each on its pinned image, in jobs named as the proofs read them"
+        [ "$(other_versions | cut -d' ' -f1 | paste -sd' ')" = "10 12 14" ]; then
+        echo "ok: ci.yml's matrix runs the shards this rule chooses from scripts/emulator-shard.sh's list, on Android 15 and in the versions lane on 10, 12 and 14, each on its pinned image, in jobs named as the proofs read them"
     else
-        echo "ci.yml's matrix is not the rule's shards on their pinned images, its jobs are not named as the proofs read them (\"emulator <shard>\", \"emulator <shard> on Android <n>\"), or they are not scripts/emulator-shard.sh's list ($(echo $listed)) on Android 15, 10, 12, 14 and 17" >&2
+        echo "ci.yml's matrix is not the rule's shards on their pinned images, its jobs are not named as the proofs read them (\"emulator <shard>\", \"emulator <shard> on Android <n>\"), or they are not scripts/emulator-shard.sh's list ($(echo $listed)) on Android 15, 10, 12 and 14" >&2
         failed=1
     fi
 
@@ -622,16 +623,16 @@ wg_only        false build=true emulator=true wireguard=true versions=false wire
 not_wg         false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding"] matrix=10
 wg_failed      false build=true emulator=false wireguard=true versions=false wireguard-versions=false shards=["wireguard"] matrix=1
 wg_failed_docs false build=true emulator=false wireguard=true versions=false wireguard-versions=false shards=["wireguard"] matrix=1
-full           true  build=true emulator=false wireguard=false versions=true wireguard-versions=true shards=[] matrix=44
+full           true  build=true emulator=false wireguard=false versions=true wireguard-versions=true shards=[] matrix=33
 vfull          true  build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 vdocs          true  build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 vdocs          false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-vapp           true  build=true emulator=true wireguard=true versions=true wireguard-versions=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"] matrix=55
+vapp           true  build=true emulator=true wireguard=true versions=true wireguard-versions=true shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"] matrix=44
 vapp           false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","activity","audit","audit-data","screens","dns","proxies","blocking","profile","onboarding","wireguard"] matrix=11
-vpart_docs     true  build=true emulator=false wireguard=false versions=true wireguard-versions=false shards=[] matrix=40
+vpart_docs     true  build=true emulator=false wireguard=false versions=true wireguard-versions=false shards=[] matrix=30
 vpart_docs     false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-vwg            true  build=true emulator=false wireguard=false versions=false wireguard-versions=true shards=[] matrix=4
-vwg_docs       true  build=true emulator=false wireguard=false versions=false wireguard-versions=true shards=[] matrix=4
+vwg            true  build=true emulator=false wireguard=false versions=false wireguard-versions=true shards=[] matrix=3
+vwg_docs       true  build=true emulator=false wireguard=false versions=false wireguard-versions=true shards=[] matrix=3
 vwg_docs       false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 CASES
     [ "$failed" = 0 ] || { echo "ci-scope.sh: the rule's tests failed" >&2; return 1; }

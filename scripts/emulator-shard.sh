@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The emulator checks in shards, each for an emulator of its own: CI runs one job per shard and Android version
-# (scripts/ci-scope.sh's matrix: Android 15, and 10, 12, 14 and 17 in its versions lane), and
+# (scripts/ci-scope.sh's matrix: Android 15, and 10, 12 and 14 in its versions lane), and
 # scripts/emulator-shards.sh runs them on local emulators side by side. Which check is in which shard is
 # written only here. Each shard starts on a freshly booted emulator and installs what it tests; within a
 # shard the checks run in this order, each resetting what it changed, as they did in one job before

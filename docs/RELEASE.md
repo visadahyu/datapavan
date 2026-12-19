@@ -173,15 +173,18 @@ paper, never typed on an online computer; no dice and no printed word list (the 
    (2026-11-07, with the 64-bit build too). For a release of Datapavan Advanced, `python3 -I scripts/dns-latency.py`
    on a residential network measures the names of direct apps against plain DNS and fails when the default ODoH pair
    is over the speed budget of [ADR 0039](decisions/0039-release-gates.md) or does not answer; its output goes into
-   the release notes' record. CI must be green on the release commit, every emulator shard on Android 10, 12, 14, 15
-   and 17 among it (gate 3 of [ADR 0039](decisions/0039-release-gates.md)). Gate 3's evidence is a run of the workflow
+   the release notes' record. CI must be green on the release commit, every emulator shard on Android 10, 12, 14 and
+   15 among it (gate 3 of [ADR 0039](decisions/0039-release-gates.md)). Gate 3's evidence is a run of the workflow
    started by hand on the release commit, which runs every shard on every version whatever changed, and the release's
    record names that run. The runs of the branch main follows (`gate2`) are not that evidence: they skip what an earlier
    tree passed, so a documents-only commit's run carries nothing and rests on an earlier tree's proof. The notes name
-   gate 3 as partly met, Android 11, 13 and 16 not being in CI, and name each `KNOWN FAILURE` line of that run (listed
+   gate 3 as partly met, Android 11, 13, 16 and 17 not being in CI, and name each `KNOWN FAILURE` line of that run (listed
    in its jobs' summaries), with its version: Android 12 to 14 deleting the lock's key with the screen lock, and
    refusing a key tied to the screen lock while the phone has none ([ci-flakes.md](ci-flakes.md), "Known failures of
-   Android"). A CI check that failed
+   Android"). Android 17 left CI's emulator checks on 2026-12-17, once CI's pinned Android 17 image lost its package
+   service to its emulator's graphics on every shard under two GPU modes; it comes back with a newer emulator build for
+   Android 17 alone, another GPU mode such as `guest`, or a google_apis 37 image that does not abort, each proved by a
+   run of every shard ([ci-flakes.md](ci-flakes.md), run 50055542414). A CI check that failed
    while nothing it tests had changed goes into [ci-flakes.md](ci-flakes.md), with the run, the check, its
    cause and its fix, before the run is repeated.
 

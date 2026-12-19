@@ -9,9 +9,10 @@ name: CI
 # the code, the published keys, the translations and the website (scripts/check.sh data). The build and
 # the emulator checks run when the commit changes what they test, by the rule in scripts/ci-scope.sh. The
 # emulator checks run in parallel shards (scripts/emulator-shard.sh), each on an emulator of its own: on Android 15
-# for every push that needs them, and on Android 10, 12, 14 and 17 too (ADR 0039, gate 3; BH1, unit 3) for pushes to
+# for every push that needs them, and on Android 10, 12 and 14 too (ADR 0039, gate 3; BH1, unit 3) for pushes to
 # the branch main follows and to main, in the weekly run and in a run started by hand, which is a release's gate 3.
-# Each version's system image is pinned (scripts/emulator-images.tsv). A tag points at a commit that CI has already
+# Each version's system image is pinned (scripts/emulator-images.tsv). Android 17 left the versions lane on 2026-12-17
+# (docs/ci-flakes.md says why and what would bring it back). A tag points at a commit that CI has already
 # checked on its branch, so a tag runs nothing.
 #
 # A check that fails without a change to what it tests is a flake: it goes into docs/ci-flakes.md, with
@@ -432,10 +433,11 @@ jobs:
   # - wireguard: the network part's WireGuard upstream and the import of its configurations against the lab's peers of the
   #   kernel's WireGuard on the runner (scripts/verify-wireguard.sh, verify-wireguard-import.sh), only where the
   #   scope rule's WireGuard checks run, and in the weekly run.
-  # Each shard runs on Android 15 ("emulator <shard>"), and in the versions lane on Android 10, 12, 14 and 17 as well
+  # Each shard runs on Android 15 ("emulator <shard>"), and in the versions lane on Android 10, 12 and 14 as well
   # ("emulator <shard> on Android <n>"; the wireguard shard by its own proof there), each on the google_apis x86_64 image
   # of its API level at the revision and build scripts/emulator-images.tsv pins, which the shard checks before any check
-  # runs; Android 11, 13 and 16 are not in CI, so gate 3 stays partly unmet. A check that cannot run on a version says NOT
+  # runs; Android 11, 13, 16 and 17 are not in CI, so gate 3 stays partly unmet (Android 17 since 2026-12-17: its
+  # emulator's graphics aborted on CI's pinned image, docs/ci-flakes.md). A check that cannot run on a version says NOT
   # RUN with the reason it established, and one that meets a known failure of Android's says KNOWN FAILURE with its
   # evidence and asserts the app's answer to it (docs/ci-flakes.md), and passes; every other check must pass there. Each
   # such line is listed in the job's summary.
@@ -623,7 +625,7 @@ jobs:
         timeout-minutes: 50
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          # The API level of the version's image ("37.0" for Android 17, the SDK's name of its line).
+          # The API level of the version's image (scripts/emulator-images.tsv).
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
@@ -645,19 +647,7 @@ jobs:
           # AVDs have four.
           cores: 4
           ram-size: 4096M
-          # Android 17's data partition: at its default, its /data was full at the first boot and every shard failed at
-          # its first install ("Requested internal only, but not enough space", CI run 49556583015; installd: "/data has
-          # 0 free"). Android 17 (the local dp-api37-16k, a Play image with more apps than CI's) used 2.0 GB of /data
-          # after its first boot and 2.3 GB with the shards' two debug APKs (2026-12-17), so 6 GB leaves the checks,
-          # their fixtures and logs over 3.5 GB. The other versions keep the size their shards passed with.
-          disk-size: ${{ matrix.api == '37.0' && '6G' || '' }}
-          # Android 17's graphics, on trial (the maintainer, 2026-12-17: one trial, then out): under swiftshader_indirect
-          # its SurfaceFlinger aborted 5 to 10 times a job ("Assertion failed:
-          # !rcEnc->featureInfo()->hasReadColorBufferDma", CI run 50034443557), and the system server restarted with it,
-          # so every shard failed. Android 17 tries swangle_indirect (SwiftShader through ANGLE); if it fails the same
-          # way, Android 17 leaves the versions lane with the notes saying so. The other versions keep the mode their
-          # shards and Android 15's memory baseline passed with.
-          emulator-options: -no-window -gpu ${{ matrix.api == '37.0' && 'swangle_indirect' || 'swiftshader_indirect' }} -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
           # The runner's emulator listens on its default port: the shard runs only on a serial it is given. Once the
           # shard passed, the emulator is stopped within a bound (scripts/emulator-stop.sh, docs/ci-flakes.md). The shard
           # has 44 minutes of the step's 50, the rest being the image's pin and the boot: at that bound its process group

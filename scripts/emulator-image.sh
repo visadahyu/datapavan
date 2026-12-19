@@ -131,22 +131,30 @@ fingerprint_of() {
 
 run_tests() {
     local failed=0 work line out sdk35 repo
-    # The table: five versions, each field in its form.
-    [ "$(rows | wc -l)" = 5 ] || { echo "the table has $(rows | wc -l) rows, not 5" >&2; failed=1; }
+    work=$(mktemp -d)
+    trap "rm -rf '$work'" EXIT
+    # The table: four versions in the lane, each field in its form, and Android 17's row kept out of it behind "#17"
+    # (docs/ci-flakes.md, run 50055542414), checked here with its mark taken off, so that it is still in its form the day
+    # it returns, and read by nothing else: no list, pin or fingerprint answers for it.
+    [ "$(rows | wc -l)" = 4 ] || { echo "the table has $(rows | wc -l) rows, not 4" >&2; failed=1; }
+    [ "$(grep -c '^#17	37\.0	' "$TABLE")" = 1 ] || { echo "the table does not keep Android 17's row behind its mark" >&2; failed=1; }
+    sed 's/^#\(17	37\.0	\)/\1/' "$TABLE" >"$work/with17.tsv"
     while IFS= read -r line; do
         grep -qP '^\d+\t\d+(\.\d+)?\tandroid-\d+(\.\d+)?\t\d+\tx86_64-\d+(\.\d+)?_r\d+\.zip\t[0-9a-f]{40}\t\d+\tgoogle/sdk_gphone[a-z0-9_]*/[a-z0-9_]+:\d+/[A-Z0-9.]+/\d+:userdebug/dev-keys$' <<<"$line" ||
             { echo "a row of the table is not in its form: $line" >&2; failed=1; }
         # The fingerprint's version is the row's Android version.
         grep -qP "^$(cut -f1 <<<"$line")\t.*:$(cut -f1 <<<"$line")/" <<<"$line" ||
             { echo "a row's fingerprint is not of its Android version: $line" >&2; failed=1; }
-    done < <(rows)
+    done < <(TABLE="$work/with17.tsv" rows)
     [ "$(row 35 | cut -f1)" = 15 ] || { echo "API 35 is not Android 15 in the table" >&2; failed=1; }
-    [ "$(fingerprint_of 37)" = "$(row 37.0 | cut -f8)" ] && [ "$(fingerprint_of 29)" = "$(row 29 | cut -f8)" ] ||
-        { echo "fingerprint does not find the rows of API levels 37 and 29" >&2; failed=1; }
+    [ -z "$(row 37.0)" ] && ! fingerprint_of 37 >/dev/null 2>&1 && ! rows | grep -q '^17	' ||
+        { echo "Android 17's row, kept out of the lane, is read" >&2; failed=1; }
+    # An api-level with a minor part, as 37.0, is found by the device's whole API level, 37.
+    [ "$(TABLE="$work/with17.tsv" fingerprint_of 37)" = "$(TABLE="$work/with17.tsv" row 37.0 | cut -f8)" ] &&
+        [ "$(fingerprint_of 29)" = "$(row 29 | cut -f8)" ] ||
+        { echo "fingerprint does not find the rows of API levels 37 (with Android 17's row) and 29" >&2; failed=1; }
     ! fingerprint_of 30 >/dev/null 2>&1 || { echo "fingerprint answers for API level 30, which the table does not hold" >&2; failed=1; }
 
-    work=$(mktemp -d)
-    trap "rm -rf '$work'" EXIT
     sdk35="$work/sdk/system-images/android-35/google_apis/x86_64"
     fake_sdk() { # $1: package.xml's revision, $2: build.prop's fingerprint, $3: source.properties' Pkg.Revision
         rm -rf "$work/sdk" "$work/avd"

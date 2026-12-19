@@ -149,7 +149,7 @@ The emulator's build is pinned in ci.yml (`emulator-build: 16970787`, Android Em
 image was not pinned until BH1's unit 3: on CI it was the SDK's newest of its line. Since then it is pinned by its
 revision (`scripts/emulator-images.tsv`: Android 15's google_apis x86_64 image, revision 9, the baseline's
 `AE3A.240806.043/12960925`), and the AVD boots that revision whatever sdkmanager fetched (`scripts/emulator-image.sh`).
-The activity shard also runs on Android 10, 12, 14 and 17 in CI's versions lane, whose images are not the baseline's:
+The activity shard also runs on Android 10, 12 and 14 in CI's versions lane, whose images are not the baseline's:
 there the baseline is not compared, and the budget gates as on any image other than CI's (above); the run says so in a
 notice, not in the warning that asks for a new baseline, which stays for Android 15's image. CI's first run with the measure (46981266974, 2026-12-02)
 ran the baseline's image (the same fingerprint) and device, and read what this computer reads: 27.9, 25.9, 31.7 and
