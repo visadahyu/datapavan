@@ -497,7 +497,10 @@ selftest() {
 }
 
 # Restarts target-a, whose key is new at each start, and waits until it serves other configs (W8's fix round, review
-# S-M1: the emulator check's key rotation).
+# S-M1: the emulator check's key rotation), then until a query through the relay with the new key answers, at most ten
+# tries a second apart: the relay's way to the restarted target is made again before the check's lookup, so that the
+# network part's query with the key of before meets target-a's 401 as promptly as before the restart, not after the
+# hedge to the other pair has answered (CI run 50458609334, Android 10; scripts/verify-dns.sh, step 10).
 rotate() {
     need_running
     local before after
@@ -507,7 +510,15 @@ rotate() {
         after=$(odoh configs --ca "$CA" --connect "127.0.0.1:$(port_of target-a)" --host target-a.dnslab.test 2>/dev/null || true)
         if [[ "$after" =~ ^[0-9a-f]+$ ]] && [ "$after" != "$before" ]; then
             say "== target-a serves a new key"
-            return
+            for _ in $(seq 1 10); do
+                if odoh_query target-a --configs "$after" 2>/dev/null | grep 'a=10.53.1.1$' >/dev/null; then
+                    say "== target-a answers through the relay with its new key"
+                    return
+                fi
+                sleep 1
+            done
+            say "!! target-a did not answer through the relay with its new key"
+            exit 1
         fi
         sleep 1
     done
