@@ -185,6 +185,10 @@ EXPECTED=$(python3 -I "$ROOT/scripts/android-labels.py" --expected "$API")
 adb shell pm clear "$PKG" >/dev/null
 # Basic asks ADR 0047's question at its first open (W9, part 3): answered off by its file, as the checks of ordinary use.
 profile_off "$PKG"
+# The clear's old screens let go first (adb-ui.sh's old_screens_gone): on CI run 50491569822 (Android 14) the removal of
+# the cleared task timed out a second later and killed the process just started for the new one ("Destroy timeout of
+# remove-task", "start not valid, killing"), and the start waited on a splash with no process until its bound.
+old_screens_gone "$PKG"
 timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" >/dev/null
 read_dump=""
 for _ in $(seq 1 10); do

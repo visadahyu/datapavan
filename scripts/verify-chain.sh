@@ -623,7 +623,10 @@ tap_tag() {
 # of the row's, so a dump read alone told the button as no one's. A dump that shares no line with the one above it
 # starts the walk again from itself, said on stderr. The walk's dumps are kept as $SCREENS/more.N.xml.
 tap_more_places() {
-    local at="" previous="" step bounds height walk=() last="" gap
+    # The app's package kept apart: `set -- $at` below gives the positional parameters to the button's bounds, and the
+    # read after the move from the bottom edge took the bounds' first number for the package until CI run 50491569822
+    # (Android 15 and 12: "the button went from the screen when it was moved up", the button in the moved dump).
+    local app=$1 at="" previous="" step bounds height walk=() last="" gap
     more_in_walk() {
         at=$(python3 -I "$ROOT/scripts/now-screen.py" --more-at "${walk[@]}" "$1" 2>"$SCREENS/more.err") || at=""
         gap=$(sed -n 's/^gap //p' "$SCREENS/more.err")
@@ -635,10 +638,10 @@ tap_more_places() {
         last="$SCREENS/more.$step.xml"
         adb shell cat "$DUMP" >"$last" 2>/dev/null || continue
         walk+=("$last")
-        more_in_walk "$1"
+        more_in_walk "$app"
         [ -z "$at" ] || break
     done
-    [ -n "$at" ] || { echo "tap_more_places: no button for more places in $1's row, from the list's top down" >&2; return 1; }
+    [ -n "$at" ] || { echo "tap_more_places: no button for more places in $app's row, from the list's top down" >&2; return 1; }
     # The same place read again, the walk's last dump replaced by a fresh one.
     for _ in 1 2 3 4 5; do
         [ "$at" = "$previous" ] && break
@@ -646,10 +649,10 @@ tap_more_places() {
         sleep 1
         dump_screen || continue
         adb shell cat "$DUMP" >"$last" 2>/dev/null || continue
-        more_in_walk "$1"
+        more_in_walk "$app"
     done
     if [ -z "$at" ] || [ "$at" != "$previous" ]; then
-        echo "tap_more_places: $1's button for more places did not stay in one place over 5 dumps a second apart (at ${at:-nowhere}, before ${previous:-nowhere})" >&2
+        echo "tap_more_places: $app's button for more places did not stay in one place over 5 dumps a second apart (at ${at:-nowhere}, before ${previous:-nowhere})" >&2
         return 1
     fi
     set -- $at
@@ -662,7 +665,7 @@ tap_more_places() {
         last="$SCREENS/more.moved.xml"
         adb shell cat "$DUMP" >"$last" 2>/dev/null || true
         walk+=("$last")
-        more_in_walk "$1"
+        more_in_walk "$app"
         [ -n "$at" ] || { echo "tap_more_places: the button went from the screen when it was moved up from the bottom edge" >&2; return 1; }
         set -- $at
     fi
