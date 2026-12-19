@@ -8,7 +8,9 @@ Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapav
 - **Aktualisiert:** 2026-12-09, mit den Zeilen zu Datapavan Advanced für Version 0.2.0, die noch nicht veröffentlicht
   ist, mit dem, was die Prüfung über die Identität des Telefons liest (ADR 0056), der Frage, die beide Editionen zuerst
   stellen (ADR 0047), den Anzeichen zur eigenen Kopie von Datapavan, mit den Screenshots und Aufzeichnungen, die
-  Android ihr meldet (ADR 0040), und den Benachrichtigungen und Netzwerkberechtigungen von Advanced
+  Android ihr meldet (ADR 0040), und den Benachrichtigungen und Netzwerkberechtigungen von Advanced; und 2026-12-19, mit
+  Androids Aufzeichnung der letzten Nutzung von Mikrofon und Kameras durch jede App und ihres letzten Lesens der
+  Zwischenablage, über eine Berechtigung, die Sie per USB erteilen (ADR 0060)
 - **Verantwortlich:** der Maintainer von Datapavan (mehdashti), bis die Visadahyu-Stiftung gegründet ist
 
 **Datapavan sammelt keine Daten über Sie.**
@@ -74,6 +76,19 @@ eingeschaltet sind.
 Datapavan fragt Android nie nach der IMEI oder der Seriennummer des Telefons, die Android ihm vorenthält. Die Angabe
 der Hardware kann eine Nummer der sicheren Hardware selbst enthalten; Datapavan prüft sie und behält nichts davon.
 Nichts davon wird behalten oder gesendet: Jede Prüfung liest es neu.
+
+**Androids Aufzeichnung der letzten Nutzung von Mikrofon und Kameras durch jede App, und der Zwischenablage** (ab
+0.2.2, nur wenn Sie es erlauben): Wenn Sie Datapavan die Berechtigung `GET_APP_OPS_STATS` einmal per USB von einem
+Computer aus erteilen, mit seiner Anleitung, zeigt die Seite jeder App, wann diese App zuletzt das Mikrofon oder eine
+Kamera genutzt und wann sie zuletzt die Zwischenablage gelesen hat, so wie Android es aufgezeichnet hat, und Datapavan
+Advanced nennt die App, die aufgenommen hat, wo eine passt. Für die Zwischenablage zeigt es nur den Zeitpunkt: nie,
+was in der Zwischenablage stand, denn das liest Datapavan nie. Unter Android 10, das jede Anfrage einer App nach der
+Zwischenablage aufzeichnet, auch eine abgelehnte, sagt die Seite, wann die App zuletzt danach gefragt hat. Datapavan
+behält nichts davon: Android führt diese Aufzeichnung, und Datapavan liest sie, wenn es sie anzeigt, jeweils eine Art
+der Nutzung, nur die des Mikrofons, der Kameras und der Zwischenablage. Mit „Nichts auf diesem Telefon behalten“ zeigt
+es nur, was Androids eigene Datenschutzbildschirme jedem zeigen, der das Telefon entsperrt: die letzten 24 Stunden ab
+Android 12, nichts unter 10 und 11 und nichts von der Zwischenablage, von deren Lesen Androids Bildschirme keine
+Aufzeichnung zeigen. Datapavan Basic aus Google Play fragt nicht danach.
 
 **Datapavan Advanced behält ab 0.2.0 außerdem:**
 
@@ -331,6 +346,7 @@ Kamera-Berechtigung: Die eigene Kamera-App des Telefons nimmt das Foto dafür au
 | Internet | Den Datenverkehr anderer Apps durch die lokale Firewall weiterleiten. Datapavan Basic fragt nie danach | Datapavan Advanced, ab 0.2.0 |
 | Benachrichtigungen (von Ihnen erteilt, ab Android 13) | Zwei Hinweise zu den WireGuard-Konfigurationen: wenn eine, die unter „Nichts auf diesem Telefon behalten“ gespeichert ist, darauf wartet, dass Sie das Telefon entsperren, und wenn Datapavan nicht mehr öffnen kann, was es gespeichert hat, und Ihre Apps zurückhält, bis Sie wählen. Einer, wenn Datapavan seine eigenen Einstellungen nicht mehr öffnen kann, etwa nachdem der Schlüsselspeicher des Telefons zurückgesetzt wurde, und Ihre Apps zurückhält, bis Sie wählen. Wenn Sie ihn einschalten, einer, solange die Namen, nach denen Apps fragen, die direkt gehen, an den Resolver Ihres Netzwerks gehen, weil kein verschlüsselter Weg antwortet. Wenn Sie die Zusammenfassung wählen, und nur ohne „Nichts auf diesem Telefon behalten“: wie viele Apps, die Sie nicht benutzt haben, in den letzten 10 Minuten Daten gesendet haben, und wie viel, auf dem Sperrbildschirm ausgeblendet und nicht an eine gekoppelte Wear-OS-Uhr gesendet. Keiner davon nennt eine App, einen Anbieter oder eine Konfiguration | Datapavan Advanced, ab 0.2.0 |
 | Lokales Netzwerk (von Ihnen erteilt, ab Android 17, das diese Berechtigung unter „Geräte in der Nähe“ aufführt) | Ab Android 17 prüft Android den Datenverkehr, den Apps an Ihr lokales Netzwerk senden (einen Drucker, einen Fernseher, die Seite des Routers), als Datenverkehr von Datapavan Advanced, weil er das Telefon über das VPN von Datapavan verlässt. Mit dieser Berechtigung leitet Datapavan diesen Datenverkehr für die Apps weiter, die die Berechtigung selbst haben, und verweigert ihn den anderen, wie Android es tun würde. Datapavan fragt bei der Einrichtung und in „Now“ danach | Datapavan Advanced, ab 0.2.0 |
+| Androids Aufzeichnung der App-Vorgänge (`GET_APP_OPS_STATS`; von Ihnen per USB erteilt, von einem Computer aus, nie in der App) | Die letzte Nutzung von Mikrofon und Kameras durch jede App lesen, und wann sie zuletzt die Zwischenablage gelesen hat (nie, was darin stand), aus Androids eigener Aufzeichnung, jeweils eine Art der Nutzung. Wer diese Berechtigung hält, könnte die letzte Nutzung jeder Art von Zugriff durch jede App lesen, etwa Standort, Kontakte, SMS oder Anrufliste; Datapavan liest nur die des Mikrofons, der Kameras und der Zwischenablage. Sie bewirkt nichts, bis Sie sie erteilen, und Sie können sie durch Deinstallieren zurücknehmen | Beide Editionen ab 0.2.2, von GitHub, F-Droid und Obtainium; nicht Datapavan Basic aus Google Play |
 | Netzwerkstatus ändern | Nur unter Android 10 und 11: dem Netzwerk unter dem VPN (WLAN oder mobile Daten) folgen, wenn es wechselt, weil die eigenen Verbindungen von Datapavan in seinem eigenen VPN laufen. Ab Android 12 wird diese Berechtigung nicht angefordert | Datapavan Advanced, ab 0.2.0 |
 
 ## Optionale Aktualisierungen der Tracker-Listen (geplant)
