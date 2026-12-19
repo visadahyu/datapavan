@@ -32,9 +32,10 @@ intake of the field's feeds fills a private register of incidents and advisories
    words and no stronger than the sources; a `disputed` line with the named party's public answer, or the open doubt,
    or that none was found. An item may say what Datapavan shows or cannot show about such an event. It never says that
    Datapavan would have prevented or detected it.
-4. **What never becomes an item.** A weakness the project found in another maker's app, until that maker has been told
-   and ADR 0048's decision 4 allows publication; a live endpoint of a circumvention tool; the people behind findings
-   on state-linked tools.
+4. **Findings about other makers' apps** become items as [ADR 0064](0064-findings-in-other-makers-apps.md) says:
+   an app's own behaviour, and a state-linked app's, at once; a flaw a good-faith maker was told about, once the maker
+   has answered or 45 days have passed. A live endpoint of a circumvention tool, and the people behind findings on
+   state-linked tools, never become items.
 5. **Languages and review.** Every item is written in English and translated into the site's seven other languages
    before it is published in any of them. Its facts and its translations are checked under ADR 0030: one model writes,
    two other models review alone, a fresh model settles each finding against the English and the sources.
