@@ -464,7 +464,13 @@ choose "$SWITCH" || fail "the chain's switch did not turn on"
 scroll_to_top
 scroll_to "Only the apps I choose" && marked "Only the apps I choose" || fail "the choice of apps changed when the chain turned on"
 scroll_to_top
-sleep 2
+# The chain the screen set reaches the engine only once the network part's search has confirmed that Android names the
+# tool as its port's owner (C1); until then the picked app is held. On CI run 50483287424 (Android 10) its request, two
+# seconds after the switch, met EHOSTUNREACH and its lookup no answer. Waited for, bounded and named, from the debug
+# builds' `chain-tool`, which gives the tool's port once a search confirmed it.
+chain_confirmed() { [[ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" =~ ^[0-9]+$ ]]; }
+within 30 chain_confirmed ||
+    fail "the network part's search did not confirm the tool within 30 s of the chain's switch: $(dump chain-tool | grep chain-tool)"
 through=$(tool_log | grep -c "^connect $NAMED $PORT$" || true)
 associations=$(tool_log | grep -c "^associate$" || true)
 # Runs the workload app once with the extras given, and prints its log lines of that run.
