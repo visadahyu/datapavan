@@ -83,6 +83,12 @@ internal object Engine {
     external fun nativeFlushLog()
 
     /**
+     * Gives the native allocator's free pages back to the system, by bionic's own purge: 2 where `M_PURGE_ALL` did it
+     * (Android 14 and later), 1 where `M_PURGE` did, 0 where neither did. Holds no lock of the engine ([FreedPages]).
+     */
+    external fun nativePurgeMemory(): Int
+
+    /**
      * Turns chaining on (W6, ADR 0038): [proxy] and [port] are the address of the tool's SOCKS5 proxy,
      * [user] and [password] its credentials or null, [toolUid] the tool's UID, [apps] the UIDs of the
      * chained apps or null for every app but the tool, [udp] whether the tool carries UDP, and

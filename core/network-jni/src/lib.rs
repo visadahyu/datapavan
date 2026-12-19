@@ -897,6 +897,52 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeRouteMt
     })
 }
 
+/// `mallopt`'s purge of bionic's allocator (bionic's `<malloc.h>`): the free pages it holds go back to the
+/// system. `M_PURGE` from Android 9 (jemalloc on Android 10, Scudo from 11), `M_PURGE_ALL` from Android 14,
+/// which takes the free pages of every thread's cache too.
+#[cfg(target_os = "android")]
+const M_PURGE: libc::c_int = -101;
+#[cfg(target_os = "android")]
+const M_PURGE_ALL: libc::c_int = -104;
+
+#[cfg(target_os = "android")]
+unsafe extern "C" {
+    /// Bionic's `int mallopt(int param, int value)`: 1 where it took `param`, 0 where it did not.
+    fn mallopt(param: libc::c_int, value: libc::c_int) -> libc::c_int;
+}
+
+/// Gives the native allocator's free pages back to the system: 2 where `M_PURGE_ALL` did, 1 where `M_PURGE`
+/// did, 0 where neither did, as off Android, where there is no bionic.
+fn purge_allocator() -> jint {
+    #[cfg(target_os = "android")]
+    {
+        // SAFETY: mallopt takes two integers and touches no memory of the caller's; a parameter the
+        // allocator does not take returns 0 and does nothing.
+        if unsafe { mallopt(M_PURGE_ALL, 0) } == 1 {
+            return 2;
+        }
+        // SAFETY: as above.
+        if unsafe { mallopt(M_PURGE, 0) } == 1 {
+            return 1;
+        }
+    }
+    0
+}
+
+/// `Engine.nativePurgeMemory()`: gives the native allocator's free pages back to the system, once the
+/// network part's screens have closed (the maintainer's decision of 2026-12-19, docs/network-memory.md);
+/// says how, as [`purge_allocator`]. Never on a path that carries traffic: it holds no lock of the engine.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativePurgeMemory(): Int`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativePurgeMemory<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) -> jint {
+    entry(unowned_env, &mut |_env| -> Result<jint, Error> {
+        Ok(purge_allocator())
+    })
+}
+
 /// `Engine.nativeOrganisations()`: the release month of the organisation table the running engine
 /// reads, such as `2026-11`, or empty when it has none or no engine runs.
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeOrganisations(): String`.
@@ -2147,6 +2193,14 @@ mod tests {
 
     fn process() -> MutexGuard<'static, ()> {
         PROCESS.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Off Android there is no bionic to purge, and the purge claims nothing; on Android its answer is
+    /// `mallopt`'s own, which only a phone or an emulator can give.
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn the_purge_claims_nothing_off_android() {
+        assert_eq!(purge_allocator(), 0);
     }
 
     /// K J-4: a line marked `route` is one of the network's directly connected routes: Android 17's set takes it on a

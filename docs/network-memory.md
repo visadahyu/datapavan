@@ -30,8 +30,8 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
     flow's bytes and time are kept in `workload.tsv`;
   - `after`: 60 s after "Now" and the network screen closed, once the workload ended;
   - `trim`: 10 s after a forced `am send-trim-memory <pid> RUNNING_LOW`, reported apart with the command's own words
-    and never gated. No code of the app handles `onTrimMemory`; the forced trim shows what Android's own trim could
-    free, a best case no phone promises.
+    and never gated. The app handles `onTrimMemory` only from `TRIM_MEMORY_UI_HIDDEN` up ("Freed pages given back"
+    below), so the forced `RUNNING_LOW` still shows what Android's own trim could free, a best case no phone promises.
 - **The audit's process,** whose code pages the network process shares: at `alone` and `after` its screen is in front
   and its process alive, read with `pidof`, and recorded in `audit.tsv`; a cycle in any other state fails.
 - **Five cycles,** each from a force-stop; the medians across them and their spread (range and MAD). One process read
@@ -119,9 +119,11 @@ wait (25.8). A median at `open` below the baseline is no reason to lower it on t
 `scripts/network-memory.py gate`, on the medians:
 
 1. **The budget:** the footprint at `open` and at `alone` within `NETWORK_FOOTPRINT_BUDGET_MB` (36, the
-   maintainer's number of 2026-12-03). At `open` it is gated on CI's image alone, the image the baseline was taken on,
-   and reported on any other (the maintainer, 2026-12-09, «فقط تصویر CI»). The screen-open point reads how the runtime
-   keeps the screen's pages, which differs by Android version: in F.2's runs of 2026-12-09, `open` read 38.1 MB on
+   maintainer's number of 2026-12-03, kept on 2026-12-19 when the app came to give its freed pages back once its
+   screens close: «پاکسازی در اپ», "Freed pages given back" below). At `open` it is gated on CI's image alone, the
+   image the baseline was taken on, and reported on any other (the maintainer, 2026-12-09, «فقط تصویر CI»). The
+   screen-open point reads how the runtime keeps the screen's pages, which differs by Android version: in F.2's runs of
+   2026-12-09, `open` read 38.1 MB on
    Android 10 and 49.3 MB on Android 11, where ART held 24.8 MB of the Java heap's pages dirty for a heap of 12 MB, about
    6 MB of it live, as on 10 and 17. Those reads were at 5 s: on Android 11 the pages were given back by 7 s (BH1, "The
    wait at `open`" above), and with the wait `open` read 28.9 MB there. `alone`, the service's own lasting memory, is
@@ -302,6 +304,33 @@ every cycle still held it at 5 s, and none at 7 s.
 read as it is and left to that rule. Not changed: the six reads themselves, which every start of the network part
 still makes. A read of the asset into an array of its exact length would halve each, and one read shared by a start's
 users would leave one; that is a change of the app's design, named here for a later decision, and not made in BH1.
+
+## Freed pages given back (BH1, 2026-12-19)
+
+The maintainer's decision of 2026-12-19, «پاکسازی در اپ» (a clean-up in the app), after CI run 50458609334, where
+Android 10's `alone` read 38.2 MB over the 36 MB budget with the same live memory as the run before, which read 35.2 MB:
+the Java heap's objects 4.1 MB and the native heap's allocations 23.2 MB in both, the pages behind them 3 MB more
+(docs/ci-flakes.md). When the app's screen closes, the app gives the pages it freed back to the system, and the budget
+stays as it is. The other two ways put to the maintainer, the budget as it was with nothing done and a wait in the check
+for the allocators to give pages back by themselves, were not taken.
+
+- **When:** 5 s after the last of the network part's screens stops in its process (`FreedPages`, watched from the
+  process's first component), dropped if a screen starts again before, as a rotation's new screen does; and at Android's
+  `TRIM_MEMORY_UI_HIDDEN` and above (`NetworkVpnService.onTrimMemory`), which Android sends where no foreground service
+  holds the process. While the tunnel runs its service holds the process, so the screens' own stop is what tells ("The
+  forced trim" in the record below).
+- **What:** an explicit collection, so that the screens' Java objects go and, through their cleaners and finalizers,
+  the native memory they held; then the native allocator's own purge, bionic's `mallopt(M_PURGE_ALL)` from Android 14
+  and `mallopt(M_PURGE)` before it (jemalloc on Android 10, Scudo from 11), through the network part's library
+  (`Engine.nativePurgeMemory`). On a thread of its own at the lowest priority, one at a time, never on a path that
+  carries traffic; debug builds' dump says `freed-pages given N purge P`.
+- **What the check measures is unchanged:** `alone` and `after` are read 60 s after the screen closed, as a user closes
+  it, and the give-back comes about 5 s after that close by the app's own doing. No wait was added to the check and no
+  gate moved.
+- **Not measured yet:** no emulator ran for the change (the product lane's emulator checks run on GitHub since
+  2026-12-17), so CI's next run is the first to read its effect, on every version. If Android 15's `alone` or `after`
+  then sits clearly below the baseline, the gate says so, and the baseline is lowered in a commit that says why (the
+  ratchet).
 
 ## The record
 

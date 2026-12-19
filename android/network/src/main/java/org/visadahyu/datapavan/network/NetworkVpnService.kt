@@ -2048,6 +2048,16 @@ class NetworkVpnService : VpnService() {
         instance = this
     }
 
+    /**
+     * Android's trim: at `TRIM_MEMORY_UI_HIDDEN` and above, what the closed screens freed goes back to the system
+     * ([FreedPages]). Android sends it where no foreground service holds the process; while the tunnel runs, the screens'
+     * own stop asks for the same (FreedPages.watch).
+     */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) FreedPages.giveBack(this, "trim $level")
+    }
+
     override fun onDestroy() {
         if (exchangerNow === exchanger) exchangerNow = null
         if (instance === this) instance = null
@@ -3210,6 +3220,7 @@ class NetworkVpnService : VpnService() {
         Engine.nativeTunnelStates().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("tunnel $it") }
         Engine.nativeFlowRoutes().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("flow-route $it") }
         writer.println("known-apps $knownHanded")
+        writer.println("freed-pages given ${FreedPages.given.get()} purge ${FreedPages.lastPurge.get()}")
         debugStore(args, writer)
     }
 
