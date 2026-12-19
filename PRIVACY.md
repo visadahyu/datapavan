@@ -6,7 +6,7 @@
   Datapavan's own copy, with the screenshots and recordings Android tells it of (ADR 0040), and Advanced's
   notifications and network permissions; and 2026-12-15, with what 0.2.2 brings to both editions (ADRs 0060, 0061 and
   0062): the sensor log, the grant over USB, the counts by kind of destination, the baseline and its flags, and the
-  proofs of the transparency log; and 2026-12-19, with each app's last read of the clipboard, from Android's record,
+  proofs of the transparency log; and 2026-12-19, with each app's last use of the clipboard, as Android records it,
   through the same grant (ADR 0060)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
@@ -74,17 +74,16 @@ Datapavan never asks Android for the phone's IMEI or serial number, which Androi
 statement can carry a number of the secure hardware itself; Datapavan checks it and keeps none of it. None of this
 is kept or sent: each audit reads it again.
 
-**Android's record of each app's last use of the microphone and cameras, and of the clipboard** (from 0.2.2, only if
-you grant it): if you give Datapavan the permission `GET_APP_OPS_STATS` once over USB from a computer, with its guide,
-each app's page shows when that app last used the microphone or a camera, and when it last read the clipboard, as
-Android recorded it, and Datapavan Advanced names the app that recorded where one fits. For the clipboard it shows the
-time only: never what the clipboard held, which Datapavan never reads. On Android 10, which records an app's every
-request for the clipboard, even one it refused, the page says when the app last asked for it. Datapavan keeps none of
-it: Android keeps that record, and Datapavan reads it when it shows it, one kind of use at a time, only the
-microphone's, the cameras' and the clipboard's. With "Keep nothing on this phone", it shows only what Android's own
-privacy screens show to anyone who unlocks the phone: the past 24 hours on Android 12 and later, nothing on 10 and 11,
-and nothing of the clipboard, of which Android's screens show no record. Datapavan Basic from Google Play does not ask
-for it.
+**Android's record of each app's last use of the microphone and cameras, and of the clipboard** (from 0.2.2, only if you
+grant it): if you give Datapavan the permission `GET_APP_OPS_STATS` once over USB from a computer, with its guide, each
+app's page shows when that app last used the microphone or a camera, as Android recorded it, and Datapavan Advanced
+names the app that recorded where one fits. The page also shows when Android last recorded that app reading the
+clipboard (on Android 10, asking for it, even if refused) or being told that it changed: the time only, never what the
+clipboard held, which Datapavan never reads. Datapavan keeps none of it: Android keeps that record, and Datapavan reads
+it when it shows it, one kind of use at a time, only the microphone's, the cameras' and the clipboard's. With "Keep
+nothing on this phone", it shows only what Android's own privacy screens show to anyone who unlocks the phone: the past
+24 hours on Android 12 and later, nothing on 10 and 11, and nothing of the clipboard, of which Android's screens show no
+record. Datapavan Basic from Google Play does not ask for it.
 
 **Datapavan Advanced, from 0.2.0, also keeps:**
 
@@ -316,7 +315,7 @@ camera app takes the photo for it, or you pick a picture.
 | Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone's key store is reset, and holds your apps until you choose. If you turn it on, one while the names of apps that go directly go to your network's resolver, since no encrypted way answers. If you choose it, and only without "Keep nothing on this phone", the summary: how many apps you were not using sent data in the last 10 minutes, and how much (from 0.2.2 also how
 many minutes the microphone and the cameras were in use while the screen was off, calls apart, naming no app), hidden on the lock screen and not sent to a paired Wear OS watch. None of them names an app, a provider or a configuration | Datapavan Advanced, from 0.2.0 |
 | Local network (granted by you, from Android 17, which lists it under "Nearby devices") | From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router's page) as Datapavan Advanced's, since it leaves the phone through Datapavan's VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in "Now" | Datapavan Advanced, from 0.2.0 |
-| Android's record of app operations (`GET_APP_OPS_STATS`; granted by you over USB, from a computer, never in the app) | Reading each app's last use of the microphone and cameras, and when it last read the clipboard (never what it held), from Android's own record, one kind of use at a time. Whoever holds this permission could read every app's last use of every kind of access, such as location, contacts, SMS or the call log; Datapavan reads only the microphone's, the cameras' and the clipboard's. It does nothing until you grant it, and you can take it back by uninstalling | Both editions from 0.2.2, from GitHub, F-Droid and Obtainium; not Datapavan Basic from Google Play |
+| Android's record of app operations (`GET_APP_OPS_STATS`; granted by you over USB, from a computer, never in the app) | Reading each app's last use of the microphone and cameras, and when Android last recorded it reading the clipboard (on Android 10, asking for it) or being told that it changed (never what the clipboard held), from Android's own record, one kind of use at a time. Whoever holds this permission could read every app's last use of every kind of access, such as location, contacts, SMS or the call log; Datapavan reads only the microphone's, the cameras' and the clipboard's. It does nothing until you grant it, and you can take it back by uninstalling | Both editions from 0.2.2, from GitHub, F-Droid and Obtainium; not Datapavan Basic from Google Play |
 | Change network state | On Android 10 and 11 only: following the network beneath the VPN (Wi-Fi or mobile data) as it changes, since Datapavan's own connections run inside its own VPN. From Android 12 it is not requested | Datapavan Advanced, from 0.2.0 |
 
 ## Optional updates of tracker lists (planned)

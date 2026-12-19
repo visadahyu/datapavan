@@ -5,13 +5,13 @@ title: "Política de privacidad"
 Esta es una traducción. El [texto en inglés](https://datapavan.org/privacy/) es el que se aplica.
 
 - **Vigente desde:** 2026-11-07
-- **Actualización:** 2026-12-09, con las líneas de Datapavan Advanced para la 0.2.0, que aún no se ha publicado, lo
-  que la auditoría lee sobre la identidad del teléfono (ADR 0056), la pregunta que ambas ediciones hacen primero (ADR
-  0047), las señales sobre la propia copia de Datapavan, con las capturas y grabaciones de pantalla de las que Android
-  le avisa (ADR 0040), y las notificaciones y los permisos de red de Advanced; y 2026-12-15, con lo que la 0.2.2 trae a
-  ambas ediciones (ADR 0060, 0061 y 0062): el registro de sensores, el permiso por USB, los recuentos por tipo de
-  destino, la línea base y sus marcas, y las pruebas del registro de transparencia; y 2026-12-19, con la última lectura
-  del portapapeles de cada app, del registro de Android, mediante el mismo permiso (ADR 0060)
+- **Actualización:** 2026-12-09, con las líneas de Datapavan Advanced para la 0.2.0, que aún no se ha publicado, lo que
+  la auditoría lee sobre la identidad del teléfono (ADR 0056), la pregunta que ambas ediciones hacen primero (ADR 0047),
+  las señales sobre la propia copia de Datapavan, con las capturas y grabaciones de pantalla de las que Android le avisa
+  (ADR 0040), y las notificaciones y los permisos de red de Advanced; y 2026-12-15, con lo que la 0.2.2 trae a ambas
+  ediciones (ADR 0060, 0061 y 0062): el registro de sensores, el permiso por USB, los recuentos por tipo de destino, la
+  línea base y sus marcas, y las pruebas del registro de transparencia; y 2026-12-19, con el último uso del portapapeles
+  de cada app, tal como lo registra Android, mediante el mismo permiso (ADR 0060)
 - **Responsable:** el mantenedor de Datapavan (mehdashti), hasta que se constituya la Fundación Visadahyu
 
 **Datapavan no recopila ningún dato sobre ti.**
@@ -83,15 +83,15 @@ se guarda ni se envía: cada auditoría lo vuelve a leer.
 
 **El registro de Android del último uso que cada app hizo del micrófono y las cámaras, y del portapapeles** (desde la
 0.2.2, solo si lo concedes): si concedes a Datapavan el permiso `GET_APP_OPS_STATS` una vez por USB desde una
-computadora, con su guía, la página de cada app muestra cuándo usó esa app por última vez el micrófono o una cámara, y
-cuándo leyó por última vez el portapapeles, tal como lo registró Android, y Datapavan Advanced nombra la app que grabó
-cuando alguna encaja. Del portapapeles muestra solo la hora: nunca lo que contenía, que Datapavan nunca lee. En
-Android 10, que registra cada petición de una app al portapapeles, incluso las que rechaza, la página dice cuándo lo
-pidió la app por última vez. Datapavan no guarda nada de esto: Android guarda ese registro, y Datapavan lo lee cuando
-lo muestra, un tipo de uso cada vez, solo el del micrófono, el de las cámaras y el del portapapeles. Con «No guardar
-nada en este teléfono», muestra solo lo que las propias pantallas de privacidad de Android muestran a cualquiera que
-desbloquee el teléfono: las últimas 24 horas en Android 12 y posteriores, nada en 10 y 11, y nada del portapapeles, de
-cuya lectura las pantallas de Android no muestran ningún registro. Datapavan Basic de Google Play no lo pide.
+computadora, con su guía, la página de cada app muestra cuándo usó esa app por última vez el micrófono o una cámara, tal
+como lo registró Android, y Datapavan Advanced nombra la app que grabó cuando alguna coincida. La página muestra también
+cuándo registró Android por última vez que esa app leyó el portapapeles (en Android 10, que lo pidió, aunque se lo
+rechazara) o fue avisada de que había cambiado: solo la hora, nunca lo que contenía, que Datapavan nunca lee. Datapavan
+no guarda nada de esto: Android guarda ese registro, y Datapavan lo lee cuando lo muestra, un tipo de uso cada vez, solo
+el del micrófono, el de las cámaras y el del portapapeles. Con «No guardar nada en este teléfono», muestra solo lo que
+las propias pantallas de privacidad de Android muestran a cualquiera que desbloquee el teléfono: las últimas 24 horas en
+Android 12 y posteriores, nada en 10 y 11, y nada del portapapeles, de cuya lectura las pantallas de Android no muestran
+ningún registro. Datapavan Basic de Google Play no lo pide.
 
 **Datapavan Advanced, desde la 0.2.0, también guarda:**
 
@@ -170,8 +170,8 @@ cuya lectura las pantallas de Android no muestran ningún registro. Datapavan Ba
   con el permiso de arriba). En memoria para la vista «Now»; si llevas un registro de conexiones, también en él, cifrado
   como sus entradas, durante los días que elegiste: las sesiones sin llamada con sus horas y apps, y las sesiones
   durante llamadas solo como el recuento y los minutos de cada día, sin hora y sin app, para que el registro nunca se
-  convierta en una lista de tus llamadas. Con «No guardar nada en este teléfono», solo las de desde la última vez que se
-  encendió la pantalla, en memoria, y nada mientras la pantalla está apagada.
+  convierta en una lista de tus llamadas. Con «No guardar nada en este teléfono», solo las sesiones desde la última vez
+  que se encendió la pantalla, en memoria, y nada mientras la pantalla está apagada.
 - **Una línea base para cada app, solo si la activas** (desactivada hasta que lo hagas; nunca con «No guardar nada en
   este teléfono»): como mucho once números por app, lo máximo que envió en un día mientras no la usabas, en total y a
   cada tipo de destino, sin hora, sin destino y solo con la fecha en que la activaste, cifrados con una clave que solo
@@ -347,7 +347,7 @@ eliges una imagen.
 | Internet | Reenviar el tráfico de otras apps a través del firewall local. Datapavan Basic nunca lo pide | Datapavan Advanced, desde la 0.2.0 |
 | Notificaciones (lo permites tú, desde Android 13) | Dos avisos sobre las configuraciones de WireGuard: cuando una guardada con «No guardar nada en este teléfono» espera a que desbloquees el teléfono, y cuando Datapavan ya no puede abrir lo que guardó y retiene tus apps hasta que elijas. Uno cuando Datapavan ya no puede abrir sus propios ajustes, como ocurre cuando se restablece el almacén de claves del teléfono, y retiene tus apps hasta que elijas. Si lo activas, uno mientras los nombres que piden las apps que van directamente van al servidor DNS de tu red, porque no responde ninguna vía cifrada. Si lo eliges, y solo sin «No guardar nada en este teléfono», el resumen: cuántas apps que no estabas usando enviaron datos en los últimos 10 minutos, y cuántos (desde la 0.2.2, también cuántos minutos estuvieron en uso el micrófono y las cámaras con la pantalla apagada, con las llamadas aparte, sin nombrar ninguna app), oculto en la pantalla de bloqueo y no enviado a un reloj Wear OS vinculado. Ninguno de ellos nombra ninguna app, ningún proveedor ni ninguna configuración | Datapavan Advanced, desde la 0.2.0 |
 | Red local (lo permites tú, desde Android 17, que lo incluye en «Dispositivos cercanos») | Desde Android 17, Android comprueba el tráfico que las apps envían a tu red local (una impresora, un televisor, la página del router) como tráfico de Datapavan Advanced, porque sale del teléfono por la VPN de Datapavan. Con este permiso, Datapavan reenvía ese tráfico para las apps que tienen ellas mismas el permiso, y lo rechaza para las demás, como haría Android. Datapavan lo pide durante la configuración y en «Now» | Datapavan Advanced, desde la 0.2.0 |
-| Registro de Android de las operaciones de las apps (`GET_APP_OPS_STATS`; lo concedes tú por USB, desde una computadora, nunca en la app) | Leer el último uso que cada app hizo del micrófono y las cámaras, y cuándo leyó por última vez el portapapeles (nunca lo que contenía), del propio registro de Android, un tipo de uso cada vez. Quien tenga este permiso podría leer el último uso que cada app hizo de cada tipo de acceso, como la ubicación, los contactos, los SMS o el registro de llamadas; Datapavan lee solo el del micrófono, el de las cámaras y el del portapapeles. No hace nada hasta que lo concedes, y puedes retirarlo desinstalando la app | Ambas ediciones desde la 0.2.2, desde GitHub, F-Droid y Obtainium; no Datapavan Basic de Google Play |
+| Registro de Android de las operaciones de las apps (`GET_APP_OPS_STATS`; lo concedes tú por USB, desde una computadora, nunca en la app) | Leer el último uso que cada app hizo del micrófono y las cámaras, y cuándo registró Android por última vez que leyó el portapapeles (en Android 10, que lo pidió) o fue avisada de que había cambiado (nunca lo que contenía), del propio registro de Android, un tipo de uso cada vez. Quien tenga este permiso podría leer el último uso que cada app hizo de cada tipo de acceso, como la ubicación, los contactos, los SMS o el registro de llamadas; Datapavan lee solo el del micrófono, el de las cámaras y el del portapapeles. No hace nada hasta que lo concedes, y puedes retirarlo desinstalando la app | Ambas ediciones desde la 0.2.2, desde GitHub, F-Droid y Obtainium; no Datapavan Basic de Google Play |
 | Cambiar el estado de la red | Solo en Android 10 y 11: seguir la red que hay debajo de la VPN (Wi-Fi o datos móviles) cuando cambia, porque las conexiones propias de Datapavan van dentro de su propia VPN. Desde Android 12 no se solicita | Datapavan Advanced, desde la 0.2.0 |
 
 ## Actualizaciones opcionales de las listas de rastreadores (previstas)

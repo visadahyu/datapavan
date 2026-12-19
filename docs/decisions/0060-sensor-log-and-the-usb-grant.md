@@ -233,14 +233,17 @@ Basic's page only, where one is refused.
   in the background, "kept by Android, not by Datapavan". While Basic is open it also shows whether a recording or a
   camera is in use now (decision 1's callbacks answer at once), unnamed.
 - **The clipboard, on each app's page** (amended 2026-12-19). The audit's page of each app, in both editions that hold
-  the grant, also shows when that app last read the clipboard, as Android recorded it: the time only, the newest of
-  the entry's times, with no duration and no foreground or background, "kept by Android, not by Datapavan". It never
-  shows, and Datapavan never reads, what the clipboard holds: Datapavan calls no clipboard method for this. The
-  audit reads the clipboard's operation when the page is drawn, for the apps it shows; the network part never asks
-  for it. The words follow what Android's record can mean on each version (the amendment's code): on Android 11 to 17,
-  "Last read the clipboard"; on Android 10, where Android notes an ask before deciding it, "Last asked for the
-  clipboard", with the line that Android 10 notes asks it refused too. Where Android holds no entry, the page says that
-  Android recorded none, never that the app never read it.
+  the grant, also shows when Android last recorded that app reading the clipboard (on Android 10, asking for it) or
+  being told that it changed: the time only, the newest of the entry's times, with no duration and no foreground or
+  background, "kept by Android, not by Datapavan". It never shows, and Datapavan never reads, what the clipboard
+  holds: Datapavan calls no clipboard method for this. The audit reads the clipboard's operation when the page is
+  drawn, for the apps it shows; the network part never asks for it. The words follow what Android's record can mean
+  on each version (the amendment's code; decision 8): on Android 11 to 17, "Last read of the clipboard, or notice that
+  it changed, as Android recorded it"; on Android 10, where Android notes an ask before deciding it, "Last ask for the
+  clipboard, or notice that it changed, as Android recorded it", with the line that Android 10 notes asks it refused
+  too. (Amended again on 2026-12-19, at the privacy policy's review: "Last read the clipboard" alone promised more than
+  the record holds, which also notes a change told to an allowed listener, mostly a keyboard's.) Where Android holds
+  no entry, the page says that Android recorded none, never that the app never read it.
 - **The same grant serves ADR 0059's later step,** the watcher of the operations on Android 10 (DESIGN's BH8): one grant,
   one guide, one check that debugging is off again.
 
