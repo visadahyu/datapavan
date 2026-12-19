@@ -186,6 +186,10 @@ for each in "$BACKGROUND_APP background-sent" "$NOTICE_APP service-sent" "$SCREE
 done
 again=$(workload_log | grep ' created again, ' || true)
 [ -z "$again" ] || echo "note: Android created a workload app's screen again, which did not do its extras again: $(tr '\n' ';' <<<"$again")"
+# Datagrams the kernel refused never left the app and are not in its count (CI run 50523083300, Android 10: the first,
+# sent as the app's process started, refused with EPERM before Android had its network rules); the run says so.
+refused=$(workload_log | grep "^$SCREEN_APP stay-sent [0-9]* refused " || true)
+[ -z "$refused" ] || echo "note: the app on screen counts only what the kernel took: $refused"
 background_sent=$(logged "$BACKGROUND_APP" background-sent)
 on_screen_sent=$(workload_log | sed -n "s/^$BACKGROUND_APP background-sent [0-9]* on-screen-sent \([0-9]*\)$/\1/p" | tail -1)
 notice_sent=$(logged "$NOTICE_APP" service-sent)

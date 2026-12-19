@@ -1086,6 +1086,21 @@ scroll_to_id() {
     return 1
 }
 
+# Scrolls a list until the element tagged $1 is on the screen, as scroll_to does for a text: on the screen as it is, else
+# from the list's top down in half screens that do not fling (drag_up), at most 40. For a long list whose place is not
+# known: scroll_to_id's swipes fling and go only down, the two ways scroll_to and tap_tag lost a row before (CI runs
+# 47102262718 and 48520252798), and on CI run 50523083300 (Android 15) verify-tool-port.sh's search for the chain
+# section's line about the tool's port ended at the network screen's foot with no sight of it.
+scroll_to_id_from_top() {
+    has_id "$1" && return 0
+    scroll_to_top
+    for _ in $(seq 1 40); do
+        has_id "$1" && return 0
+        drag_up
+    done
+    has_id "$1"
+}
+
 # Taps the element tagged $1 that ends a scrolling column (a Continue at a screen's foot): scrolled to, then the column
 # taken to its end, so that the element is whole on the screen and not cut by its edge, where a tap at its centre can land
 # on the navigation bar (the profile check on Android 17, W9 part 3).

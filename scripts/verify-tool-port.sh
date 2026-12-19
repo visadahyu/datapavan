@@ -225,7 +225,9 @@ echo "ok: with the stranger on the tool's first port, $refused sessions refused 
 adb shell input keyevent KEYCODE_HOME </dev/null
 within 15 activity_stopped "$PKG/$NETWORK_SCREEN" || fail "the network screen did not stop within 15 s of Home"
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
-scroll_to_id chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
+# Looked for from the list's top down, in half screens that do not fling: the screen comes back where it was scrolled,
+# and on CI run 50523083300 (Android 15) scroll_to_id's flinging swipes, which go only down, ended at the list's foot.
+scroll_to_id_from_top chain-port-stranger || fail "the chain section does not say that another app held the tool's port"
 echo "ok: the chain section says that another app held the tool's port"
 grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-tool-port.sh "$PKG")"

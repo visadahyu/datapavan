@@ -95,19 +95,32 @@ public final class WorkActivity extends Activity {
         }
     }
 
-    /** Sends a datagram of 300 bytes to `target` (host:port) each second for `seconds`, while on screen. */
+    /**
+     * Sends a datagram of 300 bytes to `target` (host:port) each second for `seconds`, while on screen, and logs
+     * "PACKAGE stay-sent N", N the bytes the kernel took. A datagram the kernel refuses is not counted, and the
+     * sending goes on: the line then ends "refused K, first at second S: ERROR". On CI run 50523083300 (Android 10) the
+     * first datagram, sent as the app's new process started, was refused with EPERM: Android had waited its 200 ms for
+     * the network rules of the app's new state and gone on without them ("Total time waited for network rules to get
+     * updated: 203"), and the run ended at that one datagram.
+     */
     private void stay(int seconds, String target) {
         String[] hostPort = target.split(":", 2);
         long sent = 0;
+        int refused = 0;
+        String first = "";
         try (DatagramSocket socket = new DatagramSocket()) {
             InetAddress host = InetAddress.getByName(hostPort[0]);
             byte[] out = new byte[300];
             for (int i = 0; i < seconds; i++) {
-                socket.send(new DatagramPacket(out, out.length, host, Integer.parseInt(hostPort[1])));
-                sent += out.length;
+                try {
+                    socket.send(new DatagramPacket(out, out.length, host, Integer.parseInt(hostPort[1])));
+                    sent += out.length;
+                } catch (java.io.IOException e) {
+                    if (refused++ == 0) first = ", first at second " + i + ": " + e;
+                }
                 pause(1_000);
             }
-            Log.i(TAG, getPackageName() + " stay-sent " + sent);
+            Log.i(TAG, getPackageName() + " stay-sent " + sent + (refused == 0 ? "" : " refused " + refused + first));
         } catch (Exception e) {
             Log.i(TAG, getPackageName() + " stay failed: " + e);
         }
