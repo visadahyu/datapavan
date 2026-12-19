@@ -1,6 +1,10 @@
 # 0060. The sensor log, and Android's record of each app's last use through a grant made once over USB
 
 - Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the same day)
+- Amended by the maintainer on 2026-12-19: with the grant, each app's page also shows when that app last read the
+  clipboard, as Android recorded it, the time only, never the contents; none of it under the profile (decisions 4, 5,
+  7 and 8; «بله، اضافه کن», "yes, add it", to the coordinator's proposal; the section "Amended by the maintainer on
+  2026-12-19").
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -16,7 +20,9 @@
 - Amends (the section "Amends" says each change, made in the amended texts on its acceptance, 2026-12-15): ADRs [0014](0014-v0.1-permissions.md), [0025](0025-guided-check-and-traffic-facts.md)
   (decision 1), [0034](0034-network-permissions.md), [0037](0037-connection-log-storage.md),
   [0045](0045-three-editions-of-one-app.md) (decisions 2 and 9), [0046](0046-live-activity.md) (decisions 3, 4 and 5) and [0047](0047-profile-for-phones-that-may-be-searched.md) (decisions 3 and 8; decision 6
-  unchanged); DESIGN §8 and §13.3's BH3 (a quoted switch); [PRIVACY.md](../../PRIVACY.md).
+  unchanged); DESIGN §8 and §13.3's BH3 (a quoted switch); [PRIVACY.md](../../PRIVACY.md). And on 2026-12-19, by the
+  amendment of that day (its section says each change): ADRs 0014, 0034 (item 7), 0046 (decision 5) and 0047
+  (decisions 3 and 8); DESIGN §8 and §13.3's BH3; PRIVACY.md; ROADMAP.md.
 
 ## Context
 
@@ -209,7 +215,9 @@ to give the grant up (`pm revoke`, or uninstalling).
 call returns**: on 12 to 17 a call without the grant returns Datapavan's own entries, which read as "no app used the
 microphone" would be a false fact on screen. It asks **one operation per call**, never `null`: the microphone's, the
 cameras', and from Android 12 the call ones (`OP_PHONE_CALL_MICROPHONE`, `OP_PHONE_CALL_CAMERA`) and the wake-word one
-(`OP_RECORD_AUDIO_HOTWORD`) [code: `AppOpsManager.java`, android12-release]. A unit test and a lint rule hold both. The
+(`OP_RECORD_AUDIO_HOTWORD`) [code: `AppOpsManager.java`, android12-release]; and, for each app's page in the audit
+only, the clipboard's (`OP_READ_CLIPBOARD`, `"android:read_clipboard"`; amended 2026-12-19). A unit test and a lint
+rule hold both. The
 `String[]` form is the one used; BH3's spike checks each version's image and falls back to the other form, or to
 Basic's page only, where one is refused.
 
@@ -224,11 +232,22 @@ Basic's page only, where one is refused.
   app shows its last use of the microphone and the cameras from Android's record, with its duration and whether it was
   in the background, "kept by Android, not by Datapavan". While Basic is open it also shows whether a recording or a
   camera is in use now (decision 1's callbacks answer at once), unnamed.
+- **The clipboard, on each app's page** (amended 2026-12-19). The audit's page of each app, in both editions that hold
+  the grant, also shows when that app last read the clipboard, as Android recorded it: the time only, the newest of
+  the entry's times, with no duration and no foreground or background, "kept by Android, not by Datapavan". It never
+  shows, and Datapavan never reads, what the clipboard holds: Datapavan calls no clipboard method for this. The
+  audit reads the clipboard's operation when the page is drawn, for the apps it shows; the network part never asks
+  for it. The words follow what Android's record can mean on each version (the amendment's code): on Android 11 to 17,
+  "Last read the clipboard"; on Android 10, where Android notes an ask before deciding it, "Last asked for the
+  clipboard", with the line that Android 10 notes asks it refused too. Where Android holds no entry, the page says that
+  Android recorded none, never that the app never read it.
 - **The same grant serves ADR 0059's later step,** the watcher of the operations on Android 10 (DESIGN's BH8): one grant,
   one guide, one check that debugging is off again.
 
 **What it does not open,** and the screens say: Android's history (the register's `appops-closed`); Android's watchers of other apps; who opened a
-camera at the moment of opening. "Datapavan reads only each app's last use of the microphone and cameras."
+camera at the moment of opening; what the clipboard holds. "Datapavan reads only each app's last use of the microphone
+and cameras, and its last read of the clipboard, never what the clipboard holds." (The clipboard's part amended
+2026-12-19.)
 
 ### 5. Under the profile for phones that may be searched
 
@@ -250,6 +269,11 @@ ADR 0047 decision 6 stands as it is.
   or without the grant, it shows none of it, and the profile's limits say so.
 - **Basic's last-use page** follows the same window under the profile: Basic has no lock, and an entry weeks old would
   hand a searcher what Android itself no longer shows.
+- **The clipboard's record is not shown under the profile** (amended 2026-12-19). No screen of Android's shows a
+  record of clipboard reads: from Android 12 a message appears for a few seconds after a read, and on 10 and 11
+  nothing does (the amendment's code). So the window Android's own screens show is none, and under the profile each
+  app's page shows no clipboard line, in both editions, on every version, and does not read the operation. The
+  profile's limits say so (ADR 0047, decision 8).
 
 ### 6. What the view cannot see, said on the view
 
@@ -274,13 +298,20 @@ itself, and for that mode from two-way traffic, which an app can also make (deci
   shown as a result; the lab app's entry running during each of BH2's sessions and matching it within a second after;
   the share of sessions named exactly, per version; the grant kept across an update of the app and a restart; what
   Android's reset of unused apps' permissions and app hibernation do to the grant of an app opened rarely; and each
-  version's hidden-API path.
+  version's hidden-API path. For the clipboard (amended 2026-12-19), on the same versions: the lab app's entry after a
+  read in front; after a read refused in the background, an entry on 10 and none on 11 to 17; after only asking
+  whether there is a clip, an entry on 10 and none on 11 to 17; after a change of the clip with the lab app's listener
+  registered, in front and in the background; and the default keyboard's entry after a copy.
 - **Tests:** the narrow read (one operation per call, never `null`, `checkSelfPermission` first) by a unit test and a
   lint rule; ADR 0046 decision 6 item 4 (nothing outside the app names an app) over the new line and the notice;
   ADR 0047 decision 11's scripted session with sensor sessions in it; the history's record of a session during a call
   holding no time and no candidate; a day's log file written with calls at different times, and without calls, holding
   the same rows, in the same order, of the same sizes, in the same batches, but for the one day record's values, so that
   neither the rows, their order nor their batches tell when a call was; the model-based test of ADR 0037 with sensor records among its writes.
+  For the clipboard (amended 2026-12-19): the narrow read's test and lint rule allow its operation only from the
+  audit's page, never from the network part; Datapavan's own code calls none of `ClipboardManager`'s read methods (a
+  lint rule; its text fields read the clipboard only when the user pastes into them); and under the profile the page
+  holds no clipboard line and makes no read of the operation, in ADR 0047 decision 11's scripted session.
 
 ### 8. Accepted limits
 
@@ -307,6 +338,14 @@ itself, and for that mode from two-way traffic, which an app can also make (deci
   on this phone.
 - **The rarely opened Basic:** whether Android's reset of unused apps' permissions or hibernation takes the grant is not
   verified until BH3's spike.
+- **What a clipboard entry can mean** (amended 2026-12-19). Android keeps one time per app, replaced at each read, so
+  the page shows the last read, never how often or what was read. On Android 11 to 17 an entry is also left when an
+  app allowed to read was told that the clip changed, without reading it (the keyboard's clipboard features listen for
+  that), and when a read was then refused because the phone was locked. On Android 10 an entry is left by every ask,
+  refused or not, from the background too, by only asking whether there is a clip, and at each change of the clip for
+  every app that listens: hence the words of decision 4. Apps that Android lets read without the focus (the keyboard,
+  the content capture and augmented autofill services, from 14 a virtual device's owner) read as any other. Makers'
+  changes to the clipboard service are not read.
 
 ## Amends
 
@@ -430,6 +469,81 @@ With the acceptance («Yes, accept all»):
 4. **What stays for research:** the call rule of decision 1 is not robust against an app that fakes two-way traffic on
    purpose; telling such traffic from a call is the research lane's question on steady uploads (ADR 0061).
 
+## Amended by the maintainer on 2026-12-19: the clipboard
+
+«بله، اضافه کن» ("yes, add it"), to the coordinator's proposal: with the grant of decision 4, each app's page also
+shows when that app last read the clipboard, as Android recorded it: the time and the app only, never the clipboard's
+contents, and Datapavan never reads the clipboard for this. With "Keep nothing on this phone" none of it is shown,
+since Android's own screens show no record of clipboard reads (ADR 0047; decision 5). Datapavan Basic from Google
+Play does not ask for the grant, as for the microphone and cameras. This amendment was drafted with AI help.
+
+**What Android records.** Read for this amendment on android.googlesource.com at `refs/heads/androidNN-release` on
+2026-12-19, tagged as in the Context; not run on a device.
+- **Who notes it, and what it is.** `ClipboardService` notes `OP_READ_CLIPBOARD` (`"android:read_clipboard"`) for the
+  app that calls it, in `clipboardAccessAllowed` [code: `services/core/java/com/android/server/clipboard/ClipboardService.java`,
+  android10- to android17-release]. It is an app operation with no permission behind it: its default mode is
+  `MODE_ALLOWED` and its permission `null` on every branch [code: `AppOpsManager.java`, the op's tables on 10 to 13 and
+  its `AppOpInfo` on 14 to 17], so Android's permission screens and privacy dashboard never list it.
+- **Who may read the clipboard at all.** From Android 10, the app whose window has the focus, the default keyboard, a
+  system window with the focus, the content capture and augmented autofill services Android chose, and holders of
+  `READ_CLIPBOARD_IN_BACKGROUND` (signature on 10; signature and role on 17 [code: the manifest]); from 14 also a
+  virtual device's owner, for that device's own clipboard [code: `ClipboardService.java`, `clipboardAccessAllowed`,
+  android10- to android17-release]. The app operation itself is not limited to the foreground: the focus rule is the
+  clipboard service's.
+- **When it is noted, on Android 10.** First, before the focus and keyboard checks: at every call of `getPrimaryClip`,
+  `getPrimaryClipDescription`, `hasPrimaryClip` and `hasClipboardText`, and at each change of the clip for every app
+  with a listener (`setPrimaryClipInternal`), whether or not Android then lets the app have the clip, and also while the
+  phone is locked [code: `ClipboardService.java` android10-release]. An entry on 10 says that the app asked, not that
+  it read.
+- **When it is noted, on Android 11 to 17.** Last, only once the app passed the rule above (`shouldNoteOp`), and only
+  for `getPrimaryClip`, the read of the contents, and for telling an allowed app's listener that the clip changed
+  (`setPrimaryClipInternal` on 11, `sendClipChangedBroadcast` from 12); asking whether there is a clip, for its
+  description, whether it holds text and, from 12, its source only checks the operation (`checkOp`) and notes nothing
+  [code: `ClipboardService.java`, android11- to android17-release]. A read the focus rule refuses leaves no entry; an
+  allowed read is noted before the lock is checked, so one then refused because the phone is locked still leaves an
+  entry [code: the same, `getPrimaryClip`].
+- **What the record holds.** A noted operation keeps the time of its last access for each state of the app and each
+  kind of access, with no duration (`-1`), and is never running [code: `AppOpsService.java` android10-release,
+  `Op.accessed`; `AttributedOp.java` android17-release, `accessed`]: one time, replaced at each note.
+  `getPackagesForOps` returns it, to the holder of the grant, for every app that has an entry: the operation is not one
+  whose reading Android restricts [code: `AppOpsManager.java`, `sOpRestrictRead` on 13, no `setRestrictRead` in its
+  `AppOpInfo` on 14 to 17; `AppOpsService.java` android17-release, `opRestrictsRead`], and the cap of 2,000 attributed
+  entries on 16 and 17 (the Context) applies to it as to any. Its string form is `@SystemApi` on every branch 10 to 17
+  [code: `AppOpsManager.java`].
+- **What Android shows of it.** On 10 and 11, nothing. From 12, an app's first read of each clip shows a short message,
+  "APP pasted from your clipboard", unless the app is the default keyboard, the clip's own app, the content capture or
+  augmented autofill service or, from 13, a holder of `SUPPRESS_CLIPBOARD_ACCESS_NOTIFICATION` (signature), or the
+  user turned the messages off in Settings [code: `ClipboardService.java` `showAccessNotificationLocked`, android12- to
+  android17-release; the string `pasted_from_clipboard`, `core/res/res/values/strings.xml` android17-release]. The
+  message goes after a few seconds; no screen of Android's keeps a record of clipboard reads.
+
+**What changes in this record,** made in its text above and marked "amended 2026-12-19": decision 4 (the narrow read
+gains the clipboard's operation, for the audit's page only; the page's clipboard line and its words by version; what
+the mode does not open); decision 5 (no clipboard line under the profile); decision 7 (BH3's spike and the tests);
+decision 8 (what a clipboard entry can mean). Everything else stands.
+
+**What it changes elsewhere,** made in those texts the same day:
+1. **ADR 0014**'s item on `GET_APP_OPS_STATS`, and **ADR 0034**'s item 7 (the audit's page in Advanced), gain the
+   clipboard's last read, the time only, never the contents, and none of it under the profile.
+2. **ADR 0046** decision 5's bullet "Use on the device is not seen" reads "... Datapavan reads only each app's last use
+   of the microphone and cameras, and its last read of the clipboard, never what it holds (ADR 0060)".
+3. **ADR 0047:** decision 3's row on Android's record gains the clipboard: ordinary users, as Android keeps it, read
+   when shown; with the profile, never shown, since Android's own screens show no record of it. Decision 8's limit on
+   screen-off use of the microphone and cameras gains: "Nor does Datapavan show which app last read the clipboard,
+   which Android records but shows on none of its screens."
+4. **DESIGN** §8.1's row for the grant ("the microphone's and cameras' only" gains "and, on each app's page in the
+   audit, the clipboard's"), §8.2's A2 limit (Basic shows each app's last clipboard read too, outside the profile only),
+   and §13.3's BH3 row (the clipboard's line on the page, the spike's clipboard cases, the narrow read).
+5. **PRIVACY.md:** the paragraph on Android's record and the permissions table's row gain the clipboard's last read,
+   never its contents, and nothing of it with "Keep nothing on this phone"; its Updated line gains 2026-12-19.
+6. **ROADMAP.md**'s line on the optional mode gains "and of each app's last read of the clipboard".
+
+**Against the field.** App Manager and Shizuku-based tools show the same operation, with adb's rights or root (the
+table above); Android itself shows only the message after a read, from 12. Datapavan shows the time from Android's own
+record with one development permission, never reads the contents, says what an entry can mean on each version, and
+shows none of it where Android shows none. S-tier for an installed app without root. **No frontier research is
+needed:** what stays open is a measurement, in BH3's spike.
+
 ## Consequences
 
 - **Advanced and Basic gain one permission each** (not Basic on Play), which does nothing until the user grants it over
@@ -457,5 +571,9 @@ and `AppIdPermissionPolicy.kt` (15 to 17), `core/java/android/content/Intent.jav
 `media/utils/ServiceUtilities.cpp` (10, 11, 12, 17) and `services/camera/libcameraservice/CameraService.cpp` (10, 17).
 Android's developer pages "Behavior changes: all apps" (Android 9), "Sharing audio input", "Restrictions on starting a
 foreground service from the background", and the `AudioManager`, `AppOpsManager` and
-`NotificationListenerService` references. Shizuku's setup guide. The platform gaps register
+`NotificationListenerService` references. Shizuku's setup guide. Read on 2026-12-19 for the amendment of that day, at
+the same refs: `services/core/java/com/android/server/clipboard/ClipboardService.java` (10 to 17),
+`core/java/android/app/AppOpsManager.java` (10 to 17), `services/core/java/com/android/server/appop/AppOpsService.java`
+(10, 17) and `AttributedOp.java` (17), `core/res/AndroidManifest.xml` (10, 17), and `core/res/res/values*/strings.xml`
+(17) for the message's words in the site's eight languages. The platform gaps register
 ([docs/platform-gaps/README.md](../platform-gaps/README.md)), rows `appops-closed` and `indicators`.
