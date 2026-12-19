@@ -282,12 +282,16 @@ fi
 # had answered at all since the network part started (its dump: odoh 0 doh 0 dot 0, 56 failed), the relay's one line
 # after the lab's start a TLS handshake its client ended (docs/ci-flakes.md). Read from the network part's own count of
 # answers by an encrypted way, a lookup made each try: the routed app itself gets a stand-in address for a name
-# (198.18.0.1 in CI run 50013518656), never a way's answer.
+# (198.18.0.1 in CI run 50013518656), never a way's answer, so the lookup is the shell's, which no choice routes through
+# the tool, and which the network part answers by its encrypted way (ADR 0058, decision 4). Until CI run 50483287424 it
+# was the routed workload app's, which reaches no way: the count grew only by other apps' lookups, and on Android 14
+# nothing else looked a name up in the 60 s (its dump: odoh 0 doh 0 dot 0, failed 0, nothing asked at all).
 encrypted_answers() {
     sed -n 's/^ *dns-answers odoh \([0-9]*\) doh \([0-9]*\) dot \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | awk '{ print $1 + $2 + $3 }'
 }
 ways_answer() {
-    lookup "ways-$RANDOM.dnslab.test" >/dev/null
+    # The name need not exist: the way's answer that it does not is an answer, and ping only resolves it.
+    adb shell ping -c 1 -W 2 "ways-$RANDOM.dnslab.test" </dev/null >/dev/null 2>&1 || true
     [ "$(encrypted_answers)" -gt 0 ] 2>/dev/null && return 0
     sleep 4
     return 1
