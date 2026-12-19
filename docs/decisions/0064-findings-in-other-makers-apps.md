@@ -33,8 +33,8 @@ rest, so the project's findings about other apps stayed unpublished, even when n
    told where its policy is broken. Where a maker comes from is a signal, never the test: many makers of the tools
    that people use against censorship live in the same countries as the states they work against, and their users
    are the ones a flaw exposes.
-4. **An app whose owner cannot be told and that shows signs of harming on purpose** goes to the store and to its
-   users, with guidance, not to its maker.
+4. **An app whose owner cannot be identified and that shows signs of harming on purpose** goes to the store and to
+   its users, with guidance, not to its maker.
 5. **What is published:** the facts, with the version and the method; guidance for the app's users (what it does and
    does not do, what to do now); never exploit code, and never a label for a person. A finding confirmed in source is
    checked again in the latest source before it is reported; one seen in the lab names the version tested.
