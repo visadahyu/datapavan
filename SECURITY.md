@@ -50,6 +50,25 @@ findings that need root access.
 We will not take legal action against research done in good faith that follows this policy, respects
 users' privacy and data, and gives us reasonable time to fix the issue before disclosure.
 
+## Flaws we find in other software
+
+Datapavan studies how Android apps behave, so we sometimes find things in other makers' apps, as
+[ADR 0064](docs/decisions/0064-findings-in-other-makers-apps.md) sets out:
+
+- **What an app itself collects, sends or checks** we publish directly, whoever makes it.
+- **A security flaw that others could use against an app's users** we report privately to its maker first, through
+  its security.txt, its `SECURITY.md`, GitHub's private vulnerability reporting or the contact address it publishes,
+  naming the version we checked. We publish a short advisory once the maker has answered, or 45 days after our report,
+  whichever comes first, and quote the answer. A maker working on a fix can ask for the rest of that time.
+- **Apps run by a state or under its control, and the surveillance industry,** are not told in advance; we publish the
+  facts and tell the app store where its rules are broken. So do apps whose owner we cannot reach and that seem to
+  cause harm on purpose.
+
+We test only on our own phones and accounts, never on other people's devices, accounts or servers, and we never
+publish exploit code. With each advisory we publish guidance for the app's users: what the flaw does and does not do,
+and what to do now. Questions about a report we sent you: security@datapavan.org. The findings published so far
+are in [docs/findings](docs/findings/README.md).
+
 ## Supported versions
 
 Before 1.0, only the latest release receives security fixes.
