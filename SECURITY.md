@@ -66,7 +66,8 @@ Datapavan studies how Android apps behave, so we sometimes find things in other 
 
 We test only on our own phones and accounts, never on other people's devices, accounts or servers, and we never
 publish exploit code. With each advisory we publish guidance for the app's users: what the flaw does and does not do,
-and what to do now. Questions about a report we sent you: security@datapavan.org.
+and what to do now. Questions about a report we sent you: security@datapavan.org. The findings published so far
+are in [docs/findings](docs/findings/README.md).
 
 ## Supported versions
 
