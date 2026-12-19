@@ -165,7 +165,7 @@ ok() { echo "ok: $*"; }
 # The device's time before the install: a crash of the app from here on, across the restarts too, fails the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 for app in "$TOOL" "$WORKLOAD"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
 adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null
 adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null

@@ -29,6 +29,12 @@ import java.nio.charset.StandardCharsets;
  * sending a datagram of 300 bytes each second; "service" (host:port,seconds,bytes) starts
  * {@link NoticeService}, a foreground service with its notification, and the screen leaves at once. Their
  * lines begin with the app's package name, as several copies of it run side by side.
+ *
+ * <p>The extras are done once, at the screen's first creation. A screen that Android creates again for a change of
+ * its configuration, with the state it saved, does nothing more: the first creation's threads go on and finish it, as
+ * the screen's record is the same. On CI run 50500354366 (Android 14) Android relaunched this screen a second after its
+ * start for new asset paths (a relaunch with 0x80000000, CONFIG_ASSETS_PATHS, as its overlay manager took the apps just
+ * installed), the extras were done twice, and the app sent its background bytes twice on two connections.
  */
 public final class WorkActivity extends Activity {
     static final String TAG = "DatapavanWorkload";
@@ -48,7 +54,12 @@ public final class WorkActivity extends Activity {
         String stay = getIntent().getStringExtra("stay");
         String udpEvery = getIntent().getStringExtra("udp-every");
         String service = getIntent().getStringExtra("service");
+        // Visible again, also after a relaunch, whose stop of the screen before was no leaving.
         stoppedAt = 0;
+        if (state != null) {
+            Log.i(TAG, getPackageName() + " created again, the extras not done again");
+            return;
+        }
         if (background != null) SendJob.begin(this, background);
         if (service != null) {
             startForegroundService(new android.content.Intent(this, NoticeService.class).putExtra("service", service));

@@ -269,11 +269,33 @@ no_screen_listed() {
 # runs, waits at most 10 s until Android lists no screen of it. Android ends the old tasks a moment after a force-stop,
 # and on Android 14 a removal that timed out killed the process just started for the new task ("Destroy timeout of
 # remove-task", "Killing ... remove task"), so that the new screen stayed on its splash with no process (dp-api34 and
-# CI's Android 14, 2026-12-15: verify-profile.sh's start, verify-onboarding.sh's start after a clear).
+# CI's Android 14, 2026-12-15: verify-profile.sh's start, verify-onboarding.sh's start after a clear). That removal was a
+# clear's, whose kill can come up to a second after the old screens have gone, which no wait here sees: the checks clear
+# through clear_data, below, so that a clear arms no such kill (CI run 50500354366).
 old_screens_gone() {
     local pkg=${1:-$PKG}
     [ -z "$(adb shell pidof "$pkg" "$pkg:network" </dev/null | tr -d '\r')" ] || return 0
     within 10 no_screen_listed "$pkg" || echo "note: Android still lists a screen of $pkg 10 s after its processes ended" >&2
+}
+
+# Clears the data of the package $1 ($PKG by default) only once Android lists no screen of it: the package is
+# force-stopped, its screens let go (no_screen_listed, at most 10 s), then cleared. A clear removes the package's tasks
+# and ends its processes, and where a task's top screen is still closing, finishing and never stopped, as the screen in
+# front is for a moment after a force-stop or an install, Android puts the kill off for one second and then ends every
+# process of the package that runs (AOSP's ActivityTaskSupervisor.cleanUpRemovedTask, KILL_TASK_PROCESSES_TIMEOUT_MS
+# 1000, "Destroy timeout of remove-task"), a process started for a new screen in that second among them, also once the
+# old task has gone, so that no wait before the start can see it. On CI run 50500354366 (Android 14) verify-profile.sh's
+# clear came at 12:28:58.037 while the network screen force-stopped at 57.907 was still closing, the task left at
+# 58.234, the next start came at 58.988 with no screen of the app listed, and at 59.040 Android killed the network
+# process started 22 ms before. With no screen listed, the clear's removal finds none and ends the processes at once,
+# and none runs. Returns 1, saying why on stderr, where a screen stays listed or the clear fails. Called in a condition,
+# so each step's status is read here: set -e does not reach inside it.
+clear_data() {
+    local pkg=${1:-$PKG}
+    adb shell am force-stop "$pkg" </dev/null || { echo "clear_data: the force-stop of $pkg failed" >&2; return 1; }
+    within 10 no_screen_listed "$pkg" ||
+        { echo "clear_data: Android still lists a screen of $pkg 10 s after its force-stop; its data is not cleared" >&2; return 1; }
+    adb shell pm clear "$pkg" >/dev/null </dev/null || { echo "clear_data: pm clear $pkg failed" >&2; return 1; }
 }
 
 # The window manager's dump as it stands now: `dumpsys window` with its first section left out, the window state Android

@@ -176,6 +176,16 @@ sleep 5
 adb shell am start -n "$SCREEN_APP/$WORK" --es stay 80 --es udp-every "$HOST:$((PORT + 1))" >/dev/null
 sent() { [ -n "$(logged "$BACKGROUND_APP" background-sent)" ] && [ -n "$(logged "$NOTICE_APP" service-sent)" ] && [ -n "$(logged "$SCREEN_APP" stay-sent)" ]; }
 within 150 sent || fail "the workload apps did not all log what they sent: $(workload_log | tr '\n' ';')"
+# One start, one run of what it asks: each count below is of one run, which the workload app logs once. On CI run
+# 50500354366 (Android 14) Android relaunched the app in the background a second after its start, the app then did its
+# extras again, and the engine rightly counted both runs' bytes against the one the check read; the app now does them
+# once a start, and says when Android created its screen again.
+for each in "$BACKGROUND_APP background-sent" "$NOTICE_APP service-sent" "$SCREEN_APP stay-sent"; do
+    runs=$(workload_log | grep -c "^$each " || true)
+    [ "$runs" = 1 ] || fail "${each% *} logged $runs runs of what one start asked (${each#* }): $(workload_log | tr '\n' ';')"
+done
+again=$(workload_log | grep ' created again, ' || true)
+[ -z "$again" ] || echo "note: Android created a workload app's screen again, which did not do its extras again: $(tr '\n' ';' <<<"$again")"
 background_sent=$(logged "$BACKGROUND_APP" background-sent)
 on_screen_sent=$(workload_log | sed -n "s/^$BACKGROUND_APP background-sent [0-9]* on-screen-sent \([0-9]*\)$/\1/p" | tail -1)
 notice_sent=$(logged "$NOTICE_APP" service-sent)

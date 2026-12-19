@@ -450,13 +450,14 @@ TABLE
     if grep -qx ' *include: \${{ fromJSON(needs.scope.outputs.matrix) }}' "$ROOT/.github/workflows/ci.yml" &&
         grep -qx ' *api-level: \${{ matrix.api }}' "$ROOT/.github/workflows/ci.yml" &&
         grep -qx ' *pre-emulator-launch-script: scripts/emulator-image.sh pin \${{ matrix.api }}' "$ROOT/.github/workflows/ci.yml" &&
+        grep -qx ' *run: scripts/emulator-image.sh install \${{ matrix.api }}' "$ROOT/.github/workflows/ci.yml" &&
         grep -qxF "    name: emulator \${{ matrix.shard }}\${{ matrix.suffix != '' && format(' on Android {0}', matrix.android) || '' }}" "$ROOT/.github/workflows/ci.yml" &&
         [ "$(shards_json true true)" = "[$(sed 's/.*/"&"/' <<<"$listed" | paste -sd,)]" ] &&
         [ "$(matrix_json true true true true | python3 -I -c 'import json, sys; [print(e["shard"], e["api"], e["android"]) for e in json.load(sys.stdin)]')" = "$expected" ] &&
         [ "$(other_versions | cut -d' ' -f1 | paste -sd' ')" = "10 12 14" ]; then
-        echo "ok: ci.yml's matrix runs the shards this rule chooses from scripts/emulator-shard.sh's list, on Android 15 and in the versions lane on 10, 12 and 14, each on its pinned image, in jobs named as the proofs read them"
+        echo "ok: ci.yml's matrix runs the shards this rule chooses from scripts/emulator-shard.sh's list, on Android 15 and in the versions lane on 10, 12 and 14, each on its pinned image installed before the runner asks for it, in jobs named as the proofs read them"
     else
-        echo "ci.yml's matrix is not the rule's shards on their pinned images, its jobs are not named as the proofs read them (\"emulator <shard>\", \"emulator <shard> on Android <n>\"), or they are not scripts/emulator-shard.sh's list ($(echo $listed)) on Android 15, 10, 12 and 14" >&2
+        echo "ci.yml's matrix is not the rule's shards on their pinned images installed first (emulator-image.sh install), its jobs are not named as the proofs read them (\"emulator <shard>\", \"emulator <shard> on Android <n>\"), or they are not scripts/emulator-shard.sh's list ($(echo $listed)) on Android 15, 10, 12 and 14" >&2
         failed=1
     fi
 

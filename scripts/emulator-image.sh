@@ -12,6 +12,9 @@
 # (x86_64-31_r14.zip says 12, x86_64-37.0_r08.zip says 7; CI run 49556583015 failed every Android 12 and 17 job on it).
 # An archive fetched here is proved by its size and SHA-1, and then its build.prop's fingerprint must be the table's.
 #
+# Before the runner action, `install` has sdkmanager install the image the action will ask for, with tries of its own
+# (the action's one try met broken archives: docs/ci-flakes.md, runs 46476142734 and 50500354366).
+#
 # As the runner's pre-emulator-launch-script, `pin` leaves the AVD on what sdkmanager installed when that is the pinned
 # revision with the pinned build; otherwise it fetches the pinned archive from Google's SDK repository, checks it, unpacks
 # it beside the SDK's own images, points the AVD at it, and warns on the run. Only then does it write its mark ($PIN_MARK). The runner launches the emulator and runs the
@@ -21,6 +24,7 @@
 #   scripts/emulator-image.sh list              the table's rows: android, api, package, revision, one per line
 #   scripts/emulator-image.sh android <api>     the Android version of the runner's api-level <api> (29, 37.0, ...)
 #   scripts/emulator-image.sh fingerprint <sdk> the build fingerprint pinned for the device's API level <sdk> (37 for 37.0)
+#   scripts/emulator-image.sh install <api>     sdkmanager installs the image of <api> as the runner will ask, with tries
 #   scripts/emulator-image.sh pin <api> [avd]   the AVD <avd> (the runner's "test") boots the pinned image of <api>
 #   scripts/emulator-image.sh test              the table's form, and pin against made-up SDKs and a made-up repository
 #                                               of local archives (no download)
@@ -119,6 +123,41 @@ pin() {
     sed -i "s#^image.sysdir.1=.*#image.sysdir.1=$pinned/x86_64/#" "$config"
     echo "Android $android's image: $package google_apis x86_64, revision $revision, as pinned, from $archive ($fingerprint)"
     printf '%s revision %s %s\n' "$package" "$revision" "$fingerprint" >"$PIN_MARK"
+}
+
+# Installs the system image of the runner's api-level $1 as the emulator runner action then asks sdkmanager for it
+# (`sdkmanager --install 'system-images;android-35;google_apis;x86_64' --channel=0`), at most three tries $FETCH_WAIT
+# seconds apart, so that the action finds it installed and fetches nothing. The action tries once: on CI runs
+# 46476142734 and 50500354366 its sdkmanager got a broken archive ("Error on ZipFile unknown archive"), and the job
+# failed before any emulator started (docs/ci-flakes.md). A try counts only where sdkmanager ended well and said no
+# error, and its record of the image (package.xml's revision) and the image's build.prop are there (an older revision
+# left in place by a failed update says no error-free try); a failed try's downloads are removed
+# before the next (sdkmanager's .downloadIntermediates and .temp in the SDK). Which revision boots is pin's to decide.
+install_image() {
+    local api=$1 sdk line android package path dir sdkmanager try log
+    sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+    [ -n "$sdk" ] || { echo "ANDROID_HOME is not set" >&2; return 2; }
+    line=$(row "$api")
+    [ -n "$line" ] || { echo "no image is pinned for the api-level $api in ${TABLE#"$ROOT/"}" >&2; return 2; }
+    IFS=$'\t' read -r android _ package _ <<<"$line"
+    path="system-images;$package;google_apis;x86_64"
+    dir="$sdk/system-images/$package/google_apis/x86_64"
+    sdkmanager=${SDKMANAGER:-$sdk/cmdline-tools/latest/bin/sdkmanager}
+    log=$(mktemp)
+    for try in 1 2 3; do
+        if "$sdkmanager" --install "$path" --channel=0 >"$log" 2>&1 && ! grep -q 'error occurred' "$log" &&
+            [ -n "$(recorded_revision "$dir" "$path")" ] && [ -n "$(built_fingerprint "$dir")" ]; then
+            echo "Android $android's image installed: $path, revision $(recorded_revision "$dir" "$path") (try $try)"
+            rm -f "$log"
+            return 0
+        fi
+        echo "::warning title=Android $android's image::sdkmanager did not install $path (try $try of 3): $(grep -v '^\[' "$log" | tail -3 | tr '\n' ' ')"
+        rm -rf "${sdk:?}/.downloadIntermediates" "${sdk:?}/.temp"
+        [ "$try" = 3 ] || sleep "$FETCH_WAIT"
+    done
+    rm -f "$log"
+    echo "sdkmanager did not install $path in three tries" >&2
+    return 1
 }
 
 # The fingerprint of the row whose api-level is the device's API level $1 (its whole part: 37.0 for 37).
@@ -237,6 +276,59 @@ run_tests() {
     table=$(table_35 missing.zip 0000000000000000000000000000000000000000 1)
     ! out=$(pin_35 "$table" "file://$repo") && grep -q 'could not be fetched' <<<"$out" && [ "$(grep -c 'failed (try' <<<"$out")" = 3 ] &&
         [ ! -e "$work/mark" ] || { echo "pin of an archive that cannot be fetched: $out" >&2; failed=1; }
+
+    # install, against a made-up sdkmanager that fails its first $FAKE_FAILS tries as CI's runner met it (a broken
+    # archive: its warning, a download left behind, exit 1, or exit 0 with an older revision left in place where
+    # $FAKE_ZERO is set), then installs revision 9: its arguments are kept, so that they are the runner's own.
+    mkdir -p "$work/bin"
+    cat >"$work/bin/sdkmanager" <<'FAKE'
+#!/usr/bin/env bash
+echo "$*" >>"$FAKE_ARGS"
+tries=$(( $(cat "$FAKE_TRIES" 2>/dev/null || echo 0) + 1 ))
+echo "$tries" >"$FAKE_TRIES"
+image="$ANDROID_HOME/system-images/android-35/google_apis/x86_64"
+if [ "$tries" -le "$FAKE_FAILS" ]; then
+    [ -e "$ANDROID_HOME/.downloadIntermediates/left" ] && echo "a failed try's download was still there" >>"$FAKE_ARGS"
+    mkdir -p "$ANDROID_HOME/.downloadIntermediates" && : >"$ANDROID_HOME/.downloadIntermediates/left"
+    echo "[=======                                ] 20% Downloading x86_64-35_r09.zip..."
+    echo "Warning: An error occurred while preparing SDK package Google APIs Intel x86_64 Atom System Image: Error on ZipFile unknown archive."
+    [ -n "${FAKE_ZERO:-}" ] && exit 0
+    exit 1
+fi
+mkdir -p "$image"
+printf '<localPackage path="system-images;android-35;google_apis;x86_64"><revision><major>9</major></revision></localPackage>\n' >"$image/package.xml"
+printf 'ro.system.build.fingerprint=%s\n' "$FAKE_FP" >"$image/build.prop"
+FAKE
+    chmod +x "$work/bin/sdkmanager"
+    install_35() { # $1: the made-up sdkmanager's failing tries
+        rm -rf "$work/sdk" "$work/args" "$work/tries"
+        mkdir -p "$work/sdk"
+        FAKE_FAILS=$1 FAKE_ARGS="$work/args" FAKE_TRIES="$work/tries" FAKE_FP="$fp35" SDKMANAGER="$work/bin/sdkmanager" \
+            EMULATOR_IMAGES="$TABLE" EMULATOR_IMAGE_FETCH_WAIT=0 ANDROID_HOME="$work/sdk" \
+            "$ROOT/scripts/emulator-image.sh" install 35 2>&1
+    }
+    # A broken archive at the first try: tried again, its download gone first, and installed at the second.
+    out=$(install_35 1) && grep -q "installed: system-images;android-35;google_apis;x86_64, revision 9 (try 2)" <<<"$out" &&
+        [ "$(grep -c '::warning' <<<"$out")" = 1 ] && grep -q 'try 1 of 3.*Error on ZipFile unknown archive' <<<"$out" &&
+        [ "$(grep -cx -- '--install system-images;android-35;google_apis;x86_64 --channel=0' "$work/args")" = 2 ] &&
+        ! grep -q 'still there' "$work/args" && [ ! -e "$work/sdk/.downloadIntermediates" ] ||
+        { echo "install with a broken archive at the first try: $out $(cat "$work/args" 2>/dev/null)" >&2; failed=1; }
+    # Three broken archives: refused, saying so, after three tries.
+    ! out=$(install_35 3) && grep -q 'did not install system-images;android-35;google_apis;x86_64 in three tries' <<<"$out" &&
+        [ "$(grep -c '::warning' <<<"$out")" = 3 ] && [ "$(cat "$work/tries")" = 3 ] ||
+        { echo "install with three broken archives: $out" >&2; failed=1; }
+    # sdkmanager ending well but saying that an error occurred, an older revision left in place: no try counts.
+    rm -rf "$work/sdk" "$work/args" "$work/tries"
+    mkdir -p "$work/sdk/system-images/android-35/google_apis/x86_64"
+    printf '<localPackage path="system-images;android-35;google_apis;x86_64"><revision><major>8</major></revision></localPackage>\n' \
+        >"$work/sdk/system-images/android-35/google_apis/x86_64/package.xml"
+    printf 'ro.system.build.fingerprint=%s\n' "$fp35" >"$work/sdk/system-images/android-35/google_apis/x86_64/build.prop"
+    ! out=$(FAKE_ZERO=1 FAKE_FAILS=3 FAKE_ARGS="$work/args" FAKE_TRIES="$work/tries" FAKE_FP="$fp35" SDKMANAGER="$work/bin/sdkmanager" \
+        EMULATOR_IMAGES="$TABLE" EMULATOR_IMAGE_FETCH_WAIT=0 ANDROID_HOME="$work/sdk" "$ROOT/scripts/emulator-image.sh" install 35 2>&1) &&
+        grep -q 'in three tries' <<<"$out" || { echo "install where sdkmanager said an error and ended well: $out" >&2; failed=1; }
+    # An api-level the table does not hold.
+    ! out=$(EMULATOR_IMAGES="$TABLE" ANDROID_HOME="$work/sdk" "$ROOT/scripts/emulator-image.sh" install 30 2>&1) &&
+        grep -q 'no image is pinned' <<<"$out" || { echo "install for API 30: $out" >&2; failed=1; }
     [ "$failed" = 0 ] || { echo "emulator-image.sh: its tests failed" >&2; return 1; }
     echo "== emulator-image.sh's tests passed"
 }
@@ -249,7 +341,8 @@ case "${1:-}" in
         cut -f1 <<<"$line"
         ;;
     fingerprint) fingerprint_of "${2:?an API level}" ;;
+    install) install_image "${2:?an api-level}" ;;
     pin) pin "${2:?an api-level}" "${3:-test}" ;;
     test) run_tests ;;
-    *) echo "usage: $0 list | android <api> | fingerprint <sdk> | pin <api> [avd] | test" >&2; exit 2 ;;
+    *) echo "usage: $0 list | android <api> | fingerprint <sdk> | install <api> | pin <api> [avd] | test" >&2; exit 2 ;;
 esac

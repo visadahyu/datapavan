@@ -61,7 +61,7 @@ trap cleanup EXIT
 [ -f "$ROOT/build/test-tool/test-tool.apk" ] || "$ROOT/scripts/test-tool/build.sh" >/dev/null
 [ -f "$ROOT/build/port-stranger/port-stranger.apk" ] || "$ROOT/scripts/port-stranger/build.sh" >/dev/null
 adb install -r "$APK" >/dev/null </dev/null
-adb shell pm clear "$PKG" >/dev/null </dev/null
+clear_data "$PKG"
 adb uninstall "$TOOL" >/dev/null 2>&1 </dev/null || true
 adb uninstall "$STRANGER" >/dev/null 2>&1 </dev/null || true
 adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null </dev/null

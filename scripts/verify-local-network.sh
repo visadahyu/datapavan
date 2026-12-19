@@ -122,7 +122,7 @@ if [ -n "$RELEASE" ]; then
     adb install "$WORK/release.apk" >/dev/null </dev/null
 else
     adb install -r "$APK" >/dev/null </dev/null
-    adb shell pm clear "$PKG" >/dev/null </dev/null
+    clear_data "$PKG" || fail "the data of $PKG was not cleared"
 fi
 # Fresh copies: a grant revoked by an earlier run would stay through a reinstall.
 for copy in $COPIES; do adb uninstall "$PROBE.$copy" >/dev/null 2>&1 </dev/null || true; done

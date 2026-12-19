@@ -432,7 +432,7 @@ answer_of() {
 # The device's time before the install: a crash of either edition from here on fails the check.
 run_mark=$(log_mark)
 adb install -r "$ADVANCED_APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 # Onboarding run to its end (W9, part 2; adb-ui.sh's setup_done), so that the network screen opens as it does after it;
 # the switch stays unasked until this check sets it.
 setup_done "$PKG"
@@ -475,9 +475,10 @@ grep -qE '^settings-disk chain (tool|host|port) ' <<<"$(dump settings-state | se
     fail "the tool found under the unanswered switch was written to the disk"
 adb shell am force-stop "$TOOL"
 ok "an app chained with no tool found is held, and the service finds the tool by itself and keeps it in memory alone"
-# Ordinary use from here on, as a user who answered "No" has it, from a clean start.
-adb shell am force-stop "$PKG"
-adb shell pm clear "$PKG" >/dev/null
+# Ordinary use from here on, as a user who answered "No" has it, from a clean start. Cleared only once the network
+# screen has closed (adb-ui.sh's clear_data): on CI run 50500354366 (Android 14) a clear while it was still closing had
+# Android kill, a second later, the network process started for step 1.
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG again"
 [ "$SDK" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 
@@ -959,7 +960,7 @@ fi
 
 echo "== 7. Basic: the switch, Recents and the connected wipe"
 adb install -r "$BASIC_APK" >/dev/null
-adb shell pm clear "$BASIC" >/dev/null
+clear_data "$BASIC" || fail "the data of $BASIC was not cleared"
 seed_audit "$BASIC"
 # Answered "No" by its file: Basic asks its own question first while it is unanswered (W9, part 3; step 8 checks it).
 switch_file "$BASIC" off
@@ -1034,7 +1035,7 @@ parsers_ended() {
         /process=[^ ]*:parser/ { print pid }' | sort -u
 }
 new_parser_ended() { [ -n "$(comm -13 <(echo "$ended_before") <(parsers_ended))" ]; }
-adb shell pm clear "$BASIC" >/dev/null
+clear_data "$BASIC" || fail "the data of $BASIC was not cleared"
 ended_before=$(parsers_ended)
 open_basic
 within 30 screen_has "Could someone else look through this phone?" || fail "a fresh Basic does not ask its question first"
@@ -1052,7 +1053,7 @@ within 60 has_id nav-summary || fail "after No, Basic does not show its summary"
 parser_ran() { parser_running || new_parser_ended; }
 within 120 parser_ran || fail "after No, no parser process ran: the watch before the answer saw nothing it could have seen"
 ok "a fresh Basic asks first and reads no APK for 25 s; No stores off, shows the summary, and the scan starts"
-adb shell pm clear "$BASIC" >/dev/null
+clear_data "$BASIC" || fail "the data of $BASIC was not cleared"
 open_basic
 answer unsure
 within 10 switch_is "$BASIC" on || fail "I'm not sure did not store on: $(switch_of "$BASIC")"
@@ -1062,7 +1063,7 @@ tap_last_id profile-unsure-continue || fail "the screen after I'm not sure has n
 within 60 has_id nav-summary || fail "after I'm not sure, Basic does not show its summary"
 ok "I'm not sure stores on, says what it costs, then shows the summary"
 # A phone of 0.1.x: a journal, a review and a scan, the switch never answered. Yes first says what goes.
-adb shell pm clear "$BASIC" >/dev/null
+clear_data "$BASIC" || fail "the data of $BASIC was not cleared"
 seed_audit "$BASIC"
 open_basic
 answer yes

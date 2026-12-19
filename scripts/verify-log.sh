@@ -151,7 +151,7 @@ adb install -r "$APK" >/dev/null
 # As a new install, then ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off):
 # the log's default is then what such a user gets (ADR 0040). A new install whose switch was never answered reads it as
 # on and keeps nothing, which verify-profile.sh's first step checks.
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK

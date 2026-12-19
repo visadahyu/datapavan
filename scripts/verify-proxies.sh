@@ -316,7 +316,7 @@ echo "ok: the proxy lab answers on this computer's loopback, ports $PROXYLAB_POR
 # the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 for role in "" -telegram -whatsapp -signal; do
     adb uninstall "$FIXTURE${role/-/.}" >/dev/null 2>&1 || true
     adb install "$ROOT/build/proxy-fixture/proxy-fixture$role.apk" >/dev/null

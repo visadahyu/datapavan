@@ -169,7 +169,7 @@ ok "the burst lab and the blocking lab answer on this computer's loopback"
 "$ROOT/scripts/blocking-fixture/build.sh" >/dev/null
 "$ROOT/scripts/fixture-app/build.sh" >/dev/null
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 adb uninstall "$LABFIX" >/dev/null 2>&1 || true
 adb install "$ROOT/build/lab-fixture/lab-fixture.apk" >/dev/null
 adb uninstall "$BLOCKFIX" >/dev/null 2>&1 || true

@@ -375,7 +375,7 @@ reboot_and_unlock() {
 # The device's time before the install: a crash of the app from here on, across the restarts too, fails the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
 adb install "$OBSERVER_APK" >/dev/null
 
@@ -457,7 +457,7 @@ grep -q 'retention' <<<"$(setup_file)" && fail "the retention was passed under t
 ok "the code first, the retention skipped, the summary off: $(setup_file)"
 
 echo "== 3. \"No\": the retention, the notifications in the start's context, a consent refused"
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 # No VPN consent held, as on a phone where Advanced was never started: Android's dialog asks.
 adb shell appops set "$PKG" ACTIVATE_VPN ignore </dev/null
 [ "$SDK" -lt 33 ] || adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true

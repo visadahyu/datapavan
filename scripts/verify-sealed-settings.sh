@@ -127,7 +127,7 @@ ok() { echo "ok: $*"; }
 # The device's time before the install: a crash of the app from here on fails the check.
 run_mark=$(log_mark)
 adb install -r "$APK" >/dev/null
-adb shell pm clear "$PKG" >/dev/null
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 [ "$SDK" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
 [ "$SDK" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
