@@ -8,5 +8,5 @@ params:
   link2: "https://socradar.io/blog/cve-2026-125350-google-chrome-xml-0day/"
   what: "Google dijo que sabe que existe un exploit en circulación para CVE-2026-125350, un fallo de uso después de liberar memoria en el procesamiento de XML de Chrome, y lo corrigió el 9 de noviembre en Chrome 157.0.8103.50, también en Chrome para Android. La agencia estadounidense CISA lo añadió a su lista de fallos explotados el 10 de noviembre."
   why: "Otros navegadores basados en Chromium llevan el código vulnerable hasta que sus propios fabricantes publiquen la corrección."
-  disputed: "Google no ha dicho a quién se atacó, en qué plataformas ni cómo se entrega el exploit, y mantiene restringidos los detalles del fallo hasta que la mayoría de los usuarios haya actualizado."
+  disputed: "Google no ha dicho a quién se atacó ni cómo se entrega el exploit, y puede mantener restringidos los detalles del fallo hasta que la mayoría de los usuarios haya actualizado."
 ---
