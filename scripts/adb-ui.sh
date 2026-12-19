@@ -517,27 +517,39 @@ keep_evidence() {
 # state" exits 0 and writes nothing, and every helper would then read the screen before (2026-11-27, the audit of the
 # checks' robustness, H3).
 dump_screen() {
-    local screen owner button
+    local screen owner button kind
     for _ in 1 2 3; do
         fresh_dump || return 1
         screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
         case $screen in
-            *'resource-id="android:id/aerr_wait"'*) ;;
+            *'resource-id="android:id/aerr_wait"'*) kind=anr ;;
+            *'resource-id="android:id/aerr_close"'*) kind=crash ;;
             *) return 0 ;;
         esac
-        owner=$(window_dump_now | sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([^}]*\)}.*/\1/p' | head -1) ||
-            owner=""
+        if [ "$kind" = anr ]; then
+            owner=$(window_dump_now | sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([^}]*\)}.*/\1/p' | head -1) ||
+                owner=""
+        else
+            # Another app's crash dialog, closed on an emulator and the screen read again: on CI run 50491569822
+            # (Android 12) SystemUI crashed twice in its own navigation bar (a NullPointerException in
+            # NavigationBar.updateAccessibilityServicesState) and its "System UI keeps stopping" covered the app
+            # (docs/ci-flakes.md). A crash of Datapavan's is never closed here: the check's crash scan fails on it.
+            owner=$(window_dump_now | sed -n 's/.*mCurrentFocus=.*Application Error: \([^}]*\)}.*/\1/p' | head -1) ||
+                owner=""
+        fi
         case $owner in
             "" | org.visadahyu.datapavan*) return 0 ;;
         esac
-        # On a phone the tap waits for the call check (the real-apps lab's review, R3): an emulator holds no call.
+        # On a phone the tap waits for the call check (the real-apps lab's review, R3): an emulator holds no call. A
+        # crash dialog on a phone is left to its user.
         if is_emulator; then
             button=close
         else
+            [ "$kind" = anr ] || return 0
             button=wait
             call_idle || return 1
         fi
-        echo "Answering $button to Android's dialog for $owner" >&2
+        echo "Answering $button to Android's $kind dialog for $owner" >&2
         tap_dumped_id "android:id/aerr_$button" || return 0
         sleep 1
     done
