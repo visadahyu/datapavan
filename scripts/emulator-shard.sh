@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The emulator checks in shards, each for an emulator of its own: CI runs one job per shard, and
+# The emulator checks in shards, each for an emulator of its own: CI runs one job per shard and Android version
+# (scripts/ci-scope.sh's matrix: Android 15, and 10, 12 and 14 in its versions lane), and
 # scripts/emulator-shards.sh runs them on local emulators side by side. Which check is in which shard is
 # written only here. Each shard starts on a freshly booted emulator and installs what it tests; within a
 # shard the checks run in this order, each resetting what it changed, as they did in one job before
@@ -106,8 +107,11 @@ checks_of() {
         # ADR 0040 decision 4's signals on the page about Datapavan's own copy (W9's threat model's fixes, M8): a
         # debugger, a tracer, a screenshot, a recording and Advanced's network part reading itself, three minutes, here
         # since the audit shard takes about 30 minutes locally and 34 of CI's 35, and the screens shard 25 locally with
-        # its screenshots alone; each step that does not run fails the shard where OWN_COPY_REQUIRED=1, as on CI.
-        onboarding) echo verify-onboarding.sh verify-own-copy.sh ;;
+        # its screenshots alone; each step that does not run fails the shard where OWN_COPY_REQUIRED=1, as on CI. The page
+        # first, on the fresh emulator: after onboarding's tiles, Android 14's SystemUI started the pause tile's service, in
+        # the network part's process, once Advanced was installed again, and the page then rightly read the network part
+        # as running where the check needs it stopped (dp-api34, 2026-12-17).
+        onboarding) echo verify-own-copy.sh verify-onboarding.sh ;;
         *) return 1 ;;
     esac
 }
@@ -173,11 +177,10 @@ emulator_guard() {
     echo "ok: $serial is an emulator"
 }
 
-# At the shard's end: how long the check that ended it ran, and the evidence this shard kept. A TERM or an INT is a
-# failure.
-# Whether neither edition crashed on the emulator since the shard's mark (SHARD_MARK): read once, after the shard's
-# last check, whatever its result; each crash is printed. Fails when one did, or when the crash buffer could not be
-# read.
+# Whether neither edition crashed on the emulator since the shard's mark (SHARD_MARK), and Android ended no process of
+# either for a synchronous call that reached it while frozen (adb-ui.sh's no_frozen_sync_kill_since: an am_kill, which is
+# no crash, so the crash buffer never shows it; BH1 unit 3's review, major 2): read once, after the shard's last check,
+# whatever its result; each is printed. Fails when one happened, or when the crash or events buffer could not be read.
 shard_crashes() {
     local pkg status bad=0
     [ -z "${SHARD_CRASHES_READ:-}" ] && [ -n "${SHARD_MARK:-}" ] || return 0
@@ -185,16 +188,75 @@ shard_crashes() {
     for pkg in org.visadahyu.datapavan org.visadahyu.datapavan.advanced; do
         status=0
         no_crash_since "$SHARD_MARK" "$pkg" || status=$?
-        [ "$status" = 0 ] && continue
         if [ "$status" = 2 ]; then
             echo "== Emulator shard $shard: the crash buffer could not be read, so a crash of $pkg during the shard cannot be ruled out" >&2
-        else
+            bad=1
+        elif [ "$status" != 0 ]; then
             echo "== Emulator shard $shard: $pkg crashed during the shard, in a check, a cleanup or between checks (above)" >&2
+            bad=1
         fi
-        bad=1
+        status=0
+        no_frozen_sync_kill_since "$SHARD_MARK" "$pkg" || status=$?
+        if [ "$status" = 2 ]; then
+            echo "== Emulator shard $shard: Android's events could not be read, so an end of $pkg for a synchronous call while frozen cannot be ruled out" >&2
+            bad=1
+        elif [ "$status" != 0 ]; then
+            echo "== Emulator shard $shard: Android ended a process of $pkg for a synchronous call while frozen (above)" >&2
+            bad=1
+        fi
     done
     [ "$bad" = 0 ]
 }
+
+# On CI, the image the emulator booted is the one pinned for its Android version: scripts/emulator-image.sh's pin, which
+# runs before the emulator starts, leaves its mark ($PIN_MARK) only once the AVD is on the pinned image, and the device's
+# ro.build.fingerprint must be the one the table holds for it. The emulator runner launches the emulator and runs the
+# shard even where that script failed, so a failed pin is caught here, before any check, not after a whole shard on
+# another image (BH1 unit 3's review, minor 7). Elsewhere the fingerprint is only printed: local AVDs may boot other
+# images, as dp-api37-16k does.
+pinned_image() {
+    local fingerprint=$1 mark sdk expected
+    [ "${GITHUB_ACTIONS:-}" = true ] || return 0
+    mark=${PIN_MARK:-${RUNNER_TEMP:-/tmp}/emulator-image-pinned}
+    [ -s "$mark" ] ||
+        { echo "== Emulator shard $shard: the AVD was not set on the pinned image (scripts/emulator-image.sh pin failed before the emulator started: its lines above); no check runs on another image" >&2; return 1; }
+    sdk=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
+    expected=$("$ROOT/scripts/emulator-image.sh" fingerprint "$sdk") ||
+        { echo "== Emulator shard $shard: no image is pinned for API level $sdk" >&2; return 1; }
+    [ "$fingerprint" = "$expected" ] ||
+        { echo "== Emulator shard $shard: the emulator booted $fingerprint, not the pinned image of API level $sdk ($expected)" >&2; return 1; }
+    echo "== its image is the one pinned for API level $sdk ($(cat "$mark"))"
+}
+
+# Each NOT RUN and KNOWN FAILURE line of the check $1's output $2, with the check and the device's Android version: on
+# stdout after the check, and on CI in the job's summary, so that a green run still shows what it did not establish
+# (ADR 0039: a gate not met is never silently skipped; BH1 unit 3's review, minor 6).
+not_established() {
+    local lines release line
+    lines=$(grep -E '^(NOT RUN|KNOWN FAILURE)' "$2" || true)
+    [ -n "$lines" ] || return 0
+    release=$(adb shell getprop ro.build.version.release </dev/null 2>/dev/null | tr -d '\r' || true)
+    while IFS= read -r line; do
+        echo "== $1 on Android ${release:-?}: $line"
+        [ -z "${GITHUB_STEP_SUMMARY:-}" ] || printf -- '- `%s`, shard %s, Android %s: %s\n' "$1" "$shard" "${release:-?}" "$line" >>"$GITHUB_STEP_SUMMARY"
+    done <<<"$lines"
+}
+
+# The last line a check must end with where its switch is on, as on CI ("re:" before a pattern that the whole line must
+# match): a check that ends without it has not checked everything (W7, part 3a). Nothing for the other checks.
+last_line_rule() {
+    case $1 in
+        verify-wireguard.sh | verify-wireguard-import.sh) [ "${WGLAB_REQUIRED:-}" != 1 ] || echo 're:== WireGuard .* checked on the emulator' ;;
+        verify-dns.sh) [ "${DNSLAB_REQUIRED:-}" != 1 ] || echo '== the DNS check passed' ;;
+        verify-private-dns.sh) [ "${DNSLAB_REQUIRED:-}" != 1 ] || echo '== Private DNS in strict mode checked on the emulator' ;;
+        verify-proxies.sh) [ "${PROXYLAB_REQUIRED:-}" != 1 ] || echo "== Apps' built-in proxies checked on the emulator" ;;
+        verify-labels.sh) [ "${LABELS_REQUIRED:-}" != 1 ] || echo "== Android's own labels checked on the emulator" ;;
+        verify-blocking.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the blocking check passed' ;;
+    esac
+}
+
+# At the shard's end: how long the check that ended it ran, and the evidence this shard kept. A TERM or an INT is a
+# failure.
 
 shard_end() {
     local status=$1
@@ -248,90 +310,46 @@ case "${1:-}" in
         trap 'SHARD_SIGNAL=TERM; exit 143' TERM
         trap 'SHARD_SIGNAL=INT; exit 130' INT
         echo "== Emulator shard $shard on $ANDROID_SERIAL, its time $(adb shell "date '+%H:%M %Z'" </dev/null | tr -d '\r'): $checks"
-        # The system image's build, so that a run can be told apart from the last green one when sdkmanager has fetched
-        # a newer image (docs/ci-flakes.md, 2026-12-15: four runs, four shards).
-        echo "== its image: $(adb shell getprop ro.build.fingerprint </dev/null | tr -d '\r')"
+        # The system image's build, so that a run names the image it ran on: CI's are pinned by their revision since BH1's
+        # unit 3 (scripts/emulator-image.sh), after four runs that could not tell (docs/ci-flakes.md, 2026-12-15).
+        fingerprint=$(adb shell getprop ro.build.fingerprint </dev/null | tr -d '\r')
+        echo "== its image: $fingerprint"
+        pinned_image "$fingerprint" || exit 1
         # The device's time before the shard's first check, from which shard_crashes reads.
         SHARD_MARK=$(log_mark) || { echo "== Emulator shard $shard: the device's clock could not be read for its crash mark" >&2; exit 1; }
         for check in $checks; do
             check_began=$SECONDS
+            # Each check's output is kept for its NOT RUN and KNOWN FAILURE lines and its last line, whatever its result.
+            log=$(mktemp)
+            status=0
             case $check in
                 screenshots.sh)
                     # The screenshots shard has Basic to itself: installed fresh here, as smoke.sh does in
                     # the audit shard.
                     adb install -r "$ROOT/android/app/build/outputs/apk/debug/app-debug.apk" >/dev/null
-                    "$ROOT/scripts/screenshots.sh" "$ROOT/build/screenshots"
+                    "$ROOT/scripts/screenshots.sh" "$ROOT/build/screenshots" | tee "$log" || status=$?
                     ;;
-                verify-wireguard.sh | verify-wireguard-import.sh)
-                    # A check that ends without its last line has not checked everything (W7, part 3a): with the
-                    # switch on, that fails the shard, whatever the check's own status said.
-                    log=$(mktemp)
-                    "$ROOT/scripts/$check" | tee "$log"
-                    last=$(tail -n 1 "$log")
-                    rm -f "$log"
-                    if [ "${WGLAB_REQUIRED:-}" = 1 ] && ! grep -qx '== WireGuard .* checked on the emulator' <<<"$last"; then
-                        echo "$check ended without its last line, with WGLAB_REQUIRED=1: '$last'" >&2
-                        exit 1
-                    fi
-                    ;;
-                verify-dns.sh)
-                    # As the WireGuard checks: with DNSLAB_REQUIRED=1, only the check's last line passes the shard.
-                    log=$(mktemp)
-                    "$ROOT/scripts/$check" | tee "$log"
-                    last=$(tail -n 1 "$log")
-                    rm -f "$log"
-                    if [ "${DNSLAB_REQUIRED:-}" = 1 ] && [ "$last" != "== the DNS check passed" ]; then
-                        echo "$check ended without its last line, with DNSLAB_REQUIRED=1: '$last'" >&2
-                        exit 1
-                    fi
-                    ;;
-                verify-private-dns.sh)
-                    # As verify-dns.sh: with DNSLAB_REQUIRED=1, only the check's last line passes the shard.
-                    log=$(mktemp)
-                    "$ROOT/scripts/$check" | tee "$log"
-                    last=$(tail -n 1 "$log")
-                    rm -f "$log"
-                    if [ "${DNSLAB_REQUIRED:-}" = 1 ] && [ "$last" != "== Private DNS in strict mode checked on the emulator" ]; then
-                        echo "$check ended without its last line, with DNSLAB_REQUIRED=1: '$last'" >&2
-                        exit 1
-                    fi
-                    ;;
-                verify-proxies.sh)
-                    # As the WireGuard checks: with the switch on, a check that ends without its last line fails the shard.
-                    log=$(mktemp)
-                    "$ROOT/scripts/$check" | tee "$log"
-                    last=$(tail -n 1 "$log")
-                    rm -f "$log"
-                    if [ "${PROXYLAB_REQUIRED:-}" = 1 ] && [ "$last" != "== Apps' built-in proxies checked on the emulator" ]; then
-                        echo "$check ended without its last line, with PROXYLAB_REQUIRED=1: '$last'" >&2
-                        exit 1
-                    fi
-                    ;;
-                verify-labels.sh)
-                    # With the switch on, the labels check must reach its last line and skip nothing (ADR 0054).
-                    log=$(mktemp)
-                    "$ROOT/scripts/$check" | tee "$log"
-                    last=$(tail -n 1 "$log")
-                    skipped=$(grep -c '^skipped:' "$log" || true)
-                    rm -f "$log"
-                    if [ "${LABELS_REQUIRED:-}" = 1 ] && { [ "$last" != "== Android's own labels checked on the emulator" ] || [ "$skipped" != 0 ]; }; then
-                        echo "$check skipped $skipped steps or ended without its last line, with LABELS_REQUIRED=1: '$last'" >&2
-                        exit 1
-                    fi
-                    ;;
-                verify-blocking.sh)
-                    # As the WireGuard checks: with the switch on, a check that ends without its last line fails the shard.
-                    log=$(mktemp)
-                    "$ROOT/scripts/$check" | tee "$log"
-                    last=$(tail -n 1 "$log")
-                    rm -f "$log"
-                    if [ "${BLOCKING_REQUIRED:-}" = 1 ] && [ "$last" != "== the blocking check passed" ]; then
-                        echo "$check ended without its last line, with BLOCKING_REQUIRED=1: '$last'" >&2
-                        exit 1
-                    fi
-                    ;;
-                *) "$ROOT/scripts/$check" ;;
+                *) "$ROOT/scripts/$check" | tee "$log" || status=$? ;;
             esac
+            not_established "$check" "$log"
+            last=$(tail -n 1 "$log")
+            skipped=$(grep -c '^skipped:' "$log" || true)
+            rm -f "$log"
+            [ "$status" = 0 ] || exit "$status"
+            # With its switch on, as on CI, a check that ends without its last line fails the shard, whatever its own
+            # status said, and the labels check also fails on any step it skipped (ADR 0054).
+            rule=$(last_line_rule "$check")
+            if [ -n "$rule" ]; then
+                case $rule in
+                    re:*) grep -qx -- "${rule#re:}" <<<"$last" || status=1 ;;
+                    *) [ "$last" = "$rule" ] || status=1 ;;
+                esac
+                [ "$check" != verify-labels.sh ] || [ "$skipped" = 0 ] || status=1
+                if [ "$status" != 0 ]; then
+                    echo "$check skipped $skipped steps or ended without its last line, with its switch on: '$last'" >&2
+                    exit 1
+                fi
+            fi
             echo "== $check passed in $((SECONDS - check_began)) s"
         done
         check=""

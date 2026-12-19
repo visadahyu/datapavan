@@ -122,8 +122,14 @@ seed_audit() {
     put_file "$pkg" no_backup/tracker-scan.tsv "data\tlab\n$A\t1\t0\t1\t\n"
 }
 
-# Starts the network screen with its debug extra that starts the tunnel, waiting for it at most a minute (review K7).
-start_tunnel() { timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true; }
+# Starts the network screen with its debug extra that starts the tunnel, waiting for it at most a minute (review K7). While
+# no process of the app runs, as after a force-stop, it first lets Android end the old screens (adb-ui.sh's
+# old_screens_gone: on Android 14 a removal of one that timed out killed the network process just started for the new
+# task, and no tunnel came; dp-api34, 2026-12-15, step 1).
+start_tunnel() {
+    old_screens_gone "$PKG"
+    timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true
+}
 # Whether the lab's dump says the chain's tool is kept in memory alone, the chain on.
 tool_in_memory() { [ "$(state_of profile-tool)" = "memory chain true" ]; }
 # A file of the app's, written whole from the local file $3 while no process of the app runs.
@@ -141,6 +147,8 @@ type_code() {
     tap_id "$2" || fail "no button $2 on the screen"
 }
 locked_screen() { dump_screen && has_id lock-code; }
+# Whether the network screen shows the lock's lost key: it says that the code can no longer be checked.
+lost_key_screen() { dump_screen && screen_has "The code can no longer be checked"; }
 unlock() {
     within 10 locked_screen || fail "the lock screen did not show"
     type_code lock-code lock-open "$CODE"
@@ -287,9 +295,22 @@ screen_off_landed() {
     held=$(held_screen_broadcasts "$PKG") || return 1
     ! grep -qx "$1:$PKG SCREEN_OFF" <<<"$held"
 }
+# Whether the audit's process $1 no longer has its screen-off held, a dump of the audit's own service made each time it
+# still has, saying what Android held before and after it. On Android 15 and 17 one dump hands it over; on Android 14
+# one did not within 20 s, and repeated dumps did, some 20 s on (dp-api34, 2026-12-15, step 3's wait and 3c's dump), so
+# the dump is made again each try rather than once.
+audit_dump_landed() {
+    screen_off_landed "$1" && return 0
+    echo "held before a dump of the audit's service: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
+    adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.audit.ScanService" </dev/null >/dev/null
+    sleep 1
+    echo "held after it: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
+    screen_off_landed "$1"
+}
 # Why Android no longer holds the screen-off for the audit's process $1: it was handed over, or Android ended the process,
 # which takes what it held, with Android's reason from its events (on dp-api37-16k, 2026-12-13: "Sync transaction while
-# frozen", a synchronous call into the process while it was frozen, killed at its next thaw).
+# frozen", a synchronous call into the process while it was frozen: the network part's own read of the audit's scan,
+# one way since BH1's unit 3, no_frozen_sync_kill_since).
 hold_lost() {
     local now reason
     now=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
@@ -303,15 +324,18 @@ hold_lost() {
 }
 # Whether Android holds no screen's broadcast for a process of the package any more. Each call that finds one says what
 # was held, then lifts Android's freezer for a moment by a dump of the network part's service, which hands a cached process
-# what Android held for it (seen on dp-api35-ci, 2026-12-13); the next call says whether it did (review 9: on 2026-12-12
-# CI's own timeline read as a dump that did not).
+# what Android held for it (seen on dp-api35-ci, 2026-12-13), and says what is held after it, so that the run's log shows
+# whether each dump released the hold on every version CI runs (review 9: on 2026-12-12 CI's own timeline read as a dump
+# that did not).
 screen_broadcasts_landed() {
-    local held
+    local held after
     held=$(held_screen_broadcasts "$PKG") || return 1
     [ -z "$held" ] && return 0
     echo "held before a dump of the service: $(tr '\n' ' ' <<<"$held")"
     dump profile-state >/dev/null
-    return 1
+    after=$(held_screen_broadcasts "$PKG") || after="(not read)"
+    echo "held after the dump: ${after:+$(tr '\n' ' ' <<<"$after")}${after:-none}"
+    [ -z "$after" ]
 }
 # Holds the audit's screen-off, as CI's emulator held it on 2026-12-12 (steps 3b and 3c): the audit's process $1 running
 # with no screen of the app on screen, frozen by Android's own freezer, the screen off, then on and unlocked with no dump
@@ -578,8 +602,9 @@ phone_unlock
 [ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "the screen's turning off did not lock"
 # The network screen opens once Android has handed the app's processes the screen's broadcasts it may hold for them from
 # Android 14 on, until a screen of the app starts (docs/ci-flakes.md, 2026-12-12); step 3b opens one while one is held.
-within 20 screen_broadcasts_landed ||
-    fail "Android still held the screen's broadcasts for Advanced 20 s after the screen came on: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
+# On Android 14 ten dumps over some 20 s were needed (dp-api34, 2026-12-15), so the wait is 40 s.
+within 40 screen_broadcasts_landed ||
+    fail "Android still held the screen's broadcasts for Advanced 40 s after the screen came on: $(held_screen_broadcasts "$PKG" | tr '\n' ' ')"
 open_network
 within 10 locked_screen || fail "after the screen turned off and on, the network screen opened without the code"
 unlock
@@ -616,6 +641,7 @@ else
     audit_screen_off_was "late=true front=true ended=0 trimmed=0 kept=1" ||
         fail "the audit's process did not clear its memory and keep the network screen's task at the held screen-off: '$(tag_log DatapavanScreenOff | grep '^audit ' | tail -1)'"
     unlock
+    no_frozen_sync_kill_since "$run_mark" || fail "a process of the app was ended for a synchronous call while frozen, or Android's events could not be read to rule it out (above)"
     ok "a screen-off Android held for the audit's frozen process cleared its memory and left the network screen opened since"
 fi
 
@@ -665,7 +691,8 @@ else
         hold_audit_screen_off "$audit"
         case $how in
             dump)
-                adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.audit.ScanService" </dev/null >/dev/null
+                within 40 audit_dump_landed "$audit" ||
+                    fail "Android still held the audit's screen-off 40 s after dumps of its service, made each second ($how)"
                 expected="late=true front=false ended=1 trimmed=0 kept=0"
                 ;;
             own)
@@ -880,25 +907,54 @@ within 20 vpn_up || fail "the tunnel did not come up after the code"
 ok "a wipe cut between its markers is finished at the next start, a store added later with it"
 
 echo "== 6. the phone's screen lock removed"
-# Known to fail on Android 12 and 14 (dp-api31 and dp-api34, 2026-12-13, at 880a9905 too): Android deletes the lock's key
-# with the PIN, so the network screen shows the lost key's screen at once, with no code field, which this step does not
-# yet expect; BH1's unit 3 settles it before CI runs those versions.
+# What happens to the lock's key with the phone's PIN depends on Android, and the step reads the Keystore's aliases right
+# after the removal to tell the cases apart (BH1, unit 3). Android 15 and later keep a setUnlockedDeviceRequired key
+# usable with no screen lock: the code still checks. Android 12 to 14 delete it: their Keystore deletes every key it
+# encrypts with the user's screen-lock-bound super key when the screen lock is removed, such keys among them (AOSP
+# keystore2's super_key.rs, a user's state reset with no password), and Android 15 changed that. Seen on dp-api31 and
+# dp-api34 (2026-12-13, at 880a9905 too, so before BH1; 2026-12-15: the alias gone from the Keystore's list right after
+# the removal). The app then shows the lost key's screen at once, as it is built to: "The code can no longer be checked"
+# and the forgotten-code route, no code field. That is a known failure of Android's, printed as such and never as an ok:
+# the user who removes the screen lock on those versions loses the code's key. Anywhere else a key gone with the screen
+# lock fails the step. The code that checks is the only ok: "The code can no longer be checked" is the known failure
+# where the key was found gone on API levels 31 to 34, read again then since a deletion may come after the first read,
+# and a failure anywhere else, on Android 15 and 17 above all, where the key stays usable (BH1 unit 3's review, major 3).
 adb shell locksettings clear --old "$PIN" >/dev/null
 PIN_SET=""
+sleep 2
+keys_after=$(state_of profile-keys)
 # Left, which under the profile locks at once.
 adb shell input keyevent KEYCODE_HOME
 sleep 2
 open_network
-within 10 locked_screen || fail "the lock screen did not show"
-type_code lock-code lock-open "$CODE"
-sleep 3
-dump_screen
-if screen_has "The code can no longer be checked"; then
-    ok "with the screen lock removed, the code can no longer be checked, and only the forgotten-code route is offered"
-elif gone_id lock-code && grep -qw network-lock <<<"$(state_of profile-keys)"; then
-    ok "with the screen lock removed, the lock's key stayed and the code still checks (Android $SDK keeps it)"
+# Android 12 to 14's deletion of the lock's key, with the app's designed answer to it: the lost key's screen at once, no
+# code field, the forgotten-code route; then the known failure's line with the aliases read ($1, $2: when they were read).
+key_deleted_known() {
+    within 10 lost_key_screen ||
+        fail "with the lock's key deleted with the screen lock, the network screen did not say that the code can no longer be checked"
+    has_id lock-code && fail "with the lock's key deleted with the screen lock, the network screen still asks for the code"
+    has_id lock-forgot || fail "with the lock's key deleted with the screen lock, the network screen offers no forgotten-code route"
+    echo "KNOWN FAILURE (Android's, API level $SDK): removing the screen lock deleted the lock's key (the Keystore's aliases $2: ${1:-none}); the network screen says that the code can no longer be checked, and offers only the forgotten-code route"
+}
+if grep -qw network-lock <<<"$keys_after"; then
+    within 10 locked_screen || fail "the lock screen did not show"
+    type_code lock-code lock-open "$CODE"
+    sleep 3
+    dump_screen
+    keys_now=$(state_of profile-keys)
+    if gone_id lock-code && ! screen_has "The code can no longer be checked" && grep -qw network-lock <<<"$keys_now"; then
+        ok "with the screen lock removed, the lock's key stayed and the code still checks (Android $SDK keeps it)"
+    elif screen_has "The code can no longer be checked" && ! grep -qw network-lock <<<"$keys_now" && [ "$SDK" -ge 31 ] && [ "$SDK" -le 34 ]; then
+        key_deleted_known "$keys_now" "read again once the code was tried, the first read 2 s after the removal still listing it"
+    elif screen_has "The code can no longer be checked"; then
+        fail "with the screen lock removed, the code can no longer be checked on API level $SDK (the Keystore's aliases 2 s after the removal: ${keys_after:-none}; once the code was tried: ${keys_now:-none}), which only Android 12 to 14's deletion of the key may cause"
+    else
+        fail "with the screen lock removed, the lock neither checked the code nor said that it cannot"
+    fi
+elif [ "$SDK" -ge 31 ] && [ "$SDK" -le 34 ]; then
+    key_deleted_known "$keys_after" "right after"
 else
-    fail "with the screen lock removed, the lock neither checked the code nor said that it cannot"
+    fail "with the screen lock removed, API level $SDK deleted the lock's key (the Keystore's aliases right after: ${keys_after:-none}), which only Android 12 to 14 are known to do"
 fi
 
 echo "== 7. Basic: the switch, Recents and the connected wipe"
@@ -1059,6 +1115,7 @@ within 20 screen_has "Datapavan Advanced" || fail "Android's VPN settings do not
 adb shell input keyevent KEYCODE_HOME
 ok "Android's VPN settings name Datapavan Advanced while it is off, once it was let set up its VPN"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-profile.sh "$PKG")"
+no_frozen_sync_kill_since "$run_mark" || fail "a process of the app was ended for a synchronous call while frozen, or Android's events could not be read to rule it out (above)"
 no_crash_since "$run_mark" "$BASIC" || fail "$(crash_said $? verify-profile.sh "$BASIC")"
 ok "no crash of either edition"
 

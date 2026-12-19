@@ -96,8 +96,7 @@ nm_pid() {
 
 # The window in front, as package/activity.
 nm_focus() {
-    { adb shell dumpsys window </dev/null 2>/dev/null || true; } | tr -d '\r' |
-        sed -n '/mCurrentFocus=Window{/ { s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^}]*\)}.*/\1/p; q; }'
+    window_dump_now | sed -n '/mCurrentFocus=Window{/ { s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^}]*\)}.*/\1/p; q; }'
 }
 nm_front_is() { [ "$(nm_focus)" = "$1" ]; }
 
@@ -381,8 +380,18 @@ nm_finish() {
     sed 's/^/  /' "$NM_OUT/verdicts.txt"
     echo "  the results: ${NM_OUT#"$ROOT/"}/ (report.md, cycles.tsv, summary.tsv, audit.tsv, trim.txt, workload.tsv, dumps/)"
     if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$NM_NOT_COMPARED" ] && [ -z "$NM_PHONE" ]; then
-        sed -n 's/^note: baseline not compared //p' "$NM_OUT/verdicts.txt" | sed 's/%/%25/g' |
-            sed 's/^/::warning title=Network memory baseline not compared::baseline not compared /'
+        # The baseline is Android 15's image: on the versions lane's other Android versions nothing is compared by
+        # design, which a notice says, so that the warning keeps its meaning, a new baseline needed, for Android 15's
+        # (BH1 unit 3's review, nit 15).
+        local base_version device_version
+        base_version=$(awk -F'\t' '!/^#/ && $7 ~ /:[0-9]+\// { split($7, a, ":"); split(a[2], b, "/"); print b[1]; exit }' "$NM_BASELINE")
+        device_version=$(adb shell getprop ro.build.version.release </dev/null 2>/dev/null | tr -d '\r' || true)
+        if [ -n "$base_version" ] && [ -n "$device_version" ] && [ "$device_version" != "$base_version" ]; then
+            echo "::notice title=Network memory baseline not compared::the baseline is Android $base_version's image, so on Android $device_version (the versions lane) only the budget gates, as docs/network-memory.md says; no new baseline is needed"
+        else
+            sed -n 's/^note: baseline not compared //p' "$NM_OUT/verdicts.txt" | sed 's/%/%25/g' |
+                sed 's/^/::warning title=Network memory baseline not compared::baseline not compared /'
+        fi
     fi
     # The wait at `open`'s warnings (a wait past 15 s, a first look over 30 MB): on the run's page and at the top of the
     # job summary, never a failure (BH1's review, finding 1).

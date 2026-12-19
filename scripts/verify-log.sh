@@ -195,14 +195,36 @@ grep -qE "^udp $SHELL_UID $HOST:$((PORT + 1)) up=10 down=10 (continues|ended) " 
     fail "the log has no segment of the shell's UDP flow with 10 bytes each way; the shell's records: $(grep "^[a-z]* $SHELL_UID " <<<"$today" | tr '\n' ';')"
 echo "ok: the log holds the shell's TCP flow and its UDP flow so far, with their bytes"
 
+# Whether Android refused the log's key tied to the screen lock, so that the log made it without the tie: the network
+# part's own state and Android's line (the known failure below, Android 12 to 14 with no screen lock).
+log_key_refused() {
+    grep -qE '^ *log .* lock any-time ' <<<"$(network_dump)" && keystore_refused_unlocked_key_since "$run_mark"
+}
+
 # The screen says of earlier days only what holds: this emulator has no screen lock, so they can be
-# opened at any time, and the screen does not say "only while the phone is unlocked".
+# opened at any time, and the screen does not say "only while the phone is unlocked". Android 12 to 14 refuse the log's
+# key tied to the screen lock while the phone has none (adb-ui.sh's keystore_refused_unlocked_key_since, Android's own
+# "User ECDH key missing"; CI's Android 12 and 14, run 49556583015): the log then makes its key without that tie (ADR
+# 0037, "Keystore behaviour") and the screen says that the phone did not let it, which is as true. That is a known
+# failure of Android's, printed as such and never as an ok, read from the network part's own state and Android's line;
+# anywhere else that sentence fails the check (docs/ci-flakes.md, "Known failures of Android").
 if [ -n "$english" ]; then
     adb shell wm dismiss-keyguard
     said=$(lock_sentence)
     # The setting's name is Android's, read from the phone (ADR 0054).
-    case "$said" in "This phone has no PIN, pattern or password set under the \""*) ;; *) fail "with no screen lock, the screen said: $said" ;; esac
-    echo "ok: with no screen lock, the screen says that earlier days can be opened at any time"
+    case "$said" in
+        "This phone has no PIN, pattern or password set under the \""*)
+            echo "ok: with no screen lock, the screen says that earlier days can be opened at any time"
+            ;;
+        "This phone did not let Datapavan tie the records to its screen lock"*)
+            grep -qE '^ *log .* lock any-time ' <<<"$(network_dump)" ||
+                fail "the screen says that the phone refused the log's key tied to the screen lock, and the network part does not: $(network_dump | grep -E '^ *log ' | head -1)"
+            log_key_refused ||
+                fail "with no screen lock, the screen said: $said, and Android logged no refusal of a key tied to the screen lock on API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')"
+            echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with no screen lock, the Keystore refused the log's key tied to the screen lock (\"User ECDH key missing\"); the log made its key without that tie, and the screen says that records of earlier days can be opened at any time"
+            ;;
+        *) fail "with no screen lock, the screen said: $said" ;;
+    esac
 else
     echo "skipped: the screen checks, as the phone's language is not English"
 fi
@@ -315,7 +337,16 @@ PIN_SET=1
 adb shell input keyevent KEYCODE_SLEEP
 earlier_day() { network_dump log-day "$earlier" | sed -n "s/^log-day $earlier //p"; }
 earlier_is() { result=$(earlier_day); [ "$result" = "$1" ]; }
-within 15 earlier_is locked || fail "the earlier day was '$result' 15 s after the phone was locked"
+if log_key_refused; then
+    # The known failure above: the key made without the tie to the screen lock opens the earlier day at any time, as
+    # the screen says, also once a screen lock is set later (CI run 50013518656, Android 12 and 14). That is asserted,
+    # and said; anywhere else the earlier day must lock.
+    sleep 5
+    earlier_is "open 1" || fail "the log's key made without the tie to the screen lock did not open the earlier day on the locked phone: '$result'"
+    echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): the log's key, made without the tie to the screen lock that Android refused (above), opens the earlier day on the locked phone too, as the screen says, though the phone now has a PIN"
+else
+    within 15 earlier_is locked || fail "the earlier day was '$result' 15 s after the phone was locked"
+fi
 # The PIN is typed once Android shows its keyguard's PIN entry, and typed again only while Android still
 # shows its keyguard 10 s later, up to three times. The earlier day must then open within 2 s of the
 # unlock, as before.
@@ -342,10 +373,21 @@ sleep 2
 result=$(earlier_day)
 [ "$result" = "open 1" ] || fail "the earlier day was '$result' once the phone was unlocked"
 # The network screen, back in front after the unlock, reads the screen lock again.
+# Where Android refused the log's key tied to the screen lock (above), the screen keeps saying so with the PIN set, which
+# holds: that key opens earlier days at any time (CI run 50034443557, Android 12 and 14); anywhere else it says that they
+# open only on the unlocked phone.
 if [ -n "$english" ]; then
     said=$(lock_sentence)
-    case "$said" in "Records of earlier days can be opened only while the phone is unlocked."*) ;; *) fail "with a PIN, the screen said: $said" ;; esac
-    echo "ok: with a PIN, the screen says that earlier days open only while the phone is unlocked"
+    if log_key_refused; then
+        case "$said" in
+            "This phone did not let Datapavan tie the records to its screen lock"*) ;;
+            *) fail "with a PIN and the log's key made without the tie to the screen lock, the screen said: $said" ;;
+        esac
+        echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with a PIN set later, the screen still says that the phone did not let Datapavan tie the records to its screen lock, as holds for the log's key made without it (above)"
+    else
+        case "$said" in "Records of earlier days can be opened only while the phone is unlocked."*) ;; *) fail "with a PIN, the screen said: $said" ;; esac
+        echo "ok: with a PIN, the screen says that earlier days open only while the phone is unlocked"
+    fi
 fi
 adb shell locksettings clear --old "$PIN" >/dev/null
 PIN_SET=""
@@ -390,10 +432,13 @@ echo "ok: a shorter retention deletes at once, and none leaves no file and no ke
 # The log's model test (LogModel): random sequences of writes, reads, clock and time-zone changes,
 # restarts, locking, retention changes, wipes, the expiry job, a full database and a failing Keystore,
 # each checked against a model of what the log must and must not give back.
-# A seed that once found a defect runs first, as a fixed case, then one drawn now; LOG_MODEL_SEED runs that one alone.
+# Each seed that once found a defect runs first, as a fixed case, then one drawn now; LOG_MODEL_SEED runs that one alone.
 # 3273579274 (docs/ci-flakes.md, 2026-12-02): the Keystore failing as retention went to 0 left the log's key.
+# 3819427472 (docs/ci-flakes.md, CI run 50055542414, Android 12): run here after the PIN was removed, it reads an earlier
+# day at its fourth step, which Android 12's key pair made with the unlocked-device flag after a screen lock was removed
+# could not open.
 steps=${LOG_MODEL_STEPS:-300}
-for seed in ${LOG_MODEL_SEED:-3273579274 $(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}; do
+for seed in ${LOG_MODEL_SEED:-3273579274 3819427472 $(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}; do
     network_dump log-model "$seed" "$steps" | grep -q "^log-model started seed $seed steps $steps$" ||
         fail "the model test did not start"
     result=""

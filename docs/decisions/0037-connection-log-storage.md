@@ -196,7 +196,11 @@ checks after each step that the stored retention is the model's (review K10 of p
   every batch with.
 - **Keystore behaviour on real phones.** Unlocked-device keys and RSA-OAEP have had vendor bugs. W4 checks them
   on the emulators with Android 10, 11 and 17 and on the A40; where a phone refuses the unlocked-device flag,
-  the network part makes the key without it and says so in its health check.
+  the network part makes the key without it and says so in its health check. A key pair the phone makes with the
+  flag but whose private key it cannot use while it has no screen lock counts as refused too, and is deleted before
+  the next way is tried: Android 12 made such a pair after a screen lock was removed ("Required super decryption key
+  is not in memory"), and its public key went on wrapping day keys that could never be opened again (BH1, unit 3;
+  the log's model test on CI run 50055542414).
 
 ## Consequences
 

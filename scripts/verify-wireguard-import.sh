@@ -423,7 +423,7 @@ fi
 # screen that opened says which: the documents screen's package, or the photo picker's, whatever its package.
 picker=""
 picker_opened() {
-    picker=$(adb shell dumpsys window | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^/ }]*\)\/.*/\1/p' | head -1)
+    picker=$(window_dump_now | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^/ }]*\)\/.*/\1/p' | head -1)
     [ -n "$picker" ] && [ "$picker" != "$PKG" ]
 }
 within 20 picker_opened || fail "the network screen's picture button opened no picker"
@@ -559,11 +559,12 @@ within 10 store_has 1 "routes 1$" || fail "the app's way did not move back to th
 echo "ok: the app moved to the second configuration under Each app's way, reached the second peer from 10.77.0.4, and moved back"
 
 # Starts the network part again from its screen's debug extra, the check's stand-in for Android's own start of the VPN
-# at a boot. Android 10 and 11 let no app start a service while its screen is behind the keyguard ("Not allowed to start
-# service ... app is in background", which crashed the network process at step 5b on dp-api29 and dp-api30, 2026-12-09);
-# Android's own start needs no such call, so there the app is put on the temporary allowlist for the start.
+# at a boot. Android 10 to 12 let no app start a service while its screen is behind the keyguard ("Not allowed to start
+# service ... app is in background", which crashed the network process at step 5b on dp-api29 and dp-api30, 2026-12-09,
+# and on CI's Android 12 in run 50013518656, BackgroundServiceStartNotAllowedException); Android's own start needs no such
+# call, so there the app is put on the temporary allowlist for the start. Android 14, 15 and 17 started it so.
 start_network_part() {
-    if sdk_below 31; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
+    if sdk_below 33; then adb shell cmd deviceidle tempwhitelist -d 60000 "$PKG" >/dev/null; fi
     start_w -S -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 }
 
@@ -687,12 +688,31 @@ echo "ok: the photo was deleted, and MediaStore holds no copy ($before images be
 # for the unlock; at the unlock the tunnel comes back and the notification goes. W9 wires the profile's switch; the
 # debug builds' dump turns it on and off here.
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 33 ] || adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS
+key_mark=$(log_mark)
 moved=$(sed -n 's/^ *tunnel-profile on moved //p' <<<"$(dump tunnel-profile on)")
-[ "$moved" = "2 unmoved 0" ] || fail "the profile did not move both configurations under key B: ${moved:-nothing said}"
 keys=$(grep -E '^ *tunnel-key-of ' <<<"$(dump tunnel-store)" | sed 's/^ *//' | tr '\n' ' ')
-[ "$keys" = "tunnel-key-of 1 b tunnel-key-of 2 b " ] || fail "the configurations are not under key B: $keys"
+key_b_later=""
+# Android 12 to 14 refuse key B, which needs an unlocked phone, while the phone has no screen lock (adb-ui.sh's
+# keystore_refused_unlocked_key_since; CI's Android 12 and 14, run 49556583015). The store then does as it is built
+# to: both configurations stay under key A, listed as not moved, and a later call moves them. That is a known failure of
+# Android's, printed as such; the move is then asserted once the phone has its PIN, below. Anywhere else it fails.
+if [ "$moved" = "0 unmoved 2" ] && keystore_refused_unlocked_key_since "$key_mark"; then
+    [ "$keys" = "tunnel-key-of 1 a tunnel-key-of 2 a " ] || fail "with key B refused, the configurations are not kept under key A: $keys"
+    echo "KNOWN FAILURE (Android's, API level $(adb shell getprop ro.build.version.sdk | tr -d '\r')): with no screen lock, the Keystore refused key B, which needs an unlocked phone (\"User ECDH key missing\"); the profile kept both configurations under key A and listed them as not moved, and moves them once the phone has a screen lock (asserted below)"
+    key_b_later=1
+else
+    [ "$moved" = "2 unmoved 0" ] || fail "the profile did not move both configurations under key B: ${moved:-nothing said}"
+    [ "$keys" = "tunnel-key-of 1 b tunnel-key-of 2 b " ] || fail "the configurations are not under key B: $keys"
+fi
 PIN=4927
 adb shell locksettings set-pin "$PIN" >/dev/null
+if [ -n "$key_b_later" ]; then
+    moved=$(sed -n 's/^ *tunnel-profile on moved //p' <<<"$(dump tunnel-profile on)")
+    [ "$moved" = "2 unmoved 0" ] || fail "with the phone's PIN set, the profile did not move both configurations under key B: ${moved:-nothing said}"
+    keys=$(grep -E '^ *tunnel-key-of ' <<<"$(dump tunnel-store)" | sed 's/^ *//' | tr '\n' ' ')
+    [ "$keys" = "tunnel-key-of 1 b tunnel-key-of 2 b " ] || fail "with the phone's PIN set, the configurations are not under key B: $keys"
+    echo "ok: with the phone's PIN set, the profile moved both configurations under key B"
+fi
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
@@ -756,12 +776,14 @@ grep -q '^tcp$' <<<"$(sentinel_since)" || fail "the sentinel did not see the con
 echo "ok: removed with its apps waiting, the configuration's app sent nothing out directly; the control's direct connection reached the sentinel"
 
 # 7. The measure of setUnlockedDeviceRequired (ADR 0035, W7, part 2): a key that needs an unlocked phone, and the
-#   network part's.
+#   network part's. The probe's key is made once the phone has its PIN: Android 12 to 14 refuse such a key while the
+#   phone has no screen lock (step 5b's known failure), and the debug dump's make then ended the network process (CI's
+#   Android 14, run 50013518656: "No key for the configurations").
 probe() { sed -n "s/^ *tunnel-key-probe //p" <<<"$(dump tunnel-key-probe "$1")"; }
-made=$(probe make)
-opened=$(sed -n 's/^ *tunnel-opened 2 //p' <<<"$(dump tunnel-key-time)")
 PIN=4927
 adb shell locksettings set-pin "$PIN" >/dev/null
+made=$(probe make)
+opened=$(sed -n 's/^ *tunnel-opened 2 //p' <<<"$(dump tunnel-key-time)")
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 locked=$(probe open)

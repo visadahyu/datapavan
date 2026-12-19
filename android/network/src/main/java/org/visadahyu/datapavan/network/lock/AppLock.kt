@@ -70,6 +70,7 @@ object AppLock {
     fun of(context: Context): LockCore = core ?: synchronized(this) {
         core ?: run {
             val app = context.applicationContext
+            KeystoreHmac.screenLockSet = { app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != false }
             LockCore(FileStore(File(app.noBackupFilesDir, Stores.LOCK.name)), KeystoreHmac, SystemClock::elapsedRealtime) { size ->
                 ByteArray(size).also { SecureRandom().nextBytes(it) }
             }.also { core = it }
@@ -190,6 +191,13 @@ object AppLock {
             true
         }
 
+        /**
+         * Whether the phone has a screen lock (`KeyguardManager.isDeviceSecure`), set by [of]; true until then, so that a
+         * key is never made without the unlocked-device flag on a guess.
+         */
+        @Volatile
+        var screenLockSet: () -> Boolean = { true }
+
         override fun create() {
             for ((strongBox, unlocked) in listOf(true to true, false to true, false to false)) {
                 try {
@@ -199,6 +207,15 @@ object AppLock {
                         .setIsStrongBoxBacked(strongBox)
                         .build()
                     KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, PROVIDER).apply { init(spec) }.generateKey()
+                    // Android 12's Keystore can make a key tied to the screen lock after the screen lock was removed, and
+                    // then not use it on the unlocked phone ("Required super decryption key is not in memory"): the code
+                    // could then never be set. A key the phone made but cannot use with no screen lock is a refusal too,
+                    // as where the phone refuses to make it (BH1 unit 3, CI run 49556583015 on Android 12).
+                    if (unlocked && !screenLockSet() && !usable()) {
+                        Log.w(TAG, "The lock's key was made but cannot be used with no screen lock: strongBox=$strongBox")
+                        delete()
+                        continue
+                    }
                     return
                 } catch (e: StrongBoxUnavailableException) {
                     continue
@@ -233,6 +250,16 @@ object AppLock {
         }
 
         private fun invalidated(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any { it is KeyPermanentlyInvalidatedException }
+
+        /** Whether the key gives an HMAC now. */
+        private fun usable(): Boolean = try {
+            mac(ByteArray(0))
+            true
+        } catch (e: LockCore.UnavailableNow) {
+            false
+        } catch (e: LockCore.KeyLost) {
+            false
+        }
 
         override fun delete() {
             try {

@@ -1,0 +1,24 @@
+# CI's system images, one per Android version its emulator checks run on (ADR 0039, gate 3; BH1, unit 3): the
+# google_apis x86_64 image of each API level, pinned by its revision and its archive's SHA-1 and size as Google's SDK
+# repository lists them (sys-img/google_apis, read on 2026-10-28; the archives checked to be served at those sizes on
+# 2026-12-15), and by the device's ro.build.fingerprint, whose version, build ID and number build.prop's
+# ro.system.build.fingerprint holds too. The fingerprints of Android 10, 12, 14 and 15 are those of the local images whose
+# sdkmanager record is the pinned revision, and each is what CI run 49556583015's emulators reported. scripts/emulator-image.sh
+# boots the pinned revision whatever sdkmanager fetched, and each shard on CI fails where the device is not the pinned
+# build. Android 15 runs on every push that needs the emulator checks, the others where ci-scope.sh's versions lane runs.
+# Android 11, 13, 16 and 17 are not in CI (DESIGN §13.3, BH1).
+#
+# Android 17's row is kept below behind "#17", out of the lane since 2026-12-17 (docs/ci-flakes.md, run 50055542414): no
+# script reads it, so no job runs it. It is kept because two of the ways back, a newer emulator build or another GPU mode
+# for Android 17 alone, would boot this same image, and its pin took two runs to learn: its fingerprint is what the
+# emulators of runs 49556583015 and 50013518656 reported from the image sdkmanager recorded as revision 8, whose system
+# partition names its build google/generic_system_google/generic:17/CE2A.260420.051.A3/16571990. Its return is one of
+# those ways in ci.yml for Android 17 alone, the row's mark taken off, a data partition of 6G for its AVD (run
+# 49556583015: /data was full at the first boot at the default), and a run on every shard; emulator-image.sh test keeps
+# the row in its form meanwhile.
+# android	api	package	revision	archive	sha1	bytes	fingerprint
+10	29	android-29	13	x86_64-29_r13.zip	50c2953ab13f312ed797a961577ee74a911d087d	1314706136	google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys
+12	31	android-31	14	x86_64-31_r14.zip	9aedd3e85cad7a479146f6858f4a94840c2a3f29	1470822277	google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys
+14	34	android-34	14	x86_64-34_r14.zip	e0f6c9a0691aa27bd597d0deb1bcfdc943ac8ca7	1563721130	google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys
+15	35	android-35	9	x86_64-35_r09.zip	0103e6dab21290c4b9d16550a3ce99476f884eef	1738815903	google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+#17	37.0	android-37.0	8	x86_64-37.0_r08.zip	a266cfbcf4d6c769b166c0af4d68eff0e4f4a5e3	2143899425	google/sdk_gphone64_x86_64/emu64xa:17/CE2A.260420.051.A3/16571990:userdebug/dev-keys

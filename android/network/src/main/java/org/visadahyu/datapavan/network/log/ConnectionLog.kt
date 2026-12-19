@@ -510,7 +510,7 @@ class ConnectionLog internal constructor(
             instance ?: run {
                 val app = context.applicationContext
                 val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_PREFS
-                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
+                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name, screenLockOf(app)), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
                     .also { instance = it }
             }
         }

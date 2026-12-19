@@ -72,8 +72,7 @@ cleanup() {
     adb shell device_config set_sync_disabled_for_tests none >/dev/null 2>&1 ||
         adb shell device_config set_sync_disabled_for_tests false >/dev/null 2>&1 || true
     adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default >/dev/null 2>&1 || true
-    adb shell cmd statusbar remove-tile "$TILE" >/dev/null 2>&1 || true
-    adb shell cmd statusbar remove-tile "$PAUSE" >/dev/null 2>&1 || true
+    remove_tiles "$TILE" "$PAUSE" || echo "note: Quick Settings still list a tile of $PKG after the check: $(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')" >&2
     adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
     adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 }
@@ -128,7 +127,7 @@ tile_log() { tag_log DatapavanTile; }
 last_tile() { tile_log | grep "^tile $1 state" | tail -1; }
 # The window with the focus, as "package/class", from the window manager's dump, which Android 11 to 17 all print
 # (adb-ui.sh's resumed_and_focused reads topResumedActivity, which Android 11's dump lacks).
-focused() { adb shell dumpsys window </dev/null | tr -d '\r' | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\)}.*/\1/p' | head -1; }
+focused() { window_dump_now | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\)}.*/\1/p' | head -1; }
 top_is() { [ "$(focused)" = "$1" ]; }
 # Presses Back and waits until the window $1 has the focus.
 back_to_window() {
@@ -258,6 +257,24 @@ add_tiles() {
     done
     return 1
 }
+# Removes the tiles named from Quick Settings, each once the list no longer names the one before, sent again while it
+# still does, at most three times. A tile left in the list keeps SystemUI binding its service, which starts the network
+# part's process: on dp-api34 (2026-12-17) the pause tile's service started it right after this check, and the next
+# check of the shard, verify-own-copy.sh, found the network part running where it must not ("Start proc ...:network for
+# service ...PauseTile"). Removals sent at once can be lost as additions are on Android 10 (add_tiles).
+remove_tiles() {
+    local tile
+    for _ in 1 2 3; do
+        for tile in "$@"; do
+            tile_listed "$tile" || continue
+            adb shell cmd statusbar remove-tile "$tile" </dev/null >/dev/null 2>&1 || true
+            within 5 sh -c "! adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r' | grep -qF 'custom($tile)'" || true
+        done
+        for tile in "$@"; do tile_listed "$tile" && continue 2; done
+        return 0
+    done
+    return 1
+}
 reads_lockdown() { grep -q '^ *always-on true lockdown true' <<<"$(dump)"; }
 # The network part's state preferences (TunnelState), which the service's dump cannot show once it stopped.
 state_file() { adb shell run-as "$PKG" cat shared_prefs/network_state.xml </dev/null 2>/dev/null | tr -d '\r'; }
@@ -297,6 +314,9 @@ first_start() {
     adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
     adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
     adb shell am force-stop "$PKG"
+    # Android 14 killed the process started for the new screen while it removed the old task, after a clear (CI run
+    # 49556583015: the splash stayed with no process): the old screens are let go first (adb-ui.sh's old_screens_gone).
+    old_screens_gone "$PKG"
     adb shell am start -n "$PKG/$AUDIT" >/dev/null </dev/null
 }
 # Quick Settings opened afresh: the tiles are not active ones, so SystemUI binds them, and takes their clicks, while it
@@ -326,6 +346,13 @@ phone_unlock() {
 reboot_and_unlock() {
     # A restart empties the crash buffer: a crash before it is read now.
     no_crash_since "$run_mark" || fail "$(crash_said $? verify-onboarding.sh "$PKG"), before a restart"
+    # Android keeps its app-ops in memory and writes them 30 minutes after a change, or when it shuts down, as a user's
+    # restart from the power menu does; `adb reboot` stops it without that shutdown. On the Android 14 emulator, booted
+    # fresh for the shard, nothing had been written then, and the boot after it read "No existing app ops
+    # /data/system/appops.xml; starting empty": the VPN consent the check gave lapsed, and step 10's start met Android's
+    # consent dialog (dp-api34, 2026-12-15 and 2026-12-17). They are written first, as a user's restart writes them.
+    adb shell cmd appops write-settings </dev/null >/dev/null 2>&1 || adb shell appops write-settings </dev/null >/dev/null 2>&1 ||
+        fail "Android's app-ops could not be written before the restart"
     adb shell sync
     adb reboot
     sleep 20
@@ -355,7 +382,10 @@ adb install "$OBSERVER_APK" >/dev/null
 echo "== 1. a first start opens onboarding"
 first_start
 within 30 has_id setup-what || fail "Advanced's first start did not open onboarding's first step"
-top_is "$PKG/$SETUP" || fail "onboarding is not the screen on top at the first start"
+# The window's focus comes a moment after the screen draws: on CI's Android 14 (run 50034443557, the page about this copy
+# run before, Basic's screen in front) onboarding was resumed and drawn, and its window took the focus 1.1 s after it was
+# resumed, after a single read had found it elsewhere. Waited for, at most 10 s, and named.
+within 10 top_is "$PKG/$SETUP" || fail "onboarding is not the screen on top at the first start (the focus: $(focused))"
 summary_posted && fail "a summary was posted before the question"
 add_tiles "$TILE" "$PAUSE" ||
     fail "Android's Quick Settings list does not name both tiles after they were added: $(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')"
@@ -375,6 +405,7 @@ ok "onboarding at the first start and from the tile, nothing posted"
 # The checklist, which the audit's settings open too, is a network screen as the others are: before the question it asks
 # for Advanced's code first, as they do (W9 part 1's review K1); only onboarding's first two steps are outside the lock.
 adb shell am force-stop "$PKG" </dev/null
+old_screens_gone "$PKG"
 adb shell am start -n "$PKG/$SETUP" --ez checklist true >/dev/null </dev/null
 within 15 has_id lock-set-code || fail "the checklist before the question did not ask for Advanced's code first"
 has_id setup-checklist && fail "the checklist showed before the question, around the lock"
@@ -652,10 +683,12 @@ grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the tile kept its cou
 # on dp-api30 and dp-api29: "tile network state 2 subtitle On" within half a second of the wake, none in 10 s with the
 # locked panel open, while the locked tap still reached the tile as locked). There the log is cleared before the wake,
 # still after the screen-off's line: what is read is the tile's last drawing on the locked phone with its screen on.
-if [ "$SDK" -lt 31 ]; then clear_tile_log; fi
+# Android 12 does the same: on CI's Android 12 the log cleared two seconds after the wake held no line of the tile with
+# the locked panel open and SystemUI showing the tile (run 49556583015, "the locked panel did not draw the tile").
+if [ "$SDK" -lt 32 ]; then clear_tile_log; fi
 adb shell input keyevent KEYCODE_WAKEUP
 sleep 2
-[ "$SDK" -lt 31 ] || clear_tile_log
+[ "$SDK" -lt 32 ] || clear_tile_log
 panel
 dump_screen || fail "the locked screen could not be read"
 # The tile's node: its text "Datapavan, ..." where SystemUI shows the tile large, its description alone where it shows
@@ -727,7 +760,11 @@ adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/nu
 within 30 running || fail "the tunnel did not start without always-on"
 grep -q '^ *always-on false lockdown false' <<<"$(dump)" || fail "the tunnel read always-on where none is set: $(dump | grep always-on)"
 adb shell input keyevent KEYCODE_HOME
+consent_before=$(adb shell appops get "$PKG" ACTIVATE_VPN </dev/null | tr -d '\r' | head -1)
 reboot_and_unlock
+# Android's VPN consent, read on each side of the restart (docs/ci-flakes.md, 2026-12-15 and 2026-12-17).
+consent_after=$(adb shell appops get "$PKG" ACTIVATE_VPN </dev/null | tr -d '\r' | head -1)
+echo "note: Android's VPN consent for $PKG before the restart: '$consent_before'; after it: '$consent_after'"
 sleep 10
 stopped || fail "the tunnel came back after a restart without always-on"
 panel
@@ -746,6 +783,7 @@ adb shell input keyevent KEYCODE_HOME
 # the user to: Android does not start the tunnel again, and the tile's Off reads lockdown again and asks first. The app
 # is stopped first: a start sent to the task the checklist is on top of would only bring it to the front.
 adb shell am force-stop "$PKG"
+old_screens_gone "$PKG"
 adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 within 30 running || fail "the tunnel did not start before always-on was set"
 grep -q '^ *always-on false lockdown false' <<<"$(dump)" || fail "always-on read before it was set: $(dump | grep always-on)"

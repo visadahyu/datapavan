@@ -14,8 +14,10 @@
 #   screen is counted under the network part, not as the audit's.
 #
 # What no emulator shows here: an app cloner and a hooking framework, which are apps and tools this project did not
-# build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator's Android
-# version cannot take says NOT RUN, and the check fails on it where OWN_COPY_REQUIRED=1 (CI's Android 15).
+# build (lane 2, CLAUDE.md); their readers are tested over fixtures (HostReadersTest). A step an emulator cannot take
+# says NOT RUN and why, and the check fails on it where OWN_COPY_REQUIRED=1, as on CI, unless the reason is the Android
+# version itself, read from the device: Android tells apps of screenshots from 14 and of recordings from 15, so on CI's
+# Android 10 and 12 those steps say NOT RUN and pass (BH1, unit 3).
 #
 # It installs Basic's debug APK with its question answered "No" (profile_off), and Advanced's, which it removes after.
 #
@@ -60,6 +62,10 @@ fail() {
 not_run() {
     [ "${OWN_COPY_REQUIRED:-}" != 1 ] || fail "$1, and OWN_COPY_REQUIRED=1"
     echo "NOT RUN: $1"
+}
+# A step this Android version has no API for, read from the device ($sdk): NOT RUN and passing, OWN_COPY_REQUIRED or not.
+not_on_version() {
+    echo "NOT RUN on API level $sdk: $1"
 }
 
 # The texts of the dumped elements inside the element tagged $1, one per line, from a fresh dump.
@@ -188,16 +194,53 @@ if [ "$sdk" -ge 34 ]; then
         fail "a screenshot with the screenshot key is not on the page"
     echo "ok: a screenshot taken with the screenshot key is noticed"
 else
-    not_run "a screenshot: Android tells apps of screenshots from Android 14"
+    not_on_version "a screenshot: Android tells apps of screenshots from Android 14"
 fi
 
-# A recording through MediaProjection, from Android 15.
+# A recording through MediaProjection, from Android 15. The fixture's PROJECT_MEDIA app-op spares Android's question,
+# so that the recording starts with no tap. On CI runs 49494248864 and 50055542414 (Android 15) Android showed its
+# consent screen anyway (SystemUI's MediaProjectionPermissionActivity on top, logPermissionRequestDisplayed), so no
+# recording began and the page, under the screen, was not read: the app-op had been written 20 ms after the install
+# returned and never read back. Now it is written until Android reads it allowed, at most five times two seconds apart;
+# where Android still shows its consent screen, the run says so, the screen is cancelled and the fixture asked once
+# more, and a second consent screen fails the step naming it and the app-op as Android reads it. What the page must
+# show is unchanged.
+projection_op() { adb shell appops get "$FIXTURE" PROJECT_MEDIA </dev/null | tr -d '\r' | paste -sd' ' -; }
+allow_projection() {
+    local _
+    for _ in 1 2 3 4 5; do
+        adb shell appops set "$FIXTURE" PROJECT_MEDIA allow </dev/null
+        sleep 2
+        grep -q 'PROJECT_MEDIA: allow' <<<"$(projection_op)" && return 0
+    done
+    return 1
+}
+consent_on_top() {
+    local activities
+    activities=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 1
+    grep -q 'ResumedActivity.*MediaProjectionPermissionActivity' <<<"$activities"
+}
+consent_gone() { ! consent_on_top; }
 if [ "$sdk" -ge 35 ]; then
     "$ROOT/scripts/recording-fixture/build.sh" >/dev/null
     adb install -r --no-incremental "$ROOT/build/recording-fixture/recording-fixture.apk" >/dev/null
-    adb shell appops set "$FIXTURE" PROJECT_MEDIA allow </dev/null
+    allow_projection || fail "Android did not read the recording fixture's PROJECT_MEDIA app-op as allowed: $(projection_op)"
     adb shell am start -n "$FIXTURE/.Start" </dev/null >/dev/null
-    section_has own-host "^Android says this screen is being recorded now" 20 || fail "a recording through MediaProjection is not on the page"
+    if ! section_has own-host "^Android says this screen is being recorded now" 20; then
+        consent_on_top || fail "a recording through MediaProjection is not on the page"
+        said="Android showed its consent screen for the recording fixture, whose PROJECT_MEDIA app-op it read as: $(projection_op)"
+        echo "::warning title=Android's consent screen for the recording fixture::$said; cancelled and asked once more (docs/ci-flakes.md, CI run 50055542414)"
+        echo "  note: $said; cancelled and asked once more" >&2
+        adb shell input keyevent KEYCODE_BACK </dev/null
+        adb shell am force-stop "$FIXTURE" </dev/null
+        within 10 consent_gone || fail "Android's consent screen for the recording fixture did not go after Back"
+        allow_projection || fail "Android did not read the recording fixture's PROJECT_MEDIA app-op as allowed: $(projection_op)"
+        adb shell am start -n "$FIXTURE/.Start" </dev/null >/dev/null
+        if ! section_has own-host "^Android says this screen is being recorded now" 20; then
+            ! consent_on_top || fail "a recording through MediaProjection is not on the page: Android showed its consent screen again, the fixture's PROJECT_MEDIA app-op reading $(projection_op)"
+            fail "a recording through MediaProjection is not on the page"
+        fi
+    fi
     adb shell am force-stop "$FIXTURE" </dev/null
     for _ in $(seq 1 15); do
         texts_under own-host | grep -q "being recorded now" || break
@@ -207,13 +250,18 @@ if [ "$sdk" -ge 35 ]; then
     adb uninstall "$FIXTURE" >/dev/null
     echo "ok: a recording through MediaProjection is shown while it runs"
 else
-    not_run "a recording: Android tells apps of recordings from Android 15"
+    not_on_version "a recording: Android tells apps of recordings from Android 15"
 fi
 
 # Advanced: its network part answers for itself, while it runs.
 [ -f "$ADVANCED_APK" ] || fail "no Advanced debug APK at $ADVANCED_APK"
 adb install -r --no-incremental "$ADVANCED_APK" >/dev/null
 profile_off "$ADVANCED"
+# A tile of Advanced's left in Quick Settings has SystemUI start its service, in the network part's process, which the
+# page then rightly reads as running (dp-api34, 2026-12-17: the pause tile verify-onboarding.sh had added): said so.
+qs_tiles=$(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')
+! grep -qF "custom($ADVANCED/" <<<"$qs_tiles" ||
+    fail "a tile of Advanced is still in Quick Settings, so SystemUI may start the network part's process for it: $qs_tiles"
 open_own_copy "$ADVANCED"
 section_has own-host-network "^The network part is not running now" 10 || fail "Advanced's page did not say that its network part does not run"
 # The network screen, opened on the audit's task, starts the network process; Back returns to the page, which asks it.
@@ -249,7 +297,7 @@ if [ "$sdk" -ge 34 ]; then
     ! texts_under own-host | grep -q "while Datapavan.s audit was on screen" || fail "a screenshot of the network screen was counted as the audit's"
     echo "ok: a screenshot of the network part's screen is counted under the network part"
 else
-    not_run "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
+    not_on_version "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"
 fi
 no_crash_since "$run_mark" "$ADVANCED" || fail "$(crash_said $? verify-own-copy.sh "$ADVANCED")"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-own-copy.sh "$PKG")"

@@ -142,23 +142,6 @@ read_phone_page() {
 probe_done() { adb logcat -d -s "$PROBE_TAG:I" | grep ' done$' >/dev/null; }
 lab_done() { adb logcat -d -s "$LAB_TAG:I" | grep ' end$' >/dev/null; }
 
-# True when the activity $1, "package/class" with the class in full, is stopped or gone: the activity manager's history
-# holds it only as stopped or being destroyed. Read whole: under pipefail, a grep -q that stops reading early fails the
-# pipe.
-activity_stopped() {
-    local pkg=${1%%/*} class=${1#*/} activities
-    case $class in "$pkg".*) class=${class#"$pkg"} ;; esac
-    activities=$(adb shell dumpsys activity activities | tr -d '\r') || return 1
-    [ -n "$activities" ] || return 1
-    awk -v want=" $pkg/$class " '
-        /\* Hist +#[0-9]+: ActivityRecord\{/ { mine = index($0, want) > 0; next }
-        mine && $1 ~ /^state=/ {
-            if ($1 != "state=STOPPED" && $1 != "state=DESTROYING" && $1 != "state=DESTROYED") started = 1
-            mine = 0
-        }
-        END { exit started }' <<<"$activities"
-}
-
 # Fails when the phone's page, as read_phone_page read it, holds a text that starts with $1.
 expect_absent() {
     if grep -q -F -x -e "$1" <<<"$PAGE_TEXTS" || grep -q "^$1" <<<"$PAGE_TEXTS"; then
@@ -214,11 +197,27 @@ vendor_build=$(build_of vendor)
 echo "ok: the probe reads system $system_build and vendor $vendor_build"
 [ "${system_build#*/}" = "${vendor_build#*/}" ] || echo "note: the system's incremental is not the vendor's on this image"
 
-# 4, the probe's half: its second key fails with code 8.
-if [ "$sdk" -ge 31 ]; then
+# 4, the probe's half: its second key fails with code 8. Android 12 has the second key (setDevicePropertiesAttestationIncluded,
+# API 31) but gives apps no numeric code (KeyStoreException.getNumericErrorCode, API 33): there the key must fail in the
+# keystore for KeyMint's CANNOT_ATTEST_IDS, as the probe's message names it ([km=CANNOT_ATTEST_IDS]) or else the
+# keystore's own line since the check began ("ErrorCode(-66)", KeyMint's number for it), never for any other keystore
+# error; and the code says NOT RUN (dp-api31, 2026-12-15, BH1 unit 3; its review's minor 9).
+if [ "$sdk" -ge 33 ]; then
     grep -q '^key props generate failed .*\[numeric=8\]' <<<"$probe" ||
         fail "the probe's second key did not fail with code 8: $(grep '^key props' <<<"$probe" | head -2)"
     echo "ok: the probe's second key fails with code 8"
+elif [ "$sdk" -ge 31 ]; then
+    grep -q '^key props generate failed .*KeyStoreException' <<<"$probe" ||
+        fail "the probe's second key did not fail in the keystore: $(grep '^key props' <<<"$probe" | head -2)"
+    keystore_log=$(adb logcat -d -T "$run_mark" -s keystore2 </dev/null 2>/dev/null | tr -d '\r' || true)
+    if grep -q '^key props generate failed .*\[km=CANNOT_ATTEST_IDS\]' <<<"$probe"; then
+        echo "ok: the probe's second key fails in the keystore, its message naming CANNOT_ATTEST_IDS"
+    elif grep -q 'ErrorCode(-66)' <<<"$keystore_log"; then
+        echo "ok: the probe's second key fails in the keystore, whose own line names KeyMint's CANNOT_ATTEST_IDS (-66)"
+    else
+        fail "the probe's second key failed in the keystore, and neither its message nor the keystore's lines name CANNOT_ATTEST_IDS: $(grep '^key props' <<<"$probe" | head -2); $(grep -E 'ErrorCode|Error::' <<<"$keystore_log" | sort -u | head -3 | tr '\n' ' ')"
+    fi
+    echo "NOT RUN on API level $sdk: its code 8, which the keystore gives apps from Android 13 (API 33)"
 fi
 
 # 2. Developer options: 1, then 0, then deleted.

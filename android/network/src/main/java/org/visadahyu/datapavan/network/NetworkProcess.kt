@@ -83,6 +83,9 @@ object NetworkProcess {
                 // Each action named where it is registered, as scripts/check-receivers.py reads them (ADR 0049).
                 SystemBroadcasts.register(app, ScreenWatch(), IntentFilter(Intent.ACTION_SCREEN_OFF))
                 SystemBroadcasts.register(app, ScreenWatch(), IntentFilter(Intent.ACTION_SCREEN_ON))
+                // Once the network part's screens have closed, what they freed goes back to the system (the maintainer's
+                // decision of 2026-12-19). Watched from here, the process's first component, before any screen's start.
+                (app as? android.app.Application)?.let(FreedPages::watch)
                 worker.execute {
                     try {
                         apply(app)

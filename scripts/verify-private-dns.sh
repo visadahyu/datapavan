@@ -101,6 +101,26 @@ android_private_dns() {
     adb shell dumpsys connectivity </dev/null 2>/dev/null | tr -d '\r' | grep -oE 'PrivateDnsServerName: [^ ]*|ValidatedPrivateDnsServers: \[[^]]*\]|Private DNS [^,]*' |
         sort | uniq -c | tr '\n' ';' || true
 }
+# Android's networks, for a failure: its default network, and each network's id, transports and whether Android
+# validated it (its capabilities' VALIDATED, and PRIVATE_DNS_BROKEN where strict mode could not reach the provider on
+# it). On CI run 50458609334 (Android 12) every TCP flow the network part sent after strict mode began was unreachable,
+# and its ladder had been reset as on a change of network: the next failure says which networks Android then held.
+android_networks() {
+    adb shell dumpsys connectivity </dev/null 2>/dev/null | tr -d '\r' | awk '
+        /Active default network:/ { printf "default %s; ", $NF }
+        /NetworkAgentInfo *\{ *network *\{/ && !seen[$0]++ {
+            line = $0
+            id = line; sub(/.*NetworkAgentInfo *\{ *network *\{/, "", id); sub(/\}.*/, "", id)
+            transports = "?"
+            if (match(line, /Transports: [A-Z_|]+/)) transports = substr(line, RSTART + 12, RLENGTH - 12)
+            capabilities = ""
+            if (match(line, /Capabilities: [A-Z_&]+/)) capabilities = "&" substr(line, RSTART + 14, RLENGTH - 14) "&"
+            state = index(capabilities, "&VALIDATED&") ? "validated" : "not-validated"
+            if (index(capabilities, "&PARTIAL_CONNECTIVITY&")) state = state " partial"
+            if (index(capabilities, "&PRIVATE_DNS_BROKEN&")) state = state " private-dns-broken"
+            printf "%s %s %s; ", id, transports, state
+        }' || true
+}
 # Looks $1 up in the workload app, through Android's resolver; prints the address, or "failed".
 lookup() {
     # A new process each time: Android's libcore keeps an answer for two seconds in the app's own memory.
@@ -256,6 +276,26 @@ if [ -n "$DOH" ]; then
     exit 0
 fi
 
+# The step's precondition, waited for and named: the network part's encrypted ways answer through the lab, started
+# afresh for this check, before strict mode depends on them for the provider's own name. In CI run 49556583015 (Android
+# 14) and on 2026-12-13 (Android 15) the step failed with every way failing as strict mode began; on Android 14 no way
+# had answered at all since the network part started (its dump: odoh 0 doh 0 dot 0, 56 failed), the relay's one line
+# after the lab's start a TLS handshake its client ended (docs/ci-flakes.md). Read from the network part's own count of
+# answers by an encrypted way, a lookup made each try: the routed app itself gets a stand-in address for a name
+# (198.18.0.1 in CI run 50013518656), never a way's answer.
+encrypted_answers() {
+    sed -n 's/^ *dns-answers odoh \([0-9]*\) doh \([0-9]*\) dot \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | awk '{ print $1 + $2 + $3 }'
+}
+ways_answer() {
+    lookup "ways-$RANDOM.dnslab.test" >/dev/null
+    [ "$(encrypted_answers)" -gt 0 ] 2>/dev/null && return 0
+    sleep 4
+    return 1
+}
+within 60 ways_answer ||
+    fail "the network part's encrypted ways did not answer through the lab within 60 s of its start, before strict mode: $(dump | grep -E '^ *dns-(way|answers|validated|held) ' | sed 's/^ *//' | tr '\n' ';')"
+echo "ok: the network part's encrypted ways answer through the lab before strict mode ($(encrypted_answers) answers)"
+
 # Strict Private DNS, to the lab's DoT resolver by its name.
 adb shell settings put global private_dns_specifier resolver.dnslab.test
 adb shell settings put global private_dns_mode hostname
@@ -288,7 +328,7 @@ for _ in $(seq 1 12); do
 done
 # The failure names Android's resolver's flows to the provider's port 853 too, which the engine's state below it does not
 # (docs/ci-flakes.md, 2026-12-13: the engine's ways failed as strict mode began, and no query reached the provider).
-[ "$got" = 10.53.5.5 ] || fail "under strict Private DNS with an app routed, probe.dnslab.test did not resolve by the provider: '$got' (Android: $(android_private_dns); flows to $PROVIDER:853: $(grep -E "^tcp [^ ]+ ${PROVIDER//./\\.}:853 " <<<"$(flows)" | awk '{print $4, $5}' | sort | uniq -c | tr '\n' ';'))"
+[ "$got" = 10.53.5.5 ] || fail "under strict Private DNS with an app routed, probe.dnslab.test did not resolve by the provider: '$got' (Android: $(android_private_dns); its networks: $(android_networks); flows to $PROVIDER:853: $(grep -E "^tcp [^ ]+ ${PROVIDER//./\\.}:853 " <<<"$(flows)" | awk '{print $4, $5}' | sort | uniq -c | tr '\n' ';'); the network part's TCP flows by outcome: $(awk '$1 == "tcp" { print $5 }' <<<"$(flows)" | sort | uniq -c | tr '\n' ';'))"
 # A fresh name, which every way of the lab answers alike: by the provider, or, where Android 10's resolver sent it to the
 # network part's DNS address (seen once on dp-api29, 2026-12-09), by the network part's encrypted way (ADR 0058,
 # decision 4); never by the network's resolver in plain.

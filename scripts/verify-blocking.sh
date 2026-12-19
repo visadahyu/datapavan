@@ -69,6 +69,10 @@ fail() {
     echo "BLOCKING CHECK FAILED: $*" >&2
     echo "the network part's blocking:" >&2
     dump | grep -E '^ *(blocking|blocked)' >&2 || true
+    # The fixtures' flows as the engine lists them, so that a hello with no answer tells a connection the engine never
+    # saw from one it held or refused (CI run 49556583015, Android 14: B's hello timed out with no TCP flow of B listed).
+    echo "the engine's flows of A and B (UIDs ${A_UID:-?} and ${B_UID:-?}):" >&2
+    dump | grep -E "^ *flow (tcp|udp) [^ ]+ [^ ]+ (${A_UID:-none}|${B_UID:-none}) " | tail -20 >&2 || true
     echo "The lab's last events:" >&2
     tail -20 "$WORK/events.log" >&2 || true
     echo "The fixture's lines:" >&2

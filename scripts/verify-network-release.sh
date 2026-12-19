@@ -62,7 +62,7 @@ what_happened() {
         echo "On the screen:"
         adb shell cat "$DUMP" 2>/dev/null | grep -o 'text="[^"]\+"' | head -20 || true
     fi
-    echo "In front: $(adb shell dumpsys window 2>/dev/null | tr -d '\r' | sed -n 's/.*mCurrentFocus=//p' | head -1)"
+    echo "In front: $(window_dump_now | sed -n 's/.*mCurrentFocus=//p' | head -1)"
     echo "Android's log about the network part and the VPN:"
     adb logcat -d -v brief 2>/dev/null | tr -d '\r' | grep -E "$PKG|^[VDIWEF]/Vpn[[:space:]]*\(" | tail -20 || true
 }

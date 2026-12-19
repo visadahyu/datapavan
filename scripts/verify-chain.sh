@@ -554,83 +554,6 @@ at_host=$(places_at "$places" "$HOST")
     fail "a place of the tool is not shown there only, for its window, while the switch is off: $(tr '\n' ';' <<<"$places")"
 [ -z "$(awk '$3 == "network.test"' <<<"$places")" ] || fail "the tool's place holds the name only the tool resolved: $(tr '\n' ';' <<<"$places")"
 echo "ok: the live view keeps no destination of the picked app, marks the tool, and shows the tool's connections there only, for their window"
-# The same from the screen (W5's third part): "Now" shows the picked app's bytes as sent through the tool, and no place
-# it reached; and the tool's own row its place, the address the tool connected to, there only, for its window, never
-# the name only the tool resolved. The run's names and addresses are looked for in every text of the picked app's screen
-# too, so that a place read as something else still fails the check (review c1 of W5's third part, screens, M1).
-# An app's row in "Now", read on until it ends, or with $3 until the place $3 shows: network_now stops at the row's bytes,
-# and a tool's card (unit D's lines on its places and its choice) holds its places below the screen, ordered by their
-# bytes, so the place wanted may come after others (on two local runs of 2026-11-27, the tool's connections to three
-# encrypted DNS resolvers showed above the test server's address, and a read that stopped at the first place failed).
-# A row shows its first five places, and the rest behind its button "Show N more places": on CI run 46052462725 the
-# test server's address was the tool's sixth, below five such resolvers, and no scrolling reached it. Where the row
-# offers the button and the place has not shown, it is tapped once, and the row read again from the list's top, so
-# that the dumps read together are of one list. Up to sixteen steps, the tap or half a screen each, each dump read with
-# those before it, as network_now reads its second dump; a row that ended without the place, or is still open after
-# them, fails the caller's check, named. The dumps are kept in the files $2 and $2.N, then $2.all and $2.all.N.
-now_row() {
-    local app=$1 file=$2 want=${3:-} also=${4:-} read i more="" expanded="" dumps=("$2") at=$2
-    read=$(network_now "$PKG" "$app" "$file")
-    for i in $(seq 1 16); do
-        [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && { [ -z "$also" ] || grep -qxF "$also" <<<"$read"; } && break
-        more=$(sed -n 's/^more-places //p' <<<"$read" | head -1)
-        if [ -n "$want" ] && [ -n "$more" ] && [ -z "$expanded" ]; then
-            expanded=1
-            echo "  note: $app's row in \"Now\" shows its first places only: \"$more\" tapped" >&2
-            tap_text "$more" || break
-            scroll_to_top
-            at=$file.all
-            dump_screen && adb shell cat "$DUMP" >"$at" 2>/dev/null || break
-            dumps=("$at")
-            read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || break
-            continue
-        fi
-        grep -qx open <<<"$read" || break
-        # Dragged, not flung, so that each dump shares lines with the one before (CI run 46431536100); one that shares
-        # none ends the reading, and the caller's check fails with now-screen.py's `gap` in what it prints.
-        drag_up
-        dump_screen || continue
-        adb shell cat "$DUMP" >"$at.$i" 2>/dev/null || continue
-        dumps+=("$at.$i")
-        read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || continue
-        if grep -q '^gap ' <<<"$read"; then
-            echo "  note: $app's row in \"Now\": a dump shares no line with the one before it" >&2
-            break
-        fi
-    done
-    printf '%s\n' "$read"
-}
-chained_screen=$(now_row "$WORKLOAD" "$SCREENS/now.xml")
-tool_screen=$(now_row "$TOOL" "$SCREENS/tool.xml" "$HOST" tool-live-only)
-grep -qx through-tool <<<"$chained_screen" || fail "\"Now\" does not show the picked app as sent through the tool: $(tr '\n' ';' <<<"$chained_screen" | cut -c1-800)"
-! grep -q '^place ' <<<"$chained_screen" || fail "\"Now\" names a place of the picked app: $(grep '^place ' <<<"$chained_screen")"
-for name in network.test "$HOST"; do
-    ! grep -qF "$name" <<<"$(grep '^texts ' <<<"$chained_screen")" || fail "\"Now\" shows $name on the picked app's row while it is not logged"
-done
-grep -qx tool <<<"$tool_screen" || fail "\"Now\" does not show the tool's row as the tool's: $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"
-grep -qx "place $HOST" <<<"$tool_screen" || fail "\"Now\" does not show where the tool connected: $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"
-grep -qx tool-live-only <<<"$tool_screen" ||
-    fail "\"Now\" does not say that the tool's places are shown there only, for their window: $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"
-! grep -qF network.test <<<"$(grep '^texts ' <<<"$tool_screen")" || fail "\"Now\" shows on the tool's row the name only the tool resolved"
-echo "ok: on the screen, \"Now\" shows the picked app through the tool with no place it reached, and the tool's place there only, for its window"
-# The log keeps the tool's connections and the picked app's, with no address of either while the switch is off.
-dump log-flush >/dev/null
-tool_records() { dump log-today | sed -n "s/^ *log-record tcp $TOOL_UID //p"; }
-stripped_records() { grep -cE '^[0.:]+ ' <<<"$1" || true; }
-records=$(tool_records)
-[ "$(stripped_records "$records")" -ge 3 ] || fail "the log holds no record of each of the tool's three connections: the check proves nothing"
-! grep -qF "$HOST:" <<<"$records" || fail "with the switch off, the log holds where the tool connected: $(grep -F "$HOST:" <<<"$records" | head -3 | tr '\n' ';')"
-picked=$(dump log-today | sed -n "s/^ *log-record tcp $WORKLOAD_UID //p")
-[ -n "$picked" ] || fail "the log holds no record of the picked app: the check proves nothing"
-! grep -qE "$HOST:|network\.test" <<<"$picked" || fail "with the switch off, the log holds where the picked app connected"
-echo "ok: with the switch off, the log keeps the tool's connections and the picked app's, with no address of either"
-
-# The tool's own choice, "Log where TOOL connects for itself" (D7), the switch off, turned on on the tool's row in "Now" as
-# a user does, through its link's and its confirmation's tags (review D-rest m9): from then on, the tool's own connection
-# is logged with its address, and the one it makes for the picked app's request by address is not (what the chain asked
-# the tool for). The request by a name only the tool resolves, sent with no hello Datapavan can read, cannot be tied to
-# it, and is logged as the tool's own: the choice's confirmation says Datapavan cannot always tell them apart. "Now" then
-# shows the tool's place in full.
 # Taps the first element tagged $1 ("Now" and the confirmation give their tags as resource ids), scrolling down to it,
 # moved up first from the gesture bar when it lies there, and only once it is in the same place in two dumps a second
 # apart, at the part of it that its list shows (shown_part): a list still moving after a swipe, or a row that changed
@@ -641,6 +564,8 @@ echo "ok: with the switch off, the log keeps the tool's connections and the pick
 # just above the screen (the last dump: the row's bottom edge at the list's top, then "What this view cannot see";
 # docs/ci-flakes.md), as scroll_to's own swipes once passed a row. Each dump of the search is kept, as
 # $SCREENS/tap-TAG.N.xml, for the failure's evidence.
+# Defined before now_row, whose pause of "Now" uses it: defined after now_row's first use, as until CI run 50055542414,
+# bash found no tap_tag there ("tap_tag: command not found" on Android 12 and 14), and "Now" was never paused.
 tap_tag() {
     local bounds previous="" height left top right bottom moved="" step
     for step in $(seq 1 20); do
@@ -674,6 +599,157 @@ tap_tag() {
     echo "tap_tag: $1 did not stay in one place over two dumps a second apart (at $bounds, before ${previous:-nowhere})" >&2
     return 1
 }
+# The same from the screen (W5's third part): "Now" shows the picked app's bytes as sent through the tool, and no place
+# it reached; and the tool's own row its place, the address the tool connected to, there only, for its window, never
+# the name only the tool resolved. The run's names and addresses are looked for in every text of the picked app's screen
+# too, so that a place read as something else still fails the check (review c1 of W5's third part, screens, M1).
+# An app's row in "Now", read on until it ends, or with $3 until the place $3 shows: network_now stops at the row's bytes,
+# and a tool's card (unit D's lines on its places and its choice) holds its places below the screen, ordered by their
+# bytes, so the place wanted may come after others (on two local runs of 2026-11-27, the tool's connections to three
+# encrypted DNS resolvers showed above the test server's address, and a read that stopped at the first place failed).
+# Taps the app $1's button for the rest of its places in "Now", whatever count its words give: the network part's own
+# exchanges through the tool add places while the check waits (gate2's CI run 50034320316, Android 15: "Show 1 more place"
+# became "Show 2 more places", and tap_text, which waits for the exact words to stay, found them nowhere). It is found in
+# the app's row on the screen, from the list's top down, by half screens, at most twelve (now-screen.py --more-at), and
+# tapped once its bounds are the same in two dumps a second apart, at most five, at the part its list shows; it says on
+# stderr why where it gives up. Each dump of the walk down is read after the ones above it, as one list: the tool's row
+# can run past a screen, and on CI run 50055542414 (Android 12) the one dump that showed its button showed no package
+# of the row's, so a dump read alone told the button as no one's. A dump that shares no line with the one above it
+# starts the walk again from itself, said on stderr. The walk's dumps are kept as $SCREENS/more.N.xml.
+tap_more_places() {
+    local at="" previous="" step bounds height walk=() last="" gap
+    more_in_walk() {
+        at=$(python3 -I "$ROOT/scripts/now-screen.py" --more-at "${walk[@]}" "$1" 2>"$SCREENS/more.err") || at=""
+        gap=$(sed -n 's/^gap //p' "$SCREENS/more.err")
+        [ -z "$gap" ] || { echo "  note: tap_more_places: ${last##*/} shares no line with the dump above it: the walk goes on from it" >&2; walk=("$last"); }
+    }
+    for step in $(seq 0 12); do
+        if [ "$step" = 1 ]; then scroll_to_top; walk=(); elif [ "$step" -gt 1 ]; then drag_up; fi
+        dump_screen || continue
+        last="$SCREENS/more.$step.xml"
+        adb shell cat "$DUMP" >"$last" 2>/dev/null || continue
+        walk+=("$last")
+        more_in_walk "$1"
+        [ -z "$at" ] || break
+    done
+    [ -n "$at" ] || { echo "tap_more_places: no button for more places in $1's row, from the list's top down" >&2; return 1; }
+    # The same place read again, the walk's last dump replaced by a fresh one.
+    for _ in 1 2 3 4 5; do
+        [ "$at" = "$previous" ] && break
+        previous=$at
+        sleep 1
+        dump_screen || continue
+        adb shell cat "$DUMP" >"$last" 2>/dev/null || continue
+        more_in_walk "$1"
+    done
+    if [ -z "$at" ] || [ "$at" != "$previous" ]; then
+        echo "tap_more_places: $1's button for more places did not stay in one place over 5 dumps a second apart (at ${at:-nowhere}, before ${previous:-nowhere})" >&2
+        return 1
+    fi
+    set -- $at
+    # At the bottom edge the gesture bar takes the tap: moved up first by half a screen that does not fling, as tap_tag
+    # moves a tag, and read again with the walk.
+    height=$(adb shell wm size | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
+    if [ "$4" -gt $((height * 7 / 8)) ]; then
+        drag_up
+        dump_screen || true
+        last="$SCREENS/more.moved.xml"
+        adb shell cat "$DUMP" >"$last" 2>/dev/null || true
+        walk+=("$last")
+        more_in_walk "$1"
+        [ -n "$at" ] || { echo "tap_more_places: the button went from the screen when it was moved up from the bottom edge" >&2; return 1; }
+        set -- $at
+    fi
+    bounds=$(shown_part "$@") || { echo "tap_more_places: the button lies outside its list" >&2; return 1; }
+    set -- $bounds
+    adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+
+# A row shows its first five places, and the rest behind its button "Show N more places": on CI run 46052462725 the
+# test server's address was the tool's sixth, below five such resolvers, and no scrolling reached it. Where the row
+# offers the button and the place has not shown, it is tapped once, and the row read again from the list's top, so
+# that the dumps read together are of one list. Up to sixteen steps, the tap or half a screen each, each dump read with
+# those before it, as network_now reads its second dump; a row that ended without the place, or is still open after
+# them, fails the caller's check, named. The dumps are kept in the files $2 and $2.N, then $2.all and $2.all.N.
+# The button is tapped by where it is in the app's row, whatever count it shows (tap_more_places). "Now" is paused while
+# the row is read, as a user would before reading a list that moves, and its updates resumed after: it reads the engine
+# every second, and the network part's own exchanges through the tool added and reordered the tool's places between two
+# dumps, which then shared no line (CI run 50034443557, Android 12: "a dump shares no line with the one before it"), and
+# grew the button's count before its tap (gate2's CI run 50034320316). The row is read again from the list's top once
+# paused; what it must show is unchanged.
+now_paused() { scroll_to_top; tap_tag now-pause && within 10 screen_has "Resume updates"; }
+now_resumed() { scroll_to_top; tap_tag now-pause && within 10 screen_has "Pause updates"; }
+now_row() {
+    local app=$1 file=$2 want=${3:-} also=${4:-} read i more="" expanded="" dumps=("$2") at=$2
+    read=$(network_now "$PKG" "$app" "$file")
+    if now_paused >&2; then
+        dump_screen && adb shell cat "$DUMP" >"$file" 2>/dev/null &&
+            read=$(python3 -I "$ROOT/scripts/now-screen.py" "$file" "$app") ||
+            echo "  note: $app's row in \"Now\" could not be read again once paused" >&2
+    else
+        echo "  note: \"Now\" did not pause its updates for the reading of $app's row" >&2
+    fi
+    for i in $(seq 1 16); do
+        [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && { [ -z "$also" ] || grep -qxF "$also" <<<"$read"; } && break
+        more=$(sed -n 's/^more-places //p' <<<"$read" | head -1)
+        if [ -n "$want" ] && [ -n "$more" ] && [ -z "$expanded" ]; then
+            expanded=1
+            echo "  note: $app's row in \"Now\" shows its first places only: \"$more\" tapped" >&2
+            tap_more_places "$app" >&2 || break
+            scroll_to_top
+            at=$file.all
+            dump_screen && adb shell cat "$DUMP" >"$at" 2>/dev/null || break
+            dumps=("$at")
+            read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || break
+            continue
+        fi
+        grep -qx open <<<"$read" || break
+        # Dragged, not flung, so that each dump shares lines with the one before (CI run 46431536100); one that shares
+        # none ends the reading, and the caller's check fails with now-screen.py's `gap` in what it prints.
+        drag_up
+        dump_screen || continue
+        adb shell cat "$DUMP" >"$at.$i" 2>/dev/null || continue
+        dumps+=("$at.$i")
+        read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || continue
+        if grep -q '^gap ' <<<"$read"; then
+            echo "  note: $app's row in \"Now\": a dump shares no line with the one before it" >&2
+            break
+        fi
+    done
+    now_resumed >&2 || echo "  note: \"Now\" did not resume its updates after the reading of $app's row" >&2
+    printf '%s\n' "$read"
+}
+chained_screen=$(now_row "$WORKLOAD" "$SCREENS/now.xml")
+tool_screen=$(now_row "$TOOL" "$SCREENS/tool.xml" "$HOST" tool-live-only)
+grep -qx through-tool <<<"$chained_screen" || fail "\"Now\" does not show the picked app as sent through the tool: $(tr '\n' ';' <<<"$chained_screen" | cut -c1-800)"
+! grep -q '^place ' <<<"$chained_screen" || fail "\"Now\" names a place of the picked app: $(grep '^place ' <<<"$chained_screen")"
+for name in network.test "$HOST"; do
+    ! grep -qF "$name" <<<"$(grep '^texts ' <<<"$chained_screen")" || fail "\"Now\" shows $name on the picked app's row while it is not logged"
+done
+grep -qx tool <<<"$tool_screen" || fail "\"Now\" does not show the tool's row as the tool's: $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"
+grep -qx "place $HOST" <<<"$tool_screen" || fail "\"Now\" does not show where the tool connected: $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"
+grep -qx tool-live-only <<<"$tool_screen" ||
+    fail "\"Now\" does not say that the tool's places are shown there only, for their window: $(tr '\n' ';' <<<"$tool_screen" | cut -c1-800)"
+! grep -qF network.test <<<"$(grep '^texts ' <<<"$tool_screen")" || fail "\"Now\" shows on the tool's row the name only the tool resolved"
+echo "ok: on the screen, \"Now\" shows the picked app through the tool with no place it reached, and the tool's place there only, for its window"
+# The log keeps the tool's connections and the picked app's, with no address of either while the switch is off.
+dump log-flush >/dev/null
+tool_records() { dump log-today | sed -n "s/^ *log-record tcp $TOOL_UID //p"; }
+stripped_records() { grep -cE '^[0.:]+ ' <<<"$1" || true; }
+records=$(tool_records)
+[ "$(stripped_records "$records")" -ge 3 ] || fail "the log holds no record of each of the tool's three connections: the check proves nothing"
+! grep -qF "$HOST:" <<<"$records" || fail "with the switch off, the log holds where the tool connected: $(grep -F "$HOST:" <<<"$records" | head -3 | tr '\n' ';')"
+picked=$(dump log-today | sed -n "s/^ *log-record tcp $WORKLOAD_UID //p")
+[ -n "$picked" ] || fail "the log holds no record of the picked app: the check proves nothing"
+! grep -qE "$HOST:|network\.test" <<<"$picked" || fail "with the switch off, the log holds where the picked app connected"
+echo "ok: with the switch off, the log keeps the tool's connections and the picked app's, with no address of either"
+
+# The tool's own choice, "Log where TOOL connects for itself" (D7), the switch off, turned on on the tool's row in "Now" as
+# a user does, through its link's and its confirmation's tags (review D-rest m9): from then on, the tool's own connection
+# is logged with its address, and the one it makes for the picked app's request by address is not (what the chain asked
+# the tool for). The request by a name only the tool resolves, sent with no hello Datapavan can read, cannot be tied to
+# it, and is logged as the tool's own: the choice's confirmation says Datapavan cannot always tell them apart. "Now" then
+# shows the tool's place in full.
 tool_handed() { grep -qE "^proxy-logged-tools (.* )?$TOOL_UID( |$)" <<<"$(dump | sed 's/^ *//')"; }
 tool_not_handed() { grep -qE "^proxy-logged-tools -$" <<<"$(dump | sed 's/^ *//')"; }
 # The tool's row from its top, as network_now left it. "Now" reads the engine every second, and the tool's row changes

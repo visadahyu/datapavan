@@ -768,7 +768,21 @@ fresh_resolver
 # pair answers again. Not one or two seconds, as until 2026-12-09: on dp-api29 the lookup came back after the new key
 # was in, and the hold had ended before it was read.
 dump dns-refresh 8 10 >/dev/null
-"$LAB" rotate >/dev/null || fail "the lab's target-a did not rotate its key"
+# The step's precondition, made and named, not left to the order learned in the steps before: target-a's pair must be
+# the one asked first, and its 401 must come back before the hedge's 400 ms ask target-b, since an attempt still running
+# when the other pair answers is dropped with whatever it would have said (resolver.rs, resolve_with). On CI run
+# 50458609334 (Android 10) target-b carried the name and nothing was held 1.4 s after the rotation. So the pairs are set
+# again, which resets what the ladder learned and keeps the keys (Resolver::set: the ways are the same), and a lookup
+# makes target-a's pair the way with its key of before, tried three times at most; and the lab's rotation ends only
+# once target-a answers through the relay with its new key (scripts/dnslab.sh rotate), as it did before its restart.
+for _ in 1 2 3; do
+    dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
+    dump dns-pairs default >/dev/null
+    lookup "$(fresh)" >/dev/null
+    [ "$(way)" = "odoh lab-relay lab-target-a" ] && break
+done
+expect "target-a's pair is the way before its key rotates" "$(way)" "odoh lab-relay lab-target-a"
+"$LAB" rotate >/dev/null || fail "the lab's target-a did not rotate its key, or does not answer through the relay with its new key"
 target_b_mark=$(mark target-b)
 name=$(fresh)
 lookup "$name" >/dev/null

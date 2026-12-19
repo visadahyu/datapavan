@@ -222,6 +222,95 @@ no_crash_since() {
     return 1
 }
 
+# Whether Android ended no process of the package $2 ($PKG by default), itself or one of its own as $2:network, for a
+# synchronous binder call that reached it while Android's freezer held it, since the mark $1 (log_mark). AOSP's
+# CachedAppOptimizer ends such a process at its next thaw from Android 12, where the freezer runs, with the reason
+# "Sync transaction while in frozen state" (android12-release to android14-release; android15-release at the thaw too),
+# and "Sync transaction while frozen" in android15-release's second path and at once on Android 17: either is the
+# events buffer's am_kill. The network part once read the audit's scan by such a call (ScanShare, BH1 unit 3); it asks
+# one way now. Returns 1 naming each end and the binder errors Android logged with the caller's name, 2 saying so where
+# the events buffer could not be read, which says nothing either way (BH1 unit 3's review, major 2).
+no_frozen_sync_kill_since() {
+    local mark=${1:-} pkg=${2:-${PKG:-}} events ends name
+    [[ $mark =~ ^[0-9]+\.[0-9]{3}$ ]] || { echo "no_frozen_sync_kill_since: no mark from log_mark ('$mark')" >&2; return 2; }
+    events=$(adb_again logcat -d -b events -T "$mark" </dev/null 2>/dev/null) ||
+        { echo "the events buffer could not be read, so an end of $pkg for a call while frozen cannot be ruled out" >&2; return 2; }
+    name=${pkg//./\\.}
+    ends=$(tr -d '\r' <<<"$events" | grep -E "am_kill *: \[[0-9]+,[0-9]+,$name(:[^,]*)?," |
+        grep -E 'Sync transaction while (in )?frozen' | sed 's/^[0-9-]* //' | cut -c1-160 || true)
+    [ -z "$ends" ] && return 0
+    echo "Android ended a process of $pkg for a synchronous call that reached it while frozen: $(tr '\n' ';' <<<"$ends") callers: $(adb logcat -d -b system -T "$mark" </dev/null 2>/dev/null | tr -d '\r' | grep -E 'sent binder code [0-9]+ with flags [0-9]+ and got error -2147483646' | sed 's/.*ActivityManager: //' | cut -c1-160 | tr '\n' ';' || true)" >&2
+    return 1
+}
+
+# Whether, since the mark $1 (log_mark), Android's Keystore refused to make a key that needs an unlocked phone
+# (setUnlockedDeviceRequired) because the phone has no screen lock: Android 12 to 14 encrypt such a key under the user's
+# screen-lock key, which exists only while a screen lock does, and keystore2 then logs "User ECDH key missing" (CI's
+# Android 12 and 14 images, run 49556583015: the connection log's key and the configurations' key B). Android 15 made such
+# keys work with no screen lock. Only on API levels 31 to 34, as Android's own line says it; false anywhere else.
+keystore_refused_unlocked_key_since() {
+    local sdk log
+    sdk=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
+    [ "$sdk" -ge 31 ] && [ "$sdk" -le 34 ] || return 1
+    log=$(adb logcat -d -T "$1" </dev/null 2>/dev/null | tr -d '\r') || return 1
+    grep -q 'keystore2.*User ECDH key missing' <<<"$log"
+}
+
+# Whether Android lists no screen of the package $1 ($PKG by default) in any task. The dump is read whole before it is
+# searched: under pipefail, a grep -q that stops at its first match ends the pipe's writer with SIGPIPE, and the pipe's
+# failure then read as "none listed" (BH1 unit 3's review, minor 10).
+no_screen_listed() {
+    local dump
+    dump=$(adb shell dumpsys activity activities </dev/null 2>/dev/null | tr -d '\r') || return 1
+    ! grep -q "ActivityRecord{[0-9a-f]* u0 ${1:-$PKG}/" <<<"$dump"
+}
+
+# Before a screen of the package $1 ($PKG by default) is started after a force-stop or a clear: while no process of it
+# runs, waits at most 10 s until Android lists no screen of it. Android ends the old tasks a moment after a force-stop,
+# and on Android 14 a removal that timed out killed the process just started for the new task ("Destroy timeout of
+# remove-task", "Killing ... remove task"), so that the new screen stayed on its splash with no process (dp-api34 and
+# CI's Android 14, 2026-12-15: verify-profile.sh's start, verify-onboarding.sh's start after a clear).
+old_screens_gone() {
+    local pkg=${1:-$PKG}
+    [ -z "$(adb shell pidof "$pkg" "$pkg:network" </dev/null | tr -d '\r')" ] || return 0
+    within 10 no_screen_listed "$pkg" || echo "note: Android still lists a screen of $pkg 10 s after its processes ended" >&2
+}
+
+# The window manager's dump as it stands now: `dumpsys window` with its first section left out, the window state Android
+# saved at its last ANR ("WINDOW MANAGER LAST ANR"), which holds the mCurrentFocus= of that moment. After any ANR since
+# the boot, the first mCurrentFocus= of the whole dump is that one, a window that may no longer exist: on CI run
+# 50055542414 (Android 14) the memory measure read a launcher's window that neither the windows' list nor the check's log
+# held, for 10 s after the audit had taken the focus, and failed. Every reading of the window in front goes through it.
+# The saved state holds a header of its own, "WINDOW MANAGER DISPLAY CONTENTS", above its displays' dump with their
+# focus of then (AOSP's saveANRStateLocked ends with RootWindowContainer.dumpDisplayContents), so only another section's
+# header ends it, the policy's, which comes next: on CI run 50472434552 (Android 14) a skip that ended at that header read
+# the launcher's focus of the ANR for 10 s while SetupActivity had held the focus since 12:17:09.911.
+window_dump_now() {
+    { adb shell dumpsys window </dev/null 2>/dev/null || true; } | tr -d '\r' |
+        awk '/^WINDOW MANAGER LAST ANR/ { skip = 1; next }
+            skip && /^WINDOW MANAGER / && !/^WINDOW MANAGER DISPLAY CONTENTS/ { skip = 0 }
+            !skip'
+}
+
+# True when the activity $1, "package/class" with the class in full, is stopped or gone: the activity manager's history
+# holds it only as stopped or being destroyed. Read whole: under pipefail, a grep -q that stops reading early fails the
+# pipe. Android stops the screen under a new one only once the new one is idle, so a screen left by Home or by another
+# app's screen can stay started, paused, for seconds; one brought back before its stop resumes with no new start
+# (verify-identity.sh, verify-tool-port.sh: CI run 50055542414, Android 10, a screen back one second after Home).
+activity_stopped() {
+    local pkg=${1%%/*} class=${1#*/} activities
+    case $class in "$pkg".*) class=${class#"$pkg"} ;; esac
+    activities=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 1
+    [ -n "$activities" ] || return 1
+    awk -v want=" $pkg/$class " '
+        /\* Hist +#[0-9]+: ActivityRecord\{/ { mine = index($0, want) > 0; next }
+        mine && $1 ~ /^state=/ {
+            if ($1 != "state=STOPPED" && $1 != "state=DESTROYING" && $1 != "state=DESTROYED") started = 1
+            mine = 0
+        }
+        END { exit started }' <<<"$activities"
+}
+
 # A check's failure for no_crash_since's status $1, the check $2 and the package $3: a crash, or a crash buffer that
 # could not be read, which says nothing either way.
 crash_said() {
@@ -436,8 +525,8 @@ dump_screen() {
             *'resource-id="android:id/aerr_wait"'*) ;;
             *) return 0 ;;
         esac
-        owner=$(adb shell dumpsys window 2>/dev/null | tr -d '\r' |
-            sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([^}]*\)}.*/\1/p' | head -1) || owner=""
+        owner=$(window_dump_now | sed -n 's/.*mCurrentFocus=.*Application Not Responding: \([^}]*\)}.*/\1/p' | head -1) ||
+            owner=""
         case $owner in
             "" | org.visadahyu.datapavan*) return 0 ;;
         esac
@@ -651,11 +740,14 @@ tap_text() {
 
 # The activity resumed on top and the window with the focus, as "package/class" each on a line of its own, the class
 # in full, from Android's activity manager (on Android 15 its dump holds both). Android 10 and 11 read apart
-# (resumed_and_focused_before_12).
+# (resumed_and_focused_before_12), and so does Android 12, whose dump has no topResumedActivity= either, only
+# "mResumedActivity:" (dp-api31, 2026-12-15, verify-plan.sh's way back from Android's settings).
 resumed_and_focused() {
     local dump line name
     dump=$(adb shell dumpsys activity activities </dev/null 2>/dev/null | tr -d '\r') || return 1
-    if sdk_below 31; then
+    # Android 12 prints no topResumedActivity= at all; later versions print it as null while nothing is on top, as during
+    # a transition, which is "none" there, not Android 12's way (BH1 unit 3's review, nit 14).
+    if sdk_below 31 || ! grep -q 'topResumedActivity=' <<<"$dump"; then
         resumed_and_focused_before_12 "$dump"
         return
     fi
@@ -678,7 +770,7 @@ resumed_and_focused_before_12() {
     echo "${resumed:-none}"
     focus=$(record_named mCurrentFocus=Window "$1")
     if [ -z "$focus" ]; then
-        windows=$(adb shell dumpsys window </dev/null 2>/dev/null | tr -d '\r') || return 1
+        windows=$(window_dump_now) || return 1
         focus=$(record_named mCurrentFocus=Window "$windows")
         [[ -n $focus || $windows == *mCurrentFocus=* ]] || focus=$resumed
     fi
