@@ -510,6 +510,13 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The system image the emulator runner asks sdkmanager for, installed first with tries of its own, so that the
+      # runner finds it installed: its one try got a broken archive on runs 46476142734 and 50500354366 and failed the
+      # job before any emulator started (docs/ci-flakes.md). Which revision boots stays the pin's to decide.
+      - name: The system image
+        timeout-minutes: 15
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
       # The wireguard shard's peers, as in the build job: the module, and the image from the Actions cache.
       - name: The wireguard module
         if: matrix.shard == 'wireguard'
