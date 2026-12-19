@@ -90,7 +90,7 @@ internal object ProfileLab {
         val log = ConnectionLog.of(context)
         log.retentionDays = 7
         val logPrefs = context.getSharedPreferences(Stores.LOG_PREFS.name, Context.MODE_PRIVATE)
-        org.visadahyu.datapavan.network.log.KeystoreWrap(logPrefs, Stores.LOG_KEY.name).wrap(ByteArray(32))
+        org.visadahyu.datapavan.network.log.KeystoreWrap(logPrefs, Stores.LOG_KEY.name, org.visadahyu.datapavan.network.log.screenLockOf(context)).wrap(ByteArray(32))
         log.onConnection("SELECT 1")
         log.settle()
         TunnelStore.of(context).add("lab", "[Interface]\nPrivateKey = lab\n".toByteArray(), apps = setOf(app))

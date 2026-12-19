@@ -432,10 +432,13 @@ echo "ok: a shorter retention deletes at once, and none leaves no file and no ke
 # The log's model test (LogModel): random sequences of writes, reads, clock and time-zone changes,
 # restarts, locking, retention changes, wipes, the expiry job, a full database and a failing Keystore,
 # each checked against a model of what the log must and must not give back.
-# A seed that once found a defect runs first, as a fixed case, then one drawn now; LOG_MODEL_SEED runs that one alone.
+# Each seed that once found a defect runs first, as a fixed case, then one drawn now; LOG_MODEL_SEED runs that one alone.
 # 3273579274 (docs/ci-flakes.md, 2026-12-02): the Keystore failing as retention went to 0 left the log's key.
+# 3819427472 (docs/ci-flakes.md, CI run 50055542414, Android 12): run here after the PIN was removed, it reads an earlier
+# day at its fourth step, which Android 12's key pair made with the unlocked-device flag after a screen lock was removed
+# could not open.
 steps=${LOG_MODEL_STEPS:-300}
-for seed in ${LOG_MODEL_SEED:-3273579274 $(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}; do
+for seed in ${LOG_MODEL_SEED:-3273579274 3819427472 $(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}; do
     network_dump log-model "$seed" "$steps" | grep -q "^log-model started seed $seed steps $steps$" ||
         fail "the model test did not start"
     result=""

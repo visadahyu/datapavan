@@ -113,7 +113,7 @@ private class FaultyWrap(private val inner: KeyWrap) : KeyWrap {
 private class Run(private val context: Context, private val seed: Long, private val steps: Int, private val state: AtomicReference<String>) {
     private val random = Random(seed)
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_MODEL_PREFS
-    private val wrap = FaultyWrap(KeystoreWrap(prefs, org.visadahyu.datapavan.safety.Stores.LOG_MODEL_KEY.name))
+    private val wrap = FaultyWrap(KeystoreWrap(prefs, org.visadahyu.datapavan.safety.Stores.LOG_MODEL_KEY.name, screenLockOf(context)))
     private val clock = ModelClock(System.currentTimeMillis(), ZoneId.systemDefault())
     private lateinit var log: ConnectionLog
 

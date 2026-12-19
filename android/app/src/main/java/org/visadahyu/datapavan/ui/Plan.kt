@@ -172,11 +172,14 @@ internal fun PlanScreen(
     val byKey = remember(input) { Plan.items(input, PlanLevel.STRICT).items.associateBy(PlanItem::key) }
     val item = keys.getOrNull(index)?.let(byKey::get)
 
-    // Coming back from a system screen reads again what the card concerns.
+    // Coming back from a system screen reads again what the card concerns. Left counts from the pause, not the stop:
+    // Android stops the plan's screen only once the system screen has settled, so a short visit can end with no stop
+    // at all (CI run 50055542414, Android 12: Settings in front for 1.3 s, the accessibility service turned off there,
+    // and the card, never stopped, read nothing again). A read after a pause that left nothing is the same read again.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && opened.isNotEmpty()) left = true
+            if (leavesCard(event, opened.isNotEmpty())) left = true
             if (event == Lifecycle.Event.ON_RESUME && left) {
                 left = false
                 reading = true
@@ -549,6 +552,13 @@ internal fun journalOutcomeText(entry: JournalEntry, cannotSee: Boolean): Int = 
     Outcome.KEPT -> R.string.journal_kept
     Outcome.SKIPPED -> R.string.journal_skipped
 }
+
+/**
+ * Whether [event] leaves a card that [opened] a system screen, so that its next resume reads again what it concerns: the
+ * pause, which every visit to another screen begins with, and not the stop, which Android sends only once that screen
+ * has settled and a short visit may never bring (CI run 50055542414, Android 12).
+ */
+internal fun leavesCard(event: Lifecycle.Event, opened: Boolean): Boolean = opened && event == Lifecycle.Event.ON_PAUSE
 
 /**
  * Reads again what [item] concerns, off the main thread, with its app's facts: null for the phone's own items and an
