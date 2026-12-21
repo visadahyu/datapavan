@@ -1489,8 +1489,49 @@ carried_by_system() {
     carried_tab_and_resolver
 }
 
+# Chrome's first-run screens, passed before the Custom Tab at the maintainer's word of 2026-12-21 (M1's
+# pre-registration, its correction of that day): the run accepts Chrome's terms on the lab's emulator, which is wiped
+# at every boot, and declines every sign-in, sync and notification it is offered; it signs in to nothing. Each tap is a
+# line "chrome-first-run tap <label> on <activity>" in observed.txt, and the end "chrome-first-run passed <activity>"
+# or "chrome-first-run not-passed <activity>" (the tab's row then says not run, as before). Only Chrome's own screens
+# and Android's permission dialog are tapped (tap_on).
+CHROME=com.android.chrome
+CHROME_LABELS=("Accept & continue" "Accept & Continue" "Use without an account" "No thanks" "No, thanks" "Not now" "Don’t allow" "Don't allow")
+chrome_first_run() {
+    a shell pm path "$CHROME" </dev/null 2>/dev/null | grep -q '^package:' || { echo "chrome-first-run none (no $CHROME)" >>"$OUT/observed.txt"; return 0; }
+    start_w -f 0x10008000 -n "$CHROME/com.google.android.apps.chrome.Main" </dev/null >/dev/null || true
+    local step activity label escaped tapped
+    for step in $(seq 1 12); do
+        sleep 3
+        activity=$(a shell dumpsys activity activities </dev/null | tr -d '\r' |
+            sed -n 's/.*\(topResumedActivity=\|mResumedActivity: \)ActivityRecord{[^ ]* [^ ]* \([^ ]*\) .*/\2/p' | head -1)
+        case $activity in
+            "$CHROME"/*FirstRun* | "$CHROME"/*Signin* | "$CHROME"/*SyncConsent* | *permissioncontroller*/*) ;;
+            "$CHROME"/*)
+                echo "chrome-first-run passed $activity" >>"$OUT/observed.txt"
+                a shell input keyevent KEYCODE_HOME
+                return 0 ;;
+            *) ;;
+        esac
+        dump_to "$KEEP/chrome-first-run-$step.xml" || continue
+        tapped=no
+        for label in "${CHROME_LABELS[@]}"; do
+            escaped=$(sed "s/&/\&amp;/g; s/'/\&apos;/g" <<<"$label")
+            grep -qF "text=\"$escaped\"" "$KEEP/chrome-first-run-$step.xml" || continue
+            if tap_on "${CHROME//./\\.}|com\.(google\.)?android\.permissioncontroller" "$label"; then
+                echo "chrome-first-run tap $label on ${activity:-unknown}" >>"$OUT/observed.txt"
+                tapped=yes
+            fi
+            break
+        done
+    done
+    echo "chrome-first-run not-passed ${activity:-unknown}" >>"$OUT/observed.txt"
+    a shell input keyevent KEYCODE_HOME
+}
+
 carried_tab_and_resolver() {
     case ,$PARTS, in *,tab,*) ;; *) carried_resolver; return ;; esac
+    chrome_first_run
     # The Custom Tab: the image's browser loads the page, unless it first shows a screen of its own.
     flows tab-before
     probe "$PROBE" carried-by-system tab

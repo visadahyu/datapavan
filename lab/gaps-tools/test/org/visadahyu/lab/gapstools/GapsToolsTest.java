@@ -286,6 +286,40 @@ public final class GapsToolsTest {
         equal("push", column(rows.get(2)).get("part"));
     }
 
+    static void testCustomTabAfterChromesFirstRun() throws Exception {
+        // Since M1's correction of 2026-12-21 the run passes Chrome's first run: the page's flow under the browser's
+        // UID is held, and the row names the taps.
+        Path dir = run("carried-by-system", Map.of(
+                "probe.log", "carried-by-system tab handler=com.android.chrome\n",
+                "flows-tab-before.txt", "",
+                "flows-tab-after.txt", "tcp 10.1.10.1:1000 10.0.2.2:8792 10120 opened - - - - -\n",
+                "observed.txt", "chrome-first-run tap Accept & continue on com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity\n"
+                        + "chrome-first-run tap No thanks on com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity\n"
+                        + "chrome-first-run passed com.android.chrome/org.chromium.chrome.browser.ChromeTabbedActivity\n"
+                        + "tab-screen com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity\n",
+                "uids.txt", "package:com.android.chrome uid:10120\npackage:org.visadahyu.lab.gapsprobe uid:10210\n"));
+        Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")) + "parts tab\n");
+        Map<String, String> tab = column(GapsRows.rows(dir).get(0));
+        equal("tab", tab.get("part"));
+        equal("held", tab.get("result"));
+        check(tab.get("measured").contains("1 under UID 10120 (com.android.chrome)"), tab.get("measured"));
+        check(tab.get("measured").contains("Chrome's first-run screens, passed at the maintainer's word (its terms accepted on the lab's emulator, every sign-in, sync and notification declined): passed, taps Accept & continue, No thanks"), tab.get("measured"));
+        // Taps that did not pass it: not run, as before, saying so.
+        dir = run("carried-by-system", Map.of(
+                "probe.log", "carried-by-system tab handler=com.android.chrome\n",
+                "flows-tab-before.txt", "",
+                "flows-tab-after.txt", "",
+                "observed.txt", "chrome-first-run tap Accept & continue on com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity\n"
+                        + "chrome-first-run not-passed com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity\n"
+                        + "tab-screen com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity\n",
+                "uids.txt", "package:com.android.chrome uid:10120\n"));
+        Files.writeString(dir.resolve("run.txt"), Files.readString(dir.resolve("run.txt")) + "parts tab\n");
+        tab = column(GapsRows.rows(dir).get(0));
+        equal("not run", tab.get("result"));
+        check(tab.get("measured").contains("): not passed, taps Accept & continue; no request reached the lab's server"), tab.get("measured"));
+        check(!tab.get("measured").contains("for anyone"), tab.get("measured"));
+    }
+
     static void testResolverRowsCountTheProbesLookups() throws Exception {
         StringBuilder log = new StringBuilder();
         StringBuilder capture = new StringBuilder("packets 1000\npattern gaps.example 400\n");
