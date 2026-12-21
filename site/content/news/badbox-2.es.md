@@ -11,3 +11,34 @@ params:
   why: "Ese software puede estar ahí antes de que abras la caja de un dispositivo, y los dispositivos infectados terminan en servicios de proxy que usan delincuentes."
   disputed: "Lo que Google afirma sobre los operadores son alegaciones de su demanda."
 ---
+
+## Contexto
+
+BADBOX se identificó por primera vez en 2023: dispositivos Android vendidos con malware de puerta trasera ya instalado. Los investigadores de Satori de HUMAN Security y sus socios lo desarticularon, y el gobierno alemán desmanteló parte de su infraestructura en diciembre de 2024. El 5 de marzo de 2025, HUMAN informó de un sucesor, BADBOX 2.0, al que llamó la mayor botnet de dispositivos de televisión conectada infectados jamás descubierta.
+
+## Qué pasó
+
+HUMAN descubrió que BADBOX 2.0 empieza con una puerta trasera en dispositivos de consumo de bajo coste, que permite a los operadores cargar módulos de fraude a distancia. La puerta trasera llega de tres maneras: preinstalada en el dispositivo, descargada de un servidor de mando cuando el dispositivo arranca por primera vez, o descargada por los usuarios desde tiendas de apps de terceros. Los operadores usaban los dispositivos para fraude publicitario, mediante anuncios ocultos y ventanas de navegador ocultas, para fraude de clics y como proxies residenciales, vendiendo acceso a la dirección IP de un dispositivo sin permiso de su dueño. HUMAN señaló que los operadores pueden enviar a los dispositivos el código que quieran. A enero de 2025 estimaba más de un millón de dispositivos infectados.
+
+El 5 de junio de 2025, el Centro de Denuncias de Delitos en Internet del FBI publicó un aviso de servicio público. Advertía de que los delincuentes acceden a las redes domésticas a través de dispositivos comprometidos como cajas de streaming de televisión, proyectores digitales, sistemas de infoentretenimiento añadidos al coche y marcos de fotos digitales, ya sea porque el dispositivo traía software malicioso antes de la compra o porque descargó apps necesarias con puertas traseras, normalmente durante la configuración. El FBI dijo que la botnet está formada por millones de dispositivos infectados, que la mayoría se fabricaron en China y que los dispositivos infectados pueden pasar a formar parte de servicios de proxy residencial usados para actividades delictivas.
+
+El 17 de julio de 2025, Google dijo que había demandado a los operadores de la botnet ante un tribunal federal de Nueva York. Dijo que BADBOX 2.0 había comprometido más de 10 millones de dispositivos no certificados que ejecutan el Android Open Source Project, que carece de las protecciones de seguridad de Google, y que había actualizado Google Play Protect para bloquear automáticamente las apps asociadas a BADBOX. The Register informó de que la demanda nombra a 25 personas no identificadas en China.
+
+## A quién afecta
+
+HUMAN dice que los dispositivos infectados son tabletas, cajas de televisión, proyectores y dispositivos similares más baratos, sin marca y no certificados, que ejecutan el Android Open Source Project, no dispositivos con Android TV OS ni dispositivos Android certificados por Play Protect. Vio tráfico vinculado a BADBOX 2.0 desde 222 países y territorios; más de un tercio de los dispositivos infectados que observó estaban en Brasil, seguido de Estados Unidos, México, Argentina y Colombia. The Register, citando a HUMAN, informa de que los usuarios de cajas infectadas rara vez saben que su dispositivo forma parte de una botnet.
+
+## Qué se puede hacer
+
+El FBI enumera señales que pueden indicar un dispositivo infectado: un dispositivo que exige desactivar Google Play Protect, un dispositivo de streaming de televisión genérico anunciado como desbloqueado o capaz de mostrar contenido gratis, un dispositivo de una marca irreconocible, un dispositivo Android que no está certificado por Play Protect, tiendas de apps sospechosas y tráfico de internet sin explicación. Insta a revisar los dispositivos de la red doméstica y a considerar desconectar los sospechosos, a evitar las apps de tiendas no oficiales que anuncian streaming gratis y a mantener actualizados el software y el firmware. Google, citado por HUMAN, recomienda comprobar si un dispositivo está certificado por Play Protect y mantener Play Protect activado.
+
+## Qué se discute o no se sabe
+
+El FBI señala que un solo indicio no demuestra por sí mismo una actividad maliciosa. Las afirmaciones sobre los operadores son alegaciones de Google en su demanda, no conclusiones de un tribunal. The Register escribió que es poco probable que los demandados rindan cuentas, ya que están en China. Las cifras varían según la fuente y la fecha: más de un millón de dispositivos en la estimación de HUMAN de enero de 2025, más de 10 millones en la demanda de Google a abril de 2025.
+
+## Fuentes
+
+- FBI Internet Crime Complaint Center, [Home Internet Connected Devices Facilitate Criminal Activity (I-060525-PSA)](https://www.ic3.gov/PSA/2025/PSA250605), 5 de junio de 2025.
+- Google, [We're taking legal action against the BadBox 2.0 botnet](https://blog.google/innovation-and-ai/technology/safety-security/google-taking-legal-action-against-the-badbox-20-botnet/), 17 de julio de 2025.
+- HUMAN Security, [Satori Threat Intelligence Disruption: BADBOX 2.0 Targets Consumer Devices with Multiple Fraud Schemes](https://www.humansecurity.com/learn/blog/satori-threat-intelligence-disruption-badbox-2-0/), 5 de marzo de 2025.
+- The Register, [Google sues 25 alleged BadBox 2.0 botnet operators, all of whom are in China](https://www.theregister.com/2025/07/17/google_sues_25_unnamed_chinese/), 18 de julio de 2025.
