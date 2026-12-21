@@ -1,0 +1,22 @@
+behaviour carried-by-system
+android 11
+api 30
+date 2026-12-21T12:15:51Z
+probe_commit 5c11bea3d929
+tools_sha256 a1ca6d11c6e85d47998b649049ea00c62e02c05683b5bb09fb8422f70b5846cd
+purpose m1
+trials 1
+boot 1/2
+observer advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261221T121551Z-carried-by-system-api30-tab/boot-1
+beside_before load=10.39,12.14,12.21 mem_available_mb=40564 emulators=0 busy=other:207%
+connectivity_module com.google.android.tethering@300900700
+build_id RSR1.240422.006
+beside_after load=10.56,11.86,12.10 mem_available_mb=35105 emulators=1 busy=other:226%
+alone yes
+capture_sha256 ec95eccdd8c42286c5344b0c25f30d1d60291a0ceceb47e6af23f9f6868945d5

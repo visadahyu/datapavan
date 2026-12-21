@@ -1,0 +1,4 @@
+chrome-first-run tap Accept & continue on com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity
+chrome-first-run tap No thanks on com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity
+chrome-first-run passed com.android.chrome/com.google.android.apps.chrome.Main
+tab-screen com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabActivity

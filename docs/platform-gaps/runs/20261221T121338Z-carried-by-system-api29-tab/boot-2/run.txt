@@ -1,0 +1,22 @@
+behaviour carried-by-system
+android 10
+api 29
+date 2026-12-21T12:13:38Z
+probe_commit 5c11bea3d929
+tools_sha256 a1ca6d11c6e85d47998b649049ea00c62e02c05683b5bb09fb8422f70b5846cd
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261221T121338Z-carried-by-system-api29-tab/boot-2
+beside_before load=9.87,12.45,12.30 mem_available_mb=41217 emulators=0 busy=rustc:99%,other:255%
+connectivity_module none
+build_id QSR1.211112.011
+beside_after load=10.61,12.30,12.26 mem_available_mb=34804 emulators=1 busy=other:416%
+alone yes
+capture_sha256 f642da385593e6662681647177df7b31ac42d0b76c1e642ae52b0d997914f901
