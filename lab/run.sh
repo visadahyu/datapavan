@@ -1496,7 +1496,7 @@ carried_by_system() {
 # or "chrome-first-run not-passed <activity>" (the tab's row then says not run, as before). Only Chrome's own screens
 # and Android's permission dialog are tapped (tap_on).
 CHROME=com.android.chrome
-CHROME_LABELS=("Accept & continue" "Accept & Continue" "Use without an account" "No thanks" "No, thanks" "Not now" "Don’t allow" "Don't allow")
+CHROME_LABELS=("Accept & continue" "Accept & Continue" "Stay signed out" "Use without an account" "No thanks" "No, thanks" "Not now" "Don’t allow" "Don't allow")
 chrome_first_run() {
     a shell pm path "$CHROME" </dev/null 2>/dev/null | grep -q '^package:' || { echo "chrome-first-run none (no $CHROME)" >>"$OUT/observed.txt"; return 0; }
     start_w -f 0x10008000 -n "$CHROME/com.google.android.apps.chrome.Main" </dev/null >/dev/null || true

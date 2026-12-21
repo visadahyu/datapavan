@@ -401,3 +401,4 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-21T09:34:55Z,20261221T091040Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,quiet-no,boot 2 of 10 (reference): cache-answer-7: cores=118.4% span=18.3s wait=49.9% run=30.0s threads=230 load=20.66 other=1726% siblings=0%
 2026-12-21T10:38:04Z,20261221T093839Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
 2026-12-21T10:39:15Z,20261221T093839Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261221T093839Z-carried-by-system-api37-cache
+2026-12-21T11:02:51Z,20261221T110037Z-carried-by-system-api37-tab,carried-by-system,37,tab,smoke,400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca,done,rows in build

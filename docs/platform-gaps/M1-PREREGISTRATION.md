@@ -74,9 +74,11 @@ start and the minutes across midnight, a tap only on Android's own screens).
 asked whether the lab's script may accept Chrome's terms on the lab's emulator at every boot and decline its sign-in:
 «اجازه داده شد». From this day, before the Custom Tab, the run opens Chrome and passes its first-run screens: it taps
 only these labels, on Chrome's own screens or Android's permission dialog, in this order of preference: "Accept &
-continue" (either case), "Use without an account", "No thanks" (or "No, thanks"), "Not now", "Don't allow"; so it
-accepts Chrome's terms on the lab's emulator, which is wiped at every boot, and declines every sign-in, sync and
-notification; it signs in to nothing. Each tap is recorded (`chrome-first-run tap …` in `observed.txt`), and whether
+continue" (either case), "Stay signed out", "Use without an account", "No thanks" (or "No, thanks"), "Not now",
+"Don't allow"; so it accepts Chrome's terms on the lab's emulator, which is wiped at every boot, and declines every
+sign-in, sync and notification; it signs in to nothing. Chrome's own default for its usage and crash reports is left
+as Chrome sets it: on Android 17's image its "Manage" link is a part of one text, not a control the run can tap
+with certainty; the emulator holds no one's data. Each tap is recorded (`chrome-first-run tap …` in `observed.txt`), and whether
 the screens were passed. The row's rules are unchanged: `held` when every flow of the Custom Tab's page to the lab's
 server is under the browser's UID, `not held` when one is under another, `in part` when none reached it; if the
 screens are not passed, the row says `not run` again, with the taps made. The row says that the screens were passed
