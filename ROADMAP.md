@@ -185,7 +185,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-19: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-21: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes

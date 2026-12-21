@@ -1,6 +1,6 @@
-# 0063. The website's news: what becomes an item, how often, and how it is corrected
+# 0063. The website's news: what becomes an item, how often, how it is corrected, and how it is shown
 
-- Status: Accepted (by the maintainer on 2026-12-19, for the cadence and the catch-up below)
+- Status: Accepted (by the maintainer on 2026-12-19, for the cadence and the catch-up below); amended 2026-12-21 at the maintainer's request, a page for each item, categories and search ("Amendments")
 - Date: 2026-12-19
 - Decided by: the maintainer, 2026-12-19, after asking why the news list had not changed since it was made on
   2026-11-06: every relevant item since 2026-11-06 goes on the site, and the list is updated two or three times a week
@@ -53,3 +53,59 @@ intake of the field's feeds fills a private register of incidents and advisories
 - Not done, and why: a reply sought from each named party before publication, which careful newsrooms do, is not
   part of this rule; the items carry the party's public answer instead. It would add days to each item for a
   project without staff; it can be added later.
+
+## Amendments
+
+**Accepted 2026-12-21 by the maintainer**, who asked for it after that day's review of the site for search engines had
+proposed a page for each item (`research/2026-11-site-seo/REPORT.md` in the strategy repository, "SEO review
+2026-12-21", action 1): «بخش اخبار را مفصل تر کن / صفحه ی جدا برای هر خبر ساخته شود / و در بالای اخبار قابلیت فیلتر دستته بندی پیش فرض خود ما و جستجو هم باشد»
+(make the news section more detailed; build a separate page for each item; and at the top of the news, a filter by our
+own default categories, and search). For search he chose, the same day, "a small script on our own site" (point 4).
+This amendment was drafted with AI help.
+
+1. **A page for each item, in each of its languages** (`/news/<item>/`, `/<lang>/news/<item>/`), named by the item's
+   file. It has its own title (the item's), its own description (the start of `what`), one canonical address, its
+   translations as alternates with English as `x-default`, a line in the sitemap with the date its content last
+   changed (`scripts/lastmod.py`), a line in `llms.txt`, and a link back to the list. Its schema.org data, as
+   microdata like the rest of the site, is a `NewsArticle` that says only what the page says: the headline, the date
+   published, the date modified once a correction has a date (`corrected` in the front matter), the language, the
+   categories as its sections, and the project as publisher (the `Organization` the maintainer accepted for the site on
+   2026-11-26: its name, address and mark). No author is named, since none is shown. The list keeps every item, newest
+   first, each with its title, date, categories and a short summary (the first sentence of `what`), and each linking to
+   its page; an item's place on the list keeps the anchor it had (`/news/#<item>`), so that old links still land, one
+   link away from the page.
+2. **Seven categories of the project's own, fixed,** each item in one to three of them, the same in every language:
+   `spyware` (spyware and state surveillance), `malware`, `flaws` (flaws and updates), `data` (data, ads and
+   trackers), `vpns` (VPNs and circumvention tools), `law` (laws, rulings and fines) and `own-findings` (Datapavan's
+   own findings, [ADR 0064](0064-findings-in-other-makers-apps.md)). The keys stay in English; the names, in the
+   site's eight languages, are in `site/data/text` and are reviewed under ADR 0030 like every other word of the site.
+   At the top of the list a filter shows "All" first and then the seven, each a link to a page of its own in each
+   language (`/news/category/<key>/`) that lists only its items, the current one marked for screen readers too
+   (`aria-current`). A category page has its own title and description, a canonical address of its own, its
+   translations, and a line in the sitemap: it is a list a reader can land on from a search for the subject. The
+   filter is plain links: it works with no script. A new category is a decision, not an edit.
+3. **A longer item** (the "more detailed" part). Decision 3 still holds for the lead: `what`, `why`, `disputed` and the
+   two sources stay in the front matter, and the list's summary and the page's description come from them. Below the
+   front matter an item may carry a body in Markdown, which its page shows after the lead, with these sections in this
+   order: background; what happened (the details and the dates); who is affected (platforms, versions, apps, places);
+   what a person can do (only what the sources support); what is disputed or not known; and the sources, all of them,
+   the primary first and the front matter's two first. About 400 to 700 words in English is the guide. The body is
+   held to decisions 2, 3 and 5 as the lead is: no stronger than the sources, never that Datapavan would have prevented
+   or detected anything, and translated and reviewed before it is published in any language. An item without a body
+   shows its lead and its two sources, as before.
+4. **Search, a small script on the site's own server, on the news lists only.** A box above the list, beside the
+   filter, finds items by their words in the language of the page. It is a narrow exception to the site's rule of no
+   script ([site/README.md](../../site/README.md)), and these are its limits: the project's own code, a few kilobytes,
+   with no library and nothing from another server; loaded, deferred, only on the news list and the category pages of
+   each language, with a Subresource Integrity hash on its tag; and the site works the same without it, since the box
+   stays hidden unless the script runs and the filter is plain links. The index of each language (each item's address,
+   title, date, categories, summary and text) is a file the build makes beside the list, fetched from the same server
+   only when the reader first focuses the box or types in it, never on load, so a first load costs what it did. Matching
+   happens in the browser, ignoring case and accents; in Persian and Arabic, ي and ی, and ك and ک, count as one letter,
+   and diacritics and the zero-width non-joiner are ignored; Chinese is matched as a substring. The results are links
+   to the items' pages, their number announced to screen readers. The query never leaves the browser: it is in no
+   request and no address, nothing is stored (no cookie, no local storage), and nothing is counted. The server's
+   Content-Security-Policy allows scripts and fetches from the site itself on the news paths only
+   (`server/news-search-csp.sh` and `site.sh` in the strategy repository); every other page keeps the policy that
+   allows no script. `scripts/check-site.py` allows exactly this file, by its hash, on exactly these pages, and counts
+   it in their first load; any other script anywhere still fails.
