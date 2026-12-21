@@ -25,7 +25,9 @@ been read privately ([M1's pre-registration](M1-PREREGISTRATION.md)).
   OxygenOS), vivo (Funtouch OS and OriginOS), Honor (MagicOS), Huawei (EMUI and HarmonyOS), Motorola, Nokia (HMD),
   Sony, Tecno, Infinix and itel (HiOS, XOS and itel OS), Fairphone, and the custom builds (LineageOS, GrapheneOS,
   /e/OS, CalyxOS). The lab's own phones come next, each session under the maintainer's consent (ADR 0048,
-  decision 5).
+  decision 5): the first is a Samsung Galaxy A40 with Android 11, whose sessions are registered before they run
+  ([M6's pre-registration](M6-PREREGISTRATION.md)). Its rows, once there are any, stand in a table of their own
+  ("The lab's phones", below), and are true of that one phone and its build.
 
 ## Method
 
@@ -45,6 +47,24 @@ named and the run stops. A run writes under `build/gaps-out/`, never here: `lab/
 run alone and quiet, the privacy check), and every attempt, a refusal included, is a line of
 [ledger.csv](ledger.csv). The build of Advanced that observes a run is made once by `lab/build-advanced.sh`, which
 records its commit; each run records its APK's SHA-256 (`network_apk_sha256`).
+
+**On the lab's own phone** (M6, [ADR 0048](../decisions/0048-lab-probe-of-android-gaps.md)'s amendment of 2026-12-21,
+[M6's pre-registration](M6-PREREGISTRATION.md)): `lab/run-phone.sh <behaviour> --phone MODEL`, a script of its own, runs a
+session at a time on the one phone its command line names. A session installs the lab's apps the behaviour needs, runs its
+steps, removes them, and reads back that the phone is as it was. It changes no setting, restarts nothing, clears no log and
+answers no dialog, and it refuses to start when the phone is not at rest. It differs from an emulator's run in what it can say:
+- **No capture:** a phone that is not rooted gives none. The row says "no capture", `capture_sha256` is `-`, and nothing is
+  claimed of what else left the phone. Only behaviours whose result does not rest on the capture run this way: `proc-net`,
+  `vpn-seen`, `loopback` between the probe and its peer, `short-lived`, and the resolver's part at the phone's own Private DNS
+  setting (`resolver-opportunistic`).
+- **One observer:** the lab's reference observer is the phone's only VPN during a step. Its tunnel takes the lab's apps alone,
+  forwards nothing, and ends by itself 10 minutes after its start. `observers` says "reference only", and such a row stands
+  beside the emulators' reference boots, never beside Advanced's numbers.
+- **Sessions, not boots:** the phone is not restarted between them, so `boots` lists sessions and `ci95_boots` is an interval
+  over the sessions of one phone. The quiet gate does not apply: the trials run on the phone, whose load, battery,
+  temperature, screen and thermal state each session records.
+- **Less is kept:** no address but the lab's own, no package or UID of another app (a count of their flows alone), no serial and
+  no time of day from the phone (`lab/redact-phone.awk`, `scripts/check-lab-privacy.py`).
 
 **The apps** live in [`lab/`](../../lab), outside the product's build, and are built with the SDK's build tools
 alone, signed with a throwaway key made for each build. They are never shipped, and `scripts/check.sh` fails if
@@ -320,7 +340,7 @@ to be read and dated.
 | `behaviour` | The behaviour of ADR 0048's table | `vpn-seen`, `appops-closed`, `proc-net`, `loopback`, `indicators`, `carried-by-system`, `short-lived`, `webview`, `one-vpn`, `adb-trace`, `lockdown` |
 | `part` | The part of a behaviour that has several | `download`, `tab`, `push`, `resolver-off`, `resolver-opportunistic`, `resolver-hostname`, `resolver-cache-answer`, `resolver-cache-nxdomain` (`carried-by-system`); `udp`, `tcp` (`short-lived`); `slot`, `owner`, `advanced` (`one-vpn`); `grant`, `special`, `listener`, `install`, `advanced` (`adb-trace`); `tunnel-up` (`lockdown`); `-` |
 | `android` | Android's version | `10` to `17` |
-| `api` | The API level of the image | `29` to `37` |
+| `api` | The API level of the image, or of the phone | `29` to `37` |
 | `image` | The system image's SDK package | for example `system-images;android-35;google_apis;x86_64` |
 | `image_revision` | Its revision | a number |
 | `archive_sha1` | The SHA-1 of its archive, from the SDK repository's list in the SDK manager's cache | 40 hex digits, or `not-in-sdk-cache` |
@@ -336,20 +356,28 @@ to be read and dated.
 | `events` | The events counted in those trials, which `measured` names | a number, or `-` |
 | `rate` | `events` divided by `trials` | 0 to 1, or `-` |
 | `ci95` | Wilson's 95 % interval of the rate | `low-high`, or `-` |
-| `ci95_boots` | The 95 % interval over boots: the boots as clusters, by the design effect and Student's t (Method, "Boots and the interval over boots") | `low-high`; `-` for a row of one boot, without a rate, or before M1's boots |
+| `ci95_boots` | The 95 % interval over boots: the boots as clusters, by the design effect and Student's t (Method, "Boots and the interval over boots"); in a phone's row the same interval over the sessions of that one phone | `low-high`; `-` for a row of one boot, without a rate, or before M1's boots |
 | `source` | The public source of the behaviour; "in part" where it states only some of what the row measures, and what it states | text |
 | `source_read` | When the source was read | a date, followed by the sources it covers when it does not cover all; or `-` |
 | `advanced` | What Datapavan Advanced does, and tells the user, about it (ADR 0048, decision 3), on `main`'s build; named `watch` before M1, which the tools still read | text; `not built` with its gate where it is not built yet |
 | `probe_commit` | The commit of the probe that ran | 12 hex digits (`-dirty` if `lab/` had changes not committed) |
 | `date` | The run's date | `YYYY-MM-DD` |
 | `run` | The raw output, beside this page | `runs/<run>` |
-| `capture_sha256` | The SHA-256 of the run's capture; for a run of several boots, of its boots' captures' SHA-256s, one line `<sha256>  boot-<i>` each, in order | 64 hex digits |
-| `boots` | Since M1, each boot of the run: its number, its observer (`advanced`, `reference`, or `none` where no VPN runs; for `adb-trace`, its way, `shell` or `user`) and its counts (`events/trials`) or its result; for a timing row, the design effect over the boots that give the row; "the boots disagree (<facts>)" when a one-trial row's boots of one observer differ | text, or `-` before M1's boots |
-| `observers` | Since M1, Advanced against the reference observer, by [M1's pre-registered rules](M1-PREREGISTRATION.md) | `agree (...)`, `disagree (...)`, `advanced only (<why>)`, `none (no VPN in this behaviour)`, `the reference observer alone, ...` (`lockdown`, with the reason), or `-` before M1's boots |
+| `capture_sha256` | The SHA-256 of the run's capture; for a run of several boots, of its boots' captures' SHA-256s, one line `<sha256>  boot-<i>` each, in order | 64 hex digits; `-` in a phone's row, which has no capture |
+| `boots` | Since M1, each boot of the run: its number, its observer (`advanced`, `reference`, or `none` where no VPN runs; for `adb-trace`, its way, `shell` or `user`) and its counts (`events/trials`) or its result; for a timing row, the design effect over the boots that give the row; "the boots disagree (<facts>)" when a one-trial row's boots of one observer differ; in a phone's row its sessions, in the same words | text, or `-` before M1's boots |
+| `observers` | Since M1, Advanced against the reference observer, by [M1's pre-registered rules](M1-PREREGISTRATION.md) | `agree (...)`, `disagree (...)`, `advanced only (<why>)`, `none (no VPN in this behaviour)`, `the reference observer alone, ...` (`lockdown`, with the reason), `reference only (...)` (a phone's row), or `-` before M1's boots |
 | `repeated` | The project's own later runs of the row, on the same build of Advanced and two boots of the same image, against the row's run, by [M1's pre-registered rules](M1-PREREGISTRATION.md) (proposed in ADR 0048's amendment of 2026-11-29); never a replication | `not yet`, or one entry per later run: `runs/<run>: agrees`, `disagrees (<facts>)`, `consistent (<events>/<trials>, difference <low> to <high>)` or `not consistent (...)` |
 | `replicated` | Who outside the project ran the same command and sent raw output that matches | `not yet`, or the person or organisation, the date and the SHA-256 of their output |
+| `device` | Since M6, what the row was measured on | `emulator`, or the phone's model |
+| `maker` | Since M6, the phone's maker (`ro.product.manufacturer`) | a name, or `-` in an emulator's row |
+| `maker_version` | Since M6, the maker's own version of Android | for example `One UI 3.1`; `none` when the phone names none; `-` in an emulator's row |
+
+In a phone's row the columns of the emulator's image (`image`, `image_revision`, `archive_sha1`, `image_files_sha256`,
+`emulator`) are `-`; `fingerprint`, `security_patch`, `play_update` and `resolver` are the phone's.
 
 ## Results
+
+The emulators' rows. A phone's rows are never among them ("The lab's phones", below).
 
 <!-- results: written from results.csv by lab/gaps-tools; do not edit -->
 | Behaviour | Part | Android | Result | Measured | Trials: events, rate (95 % interval; over boots) | Source (read) | What Datapavan Advanced does | Run | Observers | Repeated |
@@ -543,6 +571,15 @@ target Android 12L's SDK 32 and signed with a throwaway key), asked whether an o
 versions Google supports: on Android 14 to 17 it was counted under "Photos and videos", and the group's page named the
 fixture. The blind spot is Android 12's, and by its code 12L's, which has no image here.
 
+## The lab's phones
+
+The rows measured on the lab's own phones (M6), apart from the emulators' since they rest on less: one phone and one build
+each, no capture, the reference observer alone, and an interval over sessions between which the phone was not restarted.
+
+<!-- phones: written from results.csv by lab/gaps-tools; do not edit -->
+No row from a phone yet.
+<!-- phones end -->
+
 ## Images
 
 One line for each record of an image, the oldest first: a row's image is the line with its own emulator and image
@@ -603,6 +640,13 @@ boots (`rows.csv`), and one directory `boot-<i>` for each boot, which holds what
 - `capture.txt`: the capture's summary; `server.log`: what the lab's server received;
 - `uids.txt`: the image's packages and their UIDs, by which a flow's UID is named;
 - `rows.csv`: the rows the boot gives alone.
+
+A run on a phone (M6) holds the same in fewer files: its own `run.txt` (with `device`, and `sessions` in place of `boots`) and
+`rows.csv`, and one directory `session-<i>` for each session, with `run.txt` (when it started and ended, `capture none`, the
+phone's load, battery, temperature, screen and thermal state before and after, and that the phone was read back as it was
+found), `image.txt` (the maker, its version, and the build's identity), `probe.log`, `flows-*.txt` (the lab's own flows, and
+the number of the others), `observed.txt` (the observer's tunnel around each step, and the phone's Private DNS mode),
+`uids.txt` (the lab's apps alone) and `rows.csv`.
 
 ## Repeating a row
 

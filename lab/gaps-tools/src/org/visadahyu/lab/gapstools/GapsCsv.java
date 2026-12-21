@@ -10,7 +10,16 @@ final class GapsCsv {
             "behaviour", "part", "android", "api", "image", "image_revision", "archive_sha1", "image_files_sha256",
             "fingerprint", "security_patch", "play_update", "resolver", "emulator", "result", "measured", "trials",
             "events", "rate", "ci95", "ci95_boots", "source", "source_read", "advanced", "probe_commit", "date", "run",
-            "capture_sha256", "boots", "observers", "repeated", "replicated");
+            "capture_sha256", "boots", "observers", "repeated", "replicated", "device", "maker", "maker_version");
+
+    /**
+     * The columns from M1's boots to M6 (2026-11-29 to 2026-12-22), before the lab's phone: no "device", "maker" or
+     * "maker_version". Every row under this header, or an earlier one, is an emulator's.
+     */
+    static final List<String> COLUMNS_BEFORE_PHONES = COLUMNS.subList(0, COLUMNS.indexOf("device"));
+
+    /** What "device" says of a row that no phone gave. */
+    static final String EMULATOR = "emulator";
 
     /**
      * The columns of M1's first build (2026-11-29), before the boots and the reference observer: no "ci95_boots",
@@ -34,14 +43,15 @@ final class GapsCsv {
 
     private GapsCsv() {}
 
-    /** Whether a header is one these tools read: today's, M1's first build's, or the one before M1. */
+    /** Whether a header is one these tools read: today's, the one before the phones, M1's first build's, or the one before M1. */
     static boolean known(List<String> header) {
-        return header.equals(COLUMNS) || header.equals(COLUMNS_M1_FIRST) || header.equals(COLUMNS_BEFORE_M1);
+        return header.equals(COLUMNS) || header.equals(COLUMNS_BEFORE_PHONES) || header.equals(COLUMNS_M1_FIRST) || header.equals(COLUMNS_BEFORE_M1);
     }
 
     /**
      * A row read under the header given, in today's columns: "watch" becomes "advanced", "repeated" is "not yet",
-     * and a row of one boot, before the boots, has "-" in "ci95_boots", "boots" and "observers".
+     * a row of one boot, before the boots, has "-" in "ci95_boots", "boots" and "observers", and a row before the
+     * phones is an emulator's: "device" says so, and "maker" and "maker_version" are "-".
      */
     static List<String> migrate(List<String> header, List<String> row) {
         if (header.equals(COLUMNS)) return row;
@@ -50,9 +60,14 @@ final class GapsCsv {
         for (String column : COLUMNS) {
             String from = column.equals("advanced") && !header.contains("advanced") ? "watch" : column;
             if (header.contains(from)) out.add(row.get(header.indexOf(from)));
-            else out.add(column.equals("repeated") ? "not yet" : "-");
+            else out.add(column.equals("repeated") ? "not yet" : column.equals("device") ? EMULATOR : "-");
         }
         return out;
+    }
+
+    /** Whether a row of today's columns is a phone's. */
+    static boolean phone(List<String> row) {
+        return !row.get(COLUMNS.indexOf("device")).equals(EMULATOR);
     }
 
     static List<String> parse(String line) {

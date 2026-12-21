@@ -34,6 +34,10 @@ import java.util.Set;
  *   <!-- count behaviour=B part=P,P [result=R] [android=V,V] -->7<!-- /count -->
  *   <!-- versions behaviour=B part=P,P [result=R] -->10, 11 and 12<!-- /versions -->
  *   GapsTable's images markers, around the README's images table
+ *
+ * Every marker selects the emulators' rows alone, so that no sentence or figure of a page changes by itself once a
+ * phone has a row; with device=MODEL it selects that phone's rows alone (M6). A phone's rows, too, must each be shown or
+ * left out by name.
  */
 public final class GapsPages {
     static final String ROWS_END = "<!-- rows end -->";
@@ -56,6 +60,7 @@ public final class GapsPages {
             {"ci95_boots", "95 % interval over boots"}, {"source", "Source"}, {"source_read", "Source read"},
             {"advanced", "What Datapavan Advanced does"}, {"image", "Image"}, {"image_revision", "Image revision"},
             {"fingerprint", "Fingerprint"}, {"play_update", "Google Play system update"}, {"capture_sha256", "Capture SHA-256"},
+            {"device", "Phone"}, {"maker", "Maker"}, {"maker_version", "Maker's version"},
         };
         for (String[] h : headers) HEADERS.put(h[0], h[1]);
     }
@@ -65,10 +70,10 @@ public final class GapsPages {
 
     /** The keys each marker takes; behaviour and part are required in all, columns in a block. */
     private static final Map<String, Set<String>> KEYS = Map.of(
-            "rows", Set.of("behaviour", "part", "android", "by", "columns"),
-            LEFT_OUT, Set.of("behaviour", "part", "android"),
-            "count", Set.of("behaviour", "part", "result", "android"),
-            "versions", Set.of("behaviour", "part", "result"));
+            "rows", Set.of("behaviour", "part", "android", "by", "columns", "device"),
+            LEFT_OUT, Set.of("behaviour", "part", "android", "device"),
+            "count", Set.of("behaviour", "part", "result", "android", "device"),
+            "versions", Set.of("behaviour", "part", "result", "device"));
 
     private GapsPages() {}
 
@@ -388,7 +393,7 @@ public final class GapsPages {
         for (String key : required) {
             if (!marker.pairs.containsKey(key)) throw refused(where, "a " + keyword + " marker without " + key + "=");
         }
-        for (String key : List.of("behaviour", "result", "by")) {
+        for (String key : List.of("behaviour", "result", "by", "device")) {
             if (marker.pairs.containsKey(key) && marker.pairs.get(key).size() > 1) throw refused(where, key + "= takes one value");
         }
         if (marker.pairs.containsKey("by") && !marker.one("by").equals("part")) throw refused(where, "by= takes only part");
@@ -415,8 +420,11 @@ public final class GapsPages {
         List<String> androids = marker.pairs.get("android");
         String result = marker.pairs.containsKey("result") ? marker.one("result") : null;
         List<List<String>> ofBehaviour = new ArrayList<>();
-        for (List<String> row : rows) if (column(row, "behaviour").equals(behaviour)) ofBehaviour.add(row);
-        if (ofBehaviour.isEmpty()) throw refused(where, "behaviour=" + behaviour + " selects no row");
+        String device = marker.pairs.containsKey("device") ? marker.one("device") : GapsCsv.EMULATOR;
+        for (List<String> row : rows) if (column(row, "behaviour").equals(behaviour) && column(row, "device").equals(device)) ofBehaviour.add(row);
+        if (ofBehaviour.isEmpty()) {
+            throw refused(where, "behaviour=" + behaviour + (marker.pairs.containsKey("device") ? " device=" + device : "") + " selects no row");
+        }
         for (String part : parts) {
             if (ofBehaviour.stream().noneMatch(r -> column(r, "part").equals(part))) {
                 throw refused(where, "part=" + part + " selects no row: behaviour " + behaviour + " has no row of that part");
@@ -586,7 +594,7 @@ public final class GapsPages {
         for (List<String> row : rows) {
             String key = GapsRows.key(row);
             String what = "the row of " + column(row, "behaviour") + ", part " + column(row, "part") + ", Android " + column(row, "android")
-                    + " (image revision " + column(row, "image_revision") + ")";
+                    + (GapsCsv.phone(row) ? " (the phone " + column(row, "device") + ")" : " (image revision " + column(row, "image_revision") + ")");
             if (shown.containsKey(key) && leftOut.containsKey(key)) {
                 problems.add(leftOut.get(key) + ": names as left out " + what + ", which the block at " + shown.get(key) + " shows");
             } else if (!shown.containsKey(key) && !leftOut.containsKey(key)) {
