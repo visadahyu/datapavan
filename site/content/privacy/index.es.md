@@ -11,7 +11,8 @@ Esta es una traducción. El [texto en inglés](https://datapavan.org/privacy/) e
   (ADR 0040), y las notificaciones y los permisos de red de Advanced; y 2026-12-15, con lo que la 0.2.2 trae a ambas
   ediciones (ADR 0060, 0061 y 0062): el registro de sensores, el permiso por USB, los recuentos por tipo de destino, la
   línea base y sus marcas, y las pruebas del registro de transparencia; y 2026-12-19, con el último uso del portapapeles
-  de cada app, tal como lo registra Android, mediante el mismo permiso (ADR 0060)
+  de cada app, tal como lo registra Android, mediante el mismo permiso (ADR 0060); y 2026-12-21, con lo que el registro
+  de sensores cuenta como llamada: solo las llamadas propias de tu teléfono (ADR 0060)
 - **Responsable:** el mantenedor de Datapavan (mehdashti), hasta que se constituya la Fundación Visadahyu
 
 **Datapavan no recopila ningún dato sobre ti.**
@@ -168,10 +169,12 @@ ningún registro. Datapavan Basic de Google Play no lo pide.
   una llamada en curso, si la pantalla estaba encendida y el teléfono bloqueado, y las apps que pueden haber grabado,
   deducidas de lo que había en pantalla y de qué servicios se ejecutaban (o la app que nombra el registro de Android,
   con el permiso de arriba). En memoria para la vista «Now»; si llevas un registro de conexiones, también en él, cifrado
-  como sus entradas, durante los días que elegiste: las sesiones sin llamada con sus horas y apps, y las sesiones
-  durante llamadas solo como el recuento y los minutos de cada día, sin hora y sin app, para que el registro nunca se
-  convierta en una lista de tus llamadas. Con «No guardar nada en este teléfono», solo las sesiones desde la última vez
-  que se encendió la pantalla, en memoria, y nada mientras la pantalla está apagada.
+  como sus entradas, durante los días que elegiste: las sesiones sin llamada con sus horas y apps, incluidas las
+  llamadas hechas con una app como WhatsApp, y las sesiones durante las llamadas propias de tu teléfono (a través de tu
+  operador móvil, incluidas las llamadas por Wi-Fi) solo como el recuento y los minutos de cada día, sin hora y sin app,
+  para que el registro nunca se convierta en una lista de tus llamadas telefónicas. Con «No guardar nada en este
+  teléfono», solo las sesiones desde la última vez que se encendió la pantalla, en memoria, y nada mientras la pantalla
+  está apagada.
 - **Una línea base para cada app, solo si la activas** (desactivada hasta que lo hagas; nunca con «No guardar nada en
   este teléfono»): como mucho once números por app, lo máximo que envió en un día mientras no la usabas, en total y a
   cada tipo de destino, sin hora, sin destino y solo con la fecha en que la activaste, cifrados con una clave que solo

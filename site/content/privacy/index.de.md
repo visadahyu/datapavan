@@ -12,7 +12,8 @@ Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapav
   was 0.2.2 beiden Editionen bringt (ADRs 0060, 0061 und 0062): dem Sensorprotokoll, der Berechtigung per USB, den
   Zählungen nach Art des Ziels, dem Basiswert und seinen Markierungen und den Nachweisen des Transparenzprotokolls; und
   2026-12-19, mit der letzten Nutzung der Zwischenablage durch jede App, wie Android sie aufzeichnet, über dieselbe
-  Berechtigung (ADR 0060)
+  Berechtigung (ADR 0060); und 2026-12-21, mit dem, was das Sensorprotokoll als Anruf zählt: nur die eigenen Anrufe
+  Ihres Telefons (ADR 0060)
 - **Verantwortlich:** der Maintainer von Datapavan (mehdashti), bis die Visadahyu-Stiftung gegründet ist
 
 **Datapavan sammelt keine Daten über Sie.**
@@ -179,10 +180,11 @@ zeigen. Datapavan Basic aus Google Play fragt nicht danach.
   Bildschirm an und das Telefon gesperrt war, und die Apps, die aufgenommen haben könnten, erschlossen aus dem, was auf
   dem Bildschirm war, und welche Dienste liefen (oder die App, die Androids Aufzeichnung nennt, mit der Berechtigung
   oben). Im Arbeitsspeicher für die Ansicht „Now“; wenn Sie ein Verbindungsprotokoll führen, auch darin, verschlüsselt
-  wie seine Einträge, für die gewählten Tage: Sitzungen ohne Anruf mit ihren Zeiten und Apps, und Sitzungen während
-  Anrufen nur als Anzahl und Minuten jedes Tages, ohne Zeit und ohne App, damit das Protokoll nie zu einer Liste Ihrer
-  Anrufe wird. Mit „Nichts auf diesem Telefon behalten“ nur die seit dem letzten Einschalten des Bildschirms, im
-  Arbeitsspeicher, und nichts, während der Bildschirm aus ist.
+  wie seine Einträge, für die gewählten Tage: Sitzungen ohne Anruf mit ihren Zeiten und Apps, darunter auch ein Anruf
+  über eine App wie WhatsApp, und Sitzungen während der eigenen Anrufe Ihres Telefons (über Ihren Mobilfunkanbieter,
+  auch per WLAN-Telefonie) nur als Anzahl und Minuten jedes Tages, ohne Zeit und ohne App, damit das Protokoll nie zu
+  einer Liste Ihrer Telefonanrufe wird. Mit „Nichts auf diesem Telefon behalten“ nur die seit dem letzten Einschalten
+  des Bildschirms, im Arbeitsspeicher, und nichts, während der Bildschirm aus ist.
 - **Ein Basiswert für jede App, nur wenn Sie ihn einschalten** (aus, bis Sie es tun; nie mit „Nichts auf diesem Telefon
   behalten“): höchstens elf Zahlen pro App, das Meiste, was sie an einem Tag gesendet hat, während Sie sie nicht benutzt
   haben, insgesamt und an jede Art von Ziel, ohne Uhrzeit, ohne Ziel und nur mit dem Datum, an dem Sie ihn eingeschaltet

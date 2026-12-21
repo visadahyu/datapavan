@@ -208,8 +208,8 @@
   "sha256": "47ba1635a496a9ba5746dae71ac02744a53f80e1e91cb80a9d7e9702f25bc5b5"
  },
  "/ar/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "7cd703fa8a781ba7b6b7a2c41c185cb361b1fa0017c2418fd0bae4d1b1b62aca"
+  "date": "2026-12-21",
+  "sha256": "66610db2f267ba7d7e87334e52c4612a216eb286491305466cf593206469d673"
  },
  "/bots/": {
   "date": "2026-11-23",
@@ -416,8 +416,8 @@
   "sha256": "54cffa6eaab245df87a741b5846c7f417c4bb89e613b4f1d47476f1ad059b0df"
  },
  "/de/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "e6c70a62ec3c51976aa51b3db0e7df2ca2b762b5322ccc3f9c465e4c87d70614"
+  "date": "2026-12-21",
+  "sha256": "4ddfeefa7c53c22e30d1edf2c15567a59d7d76320cc707abc7abd83d3cef8e70"
  },
  "/es/": {
   "date": "2026-12-13",
@@ -620,8 +620,8 @@
   "sha256": "a4ad4c71992a5200e10689fbde0ad5bc0bfca8048e89ba294d5840fc6007971a"
  },
  "/es/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "a4a8ffc247f6a3260405496d009608bf93af18d06f27158740b483fbd2161544"
+  "date": "2026-12-21",
+  "sha256": "75a73051f386bc41e51ea9a2e6e568be01057227d78af3a1c8088582506f016b"
  },
  "/fa/": {
   "date": "2026-12-13",
@@ -824,8 +824,8 @@
   "sha256": "6dc22f85121841bfa81537fd0e11dcea929a2438fec49950ba942e7d91541e8c"
  },
  "/fa/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "6da9047ef15f719a0392e14150159389290249badb40b24986234f15cebed08c"
+  "date": "2026-12-21",
+  "sha256": "6e67047f4968652071d2b1612fe7c46e78e20a4823a440891314da91846ad5fc"
  },
  "/fr/": {
   "date": "2026-12-13",
@@ -1028,8 +1028,8 @@
   "sha256": "8905f9680bc41a1130bc1a5e14097c1c47944124edd71bc4f5cd0d1b6d40ba7c"
  },
  "/fr/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "a28d3237221be4c8d5f924659c24a35bf134d87c26462310f0572aef16cfe391"
+  "date": "2026-12-21",
+  "sha256": "13c41d7ffe2c5b1279f5a221c3676e5bd6be39f17d05b933937db0aacf2d5e9f"
  },
  "/guides/": {
   "date": "2026-11-26",
@@ -1624,8 +1624,8 @@
   "sha256": "d1946656ca6265b384988ac601ab1bff8e235923d509b3c4680b3d581eee65ea"
  },
  "/ru/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "84fab7cb0ec031a07886aba11914926ef5060b0aab2cfa219af880cc4c86eac3"
+  "date": "2026-12-21",
+  "sha256": "b2f555eb4d2d4e8a40e0786cf20b87455488efde4a002f108c29278585d3a1c8"
  },
  "/zh/": {
   "date": "2026-12-13",
@@ -1828,7 +1828,7 @@
   "sha256": "1608fc38c13aac3381f5895f9dfeb081bad73e626fed510857ca9536bf597c5e"
  },
  "/zh/privacy/": {
-  "date": "2026-12-19",
-  "sha256": "4d864858adc2fae927e29868bfecff3c4add4907da003226b8d164cbe0be0c05"
+  "date": "2026-12-21",
+  "sha256": "54bc07cfb34ca8f166a89cc1a4b82b5f115e43b6c02572252401cbf40632fea6"
  }
 }
