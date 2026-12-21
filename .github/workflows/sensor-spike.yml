@@ -1,0 +1,234 @@
+# BH2's feasibility spike of the sensor log (DESIGN §13.3, BH2; ADR 0060, decision 7; docs/spikes/2026-12-bh2-sensor-
+# log.md): Advanced's debug build with the engine's lab trace and the lab's sensor fixture are built once, then
+# lab/sensor-log/run.sh runs the scripted sessions on an emulator of each Android version the spike names that holds up
+# on GitHub's runners, 10, 11, 12, 14, 15 and 16 (17's below), a job each, and keeps each run's files (the fixture's
+# lines, the network part's observer's dump, the engine's trace, the emulator's log, the check's tables) as an artifact.
+# It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the
+# spike's branch that change what it runs, or by hand.
+#
+# Each version's system image is pinned by lab/sensor-log/emulator-images.tsv (CI's rows, and Android 11's and 16's) and
+# fetched before the emulator runner with tries of its own (scripts/emulator-image.sh install), as ci.yml's "The system
+# image" does. Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in both of this spike's
+# ways of running it (the matrix says which), as in CI's versions lane (docs/ci-flakes.md, runs 50034443557 and
+# 50055542414).
+# The emulator keeps its audio device (no -noaudio; the null backend gives the guest silence to record) and two
+# emulated cameras, which CI's shards turn off.
+name: Sensor log spike (BH2)
+
+on:
+  push:
+    branches: [bh2-spike]
+    paths:
+      - ".github/workflows/sensor-spike.yml"
+      - "lab/sensor-fixture/**"
+      - "lab/sensor-log/**"
+      - "android/**"
+      - "core/**"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-stop.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sensor-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
+      CARGO_DENY_VERSION: "0.20.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Validate the Gradle wrapper jar against the official checksum
+        run: |
+          version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK packages
+        run: |
+          ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+
+      # The same cache as ci.yml's build job, so that a branch run restores main's tools.
+      - name: Cache cargo tools and registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-ndk${{ env.CARGO_NDK_VERSION }}-deny${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Rust toolchain and cargo-ndk
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          command -v cargo-ndk || cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Cache Gradle's distribution and Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            build/tools
+          key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
+
+      - name: Fetch Gradle's distribution with the workflow's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-fetch.sh
+
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/verification-metadata.xml', 'android/gradle/libs.versions.toml', 'android/*.gradle.kts', 'android/*/build.gradle.kts', 'scripts/prepush-resolve.init.gradle.kts') }}
+          restore-keys: |
+            gradle-modules-${{ runner.os }}-
+
+      - name: Gradle's plugins and dependencies
+        timeout-minutes: 15
+        run: scripts/check.sh resolve
+
+      # Advanced's debug build with the engine's lab trace, which the spike reads for ADR 0060 decision 1's rule; the
+      # lab's builds take the engine as it ships (-Pdatapavan.rustRelease=true), as lab/build-advanced.sh's runs do.
+      - name: Advanced's debug build with the lab's trace, and the sensor fixture
+        run: |
+          (cd android && ./gradlew --no-daemon -Pdatapavan.edition=advanced -Pdatapavan.labTrace=true \
+            -Pdatapavan.rustRelease=true --project-cache-dir .gradle-advanced :app:assembleDebug)
+          lab/sensor-fixture/build.sh
+          sha256sum android/app/build-advanced/outputs/apk/debug/app-debug.apk build/sensor-fixture/*.apk
+
+      - name: Keep the APKs for the emulators
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sensor-spike-apks
+          path: |
+            android/app/build-advanced/outputs/apk/debug/app-debug.apk
+            build/sensor-fixture/sensor-fixture.apk
+            build/sensor-fixture/sensor-fixture-second.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: Android ${{ matrix.android }}${{ matrix.suffix }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "10", api: "29", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
+          - { android: "11", api: "30", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
+          - { android: "12", api: "31", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
+          - { android: "14", api: "34", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
+          - { android: "15", api: "35", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
+          - { android: "16", api: "36", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
+          # Android 17 is not run: in runs 50771873617 and 50792586634, with the newest emulator build and CI's GPU mode,
+          # and with CI's pinned build and the guest's rendering, its SurfaceFlinger aborted ("Assertion failed:
+          # !rcEnc->featureInfo()->hasReadColorBufferDma") and the system server started again behind it, so the package
+          # service refused every install: the same fault that took Android 17 out of CI's versions lane
+          # (docs/ci-flakes.md, 2026-12-17). lab/sensor-log/emulator-images.tsv keeps its pin for the day an emulator
+          # build or image that does not abort brings it back.
+    env:
+      EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
+      PEER_PORT: "8796"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Fetch the APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sensor-spike-apks
+          path: .
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # As ci.yml's step: the image the runner will ask for, installed first with tries of its own; which revision
+      # boots is the pin's (lab/sensor-log/emulator-images.tsv, by EMULATOR_IMAGES).
+      - name: The system image
+        timeout-minutes: 15
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
+      # The lab's peer, on the runner, which the emulator reaches as 10.0.2.2: echo on PEER_PORT, sinks on the next.
+      - name: The lab's peer
+        run: |
+          mkdir -p build/sensor-log
+          nohup python3 -I lab/sensor-log/peer.py --port "$PEER_PORT" >build/sensor-log/peer.log 2>&1 &
+          echo $! >build/sensor-log/peer.pid
+          sleep 1
+          kill -0 "$(cat build/sensor-log/peer.pid)"
+
+      - name: The scripted sessions
+        timeout-minutes: 50
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          emulator-build: ${{ matrix.emulator }}
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          disk-size: ${{ matrix.disk }}
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -audio none -no-boot-anim -camera-back emulated -camera-front emulated -no-snapshot
+          # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
+          # stop is on the run's line, and the step ends with the run's status.
+          script: |
+            timeout -k 30 40m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      - name: Stop the lab's peer
+        if: always()
+        run: |
+          [ ! -f build/sensor-log/peer.pid ] || kill "$(cat build/sensor-log/peer.pid)" 2>/dev/null || true
+          sleep 1
+          tail -2 build/sensor-log/peer.log || true
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sensor-log-android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}
+          path: build/sensor-log/
+          if-no-files-found: warn
+          retention-days: 30

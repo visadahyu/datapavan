@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH2's spike of the sensor log (DESIGN §13.3, BH2; ADR 0060, decision 7): an app of the project's own that records
+    the microphone and opens a camera on command, so that the debug build of Advanced's network part can be checked
+    against what the app itself did. lab/sensor-log/run.sh drives it over adb; nothing in it is shipped.
+
+    What it does with what it records: nothing. Each recording is read into memory and dropped; the app logs only its
+    times, its session, whether Android said it was silenced, how many bytes it read and how many of its samples were
+    not zero. Each camera frame is closed unread; only the count is logged. It stores nothing and opens no file.
+
+    Why it holds INTERNET: ADR 0060 decision 1's rule counts a session under MODE_IN_COMMUNICATION as a call only while
+    two-way real-time traffic flows, and the spike measures that rule with traffic this app makes to the lab's own peer
+    (lab/sensor-log/peer.py): made-up datagrams in the rhythm of a voice call, never a byte of what it recorded
+    (SensorTraffic.java holds no reference to a recording). MODIFY_AUDIO_SETTINGS lets it set the communication mode, as
+    any app may. The foreground service declares the microphone and camera types, with their permissions from Android 14.
+
+    The same APK is built a second time under another package (lab/sensor-fixture/build.sh, by aapt2's renaming of the
+    manifest's package), so that two apps of the project's can record at once.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.sensorfixture">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Android 17, for an app that targets it: the lab's peer is on a local network (the emulator's host, 10.0.2.2). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
+    <application android:label="Sensor fixture (lab)" android:hasCode="true">
+        <!--
+            The cases run while the app is visible: started by adb with the case in its extras. Only a caller that holds
+            DUMP may start it, which the shell does and no installed app can (signature): another app on the phone cannot
+            make the fixture record (the spike's review, finding 13).
+        -->
+        <activity
+            android:name="org.visadahyu.lab.sensorfixture.SensorFixture"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <!-- The cases run while the app is not visible: an explicit broadcast from adb, which grants no exemption. -->
+        <receiver
+            android:name="org.visadahyu.lab.sensorfixture.SensorCommand"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <service
+            android:name="org.visadahyu.lab.sensorfixture.SensorService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+    </application>
+</manifest>

@@ -1,0 +1,878 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""BH2's spike of the sensor log: the cases, and the check of a run against the spike's pass criteria.
+
+    lab/sensor-log/check.py --cases emulator|phone|phone-fixture-only   the cases run.sh runs, one per line
+    lab/sensor-log/check.py OUT                                          checks the run in OUT, writes its tables
+    lab/sensor-log/check.py --phone-filter OUT < raw-dump                keeps the fixture's sessions of a phone's dump
+    lab/sensor-log/check.py --phone-trace OUT < raw-trace                keeps the fixtures' traffic of a phone's trace
+    lab/sensor-log/check.py --self-test
+
+A run (lab/sensor-log/run.sh) leaves in OUT: `run.txt` (key value lines: run, kind, sdk, the fixtures' and Advanced's
+UIDs, the device's build), `fixture.log` (the fixture's logcat lines, lab/sensor-fixture), `observer.txt` (the network
+part's dump, `sensor-session` and the timeline: android/network/src/debug/.../SensorSpike.kt), and `trace.bin` (the
+engine's lab trace, scripts/real-apps/FORMAT.md section 1), where the build has it.
+
+The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the fixture logged:
+  1. every recording and camera session the fixture made is logged, its start and end within 1 s of the fixture's own
+     (a camera Android opened and then cut: of its cut);
+  2. its silenced states are the ones Android gave the fixture's own recording, compared over time (silence_matches);
+  3. the fixture is among the candidates read at the open, and first where it was the only app of the run using a
+     sensor; an app just left and an accessibility service, in one tier, are equal; the close's reading is reported;
+  4. no session during a call is logged as use while the screen was off without a call: a session under the phone's own
+     call modes is a call, and one under MODE_IN_COMMUNICATION is a call where the rule (RULE) holds on the engine's
+     trace;
+  5. no session of a case without a call is logged as a call, not even in part (the stalkerware case, ADR 0060
+     decision 8; added after the spike's review).
+A use Android refused must leave no session. Sessions the fixture did not make are listed apart.
+
+It writes `results.tsv` (one row per use), `rule.tsv` (each window of each session under a call mode or with traffic),
+`sweep.tsv` (the rule's verdicts under other thresholds) and `summary.txt`, and exits 0 when every criterion is met,
+3 when one is not, 2 when the run's files are missing.
+"""
+import argparse
+import math
+import os
+import re
+import struct
+import sys
+import tempfile
+
+FIX = "org.visadahyu.lab.sensorfixture"
+FIX2 = "org.visadahyu.lab.sensorfixture.second"
+PHONE_MODES = {"IN_CALL", "CALL_SCREENING", "CALL_REDIRECT"}
+COMM_MODES = {"IN_COMMUNICATION", "COMMUNICATION_REDIRECT"}
+TOLERANCE_MS = 1000
+WINDOW_MS = 5000
+# ADR 0060 decision 1's rule as BH2's spike sets it: in each 5 s window, one app other than Advanced sent and received at
+# least 10 packets and 1 KB each way, and did both in at least 80 % of the window's seconds (a call's media flows every
+# second; an app's exchange comes in bursts: the case comm-burst-off). Proposed by the spike, provisional until real
+# calls are measured (the Galaxy A56). What a packet and a byte are for the rule: a UDP datagram and a TCP segment that
+# carries payload, and their payload bytes; a TCP segment that only acknowledges is not counted. The trace counts the
+# engine's datagrams and payload reads and writes (scripts/real-apps/FORMAT.md, section 1), which is that unit for UDP
+# and close to it for TCP (a read or a write may span segments). RULE_PROPOSED is the ADR's first proposal, with no
+# steadiness, which the sweep keeps beside it.
+RULE = (10, 1024, 0.8)
+RULE_PROPOSED = (10, 1024, 0.0)
+
+# The cases, in the order run.sh runs them. alone: the fixture was the only app of the run using a sensor or in a call,
+# so it must be first among the candidates (not so in a phone call, whose call app is a candidate by right); call: the sessions are during a call (the phone's own, or the lab's call between
+# the project's own ends: the fixture and the lab's peer); where: where the case runs; devices: emulator, phone (with
+# the network part's observer), fixture (the phone without it).
+CASES = [
+    # name, alone, call, devices, what it shows
+    ("act-mic", True, False, "emulator phone fixture", "recording in an activity, MIC"),
+    ("act-voice", True, False, "emulator phone fixture", "recording in an activity, VOICE_COMMUNICATION"),
+    ("act-camcorder", True, False, "emulator phone fixture", "recording in an activity, CAMCORDER"),
+    ("act-camera", True, False, "emulator phone fixture", "a camera in an activity"),
+    ("act-mic-camera", True, False, "emulator phone fixture", "both sensors from one app in an activity"),
+    ("act-mic-screenoff", True, False, "emulator phone", "a recording in an activity when the screen goes off"),
+    ("fgs-mic-on", True, False, "emulator phone fixture", "a service started while visible, MIC, screen on"),
+    ("fgs-camera-on", True, False, "emulator phone fixture", "a service started while visible, a camera, screen on"),
+    ("fgs-mic-off", True, False, "emulator phone", "a service started while visible, MIC, screen off"),
+    ("fgs-voice-off", True, False, "emulator phone", "the same, VOICE_COMMUNICATION"),
+    ("fgs-camcorder-off", True, False, "emulator phone", "the same, CAMCORDER"),
+    ("fgs-camera-off", True, False, "emulator phone", "a service started while visible, a camera, screen off"),
+    ("bg-fgs-mic", True, False, "emulator phone fixture", "a service started from the background, MIC"),
+    ("bg-fgs-camera", True, False, "emulator phone fixture", "a service started from the background, a camera"),
+    ("bg-mic", True, False, "emulator phone fixture", "a recording from the background with no service"),
+    ("bg-camera", True, False, "emulator phone fixture", "a camera from the background with no service"),
+    ("bg-mic-after-30s", True, False, "emulator", "a recording from the background, no service, 30 s after leaving"),
+    ("bg-mic-after-90s", True, False, "emulator", "a recording from the background, no service, 90 s after leaving"),
+    ("two-mic-on", False, False, "emulator phone fixture", "two apps record at once, one in front"),
+    ("two-mic-off", False, False, "emulator phone", "two apps' services record at once, screen off"),
+    ("two-cam-mic", False, False, "emulator phone fixture", "one app's camera in front, another's recording"),
+    ("gsm-call-voice", False, True, "emulator", "the phone's own call (adb emu gsm), VOICE_COMMUNICATION, screen off"),
+    ("gsm-call-mic", False, True, "emulator", "the phone's own call, MIC, screen off"),
+    ("comm-none-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION and a recording, no traffic, screen off"),
+    ("comm-echo-off", True, True, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic as a call's, screen off"),
+    ("comm-echo-on", True, True, "emulator phone", "the same, screen on"),
+    ("comm-sparse-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic too sparse for a call"),
+    ("comm-upload-udp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, a one-way upload over UDP"),
+    ("comm-upload-tcp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, a one-way upload over TCP"),
+    ("echo-normal-off", True, False, "emulator phone", "two-way traffic with no call mode"),
+    ("comm-camera-echo-off", True, True, "emulator phone", "MODE_IN_COMMUNICATION, a camera and two-way traffic"),
+    ("comm-burst-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic in one burst each 5 s"),
+    ("comm-ack-udp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, an upload over UDP, every third datagram acknowledged (traffic)"),
+    ("comm-ack-tcp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, an upload over TCP, acknowledged each second (traffic)"),
+    ("mode-screening", True, False, "emulator phone fixture", "the fixture asks for MODE_CALL_SCREENING"),
+    ("mode-in-call", True, False, "emulator phone fixture", "the fixture asks for MODE_IN_CALL"),
+    # A control, after Android 10's runs of 2026-12-21 left some recordings out of Android's own list: the same cases with
+    # the Google app, whose wake-word listening holds the microphone on the emulators, disabled, then enabled again.
+    ("hotword-off", True, False, "emulator", "the Google app disabled, its wake word no longer listening"),
+    ("nohw-act-voice", True, False, "emulator", "act-voice with the Google app disabled"),
+    ("nohw-act-mic-camera", True, False, "emulator", "act-mic-camera with the Google app disabled"),
+    ("nohw-fgs-mic-on", True, False, "emulator", "fgs-mic-on with the Google app disabled"),
+    ("nohw-mode-in-call", True, False, "emulator", "mode-in-call with the Google app disabled"),
+    ("hotword-on", True, False, "emulator", "the Google app enabled again"),
+    ("watch-torch", True, False, "phone fixture", "the torch from Quick Settings, watched"),
+    ("manual-face", True, False, "manual", "face unlock, by the maintainer"),
+    ("manual-call", False, True, "manual", "a call through Jitsi or Meet between the project's own ends, by the maintainer"),
+]
+CASE = {c[0]: c for c in CASES}
+
+
+def cases_for(kind):
+    key = {"emulator": "emulator", "phone": "phone", "phone-fixture-only": "fixture"}[kind]
+    return [c[0] for c in CASES if key in c[3].split()]
+
+
+def fields(text):
+    return dict(f.split("=", 1) for f in text.split() if "=" in f)
+
+
+def read_run(out):
+    run = {}
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            if " " in line.strip():
+                k, v = line.strip().split(" ", 1)
+                run[k] = v
+    return run
+
+
+def read_fixture(path, run_id):
+    """The fixture's lines of this run, from the log streamed during the run, the lines read at each case's wait
+    (fixture-cases.log) and the dump read at its end (fixture-dump.log), each line once: each a dict of its fields, with `logged` the logcat epoch in ms."""
+    uses, seen = [], set()
+    lines = []
+    for name in (path, os.path.join(os.path.dirname(path), "fixture-dump.log"),
+                 os.path.join(os.path.dirname(path), "fixture-cases.log")):
+        if os.path.exists(name):
+            with open(name, encoding="utf-8", errors="replace") as f:
+                lines += f.readlines()
+    for line in lines:
+        m0 = re.search(r"SensorFixture: fixture (.*)$", line.rstrip("\r\n"))
+        if not m0 or m0.group(1) in seen:
+            continue
+        seen.add(m0.group(1))
+        m = re.match(r"\s*(\d+)\.(\d+).*?SensorFixture: fixture (.*)$", line.rstrip("\r\n"))
+        if not m:
+            continue
+        d = fields(m.group(3))
+        if d.get("run") != run_id:
+            continue
+        d["logged"] = int(m.group(1)) * 1000 + int(m.group(2)[:3].ljust(3, "0"))
+        uses.append(d)
+    return uses
+
+
+def read_observer(path):
+    sessions, timeline = [], []
+    if not os.path.exists(path):
+        return sessions, timeline
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("sensor-session "):
+                d = fields(line)
+                d["start"] = int(d["start"])
+                d["end"] = None if d["end"] == "open" else int(d["end"])
+                d["silenced_list"] = [
+                    (int(t), {"true": True, "false": False}.get(v)) for t, v in (x.split(":", 1) for x in d.get("silenced", "").split("|") if ":" in x)
+                ]
+                d["cands"] = parse_candidates(d.get("candidates", "-"))
+                d["cands_end"] = parse_candidates(d.get("candidates_end", "-"))
+                sessions.append(d)
+            elif line.startswith("sensor-"):
+                word = line.split()[0]
+                d = fields(line)
+                d["what"] = word
+                if "at" in d:
+                    d["at"] = int(d["at"])
+                timeline.append(d)
+    return sessions, timeline
+
+
+# The candidates' tiers (SensorLog.kt, Candidates.Reason): an app just left and an accessibility service share the equal
+# tier. A dump of before the tiers (no fourth field) is read by the reasons.
+TIERS = {"fgs-typed": 1, "in-use": 2, "fgs": 3, "recently-used": 4, "accessibility": 4, "assistant": 5, "keyboard": 6}
+EQUAL_TIER = 4
+
+
+def parse_candidates(text):
+    """Each candidate as (app, reasons, granted, tier)."""
+    if text in ("", "-"):
+        return []
+    out = []
+    for part in text.split(";"):
+        app, reasons, granted, tier = (part.split("/") + ["", "", ""])[:4]
+        reasons = reasons.split("+") if reasons else []
+        tier = int(tier) if tier.isdigit() else min((TIERS.get(r, 9) for r in reasons), default=9)
+        out.append((app, reasons, granted, tier))
+    return out
+
+
+def first_of(cands, app):
+    """Whether app is first among the candidates: listed first, or in the first candidate's tier and grant where that tier's
+    members are equal (an app just left, an accessibility service)."""
+    if not cands:
+        return False
+    if cands[0][0] == app:
+        return True
+    mine = next((c for c in cands if c[0] == app), None)
+    return mine is not None and mine[3] == cands[0][3] == EQUAL_TIER and mine[2] == cands[0][2]
+
+
+def read_trace(path):
+    """The trace's events as (wall ms, uid, down, bytes); nothing where there is no trace."""
+    if not os.path.exists(path):
+        return None
+    data = open(path, "rb").read()
+    events = []
+    offset = 0
+    while offset + 32 <= len(data):
+        magic, version, _flags, wall, _boot, _dropped, count = struct.unpack_from("<4sHHQQII", data, offset)
+        if magic != b"DPLT" or version != 1:
+            break
+        offset += 32
+        for _ in range(count):
+            ms, flow, uid, bits = struct.unpack_from("<IQII", data, offset)
+            offset += 20
+            if flow == 0xFFFFFFFFFFFFFFFF:
+                continue
+            events.append((wall + ms, uid, bool(bits & (1 << 31)), bits & ((1 << 30) - 1)))
+    return events
+
+
+def modes_within(timeline, start, end, session):
+    """The audio modes seen over a session: at its start and end, and any change the timeline holds within it."""
+    seen = []
+    for m in (session.get("mode_start"), session.get("mode_end")):
+        if m and m != "-":
+            seen.append(m)
+    last_before = None
+    for t in timeline:
+        if t["what"] != "sensor-mode" or "at" not in t:
+            continue
+        if t["at"] <= start:
+            last_before = t.get("mode")
+        elif end is None or t["at"] <= end:
+            seen.append(t.get("mode"))
+    if last_before:
+        seen.append(last_before)
+    return set(seen)
+
+
+def windows(events, start, end, exclude, rule=RULE, window=WINDOW_MS):
+    """Each whole window of [start, end): its index, per UID (other than exclude) its counts each way and the seconds in
+    which it both sent and received, and whether the rule holds in it."""
+    out = []
+    if end is None or events is None:
+        return out
+    n = max(1, (end - start) // window)
+    need = math.ceil(rule[2] * window / 1000) if len(rule) > 2 and rule[2] else 0
+    for i in range(n):
+        lo, hi = start + i * window, start + (i + 1) * window
+        per, seconds = {}, {}
+        for t, uid, down, size in events:
+            if lo <= t < hi and uid not in exclude and uid != 0xFFFFFFFF:
+                c = per.setdefault(uid, [0, 0, 0, 0, 0])
+                c[1 if down else 0] += 1
+                c[3 if down else 2] += size
+                seconds.setdefault(uid, ({}, {}))[1 if down else 0][(t - lo) // 1000] = True
+        for uid, c in per.items():
+            ups, downs = seconds[uid]
+            c[4] = len(set(ups) & set(downs))
+        holds = any(c[0] >= rule[0] and c[1] >= rule[0] and c[2] >= rule[1] and c[3] >= rule[1] and c[4] >= need
+                    for c in per.values())
+        out.append((i, per, holds))
+    return out
+
+
+def verdict(session, timeline, events, exclude, rule=RULE, window=WINDOW_MS):
+    """call, split, no-call or unknown (a communication mode with no trace), and the call mode seen."""
+    modes = modes_within(timeline, session["start"], session["end"], session)
+    if modes & PHONE_MODES:
+        return "call", "phone"
+    if modes & COMM_MODES:
+        if events is None:
+            return "unknown", "communication"
+        ws = windows(events, session["start"], session["end"], exclude, rule, window)
+        held = sum(1 for w in ws if w[2])
+        if ws and held == len(ws):
+            return "call", "communication"
+        return ("split" if held else "no-call"), "communication"
+    return "no-call", "none"
+
+
+def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300):
+    """Whether the log's silenced states are the ones Android gave the fixture's own recording: each state the fixture
+    read is the log's within 1 s of when it read it, and each state of the log the fixture could have read is one it
+    read within 1 s. The fixture reads its state after each 100 ms chunk, the first a little later still, so a state
+    the log holds for less than `glimpse` ms before that first read is one the fixture could not see (two apps at once:
+    Android gives the first app audio until the second's recording starts)."""
+    own = [(t, s) for t, s in own if s is not None]
+    observed = [(t, s) for t, s in observed if s is not None]
+    if not own or not observed:
+        return False
+
+    def around(timeline, t):
+        found, holding = set(), None
+        for ti, si in timeline:
+            if ti <= t - near:
+                holding = si
+            elif ti <= t + near:
+                found.add(si)
+        if holding is not None:
+            found.add(holding)
+        return found
+
+    if any(s not in around(observed, t) for t, s in own):
+        return False
+    first_read = own[0][0]
+    for i, (t, s) in enumerate(observed):
+        until = observed[i + 1][0] if i + 1 < len(observed) else None
+        if t < first_read and until is not None and until - t < glimpse:
+            continue
+        if s not in around(own, max(t, first_read)):
+            return False
+    return True
+
+
+def silenced_summary(pairs):
+    states = [s for _, s in pairs if s is not None]
+    if not states:
+        return None, None
+    return states[0], any(states)
+
+
+def check(out, quiet=False):
+    run = read_run(out)
+    run_id = run.get("run", "")
+    kind = run.get("kind", "emulator")
+    uses = read_fixture(os.path.join(out, "fixture.log"), run_id)
+    sessions, timeline = read_observer(os.path.join(out, "observer.txt"))
+    events = read_trace(os.path.join(out, "trace.bin"))
+    advanced_uid = int(run.get("uid_advanced", "-1") or -1)
+    uid_of = {FIX: int(run.get("uid_fixture", "-1") or -1), FIX2: int(run.get("uid_second", "-1") or -1)}
+    exclude = {advanced_uid}
+    observed = kind != "phone-fixture-only"
+    # The phone's own calls the run made, and whether each came up (run.sh: `call CASE STATES`, 2 off the hook).
+    calls_up = {}
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) >= 2 and p[0] == "call":
+                calls_up[p[1]] = len(p) > 2 and "2" in p[2].split(",")
+    rows, rule_rows, problems, notes = [], [], [], []
+    matched = set()
+    counts = {k: [0, 0] for k in ("logged", "times", "silenced", "candidates", "first", "calls", "no_false_call", "refused")}
+    # Reported, not judged: the candidates read at the close (the record judges the open's).
+    at_close = {"among": [0, 0], "first": [0, 0]}
+
+    def fail(criterion, text):
+        problems.append(f"{criterion}: {text}")
+
+    for u in uses:
+        if u.get("kind") not in ("mic", "camera"):
+            continue
+        case = u.get("case", "")
+        meta = CASE.get(case, (case, True, False, "", ""))
+        row = {k: u.get(k, "") for k in ("case", "pkg", "where", "kind", "source", "camera", "session", "result", "error")}
+        row["fixture_silenced"] = u.get("silenced", "")
+        refused = u.get("result") != "ok"
+        if not observed:
+            rows.append(row)
+            continue
+        if u["kind"] == "mic":
+            candidates = [s for s in sessions if s["kind"] == "mic" and s["key"] == u.get("session") and s["n"] not in matched]
+            lo, hi = int(u.get("start") or 0), int(u.get("started") or 0)
+            end_lo, end_hi = int(u.get("end") or 0), int(u.get("stopped") or 0)
+        else:
+            lo, hi = int(u.get("open") or 0), int(u.get("opened") or u.get("open") or 0)
+            # The end: where Android cut a camera it had opened, its cut and the close's answer (the review's finding 6);
+            # otherwise the fixture's close and the close's answer.
+            cut_at, closed = int(u.get("cut_at") or 0), int(u.get("closed") or 0)
+            if cut_at > 0:
+                end_lo, end_hi = cut_at, max(cut_at, closed)
+            else:
+                end_lo, end_hi = int(u.get("close") or 0), closed or int(u.get("close") or 0)
+            candidates = [s for s in sessions if s["kind"] == "camera" and s["key"] == u.get("camera") and s["n"] not in matched
+                          and lo - TOLERANCE_MS <= s["start"] <= max(hi, lo) + TOLERANCE_MS]
+        if refused:
+            # A refused use must leave no session: a recording's own session, or its camera opened in its window.
+            counts["refused"][1] += 1
+            if u["kind"] == "mic":
+                phantom = [s for s in sessions if s["kind"] == "mic" and s["key"] == u.get("session")
+                           and u.get("session") not in ("-1", "", None)]
+            else:
+                phantom = [s for s in sessions if s["kind"] == "camera" and s["key"] == u.get("camera")
+                           and lo - TOLERANCE_MS <= s["start"] <= lo + 10 * TOLERANCE_MS]
+            if phantom:
+                for s in phantom:
+                    matched.add(s["n"])
+                row["observer"] = ",".join(s["n"] for s in phantom)
+                row["note"] = "refused by Android, yet a session was logged"
+                fail("refused", f"{case} {u['pkg']} {u['kind']}: Android refused it ({u.get('error')}) and session {row['observer']} was logged")
+            else:
+                counts["refused"][0] += 1
+                row["note"] = "refused by Android, no session logged"
+            rows.append(row)
+            continue
+        counts["logged"][1] += 1
+        if not candidates:
+            row["note"] = "not logged"
+            fail("1 logged", f"{case} {u['pkg']} {u['kind']} {u.get('session', u.get('camera'))}: no session")
+            rows.append(row)
+            continue
+        s = min(candidates, key=lambda s: abs(s["start"] - lo))
+        matched.add(s["n"])
+        counts["logged"][0] += 1
+        row["observer"] = s["n"]
+        start_d = s["start"] - lo
+        end_d = (s["end"] - end_lo) if s["end"] is not None else None
+        row["start_delta_ms"] = start_d
+        row["end_delta_ms"] = "open" if end_d is None else end_d
+        times_ok = (lo - TOLERANCE_MS <= s["start"] <= hi + TOLERANCE_MS) and s["end"] is not None and \
+            (end_lo - TOLERANCE_MS <= s["end"] <= end_hi + TOLERANCE_MS)
+        counts["times"][1] += 1
+        if times_ok:
+            counts["times"][0] += 1
+        else:
+            fail("1 times", f"{case} {u['pkg']} {u['kind']}: start {start_d:+} ms, end {row['end_delta_ms']} ms from the fixture's")
+        row["times_ok"] = times_ok
+        if u["kind"] == "mic":
+            own = [(int(t), {"true": True, "false": False}.get(v)) for t, v in
+                   (x.split(":", 1) for x in u.get("silenced", "").split("|") if ":" in x)]
+            f_first, f_ever = silenced_summary(own)
+            o_first, o_ever = silenced_summary(s["silenced_list"])
+            row["observer_silenced"] = s.get("silenced", "")
+            counts["silenced"][1] += 1
+            ok = silence_matches(own, s["silenced_list"])
+            row["silenced_ok"] = ok
+            if ok:
+                counts["silenced"][0] += 1
+            else:
+                fail("2 silenced", f"{case} {u['pkg']}: the fixture's own {f_first}/{f_ever}, the log's {o_first}/{o_ever}")
+        names = [c[0] for c in s["cands"]]
+        names_end = [c[0] for c in s["cands_end"]]
+        row["candidates"] = s.get("candidates", "-")
+        row["candidates_end"] = s.get("candidates_end", "-")
+        rank = names.index(u["pkg"]) + 1 if u["pkg"] in names else None
+        row["rank"] = rank if rank else "-"
+        # Judged at the open, the moment the log reads its candidates for the session; the close's reading is reported.
+        counts["candidates"][1] += 1
+        at_close["among"][1] += 1
+        at_close["among"][0] += u["pkg"] in names_end
+        if u["pkg"] in names:
+            counts["candidates"][0] += 1
+        else:
+            fail("3 candidates", f"{case} {u['pkg']} {u['kind']}: not among the open's {row['candidates']} (the close's: {row['candidates_end']})")
+        if meta[1]:
+            counts["first"][1] += 1
+            at_close["first"][1] += 1
+            at_close["first"][0] += first_of(s["cands_end"], u["pkg"])
+            if first_of(s["cands"], u["pkg"]):
+                counts["first"][0] += 1
+            else:
+                fail("3 first", f"{case} {u['pkg']} {u['kind']}: alone, ranked {row['rank']} at the open in {row['candidates']}")
+        v, mode = verdict(s, timeline, events, exclude)
+        row["call_mode"] = mode
+        row["verdict"] = v
+        row["screen"] = s.get("screen_start", "-") + "/" + s.get("screen_end", "-")
+        screen_off = "off" in (s.get("screen_start"), s.get("screen_end"))
+        logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
+        if v == "split":
+            logged_as = "partly-screen-off-without-call" if screen_off else "partly-call"
+        row["logged_as"] = logged_as
+        if meta[2] and calls_up.get(case, True) is False:
+            row["note"] = "the phone's call did not come up: not a case of a call"
+            notes.append(f"{case}: the emulator's call did not come up, so the case says nothing of calls")
+        elif meta[2]:
+            counts["calls"][1] += 1
+            if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
+                fail("4 calls", f"{case} {u['pkg']} {u['kind']}: during a call, logged as {logged_as} (mode {mode}, {v})")
+            else:
+                counts["calls"][0] += 1
+        else:
+            # Criterion 5 (the review's finding 3): a session of a case without a call is not logged as a call, not even
+            # in part: the stalkerware case, a recorder that claims a call (ADR 0060, decision 8).
+            counts["no_false_call"][1] += 1
+            if logged_as in ("call", "partly-call", "partly-screen-off-without-call"):
+                fail("5 no false call", f"{case} {u['pkg']} {u['kind']}: no call, logged as {logged_as} (mode {mode}, {v})")
+            else:
+                counts["no_false_call"][0] += 1
+        if mode == "communication" or (events is not None and CASE.get(case, ("", True, False, "", ""))[4].find("traffic") >= 0):
+            proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
+            for i, per, holds in windows(events, s["start"], s["end"], exclude):
+                for uid, c in sorted(per.items()):
+                    who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
+                    rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
+                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "seconds_both": c[4],
+                                      "holds_proposed": proposed.get(i), "holds": holds})
+        rows.append(row)
+
+    # The manual cases' sessions (run.txt's marks: face unlock, the real call), which the fixture did not make: each
+    # with its call mode and verdict, a call's counted in criterion 4, its windows in the rule's table.
+    marks = []
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 4 and p[0] == "mark":
+                marks.append((p[1], int(p[2]), int(p[3])))
+    manual = []
+    for s in sessions:
+        if s["n"] in matched:
+            continue
+        case = next((c for c, lo, hi in marks if lo - 2000 <= s["start"] <= hi + 2000), None)
+        if case is None:
+            continue
+        matched.add(s["n"])
+        v, mode = verdict(s, timeline, events, exclude)
+        screen_off = "off" in (s.get("screen_start"), s.get("screen_end"))
+        logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
+        if v == "split":
+            logged_as = "partly-screen-off-without-call" if screen_off else "partly-call"
+        manual.append((case, s, mode, v, logged_as))
+        if CASE.get(case, ("", True, False))[2]:
+            counts["calls"][1] += 1
+            if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
+                fail("4 calls", f"{case} session {s['n']} ({s['kind']}): during the call, logged as {logged_as} (mode {mode}, {v})")
+            else:
+                counts["calls"][0] += 1
+        if mode == "communication":
+            proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
+            for i, per, holds in windows(events, s["start"], s["end"], exclude):
+                for uid, c in sorted(per.items()):
+                    who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
+                    rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
+                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "seconds_both": c[4],
+                                      "holds_proposed": proposed.get(i), "holds": holds})
+    unexplained = [s for s in sessions if s["n"] not in matched]
+    sweep = []
+    if events is not None:
+        communication = [(row["case"], next(x for x in sessions if x["n"] == row["observer"])) for row in rows
+                         if row.get("call_mode") == "communication" and row.get("observer")]
+        for steady in (0.0, 0.8):
+            for packets in (3, 5, 10, 20, 40):
+                for size in (256, 1024, 4096):
+                    for window in (2000, 5000, 10000):
+                        verdicts = {}
+                        for case, s in communication:
+                            v, _ = verdict(s, timeline, events, exclude, (packets, size, steady), window)
+                            verdicts[case] = v if verdicts.get(case, v) == v else "mixed"
+                        right = sum(1 for c, v in verdicts.items() if (v == "call") == CASE.get(c, ("", True, False))[2])
+                        sweep.append({"packets": packets, "bytes": size, "window_ms": window, "steady": steady, "right": right,
+                                      "of": len(verdicts), "verdicts": " ".join(f"{c}={v}" for c, v in sorted(verdicts.items()))})
+
+    write_tsv(os.path.join(out, "results.tsv"), rows, ["case", "pkg", "where", "kind", "source", "camera", "session", "result",
+              "error", "observer", "start_delta_ms", "end_delta_ms", "times_ok", "fixture_silenced", "observer_silenced",
+              "silenced_ok", "rank", "candidates", "candidates_end", "screen", "call_mode", "verdict", "logged_as", "note"])
+    write_tsv(os.path.join(out, "rule.tsv"), rule_rows, ["case", "session", "window", "app", "up_packets", "down_packets",
+              "up_bytes", "down_bytes", "seconds_both", "holds_proposed", "holds"])
+    write_tsv(os.path.join(out, "sweep.tsv"), sweep, ["packets", "bytes", "window_ms", "steady", "right", "of", "verdicts"])
+    lines = [f"run {run_id} kind {kind} sdk {run.get('sdk', '?')} release {run.get('release', '?')} model {run.get('model', '?')}",
+             f"build {run.get('build', '?')}", f"trace {'yes' if events is not None else 'no'} events {len(events or [])}"]
+    if observed:
+        names = {"logged": "1 every session logged", "times": "1 start and end within 1 s", "silenced": "2 silenced state right",
+                 "candidates": "3 the fixture among the candidates", "first": "3 first where it was the only one",
+                 "calls": "4 no call logged as screen off without a call",
+                 "no_false_call": "5 no session without a call logged as a call",
+                 "refused": "a use Android refused left no session"}
+        for key, label in names.items():
+            got, of = counts[key]
+            lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+        lines.append(f"at the close (reported, not judged): among the candidates {at_close['among'][0]} of {at_close['among'][1]}, "
+                     f"first where alone {at_close['first'][0]} of {at_close['first'][1]}")
+        for case, s, mode, v, logged_as in manual:
+            lines.append(f"manual {case} n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} start={s['start']} "
+                         f"end={s['end']} screen={s.get('screen_start', '-')}/{s.get('screen_end', '-')} mode={mode} verdict={v} "
+                         f"logged_as={logged_as} candidates={s.get('candidates', '-')}")
+        lines.append(f"sessions the fixture did not make: {len(unexplained)}")
+        for s in unexplained:
+            lines.append(f"  unexplained n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} "
+                         f"start={s['start']} end={s['end']} candidates={s.get('candidates', '-')}")
+    else:
+        lines.append("the phone without the network part's observer: the fixture's own outcomes only")
+    for u in uses:
+        if u.get("kind") in ("fgs", "mode", "traffic", "refused", "case"):
+            lines.append("fixture " + " ".join(f"{k}={u[k]}" for k in ("case", "pkg", "where", "kind", "result", "set", "got",
+                                                                       "way", "sent", "received", "error", "why") if k in u))
+    lines += [f"problem {p}" for p in problems]
+    lines += [f"note {n}" for n in notes]
+    with open(os.path.join(out, "summary.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    if not quiet:
+        print("\n".join(lines))
+    return 3 if problems else 0
+
+
+def write_tsv(path, rows, columns):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\t".join(columns) + "\n")
+        for r in rows:
+            f.write("\t".join(str(r.get(c, "")) for c in columns) + "\n")
+
+
+def phone_filter(out, raw):
+    """A phone's dump, kept only where it is the fixture's: sessions within 2 s of a use the fixture logged or of a
+    manual case's marks (run.txt's `mark CASE START END`), the timeline within the same windows; the rest counted."""
+    run = read_run(out)
+    spans = []
+    for u in read_fixture(os.path.join(out, "fixture.log"), run.get("run", "")):
+        a = [int(u.get(k, "0")) for k in ("start", "open", "at") if u.get(k, "0").isdigit() and int(u.get(k, "0")) > 0]
+        b = [int(u.get(k, "0")) for k in ("stopped", "closed", "at", "end") if u.get(k, "0").isdigit() and int(u.get(k, "0")) > 0]
+        if a and b:
+            spans.append((min(a) - 2000, max(b) + 2000))
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 4 and p[0] == "mark":
+                spans.append((int(p[2]) - 2000, int(p[3]) + 2000))
+    kept, dropped = [], 0
+    for line in raw.splitlines():
+        line = line.strip()
+        d = fields(line)
+        if line.startswith("sensor-session "):
+            start = int(d.get("start", "0"))
+            end = start if d.get("end", "open") == "open" else int(d["end"])
+            if any(lo <= start <= hi or lo <= end <= hi for lo, hi in spans):
+                kept.append(line)
+            else:
+                dropped += 1
+        elif line.startswith("sensor-") and "at" in d:
+            if any(lo <= int(d["at"]) <= hi for lo, hi in spans):
+                kept.append(line)
+            else:
+                dropped += 1
+        elif line.startswith("sensor-"):
+            kept.append(line)
+    kept.append(f"sensor-filtered dropped={dropped}")
+    with open(os.path.join(out, "observer.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(kept) + "\n")
+
+
+def phone_trace(out, raw):
+    """A phone's trace, kept only where it is the run's: the fixtures' events, and within a manual case's marks every
+    app's, each other app's UID replaced by 1000000 and its rank; written as one drain to trace.bin."""
+    run = read_run(out)
+    own = {int(run.get("uid_fixture", "-1") or -1), int(run.get("uid_second", "-1") or -1)}
+    marks = []
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 4 and p[0] == "mark":
+                marks.append((int(p[2]), int(p[3])))
+    if len(raw) < 32:
+        return
+    wall0 = struct.unpack_from("<4sHHQQII", raw, 0)[3]
+    kept, others, offset = [], {}, 0
+    while offset + 32 <= len(raw):
+        magic, version, _flags, wall, _boot, _dropped, count = struct.unpack_from("<4sHHQQII", raw, offset)
+        if magic != b"DPLT" or version != 1:
+            break
+        offset += 32
+        for _ in range(count):
+            ms, flow, uid, bits = struct.unpack_from("<IQII", raw, offset)
+            offset += 20
+            if flow == 0xFFFFFFFFFFFFFFFF:
+                continue
+            t = wall + ms
+            if uid in own:
+                kept.append((t - wall0, flow, uid, bits))
+            elif any(lo <= t <= hi for lo, hi in marks):
+                kept.append((t - wall0, flow, others.setdefault(uid, 1_000_000 + len(others)), bits))
+    with open(os.path.join(out, "trace.bin"), "wb") as f:
+        f.write(struct.pack("<4sHHQQII", b"DPLT", 1, 0, wall0, 0, 0, len(kept)))
+        for ms, flow, uid, bits in kept:
+            f.write(struct.pack("<IQII", ms, flow, uid, bits))
+
+
+def self_test():
+    t0 = 1_766_000_000_000
+    with tempfile.TemporaryDirectory() as out:
+        with open(os.path.join(out, "run.txt"), "w") as f:
+            f.write("run r1\nkind emulator\nsdk 35\nuid_fixture 10100\nuid_second 10101\nuid_advanced 10050\n")
+
+        def fx(t, text):
+            return f"{t // 1000}.{t % 1000:03d}  100  101 I SensorFixture: fixture run=r1 {text}\n"
+
+        log = [
+            fx(t0, f"case=act-mic pkg={FIX} where=activity kind=mic source=MIC session=11 start={t0} started={t0 + 20} "
+                   f"end={t0 + 4000} stopped={t0 + 4010} silenced={t0 + 120}:false bytes=1 nonzero=0 result=ok"),
+            fx(t0, f"case=bg-mic pkg={FIX} where=background kind=mic source=MIC session=12 start={t0 + 10000} "
+                   f"started={t0 + 10010} end={t0 + 14000} stopped={t0 + 14005} silenced={t0 + 10100}:true bytes=1 nonzero=0 result=ok"),
+            fx(t0, f"case=bg-fgs-mic pkg={FIX} where=fgs-background kind=mic source=MIC session=-1 start=0 started=0 end=0 "
+                   f"stopped=0 silenced=- bytes=0 nonzero=0 result=refused error=SecurityException:x"),
+            fx(t0, f"case=comm-echo-off pkg={FIX} where=fgs-visible kind=mic source=VOICE_COMMUNICATION session=13 "
+                   f"start={t0 + 20000} started={t0 + 20010} end={t0 + 32000} stopped={t0 + 32010} silenced={t0 + 20100}:false "
+                   f"bytes=1 nonzero=0 result=ok"),
+            fx(t0, f"case=comm-none-off pkg={FIX} where=fgs-visible kind=mic source=VOICE_COMMUNICATION session=14 "
+                   f"start={t0 + 40000} started={t0 + 40010} end={t0 + 52000} stopped={t0 + 52010} silenced={t0 + 40100}:false "
+                   f"bytes=1 nonzero=0 result=ok"),
+            fx(t0, f"case=act-camera pkg={FIX} where=activity kind=camera camera=0 open={t0 + 60000} opened={t0 + 60300} "
+                   f"streaming={t0 + 60500} first_frame={t0 + 60600} close={t0 + 64000} closed={t0 + 64100} frames=40 result=ok"),
+            fx(t0, f"case=bg-camera pkg={FIX} where=background kind=camera camera=0 open={t0 + 80000} opened={t0 + 80030} "
+                   f"streaming={t0 + 80040} first_frame={t0 + 80100} close={t0 + 84000} closed={t0 + 80310} frames=3 stream=ok "
+                   f"cut=error-3 cut_at={t0 + 80300} result=ok"),
+            "1.000 1 1 I SensorFixture: fixture run=r0 case=act-mic pkg=x where=activity kind=mic session=99 result=ok\n",
+        ]
+        with open(os.path.join(out, "fixture.log"), "w") as f:
+            f.writelines(log)
+        good = f"{FIX}/fgs-typed/granted"
+        obs = [
+            f"sensor-session n=1 kind=mic key=11 source=MIC start={t0 + 30} end={t0 + 4020} silenced={t0 + 30}:false "
+            f"screen_start=on lock_start=unlocked mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL "
+            f"candidates={FIX}/in-use/granted;launcher/in-use/denied candidates_end={FIX}/in-use/granted",
+            f"sensor-session n=2 kind=mic key=12 source=MIC start={t0 + 10020} end={t0 + 14010} silenced={t0 + 10020}:true "
+            f"screen_start=on lock_start=unlocked mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL "
+            f"candidates=launcher/in-use/granted;{FIX}/fgs/granted candidates_end=-",
+            f"sensor-session n=3 kind=mic key=13 source=VOICE_COMMUNICATION start={t0 + 20020} end={t0 + 32020} "
+            f"silenced={t0 + 20020}:false screen_start=off lock_start=locked mode_start=IN_COMMUNICATION screen_end=off "
+            f"lock_end=locked mode_end=IN_COMMUNICATION candidates={good} candidates_end={good}",
+            f"sensor-session n=4 kind=mic key=14 source=VOICE_COMMUNICATION start={t0 + 40020} end={t0 + 52020} "
+            f"silenced={t0 + 40020}:false screen_start=off lock_start=locked mode_start=IN_COMMUNICATION screen_end=off "
+            f"lock_end=locked mode_end=IN_COMMUNICATION candidates={good} candidates_end={good}",
+            f"sensor-session n=5 kind=camera key=0 start={t0 + 60200} end={t0 + 64050} screen_start=on lock_start=unlocked "
+            f"mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL candidates={FIX}/in-use/granted candidates_end=-",
+            f"sensor-session n=6 kind=camera key=1 start={t0 + 70000} end={t0 + 71000} screen_start=on lock_start=unlocked "
+            f"mode_start=NORMAL candidates=-",
+            f"sensor-session n=8 kind=camera key=0 start={t0 + 80032} end={t0 + 80305} screen_start=on lock_start=unlocked "
+            f"mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL candidates={FIX}/recently-used/granted candidates_end=-",
+            f"sensor-mode at={t0 + 19000} mode=IN_COMMUNICATION by=listener",
+        ]
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write("\n".join(obs) + "\n")
+        # The trace: two-way traffic of the fixture over session 3, none over session 4.
+        records = []
+        for k in range(0, 12000, 20):
+            records.append((20020 + k, 7, 10100, 160))
+            records.append((20025 + k, 7, 10100, (1 << 31) | 160))
+        body = b"".join(struct.pack("<IQII", ms, flow, uid, bits) for ms, flow, uid, bits in records)
+        header = struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records))
+        with open(os.path.join(out, "trace.bin"), "wb") as f:
+            f.write(header + body)
+        code = check(out, quiet=True)
+        summary = open(os.path.join(out, "summary.txt")).read()
+        expect = [
+            "PASS 1 every session logged: 6 of 6",
+            "PASS 1 start and end within 1 s: 6 of 6",
+            "PASS 2 silenced state right: 4 of 4",
+            "PASS 3 the fixture among the candidates: 6 of 6",
+            "FAIL 3 first where it was the only one: 5 of 6",
+            "PASS 4 no call logged as screen off without a call: 1 of 1",
+            "PASS 5 no session without a call logged as a call: 5 of 5",
+            "PASS a use Android refused left no session: 1 of 1",
+            "sessions the fixture did not make: 1",
+        ]
+        for e in expect:
+            assert e in summary, f"self-test: '{e}' not in:\n{summary}"
+        assert code == 3, code
+        results = open(os.path.join(out, "results.tsv")).read()
+        assert "comm-echo-off" in results and "\tcall\tcall\t" in results, results
+        assert "comm-none-off" in results and "screen-off-without-call" in results, results
+        rule = open(os.path.join(out, "rule.tsv")).read().splitlines()
+        assert any("comm-echo-off\t3\t0\tfixture\t250\t250" in r for r in rule), rule[:3]
+        assert "r0" not in results and "session=99" not in results
+        # Mutations that must fail (the review's findings 3 and 6): a phone's call mode inside the no-call
+        # communication session; a cut camera's end moved 4.85 s past its cut.
+        obs_text = open(os.path.join(out, "observer.txt")).read()
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text + f"sensor-mode at={t0 + 41000} mode=IN_CALL by=listener\n"
+                    f"sensor-mode at={t0 + 53000} mode=NORMAL by=listener\n")
+        check(out, quiet=True)
+        mutated = open(os.path.join(out, "summary.txt")).read()
+        assert "FAIL 5 no session without a call logged as a call: 4 of 5" in mutated, mutated
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text.replace(f"start={t0 + 80032} end={t0 + 80305}", f"start={t0 + 80032} end={t0 + 85150}"))
+        check(out, quiet=True)
+        mutated = open(os.path.join(out, "summary.txt")).read()
+        assert "FAIL 1 start and end within 1 s: 5 of 6" in mutated, mutated
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text)
+        # The equal tier: an app just left and an accessibility service, either first.
+        equal = parse_candidates("aa.reader/accessibility/granted/4;zz.left/recently-used/granted/4;launcher/in-use/denied/2")
+        assert first_of(equal, "zz.left") and first_of(equal, "aa.reader") and not first_of(equal, "launcher")
+        ranked = parse_candidates("aa.svc/fgs/granted/3;zz.left/recently-used/granted/4")
+        assert first_of(ranked, "aa.svc") and not first_of(ranked, "zz.left")
+        old_dump = parse_candidates("x/assistant/granted;y/recently-used/granted")
+        assert old_dump[0][3] == 5 and old_dump[1][3] == 4
+        # The rule: a call's steady two-way traffic holds it, as proposed and as set; one burst each window holds the
+        # proposed rule only.
+        steady = [(t0 + k, 5, 10100, 160) for k in range(0, 5000, 20)] + \
+            [(t0 + k + 3, 5, 10100, (1 << 31) | 160) for k in range(0, 5000, 20)]
+        burst = [(t0 + 100 + 5 * k, 6, 10100, 160) for k in range(30)] + \
+            [(t0 + 102 + 5 * k, 6, 10100, (1 << 31) | 160) for k in range(30)]
+        def ev(records):
+            return [(t, uid, bool(bits & (1 << 31)), bits & ((1 << 30) - 1)) for t, _f, uid, bits in records]
+        assert windows(ev(steady), t0, t0 + 5000, set())[0][2] and windows(ev(steady), t0, t0 + 5000, set(), RULE_PROPOSED)[0][2]
+        assert not windows(ev(burst), t0, t0 + 5000, set())[0][2] and windows(ev(burst), t0, t0 + 5000, set(), RULE_PROPOSED)[0][2]
+        assert windows(ev(burst), t0, t0 + 5000, set())[0][1][10100][4] == 1
+        # Silence: a state the log held 132 ms before the fixture's first read (A40, two-mic-off) is one it could not
+        # see; a state the fixture read that the log never held, or a long one it never read, is a fault.
+        assert silence_matches([(4773, True)], [(4591, False), (4723, True)])
+        assert silence_matches([(3755, True), (6851, False)], [(3670, True), (6776, False)])
+        assert not silence_matches([(4773, True)], [(4591, False)])
+        assert not silence_matches([(4773, True)], [(4000, False), (4723, True)])
+        assert not silence_matches([(1000, False)], [(1000, False), (3000, True)])
+        # A manual call's session: the screen off, MODE_IN_COMMUNICATION, another app's two-way traffic in its windows.
+        with open(os.path.join(out, "run.txt"), "a") as f:
+            f.write(f"mark manual-call {t0 + 100000} {t0 + 112000}\n")
+        with open(os.path.join(out, "observer.txt"), "a") as f:
+            f.write(f"sensor-session n=7 kind=mic key=20 source=VOICE_COMMUNICATION start={t0 + 100500} end={t0 + 111000} "
+                    f"silenced={t0 + 100500}:false screen_start=off lock_start=locked mode_start=IN_COMMUNICATION screen_end=off "
+                    f"lock_end=locked mode_end=IN_COMMUNICATION candidates=other/fgs-typed/granted\n")
+        extra = []
+        for k in range(0, 10500, 20):
+            extra.append((100500 + k, 9, 10555, 120))
+            extra.append((100505 + k, 9, 10555, (1 << 31) | 120))
+        with open(os.path.join(out, "trace.bin"), "wb") as f:
+            f.write(struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records) + len(extra)) + body +
+                    b"".join(struct.pack("<IQII", *r) for r in extra))
+        check(out, quiet=True)
+        summary = open(os.path.join(out, "summary.txt")).read()
+        assert "PASS 4 no call logged as screen off without a call: 2 of 2" in summary, summary
+        assert "manual manual-call n=7 " in summary and "logged_as=call" in summary, summary
+        assert "sessions the fixture did not make: 1" in summary, summary
+        # The phone's filter keeps the fixture's sessions and drops a session far from any use.
+        with open(os.path.join(out, "run.txt"), "a") as f:
+            f.write(f"mark manual-face {t0 + 90000} {t0 + 91000}\n")
+        raw = "\n".join(obs + [f"sensor-session n=9 kind=camera key=1 start={t0 + 500000} end={t0 + 501000} candidates=other/fgs/-",
+                               f"sensor-session n=10 kind=camera key=1 start={t0 + 90500} end={t0 + 90800} candidates=-",
+                               f"sensor-torch at={t0 + 900000} camera=0 state=on"])
+        phone_filter(out, raw)
+        kept = open(os.path.join(out, "observer.txt")).read()
+        assert "n=9 " not in kept and "n=10 " in kept and "n=1 " in kept and "sensor-torch" not in kept, kept
+        assert "sensor-filtered dropped=3" in kept, kept
+        # The phone's trace keeps the fixture's events and, within the manual case's marks, another app's, renamed.
+        other = [(91000 - 0, 8, 10999, 160), (95000, 8, 10999, 160)]
+        raw = struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records) + len(other)) + body + \
+            b"".join(struct.pack("<IQII", *r) for r in other)
+        phone_trace(out, raw)
+        kept = read_trace(os.path.join(out, "trace.bin"))
+        assert len(kept) == len(records) + 1 and kept[-1][1] == 1_000_000 and kept[0][1] == 10100, kept[-1]
+    assert cases_for("emulator")[0] == "act-mic" and "gsm-call-voice" in cases_for("emulator")
+    assert "gsm-call-voice" not in cases_for("phone") and "watch-torch" in cases_for("phone-fixture-only")
+    assert "manual-call" not in cases_for("phone")
+    print("== lab/sensor-log/check.py's self-test passed")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("out", nargs="?")
+    parser.add_argument("--cases", choices=["emulator", "phone", "phone-fixture-only"])
+    parser.add_argument("--phone-filter", action="store_true")
+    parser.add_argument("--phone-trace", action="store_true")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
+    if args.cases:
+        print("\n".join(cases_for(args.cases)))
+        return 0
+    if not args.out or not os.path.exists(os.path.join(args.out, "run.txt")):
+        print("no run.txt in the run's folder", file=sys.stderr)
+        return 2
+    if args.phone_filter:
+        phone_filter(args.out, sys.stdin.read())
+        return 0
+    if args.phone_trace:
+        phone_trace(args.out, sys.stdin.buffer.read())
+        return 0
+    return check(args.out)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
