@@ -18,6 +18,7 @@
 #   java -cp build/gaps-tools/classes org.visadahyu.lab.gapstools.GapsSums check docs/platform-gaps
 #   lab/gaps-tools/snapshots.sh . build/gaps-tools/classes      (the snapshots against their tags)
 #   lab/gaps-tools/test-shell.sh                                (lab/run.sh's and lab/promote.sh's shell paths)
+#   lab/gaps-tools/test-phone.sh                                (lab/run-phone.sh's, on a fake phone)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
