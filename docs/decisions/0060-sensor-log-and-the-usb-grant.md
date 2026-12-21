@@ -599,7 +599,9 @@ Decision 7's spike stands as it was run; its record says what it measured. Every
   times, source, the screen and lock and its candidates, sealed under the day keys.
 - With the screen off it counts in the summary's minutes while the screen was off, not among those during calls, and is
   an input of the opt-in notice: a messenger's call with the screen off can raise "1 event to look at". Whether Android
-  reports the screen off when the proximity sensor darkens the display during a call is not measured.
+  reports the screen off when the proximity sensor darkens the display during a call is not measured. The maintainer,
+  asked about this on 2026-12-22: «حساب شود» ("let it count"). Leaving such calls out would let any recorder hide its
+  screen-off minutes by claiming a call.
 - The sensor log reads no traffic: ADR 0061's per-second counts are not used for it; ADR 0061 is unchanged.
 
 **Limits.** The phone's call bearer (Wi-Fi Calling or VoLTE) is not told apart, and a carrier call with Wi-Fi Calling
