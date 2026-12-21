@@ -408,9 +408,9 @@ A short section "What this view cannot see" sits at the end of "Now", in plain w
   only each app's last use of the microphone and cameras, and its last read of the clipboard, never what it holds (ADR
   0060). Only the sending shows.
 - **Which app records is inferred,** unless the optional mode names it from Android's record; wake-word listening and
-  the system's own recordings are not seen; on some phones face unlock and the torch use a camera; a call is told from
-  Android's audio mode, which an app can set itself, and for that mode from two-way traffic, which an app can also make
-  (ADR 0060).
+  the system's own recordings are not seen; on some phones face unlock and the torch use a camera; a call is the phone's
+  own call, told from Android's audio mode, which only the phone's call stack can set to a call, and a call through an
+  app shows as any other use (ADR 0060, amended 2026-12-21).
 - **An upload's rhythm and size do not say what it carries;** a tracker reached under a name Datapavan cannot read, or
   through the app's own servers, counts as another destination (ADR 0061).
 - **Some apps cannot be told apart.** Apps that share one UID count together (ADR 0022). Keyboards, live

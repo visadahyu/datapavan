@@ -17,8 +17,11 @@ upload over UDP with small, frequent replies for a call (the choices this leaves
 candidates' order is provisional until an accessibility-service fixture is measured (the spike's review, 2026-12-21).
 On the Galaxy A56 (Android 17, 2026-12-21) the observer logged every recording and camera of the real calls; the rule
 read every connected WhatsApp and IMO call but one short IMO call as a call, and both of the carrier's calls as no call,
-since the phone's own mode showed `IN_CALL` for their first second only. ADR 0060's amendment for what the spike set is
-the maintainer's to accept, with the choices the A56's calls leave.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
+since the phone's own mode showed `IN_CALL` for their first second only. On the same day the maintainer chose what
+counts as a call: the phone's own call, from its call mode to the next normal mode, with no traffic test; an app's
+communication mode keeps its sessions' times and candidates ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-grant.md),
+amended 2026-12-21). The check judges by it since; the traffic rule is reported beside it. ADR 0060's amendment for the
+candidates' kinds and order waits for the accessibility fixture.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
 ## Method
 
@@ -334,7 +337,8 @@ decided here, and each is to be measured with the A56's real calls:
 - a session under an app's communication mode is kept as a call only within the day's count, with its candidates kept
   apart for "Now" and not in the history, as decision 3 does now, its limit said in "What this view cannot see".
 
-**What BH2's build does about it,** until the A56's calls set the thresholds: it does not take the rule as final; it
+(Superseded on 2026-12-21: ADR 0060 drops the traffic test for what counts as a call; "What this means" below. The
+paragraph is kept as it was written.) **What BH2's build does about it,** until the A56's calls set the thresholds: it does not take the rule as final; it
 errs toward the call for a session already counted as one (a stretch between two that hold, or after one, within a
 grace to be set, stays a call), so that a silent side does not split a call into the history; and it counts packets in
 the rule's unit (ADR 0061's per-second counter, payload-bearing packets and payload bytes), or the rule is measured again
@@ -463,7 +467,8 @@ modes the run read and with what the maintainer did. Two faults of the run and t
   camera); the table names each window by that.
 
 Each window, by what the run shows it was (the call app is the first candidate of every session; the packets and bytes
-are the call app's, each way, per 5-second window):
+are the call app's, each way, per 5-second window; "the rule's verdict" is the traffic rule's, which the check judged
+when this was written and reports beside the phone's own call since ADR 0060's amendment of the same day):
 
 | Window (planned case) | What it was | What Android reported | Logged | The rule's verdict | Right? |
 |---|---|---|---|---|---|
@@ -488,9 +493,18 @@ window 3 are, without a record of which side was muted and which was silent.
   screen held a `VOICE_COMMUNICATION` recording through the call; the call's voice goes over the carrier, so no traffic
   passes the tunnel. The rule's first clause (a session under `IN_CALL`, `MODE_CALL_SCREENING` or `MODE_CALL_REDIRECT`
   is a call) never applied, and its traffic clause cannot hold for a carrier call. Read as an episode, from the phone's
-  own call mode to the next `NORMAL` (the check reports it, `phone_episode`, without judging it), both carrier calls are
-  calls, and no messenger session falls in one. The reviewer's major 1 holds here in full: both calls would keep their
-  times and candidates in the history, with the in-call screen named first.
+  own call mode to the next `NORMAL` (the check's verdict since ADR 0060's amendment of the same day), both carrier calls
+  are calls, and no messenger session falls in one. The reviewer's major 1 holds here in full: under the traffic rule
+  both calls would keep their times and candidates in the history, with the in-call screen named first.
+- **The carrier's calls went over Wi-Fi Calling, most likely.** Wi-Fi Calling is on on the A56 (the maintainer,
+  2026-12-21). Android carries a Wi-Fi call's voice to the carrier through its own IWLAN tunnel, which no app's VPN
+  takes in (Google's comment on issue 250529027 names IWLAN among what is exempted from the VPN; the platform gaps' G9,
+  [docs/platform-gaps/M4-PREREGISTRATION.md](../platform-gaps/M4-PREREGISTRATION.md)), and a VoLTE call's voice goes over
+  the carrier's own IMS network, apart from the network apps' traffic uses (not checked here): either way the calls'
+  voice was never in the trace. The second of `IN_CALL` before `IN_COMMUNICATION` may be how Samsung's IMS stack reports
+  a Wi-Fi or VoLTE call. The run cannot tell which bearer each call used: it read only the call state and the audio mode.
+  A carrier call with Wi-Fi Calling off (over VoLTE, or the circuit-switched network) is a case still to run, to check
+  that the phone's own call begins the same way.
 - **Connected messenger calls met the rule's packets and steadiness with room; the bytes are the thin term.** In every
   window of every connected call both directions carried at least 23 packets and flowed in all five seconds. WhatsApp's
   quiet side (this side muted or silent) sent 25 to 33 packets of about 45 bytes; its four quietest windows carried
@@ -529,9 +543,20 @@ window 3 are, without a record of which side was muted and which was silent.
   open, IMO's camera with no microphone) and an app that sets the mode on purpose (decision 8); "Now" still shows them
   live.
 
-**A second session** is wanted only if a traffic test stays in the rule (the first two choices with the rule kept): then
-a WhatsApp video call with its camera off and on, a timed mute and a timed silence in each messenger, and an IMO voice
-call of over a minute, with the run as fixed. The lab build needs no change for it.
+**The maintainer's choice** (2026-12-21, «راه یک (پیشنهاد)», "option one, the recommended"): only the phone's own calls
+get the reduced record, counted from the phone's call mode to the next normal mode; an app's communication mode keeps
+its sessions' times and candidates; no traffic test ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-grant.md),
+amended 2026-12-21). With no traffic test, the messenger cases need no second session; the one case still wanted is a
+carrier call with Wi-Fi Calling off (above).
+
+**The check as amended.** `check.py` judges a call by the phone's own call since the amendment, and reports the traffic
+rule beside it (`rule_verdict`, `rule.tsv`, `sweep.tsv`); before Android 12, with no listener of the mode, a reading of a
+mode not the phone's ends the call (`episodes`). On the A56's run it judges both carrier calls' sessions as calls
+(criterion 4, 2 of 2) and every messenger session as no call (criterion 5, 13 of 13). Run again on the third CI run's
+files and the A40's (copies, the evidence left as it was), criterion 4 holds for the emulator's modem calls on every
+version (2 of 2 each) and criterion 5 for every other session, the fixture's synthetic call and the acknowledged UDP
+upload among them (Android 10, 31 of 31; 11, 37 of 37; 12, 40 of 40; 14, 15 and 16, 41 of 41 each; the A40, 10 of 10 and
+12 of 12); Android 10 still fails criterion 1, through its own list.
 
 ## What this means
 
@@ -554,27 +579,33 @@ call of over a minute, with the run as fixed. The lab build needs no change for 
   same list, so one of them names the wrong app first. The build's rule, from Android's own arbitration and these runs:
   where two sessions overlap and Android silenced one, the session with audio ranks the app in use (or the latest
   started) first and the silenced one the others, with a JVM test and the two-app cases as its check.
-- **The call rule is proposed, provisional;** an app can claim a call only through `MODE_IN_COMMUNICATION`, and the
-  proposed rule took an acknowledged UDP upload for a call. On the A56's real calls it read the connected WhatsApp and
-  IMO calls as calls but for one quiet window of a short IMO call, and both carrier calls as no call, since Samsung's
-  Android 17 shows the phone's own call mode for a second only; no byte term separated a quiet call from a ring. The
-  maintainer chooses how an app's own communication mode is kept (the choices above, and what the A56's calls say of
-  them).
+- **What counts as a call is the phone's own call** (ADR 0060, amended 2026-12-21, the maintainer's choice after the
+  A56's calls): from Android's report of one of the phone's call modes to the next normal mode, whatever modes come
+  between; a session under an app's own `MODE_IN_COMMUNICATION` is no call, and keeps its times and candidates; no
+  traffic test. Why, from this spike: the traffic rule took an acknowledged UDP upload for a call on every emulator, read
+  both carrier calls as no call and one quiet IMO window as no call, and no byte term separated a quiet call from a ring;
+  no app could obtain the phone's call mode (it asked and got `NORMAL` on 10 to 16 and the A40); and the candidates were
+  right in every real session. What it leaves open: the bearer of the phone's call (Wi-Fi Calling or VoLTE) is not told
+  apart, a carrier call with Wi-Fi Calling off is not yet run, and before Android 12 the end of a phone's call is read
+  only at each session's change (no listener of the mode).
 - **Android lets some apps out of sight use a sensor briefly or wholly:** a camera opened and cut within a second on 12,
   15 and 16, a camera for 4 s on 14, and a recording with audio from an app holding a broadcast open on 12 and 14. Each was
   logged as the use it was; such short sessions are real, and the log is right to show them.
-- **ADR 0060 is to be amended** for what the spike set (decision 1's rule and its unit, decision 2's kinds and order, the
-  context's "Who may record at all", DESIGN's BH2 row), once the A56's calls and the accessibility fixture have run: the
-  maintainer's to accept.
+- **ADR 0060 was amended on 2026-12-21 for what counts as a call** (decisions 1, 3, 6 and 8). Decision 2's kinds and
+  order, the context's "Who may record at all" and DESIGN's BH2 list of candidates wait for the accessibility fixture,
+  and are the maintainer's to accept.
 
 ## Not checked
 
 - Apps that target an older API level: the fixture targets 37, so it meets every version's limits on the background
   as a current app does; an app that targets less may be let record where it is not.
 - A real call: on the emulators the phone's own call is the emulator's modem's, and the fixture's synthetic call is the
-  fixture and the lab's peer in a voice call's rhythm. The real calls ran on the Galaxy A56 (Results); a WhatsApp video
-  call, a timed mute and silence, an IMO voice call of over a minute, a call forced over TCP and one through a chained
-  tool, and an app uploading while it records did not.
+  fixture and the lab's peer in a voice call's rhythm. The real calls ran on the Galaxy A56 (Results). Not run: a
+  carrier call with Wi-Fi Calling off (VoLTE or the circuit-switched network), which the phone's own call as ADR 0060
+  now counts it needs; the phone's own call on a maker other than Samsung; the end of a phone's call before Android 12,
+  where the mode is read only at each session's change. The messenger cases left (a video call's camera off and on, a
+  timed mute and silence, a call over TCP or through a chained tool, an app uploading while it records) mattered to the
+  traffic rule, which ADR 0060 no longer uses.
 - Face unlock: on the A40 its one attempt did not unlock and opened no camera the log saw; not measured.
 - Android 17: its emulator did not hold up on GitHub's runners (Where). Its route: one local run of `run.sh` on the gaps
   lab's Android 17 image, which ran there this week, at the maintainer's word and at a time the research lane does not
