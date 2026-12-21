@@ -97,7 +97,9 @@ else
     APK1="$FIXTURES/sensor-fixture-lab-phone.apk" APK2="$FIXTURES/sensor-fixture-lab-phone-second.apk"
 fi
 [ -f "$APK1" ] && [ -f "$APK2" ] || die "the fixture is not built: lab/sensor-fixture/build.sh$([ "$KIND" = emulator ] || echo ' --lab-phone')"
-case ,$CASES, in *,comm-*|*,echo-*) [ -n "$PEER" ] || die "the cases with traffic need --peer HOST:PORT" ;; esac
+case ,$CASES, in *,comm-echo*|*,comm-sparse*|*,comm-upload*|*,comm-camera-echo*|*,echo-*)
+    [ -n "$PEER" ] || die "the cases with traffic need --peer HOST:PORT" ;;
+esac
 
 # On CI, the image is the one pinned for its version (lab/sensor-log/emulator-images.tsv; scripts/emulator-image.sh pin
 # leaves its mark before the emulator starts), as scripts/emulator-shard.sh requires of the shards.
@@ -398,17 +400,56 @@ case_watch_torch() {
     torch_tap || true
     wait_done watch-torch 1 40
 }
-manual() { # $1 case, $2 what the maintainer does
-    local start end
-    [ "$ATTENDED" = 1 ] || { say "$1 needs the maintainer (--attended): skipped"; return 0; }
-    [ "$OBSERVED" = 1 ] || front "$FIX" "$1" --es do watch --es seconds 600
+# The phone's audio mode as its audio policy states it (AUDIO_MODE_NORMAL, AUDIO_MODE_IN_COMMUNICATION, ...): read only.
+phone_mode() { ad shell dumpsys media.audio_policy | tr -d '\r' | sed -n 's/^ *Phone state: *//p' | head -1; }
+# Face unlock (the maintainer at the phone, face recognition enrolled): the screen off, then woken at the lock screen,
+# which the maintainer unlocks by looking at it; the window is the case's mark (run.txt), for the observer's sessions.
+case_manual_face() {
+    local start end unlocked=no
+    [ "$ATTENDED" = 1 ] || { say "manual-face needs the maintainer (--attended): skipped"; return 0; }
+    [ "$OBSERVED" = 1 ] || front "$FIX" manual-face --es do watch --es seconds 150
+    screen_off
+    sleep 5
+    idle
+    ad shell input keyevent KEYCODE_WAKEUP
     start=$(device_ms)
-    read -r -p "== $1: $2; press Enter once it has ended. " _ </dev/tty
+    for _ in $(seq 1 120); do
+        grep -q 'isKeyguardShowing=true' <<<"$(ad shell dumpsys window | tr -d '\r')" || { unlocked=yes; break; }
+        sleep 1
+    done
+    sleep 5
     end=$(device_ms)
-    echo "mark $1 $start $end" >>"$OUT/run.txt"
+    echo "mark manual-face $start $end" >>"$OUT/run.txt"
+    echo "face unlocked $unlocked" >>"$OUT/run.txt"
+    say "manual-face: unlocked $unlocked"
 }
-case_manual_face() { manual manual-face "lock the phone, wait 5 s, wake it and unlock it with your face"; }
-case_manual_call() { manual manual-call "make a call of at least a minute through Jitsi or Meet between the project's own ends, the phone's screen off for part of it"; }
+# A real call through Jitsi or Meet between the project's own ends (the maintainer): the run waits up to 5 min for the
+# phone's audio mode to become a call's, then, driving nothing on the phone while the call is up, for it to be normal
+# again (at most 15 min); the window is the case's mark.
+case_manual_call() {
+    local start end mode seen=""
+    [ "$ATTENDED" = 1 ] || { say "manual-call needs the maintainer (--attended): skipped"; return 0; }
+    [ "$OBSERVED" = 1 ] || front "$FIX" manual-call --es do watch --es seconds 900
+    home
+    start=$(device_ms)
+    say "manual-call: waiting for the call (up to 5 min)"
+    for _ in $(seq 1 300); do
+        mode=$(phone_mode)
+        case $mode in *IN_COMMUNICATION* | *IN_CALL*) seen=$mode; break ;; esac
+        sleep 1
+    done
+    [ -n "$seen" ] || { say "manual-call: no call came up within 5 min"; echo "call manual-call none" >>"$OUT/run.txt"; return 1; }
+    say "manual-call: the call is up ($seen); waiting for its end (up to 15 min), driving nothing"
+    for _ in $(seq 1 900); do
+        [ "$(phone_mode)" != AUDIO_MODE_NORMAL ] || break
+        sleep 1
+    done
+    sleep 5
+    end=$(device_ms)
+    echo "mark manual-call $start $end" >>"$OUT/run.txt"
+    echo "call manual-call 2 $seen" >>"$OUT/run.txt"
+    say "manual-call: ended"
+}
 
 screen_on
 home

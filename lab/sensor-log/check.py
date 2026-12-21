@@ -394,6 +394,40 @@ def check(out, quiet=False):
                                       "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "holds": holds})
         rows.append(row)
 
+    # The manual cases' sessions (run.txt's marks: face unlock, the real call), which the fixture did not make: each
+    # with its call mode and verdict, a call's counted in criterion 4, its windows in the rule's table.
+    marks = []
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 4 and p[0] == "mark":
+                marks.append((p[1], int(p[2]), int(p[3])))
+    manual = []
+    for s in sessions:
+        if s["n"] in matched:
+            continue
+        case = next((c for c, lo, hi in marks if lo - 2000 <= s["start"] <= hi + 2000), None)
+        if case is None:
+            continue
+        matched.add(s["n"])
+        v, mode = verdict(s, timeline, events, exclude)
+        screen_off = "off" in (s.get("screen_start"), s.get("screen_end"))
+        logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
+        if v == "split":
+            logged_as = "partly-screen-off-without-call" if screen_off else "partly-call"
+        manual.append((case, s, mode, v, logged_as))
+        if CASE.get(case, ("", True, False))[2]:
+            counts["calls"][1] += 1
+            if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
+                fail("4 calls", f"{case} session {s['n']} ({s['kind']}): during the call, logged as {logged_as} (mode {mode}, {v})")
+            else:
+                counts["calls"][0] += 1
+        if mode == "communication":
+            for i, per, holds in windows(events, s["start"], s["end"], exclude):
+                for uid, c in sorted(per.items()):
+                    who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
+                    rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
+                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "holds": holds})
     unexplained = [s for s in sessions if s["n"] not in matched]
     sweep = []
     if events is not None:
@@ -425,6 +459,10 @@ def check(out, quiet=False):
         for key, label in names.items():
             got, of = counts[key]
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+        for case, s, mode, v, logged_as in manual:
+            lines.append(f"manual {case} n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} start={s['start']} "
+                         f"end={s['end']} screen={s.get('screen_start', '-')}/{s.get('screen_end', '-')} mode={mode} verdict={v} "
+                         f"logged_as={logged_as} candidates={s.get('candidates', '-')}")
         lines.append(f"sessions the fixture did not make: {len(unexplained)}")
         for s in unexplained:
             lines.append(f"  unexplained n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} "
@@ -605,6 +643,25 @@ def self_test():
         rule = open(os.path.join(out, "rule.tsv")).read().splitlines()
         assert any("comm-echo-off\t3\t0\tfixture\t250\t250" in r for r in rule), rule[:3]
         assert "r0" not in results and "session=99" not in results
+        # A manual call's session: the screen off, MODE_IN_COMMUNICATION, another app's two-way traffic in its windows.
+        with open(os.path.join(out, "run.txt"), "a") as f:
+            f.write(f"mark manual-call {t0 + 100000} {t0 + 112000}\n")
+        with open(os.path.join(out, "observer.txt"), "a") as f:
+            f.write(f"sensor-session n=7 kind=mic key=20 source=VOICE_COMMUNICATION start={t0 + 100500} end={t0 + 111000} "
+                    f"silenced={t0 + 100500}:false screen_start=off lock_start=locked mode_start=IN_COMMUNICATION screen_end=off "
+                    f"lock_end=locked mode_end=IN_COMMUNICATION candidates=other/fgs-typed/granted\n")
+        extra = []
+        for k in range(0, 10500, 20):
+            extra.append((100500 + k, 9, 10555, 120))
+            extra.append((100505 + k, 9, 10555, (1 << 31) | 120))
+        with open(os.path.join(out, "trace.bin"), "wb") as f:
+            f.write(struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records) + len(extra)) + body +
+                    b"".join(struct.pack("<IQII", *r) for r in extra))
+        check(out, quiet=True)
+        summary = open(os.path.join(out, "summary.txt")).read()
+        assert "PASS 4 no call logged as screen off without a call: 2 of 2" in summary, summary
+        assert "manual manual-call n=7 " in summary and "logged_as=call" in summary, summary
+        assert "sessions the fixture did not make: 1" in summary, summary
         # The phone's filter keeps the fixture's sessions and drops a session far from any use.
         with open(os.path.join(out, "run.txt"), "a") as f:
             f.write(f"mark manual-face {t0 + 90000} {t0 + 91000}\n")
