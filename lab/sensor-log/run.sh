@@ -66,19 +66,24 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
 
-# adb with the device's serial. Where a command fails and adb no longer sees the device, it waits up to 3 min for the
-# device and tries once more: the A40 leaves adb for a while when it is unlocked (its USB configuration changes as its
-# storage is opened to the computer), which stopped its runs of 2026-12-21 at their first unlock. A command that fails
+# adb with the device's serial, each command bounded at 90 s. Where a command fails and adb no longer sees the device,
+# or hangs, it waits up to 3 min for the device (after `adb reconnect` for a hang) and tries once more: the A40 leaves
+# adb for a while when it is unlocked, or stays listed while its shell no longer answers (its USB configuration changes
+# as its storage is opened to the computer), which stopped its runs of 2026-12-21 at their unlocks. A command that fails
 # with the device there (a permission Android 11 does not know, 255) is not tried again.
 ad() {
     local code=0
-    "$ADB" -s "$SERIAL" "$@" </dev/null || code=$?
+    timeout -k 5 90 "$ADB" -s "$SERIAL" "$@" </dev/null || code=$?
     [ "$code" != 0 ] || return 0
-    [ "$("$ADB" -s "$SERIAL" get-state </dev/null 2>/dev/null)" != device ] || return "$code"
-    [ ! -d "${OUT:-}" ] || echo "== adb lost the device at: $1 ${2:-} ${3:-}; waiting up to 3 min" >>"$OUT/run.log"
+    if [ "$code" != 124 ] && [ "$code" != 137 ]; then
+        [ "$("$ADB" -s "$SERIAL" get-state </dev/null 2>/dev/null)" != device ] || return "$code"
+    else
+        timeout 20 "$ADB" -s "$SERIAL" reconnect </dev/null >/dev/null 2>&1 || true
+    fi
+    [ ! -d "${OUT:-}" ] || echo "== adb lost the device at: $1 ${2:-} ${3:-} ($code); waiting up to 3 min" >>"$OUT/run.log"
     timeout 180 "$ADB" -s "$SERIAL" wait-for-device </dev/null >/dev/null 2>&1 || true
     sleep 2
-    "$ADB" -s "$SERIAL" "$@" </dev/null
+    timeout -k 5 90 "$ADB" -s "$SERIAL" "$@" </dev/null
 }
 say() { echo "== $*" | tee -a "$OUT/run.log"; }
 die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
