@@ -109,13 +109,17 @@ class SensorLog(private val bound: Int = 4000) {
  * The candidates of a session (ADR 0060, decision 2), ranked, never one named as known. The first proposal's order,
  * which the spike's record discusses: a foreground service whose declared type is the session's sensor, the app in use
  * (only while the screen is interactive), any other foreground service, the assistant, an app with an accessibility
- * service on, and the keyboard in use (only while the screen is interactive). Within a tier the latest first. An app
- * that Android says does not hold the sensor's permission goes below every one that does, still listed.
+ * service on, and the keyboard in use (only while the screen is interactive); and last, an app whose screen was left
+ * within [RECENT_MS], which Android may still let start a recording, and give it silence. Within a tier the latest
+ * first. An app that Android says does not hold the sensor's permission goes below every one that does, still listed.
  */
 object Candidates {
     /** The declared foreground service types (`ServiceInfo`) of the microphone and the camera. */
     const val TYPE_MICROPHONE = 128
     const val TYPE_CAMERA = 64
+
+    /** How long after an app's screen was left it stays a candidate, in the last tier. */
+    const val RECENT_MS = 120_000L
 
     enum class Reason(val word: String) {
         SERVICE_TYPED("fgs-typed"),
@@ -124,6 +128,7 @@ object Candidates {
         ASSISTANT("assistant"),
         ACCESSIBILITY("accessibility"),
         KEYBOARD("keyboard"),
+        RECENT("recently-used"),
     }
 
     /** A candidate: its package, every reason that names it, best first, and whether it holds the permission. */
@@ -135,6 +140,8 @@ object Candidates {
         val interactive: Boolean,
         /** Each package with an activity resumed and not stopped, with its latest resume. */
         val inUse: Map<String, Long>,
+        /** Each package whose activity stopped within [RECENT_MS] of the moment, with when. */
+        val recent: Map<String, Long> = emptyMap(),
         /** Each package with a foreground service running, its latest start and its services' declared types. */
         val services: Map<String, Pair<Long, Int>>,
         val assistant: String?,
@@ -162,6 +169,7 @@ object Candidates {
         add(input.assistant, Reason.ASSISTANT)
         for (app in input.accessibility) add(app, Reason.ACCESSIBILITY)
         if (input.interactive) add(input.keyboard, Reason.KEYBOARD)
+        for ((app, left) in input.recent) add(app, Reason.RECENT, left)
         return found.map { (app, reasons) -> Candidate(app, reasons.sorted(), input.granted(app)) }
             .sortedWith(
                 compareBy<Candidate> { if (it.granted == false) 1 else 0 }
@@ -183,12 +191,16 @@ class UsageView {
 
     private val resumed = HashMap<Pair<String, String?>, Long>()
     private val services = HashMap<Pair<String, String?>, Long>()
+    private val left = HashMap<String, Long>()
 
     fun apply(event: Event) {
         val key = event.app to event.className
         when (event.type) {
             RESUMED -> resumed[key] = event.time
-            STOPPED -> resumed.remove(key)
+            STOPPED -> {
+                resumed.remove(key)
+                left[event.app] = event.time
+            }
             SERVICE_START -> services[key] = event.time
             SERVICE_STOP -> services.remove(key)
             SHUTDOWN, STARTUP -> {
@@ -203,6 +215,12 @@ class UsageView {
 
     /** Each running foreground service, by package and class, and when it started. */
     fun services(): Map<Pair<String, String?>, Long> = HashMap(services)
+
+    /** Each package not in use whose screen was left within [within] before [now], and when. */
+    fun recent(now: Long, within: Long): Map<String, Long> {
+        val inUse = inUse().keys
+        return left.filter { (app, time) -> app !in inUse && time in (now - within)..now }
+    }
 
     companion object {
         const val RESUMED = 1

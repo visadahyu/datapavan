@@ -61,12 +61,14 @@ usage events since its last reading, the screen, the lock and the mode, and rank
 3. an app with any other foreground service;
 4. the assistant (`Settings.Secure` `assistant`, or `voice_interaction_service`, where Android lets an app read them);
 5. an app with an accessibility service on (`ENABLED_ACCESSIBILITY_SERVICES`);
-6. the keyboard in use (`DEFAULT_INPUT_METHOD`), only while the screen is interactive.
+6. the keyboard in use (`DEFAULT_INPUT_METHOD`), only while the screen is interactive;
+7. an app whose screen was left within the last two minutes, screen on or off: Android may still let such an app start
+   a recording from the background, and give it silence.
 
 Within a tier the latest first; an app that Android says does not hold the sensor's permission goes below every one
 that does, still listed; Datapavan itself, which holds neither permission, is never one. The ranking is ADR 0060
-decision 2's first proposal with the declared type and the permission added; this record says below whether the runs
-keep it. On a phone the dump shows every package that is not the project's as `other`.
+decision 2's first proposal with the declared type, the permission and the last tier added; this record says below
+whether the runs keep it. On a phone the dump shows every package that is not the project's as `other`.
 
 ### The cases and the check (`lab/sensor-log`)
 

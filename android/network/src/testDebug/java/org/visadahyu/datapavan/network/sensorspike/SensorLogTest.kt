@@ -68,7 +68,19 @@ class SensorLogTest {
         assistant: String? = null,
         accessibility: Set<String> = emptySet(),
         denied: Set<String> = emptySet(),
-    ) = Candidates.Input(kind, interactive, inUse, services, assistant, accessibility, keyboard, { it !in denied }, setOf("advanced"))
+        recent: Map<String, Long> = emptyMap(),
+    ) = Candidates.Input(
+        kind = kind,
+        interactive = interactive,
+        inUse = inUse,
+        recent = recent,
+        services = services,
+        assistant = assistant,
+        accessibility = accessibility,
+        keyboard = keyboard,
+        granted = { it !in denied },
+        never = setOf("advanced"),
+    )
 
     @Test
     fun aServiceOfTheSensorsTypeComesFirstThenTheAppInUse() {
@@ -122,6 +134,22 @@ class SensorLogTest {
         )
         assertEquals(listOf("fixture", "launcher"), ranked.map { it.app })
         assertEquals(false, ranked.last().granted)
+    }
+
+    @Test
+    fun anAppLeftAMomentAgoIsTheLastCandidateEvenWithTheScreenOff() {
+        val ranked = Candidates.rank(
+            input(interactive = false, keyboard = "keys", recent = mapOf("fixture" to 90L, "older" to 80L), services = mapOf("music" to (5L to 2))),
+        )
+        assertEquals(listOf("music", "fixture", "older"), ranked.map { it.app })
+        assertEquals(listOf(Candidates.Reason.RECENT), ranked[1].reasons)
+        val view = UsageView()
+        view.apply(UsageView.Event(1_000, UsageView.RESUMED, "fixture", "F"))
+        view.apply(UsageView.Event(2_000, UsageView.STOPPED, "fixture", "F"))
+        view.apply(UsageView.Event(3_000, UsageView.RESUMED, "launcher", "L"))
+        view.apply(UsageView.Event(3_500, UsageView.STOPPED, "launcher", "L2"))
+        assertEquals("left, and not in use since", mapOf("fixture" to 2_000L), view.recent(10_000, Candidates.RECENT_MS))
+        assertTrue("too long ago", view.recent(2_000 + Candidates.RECENT_MS + 1, Candidates.RECENT_MS).isEmpty())
     }
 
     @Test

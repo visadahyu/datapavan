@@ -241,6 +241,7 @@ internal object SensorSpike {
                 kind = kind,
                 interactive = interactive,
                 inUse = view.inUse(),
+                recent = view.recent(time, Candidates.RECENT_MS),
                 services = services,
                 assistant = component(secure("assistant").first) ?: component(secure("voice_interaction_service").first),
                 accessibility = secure(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).first.orEmpty().split(':')
