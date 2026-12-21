@@ -43,17 +43,77 @@ new_flows() {
 }
 
 # True when the quiet gate's reading $1 is within its threshold (M1's pre-registration, corrected 2026-12-21): its
-# "wait=<p>%", the share of the time the emulator's threads were runnable that they spent waiting for a CPU since the
-# gate's last check, at most 5 %. A reading without that number (none yet, "-", or no threads) is never within it.
-QUIET_WAIT_MAX=5
+# "cores=<p>%", the use of every process but the emulator on the emulator's CPUs since the gate's last check, as a
+# share of one thread, at most 100 %. A reading without that number (none yet, "-", or "none") is never within it.
+QUIET_CORES_MAX=100
 quiet_within() {
-    awk -v sample="$1" -v max="$QUIET_WAIT_MAX" 'BEGIN {
+    awk -v sample="$1" -v max="$QUIET_CORES_MAX" 'BEGIN {
         n = split(sample, f, / +/)
-        for (i = 1; i <= n; i++) if (f[i] ~ /^wait=[0-9]+(\.[0-9]+)?%$/) { v = f[i]; sub(/^wait=/, "", v); sub(/%$/, "", v); found = 1 }
+        for (i = 1; i <= n; i++) if (f[i] ~ /^cores=[0-9]+(\.[0-9]+)?%$/) { v = f[i]; sub(/^cores=/, "", v); sub(/%$/, "", v); found = 1 }
         exit !(found && v + 0 <= max + 0) }'
 }
 
-# The gate's reading of the emulator's threads: those of the cgroup $1 (the emulator's scope; its cgroup.threads),
+# The gate's reading of the others on the emulator's CPUs: the CPUs of the list $2 ("8-11,20-23"), every column of
+# their use in /proc/stat (user, nice, system, irq, softirq, steal; guest time is inside user), less the use of the
+# emulator's own cgroup $1 (its cpu.stat usage_usec, every thread of the scope, which runs on those CPUs alone), from
+# the last reading, which the state file $3 keeps, to this one, over the time between them. It prints
+# "cores=<p>% span=<s>s": the others' use as a share of one thread (never below 0), and the seconds read; "cores=-
+# span=-" at the first reading (no state yet); "cores=none" when the cgroup or /proc/stat cannot be read or no time
+# passed. The tests give their own /proc (GAPS_QUIET_PROC) and clock (GAPS_QUIET_NOW, seconds).
+quiet_others_of() {
+    python3 -I - "$1" "$2" "$3" <<'PY'
+import os, sys, time
+scope, cpus, state = sys.argv[1], sys.argv[2], sys.argv[3]
+proc = os.environ.get("GAPS_QUIET_PROC", "/proc")
+now_s = float(os.environ.get("GAPS_QUIET_NOW") or time.monotonic())
+def expand(text):
+    out = set()
+    for part in text.strip().split(","):
+        if part:
+            a, _, b = part.partition("-")
+            out.update(range(int(a), int(b or a) + 1))
+    return out
+want = expand(cpus)
+ticks = os.sysconf("SC_CLK_TCK")
+try:
+    busy = 0
+    seen = set()
+    with open(f"{proc}/stat") as f:
+        for line in f:
+            k = line.split()
+            if k[0].startswith("cpu") and k[0] != "cpu" and int(k[0][3:]) in want:
+                v = [int(x) for x in k[1:9]]
+                busy += v[0] + v[1] + v[2] + v[5] + v[6] + v[7]
+                seen.add(int(k[0][3:]))
+    if not want or seen != want:
+        raise ValueError("a CPU of the list is not in /proc/stat")
+    with open(f"{scope}/cpu.stat") as f:
+        own = next(int(l.split()[1]) for l in f if l.startswith("usage_usec "))
+except (OSError, ValueError, StopIteration, IndexError):
+    print("cores=none")
+    sys.exit(0)
+busy_us = busy * 1_000_000 // ticks
+try:
+    with open(state) as f:
+        last_s, last_busy, last_own = f.read().split()
+    last = (float(last_s), int(last_busy), int(last_own))
+except (OSError, ValueError):
+    last = None
+with open(state, "w") as f:
+    f.write(f"{now_s} {busy_us} {own}\n")
+if last is None:
+    print("cores=- span=-")
+    sys.exit(0)
+span = now_s - last[0]
+if span <= 0:
+    print("cores=none")
+    sys.exit(0)
+others = max(0, (busy_us - last[1]) - (own - last[2]))
+print(f"cores={100 * others / 1e6 / span:.1f}% span={span:.1f}s")
+PY
+}
+
+# A reading recorded beside the gate: the emulator's threads, those of the cgroup $1 (its scope; its cgroup.threads),
 # each thread's time on a CPU and time runnable but waiting for one (the kernel's /proc/<tid>/schedstat), from the last
 # reading, which the state file $2 keeps, to this one: a thread new since then counts from its start, a thread whose
 # counters went down (its number used again) is left out, and a thread gone since then is lost. It prints

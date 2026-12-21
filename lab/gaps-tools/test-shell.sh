@@ -108,14 +108,34 @@ expect 124 "$code" "a start that never answers ends at its bound"
 contains "$err" "did not return within 1 s" "the bound's line"
 [ $((SECONDS - started)) -lt 10 ] || fail "the bound did not stop the hung start"
 ok
-quiet_within "wait=0.4% run=12.0s threads=40 load=7.50 other=900% siblings=600%" ||
-    fail "the load, the machine's others and the siblings are recorded, not judged"
-quiet_within "wait=5.0% run=3.0s threads=40 load=0.10 other=0% siblings=0%" || fail "5 % exactly is within the gate"
-quiet_within "wait=5.1% run=3.0s threads=40 load=0.10 other=0% siblings=0%" && fail "above 5 %, the emulator waited too long"
-quiet_within "wait=12% run=3.0s threads=40" && fail "a share without decimals is read too"
-quiet_within "wait=- run=- threads=40 load=0.10 other=0% siblings=0%" && fail "the first reading judges nothing and is never within"
-quiet_within "wait=none load=0.10 other=0% siblings=0%" && fail "no thread read is never within"
-quiet_within "load=0.10 other=20% cores=20% niced=0%" && fail "a sample of the gate before (no wait) is never within"
+quiet_within "cores=15.0% span=60.0s wait=60.0% run=12.0s threads=300 load=7.50 other=900% siblings=600%" ||
+    fail "the emulator's waiting, the load, the machine's others and the siblings are recorded, not judged"
+quiet_within "cores=100% span=60.0s" || fail "one thread exactly is within the gate"
+quiet_within "cores=100.1% span=60.0s" && fail "above one thread of others on the emulator's CPUs"
+quiet_within "cores=140% span=60.0s" && fail "a share without decimals is read too"
+quiet_within "cores=- span=- wait=- run=- threads=300" && fail "the first reading judges nothing and is never within"
+quiet_within "cores=none wait=1.0%" && fail "no reading of the CPUs is never within"
+quiet_within "wait=1.0% run=3.0s threads=40 load=0.10 other=0% siblings=0%" && fail "a reading without the others' use is never within"
+ok
+# The others on the emulator's CPUs 8 and 9: their whole use in /proc/stat less the scope's cpu.stat, ticks at 100 a
+# second, over the clock given.
+mkdir -p "$H/cpus" "$H/emuscope"
+cpu_stat() { printf 'cpu  0 0 0 0 0 0 0 0 0 0\ncpu7 999 0 0 0 0 0 0 0 0 0\ncpu8 %s 0 0 0 0 0 0 0\ncpu9 %s 0 0 0 0 0 0 0\n' "$1" "$2" >"$H/cpus/stat"; }
+others() { GAPS_QUIET_PROC="$H/cpus" GAPS_QUIET_NOW=$1 quiet_others_of "$H/emuscope" 8-9 "$H/cores.state"; }
+rm -f "$H/cores.state"
+cpu_stat "100 0 100" "100 0 100"; printf 'usage_usec 1000000\nuser_usec 1\n' >"$H/emuscope/cpu.stat"
+expect "cores=- span=-" "$(others 1000)" "the first reading sets the start"
+# 7 s of the two CPUs' use in 10 s (niced included), 5.5 s of them the emulator's: 1.5 s of others, 15 % of a thread.
+cpu_stat "400 100 100" "300 0 200"; printf 'usage_usec 6500000\n' >"$H/emuscope/cpu.stat"
+expect "cores=15.0% span=10.0s" "$(others 1010)" "the CPUs' use less the emulator's, over the time between readings"
+# The scope's count ahead of the CPUs' (read a moment apart): never below 0.
+cpu_stat "450 100 150" "300 0 200"; printf 'usage_usec 8500000\n' >"$H/emuscope/cpu.stat"
+expect "cores=0.0% span=10.0s" "$(others 1020)" "no use below 0"
+expect "cores=none" "$(others 1020)" "no time between readings"
+expect "cores=none" "$(GAPS_QUIET_PROC="$H/cpus" GAPS_QUIET_NOW=1030 quiet_others_of "$H/emuscope" 8-10 "$H/cores.state")" "a CPU of the list missing from /proc/stat"
+expect "cores=none" "$(GAPS_QUIET_PROC="$H/cpus" GAPS_QUIET_NOW=1030 quiet_others_of "$H/no-scope" 8-9 "$H/cores.state")" "a scope that cannot be read"
+echo "garbage" >"$H/cores.state"
+expect "cores=- span=-" "$(others 1040)" "a state that cannot be read starts again"
 ok
 # The emulator's threads: a scope's cgroup.threads and each thread's schedstat (on-CPU ns, waiting ns, slices).
 mkdir -p "$H/scope" "$H/sched/11" "$H/sched/12" "$H/sched/13"

@@ -393,3 +393,4 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-21T08:01:20Z,20261221T075558Z-carried-by-system-api37-cache,carried-by-system,37,cache,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,failed,exit 143 at boot 1 of 10 (advanced): exit 0 at start
 2026-12-21T08:16:45Z,20261221T081559Z-carried-by-system-api37-cache,carried-by-system,37,cache,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,failed,exit 1 at boot 1 of 1 (advanced): exit 1 at boot; what it wrote could not all be read for triggers
 2026-12-21T08:23:58Z,20261221T081704Z-carried-by-system-api37-cache,carried-by-system,37,cache,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
+2026-12-21T08:58:41Z,20261221T085152Z-carried-by-system-api37-cache,carried-by-system,37,cache,smoke,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build

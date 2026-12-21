@@ -554,21 +554,22 @@ case $BEHAVIOUR in
 esac
 
 # The quiet gate of a timing run (M1's pre-registration, corrected 2026-12-21): the emulator runs in a scope of its
-# own at CPU weight 10000 (every other unit has 100), and at every check around a timing phase the gate reads how long
-# its threads waited for a CPU while runnable since the last check (lab/gaps-lib.sh's quiet_wait_of): at most 5 % of
-# that runnable time (quiet_within), or the boot is "quiet no" and stops (a smoke run only records it). The first check
-# of a boot sets the reading's start. Beside each reading, recorded and never judged: the one-minute load, the
-# processes other than the run's own over the whole machine (the gate before the correction), and the use of the
-# emulator's threads' SMT siblings, which a busy sibling slows and the weight does not govern. The run's own: the
-# emulator and its children, this script and all it started (adb's calls, the lab's server, logcat). The adb server
-# is not: it serves every device on the machine, another lane's phone too, so its use counts as the others'.
+# own (lab/gaps-lib.sh's in_scope), held to its CPUs ($CORES), and at every check around a timing phase the gate reads
+# the use of everything else on those CPUs since the last check, the CPUs' whole use less the scope's own
+# (quiet_others_of): at most 100 % of one thread (quiet_within), or the boot is "quiet no" and stops (a smoke run only
+# records it). The first check of a boot sets the reading's start. Beside each reading, recorded and never judged:
+# the emulator's threads' waiting for a CPU (quiet_wait_of; mostly their own waiting for each other), the one-minute
+# load, the processes other than the run's own over the whole machine (the gate before the correction), and the use
+# of the emulator's CPUs' SMT siblings outside its list. The run's own: the emulator and its children, this script and
+# all it started (adb's calls, the lab's server, logcat). The adb server is not: it serves every device on the machine,
+# another lane's phone too, so its use counts as the others'.
 QUIET=yes
 EMU_PID=""
 QUIET_SCOPE=""
 QUIET_WEIGHT=10000
 QUIET_SIBLINGS=$(quiet_siblings "$CORES")
 quiet_sample() { quiet_sample_of "$QUIET_SIBLINGS" "$$" "${EMU_PID:-0}"; }
-# quiet_within, quiet_wait_of and quiet_sample_of are lab/gaps-lib.sh's. Before boot the computer is read and
+# quiet_within, quiet_others_of, quiet_wait_of and quiet_sample_of are lab/gaps-lib.sh's. Before boot the computer is read and
 # recorded only (before 2026-12-21 the run waited there for a quiet computer, at most 20 minutes).
 QUIET_BEFORE=-
 [ "$TIMING" = no ] || QUIET_BEFORE="$(quiet_sample) (recorded)"
@@ -580,7 +581,7 @@ mkdir -p "$OUT" "$KEEP"
 OUT=$(cd "$OUT" && pwd)
 STAGE=boot
 # The quiet gate's reading starts with each boot (its first check sets it).
-rm -f "$KEEP/quiet-wait.state"
+rm -f "$KEEP/quiet-cores.state" "$KEEP/quiet-wait.state"
 
 # Whether this run's emulator is the only one: checked at the start, after boot, around each timing step and
 # at the end, and recorded for every run; a timing run, or one of indicators, that is not alone stops (ADR 0048,
@@ -593,23 +594,24 @@ check_alone() {
     ALONE=no
     [ "$MUST_ALONE" = no ] || { echo "another emulator runs ($1), and this run must run alone: run it again" >&2; exit 1; }
 }
-# The quiet gate around a timing phase ($1 names it): the emulator's threads' waiting since the last check, with the
-# computer's use beside it, recorded on a line of run.txt; above the threshold, the boot is "quiet no" and stops (a
-# smoke run only records it). The first check of a boot sets the reading's start and judges nothing.
+# The quiet gate around a timing phase ($1 names it): the others' use of the emulator's CPUs since the last check, with
+# the emulator's waiting and the computer's use beside it, recorded on a line of run.txt; above the threshold, the boot
+# is "quiet no" and stops (a smoke run only records it). The first check of a boot sets the reading's start and judges
+# nothing.
 quiet_check() {
     [ "$TIMING" = yes ] || return 0
-    local wait sample
-    wait=$(quiet_wait_of "$QUIET_SCOPE" "$KEEP/quiet-wait.state")
-    sample="$wait $(quiet_sample)"
+    local cores sample
+    cores=$(quiet_others_of "$QUIET_SCOPE" "$CORES" "$KEEP/quiet-cores.state")
+    sample="$cores $(quiet_wait_of "$QUIET_SCOPE" "$KEEP/quiet-wait.state") $(quiet_sample)"
     echo "quiet_$1 $sample" >>"$OUT/run.txt"
-    case $wait in "wait=- "*) return 0 ;; esac
+    case $cores in "cores=- "*) return 0 ;; esac
     quiet_within "$sample" && return 0
     QUIET=no
     [ "$PURPOSE" != smoke ] || return 0
     echo "quiet no" >>"$OUT/run.txt"
     LEDGER_EVENT=quiet-no
     LEDGER_DETAIL="$1: $sample"
-    echo "the emulator waited for a CPU above the quiet gate's threshold at $1 ($sample): run it again" >&2
+    echo "other work used the emulator's CPUs above the quiet gate's threshold at $1 ($sample): run it again" >&2
     exit 1
 }
 
@@ -773,7 +775,7 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     echo "run runs/$ATTEMPT/$(basename "$OUT")"
     beside before
     if [ "$TIMING" = yes ]; then
-        echo "quiet_threshold wait<=${QUIET_WAIT_MAX}% (the emulator's threads, in a scope of CPU weight $QUIET_WEIGHT; load1, other and siblings ${QUIET_SIBLINGS:--} recorded; corrected 2026-12-21)"
+        echo "quiet_threshold cores<=${QUIET_CORES_MAX}% (the others' use of the emulator's CPUs $CORES, its own scope's left out; its waiting, load1, other and siblings ${QUIET_SIBLINGS:--} recorded; corrected 2026-12-21)"
         echo "quiet_before $QUIET_BEFORE"
     fi
 } >"$OUT/run.txt"
