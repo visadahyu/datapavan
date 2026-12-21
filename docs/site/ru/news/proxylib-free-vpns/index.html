@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
 <meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14161C" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через SDK для …">
+<meta name="description" content="Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через скрытую …">
 <link rel="canonical" href="https://datapavan.org/ru/news/proxylib-free-vpns/">
 <link rel="alternate" hreflang="en" href="https://datapavan.org/news/proxylib-free-vpns/">
 <link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/proxylib-free-vpns/">
@@ -25,7 +25,7 @@
 <link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/proxylib-free-vpns/">
 <meta property="og:site_name" content="Datapavan">
 <meta property="og:title" content="Бесплатные VPN-приложения в Google Play тайно превращали телефоны в прокси · Датапаван · Datapavan">
-<meta property="og:description" content="Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через SDK для …">
+<meta property="og:description" content="Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через скрытую …">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://datapavan.org/ru/news/proxylib-free-vpns/">
 <meta property="article:published_time" content="2024-03-26">
@@ -263,8 +263,27 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <p class="meta"><time datetime="2024-03-26" itemprop="datePublished">26 марта 2024 г.</time></p><p class="tags">Рубрики: <a href="../../../ru/news/category/vpns/"><span itemprop="articleSection">VPN и инструменты обхода блокировок</span></a>, <a href="../../../ru/news/category/malware/"><span itemprop="articleSection">Вредоносные программы</span></a></p>
 <meta itemprop="inLanguage" content="ru"><meta itemprop="url" content="https://datapavan.org/ru/news/proxylib-free-vpns/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/ru/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через SDK для монетизации от LumiApps. Google удалила все 28 и заявила, что Play Protect их отключает.</p><p>Бесплатный VPN может использовать ваше соединение для чужого трафика, а признаками могут быть только медленный интернет или заблокированные сайты.</p><p><b>Оспаривается:</b> Связь с продавцом прокси Asocks — это собственная оценка HUMAN, и неясно, насколько разработчики приложений были в курсе.</p>
-<p class="src">Источник: <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/" rel="noreferrer">BleepingComputer (on HUMAN&#39;s research)</a> · <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies" rel="noreferrer">Malwarebytes</a></p>
+<p class="lede">Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через скрытую библиотеку кода PROXYLIB, которую позже LumiApps также предлагала разработчикам приложений как SDK для монетизации. Google удалила все 28 и заявила, что Play Protect их отключает.</p><p>Бесплатный VPN может использовать ваше соединение для чужого трафика, а признаками могут быть только медленный интернет или заблокированные сайты.</p><p><b>Оспаривается:</b> Связь с продавцом прокси Asocks — это собственная оценка HUMAN, и неясно, насколько разработчики приложений были в курсе.</p>
+<h2 id="предыстория">Предыстория</h2>
+<p>Сеть резидентных прокси продаёт использование интернет-подключений обычных людей, чтобы трафик её клиентов выглядел так, будто идёт с домашних адресов. HUMAN, компания по безопасности, отмечает, что преступники используют такие сети, чтобы скрывать подбор паролей методом password spraying, рекламное мошенничество и credential stuffing (перебор украденных учётных данных), и что некоторые из этих сетей строятся путём внедрения скрытого кода в приложения, которые люди устанавливают, ничего не подозревая.</p>
+<h2 id="что-произошло">Что произошло</h2>
+<p>В мае 2023 года исследователи измерительной компании IAS обнаружили, что бесплатное VPN-приложение Oko VPN превращало телефоны, на которых оно работало, в прокси-узлы; Google удалила его из Google Play. Опираясь на это, команда Satori компании HUMAN нашла в Google Play ещё 28 приложений с той же скрытой библиотекой кода, которую назвала PROXYLIB, и опубликовала свои выводы 26 марта 2024 года. Malwarebytes сообщает, что 17 из 28 были бесплатными VPN.</p>
+<p>При запуске такое приложение регистрировало телефон на управляющем сервере и открывало постоянное соединение, через которое без ведома пользователя пропускался чужой веб-трафик. Код перезапускался вместе с телефоном и работал как служба переднего плана, чтобы оставаться активным.</p>
+<p>С конца мая 2023 года HUMAN видела более позднюю версию, которую LumiApps предлагала как SDK для «монетизации» и которая использовала ту же серверную инфраструктуру. Разработчики приложений могли встроить его в свои приложения, а любой желающий мог загрузить установочный файл приложения, чтобы в него добавили SDK, без исходного кода. HUMAN нашла сотни приложений с ним в сторонних хранилищах приложений, в основном модифицированные версии известных приложений, а также нескольких разработчиков, которые встроили его в приложения в Google Play. HUMAN также нашла доказательства связи PROXYLIB с Asocks, компанией, продающей резидентные прокси: она видела, как запросы к Asocks выходили через её собственный заражённый тестовый телефон.</p>
+<p>После исследования HUMAN Google удалила 28 приложений из Google Play. HUMAN говорит, что Google Play Protect, по умолчанию включённый на устройствах Android с сервисами Google Play, теперь защищает пользователей от PROXYLIB и может предупреждать о таких приложениях или блокировать их, даже если они получены не из Google Play.</p>
+<h2 id="кого-это-касается">Кого это касается</h2>
+<p>Пользователи Android, установившие одно из 28 приложений из Google Play, большинство из которых были бесплатными VPN, или одно из модифицированных приложений с SDK от LumiApps со сторонних сайтов. Список имён пакетов HUMAN включает такие приложения, как com.okovpn.app, com.yellowflashvpn, com.fastflyvpn и com.turbotunnelvpn. HUMAN установила, что версия Oko VPN для iOS не была вредоносной.</p>
+<h2 id="что-можно-сделать">Что можно сделать</h2>
+<p>Malwarebytes советует удалить любое из перечисленных приложений, установленное до их удаления из Google Play, не устанавливать приложения со сторонних сайтов и не устанавливать бесплатные VPN. Компания отмечает, что пострадавшие могут заметить медленный интернет, потому что их трафиком пользуются другие, и что их IP-адрес может в какой-то момент оказаться заблокирован сайтами. HUMAN указывает на Google Play Protect, по умолчанию включённый на устройствах с сервисами Google Play.</p>
+<h2 id="что-оспаривается-или-неизвестно">Что оспаривается или неизвестно</h2>
+<p>Связь с Asocks — это оценка HUMAN: компания говорит, что считает, что операторы продают доступ через Asocks. HUMAN отмечает, что на сайте Asocks нет сведений о том, как она получает свои резидентные прокси. Сколько знал разработчик каждого приложения, неясно: сервис LumiApps позволял любому добавить SDK в существующее приложение. Сколько телефонов было подключено к сети, в отчёте HUMAN не указано.</p>
+<h2 id="источники">Источники</h2>
+<ul>
+<li>BleepingComputer, <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/">материал о бесплатных VPN-приложениях в Google Play, превращавших телефоны в прокси</a>, март 2024 г.</li>
+<li>Malwarebytes, <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies">Free VPN apps turn Android phones into criminal proxies</a>, 1 апреля 2024 г.</li>
+<li>HUMAN Satori Threat Intelligence, <a href="https://www.humansecurity.com/learn/blog/satori-threat-intelligence-alert-proxylib-and-lumiapps-transform-mobile-devices-into-proxy-nodes/">PROXYLIB and LumiApps Transform Mobile Devices into Proxy Nodes</a>, 26 марта 2024 г.</li>
+</ul>
+
 <p class="back end"><a href="../../../ru/news/">Все новости</a></p>
 </article></div></section></main>
 

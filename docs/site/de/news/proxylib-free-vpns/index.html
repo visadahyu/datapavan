@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
 <meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14161C" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über ein Monetarisierungs-SDK von LumiApps zu …">
+<meta name="description" content="Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über eine versteckte Code-Bibliothek, PROXYLIB, zu …">
 <link rel="canonical" href="https://datapavan.org/de/news/proxylib-free-vpns/">
 <link rel="alternate" hreflang="en" href="https://datapavan.org/news/proxylib-free-vpns/">
 <link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/proxylib-free-vpns/">
@@ -25,7 +25,7 @@
 <link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/proxylib-free-vpns/">
 <meta property="og:site_name" content="Datapavan">
 <meta property="og:title" content="Kostenlose VPN-Apps bei Google Play machten Telefone heimlich zu Proxys · Datapavan">
-<meta property="og:description" content="Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über ein Monetarisierungs-SDK von LumiApps zu …">
+<meta property="og:description" content="Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über eine versteckte Code-Bibliothek, PROXYLIB, zu …">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://datapavan.org/de/news/proxylib-free-vpns/">
 <meta property="article:published_time" content="2024-03-26">
@@ -266,8 +266,27 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <p class="meta"><time datetime="2024-03-26" itemprop="datePublished">26. März 2024</time></p><p class="tags">Kategorien: <a href="../../../de/news/category/vpns/"><span itemprop="articleSection">VPNs und Umgehungswerkzeuge</span></a>, <a href="../../../de/news/category/malware/"><span itemprop="articleSection">Schadsoftware</span></a></p>
 <meta itemprop="inLanguage" content="de"><meta itemprop="url" content="https://datapavan.org/de/news/proxylib-free-vpns/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/de/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über ein Monetarisierungs-SDK von LumiApps zu Proxy-Knoten machten. Google entfernte alle 28 und erklärte, Play Protect deaktiviere sie.</p><p>Ein kostenloses VPN kann Ihre Verbindung für den Datenverkehr anderer nutzen, und die Anzeichen sind womöglich nur langsames Internet oder gesperrte Seiten.</p><p><b>Umstritten:</b> Die Verbindung zum Proxy-Verkäufer Asocks ist die eigene Einschätzung von HUMAN, und es ist unklar, wie viel die Entwickler der Apps wussten.</p>
-<p class="src">Quelle: <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/" rel="noreferrer">BleepingComputer (on HUMAN&#39;s research)</a> · <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies" rel="noreferrer">Malwarebytes</a></p>
+<p class="lede">Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über eine versteckte Code-Bibliothek, PROXYLIB, zu Proxy-Knoten machten; LumiApps bot sie später auch App-Herstellern als Monetarisierungs-SDK an. Google entfernte alle 28 und erklärte, Play Protect deaktiviere sie.</p><p>Ein kostenloses VPN kann Ihre Verbindung für den Datenverkehr anderer nutzen, und die Anzeichen sind womöglich nur langsames Internet oder gesperrte Seiten.</p><p><b>Umstritten:</b> Die Verbindung zum Proxy-Verkäufer Asocks ist die eigene Einschätzung von HUMAN, und es ist unklar, wie viel die Entwickler der Apps wussten.</p>
+<h2 id="hintergrund">Hintergrund</h2>
+<p>Ein Residential-Proxy-Netz verkauft die Nutzung der Internetanschlüsse gewöhnlicher Menschen, damit der Datenverkehr seiner Kunden von Heimadressen zu kommen scheint. HUMAN, ein Sicherheitsunternehmen, merkt an, dass Kriminelle solche Netze nutzen, um Password Spraying, Werbebetrug und Credential Stuffing zu verschleiern, und dass manche dieser Netze aufgebaut werden, indem versteckter Code in Apps gesteckt wird, die Menschen unwissentlich installieren.</p>
+<h2 id="was-geschah">Was geschah</h2>
+<p>Im Mai 2023 fanden Forscher eines Messunternehmens, IAS, heraus, dass eine kostenlose VPN-App, Oko VPN, die Telefone, auf denen sie lief, zu Proxy-Knoten machte; Google entfernte sie aus Google Play. Darauf aufbauend fand das Satori-Team von HUMAN 28 weitere Apps bei Google Play mit derselben versteckten Code-Bibliothek, die es PROXYLIB nannte, und veröffentlichte seine Befunde am 26. März 2024. Malwarebytes berichtet, dass 17 der 28 kostenlose VPNs waren.</p>
+<p>Startete eine dieser Apps, registrierte sie das Telefon bei einem Steuerserver und öffnete eine dauerhafte Verbindung, über die der Webverkehr anderer Menschen weitergeleitet wurde, ohne dass der Nutzer davon wusste. Der Code startete mit dem Telefon neu und lief als Vordergrunddienst, um aktiv zu bleiben.</p>
+<p>Ab Ende Mai 2023 sah HUMAN eine spätere Version, die LumiApps als „Monetarisierungs“-SDK anbot und die dieselbe Serverinfrastruktur nutzte. App-Hersteller konnten es in ihre Apps einbauen, und jeder konnte die Installationsdatei einer App hochladen, um das SDK ohne den Quellcode hinzufügen zu lassen. HUMAN fand Hunderte Apps mit dem SDK in App-Verzeichnissen Dritter, meist veränderte Versionen bekannter Apps, und mehrere Entwickler, die es in Apps bei Google Play eingebaut hatten. HUMAN fand außerdem Belege, die PROXYLIB mit Asocks verbinden, einem Unternehmen, das Residential Proxys verkauft: Es sah Anfragen an Asocks über sein eigenes infiziertes Testtelefon hinausgehen.</p>
+<p>Nach der Forschung von HUMAN entfernte Google die 28 Apps aus Google Play. Laut HUMAN schützt Google Play Protect, auf Android-Geräten mit Google-Play-Diensten standardmäßig aktiv, Nutzer nun vor PROXYLIB und kann vor solchen Apps warnen oder sie blockieren, auch wenn sie von außerhalb von Google Play stammen.</p>
+<h2 id="wer-betroffen-ist">Wer betroffen ist</h2>
+<p>Android-Nutzer, die eine der 28 Apps aus Google Play installiert haben, die meisten davon kostenlose VPNs, oder eine der veränderten Apps mit dem SDK von LumiApps von Websites Dritter. Die Liste der Paketnamen von HUMAN enthält Apps wie com.okovpn.app, com.yellowflashvpn, com.fastflyvpn und com.turbotunnelvpn. HUMAN stellte fest, dass die iOS-Version von Oko VPN nicht bösartig war.</p>
+<h2 id="was-man-tun-kann">Was man tun kann</h2>
+<p>Malwarebytes rät, jede der aufgeführten Apps zu deinstallieren, die vor ihrer Entfernung aus Google Play installiert wurde, keine Apps von Websites Dritter zu installieren und keine kostenlosen VPNs zu installieren. Es merkt an, dass Betroffene langsames Internet bemerken könnten, weil andere ihre Bandbreite nutzen, und dass ihre IP-Adresse irgendwann von Websites gesperrt werden könnte. HUMAN verweist auf Google Play Protect, das auf Geräten mit Google-Play-Diensten standardmäßig aktiv ist.</p>
+<h2 id="was-umstritten-oder-unbekannt-ist">Was umstritten oder unbekannt ist</h2>
+<p>Die Verbindung zu Asocks ist eine Einschätzung von HUMAN: Es sagt, es gehe davon aus, dass die Betreiber den Zugang über Asocks verkaufen. Die Website von Asocks gibt keine Auskunft darüber, wie seine Residential Proxys beschafft werden, merkt HUMAN an. Wie viel der Entwickler jeder App wusste, ist nicht klar: Der Dienst von LumiApps erlaubte es jedem, das SDK in eine bestehende App einzufügen. Wie viele Telefone eingebunden wurden, steht nicht im Bericht von HUMAN.</p>
+<h2 id="quellen">Quellen</h2>
+<ul>
+<li>BleepingComputer, <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/">Bericht über die kostenlosen VPN-Apps bei Google Play, die Telefone zu Proxys machten</a>, März 2024.</li>
+<li>Malwarebytes, <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies">Free VPN apps turn Android phones into criminal proxies</a>, 1. April 2024.</li>
+<li>HUMAN Satori Threat Intelligence, <a href="https://www.humansecurity.com/learn/blog/satori-threat-intelligence-alert-proxylib-and-lumiapps-transform-mobile-devices-into-proxy-nodes/">PROXYLIB and LumiApps Transform Mobile Devices into Proxy Nodes</a>, 26. März 2024.</li>
+</ul>
+
 <p class="back end"><a href="../../../de/news/">Alle Neuigkeiten</a></p>
 </article></div></section></main>
 
