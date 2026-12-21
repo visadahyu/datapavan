@@ -162,6 +162,38 @@ records no identifier of it; it checks the call state before each step that driv
 fixture's own lines and the observer's sessions within the fixture's uses, never the phone's log; and the observer
 shows every other app as `other`.
 
+### The Galaxy A56 (the real calls; prepared, not yet run)
+
+The call cases run on the maintainer's own Galaxy A56 (SM-A566B, Android 17), which keeps its Advanced 0.2.1: on
+2026-12-21 the maintainer chose a lab build beside it over removing it. `-Pdatapavan.labPackage=true` builds Advanced's
+debug build, with the lab trace and the observer, as `org.visadahyu.datapavan.advanced.lab`, named "Datapavan Advanced
+lab" (`android/app/build.gradle.kts`): only the debug build type takes the suffix, so no release task makes it, and it
+needs the lab trace, which a release variant refuses. What Android keys on the package follows it (the two providers'
+authorities, `.androidx-startup` and `.network.capture`, and the `:network` process), and neither build defines a
+permission, so the two install side by side, each signed by its own key. The maintainer installs it from their own
+terminal and removes it after the session.
+
+`run.sh --phone --calls --installed --package org.visadahyu.datapavan.advanced.lab` runs the session (`check.py --cases
+phone-calls`). It installs nothing and sends no key, tap or setting to the phone; before each step it reads the call
+state and the audio mode, and stops if either is not idle. Its preflight only reads: the lab build is installed as a
+debug build, no app is the always-on VPN, and no VPN is up. Only one VPN can be active at a time, and the lab build's
+tunnel would take the place of the released Advanced's, or could not start beside an always-on one: the maintainer
+switches 0.2.1's tunnel off, and its Always-on VPN if set, before the session, and on again after. The run then gives the
+lab build its own VPN consent and usage access (gone with the app), and starts its tunnel, the trace (with room for
+1,048,576 events) and the observer, which names the call apps (WhatsApp, IMO, the phone's own call screens) besides the
+project's and shows every other app as `other`. For each case it says what the maintainer does, waits for a call's audio
+mode, then reads only the mode until the call ends; the case's window runs from 10 s before the call's mode was first read
+to 5 s after its end. After each call it drains the trace, keeping within the window every app's traffic (the call apps'
+by their UIDs, every other app's UID replaced) and nothing outside it, and removes the trace's file from the phone. At its
+end it keeps the observer's sessions within the windows, stops the observer, the trace and the lab build's tunnel (never
+during a call), and leaves 0.2.1 as it was. It is the observer's first run on Android 17.
+
+The cases, each a call the maintainer makes to their other phone or to a person: in WhatsApp and in IMO each, an ordinary
+voice call; one where this side is silent for 30 s, then the other side for 30 s; one where this side is muted for 30 s;
+a video call with this side's camera on, off for 30 s, and on again; and one ordinary call through the carrier. The call
+forced over TCP, the call through a chained circumvention tool, and an app that uploads while it records are left for a
+later session.
+
 ## Results
 
 Each criterion per version, from the spike workflow's third run (50808846792, at 7b241ca2, the check as the spike's
@@ -304,11 +336,11 @@ grace to be set, stays a call), so that a silent side does not split a call into
 the rule's unit (ADR 0061's per-second counter, payload-bearing packets and payload bytes), or the rule is measured again
 on what that counter counts.
 
-**The A56's cases, for the maintainer to run** (no agent touches the A56), each with the windows that held and failed, so
-that the packets, bytes and seconds are set from them and the byte term checked against comfort noise: an ordinary
-voice call; one side silent for over 10 s; one side muted; a video call with the camera off and on; a call forced over
-TCP; a call through a chained circumvention tool; and, as a recording that is no call, an app uploading while it
-records (`run.sh --cases manual-call` on the A56 waits for the call and needs no screen to be driven).
+**The A56's cases, the maintainer making each call,** each with the windows that held and failed, so that the packets,
+bytes and seconds are set from them and the byte term checked against comfort noise: an ordinary voice call; one side
+silent for over 10 s; one side muted; a video call with the camera off and on; a call forced over TCP; a call through a
+chained circumvention tool; and, as a recording that is no call, an app uploading while it records. The first session
+(Method, "The Galaxy A56") runs the first four in WhatsApp and IMO, and one call through the carrier.
 
 ### Call screening and `MODE_IN_CALL` asked for by an app
 
