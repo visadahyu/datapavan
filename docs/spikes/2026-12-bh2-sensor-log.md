@@ -10,8 +10,9 @@ was off without a call ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-gran
 decision 1's rule for when a session under `MODE_IN_COMMUNICATION` counts as a call, tries call screening, and records
 what face unlock and the torch do on the A40.
 
-**Status: built; the A40's rows run (below), without a call and without face unlock; the emulators' runs are
-pending.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
+**Status: run on Android 10, 11, 12, 14, 15 and 16 (emulators) and the A40; Android 17 not measured (its emulator
+does not hold up on GitHub's runners); on the A40 the real call and face unlock not measured, the call cases moved to the
+Galaxy A56.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
 ## Method
 
@@ -115,9 +116,16 @@ shows nothing coming back (scripts/real-apps/FORMAT.md, section 1).
 `.github/workflows/sensor-spike.yml` builds once and runs `run.sh` on an emulator of each version, a job each, on
 GitHub's runners (the product lane's emulator checks run on GitHub since 2026-12-17), each image pinned by
 `lab/sensor-log/emulator-images.tsv` (CI's rows for 10, 12, 14, 15 and 17; Android 11's and 16's are the gaps lab's
-images), with its audio device (the null backend, which gives the guest silence to record) and two emulated cameras.
-Android 17 runs twice, since CI's pinned emulator aborted its graphics on CI's image: with the newest emulator build
-and with the pinned build and the guest's own rendering.
+images), with its audio device (the null backend; the guest still read samples that were not all zero) and two emulated
+cameras. Its first run (50771873617, at 5fc5477e) led to the fixes below; the results are its second run's
+(50792586634, at 766d090a), all six versions' jobs on one commit.
+
+**Android 17 is not measured.** It ran twice in each of the two runs, with the newest emulator build and CI's GPU mode,
+and with CI's pinned build and the guest's own rendering; in all four jobs it booted, then its SurfaceFlinger aborted
+("Assertion failed: !rcEnc->featureInfo()->hasReadColorBufferDma", 2 to 20 times) and the system server started again
+behind it, so the package service refused every install ("Failure calling service package: Broken pipe") and no case
+ran. It is the fault that took Android 17 out of CI's versions lane (docs/ci-flakes.md, 2026-12-17); the workflow no
+longer runs it, and its pin stays for an emulator build or an image that does not abort.
 
 ### The A40
 
@@ -128,32 +136,90 @@ shows every other app as `other`.
 
 ## Results
 
-Pending the runs. Per version: each criterion met or not, with its counts; the start and end deltas (median and
-largest); which start modes Android refused or silenced; the two-app arbitration; the sessions the fixture did not make.
+Each criterion per version, from the run of 2026-12-21 at 766d090a (the emulators) and the A40's attended runs. A
+recording is counted once per app; a camera once per opening.
 
 | Android | Logged | Within 1 s | Silence right | Among candidates | First when alone | No call as screen off | Refused left none |
 |---|---|---|---|---|---|---|---|
-| 10 | | | | | | | |
-| 11 | | | | | | | |
-| 12 | | | | | | | |
-| 14 | | | | | | | |
-| 15 | | | | | | | |
-| 16 | | | | | | | |
-| 17 | | | | | | | |
+| 10 | **32 of 41** | **31 of 32** | 23 of 23 | 32 of 32 | 25 of 25 | 4 of 4 | none refused |
+| 11 | 37 of 37 | 37 of 37 | 30 of 30 | 37 of 37 | 29 of 29 | 5 of 5 | 4 of 4 |
+| 12 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 1 of 1 |
+| 14 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | none refused |
+| 15 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | none refused |
+| 16 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | none refused |
+| 17 | not measured | | | | | | |
 | A40 (11) | 22 of 22 | 22 of 22 | 17 of 17 | 22 of 22 | 16 of 16 | not measured: no call ran (below) | 4 of 4 |
 
+On Android 11 to 16 every criterion held, and no session was logged that the fixture did not make. The log's start came
+within tens of milliseconds of the fixture's own; a camera's end about half a second after it was closed, as on the
+A40. "No call as screen off" counts the phone's own calls (`adb emu gsm`, answered, the screen off, two recordings) and
+the lab's call between the project's own ends (`MODE_IN_COMMUNICATION` with two-way traffic: screen off, screen on, and
+with a camera): every one was logged as a call. "Refused left none" counts the uses Android refused at the open; a
+camera that Android opened and then cut is a use (Who may record, below).
+
+**Android 10 fails criterion 1, through Android's own list.** In both runs Android 10 left some of the fixture's
+recordings out of its list of recordings: 10 of 27 in the first, 9 of 27 in the second, all but one started while the
+screen was on (in an activity, from a service, the modes asked for, a two-way call with the screen on, the background
+ones), and the fixture's own reading of its recording's configuration (`AudioRecord.getActiveRecordingConfiguration`)
+found nothing either, so Android listed them nowhere; one more, the second of two apps, was listed only once the first
+stopped and it had audio, 2.9 s late. On that image the Google app listens for its wake word (`HOTWORD`) with the
+microphone while the screen is on. The control disabled the Google app and ran four of the cases again, three of them
+missed in both runs: all four were listed and logged within 1 s. So on Android 10, while the assistant listens for its
+wake word, a recording an app starts can be absent from the list Android gives every app, and the log cannot see it:
+a limit of Android 10, not of the log, which the view's "What this view cannot see" is to say for Android 10. Android 11
+to 16, with the same Google app listening, listed every recording.
 ### Who may record, by start mode
 
-Pending: per version, each start mode and source, whether Android let it record, gave it silence, or refused it with
-an exception, as the fixture's own reading says.
+As the fixture read it (the lab app targets API 37), on the emulators (the second run) and the A40:
+
+| | 10 | 11 | 12 | 14 | 15 | 16 | A40 (11) |
+|---|---|---|---|---|---|---|---|
+| Activity, every source and the camera | audio | audio | audio | audio | audio | audio | audio |
+| Activity, the screen then off | (not listed) | audio | audio | audio | audio, then silence | audio, then silence | audio |
+| Service started while visible, screen on or off | audio | audio | audio | audio | audio | audio | audio |
+| Service started from the background, microphone | starts, records (not listed) | starts; recording refused | service refused | service refused (its type) | service refused (its type) | service refused | starts; recording refused |
+| Service started from the background, camera | starts, opens | starts; camera refused | starts; camera refused | service refused | service refused | service refused | starts; camera refused |
+| Background, no service, microphone | (not listed) | refused | audio | audio | audio, then silence | silence | refused |
+| Background, no service, camera | opens | refused | opened, then cut | opened, ran 4 s | opened, then cut | opened, then cut | refused |
+| Two apps at once, one in front | the other not listed until the first stopped | the other's silence until the first stopped | the same | the same | the same | the same | the same |
+| During the phone's own call | silence | silence | silence | silence | silence | silence | not run |
+
+"Refused" is the recording not created or the camera disabled at its open; "service refused" is
+`ForegroundServiceStartNotAllowedException`, or on 14 and 15 a `SecurityException` for the service's microphone or
+camera type. "Opened, then cut": the camera opened and streamed, and Android cut it with an error 0.01 to 0.6 s later
+over the two runs (`ERROR_CAMERA_DEVICE` on 12, `ERROR_CAMERA_DISABLED` on 15 and 16); the log logged that short use,
+from its open to its cut. A receiver held open (`goAsync`) is how the fixture records with no service, and Android 12 and 14 let it
+record with audio; whatever Android gave it, the log logged the session with its silence. A recording during the phone's
+own call is given silence on every version, and logged as during a call.
 
 ### The rule for `MODE_IN_COMMUNICATION`
 
-Pending: the windows of each communication case (`rule.tsv`), the sweep, and the rule this spike sets.
+Each communication case on Android 10 to 16, by the engine's trace in 5-second windows (two whole windows each):
+
+| Case | Each way per window | Seconds with both ways | Proposed rule | With steadiness |
+|---|---|---|---|---|
+| `comm-echo-off`, `comm-echo-on`, `comm-camera-echo-off`, `echo-normal-off` (the lab's call) | 250 packets, 40 KB | 5 of 5 | call | call |
+| `comm-burst-off` (30 datagrams each way in 150 ms, once every 5 s) | 30 packets, 4.8 KB | 2 of 5 | **call** | not a call |
+| `comm-sparse-off` (one datagram each 2 s, answered) | 2 to 3 packets | 2 to 3 of 5 | not a call | not a call |
+| `comm-upload-udp-off`, `comm-upload-tcp-off` (one way) | 250 packets up, none down | 0 of 5 | not a call | not a call |
+| `comm-none-off` (no traffic) | none | 0 of 5 | not a call | not a call |
+
+(`echo-normal-off` has no call mode, so it is no call whatever its traffic.) ADR 0060 decision 1's proposal, at least 10
+packets and 1 KB each way in each 5-second window, called the bursty exchange a call. **The rule this spike sets** adds
+steadiness: in each 5-second window of the session, one app other than Advanced sent and received at least 10 packets
+and 1 KB each way, **and did both in at least four of the window's five seconds**. A session is split where that starts
+or stops holding, as decision 1 says. On every version it gave every case its verdict, and it kept doing so under every
+other threshold the sweep tried (3 to 40 packets, 256 B to 4 KB, windows of 2, 5 and 10 s, the seconds at 80 % of the
+window), where the proposal alone was right in 18 of the 45. The engine's per-second counts of packets each way (ADR
+0061, decision 1) give it with nothing more kept. What it does not settle: a real call's media with silence suppression
+sends about 2.5 packets a second each way, which still meets it, but no real call was measured (the A56); and an app
+that makes steady two-way traffic on purpose while it records still passes as a call, as decision 8 accepts.
 
 ### Call screening and `MODE_IN_CALL` asked for by an app
 
-Pending.
+On Android 10 to 16 and the A40, the fixture asked for `MODE_CALL_SCREENING` and for `MODE_IN_CALL` from its service and
+got `MODE_NORMAL` each time; `MODE_IN_COMMUNICATION` it got every time. So an app can claim a call only through
+`MODE_IN_COMMUNICATION`, as ADR 0060's context reads AOSP, and the rule above is the only guard needed for it.
 
 ### The A40, the fixture's own rows (2026-12-21, no observer: the criteria are not measured here)
 
@@ -239,15 +305,38 @@ service) left no session. No session the fixture did not make was logged.
 
 ## What this means
 
-Pending the runs.
+- **The log is feasible as ADR 0060 decision 1 places it.** In the network part's process, with no permission, the
+  recording callback and the cameras' availability told every session on Android 11 to 16 and the A40 within tens of
+  milliseconds of its start and end (a camera's end half a second late), with the silence Android gave it, the screen,
+  the lock and the call mode, and nothing that was not a session. BH2 can be built on it as decided.
+- **Android 10's own list misses recordings while the assistant listens for its wake word.** The log cannot see what
+  Android does not list, and Android 10 shows no indicator either, so on Android 10 "What this view cannot see" says
+  that recordings made while the assistant's wake word listens may be missing from the log.
+- **The candidates' order** is the first proposal with three changes: a service that declares the sensor's type ahead
+  of one that does not, and an app without the sensor's permission last, both from Android's own rules (the runs had no
+  other app to test them against); and an app whose screen was left in the last two minutes before the assistant, which
+  the runs set, since every recording from the background with no service on 12 to 16 was the app just left. "Inferred: one of these apps, most likely first" was right for the fixture
+  in every session where it was alone.
+- **An open question of the order: silenced sessions.** With two apps recording, Android gives the app in front audio and
+  the other's service silence; the ranking puts the service (its type declared) first for both sessions, so for the
+  session that had audio the likely app is second. A rule that uses the session's silence (a session Android gave
+  audio, with a silenced one beside it, is more likely the app in front's) fits the runs, but they hold too few such
+  sessions to set it: it is for BH2's build to decide, or a later spike with more two-app cases.
+- **The call rule is set** (above), with steadiness; and an app can claim a call only through `MODE_IN_COMMUNICATION`.
+- **Android lets some apps out of sight use a sensor briefly or wholly:** a camera opened and cut within a second on
+  12, 15 and 16, a camera for 4 s and a recording with audio on 14, from an app holding a broadcast open. Each was logged
+  as the use it was; such short sessions are real, and the log is right to show them.
 
 ## Not checked
 
 - Apps that target an older API level: the fixture targets 37, so it meets every version's limits on the background
   as a current app does; an app that targets less may be let record where it is not.
-- A real call on the emulators: the phone's own call there is the emulator's modem's, and the call between the
-  project's own ends is the fixture and the lab's peer, in a voice call's rhythm; a real call through Jitsi or Meet is
-  the A40's case.
+- A real call: on the emulators the phone's own call is the emulator's modem's, and the call between the project's own
+  ends is the fixture and the lab's peer, in a voice call's rhythm. The real call through Jitsi or Meet could not be made
+  with the A40, and the call cases on a phone are to be done on the Galaxy A56 (the maintainer, 2026-12-21).
+- Face unlock: on the A40 its one attempt did not unlock and opened no camera the log saw; not measured.
+- Android 17: its emulator did not hold up on GitHub's runners (Where).
+- The call rule on a busy phone and against traffic chained through the user's tool: not measured.
 - Makers other than Samsung, the A40 being the lab's only maker's phone.
 - An app with an accessibility service on, as a recorder: the lab has none, so its place in the candidates' order
   against an app just left is not measured (ADR 0060's lane-2 check with real recording apps).
