@@ -374,3 +374,4 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-17T21:40:49Z,20261217T204112Z-lockdown-api36,lockdown,36,tunnel-up,m4,-,promoted,runs/20261217T204112Z-lockdown-api36
 2026-12-17T22:40:23Z,20261217T214049Z-lockdown-api37,lockdown,37,-,m4,-,done,rows in build
 2026-12-17T22:40:25Z,20261217T214049Z-lockdown-api37,lockdown,37,tunnel-up,m4,-,promoted,runs/20261217T214049Z-lockdown-api37
+2026-11-29T17:13:11Z,20261129T170006Z-indicators-api31,indicators,31,-,m1,-,held,decision 4: boot 1 of 2 (none): possible new finding; a pre-registered trigger (ADR 0048; decision 4; route 2): indicators: the fixture's read of media is not among the times cmd appops recorded (READ
