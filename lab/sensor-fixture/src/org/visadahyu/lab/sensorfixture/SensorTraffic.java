@@ -14,6 +14,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * - {@code echo}: 50 datagrams a second to the peer's port, which sends each back: two-way, as a call;
  * - {@code sparse}: one datagram each 2 s to the same port, answered: two-way, but too few to be a call;
+ * - {@code burst}: 30 datagrams 5 ms apart to the same port, answered, once every 5 s: two-way, but in one burst, as an
+ *   app's exchange is and a call's media is not;
  * - {@code upload-udp}: 50 datagrams a second to the next port, which never answers: one way;
  * - {@code upload-tcp}: 160 bytes each 20 ms on a TCP connection to the next port, which reads and never writes.
  */
@@ -58,6 +60,7 @@ final class SensorTraffic {
         switch (way) {
             case "echo": datagrams(answering, 20, true); break;
             case "sparse": datagrams(answering, 2000, true); break;
+            case "burst": bursts(answering); break;
             case "upload-udp": datagrams(silent, 20, false); break;
             case "upload-tcp": stream(silent); break;
             default: failure = "unknown-way"; break;
@@ -87,6 +90,32 @@ final class SensorTraffic {
                     sentPackets.incrementAndGet();
                     sentBytes.addAndGet(frame.length);
                     next += every;
+                    SensorWork.sleep(next - SensorWork.now());
+                }
+            } catch (Exception e) {
+                if (running) failure = SensorWork.error(e);
+            }
+        }, "fixture-traffic-out");
+        sender.start();
+    }
+
+    private void bursts(InetSocketAddress to) {
+        sender = new Thread(() -> {
+            try (DatagramSocket socket = new DatagramSocket()) {
+                datagrams = socket;
+                socket.connect(to);
+                receiver = new Thread(() -> receive(socket), "fixture-traffic-in");
+                receiver.start();
+                long next = SensorWork.now();
+                for (long n = 0; running; ) {
+                    for (int i = 0; i < 30 && running; i++, n++) {
+                        byte[] frame = frame(n);
+                        socket.send(new DatagramPacket(frame, frame.length));
+                        sentPackets.incrementAndGet();
+                        sentBytes.addAndGet(frame.length);
+                        SensorWork.sleep(5);
+                    }
+                    next += 5_000;
                     SensorWork.sleep(next - SensorWork.now());
                 }
             } catch (Exception e) {

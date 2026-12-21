@@ -208,6 +208,10 @@ final class SensorWork {
         // emulated camera or of this app, not a refusal): the observer sees the use from the open, streaming or not.
         String[] failure = {null};
         String[] stream = {null};
+        // Android may open the camera for an app out of sight and cut it a moment later (Android 12 to 16 on the
+        // emulators, 2026-12-21): the use happened, from the open to the cut, and is no refusal.
+        String[] cut = {null};
+        AtomicLong cutAt = new AtomicLong();
         String id = "-";
         long open = 0, streaming = 0, close = 0;
         ImageReader reader = null;
@@ -224,14 +228,24 @@ final class SensorWork {
 
                 @Override
                 public void onDisconnected(CameraDevice camera) {
-                    failure[0] = "disconnected";
+                    if (device[0] != null) {
+                        cut[0] = "disconnected";
+                        cutAt.set(now());
+                    } else {
+                        failure[0] = "disconnected";
+                    }
                     camera.close();
                     opened.countDown();
                 }
 
                 @Override
                 public void onError(CameraDevice camera, int code) {
-                    failure[0] = "error-" + code;
+                    if (device[0] != null) {
+                        cut[0] = "error-" + code;
+                        cutAt.set(now());
+                    } else {
+                        failure[0] = "error-" + code;
+                    }
                     camera.close();
                     opened.countDown();
                 }
@@ -310,6 +324,7 @@ final class SensorWork {
         out(head + " camera=" + id + " open=" + open + " opened=" + openedAt.get() + " streaming=" + streaming
                 + " first_frame=" + firstFrame.get() + " close=" + close + " closed=" + closedAt.get() + " frames=" + frames.get()
                 + " stream=" + (stream[0] == null ? "ok" : stream[0])
+                + " cut=" + (cut[0] == null ? "-" : cut[0]) + " cut_at=" + cutAt.get()
                 + (failure[0] == null && device[0] != null ? " result=ok" : " result=refused error=" + failure[0]));
     }
 
