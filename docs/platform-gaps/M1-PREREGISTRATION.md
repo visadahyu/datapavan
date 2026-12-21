@@ -352,6 +352,21 @@ as this one was. The cache rows of Android 10 to 16 promoted on 2026-12-13 were 
 was met in every valid trial, so no block of theirs was undone, and they stand. The held attempt is not promoted; the
 part runs again on Android 17 under this rule.
 
+**Corrected on 2026-12-17, after M1's run of 2026-12-15 on Android 17.** Its attempt at this part was held by the stop
+rule (an answer of time to live 0 served from the cache, in one trial of one boot of the reference observer) and read
+privately as the lab's own (decision 4): Android's resolver binds a random source port for each lookup, and the peer's
+lookup took the port an earlier lookup of the same boot had used. The reference observer keeps one entry per
+five-tuple, so it counted the lookup as one more packet of the earlier flow, under that flow's owner and name, and
+answered it with a time to live of 0; no new flow came under the peer's UID, which the rules read as an answer of the
+shared cache. From this date a trial is excluded ("a lookup that joined an earlier flow (its five-tuple was used
+again)") when a flow of the lab apps' (on Android 10, of UID 1051), listed by the read before one of its two windows,
+gained packets inside it; it is neither reached, nor served by the cache, nor a trigger. Only the reference observer
+counts each flow's packets: in Advanced's boots a lookup that joined an earlier flow is still not seen, nor in any boot
+one that joined a flow of another owner (a system lookup's, say), and a trigger either caused would be held and read as
+this one was. The cache runs of Android 10 to 16 promoted on 2026-12-13 were read
+again under this rule and give the same rows: in their reference observer's boots no flow of the lab apps' gained
+packets in any window. The held attempt is not promoted; the part runs again on Android 17 under this rule.
+
 ### The resolver's part (`--parts resolver`)
 
 As on 2026-11-14 (README, "Timing"), with one change: since W8 the capture no longer holds the names of the
