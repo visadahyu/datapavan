@@ -1,0 +1,135 @@
+UID stats:
+  Pending bytes: 0
+  History since boot:
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=false}] uid=0 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=192 tp=2 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=0 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=40 rp=1 tb=9260 tp=133 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1000 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=76 rp=1 tb=76 tp=1 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1020 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=28536 rp=72 tb=28536 tp=72 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1051 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=13359 rp=70 tb=4788 tp=70 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1073 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=17631 rp=112 tb=13758 tp=114 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10055 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=0 tp=0 op=1
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10055 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=0 tp=0 op=1
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10062 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=1290 rp=9 tb=1770 tp=10 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=11899536 rp=3507 tb=377625 tp=2773 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10122 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=682790 rp=507 tb=35672 tp=307 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10127 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=7284 rp=12 tb=1379 tp=9 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10127 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=60 tp=1 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10130 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=6280 rp=9 tb=1327 tp=10 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10131 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=369 rp=6 tb=183 tp=3 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10131 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=5106220 rp=1367 tb=38718 tp=945 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10134 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=9920 rp=16 tb=2532 tp=18 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10144 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=36390 rp=108 tb=20626 tp=95 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10144 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=9667 rp=16 tb=4365 tp=17 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10146 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=371 rp=5 tb=391 tp=7 op=0
+  ident=[{type=VPN, subType=COMBINED, metered=true, defaultNetwork=true}] uid=0 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=384 tp=6 op=0
+  ident=[{type=VPN, subType=COMBINED, metered=true, defaultNetwork=true}] uid=1051 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=5968 rp=80 tb=5968 tp=80 op=0
+  ident=[{type=VPN, subType=COMBINED, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=1632 tp=30 op=0
+UID tag stats:
+  Pending bytes: 0
+  History since boot:
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1000 set=DEFAULT tag=0xffffff41
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=76 rp=1 tb=76 tp=1 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=1073 set=FOREGROUND tag=0xffffff81
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=17631 rp=112 tb=13758 tp=114 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10055 set=DEFAULT tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=0 tp=0 op=1
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10055 set=FOREGROUND tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=0 tp=0 op=1
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10062 set=DEFAULT tag=0x30003300
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=1290 rp=9 tb=1770 tp=10 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=144725 rp=76 tb=3012 tp=53 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30000401
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=25681 rp=86 tb=34201 tp=52 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30000407
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=43599 rp=143 tb=23599 tp=115 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30000408
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=109003 rp=123 tb=54929 tp=91 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x3000040b
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=7253 rp=9 tb=1568 tp=12 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30001203
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=1012879 rp=642 tb=71376 tp=412 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30001803
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=717969 rp=338 tb=44506 tp=267 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30002800
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=12058 rp=28 tb=3461 tp=26 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30003000
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=9384 rp=53 tb=51804 tp=38 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30006001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=9802912 rp=1972 tb=67956 tp=1672 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x31065fff
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=14073 rp=37 tb=21213 tp=35 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10122 set=FOREGROUND tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=656687 rp=416 tb=10045 tp=228 op=0
+  ident=[{type=MOBILE, subType=COMBINED, subscriberId=-, metered=true, defaultNetwork=true}] uid=10134 set=DEFAULT tag=0x30003300
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=9920 rp=16 tb=2532 tp=18 op=0
+  ident=[{type=VPN, subType=COMBINED, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30000401
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=816 tp=15 op=0
+  ident=[{type=VPN, subType=COMBINED, metered=true, defaultNetwork=true}] uid=10115 set=FOREGROUND tag=0x30000407
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797523200 rb=0 rp=0 tb=816 tp=15 op=0

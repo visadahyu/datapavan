@@ -1,0 +1,196 @@
+UID stats:
+  Pending bytes: 0
+  History since boot:
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=0 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=0 rp=0 tb=920 tp=15 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1000 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=202 rp=2 tb=138 tp=2 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1020 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=11194 rp=30 tb=7396 tp=20 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1051 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=40 rp=1 tb=360 tp=6 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=8062 rp=34 tb=3652 tp=32 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10086 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=0 rp=0 tb=0 tp=0 op=12
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10127 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=7274 rp=17 tb=1895 tp=14 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=3171049 rp=2856 tb=526635 tp=1733 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10129 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=1818539 rp=1294 tb=29151 tp=597 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10129 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=7187935 rp=5016 tb=94906 tp=2239 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10131 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=245344 rp=290 tb=40257 tp=215 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10132 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=1055960 rp=1096 tb=108385 tp=565 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10133 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=48030 rp=39 tb=1222 tp=21 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10133 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=175 rp=3 tb=732 tp=4 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10138 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=10069577 rp=6952 tb=114296 tp=2669 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10140 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=4356 rp=12 tb=3574 tp=10 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10140 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6272 rp=10 tb=1700 tp=9 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10144 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=2427178 rp=1726 tb=37276 tp=848 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10144 set=FOREGROUND tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=27376315 rp=18892 tb=291857 tp=7269 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10156 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=53666 rp=124 tb=34128 tp=132 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10183 set=DEFAULT tag=0x0
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=26749 rp=35 tb=5366 tp=28 op=0
+UID tag stats:
+  Pending bytes: 0
+  History since boot:
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1000 set=FOREGROUND tag=0xffffff41
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=76 rp=1 tb=76 tp=1 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1000 set=FOREGROUND tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=126 rp=1 tb=62 tp=1 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1051 set=DEFAULT tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=40 rp=1 tb=360 tp=6 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=FOREGROUND tag=0xffffff81
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=7396 rp=30 tb=3382 tp=28 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=1073 set=FOREGROUND tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=666 rp=4 tb=270 tp=4 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10086 set=FOREGROUND tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=0 rp=0 tb=0 tp=0 op=12
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10127 set=FOREGROUND tag=0x34000609
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=7274 rp=17 tb=1895 tp=14 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=4580 rp=22 tb=1526 tp=22 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x401
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=18412 rp=54 tb=27933 tp=52 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x407
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=12172 rp=35 tb=4945 tp=31 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x1203
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=1669250 rp=1300 tb=148633 tp=712 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x1803
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=898578 rp=721 tb=78270 tp=358 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x1065fff
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6670 rp=37 tb=51951 tp=55 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30000407
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=30279 rp=57 tb=8753 tp=51 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30000408
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=110427 rp=156 tb=93149 tp=134 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30002500
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=14900 rp=63 tb=8071 tp=45 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30003000
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=9139 rp=57 tb=66336 tp=63 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30004800
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=13527 rp=17 tb=1288 tp=13 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30004901
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6183 rp=20 tb=1761 tp=17 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30005500
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=196673 rp=148 tb=5943 tp=71 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30006001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=165707 rp=121 tb=3353 tp=64 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10128 set=FOREGROUND tag=0x30008100
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=14496 rp=46 tb=24667 tp=43 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10129 set=DEFAULT tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=1818539 rp=1294 tb=29151 tp=597 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10129 set=FOREGROUND tag=0xffffff01
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=7187935 rp=5016 tb=94906 tp=2239 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10131 set=FOREGROUND tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=708 rp=4 tb=312 tp=4 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10131 set=FOREGROUND tag=0x11cb
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6081 rp=15 tb=8592 tp=17 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10131 set=FOREGROUND tag=0x8001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6176 rp=11 tb=1787 tp=11 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10131 set=FOREGROUND tag=0x1065fff
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=4585 rp=13 tb=5342 tp=11 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10132 set=FOREGROUND tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=492 rp=2 tb=140 tp=2 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10132 set=FOREGROUND tag=0x1203
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=441561 rp=370 tb=28442 tp=100 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10132 set=FOREGROUND tag=0x1065fff
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=7581 rp=15 tb=12799 tp=19 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10133 set=FOREGROUND tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=91 rp=1 tb=75 tp=1 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10138 set=DEFAULT tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=306 rp=1 tb=82 tp=1 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10138 set=DEFAULT tag=0x8001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6237 rp=12 tb=1554 tp=11 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10138 set=DEFAULT tag=0x30006001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=10049541 rp=6915 tb=105748 tp=2622 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10140 set=DEFAULT tag=0x8001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=40 rp=1 tb=40 tp=1 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10140 set=DEFAULT tag=0x1065fff
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=4316 rp=11 tb=3534 tp=9 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10140 set=FOREGROUND tag=0x8001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6272 rp=10 tb=1700 tp=9 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10144 set=DEFAULT tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=944 rp=4 tb=240 tp=4 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10156 set=DEFAULT tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=1254 rp=6 tb=406 tp=6 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10156 set=DEFAULT tag=0x8001
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=6189 rp=12 tb=1856 tp=12 op=0
+  ident=[{type=0, ratType=3, subscriberId=-, metered=true, defaultNetwork=true, oemManaged=OEM_NONE, subId=1}] uid=10183 set=DEFAULT tag=0xffffff82
+    NetworkStatsHistory: bucketDuration=7200
+      st=1797530400 rb=207 rp=1 tb=79 tp=1 op=0
+

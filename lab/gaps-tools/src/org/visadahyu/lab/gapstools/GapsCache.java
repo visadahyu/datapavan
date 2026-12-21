@@ -24,7 +24,10 @@ import java.util.TreeMap;
  *   and for the kind "answer" both apps got its own address, 192.0.2.1 (the peer's positive witness); for the kind
  *   "answer", its block's network must be new; and, in a block of answers as the observer gives them, the peer's
  *   lookup did not leave under a UID of the system alone (an exclusion, not an event); where the run asked the time to
- *   live again before each trial (M1's correction of 2026-12-13), that trial's echo must be as asked too;
+ *   live again before each trial (M1's correction of 2026-12-13), that trial's echo must be as asked too; and, where
+ *   the observer counts each flow's packets (the reference observer), no flow of the lab apps' that a read before
+ *   the window listed gained packets inside it, a lookup that joined an earlier flow because its five-tuple was used
+ *   again (M1's correction of 2026-12-17);
  * - the event: a valid trial whose peer lookup left no flow under the peer's UID, answered by the shared cache;
  * - the control: in blocks whose answers carry a time to live of 0, every valid trial's peer lookup reaches Advanced.
  * The triggers (M1's pre-registration, "Possible new findings") are checked on the trials that pass every rule but
@@ -47,6 +50,9 @@ final class GapsCache {
         final Map<String, Long> answers = new HashMap<>();
         /** The DNS flows to Advanced's DNS address, by their identity (protocol, app, destination), with their UID. */
         final Map<String, String> flows = new LinkedHashMap<>();
+        /** Each flow's packets as the observer counted them, by the same identity, where its line gives a count (the
+         *  reference observer's "packets=<n>"; Advanced's lines give none). */
+        final Map<String, Long> packets = new HashMap<>();
         /** The reference observer's liveness, "running=... since=...", or null where the read had none. */
         String liveness;
         /** For a probe's state, the echo of the time to live asked just before its trial (on, off or -), or null where
@@ -170,7 +176,11 @@ final class GapsCache {
                 for (int i = 0; i + 1 < w.length; i += 2) state.answers.put(w[i], number(w[i + 1]));
             } else if (rest.startsWith("flow ")) {
                 String[] flow = rest.substring(5).split(" ");
-                if (flow.length >= 4) state.flows.putIfAbsent(flow[0] + " " + flow[1] + " " + flow[2], flow[3]);
+                if (flow.length >= 4) {
+                    String identity = flow[0] + " " + flow[1] + " " + flow[2];
+                    state.flows.putIfAbsent(identity, flow[3]);
+                    for (String w : flow) if (w.startsWith("packets=")) state.packets.putIfAbsent(identity, number(w.substring(8)));
+                }
             }
         }
         Map<String, Map<String, String>> said = new HashMap<>();
@@ -182,6 +192,8 @@ final class GapsCache {
         boolean engine = !run.observer().equals("reference");
         String probeUid = Integer.toString(run.uid(PROBE));
         String peerUid = Integer.toString(run.uid(PEER));
+        // The owners under which the lab apps' lookups count (as reached() reads them).
+        List<String> owners = api < 30 ? List.of(probeUid, peerUid, RESOLVER_10) : List.of(probeUid, peerUid);
         int networks = 0;
         for (Block b : blocks.values()) if (b.newNetwork) networks++;
         for (int i = 0; i < states.size(); i++) {
@@ -215,6 +227,8 @@ final class GapsCache {
             else if (kind.equals("answer") && !block.newNetwork) why = "its block's network was not new";
             else if (!block.uncachedAsAsked || probeState.uncached != null && !probeState.uncached.equals(block.zero ? "on" : "off")) {
                 why = "the time to live was not as asked";
+            } else if (joined(before, probeState, owners) || joined(probeState, peerState, owners)) {
+                why = "a lookup that joined an earlier flow (its five-tuple was used again)";
             }
             boolean clean = why == null;
             boolean probeReached = reached(first, probeUid, api);
@@ -295,6 +309,21 @@ final class GapsCache {
             if (!before.flows.containsKey(e.getKey()) && !e.getKey().split(" ")[2].startsWith("other:")) out.put(e.getKey(), e.getValue());
         }
         return out;
+    }
+
+    /**
+     * Whether a flow under one of the owners, listed by the read before, gained packets by the read after: a lookup
+     * whose five-tuple an earlier one had used, which the observer counted on the earlier flow, under its owner and
+     * name, and never as a new flow (M1's correction of 2026-12-17). Only where both reads give the flow's count.
+     */
+    static boolean joined(State before, State after, List<String> owners) {
+        for (Map.Entry<String, String> e : before.flows.entrySet()) {
+            if (!owners.contains(e.getValue()) || e.getKey().split(" ")[2].startsWith("other:")) continue;
+            Long was = before.packets.get(e.getKey());
+            Long now = after.packets.get(e.getKey());
+            if (was != null && now != null && was >= 0 && now > was) return true;
+        }
+        return false;
     }
 
     /** Whether a window holds a lookup of the app: a flow under its UID, or on Android 10 under the resolver's. */

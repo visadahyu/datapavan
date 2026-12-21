@@ -1,0 +1,14 @@
+tcp 10.222.0.1:57554 10.0.2.2:8792 10209 seen first=1797539783112 ask_us=112 packets=5 - - -
+udp 10.222.0.1:12785 10.222.0.53:53 10143 seen first=1797539823433 ask_us=148 packets=2 - - -
+udp 10.222.0.1:15851 10.222.0.53:53 10143 seen first=1797539761418 ask_us=129 packets=2 - - -
+udp 10.222.0.1:16370 10.222.0.53:53 10209 seen first=1797539791120 ask_us=106 packets=1 - p1-96bm.lockdown.gaps.example -
+udp 10.222.0.1:1674 10.222.0.53:53 10143 seen first=1797539962959 ask_us=99 packets=2 - - -
+udp 10.222.0.1:20490 10.222.0.53:53 10209 seen first=1797539791118 ask_us=164 packets=1 - p1-96bm.lockdown.gaps.example -
+udp 10.222.0.1:2203 10.222.0.53:53 10143 seen first=1797539771532 ask_us=83 packets=2 - - -
+udp 10.222.0.1:28717 10.222.0.53:53 10143 seen first=1797539823435 ask_us=100 packets=2 - - -
+udp 10.222.0.1:30709 10.222.0.53:53 10143 seen first=1797539962957 ask_us=133 packets=2 - - -
+udp 10.222.0.1:32927 10.0.2.2:8796 10209 seen first=1797539788117 ask_us=181 packets=1 - - -
+udp 10.222.0.1:36379 10.222.0.53:53 10143 seen first=1797539782783 ask_us=81 packets=2 - - -
+udp 10.222.0.1:48577 10.222.0.53:53 10143 seen first=1797539771530 ask_us=107 packets=2 - - -
+udp 10.222.0.1:56701 10.222.0.53:53 10143 seen first=1797539761420 ask_us=127 packets=2 - - -
+udp 10.222.0.1:8735 10.222.0.53:53 10143 seen first=1797539782781 ask_us=142 packets=2 - - -

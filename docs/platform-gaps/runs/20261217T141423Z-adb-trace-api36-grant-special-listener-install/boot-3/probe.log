@@ -1,0 +1,182 @@
+adb-trace sideload install uri=content://org.visadahyu.lab.gapsprobe.installers.apk/gaps-fixture.apk type=application/vnd.android.package-archive bytes=29159 sha256=98f03eedd744e867973a98b6ca7a1a61b631fb39b9e5f5aa8a89c044255d07d0 can_request=true answer=opened
+adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+fixture listener event=connected connects=1 disconnects=0 pid=6510 at=2026-12-17T14:37:23Z
+fixture emulator hardware=ranchu qemu=true
+fixture waiting confirm
+fixture confirmed
+fixture install uri=content://org.visadahyu.lab.gapsfixture.apk/gaps-installee.apk type=application/vnd.android.package-archive bytes=12704 sha256=f4d4d1346de230d99db0485d842aadb31b75f4fd31ffa52646604cf7f53afd1f can_request=true answer=opened at=2026-12-17T14:37:35Z
+fixture done
+fixture provider open path=/gaps-installee.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=12704 at=2026-12-17T14:37:35Z
+fixture provider open path=/gaps-installee.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=12704 at=2026-12-17T14:37:35Z
+fixture provider open path=/gaps-installee.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=12704 at=2026-12-17T14:37:35Z
+fixture provider open path=/gaps-installee.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=12704 at=2026-12-17T14:37:35Z
+fixture emulator hardware=ranchu qemu=true
+fixture waiting confirm
+fixture confirmed
+fixture self kind=grant permission=android.permission.READ_CONTACTS answer=granted at=2026-12-17T14:44:10Z
+fixture self kind=usage-op op=android:get_usage_stats answer=read mode=allowed at=2026-12-17T14:44:10Z
+fixture self kind=listener component=org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener granted=true connected=true connects=1 disconnects=0 pid=6510 at=2026-12-17T14:44:10Z
+fixture self kind=install-access answer=read can_request=true at=2026-12-17T14:44:10Z
+fixture installee sees package=org.visadahyu.lab.gapsfixture visible=true uid=10219
+fixture installee sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10220
+fixture installee sees package=com.android.shell visible=true uid=2000
+fixture installee sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+fixture installee sees package=com.google.android.packageinstaller visible=true uid=10103
+fixture installee source package=org.visadahyu.lab.gapsinstallee answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+fixture installee installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller
+fixture usage event=resumed package=com.google.android.gms class=com.google.android.gms.setupservices.CoverSheetWelcomeActivity time=1797518090185
+fixture usage event=paused package=com.google.android.gms class=com.google.android.gms.setupservices.CoverSheetWelcomeActivity time=1797518090253
+fixture usage event=resumed package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797518104325
+fixture usage event=paused package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797518104397
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStart time=1797518104401
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStart time=1797518104439
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStaging time=1797518104440
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStaging time=1797518104837
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518104845
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518104913
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.PackageInstallerActivity time=1797518104963
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.PackageInstallerActivity time=1797518112954
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallInstalling time=1797518112958
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallInstalling time=1797518113221
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallSuccess time=1797518113225
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallSuccess time=1797518122827
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518122827
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518122830
+fixture usage event=resumed package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797518122831
+fixture usage event=paused package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797518124836
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797518129249
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797518129310
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518129311
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518140332
+fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518140444
+fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518140513
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518140513
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518148626
+fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797518148626
+fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797518160588
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518161695
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518169873
+fixture usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=1797518169873
+fixture usage event=paused package=com.android.settings class=com.android.settings.SubSettings time=1797518175814
+fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.ecm.EnhancedConfirmationDialogActivity time=1797518175815
+fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.ecm.EnhancedConfirmationDialogActivity time=1797518183764
+fixture usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=1797518183765
+fixture usage event=paused package=com.android.settings class=com.android.settings.SubSettings time=1797518187685
+fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518187715
+fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518187756
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518187756
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518203875
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518203985
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518212085
+fixture usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=1797518212085
+fixture usage event=paused package=com.android.settings class=com.android.settings.SubSettings time=1797518223897
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797518224983
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797518233103
+fixture usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=1797518233105
+fixture usage event=paused package=com.android.settings class=com.android.settings.SubSettings time=1797518248911
+fixture usage event=resumed package=org.visadahyu.lab.gapsfixture class=org.visadahyu.lab.gapsfixture.GapsFixture time=1797518249970
+fixture usage event=paused package=org.visadahyu.lab.gapsfixture class=org.visadahyu.lab.gapsfixture.GapsFixture time=1797518255227
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStart time=1797518255234
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStart time=1797518255248
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStaging time=1797518255249
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStaging time=1797518255519
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518255521
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518255533
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.PackageInstallerActivity time=1797518255534
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.PackageInstallerActivity time=1797518264203
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallInstalling time=1797518264204
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallInstalling time=1797518264474
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallSuccess time=1797518264475
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallSuccess time=1797518274117
+fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518274117
+fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797518274120
+fixture usage event=resumed package=org.visadahyu.lab.gapsfixture class=org.visadahyu.lab.gapsfixture.GapsFixture time=1797518274120
+fixture usage event=paused package=org.visadahyu.lab.gapsfixture class=org.visadahyu.lab.gapsfixture.GapsFixture time=1797518276104
+fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518501356
+fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518501475
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518501476
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518517853
+fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518517947
+fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518517996
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518517998
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518526057
+fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797518526058
+fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797518537785
+fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797518537871
+fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797518554476
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518554624
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518563554
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518563651
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797518571787
+fixture usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=1797518571789
+fixture usage event=paused package=com.android.settings class=com.android.settings.SubSettings time=1797518579403
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797518579511
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797518588378
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessDetailsActivity time=1797518588485
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessDetailsActivity time=1797518597317
+fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797518597397
+fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797518597415
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518597416
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518606262
+fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518606358
+fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797518606399
+fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518606400
+fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797518619047
+fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity time=1797518619152
+fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity time=1797518641093
+fixture usage event=resumed package=org.visadahyu.lab.gapsfixture class=org.visadahyu.lab.gapsfixture.GapsFixture time=1797518645317
+fixture usage answer=read minutes=11 from=1797517990359 to=1797518650359 events=530 named=101 at=2026-12-17T14:44:10Z
+fixture done
+installee r-installee reader package=org.visadahyu.lab.gapsinstallee target=37 sdk=36 uid=10220
+installee r-installee source package=org.visadahyu.lab.gapsinstallee answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+installee r-installee installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller
+installee r-installee flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+installee r-installee allowlist package=org.visadahyu.lab.gapsinstallee list=system answer=refused error=java.lang.SecurityException message=Querying_system_allowlist_requires_android.permission.WHITELIST_RESTRICTED_PERMISSIONS
+installee r-installee allowlist package=org.visadahyu.lab.gapsinstallee list=installer answer=refused error=java.lang.SecurityException message=Querying_upgrade_or_installer_allowlist_requires_being_installer_on_record_or_android.permission.WHITELIST_RESTRICTED_PERMISSIONS
+installee r-installee allowlist package=org.visadahyu.lab.gapsinstallee list=upgrade answer=refused error=java.lang.SecurityException message=Querying_upgrade_or_installer_allowlist_requires_being_installer_on_record_or_android.permission.WHITELIST_RESTRICTED_PERMISSIONS
+installee r-installee done
+package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=36 uid=10216
+adb-trace r-probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=36 uid=10216
+adb-trace r-probe sees package=org.visadahyu.lab.gapsfixture visible=true uid=10219
+adb-trace r-probe sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10220
+adb-trace r-probe sees package=com.android.shell visible=true uid=2000
+adb-trace r-probe sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+adb-trace r-probe sees package=com.google.android.packageinstaller visible=true uid=10103
+adb-trace r-probe flags package=org.visadahyu.lab.gapsfixture permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted
+adb-trace r-probe source package=org.visadahyu.lab.gapsfixture answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+adb-trace r-probe installer package=org.visadahyu.lab.gapsfixture answer=read installer=com.google.android.packageinstaller
+adb-trace r-probe flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+adb-trace r-probe source package=org.visadahyu.lab.gapsinstallee answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+adb-trace r-probe installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller
+adb-trace r-probe done
+package=org.visadahyu.lab.gapsprobe.installers target=37 test_only=false debuggable=false sdk=36 uid=10217
+adb-trace r-installers reader package=org.visadahyu.lab.gapsprobe.installers target=37 test_only=false debuggable=false sdk=36 uid=10217
+adb-trace r-installers sees package=org.visadahyu.lab.gapsfixture visible=true uid=10219
+adb-trace r-installers sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10220
+adb-trace r-installers sees package=com.android.shell visible=true uid=2000
+adb-trace r-installers sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+adb-trace r-installers sees package=com.google.android.packageinstaller visible=true uid=10103
+adb-trace r-installers flags package=org.visadahyu.lab.gapsfixture permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted
+adb-trace r-installers source package=org.visadahyu.lab.gapsfixture answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+adb-trace r-installers installer package=org.visadahyu.lab.gapsfixture answer=read installer=com.google.android.packageinstaller
+adb-trace r-installers flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+adb-trace r-installers source package=org.visadahyu.lab.gapsinstallee answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+adb-trace r-installers installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller
+adb-trace r-installers done
+package=org.visadahyu.lab.gapsprobe.reader29 target=29 test_only=false debuggable=false sdk=36 uid=10218
+adb-trace r-reader29 reader package=org.visadahyu.lab.gapsprobe.reader29 target=29 test_only=false debuggable=false sdk=36 uid=10218
+adb-trace r-reader29 sees package=org.visadahyu.lab.gapsfixture visible=true uid=10219
+adb-trace r-reader29 sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10220
+adb-trace r-reader29 sees package=com.android.shell visible=true uid=2000
+adb-trace r-reader29 sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+adb-trace r-reader29 sees package=com.google.android.packageinstaller visible=true uid=10103
+adb-trace r-reader29 flags package=org.visadahyu.lab.gapsfixture permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted
+adb-trace r-reader29 source package=org.visadahyu.lab.gapsfixture answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+adb-trace r-reader29 installer package=org.visadahyu.lab.gapsfixture answer=read installer=com.google.android.packageinstaller
+adb-trace r-reader29 flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+adb-trace r-reader29 source package=org.visadahyu.lab.gapsinstallee answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+adb-trace r-reader29 installer package=org.visadahyu.lab.gapsinstallee answer=read installer=com.google.android.packageinstaller
+adb-trace r-reader29 done

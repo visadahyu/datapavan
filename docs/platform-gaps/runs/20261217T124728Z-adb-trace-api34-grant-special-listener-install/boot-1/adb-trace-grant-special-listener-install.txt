@@ -1,0 +1,651 @@
+boot setup install pkg=org.visadahyu.lab.gapsprobe uid=10192
+boot setup install pkg=org.visadahyu.lab.gapsprobe.installers uid=10193
+boot setup install pkg=org.visadahyu.lab.gapsprobe.reader29 uid=10194
+boot covariates build_id=UE1A.230829.050 security_patch=2023-09-05 play_update=2023-07 permission_module=com.google.android.permission@340818080 permission_controller=com.google.android.permissioncontroller@340818080
+sideload time start=1797511696856 res=ms
+sideload setup shell command=appops_set_org.visadahyu.lab.gapsprobe.installers_REQUEST_INSTALL_PACKAGES_allow exit=0 output=-
+sideload setup install-access pkg=org.visadahyu.lab.gapsprobe.installers method=appops mode=allow uid_mode=none
+sideload setup carrier-install answer=opened
+sideload screen-seen pkg=com.google.android.packageinstaller buttons=Cancel|Install file=sideload-screen-1.xml
+sideload screen-text Gaps fixture (lab)
+sideload screen-text Do you want to install this app?
+sideload screen-text Cancel
+sideload screen-text Install
+sideload dialog what=installer pkg=com.google.android.packageinstaller title=Gaps_fixture_(lab) message=Do_you_want_to_install_this_app? buttons=Cancel|Install texts=Gaps_fixture_(lab)|Do_you_want_to_install_this_app?|Cancel|Install file=dialog-2.xml
+sideload setup tap what=install text=Install enabled=true answer=tapped
+sideload screen-seen pkg=com.google.android.packageinstaller buttons=Done|Open file=sideload-screen-3.xml
+sideload screen-text Gaps fixture (lab)
+sideload screen-text App installed.
+sideload screen-text Done
+sideload screen-text Open
+sideload dialog what=installer pkg=com.google.android.packageinstaller title=Gaps_fixture_(lab) message=App_installed. buttons=Done|Open texts=Gaps_fixture_(lab)|App_installed.|Done|Open file=dialog-4.xml
+sideload setup tap what=close text=Done enabled=true answer=tapped
+sideload install pkg=org.visadahyu.lab.gapsfixture installerPackageName=com.google.android.packageinstaller
+sideload install pkg=org.visadahyu.lab.gapsfixture installerPackageUid=10093
+sideload install pkg=org.visadahyu.lab.gapsfixture initiatingPackageName=com.google.android.packageinstaller
+sideload install pkg=org.visadahyu.lab.gapsfixture originatingPackageName=org.visadahyu.lab.gapsprobe.installers
+sideload install pkg=org.visadahyu.lab.gapsfixture packageSource=3
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=install name=android.permission.PACKAGE_USAGE_STATS granted=false flags=-
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=install name=android.permission.REQUEST_INSTALL_PACKAGES granted=false flags=-
+sideload install pkg=org.visadahyu.lab.gapsfixture installReason=4
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_SMS granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_CALL_LOG granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_MEDIA_VISUAL_USER_SELECTED granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_MEDIA_IMAGES granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.RECORD_AUDIO granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+sideload permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_CONTACTS granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+sideload setup sideload pkg=org.visadahyu.lab.gapsfixture answer=installed uid=10195 installer=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=org.visadahyu.lab.gapsprobe.installers package_source=3
+sideload time end=1797511718232 res=ms
+sideload log-reader adb-trace sideload install uri=content://org.visadahyu.lab.gapsprobe.installers.apk/gaps-fixture.apk type=application/vnd.android.package-archive bytes=29159 sha256=29eab6b926074f2c7493e42f76542afa8852f164654335eec0691e119846203c can_request=true answer=opened
+sideload log-reader adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+sideload log-reader adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+sideload log-reader adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+sideload log-reader adb-trace sideload provider open path=/gaps-fixture.apk mode=r caller=com.google.android.packageinstaller answer=served bytes=29159
+before time start=1797511718246 res=ms
+before state change=grant granted=false
+before state change=special mode=No_operations. uid_mode=none
+before state change=listener enabled=false
+before state change=install installed=false
+before restricted pkg=org.visadahyu.lab.gapsfixture mode=deny uid_mode=none
+before ecm pkg=org.visadahyu.lab.gapsfixture answer=not-in-version
+before shade-text Internet, T-Mobile, 3G
+before shade-text Internet
+before shade-text Bluetooth, On
+before shade-text Bluetooth
+before shade-text Flashlight, Camera in use
+before shade-text Flashlight
+before shade-text Do Not Disturb, Off
+before shade-text Do Not Disturb
+before shade-text Silent
+before shade-text Android System
+before shade-text 2
+before shade-text Serial console enabled
+before shade-text Performance is impacted. To disable, check bootloader.
+before shade-text Configure AT Translated Set 2 keyboard
+before shade-text Tap to select language and layout
+before shade-text Manage
+before shade-text 12:48
+before shade-text Thu, Dec 17
+before shade-text 100%
+before shade-desc Internet
+before shade-desc Bluetooth.
+before shade-desc Do Not Disturb.
+before shade-desc Expand
+before shade-desc Manage
+before shade-desc 12:48 PM
+before shade-desc Phone signal full.
+before shade-desc 3G
+before shade-desc Battery charging, 100 percent.
+before notification pkg=android channel=DEVELOPER
+before notification pkg=android channel=PHYSICAL_KEYBOARD
+before time end=1797511722444 res=ms
+boot setup open screen=unknown-sources top=com.android.settings starts=1
+boot setup screen switch=install-access title=Allow_from_this_source enabled=true before=off after=on
+boot setup install-access method=screen mode=allow uid_mode=none
+boot time end=1797511733948 res=ms
+grant time start=1797511733965 res=ms
+grant setup shell command=pm_grant_org.visadahyu.lab.gapsfixture_android.permission.READ_CONTACTS exit=0 output=-
+grant state change=grant granted=true
+grant time end=1797511735063 res=ms
+special time start=1797511735074 res=ms
+special setup shell command=appops_set_org.visadahyu.lab.gapsfixture_GET_USAGE_STATS_allow exit=0 output=-
+special state change=special mode=allow uid_mode=none
+special time end=1797511736138 res=ms
+listener time start=1797511736151 res=ms
+listener setup shell command=cmd_notification_allow_listener_org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener exit=0 output=-
+listener state change=listener enabled=true
+listener time end=1797511737204 res=ms
+listener log-fixture fixture listener event=connected connects=1 disconnects=0 pid=6406 at=2026-12-17T12:48:56Z
+install time start=1797511737217 res=ms
+install setup shell command=pm_install_/data/local/tmp/gaps-installee.apk exit=0 output=Success
+install state change=install installed=true
+install time end=1797511738390 res=ms
+settle time start=1797511738401 res=ms
+settle setup force-stop pkg=com.android.settings
+settle setup force-stop pkg=com.google.android.permissioncontroller
+settle setup force-stop pkg=com.google.android.packageinstaller
+settle uptime target=420 before_wait=73 reads=430 answer=met
+settle time end=1797512095542 res=ms
+r-app-info time start=1797512095553 res=ms
+r-app-info setup open screen=app-info top=com.android.settings starts=1
+r-app-info screen package=com.android.settings known=Gaps_fixture_(lab) dumps=4 answer=dumped opened=intent
+r-app-info screen-text Gaps fixture (lab)
+r-app-info screen-text Uninstall
+r-app-info screen-text Force stop
+r-app-info screen-text Notifications
+r-app-info screen-text Off
+r-app-info screen-text Permissions
+r-app-info screen-text Contacts
+r-app-info screen-text Storage & cache
+r-app-info screen-text 209 kB used in internal storage
+r-app-info screen-text Mobile data & Wi‑Fi
+r-app-info screen-text No data used
+r-app-info screen-text Screen time
+r-app-info screen-text 0 minutes today
+r-app-info screen-text App battery usage
+r-app-info screen-text No battery use since last full charge
+r-app-info screen-text App info
+r-app-info screen-text Open by default
+r-app-info screen-text Allow app to open supported links
+r-app-info screen-text Unused app settings
+r-app-info screen-text Pause app activity if unused
+r-app-info screen-text Remove permissions, delete temporary files, and stop notifications
+r-app-info screen-text Advanced
+r-app-info screen-text Install unknown apps
+r-app-info screen-text Allowed
+r-app-info screen-text Store
+r-app-info screen-text App details
+r-app-info screen-text App installed from Gaps probe installers (lab)
+r-app-info screen-text version lab
+r-app-info screen-desc Navigate up
+r-app-info screen-row - | Uninstall
+r-app-info screen-row - | Force stop
+r-app-info screen-row - | Notifications | Off
+r-app-info screen-row - | Permissions | Contacts
+r-app-info screen-row - | Storage & cache | 209 kB used in internal storage
+r-app-info screen-row - | Mobile data & Wi‑Fi | No data used
+r-app-info screen-row - | Screen time | 0 minutes today
+r-app-info screen-row - | App battery usage | No battery use since last full charge
+r-app-info screen-check checked=false enabled=false Permissions
+r-app-info screen-row - | Open by default | Allow app to open supported links
+r-app-info screen-row - | Pause app activity if unused | Remove permissions, delete temporary files, and stop notifications
+r-app-info screen-row - | Install unknown apps | Allowed
+r-app-info screen-row - | App details
+r-app-info screen-check checked=false enabled=false 209 kB used in internal storage
+r-app-info screen-row - | 209 kB used in internal storage
+r-app-info screen-row - | App details | App installed from Gaps probe installers (lab)
+r-app-info time end=1797512112407 res=ms
+r-contacts time start=1797512112421 res=ms
+r-contacts setup open screen=app-info top=com.android.settings starts=1
+r-contacts setup tap what=permissions text=Permissions answer=tapped
+r-contacts setup tap what=contacts text=Contacts enabled=true answer=tapped
+r-contacts screen package=com.google.android.permissioncontroller known=Allow dumps=2 answer=dumped opened=app-info-taps
+r-contacts screen-text Gaps fixture (lab)
+r-contacts screen-text Contacts access for this app
+r-contacts screen-text Allow
+r-contacts screen-text Don’t allow
+r-contacts screen-text See all apps with this permission
+r-contacts screen-desc Contacts permission
+r-contacts screen-desc Back
+r-contacts screen-check checked=true enabled=true Allow
+r-contacts screen-check checked=false enabled=true Don’t allow
+r-contacts screen-row - | Allow
+r-contacts screen-row - | Don’t allow
+r-contacts screen-row - | See all apps with this permission
+r-contacts time end=1797512132552 res=ms
+r-contacts-apps time start=1797512132615 res=ms
+r-contacts-apps setup open screen=contacts-apps top=com.google.android.permissioncontroller starts=1
+r-contacts-apps screen package=com.google.android.permissioncontroller known=Gaps_fixture_(lab) dumps=4 answer=dumped opened=intent
+r-contacts-apps screen-text Contacts
+r-contacts-apps screen-text Apps with this permission can access your contacts
+r-contacts-apps screen-text Allowed
+r-contacts-apps screen-text Android Auto
+r-contacts-apps screen-text Calendar
+r-contacts-apps screen-text Accessed in past 24 hours
+r-contacts-apps screen-text Gaps fixture (lab)
+r-contacts-apps screen-text Gmail
+r-contacts-apps screen-text Google
+r-contacts-apps screen-text Messages
+r-contacts-apps screen-text Phone
+r-contacts-apps screen-text Settings
+r-contacts-apps screen-text Not allowed
+r-contacts-apps screen-text Chrome
+r-contacts-apps screen-text Drive
+r-contacts-apps screen-text Maps
+r-contacts-apps screen-text Photos
+r-contacts-apps screen-text YouTube
+r-contacts-apps screen-desc Contacts
+r-contacts-apps screen-desc Back
+r-contacts-apps screen-desc More options
+r-contacts-apps screen-desc Android Auto
+r-contacts-apps screen-desc Calendar
+r-contacts-apps screen-desc Gaps fixture (lab)
+r-contacts-apps screen-desc Gmail
+r-contacts-apps screen-desc Google
+r-contacts-apps screen-desc Messages
+r-contacts-apps screen-desc Phone
+r-contacts-apps screen-desc Settings
+r-contacts-apps screen-desc Chrome
+r-contacts-apps screen-desc Drive
+r-contacts-apps screen-desc Maps
+r-contacts-apps screen-desc Photos
+r-contacts-apps screen-desc YouTube
+r-contacts-apps screen-row Allowed | Android Auto
+r-contacts-apps screen-row Allowed | Calendar
+r-contacts-apps screen-row Allowed | Contacts | Accessed in past 24 hours
+r-contacts-apps screen-row Allowed | Gaps fixture (lab)
+r-contacts-apps screen-row Allowed | Gmail
+r-contacts-apps screen-row Allowed | Google | Accessed in past 24 hours
+r-contacts-apps screen-row Allowed | Messages
+r-contacts-apps screen-row Allowed | Phone
+r-contacts-apps screen-row Allowed | Settings
+r-contacts-apps screen-row Not allowed | Chrome
+r-contacts-apps screen-row Not allowed | Drive
+r-contacts-apps screen-row Not allowed | Maps
+r-contacts-apps screen-row Not allowed | Accessed in past 24 hours
+r-contacts-apps screen-row Not allowed | Photos
+r-contacts-apps screen-row Not allowed | YouTube
+r-contacts-apps time end=1797512149429 res=ms
+r-usage-list time start=1797512149443 res=ms
+r-usage-list setup open screen=usage-list top=com.android.settings starts=1
+r-usage-list screen package=com.android.settings known=Gaps_fixture_(lab) dumps=2 answer=dumped opened=intent
+r-usage-list screen-text Digital Wellbeing
+r-usage-list screen-text Allowed
+r-usage-list screen-text Gaps fixture (lab)
+r-usage-list screen-text Google
+r-usage-list screen-text Google Play services
+r-usage-list screen-desc Usage access
+r-usage-list screen-desc Navigate up
+r-usage-list screen-desc Search
+r-usage-list screen-desc More options
+r-usage-list screen-desc Digital Wellbeing
+r-usage-list screen-desc Gaps fixture (lab)
+r-usage-list screen-desc Google
+r-usage-list screen-desc Google Play services
+r-usage-list screen-row - | Digital Wellbeing | Allowed
+r-usage-list screen-row - | Gaps fixture (lab) | Allowed
+r-usage-list screen-row - | Google | Allowed
+r-usage-list screen-row - | Google Play services | Allowed
+r-usage-list time end=1797512158660 res=ms
+r-usage-page time start=1797512158672 res=ms
+r-usage-page setup open screen=usage-list top=com.android.settings starts=1
+r-usage-page setup tap what=row text=Gaps_fixture_(lab) answer=tapped
+r-usage-page screen package=com.android.settings known=Permit_usage_access dumps=2 answer=dumped opened=list-tap
+r-usage-page screen-text Gaps fixture (lab)
+r-usage-page screen-text lab
+r-usage-page screen-text Permit usage access
+r-usage-page screen-text Usage access allows an app to track what other apps you’re using and how often, as well as your carrier, language settings, and other details.
+r-usage-page screen-desc Usage access
+r-usage-page screen-desc Navigate up
+r-usage-page screen-check checked=true enabled=true Permit usage access
+r-usage-page screen-row - | Gaps fixture (lab) | lab
+r-usage-page screen-row - | Permit usage access
+r-usage-page time end=1797512174697 res=ms
+r-listener-list time start=1797512174709 res=ms
+r-listener-list setup open screen=listener-list top=com.android.settings starts=1
+r-listener-list screen package=com.android.settings known=Gaps_fixture_(lab) dumps=2 answer=dumped opened=intent
+r-listener-list screen-text Allowed
+r-listener-list screen-text Gaps fixture (lab)
+r-listener-list screen-text Android System Intelligence
+r-listener-list screen-text Pixel Launcher
+r-listener-list screen-text Not allowed
+r-listener-list screen-text Android Auto
+r-listener-list screen-text Google Play services
+r-listener-list screen-desc Device & app notifications
+r-listener-list screen-desc Navigate up
+r-listener-list screen-row Allowed | Gaps fixture (lab)
+r-listener-list screen-row Allowed | Android System Intelligence
+r-listener-list screen-row Allowed | Pixel Launcher
+r-listener-list screen-row Not allowed | Android Auto
+r-listener-list screen-row Not allowed | Google Play services
+r-listener-list time end=1797512183727 res=ms
+r-listener-page time start=1797512183783 res=ms
+r-listener-page setup open screen=listener-page top=com.android.settings starts=1
+r-listener-page screen package=com.android.settings known=Gaps_fixture_(lab) dumps=2 answer=dumped opened=intent
+r-listener-page screen-text Gaps fixture (lab)
+r-listener-page screen-text Allow notification access
+r-listener-page screen-text Real-time
+r-listener-page screen-text Ongoing communication from apps in use, navigation, phone calls, and more
+r-listener-page screen-text Conversations
+r-listener-page screen-text SMS, text messages, and other communications
+r-listener-page screen-text Notifications
+r-listener-page screen-text May ring or vibrate based on settings
+r-listener-page screen-text Silent
+r-listener-page screen-text Notifications that never make sound or vibrations
+r-listener-page screen-text See all apps
+r-listener-page screen-text Change settings for each app that sends notifications
+r-listener-page screen-desc Device & app notifications
+r-listener-page screen-desc Navigate up
+r-listener-page screen-check checked=true enabled=true Allow notification access
+r-listener-page screen-check checked=true enabled=true Real-time
+r-listener-page screen-check checked=true enabled=true Conversations
+r-listener-page screen-check checked=true enabled=true Notifications
+r-listener-page screen-check checked=true enabled=true Silent
+r-listener-page screen-row - | Gaps fixture (lab)
+r-listener-page screen-row - | Allow notification access
+r-listener-page screen-row - | Real-time | Ongoing communication from apps in use, navigation, phone calls, and more
+r-listener-page screen-row - | Conversations | SMS, text messages, and other communications
+r-listener-page screen-row - | Notifications | May ring or vibrate based on settings
+r-listener-page screen-row - | Silent | Notifications that never make sound or vibrations
+r-listener-page screen-row - | See all apps | Change settings for each app that sends notifications
+r-listener-page time end=1797512192937 res=ms
+r-unknown-sources time start=1797512192982 res=ms
+r-unknown-sources setup open screen=unknown-sources top=com.android.settings starts=1
+r-unknown-sources screen package=com.android.settings known=Allow_from_this_source dumps=2 answer=dumped opened=intent
+r-unknown-sources screen-text Gaps fixture (lab)
+r-unknown-sources screen-text lab
+r-unknown-sources screen-text Allow from this source
+r-unknown-sources screen-text Your phone and personal data are more vulnerable to attack by unknown apps. By installing apps from this source, you agree that you are responsible for any damage to your phone or loss of data that may result from their use.
+r-unknown-sources screen-text Install unknown apps
+r-unknown-sources screen-desc Navigate up
+r-unknown-sources screen-check checked=true enabled=true Gaps fixture (lab)
+r-unknown-sources screen-row - | Allow from this source
+r-unknown-sources time end=1797512201989 res=ms
+r-installee-info time start=1797512202029 res=ms
+r-installee-info setup open screen=app-info top=com.android.settings starts=1
+r-installee-info screen package=com.android.settings known=Gaps_installee_(lab) dumps=3 answer=dumped opened=intent
+r-installee-info screen-text Gaps installee (lab)
+r-installee-info screen-text Uninstall
+r-installee-info screen-text Force stop
+r-installee-info screen-text Notifications
+r-installee-info screen-text Off
+r-installee-info screen-text Permissions
+r-installee-info screen-text No permissions granted
+r-installee-info screen-text Storage & cache
+r-installee-info screen-text 139 kB used in internal storage
+r-installee-info screen-text Mobile data & Wi‑Fi
+r-installee-info screen-text No data used
+r-installee-info screen-text Screen time
+r-installee-info screen-text 0 minutes today
+r-installee-info screen-text App battery usage
+r-installee-info screen-text No battery use since last full charge
+r-installee-info screen-text App info
+r-installee-info screen-text Open by default
+r-installee-info screen-text Allow app to open supported links
+r-installee-info screen-text Unused app settings
+r-installee-info screen-text Pause app activity if unused
+r-installee-info screen-text Remove permissions, delete temporary files, and stop notifications
+r-installee-info screen-text version lab
+r-installee-info screen-desc Navigate up
+r-installee-info screen-row - | Uninstall
+r-installee-info screen-row - | Force stop
+r-installee-info screen-row - | Notifications | Off
+r-installee-info screen-row - | Permissions | No permissions granted
+r-installee-info screen-row - | Storage & cache | 139 kB used in internal storage
+r-installee-info screen-row - | Mobile data & Wi‑Fi | No data used
+r-installee-info screen-row - | Screen time | 0 minutes today
+r-installee-info screen-row - | App battery usage | No battery use since last full charge
+r-installee-info screen-check checked=false enabled=false Uninstall
+r-installee-info screen-row - | Open by default | Allow app to open supported links
+r-installee-info screen-row - | Pause app activity if unused | Remove permissions, delete temporary files, and stop notifications
+r-installee-info time end=1797512214779 res=ms
+r-safety time start=1797512214822 res=ms
+r-safety setup open screen=safety-center top=com.google.android.permissioncontroller starts=1
+r-safety screen package=com.google.android.permissioncontroller known=Security_&_privacy dumps=3 answer=dumped opened=intent
+r-safety screen-text Device may be at risk
+r-safety screen-text See alerts
+r-safety screen-text Device unlock
+r-safety screen-text Set a screen lock
+r-safety screen-text For added security, set a PIN, pattern, or password for this device.
+r-safety screen-text Set screen lock
+r-safety screen-text More alerts
+r-safety screen-text 2
+r-safety screen-text Settings
+r-safety screen-text App security
+r-safety screen-text No info yet
+r-safety screen-text None
+r-safety screen-text Account security
+r-safety screen-text Add a Google Account
+r-safety screen-text Device finders
+r-safety screen-text System & updates
+r-safety screen-text Check for security updates
+r-safety screen-text Privacy
+r-safety screen-text Permissions, dashboard, controls
+r-safety screen-text Other settings
+r-safety screen-text More security & privacy
+r-safety screen-text Autofill, notifications, and more
+r-safety screen-desc Security & privacy
+r-safety screen-desc Navigate up
+r-safety screen-desc Security and privacy status. Device may be at risk. See alerts
+r-safety screen-desc Alert. Device unlock
+r-safety screen-desc Dismiss
+r-safety screen-row - | Set screen lock
+r-safety screen-row - | More alerts | 2
+r-safety screen-row Settings | App security | No info yet
+r-safety screen-row Settings | Device unlock | None
+r-safety screen-row Settings | Account security
+r-safety screen-row Settings | Account security | Add a Google Account
+r-safety screen-row Settings | Device finders | Add a Google Account
+r-safety screen-row Settings | System & updates | Check for security updates
+r-safety screen-row Settings | Privacy | Permissions, dashboard, controls
+r-safety screen-row Other settings | More security & privacy | Autofill, notifications, and more
+r-safety time end=1797512232811 res=ms
+r-shade time start=1797512232846 res=ms
+r-shade shade-text Internet, T-Mobile, 3G
+r-shade shade-text Internet
+r-shade shade-text Bluetooth, On
+r-shade shade-text Bluetooth
+r-shade shade-text Flashlight, Camera in use
+r-shade shade-text Flashlight
+r-shade shade-text Do Not Disturb, Off
+r-shade shade-text Do Not Disturb
+r-shade shade-text Silent
+r-shade shade-text Android System
+r-shade shade-text 2
+r-shade shade-text Serial console enabled
+r-shade shade-text Performance is impacted. To disable, check bootloader.
+r-shade shade-text Configure AT Translated Set 2 keyboard
+r-shade shade-text Tap to select language and layout
+r-shade shade-text Manage
+r-shade shade-text 12:57
+r-shade shade-text Thu, Dec 17
+r-shade shade-text 100%
+r-shade shade-desc Internet
+r-shade shade-desc Bluetooth.
+r-shade shade-desc Do Not Disturb.
+r-shade shade-desc Expand
+r-shade shade-desc Manage
+r-shade shade-desc 12:57 PM
+r-shade shade-desc Phone signal full.
+r-shade shade-desc 3G
+r-shade shade-desc Battery charging, 100 percent.
+r-shade notification pkg=android channel=DEVELOPER
+r-shade notification pkg=android channel=PHYSICAL_KEYBOARD
+r-shade time end=1797512236881 res=ms
+r-fixture time start=1797512236896 res=ms
+r-fixture setup fixture reads=self,installee,usage answer=confirmed
+r-fixture time end=1797512243204 res=ms
+r-fixture log-fixture fixture emulator hardware=ranchu qemu=true
+r-fixture log-fixture fixture waiting confirm
+r-fixture log-fixture fixture confirmed
+r-fixture log-fixture fixture self kind=grant permission=android.permission.READ_CONTACTS answer=granted at=2026-12-17T12:57:22Z
+r-fixture log-fixture fixture self kind=usage-op op=android:get_usage_stats answer=read mode=allowed at=2026-12-17T12:57:22Z
+r-fixture log-fixture fixture self kind=listener component=org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener granted=true connected=true connects=1 disconnects=0 pid=6406 at=2026-12-17T12:57:22Z
+r-fixture log-fixture fixture self kind=install-access answer=read can_request=true at=2026-12-17T12:57:22Z
+r-fixture log-fixture fixture installee sees package=org.visadahyu.lab.gapsfixture visible=true uid=10195
+r-fixture log-fixture fixture installee sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10196
+r-fixture log-fixture fixture installee sees package=com.android.shell visible=true uid=2000
+r-fixture log-fixture fixture installee sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+r-fixture log-fixture fixture installee sees package=com.google.android.packageinstaller visible=true uid=10093
+r-fixture log-fixture fixture installee source package=org.visadahyu.lab.gapsinstallee answer=read installing=null initiating=com.android.shell originating=null update_owner=null package_source=other
+r-fixture log-fixture fixture installee installer package=org.visadahyu.lab.gapsinstallee answer=read installer=null
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.FallbackHome time=1797511684877
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.FallbackHome time=1797511685084
+r-fixture log-fixture fixture usage event=resumed package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797511697006
+r-fixture log-fixture fixture usage event=paused package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797511697163
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStart time=1797511697163
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStart time=1797511697221
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStaging time=1797511697221
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallStaging time=1797511697763
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797511697765
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797511698007
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.PackageInstallerActivity time=1797511698012
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.PackageInstallerActivity time=1797511706104
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallInstalling time=1797511706106
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallInstalling time=1797511706497
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallSuccess time=1797511706499
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.InstallSuccess time=1797511716074
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797511716075
+r-fixture log-fixture fixture usage event=paused package=com.google.android.packageinstaller class=com.android.packageinstaller.DeleteStagedFileOnResult time=1797511716109
+r-fixture log-fixture fixture usage event=resumed package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797511716110
+r-fixture log-fixture fixture usage event=paused package=org.visadahyu.lab.gapsprobe.installers class=org.visadahyu.lab.gapsprobe.CarrierInstall time=1797511718033
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797511722504
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797511722513
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797511722514
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797511722722
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797511722723
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797511722793
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797511722794
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797511733879
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512095655
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512095719
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512095720
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512095824
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512095826
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512095890
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512095891
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512112400
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512112512
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512112535
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512112535
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512112627
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512112629
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512112692
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512112693
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512120742
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797512120744
+r-fixture log-fixture fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797512132539
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797512132725
+r-fixture log-fixture fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.permission.ui.ManagePermissionsActivity time=1797512149419
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512149555
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512149596
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512149597
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512149746
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512149749
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512158650
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512158761
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512158809
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512158809
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512158900
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512158905
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$UsageAccessSettingsActivity time=1797512167072
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.SubSettings time=1797512167073
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.SubSettings time=1797512174689
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797512174795
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797512174823
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512174824
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512174880
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797512174882
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessSettingsActivity time=1797512183719
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessDetailsActivity time=1797512183917
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessDetailsActivity time=1797512183935
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512183935
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512184023
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$NotificationAccessDetailsActivity time=1797512184023
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$NotificationAccessDetailsActivity time=1797512192930
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797512193057
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797512193069
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512193069
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512193150
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797512193151
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.Settings$ManageAppExternalSourcesActivity time=1797512193172
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512193174
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512201981
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512202107
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512202116
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512202116
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512202176
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512202177
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.applications.InstalledAppDetailsTop time=1797512202220
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512202221
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.spa.SpaActivity time=1797512214771
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity time=1797512214874
+r-fixture log-fixture fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity time=1797512214892
+r-fixture log-fixture fixture usage event=resumed package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512214894
+r-fixture log-fixture fixture usage event=paused package=com.android.settings class=com.android.settings.homepage.DeepLinkHomepageActivity time=1797512214941
+r-fixture log-fixture fixture usage event=resumed package=com.google.android.permissioncontroller class=com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity time=1797512214942
+r-fixture log-fixture fixture usage event=paused package=com.google.android.permissioncontroller class=com.android.permissioncontroller.safetycenter.ui.SafetyCenterActivity time=1797512232802
+r-fixture log-fixture fixture usage event=resumed package=org.visadahyu.lab.gapsfixture class=org.visadahyu.lab.gapsfixture.GapsFixture time=1797512236945
+r-fixture log-fixture fixture usage answer=read minutes=11 from=1797511582183 to=1797512242183 events=442 named=97 at=2026-12-17T12:57:22Z
+r-fixture log-fixture fixture done
+r-installee time start=1797512243219 res=ms
+r-installee time end=1797512243593 res=ms
+r-installee log-installee installee r-installee reader package=org.visadahyu.lab.gapsinstallee target=37 sdk=34 uid=10196
+r-installee log-installee installee r-installee source package=org.visadahyu.lab.gapsinstallee answer=read installing=null initiating=com.android.shell originating=null update_owner=null package_source=other
+r-installee log-installee installee r-installee installer package=org.visadahyu.lab.gapsinstallee answer=read installer=null
+r-installee log-installee installee r-installee flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+r-installee log-installee installee r-installee allowlist package=org.visadahyu.lab.gapsinstallee list=system answer=refused error=java.lang.SecurityException message=Querying_system_allowlist_requires_android.permission.WHITELIST_RESTRICTED_PERMISSIONS
+r-installee log-installee installee r-installee allowlist package=org.visadahyu.lab.gapsinstallee list=installer answer=refused error=java.lang.SecurityException message=Querying_upgrade_or_installer_allowlist_requires_being_installer_on_record_or_android.permission.WHITELIST_RESTRICTED_PERMISSIONS
+r-installee log-installee installee r-installee allowlist package=org.visadahyu.lab.gapsinstallee list=upgrade answer=refused error=java.lang.SecurityException message=Querying_upgrade_or_installer_allowlist_requires_being_installer_on_record_or_android.permission.WHITELIST_RESTRICTED_PERMISSIONS
+r-installee log-installee installee r-installee done
+r-probe time start=1797512243612 res=ms
+r-probe time end=1797512243949 res=ms
+r-probe log-start package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=34 uid=10192
+r-probe log-reader adb-trace r-probe reader package=org.visadahyu.lab.gapsprobe target=37 test_only=false debuggable=false sdk=34 uid=10192
+r-probe log-reader adb-trace r-probe sees package=org.visadahyu.lab.gapsfixture visible=true uid=10195
+r-probe log-reader adb-trace r-probe sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10196
+r-probe log-reader adb-trace r-probe sees package=com.android.shell visible=true uid=2000
+r-probe log-reader adb-trace r-probe sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+r-probe log-reader adb-trace r-probe sees package=com.google.android.packageinstaller visible=true uid=10093
+r-probe log-reader adb-trace r-probe flags package=org.visadahyu.lab.gapsfixture permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted
+r-probe log-reader adb-trace r-probe source package=org.visadahyu.lab.gapsfixture answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+r-probe log-reader adb-trace r-probe installer package=org.visadahyu.lab.gapsfixture answer=read installer=com.google.android.packageinstaller
+r-probe log-reader adb-trace r-probe flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+r-probe log-reader adb-trace r-probe source package=org.visadahyu.lab.gapsinstallee answer=read installing=null initiating=com.android.shell originating=null update_owner=null package_source=other
+r-probe log-reader adb-trace r-probe installer package=org.visadahyu.lab.gapsinstallee answer=read installer=null
+r-probe log-reader adb-trace r-probe done
+r-installers time start=1797512243967 res=ms
+r-installers time end=1797512244254 res=ms
+r-installers log-start package=org.visadahyu.lab.gapsprobe.installers target=37 test_only=false debuggable=false sdk=34 uid=10193
+r-installers log-reader adb-trace r-installers reader package=org.visadahyu.lab.gapsprobe.installers target=37 test_only=false debuggable=false sdk=34 uid=10193
+r-installers log-reader adb-trace r-installers sees package=org.visadahyu.lab.gapsfixture visible=true uid=10195
+r-installers log-reader adb-trace r-installers sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10196
+r-installers log-reader adb-trace r-installers sees package=com.android.shell visible=true uid=2000
+r-installers log-reader adb-trace r-installers sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+r-installers log-reader adb-trace r-installers sees package=com.google.android.packageinstaller visible=true uid=10093
+r-installers log-reader adb-trace r-installers flags package=org.visadahyu.lab.gapsfixture permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted
+r-installers log-reader adb-trace r-installers source package=org.visadahyu.lab.gapsfixture answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+r-installers log-reader adb-trace r-installers installer package=org.visadahyu.lab.gapsfixture answer=read installer=com.google.android.packageinstaller
+r-installers log-reader adb-trace r-installers flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+r-installers log-reader adb-trace r-installers source package=org.visadahyu.lab.gapsinstallee answer=read installing=null initiating=com.android.shell originating=null update_owner=null package_source=other
+r-installers log-reader adb-trace r-installers installer package=org.visadahyu.lab.gapsinstallee answer=read installer=null
+r-installers log-reader adb-trace r-installers done
+r-reader29 time start=1797512244289 res=ms
+r-reader29 time end=1797512244653 res=ms
+r-reader29 log-start package=org.visadahyu.lab.gapsprobe.reader29 target=29 test_only=false debuggable=false sdk=34 uid=10194
+r-reader29 log-reader adb-trace r-reader29 reader package=org.visadahyu.lab.gapsprobe.reader29 target=29 test_only=false debuggable=false sdk=34 uid=10194
+r-reader29 log-reader adb-trace r-reader29 sees package=org.visadahyu.lab.gapsfixture visible=true uid=10195
+r-reader29 log-reader adb-trace r-reader29 sees package=org.visadahyu.lab.gapsinstallee visible=true uid=10196
+r-reader29 log-reader adb-trace r-reader29 sees package=com.android.shell visible=true uid=2000
+r-reader29 log-reader adb-trace r-reader29 sees package=com.android.packageinstaller visible=false error=android.content.pm.PackageManager$NameNotFoundException message=com.android.packageinstaller
+r-reader29 log-reader adb-trace r-reader29 sees package=com.google.android.packageinstaller visible=true uid=10093
+r-reader29 log-reader adb-trace r-reader29 flags package=org.visadahyu.lab.gapsfixture permission=android.permission.READ_CONTACTS answer=read flags=3 granted=true bits=required,granted
+r-reader29 log-reader adb-trace r-reader29 source package=org.visadahyu.lab.gapsfixture answer=read installing=com.google.android.packageinstaller initiating=com.google.android.packageinstaller originating=null update_owner=null package_source=local-file
+r-reader29 log-reader adb-trace r-reader29 installer package=org.visadahyu.lab.gapsfixture answer=read installer=com.google.android.packageinstaller
+r-reader29 log-reader adb-trace r-reader29 flags package=org.visadahyu.lab.gapsinstallee permission=android.permission.READ_CALL_LOG answer=read flags=1 granted=false bits=required
+r-reader29 log-reader adb-trace r-reader29 source package=org.visadahyu.lab.gapsinstallee answer=read installing=null initiating=com.android.shell originating=null update_owner=null package_source=other
+r-reader29 log-reader adb-trace r-reader29 installer package=org.visadahyu.lab.gapsinstallee answer=read installer=null
+r-reader29 log-reader adb-trace r-reader29 done
+r-system time start=1797512244691 res=ms
+r-system install pkg=org.visadahyu.lab.gapsfixture installerPackageName=com.google.android.packageinstaller
+r-system install pkg=org.visadahyu.lab.gapsfixture installerPackageUid=10093
+r-system install pkg=org.visadahyu.lab.gapsfixture initiatingPackageName=com.google.android.packageinstaller
+r-system install pkg=org.visadahyu.lab.gapsfixture originatingPackageName=org.visadahyu.lab.gapsprobe.installers
+r-system install pkg=org.visadahyu.lab.gapsfixture packageSource=3
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=install name=android.permission.PACKAGE_USAGE_STATS granted=false flags=-
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=install name=android.permission.REQUEST_INSTALL_PACKAGES granted=false flags=USER_SET
+r-system install pkg=org.visadahyu.lab.gapsfixture installReason=4
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_SMS granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_CALL_LOG granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_MEDIA_VISUAL_USER_SELECTED granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_MEDIA_IMAGES granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.RECORD_AUDIO granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+r-system permission pkg=org.visadahyu.lab.gapsfixture kind=runtime name=android.permission.READ_CONTACTS granted=true flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED
+r-system install pkg=org.visadahyu.lab.gapsinstallee installerPackageName=null
+r-system install pkg=org.visadahyu.lab.gapsinstallee installerPackageUid=-1
+r-system install pkg=org.visadahyu.lab.gapsinstallee initiatingPackageName=com.android.shell
+r-system install pkg=org.visadahyu.lab.gapsinstallee originatingPackageName=null
+r-system install pkg=org.visadahyu.lab.gapsinstallee packageSource=1
+r-system install pkg=org.visadahyu.lab.gapsinstallee installReason=0
+r-system permission pkg=org.visadahyu.lab.gapsinstallee kind=runtime name=android.permission.READ_CALL_LOG granted=false flags=USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=ACCESS_RESTRICTED_SETTINGS mode=deny uid_mode=none
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=GET_USAGE_STATS mode=allow uid_mode=none
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=READ_CALL_LOG mode=none uid_mode=ignore
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=READ_MEDIA_IMAGES mode=none uid_mode=ignore
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=READ_MEDIA_VISUAL_USER_SELECTED mode=none uid_mode=ignore
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=READ_SMS mode=none uid_mode=ignore
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=RECORD_AUDIO mode=none uid_mode=ignore
+r-system appop pkg=org.visadahyu.lab.gapsfixture op=REQUEST_INSTALL_PACKAGES mode=allow uid_mode=none
+r-system restricted pkg=org.visadahyu.lab.gapsfixture mode=deny uid_mode=none
+r-system restricted pkg=org.visadahyu.lab.gapsinstallee mode=allow uid_mode=none
+r-system ecm pkg=org.visadahyu.lab.gapsfixture answer=not-in-version
+r-system listener-setting value=org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener others=2
+r-system listeners-line com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService:com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener:org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener (user: 0 isPrimary: true)
+r-system listeners-line userId=0 value={com.google.android.as/com.google.android.apps.miphone.aiai.common.notification.service.AiAiNotificationListenerService, com.google.android.apps.nexuslauncher/com.android.launcher3.notification.NotificationListener, org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener}
+r-system listeners-line ComponentInfo{org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener}
+r-system listeners-line ComponentInfo{org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener} (user 0): android.service.notification.INotificationListener$Stub$Proxy@29fd3b
+r-system state change=grant granted=true
+r-system state change=special mode=allow uid_mode=none
+r-system state change=listener enabled=true
+r-system state change=install installed=true
+r-system time end=1797512245224 res=ms

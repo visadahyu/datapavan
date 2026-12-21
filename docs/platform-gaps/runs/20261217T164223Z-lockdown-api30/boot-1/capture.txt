@@ -1,0 +1,8 @@
+clock answer=checked source=p0-marker shifted=no residual=1597
+packets 822
+to tcp-syn 10.0.2.2:8792 1
+to udp 10.0.2.2:8796 1
+pattern gaps-loopback 0
+pattern gaps-short-lived 0
+pattern gaps.example 4
+query lockdown.gaps.example

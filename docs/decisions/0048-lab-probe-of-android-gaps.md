@@ -1,6 +1,6 @@
 # 0048. A lab probe of where stock Android leaves privacy tools blind or exposed
 
-- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, twice on 2026-12-11 and on 2026-12-12, each amendment accepted the same day ("Amendments")
+- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, twice on 2026-12-11, on 2026-12-12, 2026-12-15 and 2026-12-19, each amendment accepted the same day ("Amendments")
 - Date: 2026-11-14
 - Fulfils: the probe app of [ADR 0041](0041-visibility-and-coexistence.md), decision 2. Its runs happen on the
   maintainer's machine, and CI only builds and unit-tests the probe (decision 7).
@@ -169,8 +169,9 @@ routes from the sources above. The gain for users and for the field outweighs th
 2. **New and undocumented:** a weakness of the platform that no public source states stays out of this repository
    and its public channels. The maintainer reports it to Google first, under coordinated disclosure (ISO/IEC
    29147), with a deadline of 45 days from the report (90 days before the amendment of 2026-12-11). It is
-   published after a fix ships or at the deadline,
-   whichever comes first, with Google's answer. Until then no row, commit or issue names it. A finding of
+   published the day Google answers the report or at the deadline, whichever comes first, with Google's answer
+   (after a fix ships or at the deadline, before the amendment of 2026-12-19). Until then no row, commit or issue
+   names it. A finding of
    uncertain status is treated as new until the sources settle it; one that Google answers as intended moves to
    route 1. A weakness found in another maker's app goes to that maker the same way.
 3. **In Datapavan's own code:** it follows [SECURITY.md](../../SECURITY.md), and is fixed before the row that
@@ -401,6 +402,17 @@ decision 4 after that day:
   outside the VPN: its connectivity checks, and traffic of system apps."
 - **Settings:** a run sets always-on and lockdown, and Private DNS off, on Android's own screens, as a user does; the
   network's events (mobile data, airplane mode) are toggled over adb and named as such.
+
+**Accepted 2026-12-19 by the maintainer** («یافته های خودمان منجمله همین اندروید 12 عمومی شود مگر اینکه منتظر پاسخ سازنده باشیم هر موقع هرچیزی که یا مهلتش گذشت یا سازنده پاسه داد عمومی بشه»),
+for every finding of decision 4, the day Google answered the report of 2026-12-11 on Android 12's privacy dashboard:
+"not a security vulnerability", logged for potential remediation in a future version.
+
+- **When route 2 ends.** A finding is published the day its maker answers the report, or at the deadline, whichever
+  comes first, with the answer; it stays private only while an answer is awaited. Before this amendment it waited for
+  a fix to ship. An acknowledgement of receipt, or a request for more information, is not an answer.
+- **Android 12's dashboard** (M1's `indicators` on Android 12) takes route 1 under it: its held attempt of
+  2026-11-29 enters the ledger with its date, `indicators` on Android 12 runs again as a new M1 attempt, and the
+  platform gaps' README publishes it beside that row, citing Google's answer.
 
 ## Sources
 

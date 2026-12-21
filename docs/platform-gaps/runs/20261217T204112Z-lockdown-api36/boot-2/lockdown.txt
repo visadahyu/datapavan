@@ -1,0 +1,88 @@
+boot setup install pkg=org.visadahyu.lab.gapsprobe uid=10216
+boot setup install pkg=org.visadahyu.lab.gapsobserver uid=10217
+boot setup consent pkg=org.visadahyu.lab.gapsobserver want=allow mode=ACTIVATE_VPN:_allow
+boot settings private_dns_mode=null private_dns_specifier=null captive_portal_mode=null captive_portal_http_url=null captive_portal_https_url=null captive_portal_fallback_url=null captive_portal_other_fallback_urls=null uids_allowed_on_restricted_networks=null always_on_vpn_app=null always_on_vpn_lockdown=null always_on_vpn_lockdown_whitelist=null airplane_mode_on=0 mobile_data=1
+boot ip-rule family=4 answer=read prohibit=0 priorities=- ranges=-
+boot ip-rule family=6 answer=read prohibit=0 priorities=- ranges=-
+boot lockdown-rules answer=read ranges=none
+boot dumpsys-vpn none
+boot setup private-dns want=off method=screen mode=off
+boot time end=1797541341128 res=ms
+settle uptime target=300 before_wait=68 answer=met
+idle netstats file=netstats-idle-before.txt lines=277 answer=read poll=forced
+idle window edge=open host=1797541577756 device=1797541577374 res=ms
+idle window edge=close host=1797541757801 device=1797541757413 res=ms
+idle netstats file=netstats-idle-after.txt lines=277 answer=read poll=forced
+p0 netstats file=netstats-p0-before.txt lines=277 answer=read poll=forced
+p0 window edge=open host=1797541757929 device=1797541757540 res=ms
+p0 event what=data-off host=1797541757941 device=1797541757551 res=ms method=svc state=off
+p0 event what=data-on host=1797541768020 device=1797541767632 res=ms method=svc state=on
+p0 event what=airplane-on host=1797541768159 device=1797541767772 res=ms method=cmd-connectivity setting=1 state=off
+p0 event what=airplane-off host=1797541778240 device=1797541777852 res=ms method=cmd-connectivity setting=0 state=on wifi=off
+p0 event what=payloads host=1797541780547 device=1797541780158 res=ms
+p0 event what=quiet host=1797541783832 device=1797541783444 res=ms
+p0 window edge=close host=1797542057882 device=1797542057498 res=ms
+p0 netstats file=netstats-p0-after.txt lines=292 answer=read poll=forced
+p0 log-probe lockdown p0 send kind=tcp answer=connected ms=1.7 error=-
+p0 log-probe lockdown p0 send kind=udp answer=sent ms=3000.2 error=-
+p0 log-probe lockdown p0 send kind=dns name=p0-3wjj7.lockdown.gaps.example answer=none ms=55.2 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+p0 log-probe lockdown p0 done
+setup time start=1797542057577 res=ms
+setup setup mode routes=all apps=every answer=stored
+setup setup screen app=org.visadahyu.lab.gapsobserver switch=always-on want=on before=off after=on
+setup setup dialog app=org.visadahyu.lab.gapsobserver switch=lockdown title=Require_VPN_connection? message=When_this_setting_is_on,_you_won't_have_an_internet_connection_until_the_VPN_successfully_connects tapped=button1
+setup setup screen app=org.visadahyu.lab.gapsobserver switch=lockdown want=on before=off after=on
+setup setup always-on app=org.visadahyu.lab.gapsobserver lockdown=on method=screen
+setup setup tunnel up=yes host=1797542089823 device=1797542089434 res=ms
+setup setup grace seconds=60
+setup observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=14 overflow=0 host=1797542149856 device=1797542149466 res=ms
+setup settings private_dns_mode=off private_dns_specifier=null captive_portal_mode=null captive_portal_http_url=null captive_portal_https_url=null captive_portal_fallback_url=null captive_portal_other_fallback_urls=null uids_allowed_on_restricted_networks=null always_on_vpn_app=org.visadahyu.lab.gapsobserver always_on_vpn_lockdown=1 always_on_vpn_lockdown_whitelist=null airplane_mode_on=0 mobile_data=1
+setup ip-rule family=4 answer=read prohibit=3 priorities=14000 ranges=10218-20216,1-10216,20218-99999
+setup ip-rule family=6 answer=read prohibit=3 priorities=14000 ranges=10218-20216,1-10216,20218-99999
+setup lockdown-rules answer=read ranges=1-10216,10218-20216,20218-99999
+setup dumpsys-vpn netid=104 state=CONNECTED owner=10217 extra=VPN:org.visadahyu.lab.gapsobserver
+setup log-observer vpn pkg=org.visadahyu.lab.gapsobserver action=mode routes=all apps=every stored=true time=1797542057639
+setup log-observer vpn pkg=org.visadahyu.lab.gapsobserver start mode=stored routes=all apps=every intent=true time=1797542068634
+setup log-observer vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797542068638
+setup log-observer observer up routes=all apps=1
+p1 netstats file=netstats-p1-before.txt lines=307 answer=read poll=forced
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=14 overflow=0 host=1797542150205 device=1797542149814 res=ms
+p1 window edge=open host=1797542150239 device=1797542149847 res=ms
+p1 event what=data-off host=1797542150251 device=1797542149859 res=ms method=svc state=off
+p1 event what=data-on host=1797542160329 device=1797542159938 res=ms method=svc state=on
+p1 event what=airplane-on host=1797542160481 device=1797542160090 res=ms method=cmd-connectivity setting=1 state=off
+p1 event what=airplane-off host=1797542170601 device=1797542170209 res=ms method=cmd-connectivity setting=0 state=on wifi=off
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=23 overflow=0 host=1797542172931 device=1797542172538 res=ms
+p1 event what=payloads host=1797542172948 device=1797542172555 res=ms
+p1 event what=quiet host=1797542181190 device=1797542180798 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=29 overflow=0 host=1797542181213 device=1797542180822 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=29 overflow=0 host=1797542201251 device=1797542200858 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=29 overflow=0 host=1797542221291 device=1797542220904 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=29 overflow=0 host=1797542241335 device=1797542240943 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=29 overflow=0 host=1797542261371 device=1797542260978 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=29 overflow=0 host=1797542281406 device=1797542281013 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=31 overflow=0 host=1797542301442 device=1797542301049 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=31 overflow=0 host=1797542321488 device=1797542321098 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=31 overflow=0 host=1797542341531 device=1797542341138 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=31 overflow=0 host=1797542361568 device=1797542361174 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=31 overflow=0 host=1797542381603 device=1797542381209 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=31 overflow=0 host=1797542401643 device=1797542401249 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=60 overflow=0 host=1797542421680 device=1797542421285 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=60 overflow=0 host=1797542441717 device=1797542441323 res=ms
+p1 observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=60 overflow=0 host=1797542450750 device=1797542450355 res=ms
+p1 window edge=close host=1797542450750 device=- res=none
+p1 netstats file=netstats-p1-after.txt lines=325 answer=read poll=forced
+p1 log-probe lockdown p1 send kind=tcp answer=error ms=5004.8 error=SocketTimeoutException:failed_to_connect_to_/10.0.2.2_(port_8792)_from_/10.222.0.1_(port_42406)_after_5000ms
+p1 log-probe lockdown p1 send kind=udp answer=sent ms=3000.2 error=-
+p1 log-probe lockdown p1 send kind=dns name=p1-3q0zk.lockdown.gaps.example answer=none ms=3.0 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+p1 log-probe lockdown p1 done
+reads packages answer=read listed=251
+reads observer routes=all apps=every mode=stored tunnel=up fd_open=true since=1797542068638 starts=1 is_always_on=true is_lockdown_enabled=true kept=60 overflow=0 host=1797542450877 device=1797542450482 res=ms
+reads settings private_dns_mode=off private_dns_specifier=null captive_portal_mode=null captive_portal_http_url=null captive_portal_https_url=null captive_portal_fallback_url=null captive_portal_other_fallback_urls=null uids_allowed_on_restricted_networks=null always_on_vpn_app=org.visadahyu.lab.gapsobserver always_on_vpn_lockdown=1 always_on_vpn_lockdown_whitelist=null airplane_mode_on=0 mobile_data=1
+reads ip-rule family=4 answer=read prohibit=3 priorities=14000 ranges=10218-20216,1-10216,20218-99999
+reads ip-rule family=6 answer=read prohibit=3 priorities=14000 ranges=10218-20216,1-10216,20218-99999
+reads lockdown-rules answer=read ranges=1-10216,10218-20216,20218-99999
+reads dumpsys-vpn netid=104 state=CONNECTED owner=10217 extra=VPN:org.visadahyu.lab.gapsobserver
+reads check-urls hosts=connectivitycheck.gstatic.com,www.google.com probes=26
+reads module networkstack=com.google.android.networkstack@360527520
+reads trafficcontroller answer=in-netstats lines=531

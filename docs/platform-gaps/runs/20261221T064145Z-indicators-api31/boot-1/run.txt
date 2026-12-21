@@ -1,0 +1,18 @@
+behaviour indicators
+android 12
+api 31
+date 2026-12-21T06:41:45Z
+probe_commit 8ee1bc37e062
+tools_sha256 2adf73b03f1d26eaaf38491bd0fd93224c219e0c54a286eed1146be00276235e
+purpose m1
+trials 1
+boot 1/2
+serial emulator-5600
+cores 16-23
+run runs/20261221T064145Z-indicators-api31/boot-1
+beside_before load=5.62,5.52,4.44 mem_available_mb=45822 emulators=0 busy=other:320%
+connectivity_module com.google.android.tethering@310733000
+build_id SE1A.220826.008
+beside_after load=7.55,8.39,6.85 mem_available_mb=37911 emulators=1 busy=other:455%
+alone yes
+capture_sha256 23e34b6f5b6f63f846cf77ac1090eed29257111180ca68127549cf793fdb3e2f
