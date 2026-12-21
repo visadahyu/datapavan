@@ -553,57 +553,31 @@ case $BEHAVIOUR in
             refuse "the lab's server's ports (8792, 8793, 8796) are in use: another run uses them" ;;
 esac
 
-# The quiet gate of a timing run (M1's pre-registration): the one-minute load at most 2.0 before boot, and the
-# processes other than the run's own at most 100 % of one thread, in two samples in a row. The run's own: the
-# emulator and its children, this script and all it started (adb's calls, the lab's server, logcat). The adb server is
-# not: it serves every device on the machine, another lane's phone too, so its use counts as the others'. A sample is
-# the CPU those others used over one second, read from /proc.
+# The quiet gate of a timing run (M1's pre-registration, corrected 2026-12-21): the processes other than the run's own,
+# at normal priority, at most 100 % of one thread on the emulator's threads ($CORES) and their SMT siblings, in two
+# samples in a row before boot and around every timing phase. Work niced to 10 or more is left out: on a thread they
+# share, the scheduler gives the emulator's threads, at nice 0, 9 times its weight at nice 10 and 68 times at nice 19.
+# Work niced 1 to 9 counts, wherever on the machine it ran. The machine's one-minute load, the others' use over the
+# whole machine (the gate before the correction) and niced work on the gate's threads are recorded in every sample,
+# never judged. The run's own: the emulator and its children, this script and all it
+# started (adb's calls, the lab's server, logcat). The adb server is not: it serves every device on the machine,
+# another lane's phone too, so its use counts as the others'. On the gate's threads, the run's own time is that of its
+# processes held to them (the emulator, by taskset); any other of its processes that ran there counts as the others',
+# which only makes the gate stricter. A sample is one second, read from /proc.
 QUIET=yes
 EMU_PID=""
-quiet_sample() {
-    python3 -I - "$$" "${EMU_PID:-0}" <<'PY'
-import os, sys, time
-roots = {int(a) for a in sys.argv[1:] if a.isdigit() and int(a) > 0}
-def read():
-    out = {}
-    for name in os.listdir("/proc"):
-        if not name.isdigit():
-            continue
-        try:
-            with open(f"/proc/{name}/stat") as f:
-                text = f.read()
-        except OSError:
-            continue
-        rest = text[text.rindex(")") + 2:].split()
-        out[int(name)] = (int(rest[1]), int(rest[11]) + int(rest[12]))
-    return out
-before = read()
-time.sleep(1)
-after = read()
-parents = {pid: value[0] for pid, value in after.items()}
-def ours(pid):
-    seen = set()
-    while pid > 1 and pid not in seen:
-        if pid in roots:
-            return True
-        seen.add(pid)
-        pid = parents.get(pid, 0)
-    return False
-ticks = os.sysconf("SC_CLK_TCK")
-other = sum(after[p][1] - before[p][1] for p in after if p in before and not ours(p))
-print(f"load={open('/proc/loadavg').read().split()[0]} other={round(other * 100 / ticks)}%")
-PY
-}
-# quiet_within, the thresholds, is lab/gaps-lib.sh's.
+QUIET_CORES=$(quiet_cores "$CORES")
+quiet_sample() { quiet_sample_of "$QUIET_CORES" "$$" "${EMU_PID:-0}"; }
+# quiet_within, the threshold, and quiet_sample_of, the sample, are lab/gaps-lib.sh's.
 QUIET_BEFORE=-
 if [ "$TIMING" = yes ]; then
     deadline=$((SECONDS + 1200))
     while :; do
         sample=$(quiet_sample)
-        if quiet_within "$sample" load; then
+        if quiet_within "$sample"; then
             sleep 5
             second=$(quiet_sample)
-            if quiet_within "$second" load; then QUIET_BEFORE="$sample then $second"; break; fi
+            if quiet_within "$second"; then QUIET_BEFORE="$sample then $second"; break; fi
             sample="$sample then $second"
         fi
         if [ "$PURPOSE" = smoke ]; then QUIET_BEFORE="$sample (smoke: recorded only)"; QUIET=no; break; fi
@@ -633,11 +607,11 @@ quiet_check() {
     [ "$TIMING" = yes ] || return 0
     local sample second
     sample=$(quiet_sample)
-    if ! quiet_within "$sample" other; then
+    if ! quiet_within "$sample"; then
         sleep 5
         second=$(quiet_sample)
         sample="$sample then $second"
-        if ! quiet_within "$second" other; then
+        if ! quiet_within "$second"; then
             echo "quiet_$1 $sample" >>"$OUT/run.txt"
             QUIET=no
             [ "$PURPOSE" != smoke ] || return 0
@@ -811,7 +785,7 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     echo "run runs/$ATTEMPT/$(basename "$OUT")"
     beside before
     if [ "$TIMING" = yes ]; then
-        echo "quiet_threshold load1<=2.0 other<=100%"
+        echo "quiet_threshold cores=$QUIET_CORES not-niced-others<=100% (load1, other and niced recorded; corrected 2026-12-21)"
         echo "quiet_before $QUIET_BEFORE"
     fi
 } >"$OUT/run.txt"

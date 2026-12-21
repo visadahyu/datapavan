@@ -3,12 +3,12 @@
 #
 #   lab/gaps-tools/test-shell.sh
 #
-# - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new
-#   by identity, the observers' order A, R, R, A, the quiet gate's thresholds, the screen on top, "am start -W"
-#   bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens (a dialog's title
-#   under any package, and one without a title), the content descriptions of a screen, what Advanced's screen shows
-#   (onboarding, the lock), the device's time from its date, a screen capture's state (empty, black, black but for the
-#   system bars, content), the words for a boot's observer, and the arguments it refuses;
+# - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new by
+#   identity, the observers' order A, R, R, A, the quiet gate (its threshold, threads, sample), the screen on top, "am
+#   start -W" bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens (a
+#   dialog's title under any package, and one without a title), the content descriptions of a screen, what Advanced's
+#   screen shows (onboarding, the lock), the device's time from its date, a screen capture's state (empty, black, black
+#   but for the system bars, content), the words for a boot's observer, and the arguments it refuses;
 # - lab/gaps-tools/snapshots.sh against a temporary local tag in a throwaway repository: a sums file at HEAD that is
 #   not the tag's copy fails, and so does a tag whose results.csv is not the one its sums record;
 # - lab/promote.sh's refusals, in a throwaway repository: tools with changes not committed or older than the
@@ -108,10 +108,60 @@ expect 124 "$code" "a start that never answers ends at its bound"
 contains "$err" "did not return within 1 s" "the bound's line"
 [ $((SECONDS - started)) -lt 10 ] || fail "the bound did not stop the hung start"
 ok
-quiet_within "load=1.50 other=80%" load || fail "a quiet sample"
-quiet_within "load=2.50 other=80%" load && fail "a load above 2.0"
-quiet_within "load=2.50 other=80%" other || fail "the load counts only before boot"
-quiet_within "load=0.10 other=120%" other && fail "others above one thread"
+quiet_within "load=1.50 other=80% cores=80% niced=0%" || fail "a quiet sample"
+quiet_within "load=0.10 other=20% cores=100% niced=0%" || fail "one thread's use exactly is within the gate"
+quiet_within "load=0.10 other=20% cores=101% niced=0%" && fail "others above one thread on the gate's threads"
+quiet_within "load=0.10 other=150% cores=120% niced=0%" && fail "others above one thread, the machine quiet otherwise"
+quiet_within "load=7.50 other=900% cores=40% niced=850%" || fail "the load, the machine's others and niced work are recorded, not judged"
+quiet_within "load=0.10 other=20%" && fail "a sample without the gate's threads (the gate before 2026-12-21) is never quiet"
+quiet_within "load=0.10 other=20% cores=% niced=0%" && fail "a sample with no number for the gate's threads"
+ok
+mkdir -p "$H/sys/cpu4/topology" "$H/sys/cpu16/topology" "$H/sys/cpu17/topology" "$H/sys/cpu5/topology"
+echo "4,16" >"$H/sys/cpu4/topology/thread_siblings_list"
+echo "4,16" >"$H/sys/cpu16/topology/thread_siblings_list"
+echo "5,17" >"$H/sys/cpu17/topology/thread_siblings_list"
+echo "5,17" >"$H/sys/cpu5/topology/thread_siblings_list"
+expect "4,5,16,17" "$(quiet_cores 16-17 "$H/sys")" "the emulator's threads and their SMT siblings"
+expect "4,16,18" "$(quiet_cores 16,18 "$H/sys")" "a thread with no topology stands alone"
+expect "2,3,4,5,16,17" "$(quiet_cores 2-3,16-17 "$H/sys")" "ranges and single threads, sorted"
+ok
+# The sample over two fake trees of /proc, one second apart, ticks at 100 a second. On the gate's threads 16 and 17:
+# 160 ticks at normal priority and 40 niced. The emulator (PID 500, the root given, held to 16-17) spent 100 of them;
+# its child 900 (not held) 10, which stays the others' if it ran there. Others: 600 at nice 0 (50), 700 at nice 5 (30,
+# counted wherever it ran), 800 at nice 19 (40, left out).
+fake_proc() { # $1 dir, $2 cpu16 "user nice system", $3 cpu17, then pid:ppid:utime:nice:allowed...
+    local dir=$1 c16=$2 c17=$3 spec pid ppid utime nice allowed
+    shift 3
+    mkdir -p "$dir"
+    {
+        echo "cpu  0 0 0 0 0 0 0 0 0 0"
+        echo "cpu0 50 0 50 900 0 0 0 0 0 0"
+        read -r u n s <<<"$c16"; echo "cpu16 $u $n $s 0 0 0 0 0 0 0"
+        read -r u n s <<<"$c17"; echo "cpu17 $u $n $s 0 0 0 0 0 0 0"
+    } >"$dir/stat"
+    echo "6.50 6.00 5.50 3/900 999" >"$dir/loadavg"
+    for spec in "$@"; do
+        IFS=: read -r pid ppid utime nice allowed <<<"$spec"
+        mkdir -p "$dir/$pid"
+        echo "$pid (some (name)) S $ppid 0 0 0 0 0 0 0 0 0 $utime 0 0 0 20 $nice 1 0 0" >"$dir/$pid/stat"
+        printf 'Name:\tx\nCpus_allowed_list:\t%s\n' "$allowed" >"$dir/$pid/status"
+    done
+}
+fake_proc "$H/proc1" "1000 500 200" "1000 0 300" 500:1:1000:0:16-17 900:500:100:0:0-23 600:1:100:0:0-23 700:1:100:5:0-23 800:1:100:19:0-23
+fake_proc "$H/proc2" "1080 540 200" "1070 0 310" 500:1:1100:0:16-17 900:500:110:0:0-23 600:1:150:0:0-23 700:1:130:5:0-23 800:1:140:19:0-23
+expect "load=6.50 other=120% cores=90% niced=40%" \
+    "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 16,17 500)" \
+    "the gate's threads less the emulator's own, work niced 1 to 9 added, nice 19 recorded only"
+quiet_within "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 16,17 500)" ||
+    fail "that sample is within the gate"
+# The emulator's own time above the threads' (the reads a moment apart) gives no negative use.
+fake_proc "$H/proc3" "1010 500 200" "1000 0 300" 500:1:1150:0:16-17
+fake_proc "$H/proc5" "1020 500 200" "1000 0 300" 500:1:1300:0:16-17
+expect "load=6.50 other=0% cores=0% niced=0%" \
+    "$(GAPS_QUIET_PROC="$H/proc3" GAPS_QUIET_PROC_AFTER="$H/proc5" quiet_sample_of 16,17 500)" "the own time is capped at the threads'"
+# Without the root, the same work is the others': above the gate.
+expect "load=6.50 other=230% cores=190% niced=40%" \
+    "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 16,17 1)" "a run's own processes are only those under its roots"
 ok
 expect com.google.android.permissioncontroller "$(resumed_package <<'EOF'
   mResumedActivity: ActivityRecord{c0ffee u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.ManagePermissionsActivity t12}

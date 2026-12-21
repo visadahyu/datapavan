@@ -589,10 +589,35 @@ ledger, with its date, when the finding is published or moves to route 1.
   `build/gaps-runs/<run>/not-quiet/`, out of the run and its rows; a third `quiet no` of the same boot ends the run,
   which is run again (changed 2026-11-29, before any run: the first rule ended the run at once). Whether a boot is
   quiet does not depend on its result, so making it again selects nothing.
-- **`run.txt` records** `quiet_threshold load1<=2.0 other<=100%`, each sample as `quiet_<label> load=… other=…%`,
+- **`run.txt` records** `quiet_threshold load1<=2.0 other<=100%` (from 2026-12-21, `quiet_threshold cores=…
+  not-niced-others<=100%`, below), each sample as `quiet_<label> load=… other=…%` (from 2026-12-21 with `cores=…%
+  niced=…%`),
   and `quiet yes` or `quiet no`. `GapsRows` refuses a timing M1 run without `quiet yes`; the 2026-11-14 runs, which
   have no such line, are read as they were.
 - A `smoke` run records the gate's samples and never stops on them.
+
+**Corrected on 2026-12-21, at the maintainer's word («قاعده را اصلاح کن»), before M1's last timing row (the cache on
+Android 17) runs.** Its attempts were refused for 12 hours on 2026-12-17 and 18, and again on the morning of
+2026-12-21, by the load threshold, while other projects built and tested on the same computer. The gate above judges
+the whole machine; this computer has 24 threads (12 cores, two threads each), and the run holds its emulator to 8 of
+them with `taskset` (`--cores`, 16-23 by default). Most of the other projects' work was niced (cargo's builds at nice
+19), which the scheduler weighs against the emulator's threads, at nice 0, about 1 to 68 on a thread they share. From
+this day the gate judges what competes with the emulator:
+
+- **The threshold:** the use of the processes other than the run's own on the emulator's threads and their SMT
+  siblings (with the default cores, 4-11 and 16-23, the kernel's topology read at each run), at normal priority, at
+  most 100 % of one thread. Work niced 1 to 9 counts in full, wherever on the machine it ran; work niced 10 or more is
+  left out (the scheduler gives a nice-0 thread 9 times its weight at nice 10). The run's own time on those threads is
+  that of its processes held to them (the emulator); any other of its processes that ran there counts as the others',
+  which only makes the gate stricter. The samples, their number, their places and their consequences are as above.
+- **Recorded, not judged:** in every sample, the one-minute load, the others' use over the whole machine (the gate
+  before this correction) and niced work on the gate's threads (`load=… other=…% cores=…% niced=…%`).
+- **What it leaves out:** niced work on an SMT sibling still shares that core with an emulator's thread (the sample's
+  `niced` shows how much), and the memory's bandwidth is not measured.
+- **Which rows:** the timing rows run before this day (short-lived and the resolver on Android 10 to 17, the cache on
+  10 to 16) ran under the first gate and keep it; the cache on Android 17, and any timing run from this day, runs
+  under this one, and its `run.txt` says which (`quiet_threshold`). The rows' rules, exclusions and controls are
+  unchanged.
 
 ## The ledger
 
