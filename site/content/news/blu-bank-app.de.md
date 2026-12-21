@@ -1,6 +1,7 @@
 ---
 title: "Datapavans Labor: Die Banking-App Blu las beim Öffnen die Zwischenablage und kontaktierte zwei Marketingdienste"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

@@ -1,6 +1,7 @@
 ---
 title: "ESET découvre TZRat, un logiciel malveillant Android qui se fait passer pour Chrome et diffuse l’écran sans le consentement habituel"
 date: 2026-12-01
+categories: ["malware"]
 params:
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"

@@ -1,6 +1,7 @@
 ---
 title: "Google fixes a Chrome flaw already exploited in attacks, in version 157.0.8103.50"
 date: 2026-11-09
+categories: ["flaws"]
 params:
   source: "Google Chrome Releases"
   link: "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html"

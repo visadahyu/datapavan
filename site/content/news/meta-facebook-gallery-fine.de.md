@@ -1,6 +1,7 @@
 ---
 title: "Italien verhängt gegen Meta 805 Millionen Euro wegen des Zugriffs der Facebook-App für Android auf Fotogalerien"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

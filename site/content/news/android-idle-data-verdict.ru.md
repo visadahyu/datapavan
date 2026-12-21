@@ -1,6 +1,7 @@
 ---
 title: "Присяжные обязали Google выплатить 314,6 млн долларов за данные, отправленные телефонами на Android в режиме ожидания"
 date: 2025-07-01
+categories: ["law", "data"]
 params:
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"

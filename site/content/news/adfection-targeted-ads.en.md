@@ -1,6 +1,7 @@
 ---
 title: "European Parliament debates spyware delivered through targeted ads, after Citizen Lab's AdFection report"
 date: 2026-12-17
+categories: ["spyware", "data"]
 params:
   source: "European Parliament"
   link: "https://www.europarl.europa.eu/news/en/press-room/20261210IPR49324/ep-today"

@@ -1,6 +1,7 @@
 ---
 title: "Google تزيل تطبيقات تحمل حزمة SDK لجمع البيانات يُقدَّر وجودها على ٦٠ مليون جهاز"
 date: 2022-04-06
+categories: ["data"]
 params:
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"

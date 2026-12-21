@@ -1,6 +1,7 @@
 ---
 title: "Studie ordnet VPN-Apps mit über 700 Millionen Downloads drei Familien zu"
 date: 2025-08-14
+categories: ["vpns", "flaws"]
 params:
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"

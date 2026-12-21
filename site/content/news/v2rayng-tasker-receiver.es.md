@@ -1,6 +1,7 @@
 ---
 title: "El código de v2rayNG sigue permitiendo que cualquier app del teléfono detenga o inicie su VPN, después de que su creador rechazara una corrección propuesta"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"

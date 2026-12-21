@@ -1,6 +1,7 @@
 ---
 title: "v2rayNG, NekoBox, FlClash и Clash Mi по умолчанию настроены использовать для части DNS-запросов серверы Alibaba или Tencent"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"

@@ -1,6 +1,7 @@
 ---
 title: "ThreatFabric describe Bazuka, un malware para Android que se oculta tras una imagen de la pantalla de inicio"
 date: 2026-11-18
+categories: ["malware"]
 params:
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"

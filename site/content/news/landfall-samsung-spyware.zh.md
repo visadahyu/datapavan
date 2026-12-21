@@ -1,6 +1,7 @@
 ---
 title: "LANDFALL 间谍软件通过图像处理漏洞针对三星 Galaxy 手机"
 date: 2025-11-07
+categories: ["spyware", "flaws"]
 params:
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"

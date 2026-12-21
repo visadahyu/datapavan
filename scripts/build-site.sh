@@ -67,6 +67,25 @@ for lang in ("en", "fr", "de", "es", "ru", "zh", "ar", "fa"):
     (out / f"index.{lang}.md").write_text(f'---\ntitle: "{title}"\nlayout: map\n---\n', encoding="utf-8")
 PY
 
+# The news's categories (ADR 0063, amendment 1, point 2): a page for each, in each language, at /news/category/<key>/,
+# titled and described from site/data/text (news_cat, news_cat_desc) in hugo.toml's order. A page is written for every
+# category, so that the filter's links lead somewhere even before a category has an item.
+python3 -I - "$ROOT" <<'PY'
+import json, pathlib, re, shutil, sys
+root = pathlib.Path(sys.argv[1])
+keys = json.loads(re.search(r"^news_categories = (\[.*\])$", (root / "site/hugo.toml").read_text(encoding="utf-8"), re.M)[1])
+out = root / "site/content/categories"
+shutil.rmtree(out, ignore_errors=True)
+for lang in ("en", "fr", "de", "es", "ru", "zh", "ar", "fa"):
+    w = json.loads((root / f"site/data/text/{lang}.json").read_text(encoding="utf-8"))
+    for weight, key in enumerate(keys, 1):
+        page = out / key
+        page.mkdir(parents=True, exist_ok=True)
+        title, desc = json.dumps(w["news_cat"][key], ensure_ascii=False), json.dumps(w["news_cat_desc"][key], ensure_ascii=False)
+        (page / f"_index.{lang}.md").write_text(
+            f"---\ntitle: {title}\ndescription: {desc}\nslug: {key}\nweight: {weight}\n---\n", encoding="utf-8")
+PY
+
 # The per-tool guides for proxy mode (W8, part 3b), one page per tool: written from data/tools/guide*.tsv and the
 # network part's English strings by scripts/guides.py, which checks the data first, so that the site says what the
 # network part says.

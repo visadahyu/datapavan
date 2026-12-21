@@ -1,6 +1,7 @@
 ---
 title: "Datapavans Labor: Pars VPN betrieb auf dem Telefon einen offenen Proxy ohne Passwort, solange es verbunden war"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"

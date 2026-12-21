@@ -1,6 +1,7 @@
 ---
 title: "Pixnapping：没有任何权限的 Android 应用可能读取其他应用的屏幕内容"
 date: 2025-10-13
+categories: ["flaws"]
 params:
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"

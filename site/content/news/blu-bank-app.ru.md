@@ -1,6 +1,7 @@
 ---
 title: "Лаборатория Datapavan: банковское приложение Blu читало буфер обмена при открытии и обращалось к двум маркетинговым сервисам"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

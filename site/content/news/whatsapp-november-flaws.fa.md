@@ -1,6 +1,7 @@
 ---
 title: "واتس‌اپ سه نقص را رفع کرد؛ شاید از یکی از آن‌ها در برنامه اندرویدی همراه پیام‌های کلاهبرداری استفاده شده باشد"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

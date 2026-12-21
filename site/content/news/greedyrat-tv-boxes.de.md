@@ -1,6 +1,7 @@
 ---
 title: "GreedyRat macht billige Android-TV-Boxen zu Proxys und zu vermieteten virtuellen Telefonen"
 date: 2026-11-30
+categories: ["malware"]
 params:
   source: "XLab, Qianxin"
   link: "https://blog.xlab.qianxin.com/greedyrat-turns-android-tv-boxes-into-a-money-printing-cloud-phone-farm-proxyjacking-empire/"

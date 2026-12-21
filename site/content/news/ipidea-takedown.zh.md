@@ -1,6 +1,7 @@
 ---
 title: "Google 打击 IPIDEA，一个建立在普通应用之上的代理网络"
 date: 2026-01-29
+categories: ["malware", "data"]
 params:
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"

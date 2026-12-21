@@ -1,6 +1,7 @@
 ---
 title: "آزمایشگاه داتاپاوان: برنامه بانکی بلو هنگام باز شدن کلیپ‌بورد را خواند و به دو سرویس بازاریابی وصل شد"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

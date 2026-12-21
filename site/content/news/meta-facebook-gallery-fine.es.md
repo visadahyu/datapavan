@@ -1,6 +1,7 @@
 ---
 title: "Italia multa a Meta con 805 millones de euros por el acceso de la app de Facebook para Android a las galerías de fotos"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

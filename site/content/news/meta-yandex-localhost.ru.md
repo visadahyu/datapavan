@@ -1,6 +1,7 @@
 ---
 title: "Приложения Facebook, Instagram и Яндекса связывали просмотр сайтов с пользователями через локальный канал"
 date: 2025-06-03
+categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"

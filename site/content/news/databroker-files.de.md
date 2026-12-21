@@ -1,6 +1,7 @@
 ---
 title: "Gratisprobe eines Datenhändlers enthielt 3,6 Milliarden Standortpunkte von Telefonen in Deutschland"
 date: 2024-07-16
+categories: ["data"]
 params:
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"

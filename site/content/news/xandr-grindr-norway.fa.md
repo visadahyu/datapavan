@@ -1,6 +1,7 @@
 ---
 title: "جریمه بی‌سابقه نروژ برای Xandr، شرکت مایکروسافت، به خاطر داده تبلیغاتی کاربران گریندر"
 date: 2026-10-12
+categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"

@@ -1,0 +1,3 @@
+{{- /* From a page up to the site's root, relative: one "../" per folder of its address. A link to another page is
+this and that page's address without its first "/", so that links stay relative, as the rest of the site's are. */ -}}
+{{- return strings.Repeat (strings.Count "/" (strings.TrimPrefix "/" .RelPermalink)) "../" -}}

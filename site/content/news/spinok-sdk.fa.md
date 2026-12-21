@@ -1,6 +1,7 @@
 ---
 title: "کیت نرم‌افزاری SpinOk با قابلیت‌های جاسوس‌افزاری در برنامه‌هایی با ۴۲۱ میلیون دانلود پیدا شد"
 date: 2023-05-29
+categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"

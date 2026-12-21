@@ -1,6 +1,7 @@
 ---
 title: "هیئت منصفه گوگل را به پرداخت ۳۱۴٫۶ میلیون دلار بابت داده‌ای محکوم کرد که گوشی‌های اندرویدی در حالت بیکار فرستادند"
 date: 2025-07-01
+categories: ["law", "data"]
 params:
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"

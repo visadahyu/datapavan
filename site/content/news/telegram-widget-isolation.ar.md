@@ -1,6 +1,7 @@
 ---
 title: "Telegram يعزل الأدوات المصغّرة التي ترسلها البوتات في الرسائل على Android بعد ثغرة مُبلَّغ عنها ينفيها رئيسه التنفيذي"
 date: 2026-11-12
+categories: ["flaws"]
 params:
   source: "GitHub: Telegram-Android"
   link: "https://github.com/TelegramMessenger/Telegram-Android/commit/21f7d109da6ab3506c9e9577f98c6a38771ab335"

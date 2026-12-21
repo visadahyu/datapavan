@@ -1,0 +1,34 @@
+{{- /* The news list and each category's page (ADR 0063, amendment 1): the heading and lead, the filter, the search
+box, and the items, newest first, each with its date, title, summary and categories, linking to its page. The
+context is a dict: page, the page being built; pages, its items; current, the category shown ("" for all); lead. */ -}}
+{{- $t := index site.Data.text site.Language.Lang -}}
+{{- $page := .page -}}
+{{- $up := partial "up.html" $page -}}
+{{- $current := .current -}}
+{{- $news := site.GetPage "/news" -}}
+<main id="main"><section><div class="w"><h1 class="pg">{{ $page.Title }}</h1><p class="sub">{{ .lead }}</p>
+<div class="nbar">
+{{- /* The filter: plain links, the current one marked; it works with no script. */}}
+<nav class="cats" aria-label="{{ $t.news_filter }}"><ul>
+<li><a href="{{ $up }}{{ strings.TrimPrefix "/" $news.RelPermalink }}"{{ if not $current }} aria-current="page"{{ end }}>{{ $t.news_all }}</a></li>
+{{- range site.Params.news_categories }}{{ $key := . }}{{ with site.GetPage (printf "/categories/%s" $key) }}
+<li><a href="{{ $up }}{{ strings.TrimPrefix "/" .RelPermalink }}"{{ if eq $key $current }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+{{- else }}{{ errorf "news: no page for the category %q" $key }}{{ end }}{{ end }}
+</ul></nav>
+{{- /* The search (point 4): hidden until the news's own script (site/assets/news-search.js) shows it; without
+the script nothing of it shows. Its index is fetched only when the reader first focuses the box or types. */}}
+{{- with $news.OutputFormats.Get "searchindex" }}
+<div id="find" class="find" hidden data-index="{{ $up }}{{ strings.TrimPrefix "/" .RelPermalink }}" data-found="{{ $t.news_found }}" data-none="{{ $t.news_found_none }}" data-fail="{{ $t.news_search_fail }}"><label for="q">{{ $t.news_search }}</label><input id="q" type="search" autocomplete="off" spellcheck="false"><p class="found" aria-live="polite"></p></div>
+{{- end }}
+</div>
+<ol id="hits" class="news" hidden></ol>
+{{- with .pages }}
+<ol id="list" class="news">
+{{- range . }}
+<li{{ if not $current }} id="{{ .File.ContentBaseName }}"{{ end }}><time datetime="{{ .Date.Format "2006-01-02" }}">{{ partial "date.html" . }}</time><div><h2><a href="{{ $up }}{{ strings.TrimPrefix "/" .RelPermalink }}">{{ .Title }}</a></h2><p>{{ partial "news-summary.html" . }}</p>{{ partial "news-cats.html" (dict "page" . "up" $up "prop" false) }}</div></li>
+{{- end }}
+</ol>
+{{- else }}
+<p>{{ $t.news_none }}</p>
+{{- end }}
+</div></section></main>

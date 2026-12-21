@@ -1,6 +1,7 @@
 ---
 title: "Google удалила приложения с собирающим данные SDK, установленным, по оценкам, на 60 млн устройств"
 date: 2022-04-06
+categories: ["data"]
 params:
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"

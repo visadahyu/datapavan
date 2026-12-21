@@ -1,6 +1,7 @@
 ---
 title: "Код v2rayNG по-прежнему позволяет любому приложению на телефоне выключить или включить его VPN, после того как автор отклонил предложенное исправление"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"

@@ -1,6 +1,7 @@
 ---
 title: "Citizen Lab finds Paragon spyware on the iPhone of Thailand's opposition leader"
 date: 2026-12-10
+categories: ["spyware"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/"

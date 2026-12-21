@@ -1,6 +1,7 @@
 ---
 title: "العثور على حزمة SDK باسم SpinOk ذات ميزات تجسس في تطبيقات بلغت تنزيلاتها ٤٢١ مليونًا"
 date: 2023-05-29
+categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"

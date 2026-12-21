@@ -1,6 +1,7 @@
 ---
 title: "Лаборатория Datapavan: Pars VPN во время подключения держал на телефоне открытый прокси без пароля"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"

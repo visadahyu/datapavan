@@ -12,8 +12,19 @@ the other pages by title, then the guides' index and each guide. scripts/check-s
 {{- if not $translated }}{{ $english = $english | append $p }}{{ end }}{{ end }}{{ end }}{{ end }}{{ end -}}
 <main id="main"><section><div class="w prose"><h1>{{ .Title }}</h1><ul class="map">
 <li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" site.Home.RelPermalink }}">Datapavan</a></li>
-{{- range (where (where $pages "Kind" "!=" "home") "Section" "!=" "guides").ByTitle }}
-<li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}"{{ if eq .RelPermalink $here.RelPermalink }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+{{- /* The news's own pages (ADR 0063, amendment 1) under the news: its categories in the filter's order, then its
+items, newest first. */ -}}
+{{- $flat := slice -}}
+{{- range where (where $pages "Kind" "!=" "home") "Section" "!=" "guides" }}{{ if not (or (eq .Kind "term") (and .IsPage (eq .Section "news"))) }}{{ $flat = $flat | append . }}{{ end }}{{ end -}}
+{{- range sort $flat "Title" }}
+<li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}"{{ if eq .RelPermalink $here.RelPermalink }} aria-current="page"{{ end }}>{{ .Title }}</a>
+{{- if and (eq .Kind "section") (eq .Section "news") }}<ul>
+{{- range site.Params.news_categories }}{{ with site.GetPage (printf "/categories/%s" .) }}
+<li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}">{{ .Title }}</a></li>
+{{- end }}{{ end }}
+{{- range .Pages.ByDate.Reverse }}
+<li><a href="{{ $toSite }}{{ strings.TrimPrefix "/" .RelPermalink }}">{{ .Title }}</a></li>
+{{- end }}</ul>{{ end }}</li>
 {{- end }}
 {{- /* The pages outside the guides that exist only in English, as the guide for phones that may be searched (W9, part
 3), until part 4 translates them. */ -}}

@@ -1,6 +1,7 @@
 ---
 title: "Google stört IPIDEA, ein Proxy-Netzwerk, das auf gewöhnlichen Apps aufbaut"
 date: 2026-01-29
+categories: ["malware", "data"]
 params:
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"

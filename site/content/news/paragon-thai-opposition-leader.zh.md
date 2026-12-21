@@ -1,6 +1,7 @@
 ---
 title: "公民实验室在泰国反对派领袖的 iPhone 上发现 Paragon 间谍软件"
 date: 2026-12-10
+categories: ["spyware"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/"

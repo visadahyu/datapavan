@@ -1,6 +1,7 @@
 ---
 title: "در پشتی Keenadu در فرم‌ور تبلت‌های اندرویدی با امضای معتبر پیدا شد"
 date: 2026-02-17
+categories: ["malware"]
 params:
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"

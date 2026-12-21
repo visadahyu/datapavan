@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp corrige trois failles ; l’une, dans l’appli Android, a pu servir avec des messages d’arnaque"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

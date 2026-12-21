@@ -1,6 +1,7 @@
 ---
 title: "Germany's BSI warns owners of Keenadu-infected Android devices with a pop-up sent through the malware itself"
 date: 2026-12-16
+categories: ["malware"]
 params:
   source: "BSI"
   link: "https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html"

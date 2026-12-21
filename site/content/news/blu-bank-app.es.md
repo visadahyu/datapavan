@@ -1,6 +1,7 @@
 ---
 title: "Laboratorio de Datapavan: la app bancaria Blu leyó el portapapeles al abrirse y contactó con dos servicios de marketing"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

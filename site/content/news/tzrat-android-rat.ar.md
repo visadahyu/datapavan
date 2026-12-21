@@ -1,6 +1,7 @@
 ---
 title: "ESET تكتشف TZRat، برنامجًا ضارًا لنظام Android ينتحل صفة Chrome ويبث الشاشة دون الموافقة المعتادة"
 date: 2026-12-01
+categories: ["malware"]
 params:
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"

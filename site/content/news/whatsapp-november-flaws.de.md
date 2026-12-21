@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp behebt drei Schwachstellen; eine in der Android-App wurde womöglich mit Betrugsnachrichten genutzt"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

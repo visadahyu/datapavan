@@ -1,6 +1,7 @@
 ---
 title: "Citizen Lab يكشف تفاصيل Webloc، وهي أداة تتتبع الهواتف عبر بيانات التطبيقات والإعلانات"
 date: 2026-04-09
+categories: ["spyware", "data"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"

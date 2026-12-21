@@ -1,6 +1,7 @@
 ---
 title: "Spyware LANDFALL zielte über eine Schwachstelle in der Bildverarbeitung auf Samsung-Galaxy-Telefone"
 date: 2025-11-07
+categories: ["spyware", "flaws"]
 params:
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"

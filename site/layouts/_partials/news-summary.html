@@ -1,0 +1,13 @@
+{{- /* A news item's short summary (ADR 0063, amendment 1, point 1): its own `summary` where it has one, else `what` up
+to the end of the first sentence that ends after about 60 characters (20 in Chinese), so that a sentence too short to
+say much takes the next one with it; a number of one or two digits before a full stop is a date or an ordinal ("am 19.
+Dezember"), not a sentence's end. Where that runs over 300 characters, it is cut at about 240. The list shows it, the
+search finds it, and the item's page uses its start as its description. */ -}}
+{{- $s := .Params.summary | default "" -}}
+{{- if not $s -}}
+{{- $what := .Params.what | default "" -}}
+{{- $min := cond (eq site.Language.Lang "zh") 20 60 -}}
+{{- $s = index (findRE (printf `^.{%d,}?(?:(?:\D|\d\d\d)[.!?](?:\s|$)|[。！？])` $min) $what 1) 0 | default $what -}}
+{{- if gt (strings.RuneCount $s) 300 }}{{ $s = truncate 240 $s | htmlUnescape }}{{ end -}}
+{{- end -}}
+{{- return strings.TrimSpace $s -}}

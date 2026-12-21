@@ -1,6 +1,7 @@
 ---
 title: "美国参议员称有政府索取手机推送通知记录"
 date: 2023-12-06
+categories: ["spyware", "data"]
 params:
   source: "Benton Institute (on Senator Wyden's letter)"
   link: "https://www.benton.org/headlines/letter-senator-ron-wyden-d-or-us-attorney-general-merrick-garland"

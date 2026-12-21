@@ -1,6 +1,7 @@
 ---
 title: "跟踪软件 Catwatchful 暴露了 2.6 万名受害者手机上的数据"
 date: 2025-07-02
+categories: ["spyware", "flaws"]
 params:
   source: "TechCrunch"
   link: "https://techcrunch.com/2025/07/02/data-breach-reveals-catwatchful-stalkerware-spying-on-thousands-android-phones/"

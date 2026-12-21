@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp corrige tres fallos; uno de la app para Android pudo usarse con mensajes de estafa"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

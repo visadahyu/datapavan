@@ -1,6 +1,7 @@
 ---
 title: "ESET 发现 TZRat：冒充 Chrome、无需通常的同意即可投射屏幕的 Android 恶意软件"
 date: 2026-12-01
+categories: ["malware"]
 params:
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"

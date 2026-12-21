@@ -1,6 +1,7 @@
 ---
 title: "برنامه تعقیب پنهانی Catwatchful داده‌های گوشی ۲۶٬۰۰۰ قربانی را در معرض دید گذاشت"
 date: 2025-07-02
+categories: ["spyware", "flaws"]
 params:
   source: "TechCrunch"
   link: "https://techcrunch.com/2025/07/02/data-breach-reveals-catwatchful-stalkerware-spying-on-thousands-android-phones/"

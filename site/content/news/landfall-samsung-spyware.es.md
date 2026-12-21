@@ -1,6 +1,7 @@
 ---
 title: "El software espía LANDFALL tuvo como objetivo teléfonos Samsung Galaxy mediante un fallo en el procesamiento de imágenes"
 date: 2025-11-07
+categories: ["spyware", "flaws"]
 params:
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"

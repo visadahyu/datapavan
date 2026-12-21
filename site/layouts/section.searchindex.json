@@ -1,0 +1,12 @@
+{{- /* The news's search index for this language (ADR 0063, amendment 1, point 4): each item's address, title, date,
+the date as the page shows it, its categories' names, summary, and its text, plain, for matching in the browser. The
+script fetches it only when the reader first focuses the box or types. */ -}}
+{{- $items := slice -}}
+{{- range .Pages.ByDate.Reverse -}}
+{{- $p := . -}}
+{{- $names := slice -}}
+{{- range .Params.categories }}{{ with site.GetPage (printf "/categories/%s" .) }}{{ $names = $names | append .Title }}{{ end }}{{ end -}}
+{{- $text := delimit (slice .Params.what .Params.why (.Params.disputed | default "") .Params.source (.Params.source2 | default "") (delimit $names " ") .Plain) " " | replaceRE `\s+` " " -}}
+{{- $items = $items | append (dict "url" .RelPermalink "title" .Title "date" (.Date.Format "2006-01-02") "day" (partial "date.html" . | plainify) "summary" (partial "news-summary.html" .) "text" $text) -}}
+{{- end -}}
+{{- $items | jsonify -}}

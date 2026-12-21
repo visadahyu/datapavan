@@ -1,6 +1,7 @@
 ---
 title: "意大利因 Facebook Android 应用访问相册对 Meta 罚款 8.05 亿欧元"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Checks the built website in docs/site (site/README.md): no script, nothing from another server, about
+"""Checks the built website in docs/site (site/README.md): no script but the news's search, exactly that file by its
+hash on exactly the news's lists (ADR 0063, amendment 1, point 4), nothing from another server, about
 200 KB or less on a first load before images, and every link inside the site leads somewhere. For search engines
 (site/README.md, "Search engines"): robots.txt, one sitemap at the root that lists every page and nothing else,
 llms.txt's links, the IndexNow key file, and on every page one canonical address, matching its og:url, with a title and a description no other page of
 its language has. For accessibility (site/README.md, "Accessibility"), what needs no browser: each page's language and direction,
 one h1 and no skipped heading level, names for links, controls, pictures and drawings, the language list's languages, one
 main with a link to it first, zoom allowed, and the contrast of the stylesheet's colours in both schemes. The rest is
-scripts/a11y-site.sh's, run locally."""
+scripts/a11y-site.sh's, run locally. For the news (ADR 0063, amendment 1): a page for every item in every language it
+has a file for, each kept in the indexes and its English one in llms.txt, its anchor kept on the list; every item's
+categories valid, one to three, the same in each language; and each category's page in each language, with the
+filter marking it."""
+import base64
 import datetime
 import gzip
+import hashlib
+import html as markup
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -23,6 +31,13 @@ LANGS = ("fr", "de", "es", "ru", "zh", "ar", "fa")
 # The page a missing address gets: the server answers 404 with it at any address (server/site.sh in the strategy
 # repository), so it has no address of its own, and every link on it starts at the site's root.
 NOT_FOUND = "404.html"
+# The site's one script, the news's search (ADR 0063, amendment 1, point 4; site/assets/news-search.js): allowed by its
+# SHA-384 alone, so that a change to it is a change here too, and only on the news's list and category pages, which
+# load it deferred, with this hash for Subresource Integrity. Any other script, anywhere, fails.
+SEARCH_SHA384 = "1H4C1BWeUKRRTJfuy4amsyDtluDT+VAhoJKubW8Zt3qHrceDjpODCyZrnKSGGUU2"
+SEARCH_FILE = re.compile(r"news/search\.[0-9a-f]{96}\.js")
+SEARCH_PAGES = re.compile(rf"(?:(?:{'|'.join(LANGS)})/)?news/(?:category/[a-z-]+/)?index\.html")
+SEARCH_TAG = re.compile(r'<script src="([^"]+)" integrity="sha384-([^"]+)" defer></script>')
 
 
 def main():
@@ -32,8 +47,15 @@ def main():
     for page in pages:
         name = str(page.relative_to(SITE))
         html = page.read_text(encoding="utf-8")
+        script = 0
+        if "<script" in html:
+            problem, script = search_script(page, name, html)
+            if problem:
+                bad.append(problem)
+        elif SEARCH_PAGES.fullmatch(name):
+            bad.append(f"{name}: a news list without its search script")
         for pattern, what in (
-            (r"<script|<iframe|<object|<embed", "script or frame"),
+            (r"<iframe|<object|<embed", "frame"),
             (r'<link\b(?![^>]*rel="?(alternate|icon|apple-touch-icon|canonical)")', "a link tag other than alternate, an icon or canonical"),
             (r'(src|srcset)="?https?:|url\(\s*["\']?https?:|@import|rel="?icon"? href="?https?:', "loads from another server"),
             (r'\son[a-z]+="', "inline event handler"),
@@ -47,7 +69,7 @@ def main():
                 bad.append(f"{name}: missing {url}")
             else:
                 fonts += target.stat().st_size
-        load = len(gzip.compress(html.encode(), 9, mtime=0)) + fonts
+        load = len(gzip.compress(html.encode(), 9, mtime=0)) + fonts + script
         print(f"{name:24} {len(gzip.compress(html.encode(), 9, mtime=0)):8} {fonts:7} {load:7}")
         if load > LIMIT:
             bad.append(f"{name}: first load is {load} bytes")
@@ -67,6 +89,10 @@ def main():
             elif target.is_dir() and not (target / "index.html").exists():
                 bad.append(f"{name}: link {link} is a folder with no page")
     bad += search(pages)
+    bad += news()
+    for extra in sorted(f for f in SITE.rglob("*") if f.suffix in (".js", ".mjs")
+                        and not SEARCH_FILE.fullmatch(str(f.relative_to(SITE)))):
+        bad.append(f"{extra.relative_to(SITE)}: a script file other than the news's search")
     # The mark as search results and phones show it (scripts/site-images.sh), and the browser bar's colour in each
     # scheme: the page's paper.
     paper = schemes((ROOT / "site/assets/style.css").read_text(encoding="utf-8"))
@@ -112,6 +138,89 @@ def main():
         print(problem)
     print(f"site: {len(pages)} pages, {len(bad)} problems")
     return 1 if bad else 0
+
+
+def search_script(page, name, html):
+    """The news's search script on PAGE: exactly one tag, deferred, with its integrity hash, naming the one allowed
+    file, only on the news's list and category pages. A problem, or none, and the file's size for the first load."""
+    tags = re.findall(r"<script\b", html)
+    found = SEARCH_TAG.findall(html)
+    if not SEARCH_PAGES.fullmatch(name):
+        return f"{name}: a script, which only the news's lists may load (their search)", 0
+    if len(tags) != 1 or len(found) != 1:
+        return f"{name}: the news's search must be its one script tag, exactly <script src integrity defer></script>", 0
+    src, integrity = found[0]
+    target = internal(page, src)
+    if target is None or not target.is_file() or not SEARCH_FILE.fullmatch(str(target.relative_to(SITE.resolve()))):
+        return f"{name}: its script {src} is not the news's search file", 0
+    digest = base64.b64encode(hashlib.sha384(target.read_bytes()).digest()).decode()
+    if digest != SEARCH_SHA384:
+        return f"{name}: the news's search file's SHA-384 is {digest}, not check-site.py's SEARCH_SHA384", 0
+    if markup.unescape(integrity) != digest:
+        return f"{name}: the search script's integrity is not its file's SHA-384", 0
+    return None, target.stat().st_size
+
+
+def news():
+    """The news (ADR 0063, amendment 1): each item's page in each language it has a file for, its categories, its
+    anchor on the list, and each category's page with the filter."""
+    bad = []
+    content = ROOT / "site/content/news"
+    keys = json.loads(re.search(r"^news_categories = (\[.*\])$", (ROOT / "site/hugo.toml").read_text(encoding="utf-8"),
+                                re.M)[1])
+    llms = (SITE / "llms.txt").read_text(encoding="utf-8") if (SITE / "llms.txt").exists() else ""
+    items = {}
+    for source in sorted(content.glob("*.md")):
+        if source.name.startswith("_"):
+            continue
+        slug, lang = source.name.rsplit(".", 2)[:2]
+        prefix = "" if lang == "en" else lang + "/"
+        found = re.search(r"^categories: (\[.*\])$", source.read_text(encoding="utf-8"), re.M)
+        cats = json.loads(found[1]) if found else []
+        if not 1 <= len(cats) <= 3 or len(set(cats)) != len(cats) or set(cats) - set(keys):
+            bad.append(f"site/content/news/{source.name}: categories {cats}: one to three of {keys}")
+        if items.setdefault(slug, cats) != cats:
+            bad.append(f"site/content/news/{source.name}: categories {cats}, not its other languages' {items[slug]}")
+        page = SITE / f"{prefix}news/{slug}/index.html"
+        if not page.exists():
+            bad.append(f"{prefix}news/{slug}/index.html is missing: the item has a file in {lang}")
+            continue
+        html = page.read_text(encoding="utf-8")
+        for prop in ('itemtype="https://schema.org/NewsArticle"', 'itemprop="headline"', 'itemprop="datePublished"',
+                     f'itemprop="inLanguage" content="{lang}"', 'itemprop="publisher"'):
+            if prop not in html:
+                bad.append(f"{prefix}news/{slug}/index.html: its microdata has no {prop}")
+        if '<meta name="robots"' in html:
+            bad.append(f"{prefix}news/{slug}/index.html is kept out of the indexes")
+        listing = SITE / f"{prefix}news/index.html"
+        listed = listing.read_text(encoding="utf-8") if listing.exists() else ""
+        if not re.search(rf'<li id="{re.escape(slug)}">(?:(?!</li>).)*?href="[./]*{prefix}news/{re.escape(slug)}/"', listed, re.S):
+            bad.append(f"{prefix}news/index.html: no <li id=\"{slug}\"> linking its page, which old links need")
+        if lang == "en" and f"]({BASE}news/{slug}/)" not in llms:
+            bad.append(f"llms.txt leaves out news/{slug}/")
+    for lang in ("en",) + LANGS:
+        prefix = "" if lang == "en" else lang + "/"
+        built = {p.name for p in (SITE / f"{prefix}news/category").glob("*") if p.is_dir()}
+        for extra in sorted(built - set(keys)):
+            bad.append(f"{prefix}news/category/{extra}/ is no category of hugo.toml's news_categories")
+        for key in [""] + keys:
+            path = f"{prefix}news/" + (f"category/{key}/" if key else "")
+            page = SITE / path / "index.html"
+            if not page.exists():
+                bad.append(f"{path}index.html is missing")
+                continue
+            html = page.read_text(encoding="utf-8")
+            nav = re.findall(r'<nav class="cats"[^>]*>(.*?)</nav>', html, re.S)
+            links = re.findall(r'<a href="([^"]+)"([^>]*)>', nav[0]) if len(nav) == 1 else []
+            if len(links) != len(keys) + 1:
+                bad.append(f"{path}index.html: its filter needs All and the {len(keys)} categories")
+                continue
+            current = [href for href, attributes in links if 'aria-current="page"' in attributes]
+            if len(current) != 1 or not current[0].endswith(f"{prefix}news/" + (f"category/{key}/" if key else "")):
+                bad.append(f"{path}index.html: its filter must mark this page, and only it, aria-current=\"page\"")
+            if lang == "en" and key and f"]({BASE}{path})" not in llms:
+                bad.append(f"llms.txt leaves out {path}")
+    return bad
 
 
 def internal(page, link):

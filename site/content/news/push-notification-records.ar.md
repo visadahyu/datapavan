@@ -1,6 +1,7 @@
 ---
 title: "سيناتور أمريكي يقول إن حكومات طلبت سجلات الإشعارات الفورية للهواتف"
 date: 2023-12-06
+categories: ["spyware", "data"]
 params:
   source: "Benton Institute (on Senator Wyden's letter)"
   link: "https://www.benton.org/headlines/letter-senator-ron-wyden-d-or-us-attorney-general-merrick-garland"

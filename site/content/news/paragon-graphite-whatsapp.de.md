@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp warnt etwa 90 Personen vor Spyware von Paragon; Spuren auf Android-Telefonen gefunden"
 date: 2025-01-31
+categories: ["spyware"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/2025/03/a-first-look-at-paragons-proliferating-spyware-operations/"

@@ -1,6 +1,7 @@
 ---
 title: "L’échantillon gratuit d’un courtier en données contenait 3,6 milliards de points de position de téléphones en Allemagne"
 date: 2024-07-16
+categories: ["data"]
 params:
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"

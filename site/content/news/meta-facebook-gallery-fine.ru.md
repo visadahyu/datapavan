@@ -1,6 +1,7 @@
 ---
 title: "Италия оштрафовала Meta на 805 млн евро за доступ приложения Facebook для Android к фотогалерее"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

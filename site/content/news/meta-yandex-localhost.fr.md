@@ -1,6 +1,7 @@
 ---
 title: "Les applis Facebook, Instagram et Yandex ont relié la navigation web aux utilisateurs par un canal local"
 date: 2025-06-03
+categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"

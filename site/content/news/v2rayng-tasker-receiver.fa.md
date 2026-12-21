@@ -1,6 +1,7 @@
 ---
 title: "کد v2rayNG هنوز به هر برنامه‌ای روی گوشی اجازه می‌دهد وی‌پی‌انش را خاموش یا روشن کند، پس از آنکه سازنده‌اش اصلاحی پیشنهادی را نپذیرفت"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"

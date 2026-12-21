@@ -1,6 +1,7 @@
 ---
 title: "تطبيقات Facebook وInstagram وYandex ربطت تصفح الويب بالمستخدمين عبر قناة محلية"
 date: 2025-06-03
+categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"

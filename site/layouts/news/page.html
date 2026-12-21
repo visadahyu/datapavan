@@ -1,0 +1,25 @@
+{{ define "main" }}
+{{- /* A news item's own page (ADR 0063, amendment 1, points 1 and 3): the lead (what, why, what is disputed), then
+the body where the item has one, else its two sources as on the list before. Its schema.org data, as microdata, says
+only what the page shows, and names no author, since none is shown. */ -}}
+{{- $t := index site.Data.text site.Language.Lang -}}
+{{- $up := partial "up.html" . -}}
+{{- $list := printf "%s%s" $up (strings.TrimPrefix "/" .CurrentSection.RelPermalink) -}}
+{{- $p := . -}}
+<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<p class="back"><a href="{{ $list }}">{{ $t.news_back }}</a></p>
+<h1 itemprop="headline">{{ .Title }}</h1>
+<p class="meta"><time datetime="{{ .Date.Format "2006-01-02" }}" itemprop="datePublished">{{ partial "date.html" . }}</time>
+{{- with .Params.corrected }} · {{ $t.news_corrected }} <time datetime="{{ (time.AsTime .).Format "2006-01-02" }}" itemprop="dateModified">{{ partial "day.html" (time.AsTime .) }}</time>{{ end }}</p>
+{{- partial "news-cats.html" (dict "page" . "up" $up "prop" true) }}
+<meta itemprop="inLanguage" content="{{ site.Language.Lang }}"><meta itemprop="url" content="{{ .Permalink }}">
+<span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="{{ site.Home.Permalink }}"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="{{ "images/icon-512.png" | absURL }}"></span></span>
+<p class="lede">{{ .Params.what }}</p><p>{{ .Params.why }}</p>{{ with .Params.disputed }}<p><b>{{ $t.news_disputed }}</b> {{ . }}</p>{{ end }}
+{{- if strings.TrimSpace (string .Content) }}
+{{ .Content }}
+{{- else }}
+<p class="src">{{ $t.news_source }} <a href="{{ .Params.link }}" rel="noreferrer">{{ .Params.source }}</a>{{ with .Params.link2 }} · <a href="{{ . }}" rel="noreferrer">{{ $p.Params.source2 }}</a>{{ end }}</p>
+{{- end }}
+<p class="back end"><a href="{{ $list }}">{{ $t.news_back }}</a></p>
+</article></div></section></main>
+{{ end }}

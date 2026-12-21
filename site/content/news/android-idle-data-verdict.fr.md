@@ -1,6 +1,7 @@
 ---
 title: "Un jury ordonne à Google de payer 314,6 millions de dollars pour des données envoyées par des téléphones Android inactifs"
 date: 2025-07-01
+categories: ["law", "data"]
 params:
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"

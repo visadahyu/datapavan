@@ -1,6 +1,7 @@
 ---
 title: "Datapavan 实验室：Blu 银行应用在打开时读取剪贴板，并连接了两家营销服务"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

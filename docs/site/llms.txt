@@ -7,7 +7,51 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
 ## The site
 
 - [Main page](https://datapavan.org/): what Datapavan checks, what it cannot see, what you can do, Datapavan Advanced and what it cannot hide, questions, and the downloads with their signing fingerprints
-- [News](https://datapavan.org/news/): news about apps, phones and data, with where each was reported
+- [News](https://datapavan.org/news/): news about apps, phones and data, with where each was reported; each item has a page of its own, and each of the news's categories a list
+  - [Spyware and state surveillance](https://datapavan.org/news/category/spyware/): News about spyware and surveillance by states: who made it, whom it was used against, and how it reached their phones.
+  - [Malware](https://datapavan.org/news/category/malware/): News about malware on Android phones, tablets and TV boxes: what it does, how it gets there, and how it is removed.
+  - [Flaws and updates](https://datapavan.org/news/category/flaws/): News about security flaws in Android, its apps and messengers, and the updates that fix them.
+  - [Data, ads and trackers](https://datapavan.org/news/category/data/): News about the data that apps and ads collect, and the trackers, brokers and buyers it passes through.
+  - [VPNs and circumvention tools](https://datapavan.org/news/category/vpns/): News about VPN apps and circumvention tools: what they do with the traffic and data they carry, and the flaws found in them.
+  - [Laws, rulings and fines](https://datapavan.org/news/category/law/): News about laws, court rulings and fines that change what companies may do with the data on a phone.
+  - [Datapavan's own findings](https://datapavan.org/news/category/own-findings/): What Datapavan itself found in other makers' apps, in its lab on its own phones and in the apps' public source code.
+  - [v2rayNG's code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix](https://datapavan.org/news/v2rayng-tasker-receiver/) (2026-12-19)
+  - [v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba's or Tencent's resolvers for some lookups](https://datapavan.org/news/vpn-clients-default-dns/) (2026-12-19)
+  - [Datapavan's lab: the Blu bank app read the clipboard when opened and contacted two marketing services](https://datapavan.org/news/blu-bank-app/) (2026-12-19)
+  - [Datapavan's lab: Pars VPN ran an open proxy on the phone, without a password, while connected](https://datapavan.org/news/pars-vpn-open-proxy/) (2026-12-19)
+  - [European Parliament debates spyware delivered through targeted ads, after Citizen Lab's AdFection report](https://datapavan.org/news/adfection-targeted-ads/) (2026-12-17)
+  - [Citizen Lab finds a zero-click exploit for WeChat on Android that Candiru appears to have produced; fixed in 8.0.80](https://datapavan.org/news/candiru-wechat-zero-click/) (2026-12-17)
+  - [Germany's BSI warns owners of Keenadu-infected Android devices with a pop-up sent through the malware itself](https://datapavan.org/news/keenadu-bsi-device-notice/) (2026-12-16)
+  - [Amnesty ties zero-day exploits used with Predator spyware to a US firm, Kryptos Logic](https://datapavan.org/news/kryptos-logic-intellexa-exploits/) (2026-12-14)
+  - [Citizen Lab finds Paragon spyware on the iPhone of Thailand's opposition leader](https://datapavan.org/news/paragon-thai-opposition-leader/) (2026-12-10)
+  - [ESET finds TZRat, Android malware posing as Chrome that streams the screen without the usual consent](https://datapavan.org/news/tzrat-android-rat/) (2026-12-01)
+  - [GreedyRat turns cheap Android TV boxes into proxies and rented virtual phones](https://datapavan.org/news/greedyrat-tv-boxes/) (2026-11-30)
+  - [WhatsApp fixes three flaws; one in the Android app may have been used with scam messages](https://datapavan.org/news/whatsapp-november-flaws/) (2026-11-20)
+  - [ThreatFabric details Bazuka, Android malware that hides behind a picture of the home screen](https://datapavan.org/news/bazuka-android-framework/) (2026-11-18)
+  - [Italy fines Meta €805 million over the Facebook Android app's access to photo galleries](https://datapavan.org/news/meta-facebook-gallery-fine/) (2026-11-14)
+  - [Telegram isolates bots' message widgets on Android after a reported flaw that its chief executive denies](https://datapavan.org/news/telegram-widget-isolation/) (2026-11-12)
+  - [Google fixes a Chrome flaw already exploited in attacks, in version 157.0.8103.50](https://datapavan.org/news/chrome-xml-zero-day/) (2026-11-09)
+  - [Norway's record fine hits Microsoft's Xandr over Grindr users' advertising data](https://datapavan.org/news/xandr-grindr-norway/) (2026-10-12)
+  - [Citizen Lab details Webloc, a tool that tracks phones through app and ad data](https://datapavan.org/news/webloc-ad-surveillance/) (2026-04-09)
+  - [Keenadu backdoor found in validly signed Android tablet firmware](https://datapavan.org/news/keenadu-signed-firmware/) (2026-02-17)
+  - [Google disrupts IPIDEA, a proxy network built on ordinary apps](https://datapavan.org/news/ipidea-takedown/) (2026-01-29)
+  - [LANDFALL spyware targeted Samsung Galaxy phones through a flaw in image handling](https://datapavan.org/news/landfall-samsung-spyware/) (2025-11-07)
+  - [Pixnapping: an Android app with no permissions could read other apps' screens](https://datapavan.org/news/pixnapping-side-channel/) (2025-10-13)
+  - [Study links VPN apps with over 700 million downloads into three families](https://datapavan.org/news/hidden-vpn-families/) (2025-08-14)
+  - [Stalkerware app Catwatchful exposes data from 26,000 victims' phones](https://datapavan.org/news/catwatchful-stalkerware/) (2025-07-02)
+  - [Jury orders Google to pay $314.6 million over data Android phones sent while idle](https://datapavan.org/news/android-idle-data-verdict/) (2025-07-01)
+  - [FBI warns of BADBOX 2.0: millions of home devices infected, some before purchase](https://datapavan.org/news/badbox-2/) (2025-06-05)
+  - [Facebook, Instagram and Yandex apps tied web browsing to users via a local channel](https://datapavan.org/news/meta-yandex-localhost/) (2025-06-03)
+  - [WhatsApp warns about 90 people of Paragon spyware; traces found on Android phones](https://datapavan.org/news/paragon-graphite-whatsapp/) (2025-01-31)
+  - [Hack of Gravy Analytics shows how location data from apps reaches brokers](https://datapavan.org/news/gravy-analytics-breach/) (2025-01-07)
+  - [A data broker's free sample held 3.6 billion location points from phones in Germany](https://datapavan.org/news/databroker-files/) (2024-07-16)
+  - [Free VPN apps on Google Play secretly turned phones into proxies](https://datapavan.org/news/proxylib-free-vpns/) (2024-03-26)
+  - [FTC bars X-Mode from selling sensitive location data gathered through apps](https://datapavan.org/news/ftc-x-mode-location/) (2024-01-09)
+  - [US senator says governments sought phone push-notification records](https://datapavan.org/news/push-notification-records/) (2023-12-06)
+  - [SpinOk SDK with spyware features found in apps with 421 million downloads](https://datapavan.org/news/spinok-sdk/) (2023-05-29)
+  - [Mozilla finds most top apps' Google Play safety labels false or misleading](https://datapavan.org/news/mozilla-data-safety-labels/) (2023-02-23)
+  - [Phone makers' platform signing keys were found signing Android malware](https://datapavan.org/news/android-platform-keys/) (2022-12-01)
+  - [Google removes apps carrying a data-collecting SDK estimated on 60 million devices](https://datapavan.org/news/measurement-systems-sdk/) (2022-04-06)
 - [Your tool beside Datapavan Advanced](https://datapavan.org/guides/): how each circumvention tool can run beside Datapavan, read from the tool's own code
   - [Amnezia VPN and Datapavan](https://datapavan.org/guides/amnezia-vpn/)
   - [AmneziaWG and Datapavan](https://datapavan.org/guides/amneziawg/)

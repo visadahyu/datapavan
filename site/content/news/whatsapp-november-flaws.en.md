@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp fixes three flaws; one in the Android app may have been used with scam messages"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

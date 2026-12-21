@@ -1,6 +1,7 @@
 ---
 title: "v2rayNG's code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"
