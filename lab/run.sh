@@ -1496,7 +1496,7 @@ carried_by_system() {
 # or "chrome-first-run not-passed <activity>" (the tab's row then says not run, as before). Only Chrome's own screens
 # and Android's permission dialog are tapped (tap_on).
 CHROME=com.android.chrome
-CHROME_LABELS=("Accept & continue" "Accept & Continue" "Stay signed out" "Use without an account" "No thanks" "No, thanks" "Not now" "Don’t allow" "Don't allow")
+CHROME_LABELS=("Accept & continue" "Stay signed out" "Use without an account" "No thanks" "No, thanks" "Not now" "Don’t allow" "Don't allow")
 chrome_first_run() {
     a shell pm path "$CHROME" </dev/null 2>/dev/null | grep -q '^package:' || { echo "chrome-first-run none (no $CHROME)" >>"$OUT/observed.txt"; return 0; }
     start_w -f 0x10008000 -n "$CHROME/com.google.android.apps.chrome.Main" </dev/null >/dev/null || true
@@ -1514,8 +1514,9 @@ chrome_first_run() {
             *) ;;
         esac
         dump_to "$KEEP/chrome-first-run-$step.xml" || continue
-        # The first listed label on the screen, tapped at the centre of its own node's bounds in this dump (the UI
-        # helpers' tap_text matches no label with "&"), and only while Chrome or Android's permission dialog is on top.
+        # The first listed label on the screen, in any letter case, tapped at the centre of its own node's bounds in
+        # this dump (the UI helpers' tap_text matches no label with "&"), and only while Chrome or Android's permission
+        # dialog is on top.
         point=$(python3 -I - "$KEEP/chrome-first-run-$step.xml" "${CHROME_LABELS[@]}" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 try:
@@ -1524,7 +1525,7 @@ except ET.ParseError:
     sys.exit(0)
 for label in sys.argv[2:]:
     for n in nodes:
-        if n.get("text") == label:
+        if (n.get("text") or "").casefold() == label.casefold():
             m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
             if m:
                 x1, y1, x2, y2 = map(int, m.groups())
