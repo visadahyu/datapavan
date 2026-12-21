@@ -292,6 +292,23 @@ def modes_within(timeline, start, end, session):
     return set(seen)
 
 
+def meets(c, rule=RULE, window=WINDOW_MS):
+    """Whether one app's counts in a window (windows' [up packets, down packets, up bytes, down bytes, seconds with
+    both]) meet the rule."""
+    need = math.ceil(rule[2] * window / 1000) if len(rule) > 2 and rule[2] else 0
+    return c[0] >= rule[0] and c[1] >= rule[0] and c[2] >= rule[1] and c[3] >= rule[1] and c[4] >= need
+
+
+def phone_episode(timeline, start, end):
+    """Whether the phone's own call mode was seen from the last normal mode before the session's start to its end: on
+    the Galaxy A56 (Android 17) a carrier call showed IN_CALL for its first second only, then IN_COMMUNICATION, so a
+    session in it is under the phone's own call only so read (reported beside the rule, not judged)."""
+    modes = sorted((t for t in timeline if t["what"] == "sensor-mode" and "at" in t), key=lambda t: t["at"])
+    since = max((t["at"] for t in modes if t.get("mode") == "NORMAL" and t["at"] <= start), default=None)
+    return any(t.get("mode") in PHONE_MODES for t in modes
+               if (since is None or t["at"] >= since) and (end is None or t["at"] <= end))
+
+
 def windows(events, start, end, exclude, rule=RULE, window=WINDOW_MS):
     """Each whole window of [start, end): its index, per UID (other than exclude) its counts each way and the seconds in
     which it both sent and received, and whether the rule holds in it."""
@@ -299,7 +316,6 @@ def windows(events, start, end, exclude, rule=RULE, window=WINDOW_MS):
     if end is None or events is None:
         return out
     n = max(1, (end - start) // window)
-    need = math.ceil(rule[2] * window / 1000) if len(rule) > 2 and rule[2] else 0
     for i in range(n):
         lo, hi = start + i * window, start + (i + 1) * window
         per, seconds = {}, {}
@@ -312,8 +328,7 @@ def windows(events, start, end, exclude, rule=RULE, window=WINDOW_MS):
         for uid, c in per.items():
             ups, downs = seconds[uid]
             c[4] = len(set(ups) & set(downs))
-        holds = any(c[0] >= rule[0] and c[1] >= rule[0] and c[2] >= rule[1] and c[3] >= rule[1] and c[4] >= need
-                    for c in per.values())
+        holds = any(meets(c, rule, window) for c in per.values())
         out.append((i, per, holds))
     return out
 
@@ -560,20 +575,51 @@ def check(out, quiet=False):
         if case is None:
             continue
         matched.add(s["n"])
-        v, mode = verdict(s, timeline, events, exclude)
+        # On a phone the trace is kept only within the marks (phone_trace), so a session's traffic is judged over the
+        # part inside its case's window only, and the rest is reported as untraced: the A56's first session judged an
+        # IMO call that outlasted its window on windows with no trace kept, and read it as no call.
+        judged, untraced = s, 0
+        if kind != "emulator" and s["end"] is not None:
+            lo, hi = next((lo, hi) for c, lo, hi in marks if c == case)
+            a, b = max(s["start"], lo), min(s["end"], hi)
+            untraced = (s["end"] - s["start"]) - max(0, b - a)
+            if untraced > 0:
+                judged = dict(s, start=a, end=max(a, b))
+        v, mode = verdict(judged, timeline, events, exclude)
         screen_off = "off" in (s.get("screen_start"), s.get("screen_end"))
         logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
         if v == "split":
             logged_as = "partly-screen-off-without-call" if screen_off else "partly-call"
-        held = [w[2] for w in windows(events, s["start"], s["end"], exclude)] if mode == "communication" else []
-        manual.append((case, s, mode, v, logged_as, f"{sum(held)}/{len(held)}" if held else "-"))
-        if CASE.get(case, ("", True, False))[2]:
+        if judged is not s and mode == "communication" and judged["end"] - judged["start"] < WINDOW_MS:
+            # Less than a window of it was traced: no verdict.
+            v = logged_as = "untraced"
+        ws = windows(events, judged["start"], judged["end"], exclude) if mode == "communication" and v != "untraced" else []
+        held = [w[2] for w in ws]
+        # Which apps met the rule in the windows that held: the rule takes any app but Advanced, not the one recording.
+        held_by = sorted({app_of(uid, uid_of, named) for _, per, h in ws if h for uid, c in per.items() if meets(c)})
+        extra = f"untraced_s={max(0, untraced) // 1000} held_by={','.join(held_by) or '-'} " \
+                f"phone_episode={'yes' if phone_episode(timeline, s['start'], s['end']) else 'no'}"
+        if ws:
+            # Reported, not judged: the windows held at other byte terms, and on the first candidate's own traffic only
+            # (where the run names it), for the record's reading of the real calls.
+            def held_at(rule, skip=exclude):
+                w2 = windows(events, judged["start"], judged["end"], skip, rule)
+                return f"{sum(1 for w in w2 if w[2])}/{len(w2)}"
+            extra += " bytes_sweep=" + ",".join(f"{b}:{held_at((RULE[0], b, RULE[2]))}" for b in (256, 512, 768, 1024, 1536))
+            uid = next((u for u, name in named.items() if s["cands"] and name == s["cands"][0][0]), None)
+            if uid is not None:
+                extra += f" own_app_held={held_at(RULE, {e[1] for e in events} - {uid})}"
+        if judged is not s:
+            extra += f" judged={judged['start']}-{judged['end']}"
+        manual.append((case, s, mode, v, logged_as, f"{sum(held)}/{len(held)}" if held else "-", extra))
+        s = judged
+        if CASE.get(case, ("", True, False))[2] and v != "untraced":
             counts["calls"][1] += 1
             if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
                 fail("4 calls", f"{case} session {s['n']} ({s['kind']}): during the call, logged as {logged_as} (mode {mode}, {v})")
             else:
                 counts["calls"][0] += 1
-        if mode == "communication":
+        if mode == "communication" and v != "untraced":
             proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
                 for uid, c in sorted(per.items()):
@@ -618,16 +664,22 @@ def check(out, quiet=False):
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
         lines.append(f"at the close (reported, not judged): among the candidates {at_close['among'][0]} of {at_close['among'][1]}, "
                      f"first where alone {at_close['first'][0]} of {at_close['first'][1]}")
-        for case, s, mode, v, logged_as, held in manual:
+        for case, s, mode, v, logged_as, held, extra in manual:
             lines.append(f"manual {case} n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} start={s['start']} "
                          f"end={s['end']} screen={s.get('screen_start', '-')}/{s.get('screen_end', '-')} mode={mode} verdict={v} "
-                         f"windows_held={held} logged_as={logged_as} candidates={s.get('candidates', '-')}")
+                         f"windows_held={held} {extra} logged_as={logged_as} candidates={s.get('candidates', '-')}")
         # Each manual case's window (run.txt's marks): its sessions, and the audio modes the observer saw in it, so that
         # a call with no session (the carrier's, whose audio no app records) still shows its mode.
+        # What each window shows, whatever the case planned (the maintainer's calls need not follow the plan): the
+        # phone's own call mode, and the first candidate of each recording and camera session.
         for case, lo, hi in marks:
             seen = [t.get("mode") for t in timeline if t["what"] == "sensor-mode" and "at" in t and lo <= t["at"] <= hi]
-            lines.append(f"mark {case} start={lo} end={hi} sessions={sum(1 for m in manual if m[0] == case)} "
-                         f"modes={','.join(dict.fromkeys(m for m in seen if m)) or '-'}")
+            mine = [m[1] for m in manual if m[0] == case]
+            first = {k: sorted({x["cands"][0][0] for x in mine if x["kind"] == k and x["cands"]}) for k in ("mic", "camera")}
+            lines.append(f"mark {case} start={lo} end={hi} sessions={len(mine)} "
+                         f"modes={','.join(dict.fromkeys(m for m in seen if m)) or '-'} "
+                         f"phone_mode={'yes' if set(seen) & PHONE_MODES else 'no'} "
+                         f"recording_first={','.join(first['mic']) or '-'} camera_first={','.join(first['camera']) or '-'}")
         lines.append(f"sessions the fixture did not make: {len(unexplained)}")
         for s in unexplained:
             lines.append(f"  unexplained n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} "
@@ -906,6 +958,27 @@ def self_test():
         assert len(kept) == len(records) + 3 and [k[1] for k in kept[-2:]] == [10555, 1_001_000], kept[-2:]
         assert app_of(10555, {FIX: 10100, FIX2: 10101}, named_uids(out)) == "com.example.calls"
         assert app_of(1_001_000, {}, {}) == "other-1001000" and app_of(10998, {}, {}) == "other"
+    # A phone's call (run.sh --calls): a session that outlasts its window is judged within it only, the app that met
+    # the rule is named, and a carrier call's IN_CALL second before its IN_COMMUNICATION makes a phone-call episode.
+    with tempfile.TemporaryDirectory() as out:
+        t0 = 1_800_000_000_000
+        with open(os.path.join(out, "run.txt"), "w") as f:
+            f.write(f"run r2\nkind phone-calls\nsdk 37\nuid_advanced 10050\nuid_named com.example.calls 10555\n"
+                    f"mark call-x {t0} {t0 + 10000}\n")
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(f"sensor-session n=1 kind=mic key=5 source=VOICE_COMMUNICATION start={t0 + 1000} end={t0 + 60000} "
+                    f"screen_start=on mode_start=IN_COMMUNICATION screen_end=on mode_end=IN_COMMUNICATION "
+                    f"candidates=com.example.calls/fgs-typed+in-use/granted/1\n"
+                    f"sensor-mode at={t0 - 5000} mode=NORMAL by=listener\nsensor-mode at={t0 + 500} mode=IN_CALL by=listener\n"
+                    f"sensor-mode at={t0 + 900} mode=IN_COMMUNICATION by=listener\n")
+        ev = [(1000 + k, 9, 10555, 120) for k in range(0, 9000, 20)] + [(1005 + k, 9, 10555, (1 << 31) | 120) for k in range(0, 9000, 20)]
+        with open(os.path.join(out, "trace.bin"), "wb") as f:
+            f.write(struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(ev)) + b"".join(struct.pack("<IQII", *r) for r in ev))
+        check(out, quiet=True)
+        summary = open(os.path.join(out, "summary.txt")).read()
+        assert "verdict=call windows_held=1/1 untraced_s=50 held_by=com.example.calls phone_episode=yes" in summary, summary
+        assert "phone_mode=yes recording_first=com.example.calls camera_first=-" in summary, summary
+        assert "bytes_sweep=256:1/1,512:1/1,768:1/1,1024:1/1,1536:1/1 own_app_held=1/1" in summary, summary
     assert cases_for("emulator")[0] == "act-mic" and "gsm-call-voice" in cases_for("emulator")
     assert "gsm-call-voice" not in cases_for("phone") and "watch-torch" in cases_for("phone-fixture-only")
     assert "manual-call" not in cases_for("phone")

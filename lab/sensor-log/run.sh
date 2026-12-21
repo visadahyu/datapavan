@@ -691,22 +691,23 @@ case_manual_call() {
     say "manual-call: ended"
 }
 
-# A real call on the maintainer's own phone (--calls): the run waits, reading only, for the phone to be idle, says what
-# the case asks, waits up to 10 min for the audio mode of a call, then, reading only the mode and driving nothing, for it
-# to be normal again (at most 20 min). The case's window (its mark) runs from 10 s before the call's mode was first read
-# (or from the last case's end, if later) to 5 s after its end, so that the call app's recording, which may start a
-# moment before the mode, is in it, and little else is.
+# A real call on the maintainer's own phone (--calls): the run says what the case asks, waits up to 10 min for the audio
+# mode of a call, then, reading only the mode and driving nothing, for it to be normal again (at most 20 min). A call
+# already up when the case begins is the case's call: in the A56's first session (2026-12-21) an IMO call began as the
+# one before ended and lasted 14 min, while the run waited for the phone to be idle with no window set, so that its
+# traffic was not kept. The case's window (its mark) runs from 10 s before the call's mode was first read (or from the
+# last case's end, if later) to 5 s after its end, so that the call app's recording, which may start a moment before the
+# mode, is in it, and little else is.
 LAST_END=0
 call_case() {
-    local name=$1 what=$2 up="" seen="" mode end states i quiet=0
-    for i in $(seq 1 600); do
-        if phone_quiet; then quiet=1; break; fi
-        [ "$i" != 1 ] || say "$name: waiting for the phone to be idle, with no call (reading only, up to 10 min)"
-        sleep 1
-    done
-    [ "$quiet" = 1 ] || { say "$name: the phone was not idle within 10 min"; echo "call $name busy" >>"$OUT/run.txt"; return 1; }
+    local name=$1 what=$2 up="" seen="" mode end states
     say "$name: $what"
-    say "$name: make the call now (the run waits up to 10 min for it, reads only the audio mode, and drives nothing)"
+    mode=$(phone_mode)
+    case $mode in
+        *IN_COMMUNICATION* | *IN_CALL* | *CALL_SCREENING* | *CALL_REDIRECT*)
+            say "$name: a call is up already ($mode): it is this case's (the run reads only the audio mode, and drives nothing)" ;;
+        *) say "$name: make the call now (the run waits up to 10 min for it, reads only the audio mode, and drives nothing)" ;;
+    esac
     for _ in $(seq 1 600); do
         mode=$(phone_mode)
         case $mode in *IN_COMMUNICATION* | *IN_CALL* | *CALL_SCREENING* | *CALL_REDIRECT*) seen=$mode; up=$(device_ms); break ;; esac
