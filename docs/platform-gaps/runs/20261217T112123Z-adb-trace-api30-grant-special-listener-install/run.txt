@@ -1,0 +1,18 @@
+behaviour adb-trace
+android 11
+api 30
+date 2026-12-17T11:21:23Z
+probe_commit 62f67ea5faa5
+tools_sha256 62f52cf443beeb3bb80172e3691f29a7943e2c8b2b4a0a8dd18b424fd3837e2d
+purpose m3
+trials 1
+boots 4
+observers none,none,none,none
+parts grant,special,listener,install
+ways shell,user,user,shell
+lab_apk_sha256 gaps-fixture.apk 9490dc592fe8a4e72ce60458341a1ca053208fd694fc923691cda053ab7dac8d
+lab_apk_sha256 gaps-installee.apk 344ce1cffb02f45257b8fdda3bf54f8d53377dc73cee66e7624718b70d54a50a
+lab_apk_sha256 gaps-probe.apk 810ce1fd8a3755be4dc386c7a1ada775cf5cd3c288ae9a934820db3757217041
+lab_apk_sha256 gaps-probe-installers.apk 8c6d9ad9dc6de74218036e509bee3402907ab9398e3f308eb33a32e2bb237a7a
+lab_apk_sha256 gaps-probe-reader29.apk a2f4a3e7e911259e533ca4f1b7f9998896d9a2850d06f2a0f1940403aba8b229
+run runs/20261217T112123Z-adb-trace-api30-grant-special-listener-install

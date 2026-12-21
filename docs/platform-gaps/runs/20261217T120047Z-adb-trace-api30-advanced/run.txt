@@ -1,0 +1,20 @@
+behaviour adb-trace
+android 11
+api 30
+date 2026-12-17T12:00:47Z
+probe_commit 62f67ea5faa5
+tools_sha256 62f52cf443beeb3bb80172e3691f29a7943e2c8b2b4a0a8dd18b424fd3837e2d
+purpose m3
+trials 1
+boots 2
+observers none,none
+parts advanced
+ways shell,shell
+network_apk_sha256 400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca
+network_built_from ce2d9e911b9447d516abe875063b42c8df32e080
+lab_apk_sha256 gaps-fixture.apk d5ca5c5c1c799a4d3012148234c3b0f10b3bb1f8ef3e7f8ad9aad53db4b02978
+lab_apk_sha256 gaps-installee.apk 758ab4dbe213fae2a758d22826993464987832c44d4c452746b8f1c32f204ec9
+lab_apk_sha256 gaps-probe.apk 57a95a2b68e3aeea51d1166dd9a46ed7143814f81c775d4ec8d8cdabe2b0d61b
+lab_apk_sha256 gaps-probe-installers.apk fab409318b78854e96878e0f1771eff662abeb4433e9c9233e122e68dc094071
+lab_apk_sha256 gaps-probe-reader29.apk 6e9248a14173ec416f5a21e389d7197c85d877be3e63460ec7d7b21a5621c407
+run runs/20261217T120047Z-adb-trace-api30-advanced

@@ -1,0 +1,28 @@
+behaviour adb-trace
+android 10
+api 29
+date 2026-12-17T10:40:29Z
+probe_commit 62f67ea5faa5
+tools_sha256 62f52cf443beeb3bb80172e3691f29a7943e2c8b2b4a0a8dd18b424fd3837e2d
+purpose m3
+trials 1
+boot 1/4
+parts grant,special,listener,install
+way shell
+lab_apk_sha256 gaps-fixture.apk b3d5181930341aabc89bdc3b0991ddad1069d5d3201405b4e3212656403a29f0
+lab_apk_sha256 gaps-installee.apk 492766a0b65da0d2e4fd5e0e96b9912de6a56d440648b4c58005d98d8ca2e60f
+lab_apk_sha256 gaps-probe.apk a472ac352e34c2827b95b6ad9338423e62431598de0ceac831038f64ca1f3bc6
+lab_apk_sha256 gaps-probe-installers.apk c452715f7ff96fbba7f522dcffa2da09fa3aa5acc8cb9687f4d3fbd498c3c859
+lab_apk_sha256 gaps-probe-reader29.apk f80984d34007d0e32faa663b1975e88e2191a8a719b001acbb537f164f0117ae
+serial emulator-5600
+cores 16-23
+run runs/20261217T104029Z-adb-trace-api29-grant-special-listener-install/boot-1
+beside_before load=5.54,4.48,5.30 mem_available_mb=47784 emulators=0 busy=rustc:30%,other:91%
+connectivity_module none
+build_id QSR1.211112.011
+permission_module none
+permission_controller com.google.android.permissioncontroller@290000000
+special_access run_grants=org.visadahyu.lab.gapsprobe.installers:REQUEST_INSTALL_PACKAGES,org.visadahyu.lab.gapsfixture:INSTALL,org.visadahyu.lab.gapsfixture:REQUEST_INSTALL_PACKAGES,org.visadahyu.lab.gapsfixture:READ_CONTACTS,org.visadahyu.lab.gapsfixture:GET_USAGE_STATS,org.visadahyu.lab.gapsfixture:NOTIFICATION_LISTENER,org.visadahyu.lab.gapsinstallee:INSTALL hidden_api_policy=null get_app_ops_stats_granted=none
+beside_after load=4.51,4.68,5.12 mem_available_mb=41957 emulators=1 busy=rustc:75%,other:26%
+alone yes
+capture_sha256 7dde1635156213e4275f01fcdc0d8d3188e4e3cb034c2a42949bd5a0ee6b40e1
