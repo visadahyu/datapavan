@@ -2069,6 +2069,8 @@ class NetworkVpnService : VpnService() {
         toolLookups.shutdownNow()
         blocking.shutdown()
         synchronized(labWorkers) { labWorkers.values.forEach { it.shutdown() } }
+        // Debug builds: BH2's spike observes only while the tunnel's service lives (a no-op in release builds).
+        if (debuggable) SensorSpike.stop()
         super.onDestroy()
     }
 
@@ -2252,6 +2254,12 @@ class NetworkVpnService : VpnService() {
         // Debug builds: ADR 0047's profile lab (W9, part 1; src/debug/.../ProfileLab.kt), before anything else is read.
         if (debuggable && args.orEmpty().any { it in PROFILE_LAB }) {
             ProfileLab.dump(this, args.orEmpty().toList(), writer)
+            return
+        }
+        // Debug builds: BH2's spike of the sensor log (src/debug/.../SensorSpike.kt; lab/sensor-log/run.sh). Release
+        // builds carry a no-op.
+        if (debuggable && args.orEmpty().any { it.startsWith(SensorSpike.PREFIX) }) {
+            SensorSpike.dump(this, args.orEmpty().toList(), writer)
             return
         }
         // Debug builds: ADR 0047's switch, written to its file by the checks, applied in this process while the tunnel
