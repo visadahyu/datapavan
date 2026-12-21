@@ -22,7 +22,7 @@ params:
 
 يفتح التطبيق الضار التطبيق المستهدف، مثل Google Authenticator، كي يُرسم محتواه؛ ويضع نوافذ شبه شفافة فوق وحدات بكسل مختارة ويطبّق عليها ميزة تمويه النوافذ في Android؛ ويقيس توقيت الرسم عبر القناة الجانبية GPU.zip ليعرف لون كل وحدة بكسل، واحدة تلو الأخرى. ثم يعيد التعرّف على النص في وحدات البكسل المستعادة بناء المحتوى، كأن التطبيق التقط لقطة شاشة ما كان ينبغي له التقاطها. وتذكر ورقة الباحثين أن معدل التسريب يتراوح بين ٠٫٦ و٢٫١ وحدة بكسل في الثانية، وهو ما يكفي لسرقة رموز المصادقة الثنائية من Google Authenticator في أقل من ٣٠ ثانية مع إخفاء الهجوم عن المستخدم. واستعاد الباحثون بيانات من Gmail وحسابات Google في المتصفح ومن Signal وGoogle Authenticator وVenmo وGoogle Maps.
 
-وأبلغ الباحثون Google في ٢٤ فبراير ٢٠٢٥. وصنّفت Google الثغرة عالية الخطورة وخصصت لها CVE-2025-48561. وقيّدت رقعتها في نشرة أمان Android لشهر سبتمبر ٢٠٢٥ عدد الأنشطة (activities) التي يمكن لتطبيق تمويهها، لكن الباحثين وجدوا طريقة للالتفاف عليها، صنّفتها Google أيضًا عالية الخطورة. وقال متحدث باسم Google لـ The Register إن رقعة سبتمبر «تخفف جزئيًا» المشكلة وإن رقعة إضافية ستأتي في نشرة ديسمبر ٢٠٢٥. وبشكل منفصل، وجد الباحثون طريقة تتيح لتطبيق معرفة التطبيقات الأخرى المثبّتة، صنّفتها Google منخفضة الخطورة وأغلقتها بحالة «Won't fix (Infeasible)».
+وأبلغ الباحثون Google في ٢٤ فبراير ٢٠٢٥. وصنّفت Google الثغرة عالية الخطورة وخصصت لها CVE-2025-48561. وقيّدت رقعتها في نشرة أمان Android لشهر سبتمبر ٢٠٢٥ عدد الأنشطة (activities) التي يمكن لتطبيق تمويهها، لكن الباحثين وجدوا طريقة للالتفاف عليها، صنّفتها Google أيضًا عالية الخطورة. وقال متحدث باسم Google لـ The Hacker News إن رقعة سبتمبر «تخفف جزئيًا» المشكلة وإن رقعة إضافية ستأتي في نشرة ديسمبر ٢٠٢٥. وبشكل منفصل، وجد الباحثون طريقة تتيح لتطبيق معرفة التطبيقات الأخرى المثبّتة، صنّفتها Google منخفضة الخطورة وأغلقتها بحالة «Won't fix (Infeasible)».
 
 ## من يتأثر
 
@@ -34,12 +34,11 @@ params:
 
 ## ما موضع الخلاف أو غير المعروف
 
-لا يُعرف هل يُستخدم Pixnapping في هجمات حقيقية؛ وقالت Google لـ The Register إنها لم ترَ أي دليل على استغلاله في الواقع. وحتى أكتوبر ٢٠٢٥ لم يلتزم أي صانع لشرائح الرسوميات بإصلاح القناة الجانبية GPU.zip. وقال أحد الباحثين لـ The Register إن Google كانت لا تزال تعمل على إصلاحات كاملة وإن الباحثين لا يعرفون وضعها. ونشرة أمان Android من Google لشهر ديسمبر ٢٠٢٥، التي قُرئت لإعداد هذا الخبر، لا تذكر CVE-2025-48561، لذا لا تُظهر المصادر المقروءة بأي معرّف صدر الإصلاح الإضافي ولا هل يسد الهجوم.
+لا يُعرف هل يُستخدم Pixnapping في هجمات حقيقية؛ وقالت Google لـ The Hacker News إنها لم ترَ أي دليل على استغلاله في الواقع. وحتى أكتوبر ٢٠٢٥ لم يلتزم أي صانع لشرائح الرسوميات بإصلاح القناة الجانبية GPU.zip. ونشرة أمان Android من Google لشهر ديسمبر ٢٠٢٥، التي قُرئت لإعداد هذا الخبر، لا تذكر CVE-2025-48561، لذا لا تُظهر المصادر المقروءة بأي معرّف صدر الإصلاح الإضافي ولا هل يسد الهجوم.
 
 ## المصادر
 
 - باحثو Pixnapping، [Pixnapping Attack](https://www.pixnapping.com/)، آخر تحديث ١٣ أكتوبر ٢٠٢٥.
 - Alan Wang وآخرون، [Pixnapping: Bringing Pixel Stealing out of the Stone Age](https://www.pixnapping.com/pixnapping.pdf)، ورقة الباحثين لمؤتمر ACM CCS 2025.
-- BleepingComputer، [تقرير عن هجوم Pixnapping](https://www.bleepingcomputer.com/news/security/new-android-pixnapping-attack-steals-mfa-codes-pixel-by-pixel/)، أكتوبر ٢٠٢٥.
-- The Register، [Android Pixnapping attack can capture app data like 2FA info](https://www.theregister.com/2025/10/13/android_pixnapping_attack_captures_2fa_codes/)، ١٣ أكتوبر ٢٠٢٥.
+- The Hacker News، [New Pixnapping Android Flaw Lets Rogue Apps Steal 2FA Codes Without Permissions](https://thehackernews.com/2025/10/new-pixnapping-android-flaw-lets-rogue.html)، ١٤ أكتوبر ٢٠٢٥.
 - Android، [Android Security Bulletin, December 2025](https://source.android.com/docs/security/bulletin/2025-12-01)، نُشرت في ١ ديسمبر ٢٠٢٥.

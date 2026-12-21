@@ -22,7 +22,7 @@ params:
 
 恶意应用会打开目标应用（例如 Google Authenticator），使其内容被绘制出来；在选定的像素上叠加半透明窗口，并对其使用 Android 的窗口模糊功能；再通过 GPU.zip 侧信道测量绘制时间，逐个推断每个像素的颜色。随后，对恢复出的像素进行文字识别，就能重建内容，就好像该应用截取了一张它本不应截取的屏幕截图。研究人员的论文给出的泄露速率为每秒 0.6 至 2.1 个像素，足以在 30 秒内窃取 Google Authenticator 的双重验证码，同时对用户隐藏攻击。研究人员从浏览器中的 Gmail 和 Google 账户，以及 Signal、Google Authenticator、Venmo 和 Google 地图中恢复出了数据。
 
-研究人员于 2025 年 2 月 24 日通知了 Google。Google 将该漏洞评为高危，并为其分配了 CVE-2025-48561。其在 2025 年 9 月 Android 安全公告中发布的补丁限制了一个应用可以模糊的 Activity 数量，但研究人员找到了绕过方法，Google 同样将其评为高危。一位 Google 发言人对 The Register 表示，9 月的补丁“部分缓解”了这一问题，另一个补丁将在 2025 年 12 月的公告中推出。另外，研究人员还发现了一种让应用得知手机上装有哪些其他应用的方法，Google 将其评为低危，并以“Won't fix (Infeasible)”关闭。
+研究人员于 2025 年 2 月 24 日通知了 Google。Google 将该漏洞评为高危，并为其分配了 CVE-2025-48561。其在 2025 年 9 月 Android 安全公告中发布的补丁限制了一个应用可以模糊的 Activity 数量，但研究人员找到了绕过方法，Google 同样将其评为高危。一位 Google 发言人对 The Hacker News 表示，9 月的补丁“部分缓解”了这一问题，另一个补丁将在 2025 年 12 月的公告中推出。另外，研究人员还发现了一种让应用得知手机上装有哪些其他应用的方法，Google 将其评为低危，并以“Won't fix (Infeasible)”关闭。
 
 ## 受影响的人群
 
@@ -34,12 +34,11 @@ params:
 
 ## 存在争议或尚不清楚之处
 
-Pixnapping 是否被用于真实攻击尚不清楚；Google 对 The Register 表示，没有看到在野外被利用的证据。截至 2025 年 10 月，还没有任何图形芯片厂商承诺修复 GPU.zip 侧信道。其中一名研究人员对 The Register 表示，Google 仍在开发完整的修复，研究人员不清楚其进展。为撰写本文而查阅的 Google 2025 年 12 月 Android 安全公告中没有提到 CVE-2025-48561，因此所查阅的来源无法表明后续修复以什么编号发布，也无法表明它是否堵住了这种攻击。
+Pixnapping 是否被用于真实攻击尚不清楚；Google 对 The Hacker News 表示，没有看到在野外被利用的证据。截至 2025 年 10 月，还没有任何图形芯片厂商承诺修复 GPU.zip 侧信道。为撰写本文而查阅的 Google 2025 年 12 月 Android 安全公告中没有提到 CVE-2025-48561，因此所查阅的来源无法表明后续修复以什么编号发布，也无法表明它是否堵住了这种攻击。
 
 ## 来源
 
 - Pixnapping 研究人员，[Pixnapping Attack](https://www.pixnapping.com/)，最后更新于 2025 年 10 月 13 日。
 - Alan Wang 等，[Pixnapping: Bringing Pixel Stealing out of the Stone Age](https://www.pixnapping.com/pixnapping.pdf)，研究人员为 ACM CCS 2025 撰写的论文。
-- BleepingComputer，[关于 Pixnapping 攻击的报道](https://www.bleepingcomputer.com/news/security/new-android-pixnapping-attack-steals-mfa-codes-pixel-by-pixel/)，2025 年 10 月。
-- The Register，[Android Pixnapping attack can capture app data like 2FA info](https://www.theregister.com/2025/10/13/android_pixnapping_attack_captures_2fa_codes/)，2025 年 10 月 13 日。
+- The Hacker News，[New Pixnapping Android Flaw Lets Rogue Apps Steal 2FA Codes Without Permissions](https://thehackernews.com/2025/10/new-pixnapping-android-flaw-lets-rogue.html)，2025 年 10 月 14 日。
 - Android，[Android Security Bulletin, December 2025](https://source.android.com/docs/security/bulletin/2025-12-01)，2025 年 12 月 1 日发布。

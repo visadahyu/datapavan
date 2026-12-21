@@ -9,7 +9,7 @@ params:
   link2: "https://www.theregister.com/2025/02/06/gravy_analytics_data_breach_suit/"
   what: "Hacker gaben an, Kundenlisten und Smartphone-Standortdaten beim Datenhändler Gravy Analytics gestohlen zu haben, der später einen Einbruch bestätigte. Laut einer Klage kamen die Koordinaten über Apps, darunter Tinder, Grindr und Candy Crush."
   why: "Standortdaten aus alltäglichen Apps können bei Unternehmen landen, von denen der Nutzer nie gehört hat, und dann bei Hackern."
-  disputed: "Die Größe von 17 TB ist eine Behauptung des Hackers, und die App-Liste stammt aus einer Klage."
+  disputed: "Die Größe von 17 TB und die App-Liste sind Vorwürfe aus einer Klage."
 ---
 
 ## Hintergrund
@@ -18,11 +18,11 @@ Gravy Analytics ist ein US-Händler für Standortdaten; seine Tochter Venntel ha
 
 ## Was geschah
 
-Am 7. Januar 2025 berichtete 404 Media, dass Hacker behaupteten, in Gravy Analytics eingedrungen zu sein und Kundenlisten, Informationen über die gesamte Branche und Standortdaten von Smartphones gestohlen zu haben, die genaue Bewegungen von Menschen zeigen, und dass sie mit der Veröffentlichung drohten. The Register berichtet, dass ein Krimineller auf XSS, einem russischsprachigen Cybercrime-Forum, Screenshots veröffentlichte und behauptete, 17 TB an Datensätzen seien aus dem Amazon-Cloud-Speicher des Unternehmens entwendet worden.
+Am 7. Januar 2025 berichtete 404 Media, dass Hacker behaupteten, in Gravy Analytics eingedrungen zu sein und Kundenlisten, Informationen über die gesamte Branche und Standortdaten von Smartphones gestohlen zu haben, die genaue Bewegungen von Menschen zeigen, und dass sie mit der Veröffentlichung drohten. In einer später bei einem US-Gericht eingereichten Klage heißt es, um den 8. Januar seien auf XSS, einem russischen Cybercrime-Forum, Screenshots und 17 TB der gestohlenen Informationen veröffentlicht worden.
 
 In einer Meldung an die norwegische Datenschutzbehörde erklärte Unacast, die Muttergesellschaft von Gravy, es habe am 4. Januar 2025 festgestellt, dass ein Hacker über einen „missbräuchlich erlangten Schlüssel“ Dateien aus seiner Amazon-Cloud-Umgebung erlangt hatte, berichtet TechCrunch. Es informierte außerdem die britische Datenschutzbehörde, das Information Commissioner's Office, das erklärte, es habe eine Meldung von Gravy Analytics erhalten und stelle Nachforschungen an.
 
-TechCrunch berichtete, dass der Hacker eine Probe von mehr als 30 Millionen Standortpunkten veröffentlichte, laut Baptiste Robert von Predicta Lab, der sie erhielt. Sie enthielt Geräte im Weißen Haus, im Kreml, in der Vatikanstadt und auf Militärstützpunkten und konnte eine gewöhnliche Person von New York bis zu ihrem Zuhause in Tennessee verfolgen. The Register berichtete am 6. Februar 2025, dass eine neue Klage in Nordkalifornien, mindestens die vierte gegen Gravy seit Januar, behauptet, die gestohlenen Daten enthielten zig Millionen Telefonkoordinaten in den USA, Russland und Europa, erlangt über Apps wie Tinder, Grindr, Candy Crush, Subway Surfers, Moovit, MyFitnessPal und viele VPN-Apps.
+TechCrunch berichtete, dass der Hacker eine Probe von mehr als 30 Millionen Standortpunkten veröffentlichte, laut Baptiste Robert von Predicta Lab, der sie erhielt. Sie enthielt Geräte im Weißen Haus, im Kreml, in der Vatikanstadt und auf Militärstützpunkten und konnte eine gewöhnliche Person von New York bis zu ihrem Zuhause in Tennessee verfolgen. In der Klage, die am 5. Februar 2025 beim Bundesgericht für Nordkalifornien eingereicht wurde, heißt es, die gestohlenen Daten enthielten zig Millionen Telefonkoordinaten in den USA, Russland und Europa, erlangt über Apps wie Tinder, Grindr, Candy Crush, Subway Surfers, Moovit, MyFitnessPal und viele VPN-Apps.
 
 ## Wer betroffen ist
 
@@ -34,10 +34,10 @@ TechCrunch schlägt unter Berufung auf die Electronic Frontier Foundation einen 
 
 ## Was umstritten oder unbekannt ist
 
-Die Größe von 17 TB ist eine Behauptung des Hackers. Die Liste der Apps stammt aus den Vorwürfen einer Klage, nicht aus einer gerichtlichen Feststellung. 404 Media stellte fest, wie TechCrunch berichtet, dass ein großer Teil der Standortdaten aus den IP-Adressen der Gerätebesitzer abgeleitet war, statt vom GPS eines Telefons zu stammen. Gravy-Unacast antwortete The Register nicht.
+Die Größe von 17 TB und die Liste der Apps sind Vorwürfe in der Klage, keine gerichtlichen Feststellungen. 404 Media stellte fest, wie TechCrunch berichtet, dass ein großer Teil der Standortdaten aus den IP-Adressen der Gerätebesitzer abgeleitet war, statt vom GPS eines Telefons zu stammen.
 
 ## Quellen
 
 - 404 Media, [Hackers Claim Massive Breach of Location Data Giant, Threaten to Leak Data](https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/), 7. Januar 2025 (nur der Anfang ist frei lesbar).
-- The Register, [Coordinates of millions of smartphones feared stolen, sparking yet another lawsuit against data broker](https://www.theregister.com/2025/02/06/gravy_analytics_data_breach_suit/), 6. Februar 2025.
+- US-Bundesbezirksgericht für Nordkalifornien, [Sammelklage gegen Gravy Analytics, Aktenzeichen 4:25-cv-01264](https://storage.courtlistener.com/recap/gov.uscourts.cand.444005/gov.uscourts.cand.444005.1.0.pdf), 5. Februar 2025.
 - TechCrunch, [A breach of Gravy Analytics' huge trove of location data threatens the privacy of millions](https://techcrunch.com/2025/01/13/gravy-analytics-data-broker-breach-trove-of-location-data-threatens-privacy-millions/), 13. Januar 2025.

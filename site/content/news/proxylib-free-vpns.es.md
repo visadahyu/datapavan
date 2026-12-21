@@ -14,32 +14,32 @@ params:
 
 ## Contexto
 
-Una red de proxies residenciales vende el uso de las conexiones a internet de personas corrientes, para que el tráfico de sus clientes parezca venir de direcciones domésticas. HUMAN, una empresa de seguridad, señala que los delincuentes usan estas redes para ocultar ataques de password spraying, fraude publicitario y credential stuffing, y que algunas de estas redes se construyen metiendo código oculto en apps que la gente instala sin saberlo.
+Una red de proxies residenciales vende el uso de las conexiones a internet de personas corrientes, para que el tráfico de sus clientes parezca venir de direcciones domésticas. Malwarebytes señala que los delincuentes usan estas redes para fraude publicitario, password spraying y credential stuffing. The Hacker News añade que algunas de estas redes se construyen engañando a la gente para que instale apps que hacen que sus dispositivos formen parte de la red.
 
 ## Qué pasó
 
-El equipo Satori de HUMAN encontró 28 apps en Google Play con una biblioteca de código oculta, a la que llamó PROXYLIB, que convertía los teléfonos en los que funcionaban en nodos de proxy. Malwarebytes informa de que 17 de las 28 eran VPN gratuitas.
+El equipo Satori de HUMAN, una empresa de seguridad, encontró 28 apps en Google Play con una biblioteca de código oculta, a la que llamó PROXYLIB, que convertía los teléfonos en los que funcionaban en nodos de proxy. Malwarebytes informa de que 17 de las 28 eran VPN gratuitas.
 
-Cuando una de estas apps se iniciaba, registraba el teléfono en un servidor de control y abría una conexión permanente a través de la cual se reenviaba el tráfico web de otras personas, sin que el usuario lo supiera. El código se reiniciaba cuando lo hacía el teléfono y se ejecutaba como servicio en primer plano para mantenerse activo.
+Las apps contactaban con un servidor remoto, incorporaban el teléfono a la red de proxies y atendían las peticiones que llegaban de ella, sin que el usuario lo supiera, informa The Hacker News.
 
-HUMAN encontró también un SDK, LumiApps, que puede usarse para cargar PROXYLIB. Los creadores de apps podían integrarlo en sus apps, y cualquiera podía subir el archivo de instalación de una app para que se le añadiera el SDK, sin el código fuente. HUMAN encontró cientos de apps que lo contenían en repositorios de apps de terceros, en su mayoría versiones modificadas de apps conocidas, y varios desarrolladores que lo habían puesto en apps de Google Play. HUMAN vinculó además PROXYLIB con Asocks, una empresa que vende acceso a nodos de proxy, informa Malwarebytes.
+HUMAN encontró también un SDK, LumiApps, que puede usarse para cargar PROXYLIB. Los creadores de apps podían integrarlo en sus apps, y The Hacker News informa de que LumiApps también permitía a cualquiera subir el archivo de instalación de una app, incluso de una app legítima, para que se le añadiera el SDK. HUMAN encontró cientos de apps en repositorios de terceros que parecían usar LumiApps, informa Malwarebytes. HUMAN vinculó además PROXYLIB con Asocks, una empresa que vende acceso a nodos de proxy, informa Malwarebytes.
 
 Tras la investigación de HUMAN, las 28 apps se retiraron de Google Play. Malwarebytes dice que Google Play Protect, activado por defecto en los dispositivos Android con los servicios de Google Play, protege ahora automáticamente a los usuarios frente a PROXYLIB.
 
 ## A quién afecta
 
-Los usuarios de Android que instalaron una de las 28 apps de Google Play, la mayoría VPN gratuitas, o una de las apps modificadas con el SDK de LumiApps desde sitios de terceros. La lista de nombres de paquete de HUMAN incluye apps como com.okovpn.app, com.yellowflashvpn, com.fastflyvpn y com.turbotunnelvpn.
+Los usuarios de Android que instalaron una de las 28 apps de Google Play, la mayoría VPN gratuitas, o una de las apps modificadas con el SDK de LumiApps desde sitios de terceros.
 
 ## Qué se puede hacer
 
-Malwarebytes aconseja desinstalar cualquiera de las apps de la lista instalada antes de que se retiraran de Google Play, no instalar apps desde sitios web de terceros y no instalar VPN gratuitas. Señala que los afectados podrían notar internet lento, porque otros usan su ancho de banda, y que los sitios web podrían bloquear en algún momento su dirección IP. HUMAN remite a Google Play Protect, activado por defecto en los dispositivos con los servicios de Google Play.
+Malwarebytes aconseja desinstalar cualquiera de las apps de la lista instalada antes de que se retiraran de Google Play, no instalar apps desde sitios web de terceros y no instalar VPN gratuitas. Señala que los afectados podrían notar internet lento, porque otros usan su ancho de banda, y que los sitios web podrían bloquear en algún momento su dirección IP.
 
 ## Qué se discute o no se sabe
 
-El vínculo con Asocks es una valoración de HUMAN: dice que cree que los operadores venden el acceso a través de Asocks. El sitio web de Asocks no da información sobre cómo obtiene sus proxies residenciales, señala HUMAN. No está claro cuánto sabía el desarrollador de cada app: el servicio de LumiApps permitía a cualquiera añadir el SDK a una app existente. El informe de HUMAN no indica cuántos teléfonos se incorporaron.
+El vínculo con Asocks es una valoración de HUMAN, que dijo a Help Net Security que la sostiene con un alto grado de confianza. También señaló que el sitio web de Asocks no da información sobre cómo obtiene sus proxies residenciales. No está claro cuánto sabía el desarrollador de cada app: HUMAN dice que un desarrollador podía usar LumiApps sin saber lo que hacía en segundo plano. Las fuentes no dicen cuántos teléfonos se incorporaron, y The Hacker News cuenta 29 apps, no 28.
 
 ## Fuentes
 
-- BleepingComputer, [informe sobre las apps de VPN gratuitas de Google Play que convertían los teléfonos en proxies](https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/), marzo de 2024.
+- Help Net Security, [Apps secretly turning devices into proxy network nodes removed from Google Play](https://www.helpnetsecurity.com/2024/03/26/smartphone-apps-proxy-network/), 26 de marzo de 2024.
 - Malwarebytes, [Free VPN apps turn Android phones into criminal proxies](https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies), 1 de abril de 2024.
-- HUMAN Satori Threat Intelligence, [PROXYLIB and LumiApps Transform Mobile Devices into Proxy Nodes](https://www.humansecurity.com/learn/blog/satori-threat-intelligence-alert-proxylib-and-lumiapps-transform-mobile-devices-into-proxy-nodes/), 26 de marzo de 2024.
+- The Hacker News, [Malicious Apps Caught Secretly Turning Android Phones into Proxies for Cybercriminals](https://thehackernews.com/2024/04/malicious-apps-caught-secretly-turning.html), 1 de abril de 2024.

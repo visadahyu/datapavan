@@ -9,7 +9,7 @@ params:
   link2: "https://www.theregister.com/2025/02/06/gravy_analytics_data_breach_suit/"
   what: "黑客声称从经纪商 Gravy Analytics 窃取了客户名单和智能手机位置数据，该公司后来证实发生了入侵事件。一起诉讼称，这些坐标是通过 Tinder、Grindr 和 Candy Crush 等应用得来的。"
   why: "日常应用中的位置数据可能落入用户从未听说过的公司手中，继而落入黑客手中。"
-  disputed: "17 TB 的规模是黑客的说法，应用名单则来自一起诉讼。"
+  disputed: "17 TB 的规模和应用名单都是一起诉讼中的指控。"
 ---
 
 ## 背景
@@ -18,11 +18,11 @@ Gravy Analytics 是一家美国位置数据经纪商；据 404 Media 报道，�
 
 ## 事件经过
 
-2025 年 1 月 7 日，404 Media 报道，黑客声称入侵了 Gravy Analytics，窃取了客户名单、整个行业的信息以及能显示人们精确行踪的智能手机位置数据，并威胁要将其公开。The Register 报道，一名犯罪分子在俄语网络犯罪论坛 XSS 上发布了截图，声称从该公司的亚马逊云存储中盗取了 17 TB 的记录。
+2025 年 1 月 7 日，404 Media 报道，黑客声称入侵了 Gravy Analytics，窃取了客户名单、整个行业的信息以及能显示人们精确行踪的智能手机位置数据，并威胁要将其公开。后来在美国法院提交的一份起诉书称，1 月 8 日前后，俄罗斯网络犯罪论坛 XSS 上发布了截图以及 17 TB 的被盗信息。
 
 据 TechCrunch 报道，Gravy 的母公司 Unacast 在提交给挪威数据保护机构的通知中表示，它于 2025 年 1 月 4 日发现，一名黑客通过一个“被盗用的密钥”从其亚马逊云环境中获取了文件。它还通知了英国数据保护机构信息专员办公室，该办公室表示已收到 Gravy Analytics 的报告，正在进行问询。
 
-TechCrunch 报道，据获得样本的 Predicta Lab 的 Baptiste Robert 称，黑客公布了一份包含超过 3000 万个位置点的样本。样本中包括位于白宫、克里姆林宫、梵蒂冈城和军事基地的设备，还能追踪一个普通人从纽约到其田纳西州的家。The Register 于 2025 年 2 月 6 日报道，北加州的一起新诉讼（自 1 月以来针对 Gravy 的至少第四起诉讼）称，被盗数据包含美国、俄罗斯和欧洲数千万个手机坐标，这些数据是通过 Tinder、Grindr、Candy Crush、Subway Surfers、Moovit、MyFitnessPal 以及许多 VPN 应用等获得的。
+TechCrunch 报道，据获得样本的 Predicta Lab 的 Baptiste Robert 称，黑客公布了一份包含超过 3000 万个位置点的样本。样本中包括位于白宫、克里姆林宫、梵蒂冈城和军事基地的设备，还能追踪一个普通人从纽约到其田纳西州的家。这份起诉书于 2025 年 2 月 5 日提交至北加州联邦法院，其中称，被盗数据包含美国、俄罗斯和欧洲数千万个手机坐标，这些数据是通过 Tinder、Grindr、Candy Crush、Subway Surfers、Moovit、MyFitnessPal 以及许多 VPN 应用等获得的。
 
 ## 受影响的人群
 
@@ -34,10 +34,10 @@ TechCrunch 援引电子前哨基金会（Electronic Frontier Foundation）的建
 
 ## 存在争议或尚不清楚之处
 
-17 TB 的规模是黑客的说法。应用名单来自一起诉讼的指控，而非法院的认定。据 TechCrunch 报道，404 Media 发现，大部分位置数据是根据设备所有者的 IP 地址推断的，而不是取自手机的 GPS。Gravy-Unacast 没有回复 The Register。
+17 TB 的规模和应用名单都是起诉书中的指控，而非法院的认定。据 TechCrunch 报道，404 Media 发现，大部分位置数据是根据设备所有者的 IP 地址推断的，而不是取自手机的 GPS。
 
 ## 来源
 
 - 404 Media，[Hackers Claim Massive Breach of Location Data Giant, Threaten to Leak Data](https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/)，2025 年 1 月 7 日（仅开头部分可免费阅读）。
-- The Register，[Coordinates of millions of smartphones feared stolen, sparking yet another lawsuit against data broker](https://www.theregister.com/2025/02/06/gravy_analytics_data_breach_suit/)，2025 年 2 月 6 日。
+- 美国加利福尼亚北区联邦地区法院，[针对 Gravy Analytics 的集体诉讼起诉书，案号 4:25-cv-01264](https://storage.courtlistener.com/recap/gov.uscourts.cand.444005/gov.uscourts.cand.444005.1.0.pdf)，2025 年 2 月 5 日。
 - TechCrunch，[A breach of Gravy Analytics' huge trove of location data threatens the privacy of millions](https://techcrunch.com/2025/01/13/gravy-analytics-data-broker-breach-trove-of-location-data-threatens-privacy-millions/)，2025 年 1 月 13 日。
