@@ -219,6 +219,23 @@ class SensorLogTest {
     }
 
     @Test
+    fun aRunNamesOnlyThePackagesItGives() {
+        val named = SensorFormat.named(listOf("sensor-start", "named=com.whatsapp,com.imo.android.imoim,bad name,x", "named=a.b"))
+        assertEquals(setOf("com.whatsapp", "com.imo.android.imoim", "a.b"), named)
+        assertTrue(SensorFormat.named(listOf("sensor-start")).isEmpty())
+        val candidates = listOf(
+            Candidates.Candidate("com.whatsapp", listOf(Candidates.Reason.SERVICE_TYPED), true),
+            Candidates.Candidate("com.example.keyboard", listOf(Candidates.Reason.KEYBOARD), null),
+        )
+        assertEquals(
+            "com.whatsapp/fgs-typed/granted/1;other/keyboard/-/6",
+            SensorFormat.candidates(candidates) { SensorFormat.redacted(it, named) },
+        )
+        assertEquals("other", SensorFormat.redacted("com.whatsapp"))
+        assertEquals("org.visadahyu.datapavan.advanced.lab", SensorFormat.redacted("org.visadahyu.datapavan.advanced.lab", named))
+    }
+
+    @Test
     fun theLogKeepsItsBound() {
         val log = SensorLog(bound = 3)
         for (i in 1..5) log.cameraUnavailable("$i", moment = moment(i.toLong()))

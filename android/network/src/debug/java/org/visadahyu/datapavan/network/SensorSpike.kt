@@ -36,15 +36,17 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  * - `sensor-start`: registers, with no permission, Android's recording callback and the cameras' availability and
  *   torch callbacks, the audio mode's listener (Android 12 and later; before it the mode is read at each callback),
  *   and the screen's broadcasts, all on a thread of its own, and reads the recordings and cameras already in use; prints
- *   `sensor-started sdk=N redact=true|false` and how each candidate source read (`sensor-sources`);
+ *   `sensor-started sdk=N redact=true|false named=...` and how each candidate source read (`sensor-sources`); with
+ *   `named=a,b`, those packages are named on a phone too (the call apps of the Galaxy A56's session, run.sh --calls);
  * - `sensor-dump`: every session (`sensor-session`, [SensorFormat.session]) and the timeline (`sensor-mode`,
  *   `sensor-screen`, `sensor-torch`, `sensor-camera`, `sensor-recordings`);
  * - `sensor-clear`: forgets them; `sensor-stop`: unregisters everything; the service's end stops it too.
  *
  * At each session's open and close it reads, once, the usage events since its last reading (usage access, which
  * Advanced holds), the screen, the lock and the mode, and ranks the candidates ([Candidates]). No timer and no wake.
- * On a phone (not an emulator) every package not the project's own is shown as `other`, so that a dump from the lab's
- * phone names no other app (the A40's rules); on an emulator, which holds nothing of anyone's, all are named.
+ * On a phone (not an emulator) every package not the project's own, or not one `sensor-start named=` names, is shown as
+ * `other`, so that a dump from the lab's phone names no other app (the A40's rules); on an emulator, which holds nothing
+ * of anyone's, all are named.
  */
 internal object SensorSpike {
     const val PREFIX = "sensor-"
@@ -55,7 +57,7 @@ internal object SensorSpike {
 
     fun dump(context: Context, args: List<String>, writer: PrintWriter): Unit = synchronized(this) {
         if ("sensor-start" in args) {
-            if (running == null) running = Running(context.applicationContext).also { it.start() }
+            if (running == null) running = Running(context.applicationContext, SensorFormat.named(args)).also { it.start() }
             running?.started(writer)
         }
         if ("sensor-dump" in args) {
@@ -78,7 +80,7 @@ internal object SensorSpike {
         running = null
     }
 
-    private class Running(private val app: Context) {
+    private class Running(private val app: Context, private val named: Set<String>) {
         private val thread = HandlerThread("sensor-spike").apply { start() }
         private val handler = Handler(thread.looper)
         private val executor = Executor { handler.post(it) }
@@ -166,7 +168,7 @@ internal object SensorSpike {
         }
 
         fun started(writer: PrintWriter) {
-            writer.println("sensor-started sdk=${Build.VERSION.SDK_INT} redact=$redact")
+            writer.println("sensor-started sdk=${Build.VERSION.SDK_INT} redact=$redact named=${named.sorted().joinToString(",").ifEmpty { "-" }}")
             val assistant = secure("assistant")
             val voice = secure("voice_interaction_service")
             val keyboard = secure(Settings.Secure.DEFAULT_INPUT_METHOD)
@@ -195,7 +197,7 @@ internal object SensorSpike {
 
         fun lines(): List<String> = synchronized(log) { log.lines(::name) }
 
-        private fun name(app: String) = if (redact) SensorFormat.redacted(app) else app
+        private fun name(app: String) = if (redact) SensorFormat.redacted(app, named) else app
 
         private fun note(line: String) = synchronized(log) { log.note(line) }
 

@@ -2,14 +2,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """BH2's spike of the sensor log: the cases, and the check of a run against the spike's pass criteria.
 
-    lab/sensor-log/check.py --cases emulator|phone|phone-fixture-only   the cases run.sh runs, one per line
+    lab/sensor-log/check.py --cases emulator|phone|phone-fixture-only|phone-calls   the cases run.sh runs, one per line
     lab/sensor-log/check.py OUT                                          checks the run in OUT, writes its tables
     lab/sensor-log/check.py --phone-filter OUT < raw-dump                keeps the fixture's sessions of a phone's dump
-    lab/sensor-log/check.py --phone-trace OUT < raw-trace                keeps the fixtures' traffic of a phone's trace
+    lab/sensor-log/check.py --phone-trace OUT [--base N] < raw-trace     adds to OUT/trace.bin the run's traffic of a
+                                                                         phone's trace drain (other apps' UIDs from N)
     lab/sensor-log/check.py --self-test
 
-A run (lab/sensor-log/run.sh) leaves in OUT: `run.txt` (key value lines: run, kind, sdk, the fixtures' and Advanced's
-UIDs, the device's build), `fixture.log` (the fixture's logcat lines, lab/sensor-fixture), `observer.txt` (the network
+A run (lab/sensor-log/run.sh) leaves in OUT: `run.txt` (key value lines: run, kind, sdk, the package of the Advanced
+build observed (`advanced`, run.sh --package; by default org.visadahyu.datapavan.advanced), the fixtures' and Advanced's
+UIDs, the named call apps' UIDs (`uid_named PKG UID`, run.sh --calls), the device's build), `fixture.log` (the fixture's logcat lines, lab/sensor-fixture), `observer.txt` (the network
 part's dump, `sensor-session` and the timeline: android/network/src/debug/.../SensorSpike.kt), and `trace.bin` (the
 engine's lab trace, scripts/real-apps/FORMAT.md section 1), where the build has it.
 
@@ -108,17 +110,53 @@ CASES = [
     ("watch-torch", True, False, "phone fixture", "the torch from Quick Settings, watched"),
     ("manual-face", True, False, "manual", "face unlock, by the maintainer"),
     ("manual-call", False, True, "manual", "a call through Jitsi or Meet between the project's own ends, by the maintainer"),
+    # The maintainer's Galaxy A56 (run.sh --phone --calls, 2026-12-21): real calls, each made by the maintainer, with no
+    # fixture; the run reads the audio mode and drives nothing on the phone. The record's A56 cases: an ordinary call,
+    # one side silent for over 10 s, one side muted, video on and off, in each of two messengers, and one ordinary call
+    # through the carrier.
+    ("call-wa-voice", False, True, "calls", "a WhatsApp voice call, both sides talking"),
+    ("call-wa-silent", False, True, "calls", "a WhatsApp voice call, this side silent 30 s, then the other side 30 s"),
+    ("call-wa-muted", False, True, "calls", "a WhatsApp voice call, this side muted 30 s while the other talks"),
+    ("call-wa-video", False, True, "calls", "a WhatsApp video call, this side's camera on 30 s, off 30 s, on again"),
+    ("call-imo-voice", False, True, "calls", "an IMO voice call, both sides talking"),
+    ("call-imo-silent", False, True, "calls", "an IMO voice call, this side silent 30 s, then the other side 30 s"),
+    ("call-imo-muted", False, True, "calls", "an IMO voice call, this side muted 30 s while the other talks"),
+    ("call-imo-video", False, True, "calls", "an IMO video call, this side's camera on 30 s, off 30 s, on again"),
+    ("call-carrier", False, True, "calls", "an ordinary phone call through the carrier, both sides talking"),
 ]
 CASE = {c[0]: c for c in CASES}
 
 
 def cases_for(kind):
-    key = {"emulator": "emulator", "phone": "phone", "phone-fixture-only": "fixture"}[kind]
+    key = {"emulator": "emulator", "phone": "phone", "phone-fixture-only": "fixture", "phone-calls": "calls"}[kind]
     return [c[0] for c in CASES if key in c[3].split()]
 
 
 def fields(text):
     return dict(f.split("=", 1) for f in text.split() if "=" in f)
+
+
+def named_uids(out):
+    """The call apps a phone run names (run.txt's `uid_named PKG UID`), by UID."""
+    named = {}
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 3 and p[0] == "uid_named" and p[2].isdigit():
+                named[int(p[2])] = p[1]
+    return named
+
+
+def app_of(uid, uid_of, named):
+    """An app of the rule's table: the fixtures, a named call app, another app by its UID's stand-in on a phone
+    (phone_trace's, from 1000000), or `other`."""
+    if uid == uid_of.get(FIX):
+        return "fixture"
+    if uid == uid_of.get(FIX2):
+        return "second"
+    if uid in named:
+        return named[uid]
+    return f"other-{uid}" if uid >= 1_000_000 else "other"
 
 
 def read_run(out):
@@ -346,6 +384,7 @@ def check(out, quiet=False):
     events = read_trace(os.path.join(out, "trace.bin"))
     advanced_uid = int(run.get("uid_advanced", "-1") or -1)
     uid_of = {FIX: int(run.get("uid_fixture", "-1") or -1), FIX2: int(run.get("uid_second", "-1") or -1)}
+    named = named_uids(out)
     exclude = {advanced_uid}
     observed = kind != "phone-fixture-only"
     # The phone's own calls the run made, and whether each came up (run.sh: `call CASE STATES`, 2 off the hook).
@@ -497,7 +536,7 @@ def check(out, quiet=False):
             proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
                 for uid, c in sorted(per.items()):
-                    who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
+                    who = app_of(uid, uid_of, named)
                     rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
                                       "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "seconds_both": c[4],
                                       "holds_proposed": proposed.get(i), "holds": holds})
@@ -515,7 +554,9 @@ def check(out, quiet=False):
     for s in sessions:
         if s["n"] in matched:
             continue
-        case = next((c for c, lo, hi in marks if lo - 2000 <= s["start"] <= hi + 2000), None)
+        # The mark that holds the session's start, else one within 2 s of it.
+        case = next((c for c, lo, hi in marks if lo <= s["start"] <= hi), None) or \
+            next((c for c, lo, hi in marks if lo - 2000 <= s["start"] <= hi + 2000), None)
         if case is None:
             continue
         matched.add(s["n"])
@@ -524,7 +565,8 @@ def check(out, quiet=False):
         logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
         if v == "split":
             logged_as = "partly-screen-off-without-call" if screen_off else "partly-call"
-        manual.append((case, s, mode, v, logged_as))
+        held = [w[2] for w in windows(events, s["start"], s["end"], exclude)] if mode == "communication" else []
+        manual.append((case, s, mode, v, logged_as, f"{sum(held)}/{len(held)}" if held else "-"))
         if CASE.get(case, ("", True, False))[2]:
             counts["calls"][1] += 1
             if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
@@ -535,7 +577,7 @@ def check(out, quiet=False):
             proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
                 for uid, c in sorted(per.items()):
-                    who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
+                    who = app_of(uid, uid_of, named)
                     rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
                                       "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "seconds_both": c[4],
                                       "holds_proposed": proposed.get(i), "holds": holds})
@@ -563,7 +605,8 @@ def check(out, quiet=False):
               "up_bytes", "down_bytes", "seconds_both", "holds_proposed", "holds"])
     write_tsv(os.path.join(out, "sweep.tsv"), sweep, ["packets", "bytes", "window_ms", "steady", "right", "of", "verdicts"])
     lines = [f"run {run_id} kind {kind} sdk {run.get('sdk', '?')} release {run.get('release', '?')} model {run.get('model', '?')}",
-             f"build {run.get('build', '?')}", f"trace {'yes' if events is not None else 'no'} events {len(events or [])}"]
+             f"build {run.get('build', '?')}", f"advanced {run.get('advanced', 'org.visadahyu.datapavan.advanced')}",
+             f"trace {'yes' if events is not None else 'no'} events {len(events or [])}"]
     if observed:
         names = {"logged": "1 every session logged", "times": "1 start and end within 1 s", "silenced": "2 silenced state right",
                  "candidates": "3 the fixture among the candidates", "first": "3 first where it was the only one",
@@ -575,10 +618,16 @@ def check(out, quiet=False):
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
         lines.append(f"at the close (reported, not judged): among the candidates {at_close['among'][0]} of {at_close['among'][1]}, "
                      f"first where alone {at_close['first'][0]} of {at_close['first'][1]}")
-        for case, s, mode, v, logged_as in manual:
+        for case, s, mode, v, logged_as, held in manual:
             lines.append(f"manual {case} n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} start={s['start']} "
                          f"end={s['end']} screen={s.get('screen_start', '-')}/{s.get('screen_end', '-')} mode={mode} verdict={v} "
-                         f"logged_as={logged_as} candidates={s.get('candidates', '-')}")
+                         f"windows_held={held} logged_as={logged_as} candidates={s.get('candidates', '-')}")
+        # Each manual case's window (run.txt's marks): its sessions, and the audio modes the observer saw in it, so that
+        # a call with no session (the carrier's, whose audio no app records) still shows its mode.
+        for case, lo, hi in marks:
+            seen = [t.get("mode") for t in timeline if t["what"] == "sensor-mode" and "at" in t and lo <= t["at"] <= hi]
+            lines.append(f"mark {case} start={lo} end={hi} sessions={sum(1 for m in manual if m[0] == case)} "
+                         f"modes={','.join(dict.fromkeys(m for m in seen if m)) or '-'}")
         lines.append(f"sessions the fixture did not make: {len(unexplained)}")
         for s in unexplained:
             lines.append(f"  unexplained n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} "
@@ -643,11 +692,14 @@ def phone_filter(out, raw):
         f.write("\n".join(kept) + "\n")
 
 
-def phone_trace(out, raw):
-    """A phone's trace, kept only where it is the run's: the fixtures' events, and within a manual case's marks every
-    app's, each other app's UID replaced by 1000000 and its rank; written as one drain to trace.bin."""
+def phone_trace(out, raw, base=1_000_000):
+    """A phone's trace drain, kept only where it is the run's: the fixtures' events, and within a manual case's marks
+    every app's, Advanced's own and the named call apps' (run.txt's `uid_named`) by their UIDs, each other app's UID
+    replaced by base and its rank; added to trace.bin as one drain (a run on the Galaxy A56 drains after each call, each
+    drain with a base of its own)."""
     run = read_run(out)
     own = {int(run.get("uid_fixture", "-1") or -1), int(run.get("uid_second", "-1") or -1)}
+    kept_uids = set(named_uids(out)) | {int(run.get("uid_advanced", "-1") or -1)}
     marks = []
     with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
         for line in f:
@@ -672,8 +724,8 @@ def phone_trace(out, raw):
             if uid in own:
                 kept.append((t - wall0, flow, uid, bits))
             elif any(lo <= t <= hi for lo, hi in marks):
-                kept.append((t - wall0, flow, others.setdefault(uid, 1_000_000 + len(others)), bits))
-    with open(os.path.join(out, "trace.bin"), "wb") as f:
+                kept.append((t - wall0, flow, uid if uid in kept_uids else others.setdefault(uid, base + len(others)), bits))
+    with open(os.path.join(out, "trace.bin"), "ab") as f:
         f.write(struct.pack("<4sHHQQII", b"DPLT", 1, 0, wall0, 0, 0, len(kept)))
         for ms, flow, uid, bits in kept:
             f.write(struct.pack("<IQII", ms, flow, uid, bits))
@@ -839,21 +891,36 @@ def self_test():
         other = [(91000 - 0, 8, 10999, 160), (95000, 8, 10999, 160)]
         raw = struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records) + len(other)) + body + \
             b"".join(struct.pack("<IQII", *r) for r in other)
+        os.remove(os.path.join(out, "trace.bin"))
         phone_trace(out, raw)
         kept = read_trace(os.path.join(out, "trace.bin"))
         assert len(kept) == len(records) + 1 and kept[-1][1] == 1_000_000 and kept[0][1] == 10100, kept[-1]
+        # A second drain (the A56's, after each call) is added, its other apps from its own base; a named call app keeps
+        # its UID, and the rule's table names it.
+        with open(os.path.join(out, "run.txt"), "a") as f:
+            f.write("uid_named com.example.calls 10555\n")
+        second = [(90200, 8, 10555, 160), (90300, 8, 10998, 160), (200000, 8, 10998, 160)]
+        phone_trace(out, struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(second)) + b"".join(struct.pack("<IQII", *r) for r in second),
+                    base=1_001_000)
+        kept = read_trace(os.path.join(out, "trace.bin"))
+        assert len(kept) == len(records) + 3 and [k[1] for k in kept[-2:]] == [10555, 1_001_000], kept[-2:]
+        assert app_of(10555, {FIX: 10100, FIX2: 10101}, named_uids(out)) == "com.example.calls"
+        assert app_of(1_001_000, {}, {}) == "other-1001000" and app_of(10998, {}, {}) == "other"
     assert cases_for("emulator")[0] == "act-mic" and "gsm-call-voice" in cases_for("emulator")
     assert "gsm-call-voice" not in cases_for("phone") and "watch-torch" in cases_for("phone-fixture-only")
     assert "manual-call" not in cases_for("phone")
+    assert cases_for("phone-calls")[0] == "call-wa-voice" and cases_for("phone-calls")[-1] == "call-carrier"
+    assert len(cases_for("phone-calls")) == 9 and all(CASE[c][2] for c in cases_for("phone-calls"))
     print("== lab/sensor-log/check.py's self-test passed")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", nargs="?")
-    parser.add_argument("--cases", choices=["emulator", "phone", "phone-fixture-only"])
+    parser.add_argument("--cases", choices=["emulator", "phone", "phone-fixture-only", "phone-calls"])
     parser.add_argument("--phone-filter", action="store_true")
     parser.add_argument("--phone-trace", action="store_true")
+    parser.add_argument("--base", type=int, default=1_000_000)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -869,7 +936,7 @@ def main():
         phone_filter(args.out, sys.stdin.read())
         return 0
     if args.phone_trace:
-        phone_trace(args.out, sys.stdin.buffer.read())
+        phone_trace(args.out, sys.stdin.buffer.read(), args.base)
         return 0
     return check(args.out)
 
