@@ -38,7 +38,7 @@ netzpolitik.org published steps to make such tracking harder:
 
 ## What is disputed or not known
 
-Datastream Group and Datarade did not respond to the journalists. In an earlier, similar Dutch investigation, Datarade said it only acts as an intermediary and does not sell datasets itself. The journalists found that at least some device IDs and timestamps in the sample are wrong, so the real number of devices is probably below 11 million. Companies in this trade generally rely on users' consent in apps' privacy policies; data protection experts quoted by netzpolitik.org doubt that such consent meets the EU's rules, since the transfer to many companies is often hidden in the policy. The Record noted that neither company had been accused of a crime or a regulatory violation, and the Berlin data protection commissioner's preliminary view was that the GDPR probably does not apply to Datarade as a marketplace.
+Datastream Group and Datarade did not respond to the journalists. In an earlier, similar Dutch investigation, Datarade said it only acts as an intermediary and does not sell datasets itself. The journalists found that at least some device IDs and timestamps in the sample are wrong, so the real number of devices is probably below 11 million. Companies in this trade generally rely on users' consent in apps' privacy policies; data protection experts quoted by netzpolitik.org doubt that such consent meets the EU's rules, since the transfer to many companies is often hidden in the policy. The Record noted that neither company had been accused of a crime or a regulatory violation. netzpolitik.org reported that the Berlin data protection commissioner's preliminary view was that the GDPR probably does not apply to Datarade as a marketplace.
 
 ## Sources
 

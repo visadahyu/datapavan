@@ -30,11 +30,11 @@ HUMAN dice que los dispositivos infectados son tabletas, cajas de televisión, p
 
 ## Qué se puede hacer
 
-El FBI enumera señales que pueden indicar un dispositivo infectado: un dispositivo que exige desactivar Google Play Protect, un dispositivo de streaming de televisión genérico anunciado como desbloqueado o capaz de mostrar contenido gratis, un dispositivo de una marca irreconocible, un dispositivo Android que no está certificado por Play Protect, tiendas de apps sospechosas y tráfico de internet sin explicación. Insta a revisar los dispositivos de la red doméstica y a considerar desconectar los sospechosos, a evitar las apps de tiendas no oficiales que anuncian streaming gratis y a mantener actualizados el software y el firmware. Google, citado por HUMAN, recomienda comprobar si un dispositivo está certificado por Play Protect y mantener Play Protect activado.
+El FBI enumera señales que pueden indicar un dispositivo infectado: un dispositivo que exige desactivar Google Play Protect, un dispositivo de streaming de televisión genérico anunciado como desbloqueado o capaz de mostrar contenido gratis, un dispositivo de una marca irreconocible, un dispositivo Android que no está certificado por Play Protect, tiendas de apps sospechosas y tráfico de internet sin explicación. Insta a revisar los dispositivos de la red doméstica y a considerar desconectar los sospechosos, a evitar las apps de tiendas no oficiales que anuncian streaming gratis y a mantener actualizados el software y el firmware.
 
 ## Qué se discute o no se sabe
 
-El FBI señala que un solo indicio no demuestra por sí mismo una actividad maliciosa. Las afirmaciones sobre los operadores son alegaciones de Google en su demanda, no conclusiones de un tribunal. The Register escribió que es poco probable que los demandados rindan cuentas, ya que están en China. Las cifras varían según la fuente y la fecha: más de un millón de dispositivos en la estimación de HUMAN de enero de 2025, más de 10 millones en la demanda de Google a abril de 2025.
+El FBI señala que un solo indicio no demuestra por sí mismo una actividad maliciosa. Las afirmaciones sobre los operadores son alegaciones de Google en su demanda, no conclusiones de un tribunal. The Register escribió que es poco probable que los demandados rindan cuentas, ya que están en China. Las cifras varían según la fuente y la fecha: más de un millón de dispositivos en la estimación de HUMAN de enero de 2025, más de 10 millones en el anuncio de la demanda de Google en julio de 2025.
 
 ## Fuentes
 

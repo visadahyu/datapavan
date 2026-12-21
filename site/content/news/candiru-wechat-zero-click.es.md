@@ -29,7 +29,7 @@ La cadena tenía seis pasos y usaba dos errores en los servidores de WeChat y cu
 5. Cuando el objetivo abrió WeChat o volvió a él, se ejecutaron las descargas; un error de ruta y una comprobación de integridad defectuosa les permitieron sustituir partes de XWeb, el componente web integrado de WeChat.
 6. La siguiente vez que se abrió WeChat, cargó la versión del atacante, cuyo código se ejecutó entonces con todos los privilegios de WeChat.
 
-Lo único que se necesitaba del objetivo era abrir WeChat. The Hacker News señala que ignorar o rechazar la solicitud de amistad no protegía.
+Según Citizen Lab, lo único que se necesitaba del objetivo era abrir WeChat o traerlo al primer plano. Sin embargo, el XWeb sustituido solo se cargaba por sí solo en una cuenta que alguna vez hubiera abierto una miniapp de WeChat, un indicador que guardan los servidores de WeChat; en una cuenta nueva no se cargaba. The Hacker News señala que ignorar o rechazar la solicitud de amistad no protegía.
 
 Citizen Lab avisó a Tencent el 1 de octubre de 2026. Las correcciones de la app aparecieron primero en una compilación 8.0.79 republicada con fecha del 8 de octubre; el 10 de octubre Citizen Lab verificó que los problemas del lado del servidor se habían mitigado o corregido; y la primera versión normal con las correcciones, la 8.0.80, salió el 28 de octubre.
 

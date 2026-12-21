@@ -5,11 +5,11 @@ categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/norway-fines-microsoft-ad-firm-96-million-over-grindr-data-sharing/"
+  source2: "Malwarebytes"
+  link2: "https://www.malwarebytes.com/blog/news/2026/10/grindr-users-sensitive-data-shared-through-ad-auctions-without-valid-consent"
   what: "Norway's regulator fined ad firm Xandr, now Microsoft's, NOK 92 million for relaying Grindr users' data, which can reveal sexual orientation, through ad auctions without valid consent. Grindr's own NOK 65 million fine from 2021 was upheld on appeal in 2025."
   why: "Opening an app can send your data to many ad companies at once, and the fact that you use an app can itself be sensitive."
-  disputed: "Microsoft said the investigation concerned conduct before it bought Xandr and that it was reviewing the decision. The regulator found Xandr assumed Grindr had valid consent without checking it, and says Xandr did not appeal, so the decision is final."
+  disputed: "Microsoft told BleepingComputer, as Malwarebytes reports, that it was reviewing the decision and assessing its options. The regulator found Xandr assumed Grindr had valid consent without checking it, and says Xandr did not appeal, so the decision is final."
 ---
 
 ## Background
@@ -41,4 +41,5 @@ Xandr argued that it believed Grindr had collected users' consent; Datatilsynet 
 ## Sources
 
 - Datatilsynet (Norwegian Data Protection Authority), [Microsoft company fined NOK 92 million](https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data), 12 October 2026, updated 3 November 2026.
-- BleepingComputer, [report on Norway's fine on Microsoft's ad firm over Grindr data sharing](https://www.bleepingcomputer.com/news/security/norway-fines-microsoft-ad-firm-96-million-over-grindr-data-sharing/), October 2026.
+- Malwarebytes, [Grindr users' sensitive data shared through ad auctions without valid consent](https://www.malwarebytes.com/blog/news/2026/10/grindr-users-sensitive-data-shared-through-ad-auctions-without-valid-consent), 13 October 2026.
+- Datatilsynet, [The Court of Appeal upholds the fine against Grindr](https://datatilsynet.no/en/news/news-2025/the-court-of-appeal-upholds-the-fine-against-grindr/), 21 October 2025.

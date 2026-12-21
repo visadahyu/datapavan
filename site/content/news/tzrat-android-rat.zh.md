@@ -30,7 +30,7 @@ TZRat 被打开后，会要求用户为它开启无障碍服务。一旦获准�
 
 ## 个人可以做什么
 
-ESET 表示，TZRat 从未出现在 Google Play 上，而在装有 Google Play 服务的 Android 设备上默认开启的 Google Play Protect 可以防范已知版本。如果配对已经成功，“设置”中的“开发者选项”>“无线调试”>“已配对的设备”下会出现一个名为 tz-admin@android 的设备。The Hacker News 指出，用户会被诱骗从 Google Play 以外安装此类应用，例如通过短信钓鱼、恶意广告或社会工程。
+ESET 表示，TZRat 从未出现在 Google Play 上，而在装有 Google Play 服务的 Android 设备上默认开启的 Google Play Protect 可以防范已知版本。如果配对已经成功，“设置”中的“开发者选项”>“无线调试”>“已配对的设备”下会出现一个名为 tz-admin@android 的设备。The Hacker News 指出，由于没有证据表明 TZRat 曾出现在 Google Play 上，用户是被诱骗从其他渠道安装它的，例如通过短信钓鱼、恶意广告或社会工程；它还指出，该恶意软件的确切传播方式尚不清楚。
 
 ## 存在争议或尚不清楚之处
 

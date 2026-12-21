@@ -5,11 +5,11 @@ categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
-  source2: "The Register"
-  link2: "https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/"
+  source2: "Privacy International"
+  link2: "https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model"
   what: "Исследователи обнаружили, что скрипты Meta и Яндекса на сайтах передавали идентификаторы приложениям этих компаний на Android через локальные порты самого телефона и так связывали посещения сайтов с пользователем даже в режиме инкогнито. По словам исследователей, обе компании прекратили это после раскрытия в июне 2025 года."
   why: "Никакого разрешения Android для этого не требовалось, поэтому на экранах разрешений телефона эта связь никак не была видна."
-  disputed: "Meta заявила, что обсуждает с Google возможное недопонимание по поводу её правил, и приостановила эту функцию. Яндекс сообщил Sky News, что не отслеживает просмотр сайтов пользователями Android и соблюдает стандарты защиты данных."
+  disputed: "Meta заявила, что обсуждает с Google возможное недопонимание в том, как применяются правила Google; других объяснений она не дала. Публичного ответа Яндекса в прочитанных источниках не найдено."
 ---
 
 ## Предыстория
@@ -36,9 +36,9 @@ params:
 
 ## Что оспаривается или неизвестно
 
-Представитель Meta сказал The Register, что Meta «ведёт переговоры с Google, чтобы устранить возможное недопонимание в применении их правил», и приостановила эту функцию на время работы с Google. Запрос The Register в «Яндекс» был отклонён как спам. По словам исследователей, Meta и «Яндекс» не публиковали никакой документации об этом методе, а Meta не дала объяснений разработчикам, которые спрашивали о нём на её форумах в 2024 году. Почему Meta прекратила это в день публикации, неизвестно.
+Meta вступила в переговоры с Google, «чтобы устранить возможное недопонимание в применении их правил», пишет Privacy International, и удалила код в день публикации исследования, не дав никаких объяснений. Публичного ответа «Яндекса» в прочитанных источниках не найдено. По словам исследователей, Meta и «Яндекс» не публиковали никакой документации об этом методе, а Meta не дала объяснений разработчикам, которые спрашивали о нём на её форумах в 2024 году. Почему Meta прекратила это в день публикации, неизвестно.
 
 ## Источники
 
 - Исследователи Local Mess (IMDEA Networks, KU Leuven, Radboud University), [Disclosure: Covert Web-to-App Tracking via Localhost on Android](https://localmess.github.io/), 3 июня 2025 г., с последующими обновлениями.
-- The Register, [Meta pauses mobile port tracking tech on Android after researchers cry foul](https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/), 4 июня 2025 г.
+- Privacy International, [Meta and Yandex break security to save their business model](https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model), 16 июля 2025 г.

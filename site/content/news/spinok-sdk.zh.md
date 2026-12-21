@@ -5,9 +5,9 @@ categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/"
-  what: "Doctor Web 在 101 款 Google Play 应用中发现了一个营销 SDK，它可以列出并上传文件，还可以读取或替换剪贴板内容。Doctor Web 称后来的版本去掉了这些功能。BleepingComputer 报道称，名单中下载量最高的 10 款应用除一款外都已被移除。"
+  source2: "Security Affairs"
+  link2: "https://securityaffairs.com/146926/malware/spinok-android-malware.html"
+  what: "Doctor Web 在 101 款 Google Play 应用中发现了一个营销 SDK，它可以列出并上传文件，还可以读取或替换剪贴板内容。Doctor Web 称后来的版本去掉了这些功能。其中一些应用此前已从 Google Play 下架。"
   why: "开发者为广告加入的代码可能接触到您的文件和剪贴板，而应用本身不会显示任何迹象。"
   disputed: "目前尚不清楚应用发布者是否知道该 SDK 的行为。4.21 亿这一数字是所有应用的合计，其中一些应用只有特定版本才含有该模块。"
 ---
@@ -22,7 +22,7 @@ params:
 
 该模块还赋予这些广告页面中的 JavaScript 代码额外的能力：列出选定文件夹中的文件，检查某个文件或文件夹是否存在，从设备上获取文件，以及复制或替换剪贴板中的内容。Doctor Web 解释说，这使模块的运营者只要在广告页面中加入相应代码，就能获取机密信息和文件，例如宿主应用可以访问的文件。
 
-Doctor Web 在 Google Play 上的 101 款应用中发现了该模块及其若干变种，这些应用的总下载量至少为 421,290,300 次，并通知了 Google。下载量最大的包括 Noizz 和 Zapya，各自至少有 1 亿次安装，以及 VFly、MVBit 和 Biugo，各自至少有 5000 万次安装。在 Zapya 中，该模块只存在于 6.3.3 至 6.4 版本，当前的 6.4.1 版中没有。SecurityWeek 报道，Google 已下架其中部分应用。
+Doctor Web 在 Google Play 上的 101 款应用中发现了该模块及其若干变种，这些应用的总下载量至少为 421,290,300 次，并通知了 Google。下载量最大的包括 Noizz 和 Zapya，各自至少有 1 亿次安装，以及 VFly、MVBit 和 Biugo，各自至少有 5000 万次安装。在 Zapya 中，该模块只存在于 6.3.3 至 6.4 版本，当前的 6.4.1 版中没有。
 
 2023 年 9 月 15 日，Doctor Web 补充说，SpinOk 曾与其联系，以审查导致被检出的那些功能，随后 SpinOk 发布了不含间谍软件功能的 2.4.2 版模块。
 
@@ -41,5 +41,4 @@ Doctor Web 在 Google Play 上的 101 款应用中发现了该模块及其若干
 ## 来源
 
 - Doctor Web，[Android apps containing SpinOk module with spyware features installed over 421,000,000 times](https://news.drweb.com/show/?i=14705)，2023 年 5 月 29 日，2023 年 9 月 15 日更新。
-- BleepingComputer，[关于 Google Play 上 SpinOk 应用的报道](https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/)，2023 年 5 月。
-- SecurityWeek，[Spyware Found in Google Play Apps With Over 420 Million Downloads](https://www.securityweek.com/spyware-found-in-google-play-apps-with-over-420-million-downloads/)，2023 年 5 月 31 日。
+- Security Affairs，[Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware](https://securityaffairs.com/146926/malware/spinok-android-malware.html)，2023 年 6 月 1 日。

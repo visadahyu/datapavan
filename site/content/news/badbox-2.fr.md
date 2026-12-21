@@ -30,11 +30,11 @@ HUMAN indique que les appareils infectés sont des tablettes, boîtiers TV, proj
 
 ## Ce que l’on peut faire
 
-Le FBI énumère des signes pouvant indiquer un appareil infecté : un appareil qui exige de désactiver Google Play Protect, un appareil de streaming TV générique présenté comme débridé ou capable d’afficher du contenu gratuit, un appareil d’une marque inconnue, un appareil Android non certifié Play Protect, des boutiques d’applis suspectes et un trafic internet inexpliqué. Il invite à vérifier les appareils du réseau domestique et à envisager de débrancher ceux qui sont suspects, à éviter les applis de boutiques non officielles qui promettent du streaming gratuit, et à tenir à jour logiciels et firmware. Google, cité par HUMAN, recommande de vérifier si un appareil est certifié Play Protect et de laisser Play Protect activé.
+Le FBI énumère des signes pouvant indiquer un appareil infecté : un appareil qui exige de désactiver Google Play Protect, un appareil de streaming TV générique présenté comme débridé ou capable d’afficher du contenu gratuit, un appareil d’une marque inconnue, un appareil Android non certifié Play Protect, des boutiques d’applis suspectes et un trafic internet inexpliqué. Il invite à vérifier les appareils du réseau domestique et à envisager de débrancher ceux qui sont suspects, à éviter les applis de boutiques non officielles qui promettent du streaming gratuit, et à tenir à jour logiciels et firmware.
 
 ## Ce qui est contesté ou inconnu
 
-Le FBI note qu’un seul indice ne prouve pas à lui seul une activité malveillante. Les affirmations concernant les opérateurs sont des allégations de Google dans sa plainte, pas des conclusions d’un tribunal. The Register a écrit qu’il est peu probable que les défendeurs rendent des comptes, puisqu’ils se trouvent en Chine. Les chiffres varient selon la source et la date : plus d’un million d’appareils dans l’estimation de HUMAN de janvier 2025, plus de 10 millions dans la plainte de Google en avril 2025.
+Le FBI note qu’un seul indice ne prouve pas à lui seul une activité malveillante. Les affirmations concernant les opérateurs sont des allégations de Google dans sa plainte, pas des conclusions d’un tribunal. The Register a écrit qu’il est peu probable que les défendeurs rendent des comptes, puisqu’ils se trouvent en Chine. Les chiffres varient selon la source et la date : plus d’un million d’appareils dans l’estimation de HUMAN de janvier 2025, plus de 10 millions dans l’annonce de la plainte de Google en juillet 2025.
 
 ## Sources
 

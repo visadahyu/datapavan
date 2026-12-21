@@ -5,11 +5,11 @@ categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/norway-fines-microsoft-ad-firm-96-million-over-grindr-data-sharing/"
+  source2: "Malwarebytes"
+  link2: "https://www.malwarebytes.com/blog/news/2026/10/grindr-users-sensitive-data-shared-through-ad-auctions-without-valid-consent"
   what: "挪威监管机构对现属微软的广告公司 Xandr 罚款 9200 万挪威克朗，原因是其在没有有效同意的情况下，通过广告竞价转发 Grindr 用户的数据，这些数据可能暴露性取向。Grindr 自己在 2021 年被处以的 6500 万挪威克朗罚款，已于 2025 年在上诉中获得维持。"
   why: "打开一个应用就可能把您的数据同时发给许多广告公司，而您使用某个应用这一事实本身就可能是敏感信息。"
-  disputed: "微软表示，调查涉及的是它收购 Xandr 之前的行为，并称正在审查这一决定。监管机构认定 Xandr 未经核实就假定 Grindr 已获得有效同意，并称 Xandr 没有上诉，因此该决定已是最终决定。"
+  disputed: "据 Malwarebytes 报道，微软对 BleepingComputer 表示，它正在审查这一决定并评估自己的选择。监管机构认定 Xandr 未经核实就假定 Grindr 已获得有效同意，并称 Xandr 没有上诉，因此该决定已是最终决定。"
 ---
 
 ## 背景
@@ -41,4 +41,5 @@ Xandr 辩称，它相信 Grindr 已经征得了用户同意；Datatilsynet 不�
 ## 来源
 
 - Datatilsynet (Norwegian Data Protection Authority)，[Microsoft company fined NOK 92 million](https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data)，2026 年 10 月 12 日，2026 年 11 月 3 日更新。
-- BleepingComputer，[关于挪威因 Grindr 数据共享对微软旗下广告公司处以罚款的报道](https://www.bleepingcomputer.com/news/security/norway-fines-microsoft-ad-firm-96-million-over-grindr-data-sharing/)，2026 年 10 月。
+- Malwarebytes，[Grindr users' sensitive data shared through ad auctions without valid consent](https://www.malwarebytes.com/blog/news/2026/10/grindr-users-sensitive-data-shared-through-ad-auctions-without-valid-consent)，2026 年 10 月 13 日。
+- Datatilsynet，[The Court of Appeal upholds the fine against Grindr](https://datatilsynet.no/en/news/news-2025/the-court-of-appeal-upholds-the-fine-against-grindr/)，2025 年 10 月 21 日。

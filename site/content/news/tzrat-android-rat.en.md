@@ -30,7 +30,7 @@ Android phones on which a user installed the fake Chrome app and granted it the 
 
 ## What a person can do
 
-ESET says TZRat has never been on Google Play, and that Google Play Protect, on by default on Android devices with Google Play services, protects against known versions. If the pairing succeeded, a device named tz-admin@android appears under Settings, Developer options, Wireless debugging, Paired devices. The Hacker News notes that users are tricked into installing such apps from outside Google Play, for example through SMS phishing, malicious ads or social engineering.
+ESET says TZRat has never been on Google Play, and that Google Play Protect, on by default on Android devices with Google Play services, protects against known versions. If the pairing succeeded, a device named tz-admin@android appears under Settings, Developer options, Wireless debugging, Paired devices. The Hacker News notes that, with no evidence that TZRat was ever on Google Play, users are tricked into installing it from elsewhere, for example through SMS phishing, malicious ads or social engineering, and that the exact way it is distributed is unknown.
 
 ## What is disputed or not known
 

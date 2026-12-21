@@ -40,5 +40,6 @@ Aucune contestation n’a été trouvée. L’annonce du BSI ne donne aucun nomb
 
 - BSI, [BSI informiert Betroffene über Schadsoftware-Infektionen](https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html) (en allemand), 16 décembre 2026.
 - BfDI, [brève sur la mesure du BSI contre Keenadu](https://www.bfdi.bund.de/SharedDocs/Kurzmeldungen/DE/2026/27_BSI_Keenadu.html) (en allemand).
+- BSI, [Keenadu](https://www.bsi.bund.de/DE/Themen/Verbraucherinnen-und-Verbraucher/Cyber-Sicherheitslage/Methoden-der-Cyber-Kriminalitaet/Botnetze/Steckbriefe-aktueller-Botnetze/Steckbriefe/Keenadu/keenadu_node.html), la page du BSI sur le botnet Keenadu et son avis (en allemand), consultée le 21 décembre 2026.
 - dpa, via teltarif, [Tablet already infected at purchase: BSI warns with red popup](https://www.teltarif.de/en/bsi-keenadu-tablets-schadsoftware-android/news/108621.html) (traduction automatique en anglais), 16 décembre 2026.
 - Kaspersky Securelist, [Divide and conquer: how the new Keenadu backdoor exposed links between major Android botnets](https://securelist.com/keenadu-android-backdoor/118913/), 17 février 2026.

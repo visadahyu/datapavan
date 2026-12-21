@@ -30,7 +30,7 @@ Les téléphones Android sur lesquels un utilisateur a installé la fausse appli
 
 ## Ce que l’on peut faire
 
-ESET dit que TZRat n’a jamais été sur Google Play, et que Google Play Protect, activé par défaut sur les appareils Android dotés des services Google Play, protège contre les versions connues. Si l’association a réussi, un appareil nommé tz-admin@android apparaît sous Paramètres, « Options pour les développeurs », « Débogage sans fil », « Appareils associés ». The Hacker News note que les utilisateurs sont incités par la ruse à installer de telles applis hors de Google Play, par exemple par hameçonnage par SMS, publicités malveillantes ou ingénierie sociale.
+ESET dit que TZRat n’a jamais été sur Google Play, et que Google Play Protect, activé par défaut sur les appareils Android dotés des services Google Play, protège contre les versions connues. Si l’association a réussi, un appareil nommé tz-admin@android apparaît sous Paramètres, « Options pour les développeurs », « Débogage sans fil », « Appareils associés ». The Hacker News note que, faute de preuve que TZRat ait jamais été sur Google Play, les utilisateurs sont incités par la ruse à l’installer d’ailleurs, par exemple par hameçonnage par SMS, publicités malveillantes ou ingénierie sociale, et que son mode exact de diffusion est inconnu.
 
 ## Ce qui est contesté ou inconnu
 

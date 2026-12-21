@@ -30,11 +30,11 @@ Laut HUMAN handelt es sich bei den infizierten Geräten um günstigere, markenlo
 
 ## Was man tun kann
 
-Das FBI nennt Anzeichen, die auf ein infiziertes Gerät hindeuten können: ein Gerät, bei dem Google Play Protect ausgeschaltet werden muss, ein generisches TV-Streaming-Gerät, das als entsperrt oder als fähig zum Abspielen kostenloser Inhalte beworben wird, ein Gerät einer nicht erkennbaren Marke, ein Android-Gerät ohne Play-Protect-Zertifizierung, verdächtige App-Marktplätze und unerklärlicher Internetverkehr. Es fordert dazu auf, die Geräte im Heimnetz zu überprüfen und zu erwägen, verdächtige vom Netz zu trennen, Apps aus inoffiziellen Marktplätzen zu meiden, die kostenloses Streaming bewerben, und Software und Firmware aktuell zu halten. Google empfiehlt, wie HUMAN zitiert, zu prüfen, ob ein Gerät von Play Protect zertifiziert ist, und Play Protect eingeschaltet zu lassen.
+Das FBI nennt Anzeichen, die auf ein infiziertes Gerät hindeuten können: ein Gerät, bei dem Google Play Protect ausgeschaltet werden muss, ein generisches TV-Streaming-Gerät, das als entsperrt oder als fähig zum Abspielen kostenloser Inhalte beworben wird, ein Gerät einer nicht erkennbaren Marke, ein Android-Gerät ohne Play-Protect-Zertifizierung, verdächtige App-Marktplätze und unerklärlicher Internetverkehr. Es fordert dazu auf, die Geräte im Heimnetz zu überprüfen und zu erwägen, verdächtige vom Netz zu trennen, Apps aus inoffiziellen Marktplätzen zu meiden, die kostenloses Streaming bewerben, und Software und Firmware aktuell zu halten.
 
 ## Was umstritten oder unbekannt ist
 
-Das FBI weist darauf hin, dass ein einzelnes Anzeichen allein keine bösartige Aktivität beweist. Die Aussagen über die Betreiber sind Vorwürfe von Google in seiner Klage, keine gerichtlichen Feststellungen. The Register schrieb, es sei unwahrscheinlich, dass die Beklagten zur Rechenschaft gezogen würden, da sie sich in China befinden. Die Zahlen unterscheiden sich je nach Quelle und Datum: mehr als eine Million Geräte in der Schätzung von HUMAN vom Januar 2025, mehr als 10 Millionen in der Klage von Google mit Stand April 2025.
+Das FBI weist darauf hin, dass ein einzelnes Anzeichen allein keine bösartige Aktivität beweist. Die Aussagen über die Betreiber sind Vorwürfe von Google in seiner Klage, keine gerichtlichen Feststellungen. The Register schrieb, es sei unwahrscheinlich, dass die Beklagten zur Rechenschaft gezogen würden, da sie sich in China befinden. Die Zahlen unterscheiden sich je nach Quelle und Datum: mehr als eine Million Geräte in der Schätzung von HUMAN vom Januar 2025, mehr als 10 Millionen in der Ankündigung der Klage durch Google im Juli 2025.
 
 ## Quellen
 

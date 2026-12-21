@@ -29,7 +29,7 @@ The chain had six steps and used two bugs on WeChat's servers and four in the An
 5. When the target opened WeChat or returned to it, the downloads ran; a path bug and a faulty integrity check let them replace parts of XWeb, WeChat's built-in web component.
 6. The next time WeChat was opened, it loaded the attacker's version, whose code then ran with all of WeChat's privileges.
 
-The only action needed from the target was opening WeChat. The Hacker News notes that ignoring or declining the friend request was no defence.
+Citizen Lab says the only action needed from the target was opening WeChat or bringing it to the foreground. The replaced XWeb loaded by itself, though, only on an account that had once opened a WeChat mini app, a flag WeChat's servers keep; on a fresh account it did not. The Hacker News notes that ignoring or declining the friend request was no defence.
 
 Citizen Lab told Tencent on 1 October 2026. Client fixes first appeared in a re-released 8.0.79 build dated 8 October; on 10 October Citizen Lab verified that the server-side issues had been mitigated or fixed; and the first regular release with the fixes, 8.0.80, came out on 28 October.
 

@@ -40,5 +40,6 @@ BSI می‌گوید دستگاه‌های آلوده را فقط با نصب ی�
 
 - BSI، [BSI informiert Betroffene über Schadsoftware-Infektionen](https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html) (به آلمانی)، ۱۶ دسامبر ۲۰۲۶.
 - BfDI، [اطلاعیه کوتاه درباره اقدام BSI در مورد Keenadu](https://www.bfdi.bund.de/SharedDocs/Kurzmeldungen/DE/2026/27_BSI_Keenadu.html) (به آلمانی).
+- BSI، [Keenadu](https://www.bsi.bund.de/DE/Themen/Verbraucherinnen-und-Verbraucher/Cyber-Sicherheitslage/Methoden-der-Cyber-Kriminalitaet/Botnetze/Steckbriefe-aktueller-Botnetze/Steckbriefe/Keenadu/keenadu_node.html)، صفحه BSI درباره بات‌نت Keenadu و هشدار آن (به آلمانی)، خوانده‌شده در ۲۱ دسامبر ۲۰۲۶.
 - dpa، از راه teltarif، [Tablet already infected at purchase: BSI warns with red popup](https://www.teltarif.de/en/bsi-keenadu-tablets-schadsoftware-android/news/108621.html) (ترجمه خودکار انگلیسی)، ۱۶ دسامبر ۲۰۲۶.
 - Kaspersky Securelist، [Divide and conquer: how the new Keenadu backdoor exposed links between major Android botnets](https://securelist.com/keenadu-android-backdoor/118913/)، ۱۷ فوریه ۲۰۲۶.

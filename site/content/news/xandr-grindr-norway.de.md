@@ -5,11 +5,11 @@ categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/norway-fines-microsoft-ad-firm-96-million-over-grindr-data-sharing/"
+  source2: "Malwarebytes"
+  link2: "https://www.malwarebytes.com/blog/news/2026/10/grindr-users-sensitive-data-shared-through-ad-auctions-without-valid-consent"
   what: "Norwegens Aufsichtsbehörde verhängte gegen die Werbefirma Xandr, heute bei Microsoft, ein Bußgeld von 92 Millionen NOK, weil sie Daten von Grindr-Nutzern, die die sexuelle Orientierung verraten können, ohne gültige Einwilligung über Werbeauktionen weiterleitete. Grindrs eigenes Bußgeld von 65 Millionen NOK von 2021 wurde 2025 im Berufungsverfahren bestätigt."
   why: "Das Öffnen einer App kann Ihre Daten gleichzeitig an viele Werbeunternehmen senden, und schon die Tatsache, dass Sie eine App nutzen, kann sensibel sein."
-  disputed: "Microsoft erklärte, die Untersuchung betreffe Verhalten aus der Zeit vor dem Kauf von Xandr, und es prüfe die Entscheidung. Die Behörde stellte fest, Xandr sei davon ausgegangen, dass Grindr eine gültige Einwilligung habe, ohne dies zu prüfen, und sagt, Xandr habe keine Berufung eingelegt, daher sei die Entscheidung endgültig."
+  disputed: "Microsoft sagte BleepingComputer, wie Malwarebytes berichtet, es prüfe die Entscheidung und wäge seine Möglichkeiten ab. Die Behörde stellte fest, Xandr sei davon ausgegangen, dass Grindr eine gültige Einwilligung habe, ohne dies zu prüfen, und sagt, Xandr habe keine Berufung eingelegt, daher sei die Entscheidung endgültig."
 ---
 
 ## Hintergrund
@@ -41,4 +41,5 @@ Xandr argumentierte, es sei davon ausgegangen, dass Grindr die Einwilligung der 
 ## Quellen
 
 - Datatilsynet (Norwegian Data Protection Authority), [Microsoft company fined NOK 92 million](https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data), 12. Oktober 2026, aktualisiert am 3. November 2026.
-- BleepingComputer, [Bericht über die norwegische Geldbuße gegen die Werbefirma von Microsoft wegen der Weitergabe von Grindr-Daten](https://www.bleepingcomputer.com/news/security/norway-fines-microsoft-ad-firm-96-million-over-grindr-data-sharing/), Oktober 2026.
+- Malwarebytes, [Grindr users' sensitive data shared through ad auctions without valid consent](https://www.malwarebytes.com/blog/news/2026/10/grindr-users-sensitive-data-shared-through-ad-auctions-without-valid-consent), 13. Oktober 2026.
+- Datatilsynet, [The Court of Appeal upholds the fine against Grindr](https://datatilsynet.no/en/news/news-2025/the-court-of-appeal-upholds-the-fine-against-grindr/), 21. Oktober 2025.

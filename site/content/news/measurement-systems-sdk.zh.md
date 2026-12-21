@@ -20,7 +20,7 @@ params:
 
 国际计算机科学研究所（International Computer Science Institute）和加州大学伯克利分校的 Serge Egelman，以及卡尔加里大学的 Joel Reardon，经营着应用分析公司 AppCensus。他们在 Google Play 上的 Android 应用中发现了一个 SDK，它为总部位于巴拿马的 Measurement Systems S. de R.L. 收集用户数据。他们通知了 Google、美国隐私监管机构以及《华尔街日报》，后者于 2022 年 4 月 6 日报道了这些发现。
 
-根据 SiliconANGLE 对相关报道的概述，该 SDK 会收集电话号码、电子邮件地址、GPS 位置和手机标识符。它还能在用户复制粘贴时收集剪贴板中的内容（例如密码），并扫描手机存储的部分区域，包括 WhatsApp 下载文件夹中的文件。Bitdefender 援引 AppCensus 的说法，补充提到了 IMEI 码和 WLAN 网络名称，并指出不同的应用带有不同版本的 SDK，因此收集的数据因应用而异。《华尔街日报》报道，Measurement Systems 付钱给世界各地的开发者让他们嵌入该 SDK，并告诉他们它特别想要来自中东、中欧和东欧以及亚洲的数据。
+根据 SiliconANGLE 对相关报道的概述，该 SDK 会收集电话号码、电子邮件地址、GPS 位置和手机标识符。它还能在用户复制粘贴时收集剪贴板中的内容（例如密码），并扫描手机存储的部分区域，包括 WhatsApp 下载文件夹中的文件。Bitdefender 援引 AppCensus 的说法，补充提到了 IMEI 码和 WLAN 网络名称，并指出不同的应用带有不同实现的 SDK，因此收集的数据因应用而异。《华尔街日报》报道，Measurement Systems 付钱给世界各地的开发者让他们嵌入该 SDK，并告诉他们它特别想要来自中东、中欧和东欧以及亚洲的数据。
 
 Reardon 写道，一个把人们真实的电子邮件地址和电话号码与其精确位置历史关联起来的数据库，可以被用来根据某人的电话号码或电子邮件查出其行踪，并用来针对记者、异见人士或政治对手。
 

@@ -5,11 +5,11 @@ categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
-  source2: "The Register"
-  link2: "https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/"
+  source2: "Privacy International"
+  link2: "https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model"
   what: "Unos investigadores encontraron scripts de Meta y Yandex en sitios web que pasaban identificadores a las apps de Android de esas empresas a través de los propios puertos locales del teléfono, lo que vinculaba las visitas web al usuario, incluso en modo Incógnito. Ambas pararon tras la divulgación de junio de 2025, según los investigadores."
   why: "No hacía falta ningún permiso de Android, así que nada en las pantallas de permisos del teléfono mostraba este vínculo."
-  disputed: "Meta dijo que estaba hablando con Google sobre un posible malentendido acerca de sus políticas y pausó la función. Yandex dijo a Sky News que no rastrea la navegación web de los usuarios de Android y que cumple las normas de protección de datos."
+  disputed: "Meta dijo que estaba en conversaciones con Google sobre un posible malentendido acerca de cómo se aplican las políticas de Google; no dio otra explicación. En las fuentes leídas no se encontró ninguna respuesta pública de Yandex."
 ---
 
 ## Contexto
@@ -36,9 +36,9 @@ Los investigadores dicen que los controles de permisos de Android, el modo incó
 
 ## Qué se discute o no se sabe
 
-Un portavoz de Meta dijo a The Register que Meta estaba «en conversaciones con Google para abordar un posible malentendido sobre la aplicación de sus políticas» y que había pausado la función mientras trabajaba con Google. La consulta de The Register a Yandex fue rechazada como spam. Los investigadores dicen que Meta y Yandex no publicaron ninguna documentación del método, y que Meta no dio ninguna explicación a los desarrolladores que preguntaron por él en sus foros en 2024. No se sabe por qué Meta paró el día de la publicación.
+Meta entabló conversaciones con Google «para abordar un posible malentendido sobre la aplicación de sus políticas», según Privacy International, y retiró el código el día en que se publicó la investigación sin dar ninguna explicación. En las fuentes leídas no se encontró ninguna respuesta pública de Yandex. Los investigadores dicen que Meta y Yandex no publicaron ninguna documentación del método, y que Meta no dio ninguna explicación a los desarrolladores que preguntaron por él en sus foros en 2024. No se sabe por qué Meta paró el día de la publicación.
 
 ## Fuentes
 
 - Investigadores de Local Mess (IMDEA Networks, KU Leuven, Radboud University), [Disclosure: Covert Web-to-App Tracking via Localhost on Android](https://localmess.github.io/), 3 de junio de 2025, con actualizaciones posteriores.
-- The Register, [Meta pauses mobile port tracking tech on Android after researchers cry foul](https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/), 4 de junio de 2025.
+- Privacy International, [Meta and Yandex break security to save their business model](https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model), 16 de julio de 2025.

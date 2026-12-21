@@ -5,11 +5,11 @@ categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
-  source2: "The Register"
-  link2: "https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/"
+  source2: "Privacy International"
+  link2: "https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model"
   what: "پژوهشگران دریافتند اسکریپت‌های متا و یاندکس در وب‌سایت‌ها، از راه پورت‌های محلی خود گوشی، شناسه‌هایی را به برنامه‌های اندرویدی این شرکت‌ها می‌دادند و بازدیدهای وب را، حتی در حالت ناشناس، به کاربر پیوند می‌زدند. به گفته پژوهشگران، هر دو پس از افشای این موضوع در ژوئن ۲۰۲۵ این کار را متوقف کردند."
   why: "هیچ مجوز اندرویدی لازم نبود، پس هیچ چیزی در صفحه‌های مجوز گوشی این پیوند را نشان نمی‌داد."
-  disputed: "متا گفت با گوگل درباره یک سوءتفاهم احتمالی در مورد سیاست‌هایش گفت‌وگو می‌کند و این قابلیت را موقتاً متوقف کرد. یاندکس به اسکای نیوز گفت وب‌گردی کاربران اندروید را ردیابی نمی‌کند و از استانداردهای حفاظت از داده پیروی می‌کند."
+  disputed: "متا گفت با گوگل درباره یک سوءتفاهم احتمالی در این‌باره که سیاست‌های گوگل چگونه اعمال می‌شوند گفت‌وگو می‌کند؛ توضیح دیگری نداد. در منابع خوانده‌شده هیچ پاسخ عمومی از یاندکس یافت نشد."
 ---
 
 ## پیشینه
@@ -36,9 +36,9 @@ params:
 
 ## آنچه مورد اختلاف است یا دانسته نیست
 
-یک سخنگوی متا به The Register گفت متا «با گوگل در حال گفت‌وگو است تا به یک سوءتفاهم احتمالی درباره اعمال سیاست‌هایشان رسیدگی کند» و این قابلیت را در حین همکاری با گوگل متوقف کرده است. پرسش The Register از یاندکس به‌عنوان هرزنامه رد شد. به گفته پژوهشگران، متا و یاندکس هیچ مستندی از این روش منتشر نکردند، و متا به توسعه‌دهندگانی که در سال ۲۰۲۴ در انجمن‌هایش درباره آن پرسیدند توضیحی نداد. اینکه چرا متا در روز انتشار دست کشید دانسته نیست.
+به گزارش Privacy International، متا با گوگل گفت‌وگو کرد «تا به یک سوءتفاهم احتمالی درباره اعمال سیاست‌هایشان رسیدگی کند»، و در روز انتشار پژوهش کد را بی هیچ توضیحی حذف کرد. در منابع خوانده‌شده هیچ پاسخ عمومی از یاندکس یافت نشد. به گفته پژوهشگران، متا و یاندکس هیچ مستندی از این روش منتشر نکردند، و متا به توسعه‌دهندگانی که در سال ۲۰۲۴ در انجمن‌هایش درباره آن پرسیدند توضیحی نداد. اینکه چرا متا در روز انتشار دست کشید دانسته نیست.
 
 ## منابع
 
 - پژوهشگران Local Mess (IMDEA Networks، KU Leuven، Radboud University)، [Disclosure: Covert Web-to-App Tracking via Localhost on Android](https://localmess.github.io/)، ۳ ژوئن ۲۰۲۵، با به‌روزرسانی‌های بعدی.
-- The Register، [Meta pauses mobile port tracking tech on Android after researchers cry foul](https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/)، ۴ ژوئن ۲۰۲۵.
+- Privacy International، [Meta and Yandex break security to save their business model](https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model)، ۱۶ ژوئیه ۲۰۲۵.

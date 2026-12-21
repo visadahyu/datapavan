@@ -5,9 +5,9 @@ categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/"
-  what: "وجدت Doctor Web حزمة SDK تسويقية في ١٠١ تطبيق على Google Play كان يمكنها سرد الملفات ورفعها وقراءة محتوى الحافظة أو استبداله. وتقول إن إصدارًا لاحقًا تخلّى عن هذه الوظائف. ويفيد BleepingComputer بأن التطبيقات العشرة الأكثر تنزيلًا في القائمة أُزيلت كلها باستثناء واحد."
+  source2: "Security Affairs"
+  link2: "https://securityaffairs.com/146926/malware/spinok-android-malware.html"
+  what: "وجدت Doctor Web حزمة SDK تسويقية في ١٠١ تطبيق على Google Play كان يمكنها سرد الملفات ورفعها وقراءة محتوى الحافظة أو استبداله. وتقول إن إصدارًا لاحقًا تخلّى عن هذه الوظائف. وكان بعض التطبيقات قد أُزيل من Google Play من قبل."
   why: "يمكن لرمز برمجي يضيفه مطوّر لأغراض الإعلان أن يصل إلى ملفاتك وحافظتك، ولا يعطي التطبيق نفسه أي إشارة إلى ذلك."
   disputed: "ليس واضحًا ما إذا كان ناشرو التطبيقات يعرفون ما تفعله الحزمة. ورقم ٤٢١ مليونًا هو مجموع عبر كل التطبيقات، وبعضها احتوى على الوحدة في إصدارات معينة فقط."
 ---
@@ -22,7 +22,7 @@ params:
 
 وتمنح الوحدة أيضًا شيفرة JavaScript في صفحات الإعلانات تلك قدرات إضافية: سرد الملفات في مجلدات مختارة، والتحقق من وجود ملف أو مجلد، وأخذ ملف من الجهاز، ونسخ محتوى الحافظة أو استبداله. وتوضح Doctor Web أن ذلك يتيح لمشغّلي الوحدة الحصول على معلومات وملفات سرية، مثل الملفات التي يستطيع التطبيق المضيف الوصول إليها، بإضافة الشيفرة المناسبة إلى صفحة إعلانية.
 
-ووجدت Doctor Web الوحدة، وعدة نسخ منها، في ١٠١ تطبيق على Google Play بلغ مجموع تنزيلاتها ٤٢١٬٢٩٠٬٣٠٠ على الأقل، وأبلغت Google. ومن أكثرها تنزيلًا Noizz وZapya، بما لا يقل عن ١٠٠ مليون تثبيت لكل منهما، وVFly وMVBit وBiugo، بما لا يقل عن ٥٠ مليونًا لكل منها. وفي Zapya لم تكن الوحدة موجودة إلا من الإصدار 6.3.3 إلى 6.4، لا في الإصدار الحالي 6.4.1. وذكرت SecurityWeek أن Google أزالت بعض التطبيقات.
+ووجدت Doctor Web الوحدة، وعدة نسخ منها، في ١٠١ تطبيق على Google Play بلغ مجموع تنزيلاتها ٤٢١٬٢٩٠٬٣٠٠ على الأقل، وأبلغت Google. ومن أكثرها تنزيلًا Noizz وZapya، بما لا يقل عن ١٠٠ مليون تثبيت لكل منهما، وVFly وMVBit وBiugo، بما لا يقل عن ٥٠ مليونًا لكل منها. وفي Zapya لم تكن الوحدة موجودة إلا من الإصدار 6.3.3 إلى 6.4، لا في الإصدار الحالي 6.4.1.
 
 وفي ١٥ سبتمبر ٢٠٢٣ أضافت Doctor Web أن SpinOk تواصلت معها لمراجعة الوظائف التي تسببت في الاكتشاف، وأن SpinOk أصدرت بعد ذلك الإصدار 2.4.2 من الوحدة، الذي لا يحتوي على وظائف التجسس.
 
@@ -41,5 +41,4 @@ params:
 ## المصادر
 
 - Doctor Web، [Android apps containing SpinOk module with spyware features installed over 421,000,000 times](https://news.drweb.com/show/?i=14705)، ٢٩ مايو ٢٠٢٣، حُدِّث في ١٥ سبتمبر ٢٠٢٣.
-- BleepingComputer، [تقرير عن تطبيقات SpinOk على Google Play](https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/)، مايو ٢٠٢٣.
-- SecurityWeek، [Spyware Found in Google Play Apps With Over 420 Million Downloads](https://www.securityweek.com/spyware-found-in-google-play-apps-with-over-420-million-downloads/)، ٣١ مايو ٢٠٢٣.
+- Security Affairs، [Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware](https://securityaffairs.com/146926/malware/spinok-android-malware.html)، ١ يونيو ٢٠٢٣.

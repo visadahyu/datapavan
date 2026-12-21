@@ -5,11 +5,11 @@ categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
-  source2: "The Register"
-  link2: "https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/"
+  source2: "Privacy International"
+  link2: "https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model"
   what: "وجد باحثون نصوصًا برمجية من Meta وYandex على مواقع ويب تمرّر معرّفات إلى تطبيقات الشركتين على Android عبر المنافذ المحلية للهاتف نفسه، فتربط زيارات الويب بالمستخدم، حتى في وضع التصفح المتخفي. ويقول الباحثون إن الشركتين توقفتا بعد الكشف عن الأمر في يونيو ٢٠٢٥."
   why: "لم يكن هذا يحتاج إلى أي إذن من Android، لذا لم يظهر شيء عن هذا الربط في شاشات الأذونات على الهاتف."
-  disputed: "قالت Meta إنها تتحدث مع Google بشأن سوء فهم محتمل حول سياساتها، وأوقفت الميزة مؤقتًا. وقالت Yandex لـ Sky News إنها لا تتتبع تصفح مستخدمي Android للويب وإنها تلتزم بمعايير حماية البيانات."
+  disputed: "قالت Meta إنها في مناقشات مع Google بشأن سوء فهم محتمل حول كيفية تطبيق سياسات Google؛ ولم تقدّم أي تفسير آخر. ولم يُعثر في المصادر المقروءة على أي ردّ علني من Yandex."
 ---
 
 ## الخلفية
@@ -36,9 +36,9 @@ params:
 
 ## ما موضع الخلاف أو غير المعروف
 
-قال متحدث باسم Meta لـ The Register إن Meta «في مناقشات مع Google لمعالجة سوء فهم محتمل بشأن تطبيق سياساتهما» وإنها أوقفت الميزة مؤقتًا أثناء العمل مع Google. ورُفض استفسار The Register إلى Yandex بوصفه رسالة مزعجة. ويقول الباحثون إن Meta وYandex لم تنشرا أي توثيق لهذه الطريقة، وإن Meta لم تقدم أي تفسير للمطوّرين الذين سألوا عنها في منتدياتها في عام ٢٠٢٤. ولا يُعرف لماذا توقفت Meta في يوم النشر.
+دخلت Meta في مناقشات مع Google «لمعالجة سوء فهم محتمل بشأن تطبيق سياساتهما»، بحسب Privacy International، وأزالت الشيفرة في يوم نشر البحث من دون تقديم أي تفسير. ولم يُعثر في المصادر المقروءة على أي ردّ علني من Yandex. ويقول الباحثون إن Meta وYandex لم تنشرا أي توثيق لهذه الطريقة، وإن Meta لم تقدم أي تفسير للمطوّرين الذين سألوا عنها في منتدياتها في عام ٢٠٢٤. ولا يُعرف لماذا توقفت Meta في يوم النشر.
 
 ## المصادر
 
 - باحثو Local Mess (IMDEA Networks وKU Leuven وRadboud University)، [Disclosure: Covert Web-to-App Tracking via Localhost on Android](https://localmess.github.io/)، ٣ يونيو ٢٠٢٥، مع تحديثات لاحقة.
-- The Register، [Meta pauses mobile port tracking tech on Android after researchers cry foul](https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/)، ٤ يونيو ٢٠٢٥.
+- Privacy International، [Meta and Yandex break security to save their business model](https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model)، ١٦ يوليو ٢٠٢٥.

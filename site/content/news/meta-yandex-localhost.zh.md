@@ -5,11 +5,11 @@ categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
-  source2: "The Register"
-  link2: "https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/"
+  source2: "Privacy International"
+  link2: "https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model"
   what: "研究人员发现，网站上的 Meta 和 Yandex 脚本通过手机自身的本地端口，把标识符传给这两家公司的 Android 应用，从而将网页访问与用户关联，即使在无痕模式下也是如此。研究人员称，在 2025 年 6 月披露后，两家公司都已停止。"
   why: "这不需要任何 Android 权限，所以手机的权限界面上看不出这种关联。"
-  disputed: "Meta 表示正在与 Google 商讨相关政策上可能存在的沟通误解，并暂停了该功能。Yandex 告诉天空新闻，它不跟踪 Android 用户的网页浏览，并遵守数据保护标准。"
+  disputed: "Meta 表示正在与 Google 商讨在 Google 政策如何适用方面可能存在的沟通误解；它没有给出其他解释。在所查阅的来源中没有找到 Yandex 的公开回应。"
 ---
 
 ## 背景
@@ -36,9 +36,9 @@ params:
 
 ## 存在争议或尚不清楚之处
 
-Meta 的一位发言人对 The Register 表示，Meta 正在“与 Google 讨论，以解决在其政策适用方面可能存在的沟通误会”，并在与 Google 合作期间暂停了这项功能。The Register 向 Yandex 发出的询问被当作垃圾邮件拒收。研究人员说，Meta 和 Yandex 都没有公布有关这种方法的任何文档，Meta 也没有向 2024 年在其论坛上询问此事的开发者作出解释。Meta 为何在论文发布当天停止这种做法，目前不得而知。
+据 Privacy International 报道，Meta 与 Google 进行了讨论，“以解决在其政策适用方面可能存在的沟通误会”，并在研究发布当天移除了相关代码，没有作出任何解释。在所查阅的来源中没有找到 Yandex 的公开回应。研究人员说，Meta 和 Yandex 都没有公布有关这种方法的任何文档，Meta 也没有向 2024 年在其论坛上询问此事的开发者作出解释。Meta 为何在论文发布当天停止这种做法，目前不得而知。
 
 ## 来源
 
 - Local Mess 研究人员（IMDEA Networks、KU Leuven、Radboud University），[Disclosure: Covert Web-to-App Tracking via Localhost on Android](https://localmess.github.io/)，2025 年 6 月 3 日，其后有更新。
-- The Register，[Meta pauses mobile port tracking tech on Android after researchers cry foul](https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/)，2025 年 6 月 4 日。
+- Privacy International，[Meta and Yandex break security to save their business model](https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model)，2025 年 7 月 16 日。

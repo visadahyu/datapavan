@@ -5,9 +5,9 @@ categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/"
-  what: "Doctor Web fand in 101 Apps bei Google Play ein Marketing-SDK, das Dateien auflisten und hochladen sowie den Inhalt der Zwischenablage lesen oder ersetzen konnte. Laut Doctor Web fielen diese Funktionen in einer späteren Version weg. BleepingComputer berichtet, dass von den zehn meistgeladenen aufgeführten Apps alle bis auf eine entfernt wurden."
+  source2: "Security Affairs"
+  link2: "https://securityaffairs.com/146926/malware/spinok-android-malware.html"
+  what: "Doctor Web fand in 101 Apps bei Google Play ein Marketing-SDK, das Dateien auflisten und hochladen sowie den Inhalt der Zwischenablage lesen oder ersetzen konnte. Laut Doctor Web fielen diese Funktionen in einer späteren Version weg. Einige der Apps waren bereits aus Google Play entfernt worden."
   why: "Code, den ein Entwickler für Werbung einbaut, kann auf Ihre Dateien und Ihre Zwischenablage zugreifen, und die App selbst lässt nichts davon erkennen."
   disputed: "Es ist unklar, ob die Herausgeber der Apps wussten, was das SDK tat. Die Zahl von 421 Millionen ist eine Summe über alle Apps, und manche enthielten das Modul nur in bestimmten Versionen."
 ---
@@ -22,7 +22,7 @@ Am 29. Mai 2023 meldete das Antivirenunternehmen Doctor Web, es habe in diesem S
 
 Das Modul gibt dem JavaScript-Code in diesen Werbeseiten außerdem zusätzliche Fähigkeiten: die Dateien in ausgewählten Ordnern aufzulisten, zu prüfen, ob eine Datei oder ein Ordner existiert, eine Datei vom Gerät zu holen und den Inhalt der Zwischenablage zu kopieren oder zu ersetzen. Doctor Web erklärt, dass die Betreiber des Moduls so vertrauliche Informationen und Dateien erlangen können, etwa Dateien, auf die die Host-App zugreifen kann, indem sie einer Werbeseite den passenden Code hinzufügen.
 
-Doctor Web fand das Modul und mehrere Varianten in 101 Apps bei Google Play mit insgesamt mindestens 421.290.300 Downloads und informierte Google. Zu den meistgeladenen gehörten Noizz und Zapya mit jeweils mindestens 100 Millionen Installationen sowie VFly, MVBit und Biugo mit jeweils mindestens 50 Millionen. In Zapya war das Modul nur von Version 6.3.3 bis 6.4 enthalten, nicht in der aktuellen 6.4.1. SecurityWeek berichtete, Google habe einige der Apps entfernt.
+Doctor Web fand das Modul und mehrere Varianten in 101 Apps bei Google Play mit insgesamt mindestens 421.290.300 Downloads und informierte Google. Zu den meistgeladenen gehörten Noizz und Zapya mit jeweils mindestens 100 Millionen Installationen sowie VFly, MVBit und Biugo mit jeweils mindestens 50 Millionen. In Zapya war das Modul nur von Version 6.3.3 bis 6.4 enthalten, nicht in der aktuellen 6.4.1.
 
 Am 15. September 2023 ergänzte Doctor Web, SpinOk habe sich gemeldet, um die Funktionen zu überprüfen, die zur Erkennung geführt hatten, und SpinOk habe dann Version 2.4.2 des Moduls veröffentlicht, die die Spyware-Funktionen nicht enthält.
 
@@ -41,5 +41,4 @@ Ob die App-Entwickler wussten, was das SDK konnte, steht nicht in den Quellen. D
 ## Quellen
 
 - Doctor Web, [Android apps containing SpinOk module with spyware features installed over 421,000,000 times](https://news.drweb.com/show/?i=14705), 29. Mai 2023, aktualisiert am 15. September 2023.
-- BleepingComputer, [Bericht über die SpinOk-Apps bei Google Play](https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/), Mai 2023.
-- SecurityWeek, [Spyware Found in Google Play Apps With Over 420 Million Downloads](https://www.securityweek.com/spyware-found-in-google-play-apps-with-over-420-million-downloads/), 31. Mai 2023.
+- Security Affairs, [Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware](https://securityaffairs.com/146926/malware/spinok-android-malware.html), 1. Juni 2023.

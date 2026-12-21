@@ -5,9 +5,9 @@ categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/"
-  what: "«Доктор Веб» нашёл в 101 приложении из Google Play маркетинговый SDK, который мог получать список файлов и выгружать их, а также читать или подменять содержимое буфера обмена. По его словам, в более поздней версии этих функций уже нет. BleepingComputer сообщает, что из десяти самых скачиваемых приложений в списке удалены все, кроме одного."
+  source2: "Security Affairs"
+  link2: "https://securityaffairs.com/146926/malware/spinok-android-malware.html"
+  what: "«Доктор Веб» нашёл в 101 приложении из Google Play маркетинговый SDK, который мог получать список файлов и выгружать их, а также читать или подменять содержимое буфера обмена. По его словам, в более поздней версии этих функций уже нет. Часть приложений к тому времени уже была удалена из Google Play."
   why: "Код, который разработчик добавляет ради рекламы, может добраться до ваших файлов и буфера обмена, и само приложение никак этого не показывает."
   disputed: "Неясно, знали ли издатели приложений, что делает этот SDK. Цифра 421 млн — это сумма по всем приложениям, и у некоторых этот модуль был только в отдельных версиях."
 ---
@@ -22,7 +22,7 @@ params:
 
 Модуль также даёт коду JavaScript на этих рекламных страницах дополнительные возможности: получать список файлов в выбранных папках, проверять, существует ли файл или папка, забирать файл с устройства, копировать или подменять содержимое буфера обмена. «Доктор Веб» объясняет, что это позволяет операторам модуля получать конфиденциальную информацию и файлы, например файлы, к которым есть доступ у приложения-носителя, добавив на рекламную страницу нужный код.
 
-«Доктор Веб» нашёл модуль и несколько его вариантов в 101 приложении в Google Play, суммарно скачанных не менее 421 290 300 раз, и сообщил об этом Google. Среди самых скачиваемых были Noizz и Zapya — не менее 100 миллионов установок у каждого, — а также VFly, MVBit и Biugo — не менее 50 миллионов у каждого. В Zapya модуль присутствовал только в версиях с 6.3.3 по 6.4, но не в текущей 6.4.1. SecurityWeek сообщил, что Google удалила часть приложений.
+«Доктор Веб» нашёл модуль и несколько его вариантов в 101 приложении в Google Play, суммарно скачанных не менее 421 290 300 раз, и сообщил об этом Google. Среди самых скачиваемых были Noizz и Zapya — не менее 100 миллионов установок у каждого, — а также VFly, MVBit и Biugo — не менее 50 миллионов у каждого. В Zapya модуль присутствовал только в версиях с 6.3.3 по 6.4, но не в текущей 6.4.1.
 
 15 сентября 2023 года «Доктор Веб» добавил, что SpinOk связалась с компанией, чтобы пересмотреть функции, ставшие причиной обнаружения, и затем выпустила версию модуля 2.4.2 без шпионских функций.
 
@@ -41,5 +41,4 @@ params:
 ## Источники
 
 - Doctor Web, [Android apps containing SpinOk module with spyware features installed over 421,000,000 times](https://news.drweb.com/show/?i=14705), 29 мая 2023 г., обновлено 15 сентября 2023 г.
-- BleepingComputer, [материал о приложениях со SpinOk в Google Play](https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/), май 2023 г.
-- SecurityWeek, [Spyware Found in Google Play Apps With Over 420 Million Downloads](https://www.securityweek.com/spyware-found-in-google-play-apps-with-over-420-million-downloads/), 31 мая 2023 г.
+- Security Affairs, [Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware](https://securityaffairs.com/146926/malware/spinok-android-malware.html), 1 июня 2023 г.

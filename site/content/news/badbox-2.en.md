@@ -30,11 +30,11 @@ HUMAN says the infected devices are lower-priced, off-brand, uncertified tablets
 
 ## What a person can do
 
-The FBI lists signs that may point to an infected device: a device that requires Google Play Protect to be turned off, a generic TV streaming device advertised as unlocked or able to show free content, a device from an unrecognisable brand, an Android device that is not Play Protect certified, suspicious app marketplaces, and unexplained internet traffic. It urges people to check the devices on their home network and to consider disconnecting suspicious ones, to avoid apps from unofficial marketplaces that advertise free streaming, and to keep software and firmware up to date. Google, quoted by HUMAN, recommends checking whether a device is Play Protect certified and keeping Play Protect switched on.
+The FBI lists signs that may point to an infected device: a device that requires Google Play Protect to be turned off, a generic TV streaming device advertised as unlocked or able to show free content, a device from an unrecognisable brand, an Android device that is not Play Protect certified, suspicious app marketplaces, and unexplained internet traffic. It urges people to check the devices on their home network and to consider disconnecting suspicious ones, to avoid apps from unofficial marketplaces that advertise free streaming, and to keep software and firmware up to date.
 
 ## What is disputed or not known
 
-The FBI notes that one indicator alone does not prove malicious activity. The claims about the operators are Google's allegations in its lawsuit, not findings of a court. The Register wrote that the defendants are unlikely to be held to account, since they are in China. The counts differ by source and date: more than one million devices in HUMAN's estimate of January 2025, more than 10 million in Google's lawsuit as of April 2025.
+The FBI notes that one indicator alone does not prove malicious activity. The claims about the operators are Google's allegations in its lawsuit, not findings of a court. The Register wrote that the defendants are unlikely to be held to account, since they are in China. The counts differ by source and date: more than one million devices in HUMAN's estimate of January 2025, more than 10 million in Google's announcement of its lawsuit in July 2025.
 
 ## Sources
 

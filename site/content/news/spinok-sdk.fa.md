@@ -5,9 +5,9 @@ categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
-  source2: "BleepingComputer"
-  link2: "https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/"
-  what: "Doctor Web یک کیت نرم‌افزاری بازاریابی را در ۱۰۱ برنامه گوگل پلی پیدا کرد که می‌توانست فایل‌ها را فهرست و بارگذاری کند و محتوای کلیپ‌بورد را بخواند یا جایگزین کند. این شرکت می‌گوید یک نسخه بعدی این کارکردها را حذف کرده است. به گزارش BleepingComputer، از ده برنامه پردانلودتر این فهرست همه به جز یکی حذف شدند."
+  source2: "Security Affairs"
+  link2: "https://securityaffairs.com/146926/malware/spinok-android-malware.html"
+  what: "Doctor Web یک کیت نرم‌افزاری بازاریابی را در ۱۰۱ برنامه گوگل پلی پیدا کرد که می‌توانست فایل‌ها را فهرست و بارگذاری کند و محتوای کلیپ‌بورد را بخواند یا جایگزین کند. این شرکت می‌گوید یک نسخه بعدی این کارکردها را حذف کرده است. برخی از این برنامه‌ها پیش‌تر از گوگل پلی حذف شده بودند."
   why: "کدی که توسعه‌دهنده برای تبلیغات اضافه می‌کند می‌تواند به فایل‌ها و کلیپ‌بورد شما برسد، و خود برنامه هیچ نشانه‌ای از آن نمی‌دهد."
   disputed: "روشن نیست ناشران برنامه‌ها می‌دانستند این کیت چه می‌کند یا نه. رقم ۴۲۱ میلیون مجموع همه این برنامه‌هاست و برخی فقط در نسخه‌های خاصی این ماژول را داشتند."
 ---
@@ -22,7 +22,7 @@ params:
 
 این ماژول همچنین به کد جاوااسکریپت آن صفحه‌های تبلیغاتی توانایی‌های اضافه می‌دهد: فهرست کردن فایل‌های پوشه‌های انتخاب‌شده، بررسی وجود یک فایل یا پوشه، برداشتن یک فایل از دستگاه، و کپی یا جایگزین کردن محتوای کلیپ‌بورد. Doctor Web توضیح می‌دهد که این کار به گردانندگان ماژول امکان می‌دهد با افزودن کد مناسب به یک صفحه تبلیغاتی، اطلاعات و فایل‌های محرمانه، برای نمونه فایل‌هایی که برنامه میزبان به آن‌ها دسترسی دارد، را به دست آورند.
 
-Doctor Web این ماژول و چند گونه آن را در ۱۰۱ برنامه در گوگل پلی یافت که روی هم دست‌کم ۴۲۱٬۲۹۰٬۳۰۰ دانلود داشتند، و به گوگل خبر داد. پردانلودترین‌ها شامل Noizz و Zapya، هر کدام با دست‌کم ۱۰۰ میلیون نصب، و VFly، MVBit و Biugo، هر کدام با دست‌کم ۵۰ میلیون، بودند. در Zapya این ماژول فقط از نسخه ۶.۳.۳ تا ۶.۴ وجود داشت، نه در نسخه کنونی ۶.۴.۱. SecurityWeek گزارش داد که گوگل برخی از این برنامه‌ها را حذف کرده است.
+Doctor Web این ماژول و چند گونه آن را در ۱۰۱ برنامه در گوگل پلی یافت که روی هم دست‌کم ۴۲۱٬۲۹۰٬۳۰۰ دانلود داشتند، و به گوگل خبر داد. پردانلودترین‌ها شامل Noizz و Zapya، هر کدام با دست‌کم ۱۰۰ میلیون نصب، و VFly، MVBit و Biugo، هر کدام با دست‌کم ۵۰ میلیون، بودند. در Zapya این ماژول فقط از نسخه ۶.۳.۳ تا ۶.۴ وجود داشت، نه در نسخه کنونی ۶.۴.۱.
 
 در ۱۵ سپتامبر ۲۰۲۳ Doctor Web افزود که SpinOk با آن تماس گرفته تا کارکردهایی را که باعث تشخیص شده بودند بازبینی کند، و SpinOk سپس نسخه ۲.۴.۲ ماژول را منتشر کرد که کارکردهای جاسوس‌افزاری را ندارد.
 
@@ -41,5 +41,4 @@ Doctor Web این ماژول و چند گونه آن را در ۱۰۱ برنام
 ## منابع
 
 - Doctor Web، [Android apps containing SpinOk module with spyware features installed over 421,000,000 times](https://news.drweb.com/show/?i=14705)، ۲۹ مه ۲۰۲۳، به‌روزشده در ۱۵ سپتامبر ۲۰۲۳.
-- BleepingComputer، [گزارش درباره برنامه‌های دارای SpinOk در گوگل پلی](https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/)، مه ۲۰۲۳.
-- SecurityWeek، [Spyware Found in Google Play Apps With Over 420 Million Downloads](https://www.securityweek.com/spyware-found-in-google-play-apps-with-over-420-million-downloads/)، ۳۱ مه ۲۰۲۳.
+- Security Affairs، [Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware](https://securityaffairs.com/146926/malware/spinok-android-malware.html)، ۱ ژوئن ۲۰۲۳.

@@ -7,7 +7,7 @@ params:
   link: "https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/"
   source2: "Malwarebytes"
   link2: "https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies"
-  what: "Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über eine versteckte Code-Bibliothek, PROXYLIB, zu Proxy-Knoten machten; LumiApps bot sie später auch App-Herstellern als Monetarisierungs-SDK an. Google entfernte alle 28 und erklärte, Play Protect deaktiviere sie."
+  what: "Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über eine versteckte Code-Bibliothek, PROXYLIB, zu Proxy-Knoten machten; ein SDK namens LumiApps kann sie ebenfalls laden. Die Apps wurden aus Google Play entfernt, und laut Malwarebytes schützt Play Protect Nutzer nun vor PROXYLIB."
   why: "Ein kostenloses VPN kann Ihre Verbindung für den Datenverkehr anderer nutzen, und die Anzeichen sind womöglich nur langsames Internet oder gesperrte Seiten."
   disputed: "Die Verbindung zum Proxy-Verkäufer Asocks ist die eigene Einschätzung von HUMAN, und es ist unklar, wie viel die Entwickler der Apps wussten."
 ---
@@ -18,17 +18,17 @@ Ein Residential-Proxy-Netz verkauft die Nutzung der Internetanschlüsse gewöhnl
 
 ## Was geschah
 
-Im Mai 2023 fanden Forscher eines Messunternehmens, IAS, heraus, dass eine kostenlose VPN-App, Oko VPN, die Telefone, auf denen sie lief, zu Proxy-Knoten machte; Google entfernte sie aus Google Play. Darauf aufbauend fand das Satori-Team von HUMAN 28 weitere Apps bei Google Play mit derselben versteckten Code-Bibliothek, die es PROXYLIB nannte, und veröffentlichte seine Befunde am 26. März 2024. Malwarebytes berichtet, dass 17 der 28 kostenlose VPNs waren.
+Das Satori-Team von HUMAN fand 28 Apps bei Google Play mit einer versteckten Code-Bibliothek, die es PROXYLIB nannte und die die Telefone, auf denen sie liefen, zu Proxy-Knoten machte. Malwarebytes berichtet, dass 17 der 28 kostenlose VPNs waren.
 
 Startete eine dieser Apps, registrierte sie das Telefon bei einem Steuerserver und öffnete eine dauerhafte Verbindung, über die der Webverkehr anderer Menschen weitergeleitet wurde, ohne dass der Nutzer davon wusste. Der Code startete mit dem Telefon neu und lief als Vordergrunddienst, um aktiv zu bleiben.
 
-Ab Ende Mai 2023 sah HUMAN eine spätere Version, die LumiApps als „Monetarisierungs“-SDK anbot und die dieselbe Serverinfrastruktur nutzte. App-Hersteller konnten es in ihre Apps einbauen, und jeder konnte die Installationsdatei einer App hochladen, um das SDK ohne den Quellcode hinzufügen zu lassen. HUMAN fand Hunderte Apps mit dem SDK in App-Verzeichnissen Dritter, meist veränderte Versionen bekannter Apps, und mehrere Entwickler, die es in Apps bei Google Play eingebaut hatten. HUMAN fand außerdem Belege, die PROXYLIB mit Asocks verbinden, einem Unternehmen, das Residential Proxys verkauft: Es sah Anfragen an Asocks über sein eigenes infiziertes Testtelefon hinausgehen.
+HUMAN fand außerdem ein SDK, LumiApps, mit dem sich PROXYLIB laden lässt. App-Hersteller konnten es in ihre Apps einbauen, und jeder konnte die Installationsdatei einer App hochladen, um das SDK ohne den Quellcode hinzufügen zu lassen. HUMAN fand Hunderte Apps mit dem SDK in App-Verzeichnissen Dritter, meist veränderte Versionen bekannter Apps, und mehrere Entwickler, die es in Apps bei Google Play eingebaut hatten. HUMAN brachte PROXYLIB außerdem mit Asocks in Verbindung, einem Unternehmen, das Zugang zu Proxy-Knoten verkauft, berichtet Malwarebytes.
 
-Nach der Forschung von HUMAN entfernte Google die 28 Apps aus Google Play. Laut HUMAN schützt Google Play Protect, auf Android-Geräten mit Google-Play-Diensten standardmäßig aktiv, Nutzer nun vor PROXYLIB und kann vor solchen Apps warnen oder sie blockieren, auch wenn sie von außerhalb von Google Play stammen.
+Nach der Forschung von HUMAN wurden die 28 Apps aus Google Play entfernt. Laut Malwarebytes schützt Google Play Protect, auf Android-Geräten mit Google-Play-Diensten standardmäßig aktiv, Nutzer nun automatisch vor PROXYLIB.
 
 ## Wer betroffen ist
 
-Android-Nutzer, die eine der 28 Apps aus Google Play installiert haben, die meisten davon kostenlose VPNs, oder eine der veränderten Apps mit dem SDK von LumiApps von Websites Dritter. Die Liste der Paketnamen von HUMAN enthält Apps wie com.okovpn.app, com.yellowflashvpn, com.fastflyvpn und com.turbotunnelvpn. HUMAN stellte fest, dass die iOS-Version von Oko VPN nicht bösartig war.
+Android-Nutzer, die eine der 28 Apps aus Google Play installiert haben, die meisten davon kostenlose VPNs, oder eine der veränderten Apps mit dem SDK von LumiApps von Websites Dritter. Die Liste der Paketnamen von HUMAN enthält Apps wie com.okovpn.app, com.yellowflashvpn, com.fastflyvpn und com.turbotunnelvpn.
 
 ## Was man tun kann
 
