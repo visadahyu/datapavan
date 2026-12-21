@@ -572,9 +572,15 @@ quiet_sample() { quiet_sample_of "$QUIET_SIBLINGS" "$$" "${EMU_PID:-0}"; }
 # recorded only (before 2026-12-21 the run waited there for a quiet computer, at most 20 minutes).
 QUIET_BEFORE=-
 [ "$TIMING" = no ] || QUIET_BEFORE="$(quiet_sample) (recorded)"
+# A timing run needs a user scope: refused, with the reason, when the user's service manager cannot make one.
+if [ "$TIMING" = yes ] && ! systemd-run --user --scope --quiet --collect -p "CPUWeight=$QUIET_WEIGHT" true >/dev/null 2>&1; then
+    refuse "the user's service manager made no scope (systemd-run --user --scope): a timing run's emulator needs one"
+fi
 mkdir -p "$OUT" "$KEEP"
 OUT=$(cd "$OUT" && pwd)
 STAGE=boot
+# The quiet gate's reading starts with each boot (its first check sets it).
+rm -f "$KEEP/quiet-wait.state"
 
 # Whether this run's emulator is the only one: checked at the start, after boot, around each timing step and
 # at the end, and recorded for every run; a timing run, or one of indicators, that is not alone stops (ADR 0048,

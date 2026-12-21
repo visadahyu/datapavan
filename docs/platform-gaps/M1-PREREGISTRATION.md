@@ -579,9 +579,9 @@ ledger, with its date, when the finding is published or moves to route 1.
   the script and everything it started (adb's calls, the lab's server, logcat). The adb server is not: it serves
   every device on the computer, another lane's phone too, so its use counts as the others' (changed 2026-11-29,
   before any run: the first rule counted it as the run's own).
-- **Before each boot:** two samples in a row, five seconds apart, within both thresholds. Otherwise the run samples
-  again every 60 seconds, for at most 20 minutes, then refuses before it makes the boot's directory (the ledger says
-  `refused`, and names the boot).
+- **Before each boot** (until 2026-12-21; below): two samples in a row, five seconds apart, within both thresholds.
+  Otherwise the run samples again every 60 seconds, for at most 20 minutes, then refuses before it makes the boot's
+  directory (the ledger says `refused`, and names the boot).
 - **Around every timing phase** (each step of `short-lived` and of the resolver, each block of the cache): a sample;
   if it is above 100 %, a second one five seconds later; two above in a row make the boot `quiet no`. The boot
   stops, and **that boot is run again**, on a fresh emulator, at most twice: the boot that was not quiet has its
@@ -604,16 +604,20 @@ the emulator. From this day it judges the emulator's own waiting (the maintainer
 counting every other process's use on the emulator's threads, which would wait for other projects' builds to end):
 
 - **The emulator's scope:** a timing run starts its emulator in a transient scope of its own, under the user's
-  service manager, with CPU weight 10000 (cgroup v2's `cpu.weight`; every other unit has 100), so that where the
-  emulator's threads and another unit's want the same CPU, the kernel gives the emulator's the larger share, whatever
-  either's nice. The run reads the weight back and stops if it is not 10000 (`quiet_scope cpu.weight=…` in `run.txt`).
-- **The threshold:** at every check, the share of the time the emulator's threads were runnable since the check
-  before that they spent waiting for a CPU, from the kernel's per-thread scheduler statistics
-  (`/proc/<tid>/schedstat`, every thread of the scope), at most 5 %. The checks are where they were (around every step
-  of `short-lived` and of the resolver, at each block of the cache) and one more after the cache's last block, so
-  that every block is read; the first check of a boot sets the start and judges nothing. One reading above 5 % makes
-  the boot `quiet no`, with the consequences above; no second sample is taken, since the reading covers the whole
-  phase. Before boot the run no longer waits: the computer is read and recorded.
+  service manager, with CPU weight 10000 (cgroup v2's `cpu.weight`, 100 by default). The weight ranks the scope only
+  among its siblings, the user's other app units; against the system's services, containers among them, the slices
+  above decide, 100 against 100, so it does not shield the emulator from those. The run reads the weight back and
+  stops if it is not 10000 (`quiet_scope cpu.weight=…` in `run.txt`), and refuses before it starts when the user's
+  service manager makes no scope.
+- **The threshold:** at every check, the share of the time the emulator's threads were runnable since the check before
+  that they spent waiting for a CPU, from the kernel's per-thread scheduler statistics (`/proc/<tid>/schedstat`, every
+  thread of the scope: a thread born since the check before counts from its start, a thread whose counters went down is
+  left out, one that ended since is lost; no runnable time, or no thread, is no reading and never within), at most 5 %,
+  a figure set before any counted run under it. The checks are where they were (around every step of `short-lived` and
+  of the resolver, at each block of the cache) and one more after the cache's last block, so that every block is read;
+  the first check of a boot sets the start and judges nothing. One reading above 5 % makes the boot `quiet no`, with the
+  consequences above; no second sample is taken, since the reading covers the whole phase. Before boot the run no longer
+  waits: the computer is read and recorded.
 - **Recorded, not judged:** with every reading, the runnable time and the threads it covers, the one-minute load, the
   CPU of the processes other than the run's own over the whole machine (the gate before this correction), and the use
   of the emulator's threads' SMT siblings (with the default cores, 4-11), whoever ran there
@@ -621,6 +625,13 @@ counting every other process's use on the emulator's threads, which would wait f
 - **What it leaves out:** a busy SMT sibling slows the emulator's thread on the same core without making it wait (the
   `siblings` figure shows it), and the memory's bandwidth is not measured. The waiting share includes the emulator's
   own threads waiting for each other on its 8 threads, which a quiet computer has too.
+- **The cores of the cache on Android 17:** a smoke boot of the corrected gate (`20261221T081704Z`, purpose smoke)
+  read the emulator's threads waiting 37 to 87 % of their runnable time at every check, on the default cores 16-23,
+  while other projects' containers were pinned to CPUs among them and their siblings. The maintainer then reserved
+  physical cores 8-11 (CPUs 8-11 and 20-23, both threads of each core) for this row, and the other projects' pinned
+  work moved off them; the row runs with `--cores 8-11,20-23`. The timing rows before it ran on 16-23, one thread of
+  each of 8 cores, their siblings idle on the quiet computer the first gate required; `run.txt` records the cores of
+  every run.
 - **A first form of this correction**, committed the same morning and never published, judged the others' use at
   normal priority on the emulator's threads and their siblings. Its review found that it undercounted when the run
   itself is niced (the queue's shell was at nice 5) and that its premise, that the kernel weighs niced work far below

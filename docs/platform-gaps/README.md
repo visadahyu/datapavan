@@ -274,10 +274,10 @@ counts and no rate. A timing run is alone on the machine: no other emulator runs
 to its own threads with `taskset`. Every run records the load, the free memory, the emulators and the busiest
 processes by kind (`beside_before` and `beside_after` in `run.txt`), and whether it ran alone from start to
 end (`alone`); a timing run that finds another emulator at any of its checks stops. Since M1, a timing run also
-waits for a quiet computer (the one-minute load at most 2.0, and the processes other than the run's own at most
-100 % of a thread, in two samples in a row; from 2026-12-21, the emulator in a scope of CPU weight 10000 and its
-threads waiting for a CPU at most 5 % of their runnable time, the rest recorded) and checks it around every timing
-phase; `run.txt` records each sample
+has a quiet gate. Until 2026-12-21 it waited for a quiet computer (the one-minute load at most 2.0, and the
+processes other than the run's own at most 100 % of a thread, in two samples in a row) and checked it around every
+timing phase; from that day it checks, around every timing phase, that the emulator's threads waited for a CPU at
+most 5 % of their runnable time, the computer's use recorded beside it. `run.txt` records each sample
 and `quiet yes` or `quiet no`, and a run not quiet stops and is run again (the quiet gate, [M1's
 pre-registration](M1-PREREGISTRATION.md)). Since W8 Advanced answers the probe's lookups by encrypted ways, so the
 capture no longer holds their names: the resolver's rows of M1's runs give a count only where it is known

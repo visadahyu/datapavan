@@ -124,17 +124,31 @@ echo "4000000000 100000000 50" >"$H/sched/11/schedstat"
 echo "1000000000 0 20" >"$H/sched/12/schedstat"
 rm -f "$H/wait.state"
 expect "wait=- run=- threads=2" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "the first reading sets the start"
-# 2 s more on a CPU and 0.1 s more waiting: 0.1 of 2.1 s; thread 13, new, is left out of the share.
+# 2.2 s more on a CPU and 0.11 s more waiting: 0.11 of 2.31 s; thread 13, new, counts from its start.
 printf '11\n12\n13\n' >"$H/scope/cgroup.threads"
 echo "5500000000 180000000 70" >"$H/sched/11/schedstat"
 echo "1500000000 20000000 25" >"$H/sched/12/schedstat"
-echo "9000000000 9000000000 9" >"$H/sched/13/schedstat"
-expect "wait=4.8% run=2.1s threads=2" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "the waiting share since the last reading"
-# From that reading: thread 13 counts now; 1 s on a CPU, 0.2 s waiting in all.
-echo "5500000000 180000000 70" >"$H/sched/11/schedstat"
-echo "1500000000 20000000 25" >"$H/sched/12/schedstat"
-echo "10000000000 9200000000 12" >"$H/sched/13/schedstat"
+echo "200000000 10000000 3" >"$H/sched/13/schedstat"
+expect "wait=4.8% run=2.3s threads=3" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "the waiting share since the last reading"
+# From that reading: 1 s on a CPU and 0.2 s waiting, all thread 13's.
+echo "1200000000 210000000 6" >"$H/sched/13/schedstat"
 expect "wait=16.7% run=1.2s threads=3" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "each reading starts from the last"
+# Nothing ran since: no runnable time is no reading.
+expect "wait=none" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "no runnable time"
+# Thread 13's number used again by a new thread, its counters lower: it is left out; with nothing else, no reading.
+printf '13\n' >"$H/scope/cgroup.threads"
+echo "100000000 0 1" >"$H/sched/13/schedstat"
+expect "wait=none" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "a thread whose counters went down"
+# A state with no thread of this scope (an emulator replaced): every thread counts from its start.
+printf '12\n' >"$H/scope/cgroup.threads"
+echo "99 0 0" >"$H/wait.state"
+expect "wait=1.3% run=1.5s threads=1" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "no thread in common"
+# Beside a thread that ran (12: 0.5 s on a CPU, 0.1 s waiting), one whose counters went down (13) is left out.
+printf '12\n13\n' >"$H/scope/cgroup.threads"
+printf '12 1000000000 0\n13 5000000000 0\n' >"$H/wait.state"
+echo "1500000000 100000000 9" >"$H/sched/12/schedstat"
+echo "1000000000 0 2" >"$H/sched/13/schedstat"
+expect "wait=16.7% run=0.6s threads=1" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "a thread gone down beside one that ran"
 : >"$H/scope/cgroup.threads"
 expect "wait=none" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "an empty scope"
 expect "wait=none" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/no-scope" "$H/wait.state")" "a scope that cannot be read"

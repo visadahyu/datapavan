@@ -54,11 +54,13 @@ quiet_within() {
 }
 
 # The gate's reading of the emulator's threads: those of the cgroup $1 (the emulator's scope; its cgroup.threads),
-# each thread's time on a CPU and time runnable but waiting for one (the kernel's /proc/<tid>/schedstat), summed over
-# the threads present at this reading and at the last one, which the state file $2 keeps. It prints
-# "wait=<p>% run=<s>s threads=<n>": the waiting share of the runnable time since the last reading, the runnable time
-# in seconds, and the threads read; "wait=- ..." at the first reading (no state yet), and "wait=none" when the cgroup
-# has no thread or cannot be read. The tests give their own tree for /proc (GAPS_QUIET_PROC).
+# each thread's time on a CPU and time runnable but waiting for one (the kernel's /proc/<tid>/schedstat), from the last
+# reading, which the state file $2 keeps, to this one: a thread new since then counts from its start, a thread whose
+# counters went down (its number used again) is left out, and a thread gone since then is lost. It prints
+# "wait=<p>% run=<s>s threads=<n>": the waiting share of that runnable time, the runnable time in seconds, and the
+# threads counted; "wait=- ..." at the first reading (no state yet); "wait=none" when the cgroup has no thread or
+# cannot be read, when no thread counts, or when no runnable time passed. The tests give their own /proc
+# (GAPS_QUIET_PROC).
 quiet_wait_of() {
     python3 -I - "$1" "$2" <<'PY'
 import os, sys
@@ -95,12 +97,18 @@ with open(state, "w") as f:
 if first:
     print(f"wait=- run=- threads={len(now)}")
     sys.exit(0)
-both = [t for t in now if t in last]
-on_cpu = sum(now[t][0] - last[t][0] for t in both)
-waiting = sum(now[t][1] - last[t][1] for t in both)
+deltas = []
+for t, (c, w) in now.items():
+    c0, w0 = last.get(t, (0, 0))
+    if c >= c0 and w >= w0:
+        deltas.append((c - c0, w - w0))
+on_cpu = sum(d[0] for d in deltas)
+waiting = sum(d[1] for d in deltas)
 runnable = on_cpu + waiting
-share = 100 * waiting / runnable if runnable > 0 else 0.0
-print(f"wait={share:.1f}% run={runnable / 1e9:.1f}s threads={len(both)}")
+if not deltas or runnable <= 0:
+    print("wait=none")
+    sys.exit(0)
+print(f"wait={100 * waiting / runnable:.1f}% run={runnable / 1e9:.1f}s threads={len(deltas)}")
 PY
 }
 
@@ -189,9 +197,10 @@ print(",".join(str(c) for c in sorted(siblings - threads)))
 PY
 }
 
-# The command $2... in a transient scope of its own with the CPU weight $1 (cgroup v2's cpu.weight, 1 to 10000; every
-# other unit has 100 unless set), under the user's service manager; the command keeps this process (systemd-run
-# --scope runs it in place), so "$!" is its PID.
+# The command $2... in a transient scope of its own with the CPU weight $1 (cgroup v2's cpu.weight, 1 to 10000, 100 by
+# default), under the user's service manager; the command keeps this process (systemd-run --scope runs it in place),
+# so "$!" is its PID when it is started with "&". The weight ranks the scope only among its siblings, the user's other
+# app units; against the system's services (containers among them) the slices above decide.
 in_scope() {
     local weight=$1
     shift
