@@ -1,15 +1,16 @@
-# BH2's feasibility spike of the sensor log (DESIGN §13.3, BH2; ADR 0060, decision 7; docs/spikes/2026-12-bh2-sensor-log.md): Advanced's
-# debug build with the engine's lab trace and the lab's sensor fixture are built once, then lab/sensor-log/run.sh runs
-# the scripted sessions on an emulator of each Android version the spike names, 10, 11, 12, 14, 15, 16 and 17, a job
-# each, and keeps each run's files (the fixture's lines, the network part's observer's dump, the engine's trace, the
-# emulator's log, the check's tables) as an artifact. It changes nothing CI runs: ci.yml and its scope rule are not
-# touched, and this workflow runs only on pushes to the spike's branch that change what it runs, or by hand.
+# BH2's feasibility spike of the sensor log (DESIGN §13.3, BH2; ADR 0060, decision 7; docs/spikes/2026-12-bh2-sensor-
+# log.md): Advanced's debug build with the engine's lab trace and the lab's sensor fixture are built once, then
+# lab/sensor-log/run.sh runs the scripted sessions on an emulator of each Android version the spike names that holds up
+# on GitHub's runners, 10, 11, 12, 14, 15 and 16 (17's below), a job each, and keeps each run's files (the fixture's
+# lines, the network part's observer's dump, the engine's trace, the emulator's log, the check's tables) as an artifact.
+# It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the
+# spike's branch that change what it runs, or by hand.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv (CI's rows, and Android 11's and 16's) and
 # fetched before the emulator runner with tries of its own (scripts/emulator-image.sh install), as ci.yml's "The system
-# image" does. Android 17's image aborted SurfaceFlinger on CI's pinned emulator under both SwiftShader modes
-# (docs/ci-flakes.md, runs 50034443557 and 50055542414): the spike tries it twice, with the newest emulator and the
-# same GPU mode, and with the pinned emulator and the guest's own rendering; either job that runs gives its row.
+# image" does. Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in both of this spike's
+# ways of running it (the matrix says which), as in CI's versions lane (docs/ci-flakes.md, runs 50034443557 and
+# 50055542414).
 # The emulator keeps its audio device (no -noaudio; the null backend gives the guest silence to record) and two
 # emulated cameras, which CI's shards turn off.
 name: Sensor log spike (BH2)
@@ -144,9 +145,12 @@ jobs:
           - { android: "14", api: "34", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
           - { android: "15", api: "35", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
           - { android: "16", api: "36", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          # Android 17: the newest emulator build with CI's GPU mode, and CI's pinned build with the guest's rendering.
-          - { android: "17", api: "37.0", gpu: swiftshader_indirect, emulator: "", disk: "6G", suffix: "" }
-          - { android: "17", api: "37.0", gpu: guest, emulator: "16970787", disk: "6G", suffix: " (guest GPU)" }
+          # Android 17 is not run: in runs 50771873617 and 50792586634, with the newest emulator build and CI's GPU mode,
+          # and with CI's pinned build and the guest's rendering, its SurfaceFlinger aborted ("Assertion failed:
+          # !rcEnc->featureInfo()->hasReadColorBufferDma") and the system server started again behind it, so the package
+          # service refused every install: the same fault that took Android 17 out of CI's versions lane
+          # (docs/ci-flakes.md, 2026-12-17). lab/sensor-log/emulator-images.tsv keeps its pin for the day an emulator
+          # build or image that does not abort brings it back.
     env:
       EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
       PEER_PORT: "8796"
