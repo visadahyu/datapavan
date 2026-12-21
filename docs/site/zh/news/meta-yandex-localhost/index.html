@@ -252,7 +252,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <p class="meta"><time datetime="2025-06-03" itemprop="datePublished">2025年6月3日</time></p><p class="tags">分类：<a href="../../../zh/news/category/data/"><span itemprop="articleSection">数据、广告与跟踪器</span></a></p>
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/meta-yandex-localhost/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">研究人员发现，网站上的 Meta 和 Yandex 脚本通过手机自身的本地端口，把标识符传给这两家公司的 Android 应用，从而将网页访问与用户关联，即使在无痕模式下也是如此。研究人员称，在 2025 年 6 月披露后，两家公司都已停止。</p><p>这不需要任何 Android 权限，所以手机的权限界面上看不出这种关联。</p><p><b>存在争议：</b> Meta 表示正在与 Google 商讨相关政策上可能存在的沟通误解，并暂停了该功能。Yandex 告诉天空新闻，它不跟踪 Android 用户的网页浏览，并遵守数据保护标准。</p>
+<p class="lede">研究人员发现，网站上的 Meta 和 Yandex 脚本通过手机自身的本地端口，把标识符传给这两家公司的 Android 应用，从而将网页访问与用户关联，即使在无痕模式下也是如此。研究人员称，在 2025 年 6 月披露后，两家公司都已停止。</p><p>这不需要任何 Android 权限，所以手机的权限界面上看不出这种关联。</p><p><b>存在争议：</b> Meta 表示正在与 Google 商讨在 Google 政策如何适用方面可能存在的沟通误解；它没有给出其他解释。在所查阅的来源中没有找到 Yandex 的公开回应。</p>
 <h2 id="背景">背景</h2>
 <p>网站经常嵌入大公司的跟踪脚本，例如 Meta Pixel 和 Yandex Metrica，用来衡量访问量和广告效果。这些脚本本身看到的只是一个浏览器，而不是某个已知的人：例如，Meta 的 _fbp Cookie 在每个网站上都不一样。Android 允许任何有网络访问权限的应用在“localhost”（手机的内部网络地址）上监听，而同一部手机上的浏览器无需询问用户就能访问它。</p>
 <h2 id="事件经过">事件经过</h2>
@@ -265,11 +265,11 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <h2 id="个人可以做什么">个人可以做什么</h2>
 <p>研究人员说，Android 的权限控制、无痕模式、重置广告 ID 和清除 Cookie 都无法阻止这种方法。修复来自研究人员披露后的浏览器厂商：2025 年 5 月 26 日发布的 Chrome 137 会拦截这些端口和 Meta 使用的技术，起初只针对部分用户；Firefox 139 会拦截这些端口；DuckDuckGo 修改了其拦截列表；Brave 此前就已在访问 localhost 前征求同意。使用带有这些保护措施的最新版浏览器，是来源中描述的做法。</p>
 <h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
-<p>Meta 的一位发言人对 The Register 表示，Meta 正在“与 Google 讨论，以解决在其政策适用方面可能存在的沟通误会”，并在与 Google 合作期间暂停了这项功能。The Register 向 Yandex 发出的询问被当作垃圾邮件拒收。研究人员说，Meta 和 Yandex 都没有公布有关这种方法的任何文档，Meta 也没有向 2024 年在其论坛上询问此事的开发者作出解释。Meta 为何在论文发布当天停止这种做法，目前不得而知。</p>
+<p>据 Privacy International 报道，Meta 与 Google 进行了讨论，“以解决在其政策适用方面可能存在的沟通误会”，并在研究发布当天移除了相关代码，没有作出任何解释。在所查阅的来源中没有找到 Yandex 的公开回应。研究人员说，Meta 和 Yandex 都没有公布有关这种方法的任何文档，Meta 也没有向 2024 年在其论坛上询问此事的开发者作出解释。Meta 为何在论文发布当天停止这种做法，目前不得而知。</p>
 <h2 id="来源">来源</h2>
 <ul>
 <li>Local Mess 研究人员（IMDEA Networks、KU Leuven、Radboud University），<a href="https://localmess.github.io/">Disclosure: Covert Web-to-App Tracking via Localhost on Android</a>，2025 年 6 月 3 日，其后有更新。</li>
-<li>The Register，<a href="https://www.theregister.com/2025/06/03/meta_pauses_android_tracking_tech/">Meta pauses mobile port tracking tech on Android after researchers cry foul</a>，2025 年 6 月 4 日。</li>
+<li>Privacy International，<a href="https://privacyinternational.org/long-read/5621/meta-and-yandex-break-security-save-their-business-model">Meta and Yandex break security to save their business model</a>，2025 年 7 月 16 日。</li>
 </ul>
 
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>

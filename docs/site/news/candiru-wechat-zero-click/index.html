@@ -280,7 +280,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <li>When the target opened WeChat or returned to it, the downloads ran; a path bug and a faulty integrity check let them replace parts of XWeb, WeChat&rsquo;s built-in web component.</li>
 <li>The next time WeChat was opened, it loaded the attacker&rsquo;s version, whose code then ran with all of WeChat&rsquo;s privileges.</li>
 </ol>
-<p>The only action needed from the target was opening WeChat. The Hacker News notes that ignoring or declining the friend request was no defence.</p>
+<p>Citizen Lab says the only action needed from the target was opening WeChat or bringing it to the foreground. The replaced XWeb loaded by itself, though, only on an account that had once opened a WeChat mini app, a flag WeChat&rsquo;s servers keep; on a fresh account it did not. The Hacker News notes that ignoring or declining the friend request was no defence.</p>
 <p>Citizen Lab told Tencent on 1 October 2026. Client fixes first appeared in a re-released 8.0.79 build dated 8 October; on 10 October Citizen Lab verified that the server-side issues had been mitigated or fixed; and the first regular release with the fixes, 8.0.80, came out on 28 October.</p>
 <h2 id="who-is-affected">Who is affected</h2>
 <p>The chain targets WeChat for Android. Citizen Lab confirmed it against 8.0.79 from WeChat&rsquo;s website and 8.0.77 from Google Play. The panel&rsquo;s logs showed the exploit fired at phone numbers in Israel, Finland, China and Yemen. The report does not say how far back the vulnerable versions go.</p>
