@@ -93,7 +93,7 @@ class SensorLogTest {
                 accessibility = setOf("reader"),
             ),
         )
-        assertEquals(listOf("fixture", "launcher", "music", "assistant", "reader", "keys"), ranked.map { it.app })
+        assertEquals(listOf("fixture", "launcher", "music", "reader", "assistant", "keys"), ranked.map { it.app })
         assertEquals(listOf(Candidates.Reason.SERVICE_TYPED), ranked.first().reasons)
     }
 
@@ -148,7 +148,18 @@ class SensorLogTest {
                 services = mapOf("music" to (5L to 2)),
             ),
         )
-        assertEquals(listOf("launcher", "music", "fixture", "assistant", "reader", "keys"), ranked.map { it.app })
+        assertEquals(listOf("launcher", "music", "fixture", "reader", "assistant", "keys"), ranked.map { it.app })
+        assertEquals(ranked[2].tier, ranked[3].tier)
+    }
+
+    @Test
+    fun anAppJustLeftAndAnAccessibilityServiceAreEqualAndListedByPackage() {
+        val ranked = Candidates.rank(input(interactive = false, recent = mapOf("zz.just.left" to 90L), accessibility = setOf("aa.reader")))
+        assertEquals(listOf("aa.reader", "zz.just.left"), ranked.map { it.app })
+        assertEquals(Candidates.EQUAL_TIER, ranked[0].tier)
+        assertEquals(Candidates.EQUAL_TIER, ranked[1].tier)
+        assertEquals("aa.reader/accessibility/-/4;zz.just.left/recently-used/-/4",
+            SensorFormat.candidates(ranked.map { it.copy(granted = null) }) { it })
     }
 
     @Test
@@ -156,7 +167,7 @@ class SensorLogTest {
         val ranked = Candidates.rank(
             input(interactive = false, keyboard = "keys", recent = mapOf("fixture" to 90L, "older" to 80L), services = mapOf("music" to (5L to 2))),
         )
-        assertEquals(listOf("music", "fixture", "older"), ranked.map { it.app })
+        assertEquals("equal among themselves: listed by package", listOf("music", "fixture", "older"), ranked.map { it.app })
         assertEquals(listOf(Candidates.Reason.RECENT), ranked[1].reasons)
         val view = UsageView()
         view.apply(UsageView.Event(1_000, UsageView.RESUMED, "fixture", "F"))
@@ -196,14 +207,14 @@ class SensorLogTest {
             Candidates.Candidate("com.example.keyboard", listOf(Candidates.Reason.KEYBOARD), null),
         )
         assertEquals(
-            "org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted;other/keyboard/-",
+            "org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted/1;other/keyboard/-/6",
             SensorFormat.candidates(candidates, SensorFormat::redacted),
         )
         assertEquals("-", SensorFormat.candidates(emptyList()) { it })
         val log = SensorLog()
         log.recordings(1, listOf(SensorLog.Recording(3, 7, null)), moment = moment(1, candidates = candidates))
         val line = log.lines(SensorFormat::redacted).single { it.startsWith("sensor-session") }
-        assertTrue(line, line.endsWith(" candidates=org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted;other/keyboard/-"))
+        assertTrue(line, line.endsWith(" candidates=org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted/1;other/keyboard/-/6"))
         assertFalse(line, "example" in line)
     }
 

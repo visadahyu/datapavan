@@ -106,14 +106,16 @@ class SensorLog(private val bound: Int = 4000) {
 }
 
 /**
- * The candidates of a session (ADR 0060, decision 2), ranked, never one named as known. The order, the first proposal's
- * as BH2's spike's emulator runs of 2026-12-21 set it: a foreground service whose declared type is the session's sensor,
- * the app in use (only while the screen is interactive), any other foreground service, an app whose screen was left
- * within [RECENT_MS], the assistant, an app with an accessibility service on, and the keyboard in use (only while the
- * screen is interactive). An app just left comes before the assistant: on Android 12 to 16 every recording from the
- * background with no service was the app just left, given audio or silence, and the assistant's own background
- * listening uses the wake-word source, which Android never lists. Within a tier the latest first. An app that Android
- * says does not hold the sensor's permission goes below every one that does, still listed.
+ * The candidates of a session (ADR 0060, decision 2), ranked, never one named as known, in tiers: a foreground service
+ * whose declared type is the session's sensor; the app in use (only while the screen is interactive); any other
+ * foreground service; **one tier, its members equal,** an app whose screen was left within [RECENT_MS] and an app with an
+ * accessibility service on; the assistant; and the keyboard in use (only while the screen is interactive). An app just
+ * left comes before the assistant (BH2's spike, 2026-12-21: on Android 12 to 16 every recording from the background with
+ * no service was the app just left, and the assistant's own background listening uses the wake-word source, which
+ * Android never lists). An app just left and an accessibility service, which Android lets record in the background, are
+ * equal until a fixture of the project's with an accessibility service is measured (the spike's review, finding 5): no
+ * order is implied between them, and they are listed by package. Within the other tiers the latest first. An app that
+ * Android says does not hold the sensor's permission goes below every one that does, still listed.
  */
 object Candidates {
     /** The declared foreground service types (`ServiceInfo`) of the microphone and the camera. */
@@ -123,19 +125,25 @@ object Candidates {
     /** How long after an app's screen was left it stays a candidate, in its tier. */
     const val RECENT_MS = 120_000L
 
-    /** The tiers, in their order. */
-    enum class Reason(val word: String) {
-        SERVICE_TYPED("fgs-typed"),
-        IN_USE("in-use"),
-        SERVICE("fgs"),
-        RECENT("recently-used"),
-        ASSISTANT("assistant"),
-        ACCESSIBILITY("accessibility"),
-        KEYBOARD("keyboard"),
+    /** The reasons, by their tier: reasons of one tier are equal. */
+    enum class Reason(val word: String, val tier: Int) {
+        SERVICE_TYPED("fgs-typed", 1),
+        IN_USE("in-use", 2),
+        SERVICE("fgs", 3),
+        RECENT("recently-used", EQUAL_TIER),
+        ACCESSIBILITY("accessibility", EQUAL_TIER),
+        ASSISTANT("assistant", 5),
+        KEYBOARD("keyboard", 6),
     }
 
+    /** The tier whose members are shown as equal. */
+    const val EQUAL_TIER = 4
+
     /** A candidate: its package, every reason that names it, best first, and whether it holds the permission. */
-    data class Candidate(val app: String, val reasons: List<Reason>, val granted: Boolean?)
+    data class Candidate(val app: String, val reasons: List<Reason>, val granted: Boolean?) {
+        /** Its tier: its best reason's. */
+        val tier: Int get() = reasons.first().tier
+    }
 
     /** What the ranking reads at one moment. */
     data class Input(
@@ -173,11 +181,11 @@ object Candidates {
         for (app in input.accessibility) add(app, Reason.ACCESSIBILITY)
         if (input.interactive) add(input.keyboard, Reason.KEYBOARD)
         for ((app, left) in input.recent) add(app, Reason.RECENT, left)
-        return found.map { (app, reasons) -> Candidate(app, reasons.sorted(), input.granted(app)) }
+        return found.map { (app, reasons) -> Candidate(app, reasons.sortedWith(compareBy({ it.tier }, { it.ordinal })), input.granted(app)) }
             .sortedWith(
                 compareBy<Candidate> { if (it.granted == false) 1 else 0 }
-                    .thenBy { it.reasons.first().ordinal }
-                    .thenByDescending { latest[it.app] ?: Long.MIN_VALUE }
+                    .thenBy { it.tier }
+                    .thenByDescending { if (it.tier == EQUAL_TIER) 0L else latest[it.app] ?: Long.MIN_VALUE }
                     .thenBy { it.app },
             )
     }
@@ -270,11 +278,14 @@ object SensorFormat {
         false -> no
     }
 
-    /** Candidates as `app/reason+reason/granted|denied|-`, best first, `;` between; `-` for none. */
+    /**
+     * Candidates as `app/reason+reason/granted|denied|-/tier`, best first, `;` between; `-` for none. Candidates of one
+     * tier with the same grant are equal where the tier is [Candidates.EQUAL_TIER].
+     */
     fun candidates(candidates: List<Candidates.Candidate>, name: (String) -> String): String =
         candidates.joinToString(";") { c ->
             name(c.app) + "/" + c.reasons.joinToString("+") { it.word } + "/" +
-                flag(c.granted, "granted", "denied")
+                flag(c.granted, "granted", "denied") + "/" + c.tier
         }.ifEmpty { "-" }
 
     fun session(s: SensorLog.Session, name: (String) -> String): String {
