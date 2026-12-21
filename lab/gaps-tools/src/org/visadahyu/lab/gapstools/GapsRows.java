@@ -16,6 +16,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Turns the raw output of one run of lab/run.sh into rows of docs/platform-gaps/results.csv.
@@ -931,16 +932,26 @@ public final class GapsRows {
         owners = owners(run.newFlows("tab-before", "tab-after"), ":8792");
         String handler = run.probeLines("carried-by-system tab").stream().filter(k -> k.containsKey("handler")).map(k -> k.get("handler")).findFirst().orElse("none");
         String screen = run.observed.stream().filter(l -> l.startsWith("tab-screen ")).map(l -> l.substring(11)).findFirst().orElse("-");
+        // Chrome's first run, passed by the run since M1's correction of 2026-12-21 (the maintainer's word): its taps,
+        // and whether it was passed. A run before it has no such line, and its row reads as it did.
+        List<String> firstRun = run.observed.stream().filter(l -> l.startsWith("chrome-first-run ")).map(l -> l.substring(17)).toList();
+        String taps = firstRun.stream().filter(l -> l.startsWith("tap ")).map(l -> l.substring(4).replaceFirst(" on .*", ""))
+                .collect(Collectors.joining(", "));
+        String firstRunText = firstRun.isEmpty() ? ""
+                : "; Chrome's first-run screens, passed at the maintainer's word (its terms accepted on the lab's emulator, every sign-in, sync and notification declined): "
+                        + (firstRun.stream().anyMatch(l -> l.startsWith("passed ")) ? "passed" : "not passed")
+                        + (taps.isEmpty() ? ", no tap" : ", taps " + taps);
         Map<String, String> tab;
         if (owners.isEmpty() && screen.contains("FirstRun")) {
             tab = row("not run", "the browser (" + handler + ") showed its first-run screen (" + screen
-                    + "), whose terms the run does not accept for anyone; no request reached the lab's server", "Custom Tabs overview", UNDATED, notBuilt);
+                    + (firstRun.isEmpty() ? "), whose terms the run does not accept for anyone" : ")" + firstRunText)
+                    + "; no request reached the lab's server", "Custom Tabs overview", UNDATED, notBuilt);
             tab.put(FACT + "owners", "first-run");
         } else {
             int browser = run.uid(handler);
             held = !owners.isEmpty() && owners.keySet().stream().allMatch(u -> u.equals(Integer.toString(browser)));
             tab = row(owners.isEmpty() ? "in part" : held ? "held" : "not held", "the Custom Tab's handler: " + handler + "; the network part's flows to the lab's server: "
-                    + describe(run, owners), "Custom Tabs overview", UNDATED, notBuilt);
+                    + describe(run, owners) + firstRunText, "Custom Tabs overview", UNDATED, notBuilt);
             tab.put(FACT + "owners", ownerPackages(run, owners));
         }
         tab.put("part", "tab");

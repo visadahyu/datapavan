@@ -36,7 +36,7 @@ Malwarebytes conseille de désinstaller toute appli de la liste installée avant
 
 ## Ce qui est contesté ou inconnu
 
-Le lien avec Asocks est une évaluation de HUMAN, qui a dit à Help Net Security y accorder un haut degré de confiance. Il a aussi noté que le site web d’Asocks ne donne aucune information sur la façon dont ses proxys résidentiels sont obtenus. On ne sait pas clairement ce que savait le développeur de chaque appli : selon HUMAN, un développeur pouvait utiliser LumiApps sans savoir ce qu’il faisait en arrière-plan. Les sources ne disent pas combien de téléphones ont été enrôlés, et The Hacker News compte 29 applis, et non 28.
+Le lien avec Asocks est une évaluation de HUMAN, qui a dit à Help Net Security y accorder un haut degré de confiance. Il a aussi noté que le site web d’Asocks ne donne aucune information sur la façon dont ses proxys résidentiels sont obtenus. On ne sait pas clairement ce que savait le développeur de chaque appli : selon HUMAN, un développeur pouvait utiliser LumiApps sans savoir ce qu’il faisait en arrière-plan. Les sources ne disent pas combien de téléphones ont été enrôlés, et The Hacker News compte 29 applis, et non 28.
 
 ## Sources
 

@@ -31,6 +31,19 @@ val editionApplicationId = when (edition) {
     else -> "org.visadahyu.datapavan"
 }
 
+// -Pdatapavan.labPackage=true: Advanced's debug build under a package of its own, org.visadahyu.datapavan.advanced.lab,
+// named "Datapavan Advanced lab", so that it installs beside a released Advanced and deletes nothing: BH2's spike of the
+// sensor log on the maintainer's own Galaxy A56, which keeps its Advanced 0.2.1 (the maintainer, 2026-12-21;
+// lab/sensor-log/run.sh --calls). Only the debug build type takes the suffix, so no release task can make it; it needs
+// the lab's trace, which only a debug build has (network/build.gradle.kts). Everything Android keys on the package
+// follows it: the two providers' authorities and the removed permission are ${applicationId}'s, ":network" is the
+// package's own process, and the app defines no permission (below).
+val labPackage = providers.gradleProperty("datapavan.labPackage").orNull == "true"
+check(!labPackage || advanced) { "-Pdatapavan.labPackage=true is for Advanced only (-Pdatapavan.edition=advanced)" }
+check(!labPackage || providers.gradleProperty("datapavan.labTrace").orNull == "true") {
+    "-Pdatapavan.labPackage=true is the lab's build: it needs -Pdatapavan.labTrace=true (and -Pdatapavan.rustRelease=true)"
+}
+
 // Advanced builds in a directory of its own, so that switching editions rebuilds nothing of the other's,
 // and Basic's outputs stay where every script and recipe looks for them. Each edition also keeps a task
 // history of its own (Gradle's project cache): with one history, a task that runs again for one edition
@@ -209,6 +222,12 @@ android {
     buildTypes {
         debug {
             isPseudoLocalesEnabled = true
+            // The lab's package beside a released Advanced (-Pdatapavan.labPackage, above), with a name of its own in the
+            // launcher and Settings.
+            if (labPackage) {
+                applicationIdSuffix = ".lab"
+                resValue("string", "app_name", "Datapavan Advanced lab")
+            }
         }
         release {
             isMinifyEnabled = true
@@ -761,10 +780,18 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
 
     /**
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
-     * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace).
+     * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
+     * and the words of BH2's spike of the sensor log, whose observer only debug builds carry (network/src/debug).
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
+
+    /**
+     * Names the APK's code must hold: the positive control of [absentNames] for the words only a debug build has, so that
+     * the release check is shown to look for words that exist (for Advanced's debug APK, the sensor log spike's dump).
+     */
+    @get:Input
+    abstract val presentNames: ListProperty<String>
 
     @get:OutputFile
     abstract val report: RegularFileProperty
@@ -839,6 +866,12 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     }
                     if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which only the lab's debug build may")
                     lines += "OK $apk names no $name"
+                }
+                presentNames.get().forEach { name ->
+                    if (!code.contains(name)) {
+                        throw GradleException("${element.outputFile}: its code does not name $name, so the release check of it cannot see it")
+                    }
+                    lines += "OK $apk names $name"
                 }
 
             }
@@ -1023,7 +1056,12 @@ androidComponents {
             callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace"))
+            // The lab's trace, and BH2's spike of the sensor log (network/src/debug/.../SensorSpike.kt): its dump's words.
+            absentNames.set(
+                if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", "sensor-session", "sensor-started"),
+            )
+            // Their positive control: Advanced's debug APK holds the spike's words (Basic carries no network part).
+            presentNames.set(if (variant.buildType == "debug" && advanced) listOf("sensor-session", "sensor-started") else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

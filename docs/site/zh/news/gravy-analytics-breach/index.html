@@ -233,6 +233,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -246,34 +261,49 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">跳至内容</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>达塔帕万</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../../#checks">检查内容</a><a href="../../#limits">看不到什么</a><a href="../../#plan">您能做什么</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">常见问题</a><a href="../../#get">获取</a><a href="../../#names">名称的由来</a><a href="../../news/">新闻</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="语言: 简体中文">简体中文</summary><ul><li><a href="../../../news/gravy-analytics-breach/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/gravy-analytics-breach/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/gravy-analytics-breach/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/gravy-analytics-breach/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/gravy-analytics-breach/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/gravy-analytics-breach/" hreflang="zh" lang="zh" aria-current="true">简体中文</a></li><li><a href="../../../ar/news/gravy-analytics-breach/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/gravy-analytics-breach/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../zh/news/">全部新闻</a></p>
 <h1 itemprop="headline">Gravy Analytics 遭黑客入侵，显示了应用中的位置数据如何流向经纪商</h1>
 <p class="meta"><time datetime="2025-01-07" itemprop="datePublished">2025年1月7日</time></p><p class="tags">分类：<a href="../../../zh/news/category/data/"><span itemprop="articleSection">数据、广告与跟踪器</span></a></p>
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/gravy-analytics-breach/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">黑客声称从经纪商 Gravy Analytics 窃取了客户名单和智能手机位置数据，该公司后来证实发生了入侵事件。一起诉讼称，这些坐标是通过 Tinder、Grindr 和 Candy Crush 等应用得来的。</p><p>日常应用中的位置数据可能落入用户从未听说过的公司手中，继而落入黑客手中。</p><p><b>存在争议：</b> 17 TB 的规模是黑客的说法，应用名单则来自一起诉讼。</p>
+<p class="lede">黑客声称从经纪商 Gravy Analytics 窃取了客户名单和智能手机位置数据，该公司后来证实发生了入侵事件。一起诉讼称，这些坐标是通过 Tinder、Grindr 和 Candy Crush 等应用得来的。</p><p>日常应用中的位置数据可能落入用户从未听说过的公司手中，继而落入黑客手中。</p><p><b>存在争议：</b> 17 TB 的规模和应用名单都是一起诉讼中的指控。</p>
 <h2 id="背景">背景</h2>
 <p>Gravy Analytics 是一家美国位置数据经纪商；据 404 Media 报道，其子公司 Venntel 曾向美国政府出售智能手机位置数据。2023 年，它与在挪威创立的公司 Unacast 合并。TechCrunch 报道，Gravy 声称每天追踪超过十亿台设备，其大部分数据来自实时竞价，即在瞬间决定手机展示哪条广告的拍卖；在这类拍卖中，竞价方可以看到设备的详情、其 IP 地址，有时还有精确位置。</p>
 <h2 id="事件经过">事件经过</h2>
-<p>2025 年 1 月 7 日，404 Media 报道，黑客声称入侵了 Gravy Analytics，窃取了客户名单、整个行业的信息以及能显示人们精确行踪的智能手机位置数据，并威胁要将其公开。The Register 报道，一名犯罪分子在俄语网络犯罪论坛 XSS 上发布了截图，声称从该公司的亚马逊云存储中盗取了 17 TB 的记录。</p>
+<p>2025 年 1 月 7 日，404 Media 报道，黑客声称入侵了 Gravy Analytics，窃取了客户名单、整个行业的信息以及能显示人们精确行踪的智能手机位置数据，并威胁要将其公开。后来在美国法院提交的一份起诉书称，1 月 8 日前后，俄罗斯网络犯罪论坛 XSS 上发布了截图以及 17 TB 的被盗信息。</p>
 <p>据 TechCrunch 报道，Gravy 的母公司 Unacast 在提交给挪威数据保护机构的通知中表示，它于 2025 年 1 月 4 日发现，一名黑客通过一个“被盗用的密钥”从其亚马逊云环境中获取了文件。它还通知了英国数据保护机构信息专员办公室，该办公室表示已收到 Gravy Analytics 的报告，正在进行问询。</p>
-<p>TechCrunch 报道，据获得样本的 Predicta Lab 的 Baptiste Robert 称，黑客公布了一份包含超过 3000 万个位置点的样本。样本中包括位于白宫、克里姆林宫、梵蒂冈城和军事基地的设备，还能追踪一个普通人从纽约到其田纳西州的家。The Register 于 2025 年 2 月 6 日报道，北加州的一起新诉讼（自 1 月以来针对 Gravy 的至少第四起诉讼）称，被盗数据包含美国、俄罗斯和欧洲数千万个手机坐标，这些数据是通过 Tinder、Grindr、Candy Crush、Subway Surfers、Moovit、MyFitnessPal 以及许多 VPN 应用等获得的。</p>
+<p>TechCrunch 报道，据获得样本的 Predicta Lab 的 Baptiste Robert 称，黑客公布了一份包含超过 3000 万个位置点的样本。样本中包括位于白宫、克里姆林宫、梵蒂冈城和军事基地的设备，还能追踪一个普通人从纽约到其田纳西州的家。这份起诉书于 2025 年 2 月 5 日提交至北加州联邦法院，其中称，被盗数据包含美国、俄罗斯和欧洲数千万个手机坐标，这些数据是通过 Tinder、Grindr、Candy Crush、Subway Surfers、Moovit、MyFitnessPal 以及许多 VPN 应用等获得的。</p>
 <h2 id="受影响的人群">受影响的人群</h2>
 <p>手机应用在广告系统中展示过广告或共享过位置的人，涉及 Android 和 iPhone，遍及许多国家。TechCrunch 指出，样本中提到的一些应用，包括 FlightRadar、Grindr 和 Tinder，否认与 Gravy 有任何直接业务关系，但承认会展示广告；由于广告系统的运作方式，一个应用的用户数据可能在该应用不知情、未同意的情况下被收集。</p>
 <h2 id="个人可以做什么">个人可以做什么</h2>
 <p>TechCrunch 援引电子前哨基金会（Electronic Frontier Foundation）的建议，推荐在手机上使用广告拦截器或内容拦截器。在 Android 上，它建议进入手机设置中的“隐私”再到“广告”，如果有删除广告 ID 的选项就将其删除，否则定期重置；在 iPhone 上，关闭应用的跟踪请求。它还说，不在应用不需要时授予其精确位置，可以减少现存的数据量。</p>
 <h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
-<p>17 TB 的规模是黑客的说法。应用名单来自一起诉讼的指控，而非法院的认定。据 TechCrunch 报道，404 Media 发现，大部分位置数据是根据设备所有者的 IP 地址推断的，而不是取自手机的 GPS。Gravy-Unacast 没有回复 The Register。</p>
+<p>17 TB 的规模和应用名单都是起诉书中的指控，而非法院的认定。据 TechCrunch 报道，404 Media 发现，大部分位置数据是根据设备所有者的 IP 地址推断的，而不是取自手机的 GPS。</p>
 <h2 id="来源">来源</h2>
 <ul>
 <li>404 Media，<a href="https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/">Hackers Claim Massive Breach of Location Data Giant, Threaten to Leak Data</a>，2025 年 1 月 7 日（仅开头部分可免费阅读）。</li>
-<li>The Register，<a href="https://www.theregister.com/2025/02/06/gravy_analytics_data_breach_suit/">Coordinates of millions of smartphones feared stolen, sparking yet another lawsuit against data broker</a>，2025 年 2 月 6 日。</li>
+<li>美国加利福尼亚北区联邦地区法院，<a href="https://storage.courtlistener.com/recap/gov.uscourts.cand.444005/gov.uscourts.cand.444005.1.0.pdf">针对 Gravy Analytics 的集体诉讼起诉书，案号 4:25-cv-01264</a>，2025 年 2 月 5 日。</li>
 <li>TechCrunch，<a href="https://techcrunch.com/2025/01/13/gravy-analytics-data-broker-breach-trove-of-location-data-threatens-privacy-millions/">A breach of Gravy Analytics&rsquo; huge trove of location data threatens the privacy of millions</a>，2025 年 1 月 13 日。</li>
 </ul>
 
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></p><ul><li><a href="../../../zh/news/blu-bank-app/">Datapavan 实验室：Blu 银行应用在打开时读取剪贴板，并连接了两家营销服务</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/vpn-clients-default-dns/">v2rayNG、NekoBox、FlClash 和 Clash Mi 默认设置为将部分 DNS 查询交给阿里巴巴或腾讯的服务器</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/adfection-targeted-ads/">欧洲议会在公民实验室发布 AdFection 报告之后，就经由定向广告投放的间谍软件展开辩论</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/meta-facebook-gallery-fine/">意大利因 Facebook Android 应用访问相册对 Meta 罚款 8.05 亿欧元</a><span class="d">2026年11月14日</span></li><li><a href="../../../zh/news/xandr-grindr-norway/">挪威开出创纪录罚单，微软旗下 Xandr 因 Grindr 用户的广告数据被罚</a><span class="d">2026年10月12日</span></li></ul></div>
+<div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">新闻</a>
 <a href="../../bots/">机器人能看到什么</a>

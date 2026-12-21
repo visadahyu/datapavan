@@ -247,6 +247,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -260,34 +275,49 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">Skip to content</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span class="ltr">Datapavan</span></a><nav><a href="../../#checks">What it checks</a><a href="../../#limits">What it can’t see</a><a href="../../#plan">What you can do</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">Questions</a><a href="../../#get">Get it</a><a href="../../#names">The names</a><a href="../../news/">News</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="Language: English">English</summary><ul><li><a href="../../news/gravy-analytics-breach/" hreflang="en" lang="en" aria-current="true">English</a></li><li><a href="../../fr/news/gravy-analytics-breach/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../de/news/gravy-analytics-breach/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../es/news/gravy-analytics-breach/" hreflang="es" lang="es">Español</a></li><li><a href="../../ru/news/gravy-analytics-breach/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../zh/news/gravy-analytics-breach/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../ar/news/gravy-analytics-breach/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../fa/news/gravy-analytics-breach/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../news/">All news</a></p>
 <h1 itemprop="headline">Hack of Gravy Analytics shows how location data from apps reaches brokers</h1>
 <p class="meta"><time datetime="2025-01-07" itemprop="datePublished">January 7, 2025</time></p><p class="tags">Categories: <a href="../../news/category/data/"><span itemprop="articleSection">Data, ads and trackers</span></a></p>
 <meta itemprop="inLanguage" content="en"><meta itemprop="url" content="https://datapavan.org/news/gravy-analytics-breach/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">Hackers claimed to have stolen customer lists and smartphone location data from the broker Gravy Analytics, which later confirmed a breach. A lawsuit says the coordinates came through apps including Tinder, Grindr and Candy Crush.</p><p>Location data from everyday apps can end up with companies the user has never heard of, and then with hackers.</p><p><b>Disputed:</b> The 17 TB size is the hacker&#39;s claim, and the app list comes from a lawsuit.</p>
+<p class="lede">Hackers claimed to have stolen customer lists and smartphone location data from the broker Gravy Analytics, which later confirmed a breach. A lawsuit says the coordinates came through apps including Tinder, Grindr and Candy Crush.</p><p>Location data from everyday apps can end up with companies the user has never heard of, and then with hackers.</p><p><b>Disputed:</b> The 17 TB size and the list of apps are allegations in a lawsuit.</p>
 <h2 id="background">Background</h2>
 <p>Gravy Analytics is a US location data broker; its subsidiary Venntel has sold smartphone location data to the US government, 404 Media reports. In 2023 it merged with Unacast, a company founded in Norway. TechCrunch reports that Gravy claims to track more than a billion devices a day and gets much of its data from real-time bidding, the split-second auctions that decide which ad a phone shows, in which bidders can see details about the device, its IP address and sometimes its precise location.</p>
 <h2 id="what-happened">What happened</h2>
-<p>On 7 January 2025 404 Media reported that hackers claimed to have broken into Gravy Analytics and stolen customer lists, information about the wider industry and location data from smartphones showing people&rsquo;s precise movements, and that they threatened to publish it. The Register reports that a criminal posted screenshots on XSS, a Russian-language cybercrime forum, claiming that 17 TB of records had been taken from the company&rsquo;s Amazon cloud storage.</p>
+<p>On 7 January 2025 404 Media reported that hackers claimed to have broken into Gravy Analytics and stolen customer lists, information about the wider industry and location data from smartphones showing people&rsquo;s precise movements, and that they threatened to publish it. A complaint filed later in a US court says that screenshots and 17 TB of the stolen information were posted on XSS, a Russian cybercrime forum, around 8 January.</p>
 <p>In a notice to Norway&rsquo;s data protection authority, Unacast, Gravy&rsquo;s parent company, said it had identified on 4 January 2025 that a hacker had acquired files from its Amazon cloud environment through a &ldquo;misappropriated key&rdquo;, TechCrunch reports. It also notified the UK&rsquo;s data protection authority, the Information Commissioner&rsquo;s Office, which said it had received a report from Gravy Analytics and was making enquiries.</p>
-<p>TechCrunch reported that the hacker published a sample of more than 30 million location points, according to Baptiste Robert of Predicta Lab, who obtained it. It included devices at the White House, the Kremlin, Vatican City and military bases, and could follow an ordinary person from New York to their home in Tennessee. The Register reported on 6 February 2025 that a new lawsuit in northern California, at least the fourth against Gravy since January, alleges that the stolen data held tens of millions of phone coordinates in the US, Russia and Europe, obtained through apps such as Tinder, Grindr, Candy Crush, Subway Surfers, Moovit, MyFitnessPal and many VPN apps.</p>
+<p>TechCrunch reported that the hacker published a sample of more than 30 million location points, according to Baptiste Robert of Predicta Lab, who obtained it. It included devices at the White House, the Kremlin, Vatican City and military bases, and could follow an ordinary person from New York to their home in Tennessee. The complaint, filed in the federal court for northern California on 5 February 2025, alleges that the stolen data held tens of millions of phone coordinates in the US, Russia and Europe, obtained through apps such as Tinder, Grindr, Candy Crush, Subway Surfers, Moovit, MyFitnessPal and many VPN apps.</p>
 <h2 id="who-is-affected">Who is affected</h2>
 <p>People whose phone apps showed ads or shared location in the advertising system, on Android and iPhone, in many countries. TechCrunch notes that apps named in the sample, including FlightRadar, Grindr and Tinder, denied any direct business link with Gravy but acknowledged showing ads; by the way the ad system works, an app&rsquo;s users can have their data collected without the app knowing or agreeing.</p>
 <h2 id="what-a-person-can-do">What a person can do</h2>
 <p>TechCrunch, citing the Electronic Frontier Foundation, suggests an ad blocker or a content blocker on the phone. On Android, it advises going to Privacy, then Ads, in the phone&rsquo;s settings and deleting the advertising ID if the option exists, or otherwise resetting it regularly; on an iPhone, switching off apps&rsquo; requests to track. It adds that refusing apps precise location when they do not need it reduces how much data exists.</p>
 <h2 id="what-is-disputed-or-not-known">What is disputed or not known</h2>
-<p>The 17 TB size is the hacker&rsquo;s claim. The list of apps comes from a lawsuit&rsquo;s allegations, not from a court&rsquo;s finding. 404 Media found, TechCrunch reports, that much of the location data was inferred from the device owners&rsquo; IP addresses rather than taken from a phone&rsquo;s GPS. Gravy-Unacast did not respond to The Register.</p>
+<p>The 17 TB size and the list of apps are allegations in the complaint, not findings of a court. 404 Media found, TechCrunch reports, that much of the location data was inferred from the device owners&rsquo; IP addresses rather than taken from a phone&rsquo;s GPS.</p>
 <h2 id="sources">Sources</h2>
 <ul>
 <li>404 Media, <a href="https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/">Hackers Claim Massive Breach of Location Data Giant, Threaten to Leak Data</a>, 7 January 2025 (only its opening is free to read).</li>
-<li>The Register, <a href="https://www.theregister.com/2025/02/06/gravy_analytics_data_breach_suit/">Coordinates of millions of smartphones feared stolen, sparking yet another lawsuit against data broker</a>, 6 February 2025.</li>
+<li>US District Court, Northern District of California, <a href="https://storage.courtlistener.com/recap/gov.uscourts.cand.444005/gov.uscourts.cand.444005.1.0.pdf">class action complaint against Gravy Analytics, case 4:25-cv-01264</a>, 5 February 2025.</li>
 <li>TechCrunch, <a href="https://techcrunch.com/2025/01/13/gravy-analytics-data-broker-breach-trove-of-location-data-threatens-privacy-millions/">A breach of Gravy Analytics&rsquo; huge trove of location data threatens the privacy of millions</a>, 13 January 2025.</li>
 </ul>
 
 <p class="back end"><a href="../../news/">All news</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>On this page</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#background">Background</a></li>
+    <li><a href="#what-happened">What happened</a></li>
+    <li><a href="#who-is-affected">Who is affected</a></li>
+    <li><a href="#what-a-person-can-do">What a person can do</a></li>
+    <li><a href="#what-is-disputed-or-not-known">What is disputed or not known</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>More in this category</h2><p class="d"><a href="../../news/category/data/">Data, ads and trackers</a></p><ul><li><a href="../../news/blu-bank-app/">Datapavan&#39;s lab: the Blu bank app read the clipboard when opened and contacted two marketing services</a><span class="d">December 19, 2026</span></li><li><a href="../../news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba&#39;s or Tencent&#39;s resolvers for some lookups</a><span class="d">December 19, 2026</span></li><li><a href="../../news/adfection-targeted-ads/">European Parliament debates spyware delivered through targeted ads, after Citizen Lab&#39;s AdFection report</a><span class="d">December 17, 2026</span></li><li><a href="../../news/meta-facebook-gallery-fine/">Italy fines Meta €805 million over the Facebook Android app&#39;s access to photo galleries</a><span class="d">November 14, 2026</span></li><li><a href="../../news/xandr-grindr-norway/">Norway&#39;s record fine hits Microsoft&#39;s Xandr over Grindr users&#39; advertising data</a><span class="d">October 12, 2026</span></li></ul></div>
+<div class="blk"><h2>News categories</h2><ul><li><a href="../../news/category/spyware/">Spyware and state surveillance</a></li><li><a href="../../news/category/malware/">Malware</a></li><li><a href="../../news/category/flaws/">Flaws and updates</a></li><li><a href="../../news/category/data/">Data, ads and trackers</a></li><li><a href="../../news/category/vpns/">VPNs and circumvention tools</a></li><li><a href="../../news/category/law/">Laws, rulings and fines</a></li><li><a href="../../news/category/own-findings/">Datapavan&#39;s own findings</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">News</a>
 <a href="../../bots/">What a bot can see</a>

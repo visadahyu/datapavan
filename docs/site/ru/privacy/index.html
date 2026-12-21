@@ -243,6 +243,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -265,7 +280,8 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 Android (ADR 0040), и об уведомлениях и сетевых разрешениях Advanced; и 2026-12-15, с тем, что 0.2.2 приносит обеим
 редакциям (ADR 0060, 0061 и 0062): журналом датчиков, разрешением по USB, подсчётами по видам назначения, базовым
 уровнем и его отметками и доказательствами журнала прозрачности; и 2026-12-19, с последним использованием буфера
-обмена каждым приложением, как его записывает Android, через то же разрешение (ADR 0060)</li>
+обмена каждым приложением, как его записывает Android, через то же разрешение (ADR 0060); и 2026-12-21, с тем, что
+журнал датчиков считает звонком: только собственные звонки вашего телефона (ADR 0060)</li>
 <li><strong>Ответственный:</strong> сопровождающий Datapavan (mehdashti), пока не будет учреждён фонд Visadahyu</li>
 </ul>
 <p><strong>Datapavan не собирает никаких данных о вас.</strong></p>
@@ -432,9 +448,11 @@ Signal последний раз обращался к серверу плате
 экран и заблокирован ли телефон, и приложения, которые могли вести запись, выведенные из того, что было на экране и
 какие службы работали (или приложение, которое называет запись Android, с разрешением выше). В памяти для
 представления «Now»; если вы ведёте журнал подключений, то и в нём, в зашифрованном виде, как его записи, за выбранные
-вами дни: сеансы без звонка с их временем и приложениями, а сеансы во время звонков только как количество и минуты за
-каждый день, без времени и без приложения, чтобы журнал никогда не стал списком ваших звонков. С «Ничего не хранить на
-этом телефоне» только сеансы с последнего включения экрана, в памяти, и ничего, пока экран выключен.</li>
+вами дни: сеансы без звонка с их временем и приложениями, в том числе звонок через приложение, например WhatsApp, а
+сеансы во время собственных звонков вашего телефона (через вашего мобильного оператора, включая звонки по Wi-Fi)
+только как количество и минуты за каждый день, без времени и без приложения, чтобы журнал никогда не стал списком
+ваших телефонных звонков. С «Ничего не хранить на этом телефоне» только сеансы с последнего включения экрана, в
+памяти, и ничего, пока экран выключен.</li>
 <li><strong>Базовый уровень для каждого приложения, только если вы его включите</strong> (выключен, пока вы этого не сделаете; никогда
 при «Ничего не хранить на этом телефоне»): не более одиннадцати чисел на приложение, наибольший объём, отправленный им
 за один день, пока вы им не пользовались, всего и к каждому виду назначения, без времени, без назначения и только с

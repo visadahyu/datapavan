@@ -240,6 +240,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -253,7 +268,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">پرش به محتوا</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>داتاپاوان</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../../#checks">چه چیزهایی را بررسی می‌کند</a><a href="../../#limits">چه چیزهایی را نمی‌بیند</a><a href="../../#plan">چه کاری می‌توانید بکنید</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">پرسش‌ها</a><a href="../../#get">دریافت</a><a href="../../#names">ریشه نام‌ها</a><a href="../../news/">اخبار</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="زبان: فارسی">فارسی</summary><ul><li><a href="../../../news/proxylib-free-vpns/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/proxylib-free-vpns/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/proxylib-free-vpns/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/proxylib-free-vpns/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/proxylib-free-vpns/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/proxylib-free-vpns/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/proxylib-free-vpns/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/proxylib-free-vpns/" hreflang="fa" lang="fa" aria-current="true">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../fa/news/">همه اخبار</a></p>
 <h1 itemprop="headline">برنامه‌های وی‌پی‌ان رایگان در گوگل پلی پنهانی گوشی‌ها را به پروکسی تبدیل کردند</h1>
 <p class="meta"><time datetime="2024-03-26" itemprop="datePublished">۲۶ مارس ۲۰۲۴</time></p><p class="tags">دسته‌ها: <a href="../../../fa/news/category/vpns/"><span itemprop="articleSection">وی‌پی‌ان و ابزارهای دورزدن فیلتر</span></a>، <a href="../../../fa/news/category/malware/"><span itemprop="articleSection">بدافزار</span></a></p>
@@ -261,27 +276,42 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/fa/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">پژوهشگران HUMAN ۲۸ برنامه گوگل پلی را فهرست کردند که ۱۷ تای آن‌ها وی‌پی‌ان رایگان بودند و از راه یک کتابخانه کد پنهان به نام PROXYLIB دستگاه‌های اندرویدی را به گره‌های پروکسی تبدیل می‌کردند؛ یک SDK به نام LumiApps هم می‌تواند این کتابخانه را بارگذاری کند. این برنامه‌ها از گوگل پلی حذف شدند، و Malwarebytes می‌گوید Play Protect اکنون از کاربران در برابر PROXYLIB محافظت می‌کند.</p><p>وی‌پی‌ان رایگان می‌تواند از اتصال شما برای ترافیک دیگران استفاده کند، و شاید تنها نشانه‌اش کند شدن اینترنت یا مسدود شدن سایت‌ها باشد.</p><p><b>مورد اختلاف:</b> ارتباط با فروشنده پروکسی Asocks ارزیابی خود HUMAN است، و روشن نیست توسعه‌دهندگان این برنامه‌ها چقدر خبر داشتند.</p>
 <h2 id="پیشینه">پیشینه</h2>
-<p>یک شبکه پروکسی خانگی استفاده از اتصال‌های اینترنت مردم عادی را می‌فروشد، تا ترافیک مشتریانش طوری به نظر برسد که از نشانی‌های خانگی می‌آید. HUMAN، یک شرکت امنیتی، یادآوری می‌کند که مجرمان از چنین شبکه‌هایی برای پنهان کردن حمله‌های پاشیدن گذرواژه (password spraying)، کلاهبرداری تبلیغاتی و پرکردن اطلاعات ورود (credential stuffing) استفاده می‌کنند، و برخی از این شبکه‌ها با گذاشتن کد پنهان در برنامه‌هایی ساخته می‌شوند که مردم بی‌آنکه بدانند نصب می‌کنند.</p>
+<p>یک شبکه پروکسی خانگی استفاده از اتصال‌های اینترنت مردم عادی را می‌فروشد، تا ترافیک مشتریانش طوری به نظر برسد که از نشانی‌های خانگی می‌آید. Malwarebytes یادآوری می‌کند که مجرمان از چنین شبکه‌هایی برای کلاهبرداری تبلیغاتی، پاشیدن گذرواژه (password spraying) و پرکردن اطلاعات ورود (credential stuffing) استفاده می‌کنند. The Hacker News می‌افزاید که برخی از این شبکه‌ها با فریب دادن مردم به نصب برنامه‌هایی ساخته می‌شوند که دستگاهشان را بخشی از شبکه می‌کنند.</p>
 <h2 id="چه-رخ-داد">چه رخ داد</h2>
-<p>تیم Satori در HUMAN ۲۸ برنامه در گوگل پلی یافت که یک کتابخانه کد پنهان در خود داشتند، که آن را PROXYLIB نامید، و گوشی‌هایی را که رویشان اجرا می‌شدند به گره‌های پروکسی تبدیل می‌کردند. Malwarebytes گزارش می‌دهد که ۱۷ تا از این ۲۸ برنامه وی‌پی‌ان رایگان بودند.</p>
-<p>وقتی یکی از این برنامه‌ها اجرا می‌شد، گوشی را نزد یک سرور کنترل ثبت می‌کرد و اتصالی پایدار باز می‌کرد که از راه آن ترافیک وب دیگران، بدون آگاهی کاربر، عبور داده می‌شد. این کد با راه‌اندازی دوباره گوشی دوباره اجرا می‌شد و برای زنده ماندن به‌عنوان یک سرویس پیش‌زمینه اجرا می‌شد.</p>
-<p>HUMAN همچنین یک SDK به نام LumiApps یافت که می‌توان با آن PROXYLIB را بارگذاری کرد. سازندگان برنامه می‌توانستند آن را در برنامه‌هایشان بگنجانند، و هر کسی می‌توانست فایل نصب یک برنامه را بارگذاری کند تا SDK بدون کد منبع به آن افزوده شود. HUMAN صدها برنامه دارای آن را در مخزن‌های برنامه شخص ثالث یافت، بیشترشان نسخه‌های تغییریافته برنامه‌های شناخته‌شده، و چند توسعه‌دهنده که آن را در برنامه‌هایی در گوگل پلی گذاشته بودند. به گزارش Malwarebytes، HUMAN همچنین PROXYLIB را به Asocks، شرکتی که دسترسی به گره‌های پروکسی می‌فروشد، پیوند داد.</p>
+<p>تیم Satori در شرکت امنیتی HUMAN، ۲۸ برنامه در گوگل پلی یافت که یک کتابخانه کد پنهان در خود داشتند، که آن را PROXYLIB نامید، و گوشی‌هایی را که رویشان اجرا می‌شدند به گره‌های پروکسی تبدیل می‌کردند. Malwarebytes گزارش می‌دهد که ۱۷ تا از این ۲۸ برنامه وی‌پی‌ان رایگان بودند.</p>
+<p>به گزارش The Hacker News، این برنامه‌ها با یک سرور راه دور تماس می‌گرفتند، گوشی را عضو شبکه پروکسی می‌کردند و درخواست‌هایی را که از آن می‌آمد انجام می‌دادند، بدون آگاهی کاربر.</p>
+<p>HUMAN همچنین یک SDK به نام LumiApps یافت که می‌توان با آن PROXYLIB را بارگذاری کرد. سازندگان برنامه می‌توانستند آن را در برنامه‌هایشان بگنجانند، و The Hacker News گزارش می‌دهد که LumiApps به هر کسی هم امکان می‌داد فایل نصب یک برنامه، حتی یک برنامه سالم، را بارگذاری کند تا SDK به آن افزوده شود. به گزارش Malwarebytes، HUMAN صدها برنامه در مخزن‌های برنامه شخص ثالث یافت که به نظر می‌رسید از LumiApps استفاده می‌کنند. به گزارش Malwarebytes، HUMAN همچنین PROXYLIB را به Asocks، شرکتی که دسترسی به گره‌های پروکسی می‌فروشد، پیوند داد.</p>
 <p>پس از پژوهش HUMAN، این ۲۸ برنامه از گوگل پلی حذف شدند. Malwarebytes می‌گوید Google Play Protect، که روی دستگاه‌های اندرویدی دارای سرویس‌های Google Play به‌طور پیش‌فرض روشن است، اکنون به‌طور خودکار از کاربران در برابر PROXYLIB محافظت می‌کند.</p>
 <h2 id="چه-کسانی-را-در-بر-میگیرد">چه کسانی را در بر می‌گیرد</h2>
-<p>کاربران اندروید که یکی از ۲۸ برنامه را از گوگل پلی نصب کردند، که بیشترشان وی‌پی‌ان رایگان بودند، یا یکی از برنامه‌های تغییریافته دارای SDK شرکت LumiApps را از سایت‌های شخص ثالث. فهرست نام بسته‌های HUMAN برنامه‌هایی مانند com.okovpn.app، com.yellowflashvpn، com.fastflyvpn و com.turbotunnelvpn را در بر دارد.</p>
+<p>کاربران اندروید که یکی از ۲۸ برنامه را از گوگل پلی نصب کردند، که بیشترشان وی‌پی‌ان رایگان بودند، یا یکی از برنامه‌های تغییریافته دارای SDK شرکت LumiApps را از سایت‌های شخص ثالث.</p>
 <h2 id="یک-فرد-چه-میتواند-بکند">یک فرد چه می‌تواند بکند</h2>
-<p>Malwarebytes توصیه می‌کند هر یک از برنامه‌های فهرست‌شده که پیش از حذفشان از گوگل پلی نصب شده‌اند حذف شوند، برنامه‌ها از وب‌سایت‌های شخص ثالث نصب نشوند، و وی‌پی‌ان رایگان نصب نشود. یادآوری می‌کند که افراد متأثر ممکن است کندی اینترنت را حس کنند، چون پهنای باندشان را دیگران مصرف می‌کنند، و نشانی IP آن‌ها ممکن است زمانی از سوی وب‌سایت‌ها مسدود شود. HUMAN به Google Play Protect اشاره می‌کند، که روی دستگاه‌های دارای سرویس‌های Google Play به‌طور پیش‌فرض روشن است.</p>
+<p>Malwarebytes توصیه می‌کند هر یک از برنامه‌های فهرست‌شده که پیش از حذفشان از گوگل پلی نصب شده‌اند حذف شوند، برنامه‌ها از وب‌سایت‌های شخص ثالث نصب نشوند، و وی‌پی‌ان رایگان نصب نشود. یادآوری می‌کند که افراد متأثر ممکن است کندی اینترنت را حس کنند، چون پهنای باندشان را دیگران مصرف می‌کنند، و نشانی IP آن‌ها ممکن است زمانی از سوی وب‌سایت‌ها مسدود شود.</p>
 <h2 id="آنچه-مورد-اختلاف-است-یا-دانسته-نیست">آنچه مورد اختلاف است یا دانسته نیست</h2>
-<p>پیوند با Asocks ارزیابی HUMAN است: می‌گوید باور دارد گردانندگان دسترسی را از راه Asocks می‌فروشند. HUMAN یادآوری می‌کند که وب‌سایت Asocks هیچ اطلاعاتی درباره چگونگی به دست آمدن پروکسی‌های خانگی‌اش نمی‌دهد. اینکه توسعه‌دهنده هر برنامه چقدر می‌دانست روشن نیست: سرویس LumiApps به هر کسی امکان می‌داد SDK را به یک برنامه موجود بیفزاید. گزارش HUMAN نمی‌گوید چند گوشی عضو شبکه شدند.</p>
+<p>پیوند با Asocks ارزیابی HUMAN است، که به Help Net Security گفت با اطمینان بالا به آن رسیده است. همچنین یادآوری کرد که وب‌سایت Asocks هیچ اطلاعاتی درباره چگونگی به دست آمدن پروکسی‌های خانگی‌اش نمی‌دهد. اینکه توسعه‌دهنده هر برنامه چقدر می‌دانست روشن نیست: HUMAN می‌گوید یک توسعه‌دهنده می‌توانست از LumiApps استفاده کند بی‌آنکه بداند در پس‌زمینه چه می‌کند. منابع نمی‌گویند چند گوشی عضو شبکه شدند، و The Hacker News ۲۹ برنامه می‌شمارد، نه ۲۸.</p>
 <h2 id="منابع">منابع</h2>
 <ul>
-<li>BleepingComputer، <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/">گزارش درباره برنامه‌های وی‌پی‌ان رایگان گوگل پلی که گوشی‌ها را به پروکسی تبدیل کردند</a>، مارس ۲۰۲۴.</li>
+<li>Help Net Security، <a href="https://www.helpnetsecurity.com/2024/03/26/smartphone-apps-proxy-network/">Apps secretly turning devices into proxy network nodes removed from Google Play</a>، ۲۶ مارس ۲۰۲۴.</li>
 <li>Malwarebytes، <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies">Free VPN apps turn Android phones into criminal proxies</a>، ۱ آوریل ۲۰۲۴.</li>
-<li>HUMAN Satori Threat Intelligence، <a href="https://www.humansecurity.com/learn/blog/satori-threat-intelligence-alert-proxylib-and-lumiapps-transform-mobile-devices-into-proxy-nodes/">PROXYLIB and LumiApps Transform Mobile Devices into Proxy Nodes</a>، ۲۶ مارس ۲۰۲۴.</li>
+<li>The Hacker News، <a href="https://thehackernews.com/2024/04/malicious-apps-caught-secretly-turning.html">Malicious Apps Caught Secretly Turning Android Phones into Proxies for Cybercriminals</a>، ۱ آوریل ۲۰۲۴.</li>
 </ul>
 
 <p class="back end"><a href="../../../fa/news/">همه اخبار</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>در این صفحه</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#پیشینه">پیشینه</a></li>
+    <li><a href="#چه-رخ-داد">چه رخ داد</a></li>
+    <li><a href="#چه-کسانی-را-در-بر-میگیرد">چه کسانی را در بر می‌گیرد</a></li>
+    <li><a href="#یک-فرد-چه-میتواند-بکند">یک فرد چه می‌تواند بکند</a></li>
+    <li><a href="#آنچه-مورد-اختلاف-است-یا-دانسته-نیست">آنچه مورد اختلاف است یا دانسته نیست</a></li>
+    <li><a href="#منابع">منابع</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>خبرهای دیگر این دسته</h2><p class="d"><a href="../../../fa/news/category/vpns/">وی‌پی‌ان و ابزارهای دورزدن فیلتر</a></p><ul><li><a href="../../../fa/news/pars-vpn-open-proxy/">آزمایشگاه داتاپاوان: Pars VPN هنگام اتصال، یک پراکسی باز و بدون گذرواژه روی گوشی اجرا می‌کرد</a><span class="d">۱۹ دسامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/vpn-clients-default-dns/">چهار برنامه v2rayNG، NekoBox، FlClash و Clash Mi به‌طور پیش‌فرض برای برخی پرس‌وجوهای DNS روی سرورهای علی‌بابا یا تنسنت تنظیم شده‌اند</a><span class="d">۱۹ دسامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/v2rayng-tasker-receiver/">کد v2rayNG هنوز به هر برنامه‌ای روی گوشی اجازه می‌دهد وی‌پی‌انش را خاموش یا روشن کند، پس از آنکه سازنده‌اش اصلاحی پیشنهادی را نپذیرفت</a><span class="d">۱۹ دسامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/hidden-vpn-families/">پژوهشی برنامه‌های وی‌پی‌ان با بیش از ۷۰۰ میلیون دانلود را در سه خانواده به هم پیوند می‌دهد</a><span class="d">۱۴ اوت ۲۰۲۵</span></li></ul></div>
+<div class="blk"><h2>دسته‌های اخبار</h2><ul><li><a href="../../../fa/news/category/spyware/">جاسوس‌افزار و نظارت حکومتی</a></li><li><a href="../../../fa/news/category/malware/">بدافزار</a></li><li><a href="../../../fa/news/category/flaws/">حفره‌های امنیتی و به‌روزرسانی‌ها</a></li><li><a href="../../../fa/news/category/data/">داده، تبلیغات و ردیاب‌ها</a></li><li><a href="../../../fa/news/category/vpns/">وی‌پی‌ان و ابزارهای دورزدن فیلتر</a></li><li><a href="../../../fa/news/category/law/">قانون‌ها، حکم‌ها و جریمه‌ها</a></li><li><a href="../../../fa/news/category/own-findings/">یافته‌های خود داتاپاوان</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">اخبار</a>
 <a href="../../bots/">آنچه یک ربات می‌تواند ببیند</a>

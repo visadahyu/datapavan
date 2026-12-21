@@ -244,6 +244,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -257,7 +272,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">Перейти к содержимому</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>Датапаван</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../../#checks">Что проверяет</a><a href="../../#limits">Чего не видит</a><a href="../../#plan">Что можно сделать</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">Вопросы</a><a href="../../#get">Как получить</a><a href="../../#names">Названия</a><a href="../../news/">Новости</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="Язык: Русский">Русский</summary><ul><li><a href="../../../news/webloc-ad-surveillance/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/webloc-ad-surveillance/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/webloc-ad-surveillance/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/webloc-ad-surveillance/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/webloc-ad-surveillance/" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="../../../zh/news/webloc-ad-surveillance/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/webloc-ad-surveillance/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/webloc-ad-surveillance/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../ru/news/">Все новости</a></p>
 <h1 itemprop="headline">Citizen Lab подробно описала Webloc, инструмент, отслеживающий телефоны по данным приложений и рекламы</h1>
 <p class="meta"><time datetime="2026-04-09" itemprop="datePublished">9 апреля 2026 г.</time></p><p class="tags">Рубрики: <a href="../../../ru/news/category/spyware/"><span itemprop="articleSection">Шпионские программы и государственная слежка</span></a>, <a href="../../../ru/news/category/data/"><span itemprop="articleSection">Данные, реклама и трекеры</span></a></p>
@@ -283,7 +298,22 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 </ul>
 
 <p class="back end"><a href="../../../ru/news/">Все новости</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>На этой странице</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#предыстория">Предыстория</a></li>
+    <li><a href="#что-произошло">Что произошло</a></li>
+    <li><a href="#кого-это-касается">Кого это касается</a></li>
+    <li><a href="#что-можно-сделать">Что можно сделать</a></li>
+    <li><a href="#что-оспаривается-или-неизвестно">Что оспаривается или неизвестно</a></li>
+    <li><a href="#источники">Источники</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>Ещё в этой рубрике</h2><p class="d"><a href="../../../ru/news/category/spyware/">Шпионские программы и государственная слежка</a></p><ul><li><a href="../../../ru/news/candiru-wechat-zero-click/">Citizen Lab нашла эксплойт без нажатий для WeChat на Android, который, по-видимому, создала Candiru; исправлено в 8.0.80</a><span class="d">17 декабря 2026 г.</span></li><li><a href="../../../ru/news/adfection-targeted-ads/">Европарламент обсудил шпионские программы, доставляемые через таргетированную рекламу, после доклада Citizen Lab об AdFection</a><span class="d">17 декабря 2026 г.</span></li><li><a href="../../../ru/news/kryptos-logic-intellexa-exploits/">Amnesty связывает эксплойты нулевого дня, использованные со шпионской программой Predator, с американской фирмой Kryptos Logic</a><span class="d">14 декабря 2026 г.</span></li><li><a href="../../../ru/news/paragon-thai-opposition-leader/">Citizen Lab нашла шпионскую программу Paragon на iPhone лидера оппозиции Таиланда</a><span class="d">10 декабря 2026 г.</span></li><li><a href="../../../ru/news/landfall-samsung-spyware/">Шпионская программа LANDFALL атаковала телефоны Samsung Galaxy через уязвимость в обработке изображений</a><span class="d">7 ноября 2025 г.</span></li></ul></div>
+<div class="blk"><h2>Рубрики новостей</h2><ul><li><a href="../../../ru/news/category/spyware/">Шпионские программы и государственная слежка</a></li><li><a href="../../../ru/news/category/malware/">Вредоносные программы</a></li><li><a href="../../../ru/news/category/flaws/">Уязвимости и обновления</a></li><li><a href="../../../ru/news/category/data/">Данные, реклама и трекеры</a></li><li><a href="../../../ru/news/category/vpns/">VPN и инструменты обхода блокировок</a></li><li><a href="../../../ru/news/category/law/">Законы, решения судов и штрафы</a></li><li><a href="../../../ru/news/category/own-findings/">Собственные находки Datapavan</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">Новости</a>
 <a href="../../bots/">Что может видеть бот</a>

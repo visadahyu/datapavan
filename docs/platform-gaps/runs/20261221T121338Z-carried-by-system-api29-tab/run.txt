@@ -1,0 +1,14 @@
+behaviour carried-by-system
+android 10
+api 29
+date 2026-12-21T12:13:38Z
+probe_commit 5c11bea3d929
+tools_sha256 a1ca6d11c6e85d47998b649049ea00c62e02c05683b5bb09fb8422f70b5846cd
+purpose m1
+trials 1
+boots 2
+observers advanced,advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+run runs/20261221T121338Z-carried-by-system-api29-tab

@@ -1,0 +1,22 @@
+behaviour carried-by-system
+android 12
+api 31
+date 2026-12-21T12:38:22Z
+probe_commit f58d5066a8b1
+tools_sha256 cacb50b00b0f2d29e667b4bb266345e7be095e1a4e4e3388101a4667cf8659f6
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261221T123822Z-carried-by-system-api31-tab/boot-2
+beside_before load=7.04,9.65,10.44 mem_available_mb=42342 emulators=0 busy=other:139%
+connectivity_module com.google.android.tethering@310733000
+build_id SE1A.220826.008
+beside_after load=6.24,9.01,10.18 mem_available_mb=36687 emulators=1 busy=qemu-system-x86:15%,other:48%
+alone yes
+capture_sha256 412a78c6fd27b1191146873c96c9e6b87c36b2f226751e0b3f2760f129bddfa5

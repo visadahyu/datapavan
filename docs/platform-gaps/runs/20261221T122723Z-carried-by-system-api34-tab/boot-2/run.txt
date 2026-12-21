@@ -1,0 +1,22 @@
+behaviour carried-by-system
+android 14
+api 34
+date 2026-12-21T12:27:23Z
+probe_commit 5c11bea3d929
+tools_sha256 a1ca6d11c6e85d47998b649049ea00c62e02c05683b5bb09fb8422f70b5846cd
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261221T122723Z-carried-by-system-api34-tab/boot-2
+beside_before load=8.62,9.15,10.31 mem_available_mb=35219 emulators=0 busy=python3:232%,other:354%
+connectivity_module com.google.android.tethering@340818080
+build_id UE1A.230829.050
+beside_after load=12.63,10.16,10.58 mem_available_mb=29880 emulators=1 busy=other:307%
+alone yes
+capture_sha256 8f6c659c0190fbdb3a5824c53f27dc418e0ca52d156106e8a7e6c85c9a3a49f2

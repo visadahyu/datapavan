@@ -240,6 +240,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -253,7 +268,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">پرش به محتوا</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>داتاپاوان</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../../#checks">چه چیزهایی را بررسی می‌کند</a><a href="../../#limits">چه چیزهایی را نمی‌بیند</a><a href="../../#plan">چه کاری می‌توانید بکنید</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">پرسش‌ها</a><a href="../../#get">دریافت</a><a href="../../#names">ریشه نام‌ها</a><a href="../../news/">اخبار</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="زبان: فارسی">فارسی</summary><ul><li><a href="../../../news/badbox-2/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/badbox-2/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/badbox-2/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/badbox-2/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/badbox-2/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/badbox-2/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/badbox-2/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/badbox-2/" hreflang="fa" lang="fa" aria-current="true">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../fa/news/">همه اخبار</a></p>
 <h1 itemprop="headline">هشدار اف‌بی‌آی درباره BADBOX 2.0: میلیون‌ها دستگاه خانگی آلوده شده‌اند، برخی پیش از خرید</h1>
 <p class="meta"><time datetime="2025-06-05" itemprop="datePublished">۵ ژوئن ۲۰۲۵</time></p><p class="tags">دسته‌ها: <a href="../../../fa/news/category/malware/"><span itemprop="articleSection">بدافزار</span></a></p>
@@ -261,27 +276,45 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/fa/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">اف‌بی‌آی گفت میلیون‌ها دستگاه مانند تی‌وی‌باکس و پروژکتور، از راه نرم‌افزاری که پیش از فروش نصب شده یا برنامه‌هایی که هنگام راه‌اندازی الزامی‌اند، به بات‌نت BADBOX 2.0 پیوسته‌اند. گوگل، که می‌گوید این بات‌نت بیش از ۱۰ میلیون دستگاه اندرویدی بدون گواهی را آلوده کرده، از گردانندگان آن شکایت کرد.</p><p>چنین نرم‌افزاری می‌تواند پیش از باز کردن جعبه دستگاه روی آن باشد، و دستگاه‌های آلوده سر از سرویس‌های پروکسی‌ای درمی‌آورند که مجرمان از آن‌ها استفاده می‌کنند.</p><p><b>مورد اختلاف:</b> ادعاهای گوگل درباره گردانندگان، اتهام‌هایی است که در شکایت آن مطرح شده است.</p>
 <h2 id="پیشینه">پیشینه</h2>
-<p>BADBOX نخستین بار در سال ۲۰۲۳ شناسایی شد: دستگاه‌های اندرویدی که با بدافزار در پشتی از پیش نصب‌شده فروخته می‌شدند. پژوهشگران Satori در HUMAN Security و همکارانشان آن را مختل کردند، و بخشی از زیرساختش در دسامبر ۲۰۲۴ از سوی دولت آلمان از کار انداخته شد. در ۵ مارس ۲۰۲۵ HUMAN از جانشین آن، BADBOX 2.0، گزارش داد و آن را بزرگ‌ترین بات‌نت دستگاه‌های تلویزیون متصل آلوده‌ای نامید که تاکنون کشف شده است.</p>
+<p>BADBOX نخستین بار در سال ۲۰۲۳ علنی شد: دستگاه‌های اندرویدی که با بدافزار در پشتی از پیش نصب‌شده فروخته می‌شدند. پژوهشگران Satori در HUMAN Security و همکارانشان آن را مختل کردند، و بخشی از زیرساختش در دسامبر ۲۰۲۴ از سوی دولت آلمان از کار انداخته شد. در ۵ مارس ۲۰۲۵ HUMAN از جانشین آن، BADBOX 2.0، گزارش داد و آن را بزرگ‌ترین بات‌نت دستگاه‌های تلویزیون متصل آلوده‌ای نامید که تاکنون کشف شده است.</p>
 <h2 id="چه-رخ-داد">چه رخ داد</h2>
-<p>HUMAN دریافت که BADBOX 2.0 با یک در پشتی روی دستگاه‌های ارزان مصرفی آغاز می‌شود که به گردانندگان امکان می‌دهد ماژول‌های کلاهبرداری را از راه دور بارگذاری کنند. این در پشتی از سه راه می‌رسد: از پیش نصب‌شده روی دستگاه، دریافت‌شده از یک سرور فرمان هنگام نخستین روشن شدن دستگاه، یا دانلودشده به دست کاربران از بازارهای برنامه شخص ثالث. گردانندگان از این دستگاه‌ها برای کلاهبرداری تبلیغاتی، از راه آگهی‌های پنهان و پنجره‌های مرورگر پنهان، برای کلاهبرداری کلیکی، و به‌عنوان پروکسی خانگی استفاده می‌کردند و دسترسی به نشانی IP دستگاه را بدون اجازه صاحبش می‌فروختند. HUMAN یادآوری کرد که گردانندگان می‌توانند هر کدی را که بخواهند به دستگاه‌ها بفرستند. این شرکت تا ژانویه ۲۰۲۵ شمار دستگاه‌های آلوده را بیش از یک میلیون برآورد کرد.</p>
+<p>HUMAN دریافت که BADBOX 2.0 با یک در پشتی روی دستگاه‌های ارزان مصرفی آغاز می‌شود که به گردانندگان امکان می‌دهد ماژول‌های کلاهبرداری را از راه دور بارگذاری کنند. این در پشتی از سه راه می‌رسد: از پیش نصب‌شده روی دستگاه، دریافت‌شده از یک سرور فرمان هنگام نخستین روشن شدن دستگاه، یا دانلودشده به دست کاربران از بازارهای برنامه شخص ثالث. گردانندگان از این دستگاه‌ها برای کلاهبرداری تبلیغاتی، از راه آگهی‌های پنهان و پنجره‌های مرورگر پنهان، برای کلاهبرداری کلیکی، و به‌عنوان پروکسی خانگی استفاده می‌کردند و دسترسی به نشانی IP دستگاه را بدون اجازه صاحبش می‌فروختند. HUMAN یادآوری کرد که گردانندگان می‌توانند هر کدی را که بخواهند به دستگاه‌ها بفرستند. این شرکت بیش از یک میلیون دستگاه آلوده شناسایی کرد.</p>
 <p>در ۵ ژوئن ۲۰۲۵ مرکز شکایات جرایم اینترنتی اف‌بی‌آی یک اطلاعیه خدمات عمومی منتشر کرد. این اطلاعیه هشدار داد که مجرمان از راه دستگاه‌های به خطر افتاده‌ای مانند جعبه‌های پخش تلویزیون، پروژکتورهای دیجیتال، سامانه‌های سرگرمی خودرو که بعداً نصب شده‌اند و قاب‌های عکس دیجیتال به شبکه‌های خانگی دسترسی می‌گیرند، یا به این دلیل که دستگاه پیش از خرید نرم‌افزار مخرب داشته یا چون برنامه‌های لازم را همراه با در پشتی، معمولاً هنگام راه‌اندازی، دانلود کرده است. اف‌بی‌آی گفت این بات‌نت از میلیون‌ها دستگاه آلوده تشکیل شده، بیشتر آن‌ها در چین ساخته شده‌اند، و دستگاه‌های آلوده می‌توانند بخشی از سرویس‌های پروکسی خانگی شوند که برای فعالیت مجرمانه به کار می‌روند.</p>
-<p>در ۱۷ ژوئیه ۲۰۲۵ گوگل گفت از گردانندگان این بات‌نت در دادگاه فدرال نیویورک شکایت کرده است. گوگل گفت BADBOX 2.0 بیش از ۱۰ میلیون دستگاه تأییدنشده را که پروژه متن‌باز اندروید را اجرا می‌کنند و محافظت‌های امنیتی گوگل را ندارند، به خطر انداخته است، و Google Play Protect را به‌روز کرده تا برنامه‌های مرتبط با BADBOX را به‌طور خودکار مسدود کند. The Register گزارش داد که در این شکایت از ۲۵ فرد ناشناس در چین نام برده شده است.</p>
+<p>در ۱۷ ژوئیه ۲۰۲۵ گوگل گفت از گردانندگان این بات‌نت در دادگاه فدرال نیویورک شکایت کرده است. گوگل گفت BADBOX 2.0 بیش از ۱۰ میلیون دستگاه تأییدنشده را که پروژه متن‌باز اندروید را اجرا می‌کنند و محافظت‌های امنیتی گوگل را ندارند، به خطر انداخته است، و Google Play Protect را به‌روز کرده تا برنامه‌های مرتبط با BADBOX را به‌طور خودکار مسدود کند. The Hacker News گزارش می‌دهد که این شکایت علیه ۲۵ فرد یا نهاد در چین است که نامشان برده نشده است.</p>
 <h2 id="چه-کسانی-را-در-بر-میگیرد">چه کسانی را در بر می‌گیرد</h2>
-<p>HUMAN می‌گوید دستگاه‌های آلوده تبلت‌ها، تی‌وی‌باکس‌ها، پروژکتورها و دستگاه‌های مشابه ارزان‌تر، بی‌نام‌ونشان و تأییدنشده‌ای هستند که پروژه متن‌باز اندروید را اجرا می‌کنند، نه دستگاه‌های Android TV OS یا دستگاه‌های اندرویدی دارای گواهی Play Protect. این شرکت ترافیک مرتبط با BADBOX 2.0 را از ۲۲۲ کشور و سرزمین دید؛ بیش از یک‌سوم دستگاه‌های آلوده‌ای که مشاهده کرد در برزیل بودند و پس از آن ایالات متحده، مکزیک، آرژانتین و کلمبیا قرار داشتند. The Register به نقل از HUMAN گزارش می‌دهد که کاربران جعبه‌های آلوده به‌ندرت می‌فهمند دستگاهشان بخشی از یک بات‌نت است.</p>
+<p>HUMAN می‌گوید دستگاه‌های آلوده تبلت‌ها، تی‌وی‌باکس‌ها، پروژکتورها و دستگاه‌های مشابه ارزان‌تر، بی‌نام‌ونشان و تأییدنشده‌ای هستند که پروژه متن‌باز اندروید را اجرا می‌کنند، نه دستگاه‌های Android TV OS یا دستگاه‌های اندرویدی دارای گواهی Play Protect. این شرکت ترافیک مرتبط با BADBOX 2.0 را از ۲۲۲ کشور و سرزمین دید؛ بیش از یک‌سوم دستگاه‌های آلوده‌ای که مشاهده کرد در برزیل بودند و پس از آن ایالات متحده، مکزیک و آرژانتین قرار داشتند.</p>
 <h2 id="یک-فرد-چه-میتواند-بکند">یک فرد چه می‌تواند بکند</h2>
 <p>اف‌بی‌آی نشانه‌هایی را برمی‌شمارد که ممکن است حاکی از آلودگی دستگاه باشند: دستگاهی که خاموش کردن Google Play Protect را لازم می‌داند، یک دستگاه پخش تلویزیون بی‌نام‌ونشان که با عنوان قفل‌گشوده یا قادر به نمایش محتوای رایگان تبلیغ می‌شود، دستگاهی از یک برند ناشناختنی، یک دستگاه اندرویدی که گواهی Play Protect ندارد، بازارهای برنامه مشکوک، و ترافیک اینترنتی بی‌توضیح. این نهاد از مردم می‌خواهد دستگاه‌های شبکه خانگی خود را بررسی کنند و قطع کردن دستگاه‌های مشکوک را در نظر بگیرند، از برنامه‌های بازارهای غیررسمی که پخش رایگان تبلیغ می‌کنند دوری کنند، و نرم‌افزار و فرم‌ور را به‌روز نگه دارند.</p>
 <h2 id="آنچه-مورد-اختلاف-است-یا-دانسته-نیست">آنچه مورد اختلاف است یا دانسته نیست</h2>
-<p>اف‌بی‌آی یادآوری می‌کند که یک نشانه به‌تنهایی فعالیت مخرب را ثابت نمی‌کند. ادعاها درباره گردانندگان، اتهام‌های گوگل در شکایتش هستند، نه یافته‌های یک دادگاه. The Register نوشت که بعید است متهمان پاسخگو شوند، چون در چین هستند. شمارها بسته به منبع و تاریخ فرق می‌کنند: بیش از یک میلیون دستگاه در برآورد HUMAN در ژانویه ۲۰۲۵، و بیش از ۱۰ میلیون در اعلام شکایت گوگل در ژوئیه ۲۰۲۵.</p>
+<p>اف‌بی‌آی یادآوری می‌کند که یک نشانه به‌تنهایی فعالیت مخرب را ثابت نمی‌کند. ادعاها درباره گردانندگان، اتهام‌های گوگل در شکایتش هستند، نه یافته‌های یک دادگاه. شمارها بسته به منبع و تاریخ فرق می‌کنند: بیش از یک میلیون دستگاه در گزارش HUMAN در مارس ۲۰۲۵، و بیش از ۱۰ میلیون در اعلام شکایت گوگل در ژوئیه ۲۰۲۵.</p>
 <h2 id="منابع">منابع</h2>
 <ul>
 <li>FBI Internet Crime Complaint Center، <a href="https://www.ic3.gov/PSA/2025/PSA250605">Home Internet Connected Devices Facilitate Criminal Activity (I-060525-PSA)</a>، ۵ ژوئن ۲۰۲۵.</li>
 <li>Google، <a href="https://blog.google/innovation-and-ai/technology/safety-security/google-taking-legal-action-against-the-badbox-20-botnet/">We&rsquo;re taking legal action against the BadBox 2.0 botnet</a>، ۱۷ ژوئیه ۲۰۲۵.</li>
-<li>HUMAN Security، <a href="https://www.humansecurity.com/learn/blog/satori-threat-intelligence-disruption-badbox-2-0/">Satori Threat Intelligence Disruption: BADBOX 2.0 Targets Consumer Devices with Multiple Fraud Schemes</a>، ۵ مارس ۲۰۲۵.</li>
-<li>The Register، <a href="https://www.theregister.com/2025/07/17/google_sues_25_unnamed_chinese/">Google sues 25 alleged BadBox 2.0 botnet operators, all of whom are in China</a>، ۱۸ ژوئیه ۲۰۲۵.</li>
+<li>HUMAN Security، <a href="https://finance.yahoo.com/news/human-exposes-badbox-2-0-110000595.html">HUMAN Exposes BADBOX 2.0 Scheme Infecting 1 Million Off-Brand Android Open Source Project Devices</a>، بیانیه مطبوعاتی، ۵ مارس ۲۰۲۵.</li>
+<li>CSO Online، <a href="https://www.csoonline.com/article/3840157/badbox-android-botnet-disrupted-through-coordinated-threat-hunting.html">Badbox Android botnet disrupted through coordinated threat hunting</a>، ۶ مارس ۲۰۲۵.</li>
+<li>The Hacker News، <a href="https://thehackernews.com/2025/03/badbox-20-botnet-infects-1-million.html">BADBOX 2.0 Botnet Infects 1 Million Android Devices for Ad Fraud and Proxy Abuse</a>، ۱۸ مارس ۲۰۲۵.</li>
+<li>heise online، <a href="https://www.heise.de/en/news/Badbox-2-0-One-million-infected-devices-in-the-botnet-10327412.html">Badbox 2.0: One million infected devices in the botnet</a>، ۲۵ مارس ۲۰۲۵.</li>
+<li>The Hacker News، <a href="https://thehackernews.com/2025/07/google-sues-25-chinese-entities-over.html">Google Sues 25 Chinese Entities Over BADBOX 2.0 Botnet Affecting 10M Android Devices</a>، ۱۸ ژوئیه ۲۰۲۵.</li>
 </ul>
 
 <p class="back end"><a href="../../../fa/news/">همه اخبار</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>در این صفحه</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#پیشینه">پیشینه</a></li>
+    <li><a href="#چه-رخ-داد">چه رخ داد</a></li>
+    <li><a href="#چه-کسانی-را-در-بر-میگیرد">چه کسانی را در بر می‌گیرد</a></li>
+    <li><a href="#یک-فرد-چه-میتواند-بکند">یک فرد چه می‌تواند بکند</a></li>
+    <li><a href="#آنچه-مورد-اختلاف-است-یا-دانسته-نیست">آنچه مورد اختلاف است یا دانسته نیست</a></li>
+    <li><a href="#منابع">منابع</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>خبرهای دیگر این دسته</h2><p class="d"><a href="../../../fa/news/category/malware/">بدافزار</a></p><ul><li><a href="../../../fa/news/keenadu-bsi-device-notice/">اداره امنیت فناوری اطلاعات آلمان، BSI، از راه خود بدافزار Keenadu با پنجره‌ای بازشو به صاحبان دستگاه‌های اندرویدی آلوده هشدار می‌دهد</a><span class="d">۱۶ دسامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/tzrat-android-rat/">ESET بدافزار اندرویدی TZRat را پیدا کرد که خود را کروم جا می‌زند و بدون رضایت معمول صفحه را پخش می‌کند</a><span class="d">۱ دسامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/greedyrat-tv-boxes/">GreedyRat تی‌وی‌باکس‌های ارزان اندرویدی را به پروکسی و گوشی‌های مجازی اجاره‌ای تبدیل می‌کند</a><span class="d">۳۰ نوامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/bazuka-android-framework/">ThreatFabric جزئیات Bazuka را منتشر کرد، بدافزاری اندرویدی که پشت تصویری از صفحه اصلی پنهان می‌شود</a><span class="d">۱۸ نوامبر ۲۰۲۶</span></li><li><a href="../../../fa/news/keenadu-signed-firmware/">در پشتی Keenadu در فرم‌ور تبلت‌های اندرویدی با امضای معتبر پیدا شد</a><span class="d">۱۷ فوریهٔ ۲۰۲۶</span></li></ul></div>
+<div class="blk"><h2>دسته‌های اخبار</h2><ul><li><a href="../../../fa/news/category/spyware/">جاسوس‌افزار و نظارت حکومتی</a></li><li><a href="../../../fa/news/category/malware/">بدافزار</a></li><li><a href="../../../fa/news/category/flaws/">حفره‌های امنیتی و به‌روزرسانی‌ها</a></li><li><a href="../../../fa/news/category/data/">داده، تبلیغات و ردیاب‌ها</a></li><li><a href="../../../fa/news/category/vpns/">وی‌پی‌ان و ابزارهای دورزدن فیلتر</a></li><li><a href="../../../fa/news/category/law/">قانون‌ها، حکم‌ها و جریمه‌ها</a></li><li><a href="../../../fa/news/category/own-findings/">یافته‌های خود داتاپاوان</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">اخبار</a>
 <a href="../../bots/">آنچه یک ربات می‌تواند ببیند</a>

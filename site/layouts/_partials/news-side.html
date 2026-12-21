@@ -1,0 +1,19 @@
+{{- /* A news item's side column (the maintainer, 2026-12-21: «بله، ستون کناری», after a reading of six news sites,
+whose article columns are about 540 to 770 pixels wide with the space beside them used, never left empty): beside the
+text on a wide screen, below it on a narrow one. The body's sections, where the item has a body; up to five more items
+of its first category, newest first; and every category. Links only, no script. The context is a dict: page, the
+item; up, the path from the page to the site's root. */ -}}
+{{- $t := index site.Data.text site.Language.Lang -}}
+{{- $p := .page -}}{{- $up := .up -}}
+<aside class="side">
+{{- if strings.TrimSpace (string $p.Content) }}{{ with $p.TableOfContents }}{{ if findRE "<li" . }}
+<div class="blk"><h2>{{ $t.news_toc }}</h2>{{ . }}</div>
+{{- end }}{{ end }}{{ end }}
+{{- with $p.Params.categories }}{{ with site.GetPage (printf "/categories/%s" (index . 0)) }}{{ $cat := . }}
+{{- with first 5 (where (where $cat.Pages "Section" "news") "Permalink" "ne" $p.Permalink) }}
+<div class="blk"><h2>{{ $t.news_more }}</h2><p class="d"><a href="{{ $up }}{{ strings.TrimPrefix "/" $cat.RelPermalink }}">{{ $cat.Title }}</a></p><ul>
+{{- range . }}<li><a href="{{ $up }}{{ strings.TrimPrefix "/" .RelPermalink }}">{{ .Title }}</a><span class="d">{{ partial "date.html" . }}</span></li>{{ end }}</ul></div>
+{{- end }}{{ end }}{{ end }}
+<div class="blk"><h2>{{ $t.news_filter }}</h2><ul>
+{{- range site.Params.news_categories }}{{ with site.GetPage (printf "/categories/%s" .) }}<li><a href="{{ $up }}{{ strings.TrimPrefix "/" .RelPermalink }}">{{ .Title }}</a></li>{{ end }}{{ end }}</ul></div>
+</aside>

@@ -244,6 +244,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -257,7 +272,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">Перейти к содержимому</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>Датапаван</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../../#checks">Что проверяет</a><a href="../../#limits">Чего не видит</a><a href="../../#plan">Что можно сделать</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">Вопросы</a><a href="../../#get">Как получить</a><a href="../../#names">Названия</a><a href="../../news/">Новости</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="Язык: Русский">Русский</summary><ul><li><a href="../../../news/proxylib-free-vpns/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/proxylib-free-vpns/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/proxylib-free-vpns/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/proxylib-free-vpns/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/proxylib-free-vpns/" hreflang="ru" lang="ru" aria-current="true">Русский</a></li><li><a href="../../../zh/news/proxylib-free-vpns/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/proxylib-free-vpns/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/proxylib-free-vpns/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../ru/news/">Все новости</a></p>
 <h1 itemprop="headline">Бесплатные VPN-приложения в Google Play тайно превращали телефоны в прокси</h1>
 <p class="meta"><time datetime="2024-03-26" itemprop="datePublished">26 марта 2024 г.</time></p><p class="tags">Рубрики: <a href="../../../ru/news/category/vpns/"><span itemprop="articleSection">VPN и инструменты обхода блокировок</span></a>, <a href="../../../ru/news/category/malware/"><span itemprop="articleSection">Вредоносные программы</span></a></p>
@@ -265,27 +280,42 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/ru/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">Исследователи HUMAN перечислили 28 приложений из Google Play, 17 из них — бесплатные VPN, которые превращали устройства на Android в прокси-узлы через скрытую библиотеку кода PROXYLIB, которую также может загружать SDK под названием LumiApps. Приложения были удалены из Google Play, и, по словам Malwarebytes, Play Protect теперь защищает пользователей от PROXYLIB.</p><p>Бесплатный VPN может использовать ваше соединение для чужого трафика, а признаками могут быть только медленный интернет или заблокированные сайты.</p><p><b>Оспаривается:</b> Связь с продавцом прокси Asocks — это собственная оценка HUMAN, и неясно, насколько разработчики приложений были в курсе.</p>
 <h2 id="предыстория">Предыстория</h2>
-<p>Сеть резидентных прокси продаёт использование интернет-подключений обычных людей, чтобы трафик её клиентов выглядел так, будто идёт с домашних адресов. HUMAN, компания по безопасности, отмечает, что преступники используют такие сети, чтобы скрывать подбор паролей методом password spraying, рекламное мошенничество и credential stuffing (перебор украденных учётных данных), и что некоторые из этих сетей строятся путём внедрения скрытого кода в приложения, которые люди устанавливают, ничего не подозревая.</p>
+<p>Сеть резидентных прокси продаёт использование интернет-подключений обычных людей, чтобы трафик её клиентов выглядел так, будто идёт с домашних адресов. Malwarebytes отмечает, что преступники используют такие сети для рекламного мошенничества, подбора паролей методом password spraying и credential stuffing (перебора украденных учётных данных). The Hacker News добавляет, что некоторые из этих сетей строятся так: людей обманом побуждают установить приложения, которые делают их устройства частью сети.</p>
 <h2 id="что-произошло">Что произошло</h2>
-<p>Команда Satori компании HUMAN нашла в Google Play 28 приложений со скрытой библиотекой кода, которую назвала PROXYLIB и которая превращала телефоны, где они работали, в прокси-узлы. Malwarebytes сообщает, что 17 из 28 были бесплатными VPN.</p>
-<p>При запуске такое приложение регистрировало телефон на управляющем сервере и открывало постоянное соединение, через которое без ведома пользователя пропускался чужой веб-трафик. Код перезапускался вместе с телефоном и работал как служба переднего плана, чтобы оставаться активным.</p>
-<p>HUMAN также нашла SDK LumiApps, с помощью которого можно загрузить PROXYLIB. Разработчики приложений могли встроить его в свои приложения, а любой желающий мог загрузить установочный файл приложения, чтобы в него добавили SDK, без исходного кода. HUMAN нашла сотни приложений с ним в сторонних хранилищах приложений, в основном модифицированные версии известных приложений, а также нескольких разработчиков, которые встроили его в приложения в Google Play. HUMAN также связала PROXYLIB с Asocks, компанией, продающей доступ к прокси-узлам, сообщает Malwarebytes.</p>
+<p>Команда Satori компании по безопасности HUMAN нашла в Google Play 28 приложений со скрытой библиотекой кода, которую назвала PROXYLIB и которая превращала телефоны, где они работали, в прокси-узлы. Malwarebytes сообщает, что 17 из 28 были бесплатными VPN.</p>
+<p>Приложения связывались с удалённым сервером, включали телефон в прокси-сеть и обрабатывали поступавшие из неё запросы без ведома пользователя, сообщает The Hacker News.</p>
+<p>HUMAN также нашла SDK LumiApps, с помощью которого можно загрузить PROXYLIB. Разработчики приложений могли встроить его в свои приложения, а The Hacker News сообщает, что LumiApps также позволял любому загрузить установочный файл приложения, даже легитимного, чтобы в него добавили SDK. HUMAN нашла в сторонних хранилищах сотни приложений, которые, по-видимому, использовали LumiApps, сообщает Malwarebytes. HUMAN также связала PROXYLIB с Asocks, компанией, продающей доступ к прокси-узлам, сообщает Malwarebytes.</p>
 <p>После исследования HUMAN 28 приложений были удалены из Google Play. Malwarebytes говорит, что Google Play Protect, по умолчанию включённый на устройствах Android с сервисами Google Play, теперь автоматически защищает пользователей от PROXYLIB.</p>
 <h2 id="кого-это-касается">Кого это касается</h2>
-<p>Пользователи Android, установившие одно из 28 приложений из Google Play, большинство из которых были бесплатными VPN, или одно из модифицированных приложений с SDK от LumiApps со сторонних сайтов. Список имён пакетов HUMAN включает такие приложения, как com.okovpn.app, com.yellowflashvpn, com.fastflyvpn и com.turbotunnelvpn.</p>
+<p>Пользователи Android, установившие одно из 28 приложений из Google Play, большинство из которых были бесплатными VPN, или одно из модифицированных приложений с SDK от LumiApps со сторонних сайтов.</p>
 <h2 id="что-можно-сделать">Что можно сделать</h2>
-<p>Malwarebytes советует удалить любое из перечисленных приложений, установленное до их удаления из Google Play, не устанавливать приложения со сторонних сайтов и не устанавливать бесплатные VPN. Компания отмечает, что пострадавшие могут заметить медленный интернет, потому что их трафиком пользуются другие, и что их IP-адрес может в какой-то момент оказаться заблокирован сайтами. HUMAN указывает на Google Play Protect, по умолчанию включённый на устройствах с сервисами Google Play.</p>
+<p>Malwarebytes советует удалить любое из перечисленных приложений, установленное до их удаления из Google Play, не устанавливать приложения со сторонних сайтов и не устанавливать бесплатные VPN. Компания отмечает, что пострадавшие могут заметить медленный интернет, потому что их трафиком пользуются другие, и что их IP-адрес может в какой-то момент оказаться заблокирован сайтами.</p>
 <h2 id="что-оспаривается-или-неизвестно">Что оспаривается или неизвестно</h2>
-<p>Связь с Asocks — это оценка HUMAN: компания говорит, что считает, что операторы продают доступ через Asocks. HUMAN отмечает, что на сайте Asocks нет сведений о том, как она получает свои резидентные прокси. Сколько знал разработчик каждого приложения, неясно: сервис LumiApps позволял любому добавить SDK в существующее приложение. Сколько телефонов было подключено к сети, в отчёте HUMAN не указано.</p>
+<p>Связь с Asocks — это оценка HUMAN, в которой компания, по её словам изданию Help Net Security, уверена в высокой степени. Она также отметила, что на сайте Asocks нет сведений о том, как получены её резидентные прокси. Сколько знал разработчик каждого приложения, неясно: по словам HUMAN, разработчик мог использовать LumiApps, не зная, что тот делает в фоновом режиме. В источниках не сказано, сколько телефонов было подключено к сети, а The Hacker News насчитывает 29 приложений, а не 28.</p>
 <h2 id="источники">Источники</h2>
 <ul>
-<li>BleepingComputer, <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/">материал о бесплатных VPN-приложениях в Google Play, превращавших телефоны в прокси</a>, март 2024 г.</li>
+<li>Help Net Security, <a href="https://www.helpnetsecurity.com/2024/03/26/smartphone-apps-proxy-network/">Apps secretly turning devices into proxy network nodes removed from Google Play</a>, 26 марта 2024 г.</li>
 <li>Malwarebytes, <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies">Free VPN apps turn Android phones into criminal proxies</a>, 1 апреля 2024 г.</li>
-<li>HUMAN Satori Threat Intelligence, <a href="https://www.humansecurity.com/learn/blog/satori-threat-intelligence-alert-proxylib-and-lumiapps-transform-mobile-devices-into-proxy-nodes/">PROXYLIB and LumiApps Transform Mobile Devices into Proxy Nodes</a>, 26 марта 2024 г.</li>
+<li>The Hacker News, <a href="https://thehackernews.com/2024/04/malicious-apps-caught-secretly-turning.html">Malicious Apps Caught Secretly Turning Android Phones into Proxies for Cybercriminals</a>, 1 апреля 2024 г.</li>
 </ul>
 
 <p class="back end"><a href="../../../ru/news/">Все новости</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>На этой странице</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#предыстория">Предыстория</a></li>
+    <li><a href="#что-произошло">Что произошло</a></li>
+    <li><a href="#кого-это-касается">Кого это касается</a></li>
+    <li><a href="#что-можно-сделать">Что можно сделать</a></li>
+    <li><a href="#что-оспаривается-или-неизвестно">Что оспаривается или неизвестно</a></li>
+    <li><a href="#источники">Источники</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>Ещё в этой рубрике</h2><p class="d"><a href="../../../ru/news/category/vpns/">VPN и инструменты обхода блокировок</a></p><ul><li><a href="../../../ru/news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash и Clash Mi по умолчанию настроены использовать для части DNS-запросов серверы Alibaba или Tencent</a><span class="d">19 декабря 2026 г.</span></li><li><a href="../../../ru/news/v2rayng-tasker-receiver/">Код v2rayNG по-прежнему позволяет любому приложению на телефоне выключить или включить его VPN, после того как автор отклонил предложенное исправление</a><span class="d">19 декабря 2026 г.</span></li><li><a href="../../../ru/news/pars-vpn-open-proxy/">Лаборатория Datapavan: Pars VPN во время подключения держал на телефоне открытый прокси без пароля</a><span class="d">19 декабря 2026 г.</span></li><li><a href="../../../ru/news/hidden-vpn-families/">Исследование объединяет VPN-приложения с более чем 700 млн скачиваний в три семейства</a><span class="d">14 августа 2025 г.</span></li></ul></div>
+<div class="blk"><h2>Рубрики новостей</h2><ul><li><a href="../../../ru/news/category/spyware/">Шпионские программы и государственная слежка</a></li><li><a href="../../../ru/news/category/malware/">Вредоносные программы</a></li><li><a href="../../../ru/news/category/flaws/">Уязвимости и обновления</a></li><li><a href="../../../ru/news/category/data/">Данные, реклама и трекеры</a></li><li><a href="../../../ru/news/category/vpns/">VPN и инструменты обхода блокировок</a></li><li><a href="../../../ru/news/category/law/">Законы, решения судов и штрафы</a></li><li><a href="../../../ru/news/category/own-findings/">Собственные находки Datapavan</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">Новости</a>
 <a href="../../bots/">Что может видеть бот</a>

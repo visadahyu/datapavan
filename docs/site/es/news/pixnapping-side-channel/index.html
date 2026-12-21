@@ -247,6 +247,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -260,7 +275,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">Ir al contenido</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span class="ltr">Datapavan</span></a><nav><a href="../../#checks">Qué comprueba</a><a href="../../#limits">Qué no puede ver</a><a href="../../#plan">Qué puedes hacer</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">Preguntas</a><a href="../../#get">Consíguelo</a><a href="../../#names">Los nombres</a><a href="../../news/">Noticias</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="Idioma: Español">Español</summary><ul><li><a href="../../../news/pixnapping-side-channel/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/pixnapping-side-channel/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/pixnapping-side-channel/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/pixnapping-side-channel/" hreflang="es" lang="es" aria-current="true">Español</a></li><li><a href="../../../ru/news/pixnapping-side-channel/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/pixnapping-side-channel/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/pixnapping-side-channel/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/pixnapping-side-channel/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../es/news/">Todas las noticias</a></p>
 <h1 itemprop="headline">Pixnapping: una app de Android sin permisos podía leer las pantallas de otras apps</h1>
 <p class="meta"><time datetime="2025-10-13" itemprop="datePublished">13 de octubre de 2025</time></p><p class="tags">Categorías: <a href="../../../es/news/category/flaws/"><span itemprop="articleSection">Fallos y actualizaciones</span></a></p>
@@ -272,24 +287,38 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <h2 id="qué-pasó">Qué pasó</h2>
 <p>Investigadores de la Universidad de California en Berkeley, la Universidad de Washington, la Universidad de California en San Diego y la Universidad Carnegie Mellon publicaron Pixnapping el 13 de octubre de 2025, con un artículo para la ACM Conference on Computer and Communications Security de ese mes. Es una clase de ataques que permite a una app maliciosa de Android leer en secreto lo que muestran otras apps o sitios web.</p>
 <p>La app maliciosa abre la app objetivo, por ejemplo Google Authenticator, para que se dibuje su contenido; coloca ventanas semitransparentes sobre píxeles elegidos y les aplica la función de desenfoque de ventanas de Android; y mide el tiempo de dibujo mediante el canal lateral GPU.zip para averiguar el color de cada píxel, uno a uno. Después, el reconocimiento de texto sobre los píxeles recuperados reconstruye el contenido, como si la app hubiera hecho una captura de pantalla que no debería haber hecho. El artículo de los investigadores cifra la tasa de filtración en 0,6 a 2,1 píxeles por segundo, suficiente para robar los códigos de verificación en dos pasos de Google Authenticator en menos de 30 segundos mientras oculta el ataque al usuario. Los investigadores recuperaron datos de Gmail y de cuentas de Google en el navegador y de Signal, Google Authenticator, Venmo y Google Maps.</p>
-<p>Los investigadores avisaron a Google el 24 de febrero de 2025. Google calificó el fallo de gravedad alta y le asignó CVE-2025-48561. Su parche del boletín de seguridad de Android de septiembre de 2025 limitó cuántas actividades puede desenfocar una app, pero los investigadores encontraron una forma de sortearlo, que Google también calificó de gravedad alta. Un portavoz de Google dijo a The Register que el parche de septiembre «mitiga parcialmente» el problema y que llegaría un parche adicional en el boletín de diciembre de 2025. Por separado, los investigadores encontraron una forma de que una app sepa qué otras apps están instaladas, que Google calificó de gravedad baja y cerró como «Won&rsquo;t fix (Infeasible)».</p>
+<p>Los investigadores avisaron a Google el 24 de febrero de 2025. Google calificó el fallo de gravedad alta y le asignó CVE-2025-48561. Su parche del boletín de seguridad de Android de septiembre de 2025 limitó cuántas actividades puede desenfocar una app, pero los investigadores encontraron una forma de sortearlo, que Google también calificó de gravedad alta. Un portavoz de Google dijo a The Hacker News que el parche de septiembre «mitiga parcialmente» el problema y que llegaría un parche adicional en el boletín de diciembre de 2025. Por separado, los investigadores encontraron una forma de que una app sepa qué otras apps están instaladas, que Google calificó de gravedad baja y cerró como «Won&rsquo;t fix (Infeasible)».</p>
 <h2 id="a-quién-afecta">A quién afecta</h2>
 <p>Los investigadores demostraron el ataque en los Google Pixel 6, 7, 8 y 9 y el Samsung Galaxy S25, con Android 13 a 16. No han confirmado si están afectados los dispositivos de otros fabricantes, pero dicen que los mecanismos en que se basa suelen estar disponibles en todos los dispositivos Android. Cualquier app puede llevarlo a cabo, incluso una sin ningún permiso. Se puede robar cualquier cosa visible en la pantalla de la app objetivo; los secretos guardados que nunca se muestran, no.</p>
 <h2 id="qué-se-puede-hacer">Qué se puede hacer</h2>
 <p>El consejo de los investigadores a los usuarios es instalar los parches de seguridad de Android en cuanto estén disponibles. No conocen ninguna forma de que los desarrolladores de apps protejan a sus usuarios.</p>
 <h2 id="qué-se-discute-o-no-se-sabe">Qué se discute o no se sabe</h2>
-<p>No se sabe si Pixnapping se usa en ataques reales; Google dijo a The Register que no había visto pruebas de explotación en ataques reales. A octubre de 2025, ningún fabricante de chips gráficos se había comprometido a corregir el canal lateral GPU.zip. Uno de los investigadores dijo a The Register que Google seguía trabajando en correcciones completas y que los investigadores desconocían su estado. El boletín de seguridad de Android de Google de diciembre de 2025, leído para esta noticia, no menciona CVE-2025-48561, así que las fuentes leídas no muestran con qué identificador se publicó la corrección adicional ni si cierra el ataque.</p>
+<p>No se sabe si Pixnapping se usa en ataques reales; Google dijo a The Hacker News que no había visto pruebas de explotación en ataques reales. A octubre de 2025, ningún fabricante de chips gráficos se había comprometido a corregir el canal lateral GPU.zip. El boletín de seguridad de Android de Google de diciembre de 2025, leído para esta noticia, no menciona CVE-2025-48561, así que las fuentes leídas no muestran con qué identificador se publicó la corrección adicional ni si cierra el ataque.</p>
 <h2 id="fuentes">Fuentes</h2>
 <ul>
 <li>Investigadores de Pixnapping, <a href="https://www.pixnapping.com/">Pixnapping Attack</a>, última actualización el 13 de octubre de 2025.</li>
 <li>Alan Wang y otros, <a href="https://www.pixnapping.com/pixnapping.pdf">Pixnapping: Bringing Pixel Stealing out of the Stone Age</a>, el artículo de los investigadores para ACM CCS 2025.</li>
-<li>BleepingComputer, <a href="https://www.bleepingcomputer.com/news/security/new-android-pixnapping-attack-steals-mfa-codes-pixel-by-pixel/">informe sobre el ataque Pixnapping</a>, octubre de 2025.</li>
-<li>The Register, <a href="https://www.theregister.com/2025/10/13/android_pixnapping_attack_captures_2fa_codes/">Android Pixnapping attack can capture app data like 2FA info</a>, 13 de octubre de 2025.</li>
+<li>The Hacker News, <a href="https://thehackernews.com/2025/10/new-pixnapping-android-flaw-lets-rogue.html">New Pixnapping Android Flaw Lets Rogue Apps Steal 2FA Codes Without Permissions</a>, 14 de octubre de 2025.</li>
 <li>Android, <a href="https://source.android.com/docs/security/bulletin/2025-12-01">Android Security Bulletin, December 2025</a>, publicado el 1 de diciembre de 2025.</li>
 </ul>
 
 <p class="back end"><a href="../../../es/news/">Todas las noticias</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>En esta página</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#contexto">Contexto</a></li>
+    <li><a href="#qué-pasó">Qué pasó</a></li>
+    <li><a href="#a-quién-afecta">A quién afecta</a></li>
+    <li><a href="#qué-se-puede-hacer">Qué se puede hacer</a></li>
+    <li><a href="#qué-se-discute-o-no-se-sabe">Qué se discute o no se sabe</a></li>
+    <li><a href="#fuentes">Fuentes</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>Más en esta categoría</h2><p class="d"><a href="../../../es/news/category/flaws/">Fallos y actualizaciones</a></p><ul><li><a href="../../../es/news/v2rayng-tasker-receiver/">El código de v2rayNG sigue permitiendo que cualquier app del teléfono detenga o inicie su VPN, después de que su creador rechazara una corrección propuesta</a><span class="d">19 de diciembre de 2026</span></li><li><a href="../../../es/news/pars-vpn-open-proxy/">Laboratorio de Datapavan: Pars VPN ejecutaba en el teléfono un proxy abierto, sin contraseña, mientras estaba conectado</a><span class="d">19 de diciembre de 2026</span></li><li><a href="../../../es/news/candiru-wechat-zero-click/">Citizen Lab halla un exploit sin clic para WeChat en Android que Candiru parece haber producido; corregido en la 8.0.80</a><span class="d">17 de diciembre de 2026</span></li><li><a href="../../../es/news/kryptos-logic-intellexa-exploits/">Amnistía atribuye a una empresa estadounidense, Kryptos Logic, exploits de día cero usados con el software espía Predator</a><span class="d">14 de diciembre de 2026</span></li><li><a href="../../../es/news/whatsapp-november-flaws/">WhatsApp corrige tres fallos; uno de la app para Android pudo usarse con mensajes de estafa</a><span class="d">20 de noviembre de 2026</span></li></ul></div>
+<div class="blk"><h2>Categorías de noticias</h2><ul><li><a href="../../../es/news/category/spyware/">Software espía y vigilancia estatal</a></li><li><a href="../../../es/news/category/malware/">Malware</a></li><li><a href="../../../es/news/category/flaws/">Fallos y actualizaciones</a></li><li><a href="../../../es/news/category/data/">Datos, publicidad y rastreadores</a></li><li><a href="../../../es/news/category/vpns/">VPN y herramientas para eludir bloqueos</a></li><li><a href="../../../es/news/category/law/">Leyes, sentencias y multas</a></li><li><a href="../../../es/news/category/own-findings/">Hallazgos propios de Datapavan</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">Noticias</a>
 <a href="../../bots/">Qué puede ver un bot</a>

@@ -1,0 +1,15 @@
+# BH2's spike's system images (lab/sensor-log, .github/workflows/sensor-spike.yml): the google_apis x86_64 image of each
+# Android version the spike runs on (DESIGN §13.3, BH2: 10, 11, 12, 14, 15, 16 and 17), pinned as scripts/emulator-images.tsv
+# pins CI's, by its revision, its archive's SHA-1 and size, and the device's ro.build.fingerprint; scripts/emulator-image.sh
+# reads this table where EMULATOR_IMAGES names it. The rows of 10, 12, 14, 15 and 17 are CI's own. Android 11's and 16's are
+# the revisions of the gaps lab's local images (sdkmanager's package.xml: 16 and 7), their archives' SHA-1 and size as
+# Google's SDK repository lists them (sys-img/google_apis, the listing sdkmanager kept on 2026-10-28, the same that gave
+# CI's rows), and the fingerprints those images' emulators reported in the gaps lab's runs (docs/platform-gaps/runs).
+# android	api	package	revision	archive	sha1	bytes	fingerprint
+10	29	android-29	13	x86_64-29_r13.zip	50c2953ab13f312ed797a961577ee74a911d087d	1314706136	google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys
+11	30	android-30	16	x86_64-30_r16.zip	6ae21030eaadc041078444d3798e4b399f3e787d	1438186618	google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys
+12	31	android-31	14	x86_64-31_r14.zip	9aedd3e85cad7a479146f6858f4a94840c2a3f29	1470822277	google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys
+14	34	android-34	14	x86_64-34_r14.zip	e0f6c9a0691aa27bd597d0deb1bcfdc943ac8ca7	1563721130	google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys
+15	35	android-35	9	x86_64-35_r09.zip	0103e6dab21290c4b9d16550a3ce99476f884eef	1738815903	google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+16	36	android-36	7	x86_64-36_r07.zip	c6bf44bdcd885bb902b4ba752d111a073ad7a817	1895447397	google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
+17	37.0	android-37.0	8	x86_64-37.0_r08.zip	a266cfbcf4d6c769b166c0af4d68eff0e4f4a5e3	2143899425	google/sdk_gphone64_x86_64/emu64xa:17/CE2A.260420.051.A3/16571990:userdebug/dev-keys

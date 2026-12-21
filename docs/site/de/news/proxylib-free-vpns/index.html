@@ -247,6 +247,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -260,7 +275,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">Zum Inhalt springen</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span class="ltr">Datapavan</span></a><nav><a href="../../#checks">Was es prüft</a><a href="../../#limits">Was es nicht sieht</a><a href="../../#plan">Was Sie tun können</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">Fragen</a><a href="../../#get">Download</a><a href="../../#names">Die Namen</a><a href="../../news/">Neuigkeiten</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="Sprache: Deutsch">Deutsch</summary><ul><li><a href="../../../news/proxylib-free-vpns/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/proxylib-free-vpns/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/proxylib-free-vpns/" hreflang="de" lang="de" aria-current="true">Deutsch</a></li><li><a href="../../../es/news/proxylib-free-vpns/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/proxylib-free-vpns/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/proxylib-free-vpns/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/proxylib-free-vpns/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/proxylib-free-vpns/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../de/news/">Alle Neuigkeiten</a></p>
 <h1 itemprop="headline">Kostenlose VPN-Apps bei Google Play machten Telefone heimlich zu Proxys</h1>
 <p class="meta"><time datetime="2024-03-26" itemprop="datePublished">26. März 2024</time></p><p class="tags">Kategorien: <a href="../../../de/news/category/vpns/"><span itemprop="articleSection">VPNs und Umgehungswerkzeuge</span></a>, <a href="../../../de/news/category/malware/"><span itemprop="articleSection">Schadsoftware</span></a></p>
@@ -268,27 +283,42 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/de/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">Die Forscher von HUMAN listeten 28 Apps bei Google Play auf, darunter 17 kostenlose VPNs, die Android-Geräte über eine versteckte Code-Bibliothek, PROXYLIB, zu Proxy-Knoten machten; ein SDK namens LumiApps kann sie ebenfalls laden. Die Apps wurden aus Google Play entfernt, und laut Malwarebytes schützt Play Protect Nutzer nun vor PROXYLIB.</p><p>Ein kostenloses VPN kann Ihre Verbindung für den Datenverkehr anderer nutzen, und die Anzeichen sind womöglich nur langsames Internet oder gesperrte Seiten.</p><p><b>Umstritten:</b> Die Verbindung zum Proxy-Verkäufer Asocks ist die eigene Einschätzung von HUMAN, und es ist unklar, wie viel die Entwickler der Apps wussten.</p>
 <h2 id="hintergrund">Hintergrund</h2>
-<p>Ein Residential-Proxy-Netz verkauft die Nutzung der Internetanschlüsse gewöhnlicher Menschen, damit der Datenverkehr seiner Kunden von Heimadressen zu kommen scheint. HUMAN, ein Sicherheitsunternehmen, merkt an, dass Kriminelle solche Netze nutzen, um Password Spraying, Werbebetrug und Credential Stuffing zu verschleiern, und dass manche dieser Netze aufgebaut werden, indem versteckter Code in Apps gesteckt wird, die Menschen unwissentlich installieren.</p>
+<p>Ein Residential-Proxy-Netz verkauft die Nutzung der Internetanschlüsse gewöhnlicher Menschen, damit der Datenverkehr seiner Kunden von Heimadressen zu kommen scheint. Malwarebytes merkt an, dass Kriminelle solche Netze für Werbebetrug, Password Spraying und Credential Stuffing nutzen. The Hacker News ergänzt, dass manche dieser Netze entstehen, indem Menschen dazu gebracht werden, Apps zu installieren, die ihre Geräte zu einem Teil des Netzes machen.</p>
 <h2 id="was-geschah">Was geschah</h2>
-<p>Das Satori-Team von HUMAN fand 28 Apps bei Google Play mit einer versteckten Code-Bibliothek, die es PROXYLIB nannte und die die Telefone, auf denen sie liefen, zu Proxy-Knoten machte. Malwarebytes berichtet, dass 17 der 28 kostenlose VPNs waren.</p>
-<p>Startete eine dieser Apps, registrierte sie das Telefon bei einem Steuerserver und öffnete eine dauerhafte Verbindung, über die der Webverkehr anderer Menschen weitergeleitet wurde, ohne dass der Nutzer davon wusste. Der Code startete mit dem Telefon neu und lief als Vordergrunddienst, um aktiv zu bleiben.</p>
-<p>HUMAN fand außerdem ein SDK, LumiApps, mit dem sich PROXYLIB laden lässt. App-Hersteller konnten es in ihre Apps einbauen, und jeder konnte die Installationsdatei einer App hochladen, um das SDK ohne den Quellcode hinzufügen zu lassen. HUMAN fand Hunderte Apps mit dem SDK in App-Verzeichnissen Dritter, meist veränderte Versionen bekannter Apps, und mehrere Entwickler, die es in Apps bei Google Play eingebaut hatten. HUMAN brachte PROXYLIB außerdem mit Asocks in Verbindung, einem Unternehmen, das Zugang zu Proxy-Knoten verkauft, berichtet Malwarebytes.</p>
+<p>Das Satori-Team des Sicherheitsunternehmens HUMAN fand 28 Apps bei Google Play mit einer versteckten Code-Bibliothek, die es PROXYLIB nannte und die die Telefone, auf denen sie liefen, zu Proxy-Knoten machte. Malwarebytes berichtet, dass 17 der 28 kostenlose VPNs waren.</p>
+<p>Die Apps nahmen Kontakt zu einem entfernten Server auf, meldeten das Telefon im Proxy-Netz an und bearbeiteten Anfragen, die von dort kamen, ohne dass der Nutzer davon wusste, berichtet The Hacker News.</p>
+<p>HUMAN fand außerdem ein SDK, LumiApps, mit dem sich PROXYLIB laden lässt. App-Hersteller konnten es in ihre Apps einbauen, und The Hacker News berichtet, dass LumiApps auch jeden die Installationsdatei einer App hochladen ließ, selbst die einer legitimen App, um das SDK hinzufügen zu lassen. HUMAN fand Hunderte Apps in App-Verzeichnissen Dritter, die LumiApps offenbar nutzten, berichtet Malwarebytes. HUMAN brachte PROXYLIB außerdem mit Asocks in Verbindung, einem Unternehmen, das Zugang zu Proxy-Knoten verkauft, berichtet Malwarebytes.</p>
 <p>Nach der Forschung von HUMAN wurden die 28 Apps aus Google Play entfernt. Laut Malwarebytes schützt Google Play Protect, auf Android-Geräten mit Google-Play-Diensten standardmäßig aktiv, Nutzer nun automatisch vor PROXYLIB.</p>
 <h2 id="wer-betroffen-ist">Wer betroffen ist</h2>
-<p>Android-Nutzer, die eine der 28 Apps aus Google Play installiert haben, die meisten davon kostenlose VPNs, oder eine der veränderten Apps mit dem SDK von LumiApps von Websites Dritter. Die Liste der Paketnamen von HUMAN enthält Apps wie com.okovpn.app, com.yellowflashvpn, com.fastflyvpn und com.turbotunnelvpn.</p>
+<p>Android-Nutzer, die eine der 28 Apps aus Google Play installiert haben, die meisten davon kostenlose VPNs, oder eine der veränderten Apps mit dem SDK von LumiApps von Websites Dritter.</p>
 <h2 id="was-man-tun-kann">Was man tun kann</h2>
-<p>Malwarebytes rät, jede der aufgeführten Apps zu deinstallieren, die vor ihrer Entfernung aus Google Play installiert wurde, keine Apps von Websites Dritter zu installieren und keine kostenlosen VPNs zu installieren. Es merkt an, dass Betroffene langsames Internet bemerken könnten, weil andere ihre Bandbreite nutzen, und dass ihre IP-Adresse irgendwann von Websites gesperrt werden könnte. HUMAN verweist auf Google Play Protect, das auf Geräten mit Google-Play-Diensten standardmäßig aktiv ist.</p>
+<p>Malwarebytes rät, jede der aufgeführten Apps zu deinstallieren, die vor ihrer Entfernung aus Google Play installiert wurde, keine Apps von Websites Dritter zu installieren und keine kostenlosen VPNs zu installieren. Es merkt an, dass Betroffene langsames Internet bemerken könnten, weil andere ihre Bandbreite nutzen, und dass ihre IP-Adresse irgendwann von Websites gesperrt werden könnte.</p>
 <h2 id="was-umstritten-oder-unbekannt-ist">Was umstritten oder unbekannt ist</h2>
-<p>Die Verbindung zu Asocks ist eine Einschätzung von HUMAN: Es sagt, es gehe davon aus, dass die Betreiber den Zugang über Asocks verkaufen. Die Website von Asocks gibt keine Auskunft darüber, wie seine Residential Proxys beschafft werden, merkt HUMAN an. Wie viel der Entwickler jeder App wusste, ist nicht klar: Der Dienst von LumiApps erlaubte es jedem, das SDK in eine bestehende App einzufügen. Wie viele Telefone eingebunden wurden, steht nicht im Bericht von HUMAN.</p>
+<p>Die Verbindung zu Asocks ist eine Einschätzung von HUMAN, von der es laut eigener Aussage gegenüber Help Net Security in hohem Maße überzeugt ist. Es merkte auch an, dass die Website von Asocks keine Auskunft darüber gibt, wie seine Residential Proxys beschafft werden. Wie viel der Entwickler jeder App wusste, ist nicht klar: Laut HUMAN konnte ein Entwickler LumiApps nutzen, ohne zu wissen, was es im Hintergrund tat. Die Quellen sagen nicht, wie viele Telefone eingebunden wurden, und The Hacker News zählt 29 Apps, nicht 28.</p>
 <h2 id="quellen">Quellen</h2>
 <ul>
-<li>BleepingComputer, <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/">Bericht über die kostenlosen VPN-Apps bei Google Play, die Telefone zu Proxys machten</a>, März 2024.</li>
+<li>Help Net Security, <a href="https://www.helpnetsecurity.com/2024/03/26/smartphone-apps-proxy-network/">Apps secretly turning devices into proxy network nodes removed from Google Play</a>, 26. März 2024.</li>
 <li>Malwarebytes, <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies">Free VPN apps turn Android phones into criminal proxies</a>, 1. April 2024.</li>
-<li>HUMAN Satori Threat Intelligence, <a href="https://www.humansecurity.com/learn/blog/satori-threat-intelligence-alert-proxylib-and-lumiapps-transform-mobile-devices-into-proxy-nodes/">PROXYLIB and LumiApps Transform Mobile Devices into Proxy Nodes</a>, 26. März 2024.</li>
+<li>The Hacker News, <a href="https://thehackernews.com/2024/04/malicious-apps-caught-secretly-turning.html">Malicious Apps Caught Secretly Turning Android Phones into Proxies for Cybercriminals</a>, 1. April 2024.</li>
 </ul>
 
 <p class="back end"><a href="../../../de/news/">Alle Neuigkeiten</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>Auf dieser Seite</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#hintergrund">Hintergrund</a></li>
+    <li><a href="#was-geschah">Was geschah</a></li>
+    <li><a href="#wer-betroffen-ist">Wer betroffen ist</a></li>
+    <li><a href="#was-man-tun-kann">Was man tun kann</a></li>
+    <li><a href="#was-umstritten-oder-unbekannt-ist">Was umstritten oder unbekannt ist</a></li>
+    <li><a href="#quellen">Quellen</a></li>
+  </ul>
+</nav></div>
+<div class="blk"><h2>Mehr aus dieser Kategorie</h2><p class="d"><a href="../../../de/news/category/vpns/">VPNs und Umgehungswerkzeuge</a></p><ul><li><a href="../../../de/news/pars-vpn-open-proxy/">Datapavans Labor: Pars VPN betrieb auf dem Telefon einen offenen Proxy ohne Passwort, solange es verbunden war</a><span class="d">19. Dezember 2026</span></li><li><a href="../../../de/news/v2rayng-tasker-receiver/">Der Code von v2rayNG lässt weiterhin jede App auf dem Telefon sein VPN beenden oder starten, nachdem sein Entwickler eine vorgeschlagene Korrektur abgelehnt hat</a><span class="d">19. Dezember 2026</span></li><li><a href="../../../de/news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash und Clash Mi sind standardmäßig so eingestellt, dass sie für manche DNS-Anfragen Server von Alibaba oder Tencent nutzen</a><span class="d">19. Dezember 2026</span></li><li><a href="../../../de/news/hidden-vpn-families/">Studie ordnet VPN-Apps mit über 700 Millionen Downloads drei Familien zu</a><span class="d">14. August 2025</span></li></ul></div>
+<div class="blk"><h2>Kategorien der Neuigkeiten</h2><ul><li><a href="../../../de/news/category/spyware/">Spähsoftware und staatliche Überwachung</a></li><li><a href="../../../de/news/category/malware/">Schadsoftware</a></li><li><a href="../../../de/news/category/flaws/">Sicherheitslücken und Updates</a></li><li><a href="../../../de/news/category/data/">Daten, Werbung und Tracker</a></li><li><a href="../../../de/news/category/vpns/">VPNs und Umgehungswerkzeuge</a></li><li><a href="../../../de/news/category/law/">Gesetze, Urteile und Bußgelder</a></li><li><a href="../../../de/news/category/own-findings/">Eigene Befunde von Datapavan</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">Neuigkeiten</a>
 <a href="../../bots/">Was ein Bot sehen kann</a>

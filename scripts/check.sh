@@ -289,6 +289,17 @@ lab_gates() {
         "$ROOT"/build/gaps-observer/gaps-observer.apk "$ROOT"/build/gaps-observer-peer/gaps-observer-peer.apk
     echo "== Lab: the release check's lab strings cover every lab app"
     python3 -I "$ROOT/scripts/check-lab-classes.py" --self-test --lab "$ROOT/lab"
+    # BH2's spike of the sensor log (docs/spikes/2026-12-bh2-sensor-log.md): its fixture, built both ways, asks for nothing
+    # beyond its list and its traffic names no recording (its build refuses both); the check of a run, on made-up runs; the
+    # lab's peer, on this computer's loopback; the run script's syntax.
+    echo "== Lab: BH2's sensor fixture builds with the SDK's tools alone, and the spike's tools pass their self-tests"
+    "$ROOT/lab/sensor-fixture/build.sh" >/dev/null
+    "$ROOT/lab/sensor-fixture/build.sh" --lab-phone >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/sensor-fixture/sensor-fixture.apk \
+        "$ROOT"/build/sensor-fixture/sensor-fixture-second.apk
+    python3 -I "$ROOT/lab/sensor-log/check.py" --self-test
+    python3 -I "$ROOT/lab/sensor-log/peer.py" --self-test
+    bash -n "$ROOT/lab/sensor-log/run.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
