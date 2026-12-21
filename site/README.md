@@ -58,6 +58,10 @@ its amendment of 2026-12-21 is how the news is shown.
 - **The item's page** (`layouts/news/page.html`) carries microdata, a `NewsArticle` with only what the page shows:
   headline, the date published, the date of a correction, the language, the categories, and the project as publisher;
   never an author.
+- **The item's side column** (`_partials/news-side.html`, the maintainer's choice of 2026-12-21 after a reading of six
+  news sites): the text at 35em, about seventy characters a line, and on a screen of 68rem or more a column at the
+  page's far side with the body's sections (where the item has a body), up to five more items of its first category,
+  and every category; below 68rem it follows the text. Links only, outside the `NewsArticle`.
 - **The search** is the site's one script, `assets/news-search.js`, the project's own, with no library: on the news's
   list and category pages only, deferred, with a Subresource Integrity hash. It is a narrow exception to the rule of no
   script, decided by the maintainer (ADR 0063, amendment 1, point 4): the box stays `hidden` unless the script runs, so

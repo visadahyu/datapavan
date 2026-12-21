@@ -247,6 +247,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -260,7 +275,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">Aller au contenu</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span class="ltr">Datapavan</span></a><nav><a href="../../#checks">Ce qu’il vérifie</a><a href="../../#limits">Ce qu’il ne voit pas</a><a href="../../#plan">Ce que vous pouvez faire</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">Questions</a><a href="../../#get">L’obtenir</a><a href="../../#names">Les noms</a><a href="../../news/">Actualités</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="Langue: Français">Français</summary><ul><li><a href="../../../news/meta-facebook-gallery-fine/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/meta-facebook-gallery-fine/" hreflang="fr" lang="fr" aria-current="true">Français</a></li><li><a href="../../../de/news/meta-facebook-gallery-fine/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/meta-facebook-gallery-fine/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/meta-facebook-gallery-fine/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/meta-facebook-gallery-fine/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/meta-facebook-gallery-fine/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../../fa/news/meta-facebook-gallery-fine/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../fr/news/">Toutes les actualités</a></p>
 <h1 itemprop="headline">L’Italie inflige à Meta une amende de 805 millions d’euros pour l’accès de l’appli Facebook pour Android aux galeries de photos</h1>
 <p class="meta"><time datetime="2026-11-14" itemprop="datePublished">14 novembre 2026</time></p><p class="tags">Catégories : <a href="../../../fr/news/category/law/"><span itemprop="articleSection">Lois, décisions de justice et amendes</span></a>, <a href="../../../fr/news/category/data/"><span itemprop="articleSection">Données, publicité et traqueurs</span></a></p>
@@ -269,7 +284,12 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <p class="lede">L’autorité italienne de protection des données, le Garante, a constaté qu’une fonction de Facebook pour Android suggérant des photos et vidéos de la galerie du téléphone, disponible depuis 2023 et activée par défaut, lisait les photos, les vidéos et leurs métadonnées sans consentement spécifique. L’accès à la galerie était demandé une seule fois pour toute l’appli, après un avis vague. Sous 60 jours, Meta doit demander séparément l’accord pour cette fonction et la laisser désactivée par défaut.</p><p>Une fois l’accès complet aux photos accordé, selon le Garante, une appli peut en général lire toute la photothèque de façon permanente, et ni l’utilisateur ni l’autorité ne peuvent vérifier ce qu’elle utilise réellement.</p><p><b>Contesté :</b> Meta a dit à Reuters que la fonction ne marche qu’après que l’utilisateur a accordé sur son appareil une autorisation qu’il peut modifier à tout moment, et a soutenu que l’autorité irlandaise aurait dû traiter le dossier ; le Garante a répondu que les règles ePrivacy ne prévoient pas de guichet unique. La procédure ne portait pas sur l’entraînement éventuel d’une IA avec le contenu des galeries, que Meta dément.</p>
 <p class="src">Source : <a href="https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080" rel="noreferrer">Garante Privacy</a> · <a href="https://securityaffairs.com/203174/laws-and-regulations/meta-fined-e805-million-in-italy-over-facebooks-default-photo-gallery-access.html" rel="noreferrer">Security Affairs</a></p>
 <p class="back end"><a href="../../../fr/news/">Toutes les actualités</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>Plus dans cette catégorie</h2><p class="d"><a href="../../../fr/news/category/law/">Lois, décisions de justice et amendes</a></p><ul><li><a href="../../../fr/news/xandr-grindr-norway/">L’amende record de la Norvège frappe Xandr, de Microsoft, pour les données publicitaires d’utilisateurs de Grindr</a><span class="d">12 octobre 2026</span></li><li><a href="../../../fr/news/android-idle-data-verdict/">Un jury ordonne à Google de payer 314,6 millions de dollars pour des données envoyées par des téléphones Android inactifs</a><span class="d">1 juillet 2025</span></li><li><a href="../../../fr/news/ftc-x-mode-location/">La FTC interdit à X-Mode de vendre des données de position sensibles collectées par des applis</a><span class="d">9 janvier 2024</span></li></ul></div>
+<div class="blk"><h2>Catégories d’actualités</h2><ul><li><a href="../../../fr/news/category/spyware/">Logiciels espions et surveillance d’État</a></li><li><a href="../../../fr/news/category/malware/">Logiciels malveillants</a></li><li><a href="../../../fr/news/category/flaws/">Failles et mises à jour</a></li><li><a href="../../../fr/news/category/data/">Données, publicité et traqueurs</a></li><li><a href="../../../fr/news/category/vpns/">VPN et outils de contournement</a></li><li><a href="../../../fr/news/category/law/">Lois, décisions de justice et amendes</a></li><li><a href="../../../fr/news/category/own-findings/">Découvertes de Datapavan</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">Actualités</a>
 <a href="../../bots/">Ce qu’un bot peut voir</a>

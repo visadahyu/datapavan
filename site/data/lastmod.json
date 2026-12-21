@@ -29,31 +29,31 @@
  },
  "/ar/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "4cab462544911a4e36269c44466a6144a4c1741b1b972015c2788adf96e3e074"
+  "sha256": "cc2b8514a11e39822579f2282082f0aa49bd2bba893302756578afcc231a9f8c"
  },
  "/ar/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "384565a666b13b7b0ab320c38dd8d011c087b35005750badc2655690d60aefea"
+  "sha256": "a1ff4c406614cc2f8b6eac4c665fd7ef04b0353b234489cee180109cf94863a1"
  },
  "/ar/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "60fb8b47bec7e84cbc6b7386ab6a4d283d4eff202747c0111d54ecc35ed74580"
+  "sha256": "ae5cd53ac1e85546bfd3205b9b93edf3a4acdad19aa2a533bfdadc9c6087e784"
  },
  "/ar/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "6471071e32bce98d0078c57b2934fa8ca94ed5bc6273fe682bd57368ad2760c2"
+  "sha256": "ec73d905fc4339f1bb3e84cfb1de9d1f099ea3f86ab7fde1310220dbb74c3992"
  },
  "/ar/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "cab2863c7a5e5eada2850738e45099f0fd3360ae184cabe4312c1ac6cfc82aef"
+  "sha256": "aaa8a13ef7046bd04ff85d1b175e1eddfa9cfcfd34542f7e6472e86e064973b3"
  },
  "/ar/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "59b3f3236a2cb1502103bc3153782c99a7e7aa762771670c2827a1eac3516928"
+  "sha256": "bf4de10081eb5c6389ead5a30b78fd912500f4142fe9c343e26975f4e55d8b01"
  },
  "/ar/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "5f236e1849e1e7479ada9b18c0a8c3ee6b5ced2adbc2c145d69fffb45f3dedd1"
+  "sha256": "08d5223f45800eaecd69902354398187859dca5d7a160a7ccf44a2324f2de40c"
  },
  "/ar/news/category/data/": {
   "date": "2026-12-21",
@@ -85,123 +85,123 @@
  },
  "/ar/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "acef5b852f96addc99afb55be7826a5b6ba710600af036dfef051a5511bbe92b"
+  "sha256": "69c1a377e0544b5064bc339774c8315a51d10b28e7bfd6d18b30e9795dde9540"
  },
  "/ar/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "acab663be042ced21bcf4487ac3cbad105dc593bab48a30f4460f1a5754f15a8"
+  "sha256": "f954e4f82c10ce439af1a8bd098191b7d70fd7900d6e04c84fd570c6e3f3ca08"
  },
  "/ar/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "331238d3db857cc496beefb7c7b81bdbe664d027b19e3dc2e9282d07ec9310e1"
+  "sha256": "25bcc136701dc1b5d8d521482fac27b235359da3c7b879b5a48953d9d7d55577"
  },
  "/ar/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "9835b4be59bb6b942cb5254c73e3622ef338b9cbf9e7ff04a5e5427ea5e84f5c"
+  "sha256": "39094b76daa67808d9946824d7c5bab386e2e4317fa2611e4b7898af0ac69fdf"
  },
  "/ar/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "41782b31cc083f59fa5a8cce0202289245d2a140c2cb8487ab6bc89a064f24e7"
+  "sha256": "efa8525048ac02d53ce2aca49ca2912f9eaf1db8da8d2a3971208f3faf07a048"
  },
  "/ar/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "c116a62974112b7d7d0880a742637b7fab50aced76ea89354751affdb34aeccb"
+  "sha256": "27f1b54bcdd74b580cd9787a5f4356f0e27eb297e2b4e5e654d4ce1d6c2f0a36"
  },
  "/ar/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "46e1cccd749feb834ed2ea83b32887615a9b3c53ab5f99b952de8256157836fa"
+  "sha256": "57bdff151c2e233341d55e66e82cbca35b5b420d12ea32475ab6751fd7983ece"
  },
  "/ar/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "96d722ffe23ef2804f34f6b915ad07baf02e32b56ccdd74c347cd4ec66f62c16"
+  "sha256": "a890964505922d6dc0429d0a239f99cd4a551e3bf83cdce18fb82057845cb9f1"
  },
  "/ar/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "080a216c4dc838b0e76f85ec8a33bc96e415589dee780a364364dbdebb2471ff"
+  "sha256": "a91f36c34d873bac5c54cd780e46db7244954a763975b94fb11c11fc52636cbc"
  },
  "/ar/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "52aad560a043350d7851bbb57dcd4b91bf180aac0e7f54464ef10c859f10a0a2"
+  "sha256": "5772e2fde1bcb2de5b92881cca0c73266ce0781d1be2647b74a742c8a00c1c44"
  },
  "/ar/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "bfef50c13b4e2988c6434b658503b1ba57e6647154dcb3bb24eec5dab623fb97"
+  "sha256": "982cc8d0f153d8806cb064d105e45e7ed88df40d8bf4eb5d13f29998157cf5ec"
  },
  "/ar/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "a5719b12f9d7cfb93b80aca58ab90c1de74763ad06186808a34e138713c45543"
+  "sha256": "5baeed2a02a94fd23f0279db17a0883ebd130e8f88ee50ee7e8f2a2963c1d976"
  },
  "/ar/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "d4be8f6989dbb05ab8de62d051e1ae509ada912101830fb4d1cdc3186cc4a9b9"
+  "sha256": "ef5ce3027080dbd10fb1dce6fcd08068e78faf1a4f3b78da77db715f56b6d01f"
  },
  "/ar/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "6f39a681583acc78801b3b40a5e47f1408074b7990dc0387b2867a9b7df71003"
+  "sha256": "b3cfb4f37ff9bc5de29164319e4dd7f0ba71b4c811926d722d96257875933a97"
  },
  "/ar/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "12458eafce6198cfb639e34c5988c4fd819068c220f60351151ec59ef7a9d196"
+  "sha256": "82e534972cf3ee56da5f8c50b099518b834504359900b7b9954f1cceb8e468af"
  },
  "/ar/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "5f4b117146848ba28793d4c371f4d7c455b2a5ddc5e85515a256abbf3563bc74"
+  "sha256": "349dcfd64084cfa0140e04b3c78f08d0df03c632f5cc0e11180c84f8ab933fc9"
  },
  "/ar/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "c0de7f8440ce605cd2fcb7ec6426911b136c1dd7ce6e2be4ffc03f346be018f2"
+  "sha256": "d0776ab85ae69287bc4028d53ae1c266938144bc34a401f6887eb6c10b02a1d5"
  },
  "/ar/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "8f7a4ade778440c90ac5df0bbc4b04aa162a76bd1405a004cd64d08b296a3cc6"
+  "sha256": "7e6c02ed0dc3afc43bc7db6cb516f379f7f9dc2dc65d947c567a68f05c2df4e6"
  },
  "/ar/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "ead7fa0b5b0046ce6f4441c409f7ea145fd084f6a3c573a724aaa4f812c77d07"
+  "sha256": "8c6786c38e52a4bc1883420da0cca75a13bb7cddc9b93779dc66959fa02067d3"
  },
  "/ar/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "8df489d8e5b2af2db5ccaac9032885a074f2f2bd395d5cafebdb5d2ea4cec96e"
+  "sha256": "632fab4d35657e8c75f456cde167f076ba136ff9eeb78310c1103f62c8395a17"
  },
  "/ar/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "17a76645dd9856f0854ae2a177f9f03cb8bc15e5676d17a36b1b6af1bad313d8"
+  "sha256": "33c6d65babb084b2d6432c2c8b00a9b333019a0efe9b7c712777161d145d98d3"
  },
  "/ar/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "58cd9586c4a4cfd63efa4f9bf9c9a0845a90d3db14a45b61e32a2ea6308253be"
+  "sha256": "31cb59a4ffd163d09b236ae35abf3c1345b120b5155b276b6e6d65cc33e97b0e"
  },
  "/ar/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "72c30dc0d420476e284e44492e18f6dde77f3b7a7c3fd10c280021c3cc30db03"
+  "sha256": "3370a6c6d36a7acf8878f3d084bd9174e7f906084201237f371f35ca066977a6"
  },
  "/ar/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "1fe7dac950faf7f3319a1313ddc3cc1a817b32e513779a73229af43f24d6649f"
+  "sha256": "1191bfa4ea1a6c37d22999a2f1e1171b6e721ef552fb0b2fcde4ccbe95556293"
  },
  "/ar/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "de91326817d66ada05948105dad7cba1e69cd0dc121ba9d6dd4fad80c06950cd"
+  "sha256": "c529a809122c6aab80f3d5de303995176b239204e37193d8b45905047e416cef"
  },
  "/ar/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "b79ee6553480bcdba2efbaab8661c5c7712466f20207ee0f91125929fcbb0791"
+  "sha256": "de58d2e6a34fe66b7207ca30ece711ea7e37297355becac2a2ec65980f34b461"
  },
  "/ar/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "b87052dfefb2a4a4a6e620ee80318be8538b1afa452a1063f2f26f580a67db06"
+  "sha256": "817551f84a6b037a5ffa872c0eff442770b624fd3cadf131d721f19e5283dcbe"
  },
  "/ar/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "96042bc03c44bbeb72502678416d9a29ba23f47c474197f663d52d2591663a3f"
+  "sha256": "2286d06f8c0dd2dab4a0719b68c3cdcb866186602107a53cde4474e3ed71cc9c"
  },
  "/ar/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "5b6ab40cf6e1ecccec49c93d13db7f4312307027cfc468e158355d4a3f5343b0"
+  "sha256": "19bc03c842953bc1843c0d096b1ef8316848fe0288cd30515aa621fa260405ae"
  },
  "/ar/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "c8e76dc276df1724d2bca11938dba039569fa8c67d7760efe5521f9d4cadcceb"
+  "sha256": "39d18d81cf37e4d9a4e90c3432bb48ad2303d3524f33fec80d5d2b72e505c43a"
  },
  "/ar/phone-search/": {
   "date": "2026-12-11",
@@ -237,31 +237,31 @@
  },
  "/de/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "c675ee8f77a9a117b46b9f86ea14d1c7abc5f74d15d68d499cc6c551f3507085"
+  "sha256": "dd7b524e966ccf86b539c5539a737d89c94f0dcb8a800ae017dc250fdb265eb7"
  },
  "/de/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "fefc89e07e5ee153253ceb900175c664ea740321b6645b4c8302938a057ddcde"
+  "sha256": "43e0083524748fde1812a3a91e1e6f99dc4687adc6d2d28682a7a13511617624"
  },
  "/de/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "10b26bc134df2f78707eb8e252052dd54355adfc15de0884f03b76f3fad8a879"
+  "sha256": "a9b836033af582ad5712a77c2b5add666282f68569fbee76a02a0ce1f52734f2"
  },
  "/de/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "8e4ae2c32c1d59d8f516a5a5b46d7eadfe912c44d8170517358c0d6140830ff4"
+  "sha256": "1ded574cdfcbfa777400e69771c697f722f0c05b6f151a75f08eaed3cf334125"
  },
  "/de/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "b1010066d21b76a3e1099fbad2631764c5d1cf48bd7c233431bf759e2e1698c9"
+  "sha256": "4560aecf185ecb7b9775773f085aa89e0a36833ae79295baeb4f98f22f125d2a"
  },
  "/de/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "f0de5c8eddead240333abe28259009fd25f9183e9103e642b4317834924a0bb9"
+  "sha256": "eb87d7a59fbfff2e6919f2fd4636c6107f391e1821fa353d9ad9cf0fdc1bdd28"
  },
  "/de/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "e3ed6dbbc676278a9accd808ab774ddd360bcb46d1a9cfc4e6af834e8765b3ed"
+  "sha256": "1e846a6cdc1102b81d57e029cfdd6204652622efa65a29cd9d432f4a7b363790"
  },
  "/de/news/category/data/": {
   "date": "2026-12-21",
@@ -293,123 +293,123 @@
  },
  "/de/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "0c601d0d1546e3ccf114bce492c708772185141798c2f3b41d339580361138fc"
+  "sha256": "71ecea403ffa28fb8f92fff672feb3815bd5a8220e56c2d0135e3cd9be552ce9"
  },
  "/de/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "db03e3ababa188487b19329c096dd1a109eaed30dfd93eda1635fbf52cda4680"
+  "sha256": "98c08b5c5d3816fe3d2005120697f15c00229d8ae2b9f2266adb8b58d2134668"
  },
  "/de/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "df592240d27015e8fbd4c464469359a9a6eb2493e0cc081900b6704dd652821c"
+  "sha256": "9977fe315f4b1ab83d73e6ef48ba1cbc229975c518d588f6439d9e952a7d6745"
  },
  "/de/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "bff80d8b277a13ebacc9ed50dd4c9f0bbd03b28e73955637b6b5727cdd1d4497"
+  "sha256": "5f8cc97f0af9f9d2c9f7765c41f6679ffffafacae703509dd2d94b89f03c2a97"
  },
  "/de/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "8401b0dea8a893a22ae63f539c75e21d6690c41c43471976c824ece6a6f276fa"
+  "sha256": "cdde2bee0c8ea13f7927ceb0d3a193c9fc4094f95286dd97d1d59268d3aa8e7b"
  },
  "/de/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "ed4c35a14b56e58375c33445fa34cbfdb6966ac1cc2e93e298b286d99a461d63"
+  "sha256": "b125d8d70cc0d95123b5e88099c74a85afc962096142b947f8ed145caa434636"
  },
  "/de/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "fcf96ce943d9f88e9d4f1bf203ae5a6accda0b4ec08a612ce916fc3332ba61ba"
+  "sha256": "24a36a9f006a412ba472ede5ac66e39ec64c38cb4666c2fc7a7ef9fb301766da"
  },
  "/de/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "9c9c0a4b92e07a700835ef683cd1176036a0eafc5f489706700e87827e18f249"
+  "sha256": "2dba0ab92454cf134b46a31f0f1ce57b013936233807a9b085b3ae7c0bd43701"
  },
  "/de/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "d239c70d354af51d75492b7ff3a4f0a0e33d5e4a00382c5fc55a4f5b8b85722f"
+  "sha256": "caad74c09d59ebef415ec87f09f4f365190bfc7d8e10f671e3daebe49bbf533f"
  },
  "/de/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "88d6f248a8cc3a2c0359d768634fd9c03fcdd8e3ddb509b5e8b2cd4583c6cb43"
+  "sha256": "fb62c03c3184ff2ab0441d3c3167ff624373b264c8483bf5ad99e9ad8a6025bf"
  },
  "/de/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "fb91c59b60641a9ac00ba3ee0b7dc772a13b968f333c18acc087b3a75b408fe7"
+  "sha256": "cb328c27b0a6df0f4af4fe3094f9f60954d74456fd437eb0a3b6ad39783ab352"
  },
  "/de/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "56aa9685df14820b59a8a06693f8a5c90afdaf53e6e02f993375fd7376bef1e7"
+  "sha256": "4db5b6d35cb414f1e174dc0892188402e4f45bb3ca88bec420218fff08f0cae2"
  },
  "/de/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "1d103d2a36908f5ae7d76262732dd6b3e59945a2d2e54a81786320f75fee34d5"
+  "sha256": "b4494708aba92011c3bfcd6f76c5620d27cc4e95f2f0a14c15b685e2c046624e"
  },
  "/de/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "68683422ba9458547c3cbc18fa5c62e41824701514719452a9935a68dde0f1e0"
+  "sha256": "f67675960d73942918e49d470aafb1e600d19db0364106161613660282b97744"
  },
  "/de/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "3d1f31ecf8180a10d3c8c26141e0aef119c17e1d0daf8942468433143a4c82d1"
+  "sha256": "4b3563a6abed74d52c2b2e36686bd065cf7a12048d337e31e4675f161b76355c"
  },
  "/de/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "7e19668e54683c29ccfe27558baccef19c542a490fd1681029350c11848fc8e3"
+  "sha256": "7852997c90553e80340dddf2127d7dace0c0116ab9ecfe0acfd71499a63ce609"
  },
  "/de/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "876b208182963e59800e64cac7cfde2487b67f51733d6df41861096f36dcd5a2"
+  "sha256": "aea964f014d13d3da09c5a7109d8f08a47f6301249012939041d2d9dbf13a8ae"
  },
  "/de/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "5a35b26b78f9241a0458772426750499ffc9ea5c2abafedd1af829f83f03859a"
+  "sha256": "ba465326df9e113fdbbe77bf6bbcbdee948fbc149208f1bc670095b766338f09"
  },
  "/de/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "2983b0c0df132f4228a91220cd87778d136a8400027fb643f2487a73cc35f647"
+  "sha256": "c10a4f10f832a4c863971069ca5f2e7c75fe2636d320539daca4bd42904faa20"
  },
  "/de/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "041654565cb075fe8cee3879cb8fe9169985bcbba55735858b60ef875f50a587"
+  "sha256": "64a8bb55ef124b5b2dfb1ee3ada3c1c7655244a175f723a61004bce24864399c"
  },
  "/de/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "2d3078ca4b1d9dcb5e32c5ac66fbd527c67743574fe4e136820732a9f74287a7"
+  "sha256": "883d6bb0e4a2d8a83951300a1cd1c9c8f49d6c92ecf6d5df2b9bfd4716757f7b"
  },
  "/de/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "553e298c65722d569352331ee48ffdd7c13a4efaa0ad13f63424120bd6def4a0"
+  "sha256": "b3253eb06da14b305df08d1283a96eb32470b77d57e37650054f9d4ff47830af"
  },
  "/de/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "a322603b9fdd829c8664e7e4a9d6d769b987bb34b65552b4d1726dd8b26269d3"
+  "sha256": "8bd88eb5ca5fabe2ac8d2ba1ab20927c720b7e2a205232efaef2f59af7fd657f"
  },
  "/de/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "23f736c41b3f2784c9cdf4b95f7bfd11f8c2172ae18b28c5da5aa02fc81fe179"
+  "sha256": "5773eb4d89d1a5355fc07dabc5135df727219405f5356085003107d6f6dc5f24"
  },
  "/de/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "7093a64c2dd0510ce8bb688f05f026ae65288b33e0a45d83c4252418cf610dcc"
+  "sha256": "08c2e9bc647d260dc918d857259a7bb394089c31efaaa3d91c259df61fd04a45"
  },
  "/de/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "d7ba7be3bfbbf0ed52271ad9b0d943c8e397eaf03a022c5b8d923534cf50ddce"
+  "sha256": "9260db3c36b0443ecbbaa766572a7facaf2f93cd755b8127b54d5625ee56e8ac"
  },
  "/de/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "5a19042aaf4488d3bb423e5921c34e646f2aed5951960ceca03d58be6aa74b08"
+  "sha256": "b7105d385cc5ead63f8fa9c861108b5b861725a1a97c1dd159099c9a4e677525"
  },
  "/de/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "885ceb7ee7e9cc75fa8e6c75f6fb47451afd37c04d1fd42981b9315e06d6ddbe"
+  "sha256": "ab622cbe2623d7a4ea3d6a45886de680b146444273890188559780e638a7ee95"
  },
  "/de/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "42ff50a868d7311e0af203e71e3fdab758ddc3fabd718fd7878d7861777971a5"
+  "sha256": "bcfcdb3b1a949982854ef1b4c53e9a01b9b2eaea538d281a791b9b6a3c7ace6e"
  },
  "/de/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "d04e766eec5bf887383ce1878f74ed0245dc70cd9c5318cf6499293be69558bb"
+  "sha256": "1231cc708adefde5c6acc351452ae406876817ab9d70275554ba5d6247e24137"
  },
  "/de/phone-search/": {
   "date": "2026-12-11",
@@ -441,31 +441,31 @@
  },
  "/es/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "30ef5288a16567c624dce279caa56549a409a26c19e12db09821c44af417759a"
+  "sha256": "6df27531c749d9b178c011fb885d2151bc15a340e4523b6e85403bb07178779e"
  },
  "/es/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "626d1f8f061b37e215044bb381a195e505be33c0074d19208e2d4ebee840ec29"
+  "sha256": "a0f9fca4f8802c2b90ecced1b1543ea98c5ac29aa5f2a42235112ad513981e00"
  },
  "/es/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "e532b339c3f4dce4ea2ab0b9277beff9fd5ed25849794705a7a0ea7d58f1bc0e"
+  "sha256": "15a85e57f258940716d9d9148f1ec5a805df4edb31600acd20220fa2c6fc38c3"
  },
  "/es/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "2a236ef160a0ee3f757a054b886cd260f7d2d2fe780b0241a7914957decea892"
+  "sha256": "fc8634d0ecf650be93d23e62dce76788b2610f8066b6197a82c582d285863a9a"
  },
  "/es/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "73f0ce7a54370cdddbdd6179111771d9457b8aadfc8d8d3ed1886c47f6a2b527"
+  "sha256": "17e939e6fd75284acf848bbc9a1af84f395a405bb9544bb666218f947c35f7c4"
  },
  "/es/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "adb090f0e7c7f7f11d6c07f9f850547a6d12bd781ef597f6e1087eb751582175"
+  "sha256": "cb28f6d6ad58656070b6d7ba09f4aaf7d28e38e2acc73d46cc532d89521baa33"
  },
  "/es/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "de99abc45ab8c165a6508a6f4f6aa2e48314d30f8fe0c110e4a94f6c95b42b46"
+  "sha256": "9dc214ec9837b27a87df9e16a4e150db90b7816525ce71fcbbdfe48ccf8555c2"
  },
  "/es/news/category/data/": {
   "date": "2026-12-21",
@@ -497,123 +497,123 @@
  },
  "/es/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "ab80ae7546120c36430b5de2334dfd5c0d084f6c26eb376c51c96db13d3c1e49"
+  "sha256": "12f621763da3ad4bc6e6644cf3b36a52686a1f46bdc0b67e04cd97f80c238613"
  },
  "/es/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "ccba8e15a8999ceb0c92016864339b112bd13724aba67444cc3868f1769e3113"
+  "sha256": "bbc0a948a6aa46db522d07c9f8779df4f8135f5da1b36c5b8b29a5ec06396c8d"
  },
  "/es/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "00e6f3439c97915b6b926b5f73a43b18e522dd482c174e418ca6aff7295b0128"
+  "sha256": "7dbc33541995952f18c15e8460b98d8ee34d5ec246715ac13826b4b8183cb4db"
  },
  "/es/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "355faac3fd65e70322c826b3b470b1585466f28dc2534664ce1320097b3c0842"
+  "sha256": "cd0e7179353000f4a3ca6c28f545b2987db0bb7948b74aa440ffca946c6ce0ad"
  },
  "/es/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "bfbeda952b73c980a9a68d8b45a1d472ada5ae9bb4f4643a80e7b1f4d645fba0"
+  "sha256": "502cddb922953d532a5f383551eaf2cd00247295bfb77e4bb2c4105ee40e3955"
  },
  "/es/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "37628a1509fd51c09ccad84241faa6555bfb0bd856af00a4bfb1c15110378e38"
+  "sha256": "6ecd07c6a849922bf108277bfc101ea48024393a0025075bd66aea77efcd5c9d"
  },
  "/es/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "5574a10401f3eb03442bfad9c82347f5473aa604645130783bd1c6b8bb3d6982"
+  "sha256": "2825a88841900ac03e1533febd2528ef1e939d3a43d75b4d943782dfc9872d56"
  },
  "/es/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "0554663aca860df6d4e67531a698cd2f0c1d5c4a7d7c698458baeb32dccf8f38"
+  "sha256": "63c3d0b29aee6281fa3815309476a84bf9d7988f0cd3044ba68fc3cd274b0208"
  },
  "/es/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "d558cd0ae75ef397bd6fc10285afa478446bcd89a3deda97f1c9a4f554dfedaa"
+  "sha256": "671cda136bbdee154f3ab4b755e5821be71204f8b07fac02b833606dbdae426c"
  },
  "/es/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "1e3eede6b3d770893584029db62adbd65b63e39a6cf269f2e8f8488dc23eb73c"
+  "sha256": "bb58fabf10c3740bdbcd1aa027cc36187109f212073c83cbef8d309792cfbdf0"
  },
  "/es/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "a5ad752ee0534541db516237a1aa3832fc3c33aaa9f1fab3866689acdef7e710"
+  "sha256": "4c85d56cfefd384fb27d90e9d8013b962f2846c6fca8ab5fa68ddba32ab53eb9"
  },
  "/es/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "784335f62fa2f96caac66ab59f4730ba9418b09553da09f60ac4d7566c8e2335"
+  "sha256": "3675d5f65647956bae7c6aea141aae33ce1a68df8296b664e75c3cfe4e2598db"
  },
  "/es/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "8ce27107eb6c62b2cd1397f92d4c96b18b7704d75e8e5427390615c8c1c26c0f"
+  "sha256": "17a50f2a8d93bf95852562008ac4069c06065c350d333ce052511d7b1958038d"
  },
  "/es/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "3ceddd22577c0549a456fc8e83a140fd1319393c652dca3260bd30db31fe9fe7"
+  "sha256": "1a8d53ca3b39c2c32f3316f154505ea6a9b84e3ef1afafad8b79abb74b938b55"
  },
  "/es/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "95c8cb0a3611216f6eab1f6a80b7981b7951699e02fa0aa24b87542cc84ab610"
+  "sha256": "117de6d9bcd0ccd845b08dece6568ea02fdf62e395e7c23370db8822562a5bb1"
  },
  "/es/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "a7eee9d9a0a66cddbc806f78ff229c1a7b25ef334e1e13d7fc1e557d7c68eef9"
+  "sha256": "d60b1019a90595bf250c9bde90b1f9af7c92abb93db55b6fc95fedf39251b877"
  },
  "/es/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "6fbff1deb5d491d837084a36bbe1b8b52bd53f7457c34bf6b495bdd11f366637"
+  "sha256": "6d28aa940a1e49e7fc8a8135c83e7792e3e3b7ee58fd9ec1981da9166387ab3e"
  },
  "/es/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "294ad0cc93a4c778038b7ad755563b4846b72d2a217f7e28e6f3a870dce6e696"
+  "sha256": "8ce517c1cc9830c1f0d4332accfe38eef856ed720a873f4f061a054f88acb29b"
  },
  "/es/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "3d778324408645c70902d13899bbc68c0f215340e2b24006c93c10b342159dc1"
+  "sha256": "e670d100ecae2f6c49e018deb544d4d10a404751c1506406db6c71ed01abd73e"
  },
  "/es/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "366cdccdc0ab1c55604533b85f57ed6e80888556506dfbdb669e3a39bbfa4743"
+  "sha256": "b00ac0920c9631420919a4aa1688f8e0b67dacee6aebe5d0e818b1bd3c7bbd72"
  },
  "/es/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "4e02ec49dd07e3828fa2ade2b2e332b3d7af2fd930075e568df2c44a4f033aa6"
+  "sha256": "12195a43ed754474e6735496034803d9c7bd7d7dce0bc5b272247e1be6f36c5b"
  },
  "/es/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "342c4fa68c8d49c60b332ed6aad4f44f9d502244b8ac8cbee1f0b7d4ba8133fd"
+  "sha256": "7178f2245b1846a0cd30b0cc1d62ea9c75d255c097e7c31b31fecee682b35f5e"
  },
  "/es/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "9f5d81b86d3d306fa71d5b10ef629fa961f6ade1cc37df857b284b6646e62986"
+  "sha256": "8d0135cc16381ea8fc5fd0027fd1a60dca5ebd9e598870eae748cc65398cab6c"
  },
  "/es/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "f336d42e5f527d1ccf0d0e5c5a02c0393d6c9dfd5992a9da11d4ee4e83ed024a"
+  "sha256": "ccc066b489bc059dfc37f2592abe16b5209c9e63eb6489f95175ea8d6d4a6175"
  },
  "/es/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "baca3e3f9a42619424ca6ce8dd39a6ec7c6b9a3f4d4a1ea4e749340f096675c2"
+  "sha256": "d6957a33025ef6bad531c3d35cc1d8d039d0a63250d1905d311f835bd97db472"
  },
  "/es/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "82f0c9c373647ca98a3be89ee2e2d5db70a81530faee6dfeec121210fe58854e"
+  "sha256": "02ed692beea567fb607aceb002cbcf86cec95e9898d7c6b681d35ea6c870c507"
  },
  "/es/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "02dbc0225cf342446cb60da05a73a0713d52663af19db8df92d647df0c695a20"
+  "sha256": "bbacffc81904febaf78db0454de96591f6bd74f887bfc99eb43baee875e461c8"
  },
  "/es/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "3b5a9f22f53fd4a6d7ed596e40b2f66b5f0ca3f0be42e8a70550411604984177"
+  "sha256": "bd42c85099eb45ca2d0d5949de9b75c83e1d4efb6b5ca8e26a236d4477c98e4a"
  },
  "/es/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "0f14d03f0e0da87df1183fb96df0f84ab1633cf0d9c3d945463b7d6eb4383497"
+  "sha256": "7ab62679116ab49b983315202327ac972fd3e21a342b8b405553d59a00fafa28"
  },
  "/es/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "faf53bd7287531143df8c3a842c08c59c92b76aefe72fde9766b9fa8aa379a5e"
+  "sha256": "54ebc9704691508ac715a0f1654d18db70527e020bc418a3d2ea441ec04c60cc"
  },
  "/es/phone-search/": {
   "date": "2026-12-11",
@@ -645,31 +645,31 @@
  },
  "/fa/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "1e133f8514c227d6f3761029e231deedda43a6302e788be24a8918d8b3ef0553"
+  "sha256": "d62b9dea949ff78e1e1b35053389f88389602b5712f572cc32f1bd4a520187fa"
  },
  "/fa/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "7369b600e40fe435efbbeeea5f5ecbaddbd61a333228e7b8ba4609c0cbf667dd"
+  "sha256": "a3eb4d65353e3269cd77625372bbdafee30bc56a392e6a32cb92198335ad4389"
  },
  "/fa/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "f543789d95183635f44715ad241d95edf8c79fde6183b32386f88d3359e90ef0"
+  "sha256": "0fc00f2e5037d459dc40f4d4213e6347cc98a6c775066d0d3f438cded160d45d"
  },
  "/fa/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "78b4204ad2bdfc4624ea31e95bc50bb350f1e04bb52deadcdaa18d94f261c104"
+  "sha256": "0c70e546253e882dfe0a553555d9cf792157ac9146523e4bbbd86ef308763048"
  },
  "/fa/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "1a5de42ba8022891c0ce7475d9af1d01af27073fb0280589d6825f7be2bf89ab"
+  "sha256": "1138d35b36348cfb4d1b685f240bb03876a64e728e432eff4184f5f37eee281f"
  },
  "/fa/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "f3c425f17b0a2da7d4221c357ba257e636a14484861aa2616f9c3b0af0e6a738"
+  "sha256": "a13c1178962f31a34f8138925e720636fed081c676a4dfeb53cb2ce9eb7f25c7"
  },
  "/fa/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "1e0172e49c42fcf1597c813ffc4933c627ee0c0ecd74524a3e4e5ae631935f30"
+  "sha256": "d0e41b6f2c7e563e82d9cec9a2b2e53942fcf03a8f8b1d14587fe215bd1de35f"
  },
  "/fa/news/category/data/": {
   "date": "2026-12-21",
@@ -701,123 +701,123 @@
  },
  "/fa/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "94b74d11aff57fa1a197eb79b9b746328101e54c54dd7b7418cbca2a71a65e2e"
+  "sha256": "ded5e97c03ddcc7df623ddf601a7fd89ad67ce13cff8d36cd89f6d652a1355df"
  },
  "/fa/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "ecfe4595dfdf1ae59a4c6b20312d3bb35adae61a63b0242f8db75a416b68125a"
+  "sha256": "cafcc7ed984f5c54875f751cb937be04a3e6d43fc73fb0a969d1abc0e23000d3"
  },
  "/fa/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "92fb6e0c372f3a4898b56adaaf912966d658316dd682403c3a275bb9aceedf9a"
+  "sha256": "e627332b2e87edea14aeaa5710589d0d1c59933242ecb803e04dbddfb5b81717"
  },
  "/fa/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "8998e1e99421c1fecc2e5ce5f3602efeb1505a3c4a392b0ec21d311fd22163ae"
+  "sha256": "0d718a79cdf63b44c0ef156021c5eecf4295c5c08044cd978934731011dfbe98"
  },
  "/fa/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "1725eaad7542cbea383f8fe383c13c24cab14ba4f724ce0ba9a0a20740986b27"
+  "sha256": "745513f88dc210748f012bba4ba464440797dad3503e73ce983c4e6d4dcc6254"
  },
  "/fa/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "cfcb7b39bae5e33f6bca59adcc42aeef3a5b58346f05a1edf7c1d527ab4b33e8"
+  "sha256": "6d4aac55a4230465e3a17a6f55ea7720c03badf838a7680d27c705bad732fff5"
  },
  "/fa/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "0c5559a52d05f7a9e5ae53d311d7e8318dd03844a109dfac54e0527863df7b33"
+  "sha256": "73b81b34b9a97daa173d8382848ee9d2b0484e4b78a2959aa23f8fff99d612fc"
  },
  "/fa/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "d092a3939dae33ca6643af1a679a0c4ef97f6da50091410d86ffddb452cb981e"
+  "sha256": "335d5cd5abe53ffefc91c3ce9efdf98e3358d150c41f76c8b991def9eb2b8dc7"
  },
  "/fa/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "66b13d84852e4237ba056d9fb65f66e057942f2209d036aa728df7d8c8c115bb"
+  "sha256": "b70b8387c4ea19e08ed7e3d484acbdadca49525e73d695cf5784569f2f522285"
  },
  "/fa/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "15567b7b837f2054538322ec8fa1aed491e0d6eec427dc8f8a4516984abb39dd"
+  "sha256": "e66c55aa26e7325017c1d27970ee50f9c594754452354d05f6bcf82a1b42996a"
  },
  "/fa/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "0d4277fe69cf99c7820b510810e8d5a4d375cb27318468849faf9fee0812845d"
+  "sha256": "c9b30bd49ba5ea5fd92d18fdbb784d2976ee5f54561724de9d47843619d6749b"
  },
  "/fa/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "a3ec09b8c8769c361c5388abd5e634e461cf591828c4d55e737133dca7c19787"
+  "sha256": "09081d48ef1b07e40586b959430cd42b7f172276969e2bbe3f277ce6c8a4b314"
  },
  "/fa/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "25efcc8d81eb141c8ca5bd7d344fcc354032ac56ce6ebdbee53b20ad8b164fbc"
+  "sha256": "0ebf0e833fce2c36e48ecc4b152c7099c59ee12205627ebc3857554caa7f4635"
  },
  "/fa/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "5ba4ca48424869d3482606e1deb1abfc67479ed33a982461d1ed42c96277ee43"
+  "sha256": "c073c0259d796154ca90cd5d789c7b076bdf797a43bd8c62c37a3384a9686703"
  },
  "/fa/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "5f52996a6fe4a458b1e65f40a28009df87cbcb610a042964b623e2b7b10441cb"
+  "sha256": "83cf5d98d906ddc3c92077b498c5618c66157ee57a9f7732ac77b753d9036a1d"
  },
  "/fa/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "4f54f14c281542072577236090b9d576a23d1a5b8161d6eb399b2bf9fb6f995c"
+  "sha256": "6f580050aa5674eff1d3be8da0eeb170c79feef1274e162c994241e637a0eea4"
  },
  "/fa/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "e61f83b86e1119e1e97a67cc0da2ba21b579cb2c2cb31001c2d7a9da0ac1fb9a"
+  "sha256": "fcbc6c51e6ad9fdee29488037fe72c330250f63f3b3371dbc3066d91b38cdaee"
  },
  "/fa/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "3152fa43435ef242e03b1b5213d03e47c0713ded351b86d4dc85d30ef34088b0"
+  "sha256": "fbbe21d46adebf8c8c65efd2af068b1914d8252e34e8ca332d4a5bba04cd877a"
  },
  "/fa/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "0101dc54ecf41f310e8c52df9e5d0a9622205bd6e83b377efc8c27c238beaf9c"
+  "sha256": "670acfa99566c8605f07755b9a4454aa15d5febb2cb68dad30519bfd8474f073"
  },
  "/fa/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "912509787dcc1557fa07d00b3c0fbbee942431700cc0b8254e746e7ba083387c"
+  "sha256": "fe5aadf11aa87efca945bf07c01eafcfd4a582d61dab53949357a9cd86d6769a"
  },
  "/fa/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "cf44c503886656aefccd83edb9a01ada8fbbbc32436e0ae89a7df1e8d408b1e5"
+  "sha256": "22ab869ffdb6600d88a35186750e47dcfa026dbf14ce5b8bc780df5ea42dd4f7"
  },
  "/fa/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "ec30e1e4dcca21f6db3bbf007c4c2fe1cfb2bd39457266f28c1e2ec1519ca718"
+  "sha256": "911a6b63686769df1751ee412644ae6bf187470d56339abbba97ea8469b2ef9d"
  },
  "/fa/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "2ba9353e277cf832506ac83388b03d4cd81db9b8efbdb81988033343ccec7b99"
+  "sha256": "388819883ae3b62620db39042028bd5de2f600c183740087fe69449cd16f34e8"
  },
  "/fa/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "cbe28b7582e142637c34fadce867cb123f36991b8ccf646307025a623751190f"
+  "sha256": "9bebbc95c02cfc6a6a81a2828dfe5a70d81a43f09818b82c2361ded8c2c5bd39"
  },
  "/fa/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "281a0ed54cfe9fd22400c3fa88fa6942ffec4787b2fd0a4352fa06514beaacfd"
+  "sha256": "9e40c19ee72606f4411b8e9ee177507c27256c7a592a2027c2cf3c8641bbe106"
  },
  "/fa/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "52e894804163462cff4500cce9dfbec0296c4e9ae2815193ed2f411654f280ec"
+  "sha256": "22cf91a296a766b016ba756cb4cdf2e8c55c08c087eed64368d27b905a10ee2a"
  },
  "/fa/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "dd354cd5b06b09209dfd84db437f09b13d781407375b4836e5dc61a12acc884d"
+  "sha256": "89d2b2c2526a412c511081ba53e369b68625f401cc83b34858ea58b0e4b62372"
  },
  "/fa/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "8549e4fad7953a174fb32799e59482f9898a000d04446c5278608bbb6661af4a"
+  "sha256": "d79c5f5726474e8fc9ff7a0d2604b49c434aa7723622ee09397a262bce2dacae"
  },
  "/fa/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "e5e566c35a4bcce1a781c78c76ee02da57dafed5f61eea886a9cecf467d26999"
+  "sha256": "e87d73ea483815e9fff8c544495b3c42da284bdadc3fcca756a6e97c00fcf6d2"
  },
  "/fa/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "c9fb2da790e608d614da13e54f1e607c14c71a287948c5204ed9b8d68f7a30c5"
+  "sha256": "4abb2af9fd7e636a1768d09fcd67dc8ba74aab365cf9d9c478de5e4ce820fd5c"
  },
  "/fa/phone-search/": {
   "date": "2026-12-11",
@@ -849,31 +849,31 @@
  },
  "/fr/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "cc75bf5fcaa52777d91288151d48624a32d33265d4e8a126a7f8d3b570b95dc2"
+  "sha256": "9fea09082e7b35bb696b4e0728c95ef5cdbd3c1d749bf090de449126c5ad4d6f"
  },
  "/fr/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "7a4067e20b452af865df86243a42c57a8f3c33045ba4a3615269f65aeec190b3"
+  "sha256": "291562c9096b2e7d6512d8095c5bc7c9f6adb14f8fe3b41a90a701d5de41c7e2"
  },
  "/fr/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "3ce98dc61596c67ad58a48d7d3f392b41ae84b2dfd53b44634c667a9c0f9bec4"
+  "sha256": "facef45d8d651496e43be1132028943b693807074c738f17e1ef42c01654946c"
  },
  "/fr/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "79fd0d63079f67f070bce5a6231d2124b3e5f7523236c002a096087120cf6134"
+  "sha256": "f8e7ecdadbf07608fec834ced16a15b2481de11c03d0d7ada686ddd0e278da8d"
  },
  "/fr/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "5f8f393c7775bcb90e3045b3aa7f79e05e09ce70f2d44d01f6ca5b248d034257"
+  "sha256": "a083660af93528c7ad885ebc04bd76ef7ee890b66ff044f349c06a0da9ee4846"
  },
  "/fr/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "418604ed7c088a6ed9d0199b98452d9d4ee3ce7e7d958f7121e60700821b467f"
+  "sha256": "8ff85a2c7b6b873aab6dafe0222fb643f2586200ddc4baea7cf37c40e79e8e49"
  },
  "/fr/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "bdb0b640620926daac99de4163bde6bebdec88a6191b801f5429e86225db8493"
+  "sha256": "40ad5a3be2a2b3b0db5d1fbf99fbd2a69e6315259ea5a392aa897967d387e33a"
  },
  "/fr/news/category/data/": {
   "date": "2026-12-21",
@@ -905,123 +905,123 @@
  },
  "/fr/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "2b3a748d3685890496d6b56aa046c81516184b1c111f394e6f23db06ea429b47"
+  "sha256": "8f949bed82b966df23297d0903c690fa909e1d772d1633b4b4d432b5fd3e34c8"
  },
  "/fr/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "8117612e20c3c29f106147a011b320c0f9057bd71f796f2619abcebc673d723f"
+  "sha256": "addabeb7cc1f306aef5350094fd388be7de8d3372117b47c1d7e803db36f7ee7"
  },
  "/fr/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "2a26f282dda33dbe54ce711902d386e725304d7b52c7d627cacd44570adbd42d"
+  "sha256": "3d6d197232b52eb4363086d6834892b98042b1fa50f4185217f8e5f5e5f87281"
  },
  "/fr/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "908cb931d2e3c1d8709a02148083381abd1ad82142244f7967f7314a71b9be51"
+  "sha256": "0626124f90d4ef98724fa5fa37a2188cb8759622d82e3bb382e64417952df595"
  },
  "/fr/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "52a1c5f5afba3e0ccaa8195cbb8946e81821b92f673933af127683a5dd513ee2"
+  "sha256": "93bae2156e4a6ec0e6bfa6166b97412fa297753c867c26e7b10c646a0f09bd8d"
  },
  "/fr/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "1f85229fde3ea7dc7a88c822a9a2d440f3f9eb7e0a30ccf33b2b6e087da86de2"
+  "sha256": "2291eeb3ea42d0346a3c5a3a991713e9dab0835bab42d4f162a3893c7af8d9f3"
  },
  "/fr/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "a072798342ef61c8c95c71e1c5456748915c60b99c7ddee2e6db12177f2454ed"
+  "sha256": "7c61a15a4f76a398720d930d0a254cfce55ac507e22a4170b2880d133d494018"
  },
  "/fr/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "e263cd5b8b05973de7f2da3476a2789d258d173b4bf57e8612e9d57b4915d3bd"
+  "sha256": "1ad0dbc42c22e23563bbbbf766dca9d1062fe496670f49ab6711f7a1e2a4a9e8"
  },
  "/fr/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "712c2dd71af7ecba25adb48d5ae4d96260f0d3cf13daddc5bed9c2baa6323237"
+  "sha256": "d1def034e72e4b8732750d06e295f7c4700ce9a0ce02256cba3a3230e829899c"
  },
  "/fr/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "61cc6e846ad63601aff0ce82337e72ca498a325df9d61605a66d831c6f094c6a"
+  "sha256": "304bb3aedeb72494791a19a817da7209638e9eaac9025c53adcd71be2bd94cf7"
  },
  "/fr/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "17f689a14c313ac5c065f639097cbbbafaf5f92f05202a26c3bcfaf3144b1bb6"
+  "sha256": "80dfe3bce10abdb5378911303b6e60778454da3ead3695bb78175ffbf8b00540"
  },
  "/fr/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "f5095d2f8a4cf8ace8eb1ab8c92c38af7e9f28996eb6c80bcae4be61ea17646c"
+  "sha256": "32dcfdeddcd3a3865ea8673c049af1a61c84f5835cea32c41a1ea5dbdb0bcd4d"
  },
  "/fr/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "7b73eb611a56e26f73c1872e6c2c9d591169c14123a90668eb113dc877fa9089"
+  "sha256": "b4b63196cdf3451c20e46986aa10bbf1efb6d070f30349db4944a6a66a052c91"
  },
  "/fr/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "dcd3995373806828512339d2e52a8f35024e8b86a1f7d8990837a8c53d7db14e"
+  "sha256": "c8f409dbad7cb64cca7e08b332f0ca0fa044efc18d6191fb1a8cf58e5e0e7c82"
  },
  "/fr/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "2621d34aad4001c42c18cbfcc508b0f701cc8ffbe6d6db081793d4dc2cd1d95f"
+  "sha256": "5c613a0bc51b80e2dfe9a6f7e5c0fec2fae25ced2801d3f58b8562db41182d80"
  },
  "/fr/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "d6385aef61f77be10150de40ac7244b3e647100ffe47b487d9039b16470010e6"
+  "sha256": "28082cb62a741dab4805afc734b08b74e744065de285c5fc9ffdc5008d20966d"
  },
  "/fr/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "1511c9f5bda31b741e491ac567bae7282f71d7f94eb887bc54d1a8bdd2ad4eb6"
+  "sha256": "83a9c943d65a504390d5639712fc2d6ee6e492969aa168666af673fa9e08707d"
  },
  "/fr/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "c4e8376e115a7cb52dd52850859df69c3bf0813147ac749bc5fbeb9899ca5f63"
+  "sha256": "7c50789678b015b27593fc9f59a106cb24830ec28e1a8224c4989f7b09de6a97"
  },
  "/fr/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "0a4cc1a946758ccb839edca2d3808a0a90dc2f4d2eac2508d74bf57e9696abb8"
+  "sha256": "c73d62dffd1719b7561449aad49e92447a5c0092e45854a15d41de6c9056a037"
  },
  "/fr/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "68d238575468523e3e8eb4e8e0698772a983accb7541b2aa6ba80076d34ef281"
+  "sha256": "f8c0eb13551a9e5fdb48ac29f5b56d00c59206bb3a5f485312bdafac7ab8e8ff"
  },
  "/fr/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "9992879638578230827835ff65e5ba37625a83ddb385cee4d96fcf7b9169364e"
+  "sha256": "a6c815258c4619cf8be0271d33ddf796818ca79c5a915ade045aa30cbfa96e1d"
  },
  "/fr/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "89e97bd384016e0606e0815e43c8434ad86fa130a80e872a624345bf299ecc75"
+  "sha256": "68819ec3bb2d3a912dbfb48fb88d171c6af7c3ec08054efe4cbaf3b1fa653369"
  },
  "/fr/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "025d14ac940eacfe07750e25f610f2a598dbd1f97ce431e93ec497c02f03a506"
+  "sha256": "35527a0adba1122a9bbe368a48ead886ce11ed0d5e9baeccbad370ba61eb526c"
  },
  "/fr/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "b902adca13119dd248e21eba95d34ed1a159434b327cc9c7d0dc62f6f5317e93"
+  "sha256": "cfca5b5563131073eb1a7119c44ec7781db2b2095b884b74ced2999a8ac3f2aa"
  },
  "/fr/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "7061d0398bcff545be389c2df8a01fcd486086afc9ed588d30fda8c95fc1e840"
+  "sha256": "1a24cf1bc5b9371eb4b987ad05ccb1cf16154374d0a2bdda68c005dd2db74664"
  },
  "/fr/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "da29e30060bb469ea26daed34f131d861557eaf1abd92dde1744db9a6431ba33"
+  "sha256": "83fa45ba93961f8f8feea21de3c31f56a1455579bcacf6cc475c3446f12e7bd3"
  },
  "/fr/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "6e246c9df4abc820c63ff1ee74ca4b4c0aa9bfd8d1a6424f23ae63d5b589f84b"
+  "sha256": "ac6c8702cbc9b3260d7468d845d3a7347d88c08a351a64dbbd92a5cf471c24cd"
  },
  "/fr/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "335e0a9730f810cf0d8d4686dbc4fdc96d6e0f869e74084095bd4961feefae78"
+  "sha256": "cee875c166c389854b74727955ee308a8f29e207287a99c82c48c2fab4208192"
  },
  "/fr/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "5bb1f0a6afb5c9fea1c0c5ccabbff2f87c61d5595d5ad78f6587efda8c77550b"
+  "sha256": "6d681b389f562c982bb6e316791f4498d34a4a77b68612718cabd96f29faf51b"
  },
  "/fr/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "12379346e3c83a80a020a138754a477eb1e9ed4868deafea9ee60007087aa4b8"
+  "sha256": "e7d3e1ef1e324d8d2f830c9bb75a7b42e1fa22df722261cece634e2cc712e1c0"
  },
  "/fr/phone-search/": {
   "date": "2026-12-11",
@@ -1241,31 +1241,31 @@
  },
  "/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "54f017845c96bf5ac99a70cd8511dd90f64ab54243901e48ef496c0bf631b1b6"
+  "sha256": "1fa44c652637c1a9b3be3e6597e6054b74fa537653f29614a36d965f9314fb62"
  },
  "/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "c8a893da5deacfdd6d10ef0de84c4cc02e6d23696ab40c54c7d2ff84c27a968a"
+  "sha256": "e2cf68658e1e90dfc966c556c558af58a436e658b5f72d5d92588160fb06ebc0"
  },
  "/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "cc83e2ab21090aeb500b10492ba47e761cab2bb27f2490da9e20938f900a9031"
+  "sha256": "585477e6381e2d87a6267a3fb7855e99c005bea91f12f715887606fef8427e07"
  },
  "/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "73a89a1470c299376dd23e81e5acff39eac0c74c1226e57edc240b02b35d20b0"
+  "sha256": "a0eb129273a6a0a11cd79ddb9472df5c14a055be9c8e383e5f5ca888d4b64335"
  },
  "/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "c77e41233f76b74cbd7239826afe9a86f616216cf977ffe3932390cd9d97e357"
+  "sha256": "ec5f4ddf9c144980cee05e5d3f3a3c71d39eac7b95220425f69f11b1b43b5bf2"
  },
  "/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "3386f94deec08fd14c09b46a4009790992bd562859574e43ff40da5acd82b15d"
+  "sha256": "099f8f05b503091a9116ab765e9c69e5f2729f9719f5eaede84e953daa893412"
  },
  "/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "5c1f547cd54f2a12447845e0862b85df225f02ae3e7c4d200a7c299fd57992ea"
+  "sha256": "5f887b4ad79391f4553d6b9204f4a36e1ccfa0786b0d8cddf87305bce455f11f"
  },
  "/news/category/data/": {
   "date": "2026-12-21",
@@ -1297,123 +1297,123 @@
  },
  "/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "477e101be58a1ff85254a3b868d8f5a51fd2655d7002cdeee341cf961097a177"
+  "sha256": "bbe28e71794473f9c0e7191908a397814f59c8e94a933a751424405ca4682e06"
  },
  "/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "085522f435330a7a1475ff3f0f5ec937a6ad94e1fb2605c8335ab263d1552a99"
+  "sha256": "0df99ddc6c4a03cd837f658dfc346659eb38b54a1656aafcad397dc4f34814ae"
  },
  "/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "6648c3f63b2964bd6c77447a62db11f7e5550d587f35bc508794c50a6c4e859b"
+  "sha256": "b2ee22d8db5362a0044b7beb3e2f06094f91d82465220538cdf314a902295eff"
  },
  "/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "93ae043d465dd5c729f8cd1fdf5ce3cb35bc0d45bc522d7b34a0d4a14bf20770"
+  "sha256": "39217f02de03b4b6be171184e5e7c51b65d334d385f16be7130cfeee6033debb"
  },
  "/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "06bb2e45b878ea8662fcd34c19b403e5e053d2ee8a589d1b2e972ebedf3b2ca3"
+  "sha256": "d47d72e9cf8028df7a203772d6cd3021ef9b4e4edb58ef13cf5da8bfd721f707"
  },
  "/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "0e470d6025f2d10e1ecd9e7a06d563cfe5497f985378f533343993aaef19bb08"
+  "sha256": "94b3e1688ff538d2fb3b66d21dd7cea1e74591b2a0e7cc376c4e3649bcf7c4b5"
  },
  "/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "0a9d627ef8947794e3c1254bd1f3f67c5bb032895c80adb7176234c41a131800"
+  "sha256": "daf292b418033a45e73f9468a5ca46db90f118f1f11a8999e3e85a106abe9bd2"
  },
  "/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "658381c408101ee1bcf6fe53ff8dae98af450f1991cae7692278ffe632dbc222"
+  "sha256": "4cde62781443f0bc3034a88f6ef52ffa3e3ff08a04a0f97994062128b6fc2914"
  },
  "/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "1d3ea3adbd8d9bd42da97f5de1f656c75482b4439b1d7bf5fc9fe6aa33b6aaee"
+  "sha256": "c4e6e960a4bf4668e03272e4e5d1f4fdcb61480f7f8142ed1ce04c8efb71dd14"
  },
  "/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "8087881d7e9357f9bc1330a8a644bc96c80425e5e66ba1e4f719ac2640c30923"
+  "sha256": "7586536b6a7004dd63c41a49867303e54a8602074216744aa19ed362bcabee24"
  },
  "/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "5746a6b528b1b061f2458be40cf4134424a9adb923f0ae94cf992fcb8ec76bf4"
+  "sha256": "01d4b7784b9994d0454952f54f15d166d655ee5b4baac5110b85568416edd352"
  },
  "/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "aedb721c48a07615a4a604cb7c0dd634b480bb7210f459b8899044bb4a1ba511"
+  "sha256": "611739bce1c4354532b0908a530a4e225f6b84d47507469436d5dac1d834f25b"
  },
  "/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "2bed6a2eaf030a41e4d1cc2f1339c8cbd1c36135935a58f4faf2001afec23e77"
+  "sha256": "52e399793ce2aee98543f890b92e0884c9dc21ed38bb61a83dad9dabe04c9162"
  },
  "/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "41b3b06e907ed455b48a22c41a04a01fe6a49bfcd3d7db1e5d5cf87b9dcd4808"
+  "sha256": "973e04711ff509ae5c31dc6e421413721623d4f8bd6f0f8f6e3f77e980fdd856"
  },
  "/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "a545c996ca09b72382081206862648c299fe99097937c558ae67401c0f41e8a2"
+  "sha256": "5cacd20d32847bdd04e3bdf4945b7cc870ab4462ea88340077c45dd2800c72ed"
  },
  "/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "6528ceecf10b7b51b9db79bde95415b794261bdd27e3ba108d7c75b59feb2063"
+  "sha256": "90bfe23724ba2c4f7434eb6cb7ae6df902435ba75ce5ce2232eeef947c248cfa"
  },
  "/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "2b1e102272876805dc97b0f39c431ee42a33553bdba4cfb9aa70047254cbcae0"
+  "sha256": "b82bf9dbe8f8178558f22f888274b1672126c66887ef3f878e0b67bc8634c1cc"
  },
  "/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "f43e15aee29336eaf590e81b6a884feecd0723ecf163f2f438cc7fc47e004c92"
+  "sha256": "2678f44153566e7795e26f50846842002f4e9ba2040b19ffd0fe37094cf2ab80"
  },
  "/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "272afe8e685383b5bfc97fb8856350b7ab64f2e76592902c4e8a23df4dfbd010"
+  "sha256": "b83aa2b58a5635df8a5a15d25f8a4869ff44754e568125d12d032c15df21c44f"
  },
  "/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "775c1477969d15e816ed840c0d0606e2df9f8b12c2db5099f9d859c4d10e9d9f"
+  "sha256": "bfefd7c8dd340908783568d31965323ab72e67fcab4126c4c5968d0e1d9fa55a"
  },
  "/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "3b501481e51790a7c6cc6c0d9bca89582b511f3ce690dc7f9764beb874089f3c"
+  "sha256": "3fcd267cd7bc2232230d3f22722e49d6a25a0691e1110a9264d669516e17a711"
  },
  "/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "43343c8f8eb1820205a27ce9064b9ce7d852a0778232ba890bc5ca30dc46cb43"
+  "sha256": "94e947261c1a238057777d4772cccdc7cc70be69507e43b0e311a915cab5a918"
  },
  "/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "76b7bca94f6fff758cd1db7dd7abaa9e7037f1f9cb877a9f7855d6757ccd59ef"
+  "sha256": "c111a4a1dbcd7a0d75411310115fcee2a0e44f0bee3fb10c394260cd18bd22cc"
  },
  "/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "25b3c334006e48378fdb76c656048df575f286b4677fce6ec56e25dc2e0cb602"
+  "sha256": "ae267ab990a9658d86bed3935607af3a5c14ecf7c3c540ea476909c125117dd1"
  },
  "/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "67d77f1b698e70cde7693a1d0fc2ce4d14968900d2f794f4ce3e4be6370ab78b"
+  "sha256": "a5a496f48b60136f0bd0e9fbc6f4bcafbecc525c27cb2655186c4efbd9c01bb1"
  },
  "/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "fcf19e39c2c40f14d43ff0eca2c5efd66cddabf10d906e2c0e81ec501fd7f34e"
+  "sha256": "569f33ba821dedc463389122d9f77dc63aa90218bb7fa0f510583564036bdaef"
  },
  "/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "03f17e62542b7f125fc7f086062ffea5f1cc44293e26e19d4e8b966a62a2ed4b"
+  "sha256": "7210555485eabf9851ab46384761fed9b9c76bac1ea792ade1bb26b17a0182f1"
  },
  "/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "1e770432914b32e9c05447d3be50d97d0df68700796a400113d8f7305ecd8978"
+  "sha256": "f5ecd37f45fecb065436c81a2a834d35c8eda0d0a623e312f0efd8238d47b048"
  },
  "/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "4c2fd7f32ab4e49c76dc9d16b9ee5c09221f68ab6d9f95e0a4a424e6add87402"
+  "sha256": "f5297266ea4d73b75d4b593d88c9abbc4133ae2d3648b49698244c0a78a24da2"
  },
  "/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "5bc1200087fbba913ebb80024a941a788c20a1bab4b3790b6814bc421bc8bfda"
+  "sha256": "580cabfc48d982ebe008b13ada643baf813b8ceba46da7deb707499cec606612"
  },
  "/phone-search/": {
   "date": "2026-12-11",
@@ -1445,31 +1445,31 @@
  },
  "/ru/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "c52de9e7f8eb05dccaa72dc75628abf3136e4c6355de458dfbac3613cd8736f4"
+  "sha256": "fcfa1843a55e579c412761216e6967355c3af69c7eb16a4ff5166644c7a1247e"
  },
  "/ru/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "407fe65eeb8ed029ebba4eaa3ce420526ad60ee82056f3ea84cb7bae91da7e2b"
+  "sha256": "742914678d04f58e9fa98cfc1441b7baceea6d3f1919d0ec75f25873b8390b73"
  },
  "/ru/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "b31a03198cd42ca3135c7ea774ba49a7e05f944629519097a1971e89e85805d8"
+  "sha256": "378a3d7561550b055feb51dcc834e6531b5eaa5f5911a60ab613c6c77f6bea25"
  },
  "/ru/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "c379f9dd72eacaa4c1cb5fe037267c39d7db46b162cf34ce29e7b7f72581ac2e"
+  "sha256": "d85b2dd2a5eda608885f955f2a2de54483a7f089fa0eb994e2787f45e1d0fbec"
  },
  "/ru/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "05aaf6b92e5402ca76747a3d1bafe9f81a8260958a215f7cb52de27d86b18022"
+  "sha256": "9fbece0fb9a7bb837132ddbc4d5990d5918a8dc02f33cdf283975f4d27e90359"
  },
  "/ru/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "b7dfece83bc7972d5e821065e542c885e3854e0c53a3e540c6ff7d8ac48c4693"
+  "sha256": "02a881024f349bbd39cb7b815d135a3b86e8198b93c9fef157f5813c8a241573"
  },
  "/ru/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "3b3cf0d85f7563233665d3452b1ec90c4744a131617f87f0a05a17b5bbddc891"
+  "sha256": "cb297c946ccf2d4b5a0c03de353c2b153f57f8d55dd4d3d045391c5a9b0fac4a"
  },
  "/ru/news/category/data/": {
   "date": "2026-12-21",
@@ -1501,123 +1501,123 @@
  },
  "/ru/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "567067967d4dd366b0e4c7e2cf69ab51ad88318080b5ad2fb0bbe9f4ae2d4213"
+  "sha256": "0fbff08e2b0b515634029147b6a0eb262e6936ba20324b0e8574c7d66cf2442a"
  },
  "/ru/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "4602996a9730b6b382683aa49482467e4e07daf6e9ee0021582c97fcb39137c2"
+  "sha256": "b1330ccb97c9c145f9c7b262fc8878d60aeb59995da12e5ffce31a9b09636fe7"
  },
  "/ru/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "154be80cad346589eefb814b616c301734812908672f312649aadfcd0103d8e6"
+  "sha256": "8359d42fedab5db85c7a893f1dd0cf5b130ad647128faf8e7a8962b2a09af3eb"
  },
  "/ru/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "61d7c5c90c8c6a394022bc8538d19d8272e240720ded6488ffd4c0b0fa64a4c0"
+  "sha256": "165463d19f09df89cc11791349b1e3cba766ce7728b619a0ea76b3f7fb78e0fd"
  },
  "/ru/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "67f9c1afa7932df218ae720be525b94d8c892f8e2f0160b9ab01d3fb2761206f"
+  "sha256": "a23c0dbb973fdc1ecb3379d474efc4a28822e7626999f9a71c031ef8038714a8"
  },
  "/ru/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "c03011bb4955b3c636155316fff213e215723b7caf3717fc6529d7b34c7c3705"
+  "sha256": "bf519ebabeaed0a3c6d9269596dcf612ac15ef4442728f5530eb92115cfd0234"
  },
  "/ru/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "d6d7ce4a4cadbc6605b10b131198553d4347f11adde347c0afca4a7c659a0082"
+  "sha256": "cbff59bbd09ffde509dc2f22c24bb6fd761ef117af60dd8a3fc3f5492f317a04"
  },
  "/ru/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "d244ebef037f5c6968a27495681df60d9905f850653d59084c1674cdaf99f10a"
+  "sha256": "03167a66253a6156f1feac0d4ad8449bab0706d1adfac197c482fe3c6d5f8c06"
  },
  "/ru/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "d63803c7c01278f3f1b30f7a4c5e04452c07d6e35866a2b350cc00e2a9894b7e"
+  "sha256": "9de7f126e3393c19c4ba1fa067099c70d5bbcffa292468a7cc97115bcc92167e"
  },
  "/ru/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "65b49048d3ae56715142fd2a4cbf40480bf005e38c799735b731c258b9547c99"
+  "sha256": "c0baa7a33bbcc9d970c5a6873939a0f1bd4be1d36ef37cb4a51e407212255d16"
  },
  "/ru/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "dd95a85379d779f62afccdbe8c2d32e264c9d4aea1b950fee6b03729f7ac882f"
+  "sha256": "408b85637191f58a3a9cd22ede411d403066851582478765c429780994eb8be8"
  },
  "/ru/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "f42d49729bb53089f1e7f473550bad38a474a9a7f556a99d3bd492f722955f8f"
+  "sha256": "73692bf610bf39543a90c30a652d86f319b132aa351ac28d3b7ebaac42bedf95"
  },
  "/ru/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "c2316d29da70cd0a72e8898750645f141bc64b94de54dd45a21e2cc16b7658f5"
+  "sha256": "8a52a5deca2005ce744fb17e129c804b9a3f3ea18ecdf6a298ceddd6a866c860"
  },
  "/ru/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "183747e4d0f1655699f31693148144c25bef9a04afbf25038d2d65980c961f71"
+  "sha256": "a17504c7d24478192450a9aafab09bc766c8e0e77fca37f8b5137f1f217198cd"
  },
  "/ru/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "abb24ef6ffb009f0142a85103191848e113064bb135f56c70b65992b53cef0ca"
+  "sha256": "69dcd9f3faa0e7cc6a22ccf0636674db9c09c1e47527b9886067f5191f2d2bf1"
  },
  "/ru/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "e473c55c84741584f9beef2c526f730e69ff6e4e5be3a0b375808ee1f8844600"
+  "sha256": "877369926b3d1a671499dab595d5680764d2eb63e1f19166e59d5b4df32a96d9"
  },
  "/ru/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "c0bc849365717d99dde6dc588f9fdaec2f6bffd184ac4018a4df5188cb6fa58a"
+  "sha256": "fec55b3749746280ccc9772a0154427199ffa0c9b2e5d0f943d7d04a7bf1456c"
  },
  "/ru/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "72c688207faa94e97a651aec56bca570e9ac730a3c8cf1068dab24492cb63de9"
+  "sha256": "23556bc67065c8d665e50d2804f76314d6d96e7f8f0318d2953b2f1250cbc6f4"
  },
  "/ru/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "652788443d88c81d3436c10f9091abbe6e3dc266e52d85a2919e7fb3f364b482"
+  "sha256": "0d9df979b9936779286949a8eb2a177e75c36e881fe0702d8f177b95f184bb94"
  },
  "/ru/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "60f86c1b07752c0484e525d0acd12d73c88a2e21d5afb951fd0499c3bdf3eabf"
+  "sha256": "7afae9ff75122db5fd614dded9eae493c01762e5c41d79a21debe861584a188f"
  },
  "/ru/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "a3c4d16374ffd0186f5305ca0e66240e92b7add6971f2a684c747c4ea4db4b9e"
+  "sha256": "7d916bcfffb984b29f7a7e2a950f6f379a69db8de281f0f98d0b17f8ba644dee"
  },
  "/ru/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "451ab0112c3d9561206ceb83993627d9f1c3022e030e779d9f30880440b47c12"
+  "sha256": "0e8a7e1733fb1ef4534da298989111c8396beb8bce46b949377a4255d4aed5dd"
  },
  "/ru/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "ef153c3ecbaad91eecc876b35e7314d9d2619b87ff1d0b886d225772d046834c"
+  "sha256": "2b992ea394568a45164d47018480f47fb1af9dcc599cba372bfa011aaee806a9"
  },
  "/ru/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "4ca02feb3713a9fc945be3dae31462b5c893f95c132d0e6dbb02f80acc868953"
+  "sha256": "541fc0e140727fae08d32fb1e36fb5fa86e5dd47f096a43afe413c4ed4360340"
  },
  "/ru/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "ae7ccfeda5e948cb780dc96d4396b765368211e98b321ce4037e93261d35f500"
+  "sha256": "a124e1ff38ae38b48467e9624a5c0f9bae0c170575556ec6435e200eb769e152"
  },
  "/ru/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "02622775240ab52adf24c7ad9d46e150b8e3800faf391fbaacae77cb9891a59e"
+  "sha256": "52bd12ac3cfa808553829dccd2a59d494f90ac4118c635288cb81dbc8e433044"
  },
  "/ru/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "bf4c3ccf6de54c5838fd228f585c9569ac1f076d2c44b002c91bc35f9962a53f"
+  "sha256": "3807710b5ad41887b09e1e36c1640f66dc670e8af30902e72d8e1945f131d0fc"
  },
  "/ru/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "66e583fe21ee5e4251781cad03a40f2f73955433bc778c8099b35dabb87902ac"
+  "sha256": "8d00bb3b7c09c1ac1975fa595e5c6a3390c4b519c20c5962afa7a57a9d484e22"
  },
  "/ru/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "6bff59147cd5b07a1a9399ab61786a4bd1960e7e23dacac2fde32f363a0b5746"
+  "sha256": "09e518aefe5d3133bff34ace19d714b75885f053fb23eee092bd2ee9a1cbb832"
  },
  "/ru/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "d06e62a80537260ff1743cc868604ebeccc3a2cca27bbf0bee89e70a4c8b8891"
+  "sha256": "20f5bd6f3cb60058391b71f9af08618900873b7ca28b902779f4b8705490bb4c"
  },
  "/ru/phone-search/": {
   "date": "2026-12-11",
@@ -1649,31 +1649,31 @@
  },
  "/zh/news/adfection-targeted-ads/": {
   "date": "2026-12-21",
-  "sha256": "c986a729972eb5241b0973e2f528a78a874b0d9bd0acaca2b7c288aaea8354c8"
+  "sha256": "ec1eea4cf51c7de414eeb01a2c21f1b36cd2d11190fd9c8872e3bf5252558ff1"
  },
  "/zh/news/android-idle-data-verdict/": {
   "date": "2026-12-21",
-  "sha256": "5bc864ddbcfa65c22385eb56e2484a7dca87bb0df5098069d9050f6c3ee7ad71"
+  "sha256": "61648999fa1082df45735d4ce0c5f2087bce8b085c15d8c659b48daa3210cc93"
  },
  "/zh/news/android-platform-keys/": {
   "date": "2026-12-21",
-  "sha256": "d1499dcc09714bf822f79e79ce1ee84083a59e9bef71c7224387d8ad99b720c3"
+  "sha256": "fca939fe00cd7533f020834e51bd2d3cea37d635a2f0a6d010b106f95c53888a"
  },
  "/zh/news/badbox-2/": {
   "date": "2026-12-21",
-  "sha256": "e2215e45702bdd57781455f2050bff98fe069224d3932750ef2a1c58002f4eea"
+  "sha256": "27cd061c2ec982b8526ccf6cf6a88c67728e24f349d7720c85eda0ee3e6b4912"
  },
  "/zh/news/bazuka-android-framework/": {
   "date": "2026-12-21",
-  "sha256": "5405cbf05660abfe4f81f3c8fb03489bbb07131a6043a7d7f26a057334d94cd5"
+  "sha256": "3941963b1c3e5843583b66b542f9e1c147b3f24ffc7d9435526d9adb03b1c80e"
  },
  "/zh/news/blu-bank-app/": {
   "date": "2026-12-21",
-  "sha256": "689ff5015eb1e7ae1434058b469c4912dbc24b304f0bec3cce73d92a6dba8d97"
+  "sha256": "82de7b14f53d10d896dbd849bb5732b6834dd18520051fa77d657a5729fa2479"
  },
  "/zh/news/candiru-wechat-zero-click/": {
   "date": "2026-12-21",
-  "sha256": "81b49d98c8c3777ebd766bb50df924d98abc068b0d52df199ab7ebed417002a7"
+  "sha256": "65f15c81ebfef102909cb7d4dbe2b9bd7caa9757dc5d7881af84b43be43cbf45"
  },
  "/zh/news/category/data/": {
   "date": "2026-12-21",
@@ -1705,123 +1705,123 @@
  },
  "/zh/news/catwatchful-stalkerware/": {
   "date": "2026-12-21",
-  "sha256": "44b95c283ecb642616e14e6a9cfe73d00fd4499fedc3bcd364d12a1fd3c5f61d"
+  "sha256": "a41c0993d645066a690e0a41347151f49ba55b0d064315c06a9c035252f8be5d"
  },
  "/zh/news/chrome-xml-zero-day/": {
   "date": "2026-12-21",
-  "sha256": "3aff399a4ae04e845c7cfc35e8c21cb968b766bf5193e85d16758bfdca2bb34b"
+  "sha256": "b6fb18dafe15e6bb506d82f52fc433b42763ed22c3752b04b7d78a3de990061d"
  },
  "/zh/news/databroker-files/": {
   "date": "2026-12-21",
-  "sha256": "d07a93e24dfeabdccdad88b3d22303034a9e236aa433d8d8e72b48212618e8db"
+  "sha256": "360b0837a299a7a56fb893e95c9cf2801f9d65d7ec503d8e478934f873b4977c"
  },
  "/zh/news/ftc-x-mode-location/": {
   "date": "2026-12-21",
-  "sha256": "fd012983bedb4c8d3357a963675e135aa576a6bbab423e8d604335650fde6df8"
+  "sha256": "d83e67bb52c0aaf0cbabde515ab297e8b8fe8bb5b4957a61eefbb69cf7d78a44"
  },
  "/zh/news/gravy-analytics-breach/": {
   "date": "2026-12-21",
-  "sha256": "ef1ee3f8cf7313a8f07179d4cc4a90412ed56831b40b20854c3d2161980b1b3d"
+  "sha256": "ba5b1508dbaf0bcd47af902aaac6308fd9f20aeddbb357c0d1c75448b73410c1"
  },
  "/zh/news/greedyrat-tv-boxes/": {
   "date": "2026-12-21",
-  "sha256": "a662ffdf96fa8cb55557653ec620000ebfda7170efab5890e5b1648013a7b09c"
+  "sha256": "c8cb341c4bb3da9925b3b0ad27f1849edf89493c5498fc87e8e41a8eb635c94b"
  },
  "/zh/news/hidden-vpn-families/": {
   "date": "2026-12-21",
-  "sha256": "170f6098a094d48982dfd3431f98f7b3ee654fc50b61f414fccc7e5711f31042"
+  "sha256": "19325397c0a5100ada6a9a5b77ab2dda1d346b2d723ff0e569ff09acfaf029e4"
  },
  "/zh/news/ipidea-takedown/": {
   "date": "2026-12-21",
-  "sha256": "823b40e75116aedfaee56207f0adcd01c0c030bd1e68956545426c4d164e769f"
+  "sha256": "965fc8d700dd4a133102a64436d37f768eb3534f5cd4753298fcf26ab9e53e80"
  },
  "/zh/news/keenadu-bsi-device-notice/": {
   "date": "2026-12-21",
-  "sha256": "2fd615552f4a47c63e12324f819f8533e662c219604000fa562feeccae9adcb1"
+  "sha256": "28c84c562f943bea430674d35481826c3089b3cd473f4d0c98410b381349443d"
  },
  "/zh/news/keenadu-signed-firmware/": {
   "date": "2026-12-21",
-  "sha256": "16f00d0cbcf362e2f5f11f03da62dc1684769babcfeb71c7d351a6adf35a435c"
+  "sha256": "88246ecadfc5d6e64740fc41738a14750a11488cabf5f86be9c5cb2aa2a895eb"
  },
  "/zh/news/kryptos-logic-intellexa-exploits/": {
   "date": "2026-12-21",
-  "sha256": "5ff30709fac5af995ba6238cde85dea98bae15447b5ce1eb6d7267eb1bbf1db3"
+  "sha256": "6f43fc490e9358db1dd2bd0e93c3eee9d24e79f8cf1658c9de5ac63c6dd4b2c7"
  },
  "/zh/news/landfall-samsung-spyware/": {
   "date": "2026-12-21",
-  "sha256": "03cab86261a436791ac18e87fc96a62d77c0ea7c1c02a5f02ea7e607d7e890ee"
+  "sha256": "510c238dbdb5e944a1f59e314bf3ea2d908fef4d009d740be4caa68a34c5ee30"
  },
  "/zh/news/measurement-systems-sdk/": {
   "date": "2026-12-21",
-  "sha256": "908415e37325ea063096122a6c05c519c0162250fd1dbc1497d2f41c6260988f"
+  "sha256": "4c52c40d7b9eef8fe4e38323654bf44c528a468c10b561c56dd205cb2ad90d6a"
  },
  "/zh/news/meta-facebook-gallery-fine/": {
   "date": "2026-12-21",
-  "sha256": "3c19db804bbedbea444c4384d6e1fbde7a93f63702f8bb7d1aee6e272b63d526"
+  "sha256": "9a00dcc3dc06bf78087b966d712a7a990944de56ecc6aa4108965ced22577194"
  },
  "/zh/news/meta-yandex-localhost/": {
   "date": "2026-12-21",
-  "sha256": "a06765d5c29f7ed20dfd31d0cfb94896bef4bc4f5abeb816ce5a041a34d1a557"
+  "sha256": "6eee826d9426f2477c02ecfa0308d10ab3b27b74c71166cefb298f9f3b8b7471"
  },
  "/zh/news/mozilla-data-safety-labels/": {
   "date": "2026-12-21",
-  "sha256": "6a5b4add5e3a0ab5f04eb04a84aa56f61689d067852a9b05455a99d46b50f5cd"
+  "sha256": "be455349234e1d72537ebdb8cbbfda07f66bf67d39df3e4cb288ccd4e9ba144a"
  },
  "/zh/news/paragon-graphite-whatsapp/": {
   "date": "2026-12-21",
-  "sha256": "a44c9fc8dc99fc3cac79b97fbdea333113b82975eac924690f1526bcc2bec423"
+  "sha256": "576bd2efb96a880cdfd0b207ee1f8cbee49a2a65557e0024e40dbc9c4c4421fe"
  },
  "/zh/news/paragon-thai-opposition-leader/": {
   "date": "2026-12-21",
-  "sha256": "816f03a3ffa53c1bc50f45f10db37569fb3300d74cf450ae2c5210df63956695"
+  "sha256": "8fb88240aa549548d418a4b31ba4129c1dad9f57c24a07924e73c5c55b96e395"
  },
  "/zh/news/pars-vpn-open-proxy/": {
   "date": "2026-12-21",
-  "sha256": "ab6bdc1e5d605738f1b59adeea814f92296e0350c5c87fce5e01b6672238b7e9"
+  "sha256": "f01edfa33b3a580d2a96344db8f0a78d96dcf06b79067a4e81dae0feaa2c102f"
  },
  "/zh/news/pixnapping-side-channel/": {
   "date": "2026-12-21",
-  "sha256": "476e4914c83aa7d5324c21b79d01711084a4f128b017ba7ee3a7f6e1b32c98d7"
+  "sha256": "a573cecdfb97a3256dac0c76e4f491f9895a78a2106025776dc6d792e6782b16"
  },
  "/zh/news/proxylib-free-vpns/": {
   "date": "2026-12-21",
-  "sha256": "c7cd5e3687716839f57c9dd0813e4a4d2c996190a6641d1e0eb54c59355b5675"
+  "sha256": "529fa159b666b5fd3ec61a93aa02b6d3f90968e45b3908e5651b7956d470d46d"
  },
  "/zh/news/push-notification-records/": {
   "date": "2026-12-21",
-  "sha256": "994199f3f891c95ba4bbff7e5d254f849d6aef91a9bd8ad45681d50c5b7045db"
+  "sha256": "68be7af0f815bd6f4dca6783100af8fc6defc934f16a3964341b591470f15cd9"
  },
  "/zh/news/spinok-sdk/": {
   "date": "2026-12-21",
-  "sha256": "b28710621860e35c199556bcfe270d41f18c93d50da4e69450d1e772d63f8b30"
+  "sha256": "1bebb4972b2919d812bed95f907b797402fbef0461cf9d3ffbb199d017ee7628"
  },
  "/zh/news/telegram-widget-isolation/": {
   "date": "2026-12-21",
-  "sha256": "9f6a9ce9a7ea0a05d6a23bd0efc21d13991d5cd6ece0f879a0b1de59b12889f6"
+  "sha256": "dac37a5bde504583c4af96a6e53156fd668809ac2c075ba1db9c4b2f31b8020f"
  },
  "/zh/news/tzrat-android-rat/": {
   "date": "2026-12-21",
-  "sha256": "a1deb11a499ddf72c5ef095ec87753a7da3b8951bdd508a0e4e5b052be8c021e"
+  "sha256": "f152208e0c40b63a49a7bbb51b0ce9c9d7e2efa1ff6f0f2ac6749a3418fa0d8d"
  },
  "/zh/news/v2rayng-tasker-receiver/": {
   "date": "2026-12-21",
-  "sha256": "abdcce250b40b61eb470806845580fa174610d0f975a1eec211db76f44b5bab9"
+  "sha256": "ba85c17e72f55393f59991713c8f1c0f443cd37140e6a7df71086d0804efe4af"
  },
  "/zh/news/vpn-clients-default-dns/": {
   "date": "2026-12-21",
-  "sha256": "c600385f844edca68caaf3d56a594876f60a38a2645ed9bbab9b34bee5fe8579"
+  "sha256": "a318d7d2c23b0877f2567f266fb006dd68970ac74bedbd834a9c0e179decd5f1"
  },
  "/zh/news/webloc-ad-surveillance/": {
   "date": "2026-12-21",
-  "sha256": "f9bf9bc783b715214d58192cad009a541fe6eaf9c38299ef9730cd7724220541"
+  "sha256": "cd0d943747b2831d5b184ee07660951c376b69373bc04333b8542cca75cfb0e3"
  },
  "/zh/news/whatsapp-november-flaws/": {
   "date": "2026-12-21",
-  "sha256": "d424542500f1e36ccfa0b206f6059f78fcdfa11031849e74fa7041cfdab96ae8"
+  "sha256": "752af285e5093e4fd36e142fa7417a15689cbc4938fe609e11dd7b01cc41fd2c"
  },
  "/zh/news/xandr-grindr-norway/": {
   "date": "2026-12-21",
-  "sha256": "658781b2191f12f0080c3efeaaa4ad937c07a02644cd0d64b7921d3092eb3e5f"
+  "sha256": "f579e37e04028be1a42cee6d560b65ee105bfa18bfd3e792a9ec2a547084b584"
  },
  "/zh/phone-search/": {
   "date": "2026-12-11",
