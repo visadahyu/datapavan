@@ -32,15 +32,21 @@
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <application android:label="Sensor fixture (lab)" android:hasCode="true">
-        <!-- The cases run while the app is visible: started by adb with the case in its extras. -->
+        <!--
+            The cases run while the app is visible: started by adb with the case in its extras. Only a caller that holds
+            DUMP may start it, which the shell does and no installed app can (signature): another app on the phone cannot
+            make the fixture record (the spike's review, finding 13).
+        -->
         <activity
             android:name="org.visadahyu.lab.sensorfixture.SensorFixture"
             android:exported="true"
-            android:launchMode="singleTask" />
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
         <!-- The cases run while the app is not visible: an explicit broadcast from adb, which grants no exemption. -->
         <receiver
             android:name="org.visadahyu.lab.sensorfixture.SensorCommand"
-            android:exported="true" />
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
         <service
             android:name="org.visadahyu.lab.sensorfixture.SensorService"
             android:exported="false"

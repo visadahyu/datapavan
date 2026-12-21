@@ -115,7 +115,7 @@ else
     APK1="$FIXTURES/sensor-fixture-lab-phone.apk" APK2="$FIXTURES/sensor-fixture-lab-phone-second.apk"
 fi
 [ -f "$APK1" ] && [ -f "$APK2" ] || die "the fixture is not built: lab/sensor-fixture/build.sh$([ "$KIND" = emulator ] || echo ' --lab-phone')"
-case ,$CASES, in *,comm-echo*|*,comm-sparse*|*,comm-upload*|*,comm-camera-echo*|*,comm-burst*|*,echo-*)
+case ,$CASES, in *,comm-echo*|*,comm-sparse*|*,comm-upload*|*,comm-camera-echo*|*,comm-burst*|*,echo-*|*,comm-ack*)
     [ -n "$PEER" ] || die "the cases with traffic need --peer HOST:PORT" ;;
 esac
 
@@ -200,9 +200,10 @@ torch_tap() {
     idle
     ad shell cmd statusbar expand-settings >/dev/null
     sleep 2
-    ad shell uiautomator dump /sdcard/sensor-qs.xml >/dev/null 2>&1 || true
+    # The shell's own folder, not shared storage, where another app could read the panel's text (review, finding 15).
+    ad shell uiautomator dump /data/local/tmp/sensor-qs.xml >/dev/null 2>&1 || true
     local at
-    at=$(ad shell cat /sdcard/sensor-qs.xml | python3 -I -c '
+    at=$(ad shell cat /data/local/tmp/sensor-qs.xml | python3 -I -c '
 import re, sys
 xml = sys.stdin.read()
 for node in re.findall(r"<node [^>]*>", xml):
@@ -213,7 +214,7 @@ for node in re.findall(r"<node [^>]*>", xml):
             x1, y1, x2, y2 = map(int, b.groups())
             print((x1 + x2) // 2, (y1 + y2) // 2)
             break')
-    ad shell rm -f /sdcard/sensor-qs.xml
+    ad shell rm -f /data/local/tmp/sensor-qs.xml
     [ -n "$at" ] || { ad shell cmd statusbar collapse >/dev/null; say "no torch tile found in Quick Settings"; return 1; }
     ad shell input tap $at
     sleep 1
@@ -247,9 +248,19 @@ cleanup() {
         ad shell pm enable com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
         # A run that stopped early keeps the emulator's log for its reason.
         [ -s "$OUT/logcat.txt" ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
-    elif [ "$INSTALLED" = 0 ]; then
+    else
+        # A phone run that stops early stops the observer and the trace too, and removes the trace's files, which hold
+        # every app's flow events (review, finding 14).
+        if [ "${OBSERVED:-0}" = 1 ]; then
+            ad shell dumpsys activity service "$NETWORK_SERVICE" sensor-stop >/dev/null 2>&1 || true
+            ad shell dumpsys activity service "$NETWORK_SERVICE" lab-trace stop >/dev/null 2>&1 || true
+            ad shell run-as "$ADVANCED" sh -c "'rm -f no_backup/lab/trace-*.bin'" >/dev/null 2>&1 || true
+        fi
+        ad shell rm -f /data/local/tmp/sensor-qs.xml >/dev/null 2>&1 || true
         # The phone keeps none of the apps this run installed; those the maintainer installed stay for the next run.
-        for pkg in "$FIX" "$FIX2"; do ad uninstall "$pkg" >/dev/null 2>&1 || true; done
+        if [ "$INSTALLED" = 0 ]; then
+            for pkg in "$FIX" "$FIX2"; do ad uninstall "$pkg" >/dev/null 2>&1 || true; done
+        fi
     fi
 }
 trap cleanup EXIT
@@ -381,6 +392,21 @@ from_background() { # $1 case, the rest extras; sent once the fixture's screen h
 case_bg_fgs_mic() { from_background bg-fgs-mic --ez fgs true --es do mic; }
 case_bg_fgs_camera() { from_background bg-fgs-camera --ez fgs true --es do camera; }
 case_bg_mic() { from_background bg-mic --es do mic; }
+# The window of "just left": the same recording 30 s and 90 s after the fixture's screen was left (review, finding 5).
+case_bg_mic_after_30s() {
+    front "$FIX" bg-mic-after-30s-ready
+    home
+    sleep 30
+    send "$FIX" bg-mic-after-30s --es do mic
+    wait_done bg-mic-after-30s 1 30
+}
+case_bg_mic_after_90s() {
+    front "$FIX" bg-mic-after-90s-ready
+    home
+    sleep 90
+    send "$FIX" bg-mic-after-90s --es do mic
+    wait_done bg-mic-after-90s 1 30
+}
 case_bg_camera() { from_background bg-camera --es do camera; }
 case_two_mic_on() {
     front "$FIX2" two-mic-on --ez fgs true --es do mic --es delay 5000 --es seconds 6
@@ -435,6 +461,9 @@ case_comm_upload_tcp_off() { comm comm-upload-tcp-off upload-tcp communication o
 case_echo_normal_off() { comm echo-normal-off echo none off; }
 case_comm_camera_echo_off() { USES=camera comm comm-camera-echo-off echo communication off; }
 case_comm_burst_off() { comm comm-burst-off burst communication off; }
+# Uploads as real ones are, with the other end's acknowledgements coming back (review, finding 2).
+case_comm_ack_udp_off() { comm comm-ack-udp-off upload-udp-acks communication off; }
+case_comm_ack_tcp_off() { comm comm-ack-tcp-off upload-tcp-acks communication off; }
 # The control of Android 10's missing recordings (emulators only): the Google app, whose wake-word listening holds the
 # microphone, disabled for four cases, then enabled again.
 case_hotword_off() {

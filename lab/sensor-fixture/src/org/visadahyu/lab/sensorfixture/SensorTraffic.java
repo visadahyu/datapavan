@@ -17,7 +17,14 @@ import java.util.concurrent.atomic.AtomicLong;
  * - {@code burst}: 30 datagrams 5 ms apart to the same port, answered, once every 5 s: two-way, but in one burst, as an
  *   app's exchange is and a call's media is not;
  * - {@code upload-udp}: 50 datagrams a second to the next port, which never answers: one way;
- * - {@code upload-tcp}: 160 bytes each 20 ms on a TCP connection to the next port, which reads and never writes.
+ * - {@code upload-tcp}: 160 bytes each 20 ms on a TCP connection to the next port, which reads and never writes;
+ * - {@code upload-udp-acks}: 50 datagrams a second to the port after, which answers every third with 40 bytes, as a
+ *   QUIC upload's acknowledgements come back;
+ * - {@code upload-tcp-acks}: the TCP upload, to the port after, which writes 16 bytes back each second, as an upload's
+ *   own protocol acknowledges (each a segment with a payload; TCP's own acknowledgements carry none).
+ *
+ * The peer must be a literal IPv4 address of a private range (the lab's computer, or the emulator's host 10.0.2.2), so
+ * that no case can send to a host outside the lab (the spike's review, finding 13).
  */
 final class SensorTraffic {
     private static final int SIZE = 160;
@@ -55,16 +62,36 @@ final class SensorTraffic {
             failure = "no-peer";
             return;
         }
+        if (!privateLiteral(host) || port < 1024 || port > 65000) {
+            failure = "peer-outside-the-lab";
+            return;
+        }
         InetSocketAddress answering = new InetSocketAddress(host, port);
         InetSocketAddress silent = new InetSocketAddress(host, port + 1);
+        InetSocketAddress acknowledging = new InetSocketAddress(host, port + 2);
         switch (way) {
             case "echo": datagrams(answering, 20, true); break;
             case "sparse": datagrams(answering, 2000, true); break;
             case "burst": bursts(answering); break;
             case "upload-udp": datagrams(silent, 20, false); break;
-            case "upload-tcp": stream(silent); break;
+            case "upload-tcp": stream(silent, false); break;
+            case "upload-udp-acks": datagrams(acknowledging, 20, true); break;
+            case "upload-tcp-acks": stream(acknowledging, true); break;
             default: failure = "unknown-way"; break;
         }
+    }
+
+    /** A literal IPv4 address in 10/8, 172.16/12 or 192.168/16: no name is looked up. */
+    static boolean privateLiteral(String host) {
+        String[] parts = host.split("\\.");
+        if (parts.length != 4) return false;
+        int[] b = new int[4];
+        for (int i = 0; i < 4; i++) {
+            if (!parts[i].matches("[0-9]{1,3}")) return false;
+            b[i] = Integer.parseInt(parts[i]);
+            if (b[i] > 255) return false;
+        }
+        return b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168);
     }
 
     private static byte[] frame(long n) {
@@ -143,11 +170,26 @@ final class SensorTraffic {
         }
     }
 
-    private void stream(InetSocketAddress to) {
+    private void stream(InetSocketAddress to, boolean answered) {
         sender = new Thread(() -> {
             try (Socket socket = new Socket()) {
                 stream = socket;
                 socket.connect(to, 5_000);
+                if (answered) {
+                    receiver = new Thread(() -> {
+                        byte[] buffer = new byte[2048];
+                        try {
+                            java.io.InputStream in = socket.getInputStream();
+                            for (int n; running && (n = in.read(buffer)) > 0; ) {
+                                receivedPackets.incrementAndGet();
+                                receivedBytes.addAndGet(n);
+                            }
+                        } catch (Exception e) {
+                            if (running) failure = SensorWork.error(e);
+                        }
+                    }, "fixture-traffic-in");
+                    receiver.start();
+                }
                 OutputStream out = socket.getOutputStream();
                 long next = SensorWork.now();
                 for (long n = 0; running; n++) {
