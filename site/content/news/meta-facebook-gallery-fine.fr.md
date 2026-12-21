@@ -1,6 +1,7 @@
 ---
 title: "L’Italie inflige à Meta une amende de 805 millions d’euros pour l’accès de l’appli Facebook pour Android aux galeries de photos"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

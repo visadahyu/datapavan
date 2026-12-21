@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp يصلح ثلاث ثغرات؛ وربما استُغلت إحداها في تطبيق Android مع رسائل احتيال"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

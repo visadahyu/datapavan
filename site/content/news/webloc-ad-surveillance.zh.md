@@ -1,6 +1,7 @@
 ---
 title: "公民实验室详述 Webloc：一款通过应用和广告数据跟踪手机的工具"
 date: 2026-04-09
+categories: ["spyware", "data"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"

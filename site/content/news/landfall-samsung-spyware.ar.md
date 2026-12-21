@@ -1,6 +1,7 @@
 ---
 title: "برنامج التجسس LANDFALL استهدف هواتف Samsung Galaxy عبر ثغرة في معالجة الصور"
 date: 2025-11-07
+categories: ["spyware", "flaws"]
 params:
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"

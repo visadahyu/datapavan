@@ -1,6 +1,7 @@
 ---
 title: "公民实验室发现一个针对 Android 版 WeChat 的零点击漏洞利用程序，似乎出自 Candiru；已在 8.0.80 中修复"
 date: 2026-12-17
+categories: ["spyware", "flaws"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"

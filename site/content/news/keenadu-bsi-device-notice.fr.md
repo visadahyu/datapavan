@@ -1,6 +1,7 @@
 ---
 title: "Le BSI allemand avertit les propriétaires d’appareils Android infectés par Keenadu par une fenêtre pop-up envoyée par le logiciel malveillant lui-même"
 date: 2026-12-16
+categories: ["malware"]
 params:
   source: "BSI"
   link: "https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html"

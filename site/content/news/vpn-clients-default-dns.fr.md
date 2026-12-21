@@ -1,6 +1,7 @@
 ---
 title: "v2rayNG, NekoBox, FlClash et Clash Mi sont réglés par défaut pour utiliser des résolveurs d’Alibaba ou de Tencent pour certaines requêtes DNS"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"

@@ -1,6 +1,7 @@
 ---
 title: "Le FBI alerte sur BADBOX 2.0 : des millions d’appareils domestiques infectés, certains avant l’achat"
 date: 2025-06-05
+categories: ["malware"]
 params:
   source: "FBI Internet Crime Complaint Center"
   link: "https://www.ic3.gov/PSA/2025/PSA250605"

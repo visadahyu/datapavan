@@ -1,6 +1,7 @@
 ---
 title: "ایتالیا متا را به خاطر دسترسی برنامه اندرویدی فیس‌بوک به گالری عکس‌ها ۸۰۵ میلیون یورو جریمه کرد"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

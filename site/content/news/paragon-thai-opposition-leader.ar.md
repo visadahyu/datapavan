@@ -1,6 +1,7 @@
 ---
 title: "Citizen Lab يعثر على برنامج التجسس التابع لـ Paragon في هاتف iPhone لزعيم المعارضة في تايلاند"
 date: 2026-12-10
+categories: ["spyware"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/"

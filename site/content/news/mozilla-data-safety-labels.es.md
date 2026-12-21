@@ -1,6 +1,7 @@
 ---
 title: "Mozilla concluye que las etiquetas de seguridad de Google Play de la mayoría de las apps principales son falsas o engañosas"
 date: 2023-02-23
+categories: ["data"]
 params:
   source: "Mozilla Foundation"
   link: "https://www.mozillafoundation.org/en/blog/mozilla-study-data-privacy-labels-for-most-top-apps-in-google-play-store-are-false-or-misleading/"

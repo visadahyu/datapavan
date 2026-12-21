@@ -1,6 +1,7 @@
 ---
 title: "Facebook, Instagram and Yandex apps tied web browsing to users via a local channel"
 date: 2025-06-03
+categories: ["data"]
 params:
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"

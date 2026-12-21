@@ -221,6 +221,31 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 .names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
 .names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
 @media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+/* The news (ADR 0063, amendment 1): the filter's links, the search box beside it, each item's categories, and the
+item's own page. What the script shows stays hidden until it runs, whatever display a rule gives it. */
+[hidden]{display:none!important}
+.nbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem}
+.cats{flex:1 1 30rem}
+.cats ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.cats a{display:inline-block;padding:.3rem .8rem;border:2px solid var(--lab);border-radius:2rem;text-decoration:none;font-weight:600;font-size:.95rem}
+.cats a:hover{text-decoration:underline}
+.cats a[aria-current]{background:var(--lab);color:var(--paper)}
+.cats a:focus-visible{outline-color:var(--lab)}
+.find{flex:0 1 20rem;display:flex;flex-direction:column;gap:.3rem;margin-inline-start:auto}
+.find label{font-weight:600;font-size:.95rem}
+.find input{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--mute);border-radius:0;padding:.45rem .7rem;width:100%}
+.find input:focus-visible{outline:3px solid var(--lab);outline-offset:2px}
+.found{margin:0;font-size:.95rem;color:var(--mute);min-height:1.5em}
+.news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
+.tags{font-size:.95rem;color:var(--mute)}
+.item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+.back{margin:0 0 1rem;font-weight:600}
+.back.end{margin:2rem 0 0}
+.meta{color:var(--mute);margin:0 0 .3rem}
+.lede{font-size:1.1rem}
+/* The open language list makes room for itself below the header, so that it hides no link under it from the keyboard
+(WCAG 2.4.11): eight languages, each a line and its padding, the list's margin, padding and border. */
+.top:has(.lng[open]){padding-bottom:calc(1.1rem + 1.1rem + 4px + 8 * (.6rem + 1.0625rem * var(--blh)))}
 </style>
 </head>
 <body>
@@ -230,7 +255,51 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <main id="main"><section><div class="w prose"><h1>نقشهٔ سایت</h1><ul class="map">
 <li><a href="../../fa/">Datapavan</a></li>
 <li><a href="../../fa/bots/">آنچه یک ربات یا مینی‌برنامه می‌تواند ببیند</a></li>
-<li><a href="../../fa/news/">اخبار</a></li>
+<li><a href="../../fa/news/">اخبار</a><ul>
+<li><a href="../../fa/news/category/spyware/">جاسوس‌افزار و نظارت حکومتی</a></li>
+<li><a href="../../fa/news/category/malware/">بدافزار</a></li>
+<li><a href="../../fa/news/category/flaws/">حفره‌های امنیتی و به‌روزرسانی‌ها</a></li>
+<li><a href="../../fa/news/category/data/">داده، تبلیغات و ردیاب‌ها</a></li>
+<li><a href="../../fa/news/category/vpns/">وی‌پی‌ان و ابزارهای دورزدن فیلتر</a></li>
+<li><a href="../../fa/news/category/law/">قانون‌ها، حکم‌ها و جریمه‌ها</a></li>
+<li><a href="../../fa/news/category/own-findings/">یافته‌های خود داتاپاوان</a></li>
+<li><a href="../../fa/news/v2rayng-tasker-receiver/">کد v2rayNG هنوز به هر برنامه‌ای روی گوشی اجازه می‌دهد وی‌پی‌انش را خاموش یا روشن کند، پس از آنکه سازنده‌اش اصلاحی پیشنهادی را نپذیرفت</a></li>
+<li><a href="../../fa/news/vpn-clients-default-dns/">چهار برنامه v2rayNG، NekoBox، FlClash و Clash Mi به‌طور پیش‌فرض برای برخی پرس‌وجوهای DNS روی سرورهای علی‌بابا یا تنسنت تنظیم شده‌اند</a></li>
+<li><a href="../../fa/news/blu-bank-app/">آزمایشگاه داتاپاوان: برنامه بانکی بلو هنگام باز شدن کلیپ‌بورد را خواند و به دو سرویس بازاریابی وصل شد</a></li>
+<li><a href="../../fa/news/pars-vpn-open-proxy/">آزمایشگاه داتاپاوان: Pars VPN هنگام اتصال، یک پراکسی باز و بدون گذرواژه روی گوشی اجرا می‌کرد</a></li>
+<li><a href="../../fa/news/candiru-wechat-zero-click/">سیتیزن لب اکسپلویتی بدون نیاز به لمس برای وی‌چت اندرویدی پیدا کرد که به نظر می‌رسد ساخته Candiru باشد؛ در نسخه ۸.۰.۸۰ رفع شد</a></li>
+<li><a href="../../fa/news/adfection-targeted-ads/">پارلمان اروپا پس از گزارش AdFection سیتیزن لب درباره جاسوس‌افزاری که از راه تبلیغات هدفمند پخش می‌شود بحث کرد</a></li>
+<li><a href="../../fa/news/keenadu-bsi-device-notice/">اداره امنیت فناوری اطلاعات آلمان، BSI، از راه خود بدافزار Keenadu با پنجره‌ای بازشو به صاحبان دستگاه‌های اندرویدی آلوده هشدار می‌دهد</a></li>
+<li><a href="../../fa/news/kryptos-logic-intellexa-exploits/">عفو بین‌الملل اکسپلویت‌های روز صفری را که با جاسوس‌افزار Predator به کار رفتند به شرکتی آمریکایی به نام Kryptos Logic نسبت داد</a></li>
+<li><a href="../../fa/news/paragon-thai-opposition-leader/">سیتیزن لب جاسوس‌افزار Paragon را روی آیفون رهبر مخالفان تایلند پیدا کرد</a></li>
+<li><a href="../../fa/news/tzrat-android-rat/">ESET بدافزار اندرویدی TZRat را پیدا کرد که خود را کروم جا می‌زند و بدون رضایت معمول صفحه را پخش می‌کند</a></li>
+<li><a href="../../fa/news/greedyrat-tv-boxes/">GreedyRat تی‌وی‌باکس‌های ارزان اندرویدی را به پروکسی و گوشی‌های مجازی اجاره‌ای تبدیل می‌کند</a></li>
+<li><a href="../../fa/news/whatsapp-november-flaws/">واتس‌اپ سه نقص را رفع کرد؛ شاید از یکی از آن‌ها در برنامه اندرویدی همراه پیام‌های کلاهبرداری استفاده شده باشد</a></li>
+<li><a href="../../fa/news/bazuka-android-framework/">ThreatFabric جزئیات Bazuka را منتشر کرد، بدافزاری اندرویدی که پشت تصویری از صفحه اصلی پنهان می‌شود</a></li>
+<li><a href="../../fa/news/meta-facebook-gallery-fine/">ایتالیا متا را به خاطر دسترسی برنامه اندرویدی فیس‌بوک به گالری عکس‌ها ۸۰۵ میلیون یورو جریمه کرد</a></li>
+<li><a href="../../fa/news/telegram-widget-isolation/">تلگرام پس از گزارش نقصی که مدیرعاملش آن را رد می‌کند، ویجت‌های پیامی بات‌ها را در اندروید جدا کرد</a></li>
+<li><a href="../../fa/news/chrome-xml-zero-day/">گوگل نقصی در کروم را که در حمله‌ها از آن سوءاستفاده شده بود در نسخه ۱۵۷.۰.۸۱۰۳.۵۰ رفع کرد</a></li>
+<li><a href="../../fa/news/xandr-grindr-norway/">جریمه بی‌سابقه نروژ برای Xandr، شرکت مایکروسافت، به خاطر داده تبلیغاتی کاربران گریندر</a></li>
+<li><a href="../../fa/news/webloc-ad-surveillance/">سیتیزن لب جزئیات Webloc را منتشر کرد، ابزاری که گوشی‌ها را از راه داده برنامه‌ها و تبلیغات ردیابی می‌کند</a></li>
+<li><a href="../../fa/news/keenadu-signed-firmware/">در پشتی Keenadu در فرم‌ور تبلت‌های اندرویدی با امضای معتبر پیدا شد</a></li>
+<li><a href="../../fa/news/ipidea-takedown/">گوگل شبکه پروکسی IPIDEA را که بر پایه برنامه‌های معمولی ساخته شده بود مختل کرد</a></li>
+<li><a href="../../fa/news/landfall-samsung-spyware/">جاسوس‌افزار LANDFALL از راه نقصی در پردازش تصویر گوشی‌های سامسونگ گلکسی را هدف گرفت</a></li>
+<li><a href="../../fa/news/pixnapping-side-channel/">Pixnapping: یک برنامه اندرویدی بدون هیچ مجوزی می‌توانست صفحه برنامه‌های دیگر را بخواند</a></li>
+<li><a href="../../fa/news/hidden-vpn-families/">پژوهشی برنامه‌های وی‌پی‌ان با بیش از ۷۰۰ میلیون دانلود را در سه خانواده به هم پیوند می‌دهد</a></li>
+<li><a href="../../fa/news/catwatchful-stalkerware/">برنامه تعقیب پنهانی Catwatchful داده‌های گوشی ۲۶٬۰۰۰ قربانی را در معرض دید گذاشت</a></li>
+<li><a href="../../fa/news/android-idle-data-verdict/">هیئت منصفه گوگل را به پرداخت ۳۱۴٫۶ میلیون دلار بابت داده‌ای محکوم کرد که گوشی‌های اندرویدی در حالت بیکار فرستادند</a></li>
+<li><a href="../../fa/news/badbox-2/">هشدار اف‌بی‌آی درباره BADBOX 2.0: میلیون‌ها دستگاه خانگی آلوده شده‌اند، برخی پیش از خرید</a></li>
+<li><a href="../../fa/news/meta-yandex-localhost/">برنامه‌های فیس‌بوک، اینستاگرام و یاندکس از راه یک کانال محلی وب‌گردی را به کاربران پیوند زدند</a></li>
+<li><a href="../../fa/news/paragon-graphite-whatsapp/">واتس‌اپ به حدود ۹۰ نفر درباره جاسوس‌افزار Paragon هشدار داد؛ ردپاهایی روی گوشی‌های اندرویدی پیدا شد</a></li>
+<li><a href="../../fa/news/gravy-analytics-breach/">هک Gravy Analytics نشان می‌دهد داده مکانی برنامه‌ها چگونه به دست دلال‌ها می‌رسد</a></li>
+<li><a href="../../fa/news/databroker-files/">نمونه رایگان یک دلال داده ۳٫۶ میلیارد نقطه مکانی از گوشی‌هایی در آلمان داشت</a></li>
+<li><a href="../../fa/news/proxylib-free-vpns/">برنامه‌های وی‌پی‌ان رایگان در گوگل پلی پنهانی گوشی‌ها را به پروکسی تبدیل کردند</a></li>
+<li><a href="../../fa/news/ftc-x-mode-location/">کمیسیون تجارت فدرال آمریکا X-Mode را از فروش داده مکانی حساس جمع‌شده از راه برنامه‌ها منع کرد</a></li>
+<li><a href="../../fa/news/push-notification-records/">یک سناتور آمریکایی می‌گوید دولت‌ها سوابق اعلان‌های پوش گوشی را خواسته‌اند</a></li>
+<li><a href="../../fa/news/spinok-sdk/">کیت نرم‌افزاری SpinOk با قابلیت‌های جاسوس‌افزاری در برنامه‌هایی با ۴۲۱ میلیون دانلود پیدا شد</a></li>
+<li><a href="../../fa/news/mozilla-data-safety-labels/">یافته موزیلا: برچسب‌های ایمنی بیشتر برنامه‌های برتر گوگل پلی نادرست یا گمراه‌کننده‌اند</a></li>
+<li><a href="../../fa/news/android-platform-keys/">مشخص شد کلیدهای امضای پلتفرم سازندگان گوشی بدافزار اندرویدی را امضا کرده‌اند</a></li>
+<li><a href="../../fa/news/measurement-systems-sdk/">گوگل برنامه‌های دارای یک کیت نرم‌افزاری جمع‌آوری داده را حذف کرد که برآورد می‌شود روی ۶۰ میلیون دستگاه بوده است</a></li></ul></li>
 <li><a href="../../fa/phone-search/">اگر ممکن است کسی گوشی شما را وارسی کند</a></li>
 <li><a href="../../fa/accessibility/">دسترس‌پذیری</a></li>
 <li><a href="../../fa/privacy/">سیاست حریم خصوصی</a></li>

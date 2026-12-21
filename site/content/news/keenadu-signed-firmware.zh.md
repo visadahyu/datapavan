@@ -1,6 +1,7 @@
 ---
 title: "在签名有效的 Android 平板固件中发现 Keenadu 后门"
 date: 2026-02-17
+categories: ["malware"]
 params:
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"

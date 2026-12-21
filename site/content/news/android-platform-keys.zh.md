@@ -1,6 +1,7 @@
 ---
 title: "手机厂商的平台签名密钥被发现用于为 Android 恶意软件签名"
 date: 2022-12-01
+categories: ["malware", "flaws"]
 params:
   source: "BleepingComputer (on Google's Android partner report)"
   link: "https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/"

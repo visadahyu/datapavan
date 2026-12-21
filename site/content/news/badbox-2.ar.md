@@ -1,6 +1,7 @@
 ---
 title: "مكتب التحقيقات الفيدرالي يحذّر من BADBOX 2.0: ملايين الأجهزة المنزلية مصابة، وبعضها قبل الشراء"
 date: 2025-06-05
+categories: ["malware"]
 params:
   source: "FBI Internet Crime Complaint Center"
   link: "https://www.ic3.gov/PSA/2025/PSA250605"

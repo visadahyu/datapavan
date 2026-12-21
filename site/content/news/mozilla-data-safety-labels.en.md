@@ -1,6 +1,7 @@
 ---
 title: "Mozilla finds most top apps' Google Play safety labels false or misleading"
 date: 2023-02-23
+categories: ["data"]
 params:
   source: "Mozilla Foundation"
   link: "https://www.mozillafoundation.org/en/blog/mozilla-study-data-privacy-labels-for-most-top-apps-in-google-play-store-are-false-or-misleading/"

@@ -1,6 +1,7 @@
 ---
 title: "Laboratoire de Datapavan : l’appli bancaire Blu a lu le presse-papiers à son ouverture et contacté deux services marketing"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

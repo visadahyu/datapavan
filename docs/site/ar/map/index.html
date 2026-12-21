@@ -221,6 +221,31 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 .names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
 .names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
 @media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+/* The news (ADR 0063, amendment 1): the filter's links, the search box beside it, each item's categories, and the
+item's own page. What the script shows stays hidden until it runs, whatever display a rule gives it. */
+[hidden]{display:none!important}
+.nbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem}
+.cats{flex:1 1 30rem}
+.cats ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.cats a{display:inline-block;padding:.3rem .8rem;border:2px solid var(--lab);border-radius:2rem;text-decoration:none;font-weight:600;font-size:.95rem}
+.cats a:hover{text-decoration:underline}
+.cats a[aria-current]{background:var(--lab);color:var(--paper)}
+.cats a:focus-visible{outline-color:var(--lab)}
+.find{flex:0 1 20rem;display:flex;flex-direction:column;gap:.3rem;margin-inline-start:auto}
+.find label{font-weight:600;font-size:.95rem}
+.find input{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--mute);border-radius:0;padding:.45rem .7rem;width:100%}
+.find input:focus-visible{outline:3px solid var(--lab);outline-offset:2px}
+.found{margin:0;font-size:.95rem;color:var(--mute);min-height:1.5em}
+.news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
+.tags{font-size:.95rem;color:var(--mute)}
+.item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+.back{margin:0 0 1rem;font-weight:600}
+.back.end{margin:2rem 0 0}
+.meta{color:var(--mute);margin:0 0 .3rem}
+.lede{font-size:1.1rem}
+/* The open language list makes room for itself below the header, so that it hides no link under it from the keyboard
+(WCAG 2.4.11): eight languages, each a line and its padding, the list's margin, padding and border. */
+.top:has(.lng[open]){padding-bottom:calc(1.1rem + 1.1rem + 4px + 8 * (.6rem + 1.0625rem * var(--blh)))}
 </style>
 </head>
 <body>
@@ -231,7 +256,51 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <li><a href="../../ar/">Datapavan</a></li>
 <li><a href="../../ar/phone-search/">إذا كان أحدٌ قد يتفحّص هاتفك</a></li>
 <li><a href="../../ar/accessibility/">إمكانية الوصول</a></li>
-<li><a href="../../ar/news/">الأخبار</a></li>
+<li><a href="../../ar/news/">الأخبار</a><ul>
+<li><a href="../../ar/news/category/spyware/">برامج التجسس والمراقبة الحكومية</a></li>
+<li><a href="../../ar/news/category/malware/">البرمجيات الخبيثة</a></li>
+<li><a href="../../ar/news/category/flaws/">الثغرات والتحديثات</a></li>
+<li><a href="../../ar/news/category/data/">البيانات والإعلانات وأدوات التتبع</a></li>
+<li><a href="../../ar/news/category/vpns/">شبكات VPN وأدوات تجاوز الحجب</a></li>
+<li><a href="../../ar/news/category/law/">القوانين والأحكام والغرامات</a></li>
+<li><a href="../../ar/news/category/own-findings/">اكتشافات داتاباوان الخاصة</a></li>
+<li><a href="../../ar/news/blu-bank-app/">مختبر داتاباوان: تطبيق Blu المصرفي قرأ الحافظة عند فتحه واتصل بخدمتَي تسويق</a></li>
+<li><a href="../../ar/news/pars-vpn-open-proxy/">مختبر داتاباوان: Pars VPN شغّل على الهاتف خادمًا وكيلًا مفتوحًا دون كلمة مرور أثناء اتصاله</a></li>
+<li><a href="../../ar/news/v2rayng-tasker-receiver/">لا يزال رمز v2rayNG يتيح لأي تطبيق على الهاتف إيقاف VPN الخاص به أو تشغيله، بعد أن رفض صانعه إصلاحًا مقترحًا</a></li>
+<li><a href="../../ar/news/vpn-clients-default-dns/">تطبيقات v2rayNG وNekoBox وFlClash وClash Mi مضبوطة افتراضيًا على استخدام خوادم DNS التابعة لـ Alibaba أو Tencent لبعض الاستعلامات</a></li>
+<li><a href="../../ar/news/adfection-targeted-ads/">البرلمان الأوروبي يناقش برامج التجسس التي تُنشر عبر الإعلانات الموجّهة، بعد تقرير AdFection من Citizen Lab</a></li>
+<li><a href="../../ar/news/candiru-wechat-zero-click/">Citizen Lab يكشف برنامج استغلال لا يحتاج إلى أي نقرة يستهدف WeChat على Android ويبدو أن Candiru أنتجته؛ وأُصلح في الإصدار 8.0.80</a></li>
+<li><a href="../../ar/news/keenadu-bsi-device-notice/">المكتب الألماني BSI يحذّر مالكي أجهزة Android المصابة بـ Keenadu بنافذة منبثقة تُرسل عبر البرنامج الضار نفسه</a></li>
+<li><a href="../../ar/news/kryptos-logic-intellexa-exploits/">منظمة العفو الدولية تنسب برمجيات استغلال يوم الصفر المستخدمة مع برنامج التجسس Predator إلى شركة أمريكية هي Kryptos Logic</a></li>
+<li><a href="../../ar/news/paragon-thai-opposition-leader/">Citizen Lab يعثر على برنامج التجسس التابع لـ Paragon في هاتف iPhone لزعيم المعارضة في تايلاند</a></li>
+<li><a href="../../ar/news/tzrat-android-rat/">ESET تكتشف TZRat، برنامجًا ضارًا لنظام Android ينتحل صفة Chrome ويبث الشاشة دون الموافقة المعتادة</a></li>
+<li><a href="../../ar/news/greedyrat-tv-boxes/">GreedyRat يحوّل أجهزة Android TV الرخيصة إلى خوادم وكيلة وهواتف افتراضية للإيجار</a></li>
+<li><a href="../../ar/news/whatsapp-november-flaws/">WhatsApp يصلح ثلاث ثغرات؛ وربما استُغلت إحداها في تطبيق Android مع رسائل احتيال</a></li>
+<li><a href="../../ar/news/bazuka-android-framework/">ThreatFabric تكشف تفاصيل Bazuka، برنامج ضار لنظام Android يختبئ خلف صورة للشاشة الرئيسية</a></li>
+<li><a href="../../ar/news/meta-facebook-gallery-fine/">إيطاليا تفرض على Meta غرامة قدرها ٨٠٥ ملايين يورو بسبب وصول تطبيق Facebook لنظام Android إلى معارض الصور</a></li>
+<li><a href="../../ar/news/telegram-widget-isolation/">Telegram يعزل الأدوات المصغّرة التي ترسلها البوتات في الرسائل على Android بعد ثغرة مُبلَّغ عنها ينفيها رئيسه التنفيذي</a></li>
+<li><a href="../../ar/news/chrome-xml-zero-day/">Google تصلح ثغرة في Chrome استُغلت بالفعل في هجمات، في الإصدار 157.0.8103.50</a></li>
+<li><a href="../../ar/news/xandr-grindr-norway/">غرامة نرويجية قياسية تطال Xandr التابعة لـ Microsoft بسبب بيانات إعلانية لمستخدمي Grindr</a></li>
+<li><a href="../../ar/news/webloc-ad-surveillance/">Citizen Lab يكشف تفاصيل Webloc، وهي أداة تتتبع الهواتف عبر بيانات التطبيقات والإعلانات</a></li>
+<li><a href="../../ar/news/keenadu-signed-firmware/">العثور على الباب الخلفي Keenadu في برامج ثابتة موقَّعة توقيعًا صحيحًا لأجهزة Android اللوحية</a></li>
+<li><a href="../../ar/news/ipidea-takedown/">Google تعطّل IPIDEA، وهي شبكة خوادم وكيلة قائمة على تطبيقات عادية</a></li>
+<li><a href="../../ar/news/landfall-samsung-spyware/">برنامج التجسس LANDFALL استهدف هواتف Samsung Galaxy عبر ثغرة في معالجة الصور</a></li>
+<li><a href="../../ar/news/pixnapping-side-channel/">Pixnapping: تطبيق Android بلا أي أذونات كان بوسعه قراءة شاشات تطبيقات أخرى</a></li>
+<li><a href="../../ar/news/hidden-vpn-families/">دراسة تربط تطبيقات VPN تتجاوز تنزيلاتها ٧٠٠ مليون في ثلاث عائلات</a></li>
+<li><a href="../../ar/news/catwatchful-stalkerware/">تطبيق التجسس والملاحقة Catwatchful يكشف بيانات من هواتف ٢٦٬٠٠٠ ضحية</a></li>
+<li><a href="../../ar/news/android-idle-data-verdict/">هيئة محلفين تأمر Google بدفع ٣١٤٫٦ مليون دولار بسبب بيانات أرسلتها هواتف Android وهي خاملة</a></li>
+<li><a href="../../ar/news/badbox-2/">مكتب التحقيقات الفيدرالي يحذّر من BADBOX 2.0: ملايين الأجهزة المنزلية مصابة، وبعضها قبل الشراء</a></li>
+<li><a href="../../ar/news/meta-yandex-localhost/">تطبيقات Facebook وInstagram وYandex ربطت تصفح الويب بالمستخدمين عبر قناة محلية</a></li>
+<li><a href="../../ar/news/paragon-graphite-whatsapp/">WhatsApp يحذّر نحو ٩٠ شخصًا من برنامج تجسس لشركة Paragon؛ وعُثر على آثار في هواتف Android</a></li>
+<li><a href="../../ar/news/gravy-analytics-breach/">اختراق Gravy Analytics يبيّن كيف تصل بيانات الموقع من التطبيقات إلى الوسطاء</a></li>
+<li><a href="../../ar/news/databroker-files/">عيّنة مجانية من وسيط بيانات ضمّت ٣٫٦ مليار نقطة موقع من هواتف في ألمانيا</a></li>
+<li><a href="../../ar/news/proxylib-free-vpns/">تطبيقات VPN مجانية على Google Play حوّلت الهواتف سرًّا إلى خوادم وكيلة</a></li>
+<li><a href="../../ar/news/ftc-x-mode-location/">لجنة التجارة الفيدرالية الأمريكية تحظر على X-Mode بيع بيانات الموقع الحساسة المجموعة عبر التطبيقات</a></li>
+<li><a href="../../ar/news/push-notification-records/">سيناتور أمريكي يقول إن حكومات طلبت سجلات الإشعارات الفورية للهواتف</a></li>
+<li><a href="../../ar/news/spinok-sdk/">العثور على حزمة SDK باسم SpinOk ذات ميزات تجسس في تطبيقات بلغت تنزيلاتها ٤٢١ مليونًا</a></li>
+<li><a href="../../ar/news/mozilla-data-safety-labels/">Mozilla تجد أن ملصقات الأمان في Google Play لمعظم أبرز التطبيقات خاطئة أو مضللة</a></li>
+<li><a href="../../ar/news/android-platform-keys/">رُصدت مفاتيح توقيع المنصة الخاصة بمصنّعي الهواتف وهي توقّع برامج ضارة لنظام Android</a></li>
+<li><a href="../../ar/news/measurement-systems-sdk/">Google تزيل تطبيقات تحمل حزمة SDK لجمع البيانات يُقدَّر وجودها على ٦٠ مليون جهاز</a></li></ul></li>
 <li><a href="../../ar/map/" aria-current="page">خريطة الموقع</a></li>
 <li><a href="../../ar/privacy/">سياسة الخصوصية</a></li>
 <li><a href="../../ar/bots/">ما يمكن للبوت أو التطبيق المصغّر رؤيته</a></li>

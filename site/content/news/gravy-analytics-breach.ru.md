@@ -1,6 +1,7 @@
 ---
 title: "Взлом Gravy Analytics показывает, как данные о местоположении из приложений попадают к брокерам"
 date: 2025-01-07
+categories: ["data"]
 params:
   source: "404 Media"
   link: "https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/"

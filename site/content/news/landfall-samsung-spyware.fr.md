@@ -1,6 +1,7 @@
 ---
 title: "Le logiciel espion LANDFALL a visé des téléphones Samsung Galaxy par une faille dans le traitement des images"
 date: 2025-11-07
+categories: ["spyware", "flaws"]
 params:
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"

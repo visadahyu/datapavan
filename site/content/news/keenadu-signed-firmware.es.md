@@ -1,6 +1,7 @@
 ---
 title: "Hallan la puerta trasera Keenadu en firmware de tabletas Android con firma válida"
 date: 2026-02-17
+categories: ["malware"]
 params:
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"

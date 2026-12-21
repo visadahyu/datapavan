@@ -1,6 +1,7 @@
 ---
 title: "在下载量达 4.21 亿次的应用中发现带有间谍软件功能的 SpinOk SDK"
 date: 2023-05-29
+categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"

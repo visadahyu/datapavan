@@ -1,6 +1,7 @@
 ---
 title: "Pixnapping: یک برنامه اندرویدی بدون هیچ مجوزی می‌توانست صفحه برنامه‌های دیگر را بخواند"
 date: 2025-10-13
+categories: ["flaws"]
 params:
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"

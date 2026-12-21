@@ -1,6 +1,7 @@
 ---
 title: "آزمایشگاه داتاپاوان: Pars VPN هنگام اتصال، یک پراکسی باز و بدون گذرواژه روی گوشی اجرا می‌کرد"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"

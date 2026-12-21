@@ -1,6 +1,7 @@
 ---
 title: "Pixnapping: an Android app with no permissions could read other apps' screens"
 date: 2025-10-13
+categories: ["flaws"]
 params:
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"

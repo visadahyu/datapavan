@@ -1,0 +1,4 @@
+{{ define "main" }}
+{{- /* A news category's page (ADR 0063, amendment 1, point 2): only its items, the filter marking it. */ -}}
+{{- partial "news-list.html" (dict "page" . "pages" .Pages.ByDate.Reverse "current" .Data.Term "lead" .Description) -}}
+{{ end }}

@@ -1,6 +1,7 @@
 ---
 title: "Laboratoire de Datapavan : Pars VPN faisait tourner sur le téléphone un proxy ouvert, sans mot de passe, pendant la connexion"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"

@@ -1,6 +1,7 @@
 ---
 title: "تطبيقات v2rayNG وNekoBox وFlClash وClash Mi مضبوطة افتراضيًا على استخدام خوادم DNS التابعة لـ Alibaba أو Tencent لبعض الاستعلامات"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "data"]
 params:
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"

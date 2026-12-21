@@ -1,6 +1,7 @@
 ---
 title: "عيّنة مجانية من وسيط بيانات ضمّت ٣٫٦ مليار نقطة موقع من هواتف في ألمانيا"
 date: 2024-07-16
+categories: ["data"]
 params:
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"

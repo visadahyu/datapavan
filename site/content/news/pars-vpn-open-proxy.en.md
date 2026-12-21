@@ -1,6 +1,7 @@
 ---
 title: "Datapavan's lab: Pars VPN ran an open proxy on the phone, without a password, while connected"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"

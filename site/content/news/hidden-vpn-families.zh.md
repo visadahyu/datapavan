@@ -1,6 +1,7 @@
 ---
 title: "一项研究把下载量超过 7 亿次的 VPN 应用归为三个家族"
 date: 2025-08-14
+categories: ["vpns", "flaws"]
 params:
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"

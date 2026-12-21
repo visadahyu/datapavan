@@ -7,7 +7,10 @@ kept in Git: they go to `download/` on the server beside it, and `hugo.toml` nam
 size and fingerprint; Datapavan Advanced's download shows once `advanced_apk` is set, at its first release.
 
 - `data/text/<lang>.json`: every word of the main page, one file per language, all with the shape of `en.json`.
-- `content/news/`: one file per item and language. Each item says what happened, why it matters and where it was reported.
+- `content/news/`: one file per item and language, each with a page of its own (`/news/<item>/`, `/<lang>/news/<item>/`,
+  `layouts/news/page.html`). The shape of an item is below, under "News".
+- `content/categories/`: the news's categories' pages, written by the build from `data/text` (`news_cat`,
+  `news_cat_desc`) in the order of `hugo.toml`'s `news_categories`; served at `/news/category/<key>/`.
 - `content/privacy/`: written by the build from `PRIVACY.md`, which stays the one source.
 - `layouts/`, `assets/style.css`: the pages. The drawing is `layouts/_partials/drawing-*.html`.
 - `static/`: fonts under the SIL Open Font License 1.1 (`static/fonts/LICENSES.txt`), images, `security.txt`. Chinese uses
@@ -20,13 +23,52 @@ size and fingerprint; Datapavan Advanced's download shows once `advanced_apk` is
   after changing a web font or the widths and weights the stylesheet uses. Roboto, Android's, is measured from a
   file of it where the computer has none (`--file Roboto=regular.ttf,bold.ttf`).
 
-The rules, which `scripts/check-site.py` enforces: no script, nothing from another server, about 200 KB or less on a first
-load before images, and no broken link inside the site, nor one that names `index.html`: a link by the site's full
+The rules, which `scripts/check-site.py` enforces: no script, but for one narrow exception, the news's search (below);
+nothing from another server, about 200 KB or less on a first load before images, and no broken link inside the site, nor one that names `index.html`: a link by the site's full
 address (`https://datapavan.org/...`) or from its root counts as inside it. Anything meant to be read is text, so that a browser without web
 fonts or SVG loses only the look.
 
 News items state facts their sources state, in our own words, and link out. They load nothing from the source's server, and
 they never say Datapavan would have prevented or detected anything. The sample app on the main page is marked as sample data.
+
+## News
+
+What becomes an item, how often, and how it is corrected is [ADR 0063](../docs/decisions/0063-the-websites-news.md);
+its amendment of 2026-12-21 is how the news is shown.
+
+- **An item** is one file per language, `content/news/<item>.<lang>.md`, the same name in each. Its front matter:
+  `title`, `date` (the primary source's), `categories` (below), and under `params` the lead: `what` (what happened),
+  `why` (why it matters to a person with a phone), `disputed` (the named party's public answer, the open doubt, or that
+  none was found), `source` and `link` (the primary source), `source2` and `link2`. Optional: `summary`, a sentence for
+  the list and the description where the first sentence of `what` will not do (`layouts/_partials/news-summary.html`),
+  and `corrected`, the date of a correction, whose note goes at the foot of the body.
+- **The body,** below the front matter, in Markdown, makes an item longer than its lead, with these sections, each a
+  `##` heading, in this order: background; what happened (the details and the dates); who is affected (platforms,
+  versions, apps, places); what a person can do (only what the sources support); what is disputed or not known; and
+  the sources, all of them, the primary first and the front matter's two first. About 400 to 700 words in English.
+  It is translated and reviewed with the lead (ADR 0030), and says nothing stronger than its sources. The item's page
+  shows the lead, then the body; an item without a body shows the lead and its two sources.
+- **Categories:** each item has one to three of the seven in `hugo.toml`'s `news_categories`, the same keys in each of
+  its languages (`categories: ["malware", "flaws"]`): `spyware`, `malware`, `flaws`, `data`, `vpns`, `law`,
+  `own-findings` (the project's own findings, ADR 0064). A new category is a decision, not an edit.
+- **The list** (`layouts/section.html`, `layouts/_partials/news-list.html`) shows every item, newest first, with its
+  date, title, summary and categories, each linking to its page; each keeps its anchor, `/news/#<item>`, so that old
+  links land one link from the page. At its top the filter: "All", then each category's page, plain links, the current
+  one marked `aria-current="page"`. Each category's page (`layouts/term.html`) lists only its items.
+- **The item's page** (`layouts/news/page.html`) carries microdata, a `NewsArticle` with only what the page shows:
+  headline, the date published, the date of a correction, the language, the categories, and the project as publisher;
+  never an author.
+- **The search** is the site's one script, `assets/news-search.js`, the project's own, with no library: on the news's
+  list and category pages only, deferred, with a Subresource Integrity hash. It is a narrow exception to the rule of no
+  script, decided by the maintainer (ADR 0063, amendment 1, point 4): the box stays `hidden` unless the script runs, so
+  that without it nothing breaks and nothing dead shows, and the filter works without it. It fetches its language's
+  index, `news/index.json` (`layouts/section.searchindex.json`), from the site itself only when the reader first
+  focuses the box or types, and matches in the browser, ignoring case and accents, with ي and ی, and ك and ک, as one
+  letter, diacritics and the zero-width non-joiner ignored, and Chinese as a substring. The query is never sent,
+  never put in an address, never stored. `scripts/check-site.py` allows exactly this file, by its SHA-384
+  (`SEARCH_SHA384`), on exactly these pages, and counts it in their first load: a change to the script is a change of
+  that hash too. The server allows it on the news's paths only (`server/news-search-csp.sh` in the strategy
+  repository); every other path's Content-Security-Policy still allows no script.
 
 ## Accessibility
 
@@ -79,9 +121,10 @@ this: the engines' own consoles report searches and clicks.
   plain text for AI assistants, written from the same data as the pages. No large engine has said it reads the file;
   it costs nothing to keep. Only the root one is kept, and it links the other languages.
 - **schema.org data** (`layouts/home.html`): the site's name, with the names in other scripts, and the app as a
-  SoftwareApplication, as microdata rather than JSON-LD, so that the site keeps no script tag at all: what the page
+  SoftwareApplication, as microdata rather than JSON-LD, so that structured data needs no script tag: what the page
   shows of it (icon, screenshots, the checks as its features, Android 10 or newer, free, its eight languages). Never a
-  rating or a review, which there is none of; no FAQPage; no publisher or organisation until the maintainer decides.
+  rating or a review, which there is none of; no FAQPage. The project as an Organization on the root (the
+  maintainer, 2026-11-26), and as the publisher of each news item's `NewsArticle` (`layouts/news/page.html`).
 - **`404.html`** (`layouts/404.html`): the page a missing address gets, with the 404 status, from the server's
   `handle_errors` (`server/site.sh` in the strategy repository). It is kept out of the indexes and links every
   language's main page; only the root one is kept, and since it is served at any depth, its links start at the root.
@@ -95,4 +138,7 @@ this: the engines' own consoles report searches and clicks.
 
 `scripts/check-site.py` checks all of it: robots.txt, the sitemap against the pages, llms.txt's links, the key file,
 and on every page
-one canonical address and a title no other page of its language has.
+one canonical address and a title no other page of its language has. For the news it checks too that every item has its
+page in every language it has a file for, kept in the indexes, its English one in `llms.txt`, its anchor on the list,
+and its microdata; that its categories are one to three of the seven, the same in each language; and that each
+category has its page in each language, the filter marking it.

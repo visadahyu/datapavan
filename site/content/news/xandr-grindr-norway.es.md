@@ -1,6 +1,7 @@
 ---
 title: "La multa récord de Noruega recae sobre Xandr, de Microsoft, por datos publicitarios de usuarios de Grindr"
 date: 2026-10-12
+categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"

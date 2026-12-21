@@ -1,6 +1,7 @@
 ---
 title: "SpinOk-SDK mit Spyware-Funktionen in Apps mit 421 Millionen Downloads gefunden"
 date: 2023-05-29
+categories: ["data", "malware"]
 params:
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"

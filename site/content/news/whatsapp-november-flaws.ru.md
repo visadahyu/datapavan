@@ -1,6 +1,7 @@
 ---
 title: "WhatsApp исправил три уязвимости; одну, в приложении для Android, возможно, использовали в мошеннических сообщениях"
 date: 2026-11-20
+categories: ["flaws"]
 params:
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"

@@ -1,6 +1,7 @@
 ---
 title: "Pixnapping : une appli Android sans aucune autorisation pouvait lire l’écran d’autres applis"
 date: 2025-10-13
+categories: ["flaws"]
 params:
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"

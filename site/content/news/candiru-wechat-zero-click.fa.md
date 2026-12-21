@@ -1,6 +1,7 @@
 ---
 title: "سیتیزن لب اکسپلویتی بدون نیاز به لمس برای وی‌چت اندرویدی پیدا کرد که به نظر می‌رسد ساخته Candiru باشد؛ در نسخه ۸.۰.۸۰ رفع شد"
 date: 2026-12-17
+categories: ["spyware", "flaws"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"

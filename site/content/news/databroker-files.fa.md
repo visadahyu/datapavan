@@ -1,6 +1,7 @@
 ---
 title: "نمونه رایگان یک دلال داده ۳٫۶ میلیارد نقطه مکانی از گوشی‌هایی در آلمان داشت"
 date: 2024-07-16
+categories: ["data"]
 params:
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"

@@ -1,6 +1,7 @@
 ---
 title: "اداره امنیت فناوری اطلاعات آلمان، BSI، از راه خود بدافزار Keenadu با پنجره‌ای بازشو به صاحبان دستگاه‌های اندرویدی آلوده هشدار می‌دهد"
 date: 2026-12-16
+categories: ["malware"]
 params:
   source: "BSI"
   link: "https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html"

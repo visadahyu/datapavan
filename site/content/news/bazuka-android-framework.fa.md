@@ -1,6 +1,7 @@
 ---
 title: "ThreatFabric جزئیات Bazuka را منتشر کرد، بدافزاری اندرویدی که پشت تصویری از صفحه اصلی پنهان می‌شود"
 date: 2026-11-18
+categories: ["malware"]
 params:
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"

@@ -1,9 +1,5 @@
 ---
 title: "Actualités"
-cascade:
-  - target:
-      kind: page
-    build:
-      render: never
-      list: always
+# The list, its RSS feed, and the index the search reads (ADR 0063, amendment 1).
+outputs: ["html", "rss", "searchindex"]
 ---

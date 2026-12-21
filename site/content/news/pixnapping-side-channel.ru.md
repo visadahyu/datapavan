@@ -1,6 +1,7 @@
 ---
 title: "Pixnapping: приложение для Android без разрешений могло читать экраны других приложений"
 date: 2025-10-13
+categories: ["flaws"]
 params:
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"

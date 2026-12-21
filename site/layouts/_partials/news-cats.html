@@ -1,0 +1,9 @@
+{{- /* A news item's categories, each a link to its category's page (ADR 0063, amendment 1, point 2). The context is a
+dict: page, the item; up, the path from the page being built to the site's root; prop, true where the names are the
+item's microdata (its articleSection). */ -}}
+{{- $t := index site.Data.text site.Language.Lang -}}
+{{- $up := .up -}}{{- $prop := .prop -}}
+{{- $sep := index (dict "zh" "、" "ar" "، " "fa" "، ") site.Language.Lang | default ", " -}}
+{{- with .page.Params.categories -}}
+<p class="tags">{{ $t.news_in }}{{ range $i, $key := . }}{{ if $i }}{{ $sep }}{{ else if ne site.Language.Lang "zh" }} {{ end }}{{ with site.GetPage (printf "/categories/%s" $key) }}<a href="{{ $up }}{{ strings.TrimPrefix "/" .RelPermalink }}">{{ if $prop }}<span itemprop="articleSection">{{ .Title }}</span>{{ else }}{{ .Title }}{{ end }}</a>{{ else }}{{ errorf "news: no page for the category %q" $key }}{{ end }}{{ end }}</p>
+{{- end -}}

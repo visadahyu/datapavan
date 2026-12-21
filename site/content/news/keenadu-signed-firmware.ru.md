@@ -1,6 +1,7 @@
 ---
 title: "Бэкдор Keenadu найден в прошивке планшетов на Android с действительной подписью"
 date: 2026-02-17
+categories: ["malware"]
 params:
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"

@@ -1,6 +1,7 @@
 ---
 title: "کمیسیون تجارت فدرال آمریکا X-Mode را از فروش داده مکانی حساس جمع‌شده از راه برنامه‌ها منع کرد"
 date: 2024-01-09
+categories: ["law", "data"]
 params:
   source: "US Federal Trade Commission"
   link: "https://www.ftc.gov/news-events/news/press-releases/2024/01/ftc-order-prohibits-data-broker-x-mode-social-outlogic-selling-sensitive-location-data"

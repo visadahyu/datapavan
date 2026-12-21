@@ -1,6 +1,7 @@
 ---
 title: "Datapavan's lab: the Blu bank app read the clipboard when opened and contacted two marketing services"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

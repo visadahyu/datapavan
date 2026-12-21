@@ -1,6 +1,7 @@
 ---
 title: "مختبر داتاباوان: تطبيق Blu المصرفي قرأ الحافظة عند فتحه واتصل بخدمتَي تسويق"
 date: 2026-12-19
+categories: ["own-findings", "data"]
 params:
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"

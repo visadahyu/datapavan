@@ -1,6 +1,7 @@
 ---
 title: "La muestra gratuita de un corredor de datos contenía 3600 millones de puntos de ubicación de teléfonos en Alemania"
 date: 2024-07-16
+categories: ["data"]
 params:
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"

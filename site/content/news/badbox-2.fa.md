@@ -1,6 +1,7 @@
 ---
 title: "هشدار اف‌بی‌آی درباره BADBOX 2.0: میلیون‌ها دستگاه خانگی آلوده شده‌اند، برخی پیش از خرید"
 date: 2025-06-05
+categories: ["malware"]
 params:
   source: "FBI Internet Crime Complaint Center"
   link: "https://www.ic3.gov/PSA/2025/PSA250605"

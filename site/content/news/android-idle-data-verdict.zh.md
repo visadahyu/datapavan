@@ -1,6 +1,7 @@
 ---
 title: "陪审团判令 Google 就 Android 手机闲置时发送的数据支付 3.146 亿美元"
 date: 2025-07-01
+categories: ["law", "data"]
 params:
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"

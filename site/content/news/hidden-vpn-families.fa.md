@@ -1,6 +1,7 @@
 ---
 title: "پژوهشی برنامه‌های وی‌پی‌ان با بیش از ۷۰۰ میلیون دانلود را در سه خانواده به هم پیوند می‌دهد"
 date: 2025-08-14
+categories: ["vpns", "flaws"]
 params:
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"

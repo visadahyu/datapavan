@@ -214,6 +214,31 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 .names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
 .names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
 @media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+/* The news (ADR 0063, amendment 1): the filter's links, the search box beside it, each item's categories, and the
+item's own page. What the script shows stays hidden until it runs, whatever display a rule gives it. */
+[hidden]{display:none!important}
+.nbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem}
+.cats{flex:1 1 30rem}
+.cats ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.cats a{display:inline-block;padding:.3rem .8rem;border:2px solid var(--lab);border-radius:2rem;text-decoration:none;font-weight:600;font-size:.95rem}
+.cats a:hover{text-decoration:underline}
+.cats a[aria-current]{background:var(--lab);color:var(--paper)}
+.cats a:focus-visible{outline-color:var(--lab)}
+.find{flex:0 1 20rem;display:flex;flex-direction:column;gap:.3rem;margin-inline-start:auto}
+.find label{font-weight:600;font-size:.95rem}
+.find input{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--mute);border-radius:0;padding:.45rem .7rem;width:100%}
+.find input:focus-visible{outline:3px solid var(--lab);outline-offset:2px}
+.found{margin:0;font-size:.95rem;color:var(--mute);min-height:1.5em}
+.news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
+.tags{font-size:.95rem;color:var(--mute)}
+.item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+.back{margin:0 0 1rem;font-weight:600}
+.back.end{margin:2rem 0 0}
+.meta{color:var(--mute);margin:0 0 .3rem}
+.lede{font-size:1.1rem}
+/* The open language list makes room for itself below the header, so that it hides no link under it from the keyboard
+(WCAG 2.4.11): eight languages, each a line and its padding, the list's margin, padding and border. */
+.top:has(.lng[open]){padding-bottom:calc(1.1rem + 1.1rem + 4px + 8 * (.6rem + 1.0625rem * var(--blh)))}
 </style>
 </head>
 <body>
@@ -226,7 +251,51 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <li><a href="../../zh/phone-search/">如果有人可能翻看您的手机</a></li>
 <li><a href="../../zh/map/" aria-current="page">网站地图</a></li>
 <li><a href="../../zh/accessibility/">无障碍</a></li>
-<li><a href="../../zh/news/">新闻</a></li>
+<li><a href="../../zh/news/">新闻</a><ul>
+<li><a href="../../zh/news/category/spyware/">间谍软件与国家监控</a></li>
+<li><a href="../../zh/news/category/malware/">恶意软件</a></li>
+<li><a href="../../zh/news/category/flaws/">漏洞与更新</a></li>
+<li><a href="../../zh/news/category/data/">数据、广告与跟踪器</a></li>
+<li><a href="../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li>
+<li><a href="../../zh/news/category/law/">法律、裁决与罚款</a></li>
+<li><a href="../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li>
+<li><a href="../../zh/news/vpn-clients-default-dns/">v2rayNG、NekoBox、FlClash 和 Clash Mi 默认设置为将部分 DNS 查询交给阿里巴巴或腾讯的服务器</a></li>
+<li><a href="../../zh/news/v2rayng-tasker-receiver/">v2rayNG 的代码仍让手机上的任何应用都能停止或启动它的 VPN，其开发者此前拒绝了一项修复提议</a></li>
+<li><a href="../../zh/news/pars-vpn-open-proxy/">Datapavan 实验室：Pars VPN 连接期间在手机上运行一个无需密码的开放代理</a></li>
+<li><a href="../../zh/news/blu-bank-app/">Datapavan 实验室：Blu 银行应用在打开时读取剪贴板，并连接了两家营销服务</a></li>
+<li><a href="../../zh/news/adfection-targeted-ads/">欧洲议会在公民实验室发布 AdFection 报告之后，就经由定向广告投放的间谍软件展开辩论</a></li>
+<li><a href="../../zh/news/candiru-wechat-zero-click/">公民实验室发现一个针对 Android 版 WeChat 的零点击漏洞利用程序，似乎出自 Candiru；已在 8.0.80 中修复</a></li>
+<li><a href="../../zh/news/keenadu-bsi-device-notice/">德国 BSI 通过恶意软件本身，向感染 Keenadu 的 Android 设备的用户弹窗示警</a></li>
+<li><a href="../../zh/news/kryptos-logic-intellexa-exploits/">国际特赦组织将 Predator 间谍软件使用的零日漏洞利用归于美国公司 Kryptos Logic</a></li>
+<li><a href="../../zh/news/paragon-thai-opposition-leader/">公民实验室在泰国反对派领袖的 iPhone 上发现 Paragon 间谍软件</a></li>
+<li><a href="../../zh/news/tzrat-android-rat/">ESET 发现 TZRat：冒充 Chrome、无需通常的同意即可投射屏幕的 Android 恶意软件</a></li>
+<li><a href="../../zh/news/greedyrat-tv-boxes/">GreedyRat 把廉价 Android 电视盒子变成代理和出租的虚拟手机</a></li>
+<li><a href="../../zh/news/whatsapp-november-flaws/">WhatsApp 修复三个漏洞；其中 Android 应用的一个可能被用于诈骗消息</a></li>
+<li><a href="../../zh/news/bazuka-android-framework/">ThreatFabric 详述 Bazuka：一款躲在主屏幕截图后面的 Android 恶意软件</a></li>
+<li><a href="../../zh/news/meta-facebook-gallery-fine/">意大利因 Facebook Android 应用访问相册对 Meta 罚款 8.05 亿欧元</a></li>
+<li><a href="../../zh/news/telegram-widget-isolation/">Telegram 在一个其首席执行官否认存在的漏洞被报告之后，于 Android 上隔离机器人的消息小组件</a></li>
+<li><a href="../../zh/news/chrome-xml-zero-day/">Google 修复一个已被用于攻击的 Chrome 漏洞，修复版本为 157.0.8103.50</a></li>
+<li><a href="../../zh/news/xandr-grindr-norway/">挪威开出创纪录罚单，微软旗下 Xandr 因 Grindr 用户的广告数据被罚</a></li>
+<li><a href="../../zh/news/webloc-ad-surveillance/">公民实验室详述 Webloc：一款通过应用和广告数据跟踪手机的工具</a></li>
+<li><a href="../../zh/news/keenadu-signed-firmware/">在签名有效的 Android 平板固件中发现 Keenadu 后门</a></li>
+<li><a href="../../zh/news/ipidea-takedown/">Google 打击 IPIDEA，一个建立在普通应用之上的代理网络</a></li>
+<li><a href="../../zh/news/landfall-samsung-spyware/">LANDFALL 间谍软件通过图像处理漏洞针对三星 Galaxy 手机</a></li>
+<li><a href="../../zh/news/pixnapping-side-channel/">Pixnapping：没有任何权限的 Android 应用可能读取其他应用的屏幕内容</a></li>
+<li><a href="../../zh/news/hidden-vpn-families/">一项研究把下载量超过 7 亿次的 VPN 应用归为三个家族</a></li>
+<li><a href="../../zh/news/catwatchful-stalkerware/">跟踪软件 Catwatchful 暴露了 2.6 万名受害者手机上的数据</a></li>
+<li><a href="../../zh/news/android-idle-data-verdict/">陪审团判令 Google 就 Android 手机闲置时发送的数据支付 3.146 亿美元</a></li>
+<li><a href="../../zh/news/badbox-2/">FBI 就 BADBOX 2.0 发出警告：数百万台家用设备被感染，部分在购买前就已感染</a></li>
+<li><a href="../../zh/news/meta-yandex-localhost/">Facebook、Instagram 和 Yandex 应用通过本地通道将网页浏览与用户关联</a></li>
+<li><a href="../../zh/news/paragon-graphite-whatsapp/">WhatsApp 就 Paragon 间谍软件警告约 90 人；在 Android 手机上发现痕迹</a></li>
+<li><a href="../../zh/news/gravy-analytics-breach/">Gravy Analytics 遭黑客入侵，显示了应用中的位置数据如何流向经纪商</a></li>
+<li><a href="../../zh/news/databroker-files/">一家数据经纪商的免费样本包含德国境内手机的 36 亿个位置点</a></li>
+<li><a href="../../zh/news/proxylib-free-vpns/">Google Play 上的免费 VPN 应用暗中把手机变成代理</a></li>
+<li><a href="../../zh/news/ftc-x-mode-location/">美国联邦贸易委员会禁止 X-Mode 出售通过应用收集的敏感位置数据</a></li>
+<li><a href="../../zh/news/push-notification-records/">美国参议员称有政府索取手机推送通知记录</a></li>
+<li><a href="../../zh/news/spinok-sdk/">在下载量达 4.21 亿次的应用中发现带有间谍软件功能的 SpinOk SDK</a></li>
+<li><a href="../../zh/news/mozilla-data-safety-labels/">Mozilla 发现大多数热门应用的 Google Play 安全标签虚假或具有误导性</a></li>
+<li><a href="../../zh/news/android-platform-keys/">手机厂商的平台签名密钥被发现用于为 Android 恶意软件签名</a></li>
+<li><a href="../../zh/news/measurement-systems-sdk/">Google 移除带有数据收集 SDK 的应用，估计涉及 6000 万台设备</a></li></ul></li>
 <li><a href="../../zh/privacy/">隐私政策</a></li>
 <li><a href="../../guides/" hreflang="en" lang="en" dir="ltr">Your tool beside Datapavan Advanced</a><ul>
 <li><a href="../../guides/warp/" hreflang="en" lang="en" dir="ltr">1.1.1.1 &#43; WARP and Datapavan</a></li>

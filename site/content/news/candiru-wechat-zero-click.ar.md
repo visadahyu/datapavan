@@ -1,6 +1,7 @@
 ---
 title: "Citizen Lab يكشف برنامج استغلال لا يحتاج إلى أي نقرة يستهدف WeChat على Android ويبدو أن Candiru أنتجته؛ وأُصلح في الإصدار 8.0.80"
 date: 2026-12-17
+categories: ["spyware", "flaws"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"

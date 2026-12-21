@@ -1,6 +1,7 @@
 ---
 title: "سیتیزن لب جاسوس‌افزار Paragon را روی آیفون رهبر مخالفان تایلند پیدا کرد"
 date: 2026-12-10
+categories: ["spyware"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/"

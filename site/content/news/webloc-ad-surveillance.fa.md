@@ -1,6 +1,7 @@
 ---
 title: "سیتیزن لب جزئیات Webloc را منتشر کرد، ابزاری که گوشی‌ها را از راه داده برنامه‌ها و تبلیغات ردیابی می‌کند"
 date: 2026-04-09
+categories: ["spyware", "data"]
 params:
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"

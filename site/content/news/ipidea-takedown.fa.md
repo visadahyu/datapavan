@@ -1,6 +1,7 @@
 ---
 title: "گوگل شبکه پروکسی IPIDEA را که بر پایه برنامه‌های معمولی ساخته شده بود مختل کرد"
 date: 2026-01-29
+categories: ["malware", "data"]
 params:
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"

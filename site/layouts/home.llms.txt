@@ -15,7 +15,13 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
 {{- range .Pages }}{{ if ne .Params.steps false }}
   - [{{ .Title }}]({{ .Permalink }})
 {{- end }}{{ end }}{{ else if eq .Section "news" }}
-- [{{ .Title }}]({{ .Permalink }}): news about apps, phones and data, with where each was reported
+- [{{ .Title }}]({{ .Permalink }}): news about apps, phones and data, with where each was reported; each item has a page of its own, and each of the news's categories a list
+{{- range site.Params.news_categories }}{{ with site.GetPage (printf "/categories/%s" .) }}
+  - [{{ .Title }}]({{ .Permalink }}): {{ .Description }}
+{{- end }}{{ end }}
+{{- range .Pages.ByDate.Reverse }}
+  - [{{ .Title }}]({{ .Permalink }}) ({{ .Date.Format "2006-01-02" }})
+{{- end }}
 {{- end }}{{ end }}
 {{- range site.Home.RegularPages }}
 - [{{ .Title }}]({{ .Permalink }})

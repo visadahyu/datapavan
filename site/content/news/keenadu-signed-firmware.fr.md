@@ -1,6 +1,7 @@
 ---
 title: "La porte dérobée Keenadu trouvée dans un firmware de tablettes Android à signature valide"
 date: 2026-02-17
+categories: ["malware"]
 params:
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"

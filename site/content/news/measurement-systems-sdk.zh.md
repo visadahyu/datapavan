@@ -1,6 +1,7 @@
 ---
 title: "Google 移除带有数据收集 SDK 的应用，估计涉及 6000 万台设备"
 date: 2022-04-06
+categories: ["data"]
 params:
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"

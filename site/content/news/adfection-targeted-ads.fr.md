@@ -1,6 +1,7 @@
 ---
 title: "Le Parlement européen débat des logiciels espions diffusés par des publicités ciblées, après le rapport AdFection de Citizen Lab"
 date: 2026-12-17
+categories: ["spyware", "data"]
 params:
   source: "European Parliament"
   link: "https://www.europarl.europa.eu/news/en/press-room/20261210IPR49324/ep-today"

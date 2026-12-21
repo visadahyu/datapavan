@@ -22,6 +22,10 @@ the main page what Datapavan is, every other page what it holds. A guide and the
 it in their own opening. scripts/check-site.py refuses a description that another page of the language has. */ -}}
 {{- $own := dict "news" $t.news_lead "bots" $t.desc_bots "privacy" $t.desc_privacy "accessibility" $t.a11y_aim "map" $t.desc_map -}}
 {{- $desc := cond $isHome $t.desc_home (index $own (path.Base (strings.TrimSuffix "/" .RelPermalink)) | default "") -}}
+{{- /* A news item's page says the start of its summary (ADR 0063, amendment 1, point 1); a category's page, its
+own description, from its front matter (scripts/build-site.sh). */ -}}
+{{- $item := and .IsPage (eq .Section "news") -}}
+{{- if $item }}{{ $desc = partial "news-summary.html" . | truncate 160 }}{{ end -}}
 {{- with .Description }}{{ $desc = . }}{{ else }}{{ if eq .Section "guides" }}{{ with .Summary }}{{ $desc = . | plainify | htmlUnescape | replaceRE `\s+` " " | strings.TrimSpace | truncate 160 }}{{ end }}{{ end }}{{ end }}
 <title>{{ $title }}</title>
 {{- /* The mark as an SVG for browsers, and as pictures for what shows a raster icon: search results (Google: a
@@ -53,6 +57,9 @@ browser takes the page's paper in each scheme (site/assets/style.css). */}}
 <meta property="og:description" content="{{ $desc }}">
 <meta property="og:type" content="{{ cond (and .IsPage (eq .Section "news")) "article" "website" }}">
 <meta property="og:url" content="{{ .Permalink }}">
+{{- if $item }}
+<meta property="article:published_time" content="{{ .Date.Format "2006-01-02" }}">
+{{- end }}
 {{- /* The page's language, and its translations, as link previews name them (ogp.me: language_TERRITORY). */}}
 <meta property="og:locale" content="{{ site.Language.Params.locale }}">
 {{- range .Translations }}
@@ -73,6 +80,13 @@ browser takes the page's paper in each scheme (site/assets/style.css). */}}
 <style>
 {{ replace (resources.Get $script).Content "@@ROOT@@" $toSite | safeCSS }}
 {{ (resources.Get "style.css").Content | safeCSS }}</style>
+{{- /* The news's search (ADR 0063, amendment 1, point 4): the one script of the site, the project's own, on the news
+list and the category pages only, with its hash for Subresource Integrity. scripts/check-site.py allows exactly this
+file, by its hash, on exactly these pages. */ -}}
+{{- if or (and (eq .Kind "section") (eq .Section "news")) (eq .Kind "term") }}
+{{- $js := resources.Get "news-search.js" | resources.Copy "news/search.js" | fingerprint "sha384" }}
+<script src="{{ $toSite }}{{ strings.TrimPrefix "/" $js.RelPermalink }}" integrity="{{ $js.Data.Integrity }}" defer></script>
+{{- end }}
 </head>
 <body>
 <a class="skip" href="#main">{{ $t.skip_to_content }}</a>

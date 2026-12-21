@@ -1,6 +1,7 @@
 ---
 title: "لا يزال رمز v2rayNG يتيح لأي تطبيق على الهاتف إيقاف VPN الخاص به أو تشغيله، بعد أن رفض صانعه إصلاحًا مقترحًا"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"

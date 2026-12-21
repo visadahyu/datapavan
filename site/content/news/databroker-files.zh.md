@@ -1,6 +1,7 @@
 ---
 title: "一家数据经纪商的免费样本包含德国境内手机的 36 亿个位置点"
 date: 2024-07-16
+categories: ["data"]
 params:
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"

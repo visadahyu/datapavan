@@ -1,6 +1,7 @@
 ---
 title: "مختبر داتاباوان: Pars VPN شغّل على الهاتف خادمًا وكيلًا مفتوحًا دون كلمة مرور أثناء اتصاله"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"

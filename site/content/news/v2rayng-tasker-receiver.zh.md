@@ -1,6 +1,7 @@
 ---
 title: "v2rayNG 的代码仍让手机上的任何应用都能停止或启动它的 VPN，其开发者此前拒绝了一项修复提议"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "flaws"]
 params:
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"

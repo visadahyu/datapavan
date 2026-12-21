@@ -1,6 +1,7 @@
 ---
 title: "چهار برنامه v2rayNG، NekoBox، FlClash و Clash Mi به‌طور پیش‌فرض برای برخی پرس‌وجوهای DNS روی سرورهای علی‌بابا یا تنسنت تنظیم شده‌اند"
 date: 2026-12-19
+categories: ["own-findings", "vpns", "data"]
 params:
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"

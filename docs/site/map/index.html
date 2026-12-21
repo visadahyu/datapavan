@@ -228,6 +228,31 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 .names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
 .names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
 @media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+/* The news (ADR 0063, amendment 1): the filter's links, the search box beside it, each item's categories, and the
+item's own page. What the script shows stays hidden until it runs, whatever display a rule gives it. */
+[hidden]{display:none!important}
+.nbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem}
+.cats{flex:1 1 30rem}
+.cats ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.cats a{display:inline-block;padding:.3rem .8rem;border:2px solid var(--lab);border-radius:2rem;text-decoration:none;font-weight:600;font-size:.95rem}
+.cats a:hover{text-decoration:underline}
+.cats a[aria-current]{background:var(--lab);color:var(--paper)}
+.cats a:focus-visible{outline-color:var(--lab)}
+.find{flex:0 1 20rem;display:flex;flex-direction:column;gap:.3rem;margin-inline-start:auto}
+.find label{font-weight:600;font-size:.95rem}
+.find input{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--mute);border-radius:0;padding:.45rem .7rem;width:100%}
+.find input:focus-visible{outline:3px solid var(--lab);outline-offset:2px}
+.found{margin:0;font-size:.95rem;color:var(--mute);min-height:1.5em}
+.news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
+.tags{font-size:.95rem;color:var(--mute)}
+.item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+.back{margin:0 0 1rem;font-weight:600}
+.back.end{margin:2rem 0 0}
+.meta{color:var(--mute);margin:0 0 .3rem}
+.lede{font-size:1.1rem}
+/* The open language list makes room for itself below the header, so that it hides no link under it from the keyboard
+(WCAG 2.4.11): eight languages, each a line and its padding, the list's margin, padding and border. */
+.top:has(.lng[open]){padding-bottom:calc(1.1rem + 1.1rem + 4px + 8 * (.6rem + 1.0625rem * var(--blh)))}
 </style>
 </head>
 <body>
@@ -238,7 +263,51 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <li><a href="../">Datapavan</a></li>
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../phone-search/">If someone may look through your phone</a></li>
-<li><a href="../news/">News</a></li>
+<li><a href="../news/">News</a><ul>
+<li><a href="../news/category/spyware/">Spyware and state surveillance</a></li>
+<li><a href="../news/category/malware/">Malware</a></li>
+<li><a href="../news/category/flaws/">Flaws and updates</a></li>
+<li><a href="../news/category/data/">Data, ads and trackers</a></li>
+<li><a href="../news/category/vpns/">VPNs and circumvention tools</a></li>
+<li><a href="../news/category/law/">Laws, rulings and fines</a></li>
+<li><a href="../news/category/own-findings/">Datapavan&#39;s own findings</a></li>
+<li><a href="../news/v2rayng-tasker-receiver/">v2rayNG&#39;s code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix</a></li>
+<li><a href="../news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba&#39;s or Tencent&#39;s resolvers for some lookups</a></li>
+<li><a href="../news/blu-bank-app/">Datapavan&#39;s lab: the Blu bank app read the clipboard when opened and contacted two marketing services</a></li>
+<li><a href="../news/pars-vpn-open-proxy/">Datapavan&#39;s lab: Pars VPN ran an open proxy on the phone, without a password, while connected</a></li>
+<li><a href="../news/adfection-targeted-ads/">European Parliament debates spyware delivered through targeted ads, after Citizen Lab&#39;s AdFection report</a></li>
+<li><a href="../news/candiru-wechat-zero-click/">Citizen Lab finds a zero-click exploit for WeChat on Android that Candiru appears to have produced; fixed in 8.0.80</a></li>
+<li><a href="../news/keenadu-bsi-device-notice/">Germany&#39;s BSI warns owners of Keenadu-infected Android devices with a pop-up sent through the malware itself</a></li>
+<li><a href="../news/kryptos-logic-intellexa-exploits/">Amnesty ties zero-day exploits used with Predator spyware to a US firm, Kryptos Logic</a></li>
+<li><a href="../news/paragon-thai-opposition-leader/">Citizen Lab finds Paragon spyware on the iPhone of Thailand&#39;s opposition leader</a></li>
+<li><a href="../news/tzrat-android-rat/">ESET finds TZRat, Android malware posing as Chrome that streams the screen without the usual consent</a></li>
+<li><a href="../news/greedyrat-tv-boxes/">GreedyRat turns cheap Android TV boxes into proxies and rented virtual phones</a></li>
+<li><a href="../news/whatsapp-november-flaws/">WhatsApp fixes three flaws; one in the Android app may have been used with scam messages</a></li>
+<li><a href="../news/bazuka-android-framework/">ThreatFabric details Bazuka, Android malware that hides behind a picture of the home screen</a></li>
+<li><a href="../news/meta-facebook-gallery-fine/">Italy fines Meta €805 million over the Facebook Android app&#39;s access to photo galleries</a></li>
+<li><a href="../news/telegram-widget-isolation/">Telegram isolates bots&#39; message widgets on Android after a reported flaw that its chief executive denies</a></li>
+<li><a href="../news/chrome-xml-zero-day/">Google fixes a Chrome flaw already exploited in attacks, in version 157.0.8103.50</a></li>
+<li><a href="../news/xandr-grindr-norway/">Norway&#39;s record fine hits Microsoft&#39;s Xandr over Grindr users&#39; advertising data</a></li>
+<li><a href="../news/webloc-ad-surveillance/">Citizen Lab details Webloc, a tool that tracks phones through app and ad data</a></li>
+<li><a href="../news/keenadu-signed-firmware/">Keenadu backdoor found in validly signed Android tablet firmware</a></li>
+<li><a href="../news/ipidea-takedown/">Google disrupts IPIDEA, a proxy network built on ordinary apps</a></li>
+<li><a href="../news/landfall-samsung-spyware/">LANDFALL spyware targeted Samsung Galaxy phones through a flaw in image handling</a></li>
+<li><a href="../news/pixnapping-side-channel/">Pixnapping: an Android app with no permissions could read other apps&#39; screens</a></li>
+<li><a href="../news/hidden-vpn-families/">Study links VPN apps with over 700 million downloads into three families</a></li>
+<li><a href="../news/catwatchful-stalkerware/">Stalkerware app Catwatchful exposes data from 26,000 victims&#39; phones</a></li>
+<li><a href="../news/android-idle-data-verdict/">Jury orders Google to pay $314.6 million over data Android phones sent while idle</a></li>
+<li><a href="../news/badbox-2/">FBI warns of BADBOX 2.0: millions of home devices infected, some before purchase</a></li>
+<li><a href="../news/meta-yandex-localhost/">Facebook, Instagram and Yandex apps tied web browsing to users via a local channel</a></li>
+<li><a href="../news/paragon-graphite-whatsapp/">WhatsApp warns about 90 people of Paragon spyware; traces found on Android phones</a></li>
+<li><a href="../news/gravy-analytics-breach/">Hack of Gravy Analytics shows how location data from apps reaches brokers</a></li>
+<li><a href="../news/databroker-files/">A data broker&#39;s free sample held 3.6 billion location points from phones in Germany</a></li>
+<li><a href="../news/proxylib-free-vpns/">Free VPN apps on Google Play secretly turned phones into proxies</a></li>
+<li><a href="../news/ftc-x-mode-location/">FTC bars X-Mode from selling sensitive location data gathered through apps</a></li>
+<li><a href="../news/push-notification-records/">US senator says governments sought phone push-notification records</a></li>
+<li><a href="../news/spinok-sdk/">SpinOk SDK with spyware features found in apps with 421 million downloads</a></li>
+<li><a href="../news/mozilla-data-safety-labels/">Mozilla finds most top apps&#39; Google Play safety labels false or misleading</a></li>
+<li><a href="../news/android-platform-keys/">Phone makers&#39; platform signing keys were found signing Android malware</a></li>
+<li><a href="../news/measurement-systems-sdk/">Google removes apps carrying a data-collecting SDK estimated on 60 million devices</a></li></ul></li>
 <li><a href="../privacy/">Privacy policy</a></li>
 <li><a href="../map/" aria-current="page">Site map</a></li>
 <li><a href="../bots/">What a bot or mini app can see</a></li>

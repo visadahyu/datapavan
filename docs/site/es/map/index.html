@@ -228,6 +228,31 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 .names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
 .names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
 @media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+/* The news (ADR 0063, amendment 1): the filter's links, the search box beside it, each item's categories, and the
+item's own page. What the script shows stays hidden until it runs, whatever display a rule gives it. */
+[hidden]{display:none!important}
+.nbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem}
+.cats{flex:1 1 30rem}
+.cats ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.cats a{display:inline-block;padding:.3rem .8rem;border:2px solid var(--lab);border-radius:2rem;text-decoration:none;font-weight:600;font-size:.95rem}
+.cats a:hover{text-decoration:underline}
+.cats a[aria-current]{background:var(--lab);color:var(--paper)}
+.cats a:focus-visible{outline-color:var(--lab)}
+.find{flex:0 1 20rem;display:flex;flex-direction:column;gap:.3rem;margin-inline-start:auto}
+.find label{font-weight:600;font-size:.95rem}
+.find input{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--mute);border-radius:0;padding:.45rem .7rem;width:100%}
+.find input:focus-visible{outline:3px solid var(--lab);outline-offset:2px}
+.found{margin:0;font-size:.95rem;color:var(--mute);min-height:1.5em}
+.news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
+.tags{font-size:.95rem;color:var(--mute)}
+.item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+.back{margin:0 0 1rem;font-weight:600}
+.back.end{margin:2rem 0 0}
+.meta{color:var(--mute);margin:0 0 .3rem}
+.lede{font-size:1.1rem}
+/* The open language list makes room for itself below the header, so that it hides no link under it from the keyboard
+(WCAG 2.4.11): eight languages, each a line and its padding, the list's margin, padding and border. */
+.top:has(.lng[open]){padding-bottom:calc(1.1rem + 1.1rem + 4px + 8 * (.6rem + 1.0625rem * var(--blh)))}
 </style>
 </head>
 <body>
@@ -238,7 +263,51 @@ footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
 <li><a href="../../es/">Datapavan</a></li>
 <li><a href="../../es/accessibility/">Accesibilidad</a></li>
 <li><a href="../../es/map/" aria-current="page">Mapa del sitio</a></li>
-<li><a href="../../es/news/">Noticias</a></li>
+<li><a href="../../es/news/">Noticias</a><ul>
+<li><a href="../../es/news/category/spyware/">Software espía y vigilancia estatal</a></li>
+<li><a href="../../es/news/category/malware/">Malware</a></li>
+<li><a href="../../es/news/category/flaws/">Fallos y actualizaciones</a></li>
+<li><a href="../../es/news/category/data/">Datos, publicidad y rastreadores</a></li>
+<li><a href="../../es/news/category/vpns/">VPN y herramientas para eludir bloqueos</a></li>
+<li><a href="../../es/news/category/law/">Leyes, sentencias y multas</a></li>
+<li><a href="../../es/news/category/own-findings/">Hallazgos propios de Datapavan</a></li>
+<li><a href="../../es/news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash y Clash Mi vienen configurados por defecto para usar servidores DNS de Alibaba o Tencent en algunas consultas</a></li>
+<li><a href="../../es/news/pars-vpn-open-proxy/">Laboratorio de Datapavan: Pars VPN ejecutaba en el teléfono un proxy abierto, sin contraseña, mientras estaba conectado</a></li>
+<li><a href="../../es/news/blu-bank-app/">Laboratorio de Datapavan: la app bancaria Blu leyó el portapapeles al abrirse y contactó con dos servicios de marketing</a></li>
+<li><a href="../../es/news/v2rayng-tasker-receiver/">El código de v2rayNG sigue permitiendo que cualquier app del teléfono detenga o inicie su VPN, después de que su creador rechazara una corrección propuesta</a></li>
+<li><a href="../../es/news/adfection-targeted-ads/">El Parlamento Europeo debate sobre software espía distribuido mediante anuncios dirigidos, tras el informe AdFection de Citizen Lab</a></li>
+<li><a href="../../es/news/candiru-wechat-zero-click/">Citizen Lab halla un exploit sin clic para WeChat en Android que Candiru parece haber producido; corregido en la 8.0.80</a></li>
+<li><a href="../../es/news/keenadu-bsi-device-notice/">La BSI de Alemania avisa a los dueños de dispositivos Android infectados con Keenadu con una ventana emergente enviada a través del propio malware</a></li>
+<li><a href="../../es/news/kryptos-logic-intellexa-exploits/">Amnistía atribuye a una empresa estadounidense, Kryptos Logic, exploits de día cero usados con el software espía Predator</a></li>
+<li><a href="../../es/news/paragon-thai-opposition-leader/">Citizen Lab encuentra el software espía de Paragon en el iPhone del líder de la oposición de Tailandia</a></li>
+<li><a href="../../es/news/tzrat-android-rat/">ESET descubre TZRat, un malware para Android que se hace pasar por Chrome y transmite la pantalla sin el consentimiento habitual</a></li>
+<li><a href="../../es/news/greedyrat-tv-boxes/">GreedyRat convierte cajas de TV Android baratas en proxies y en teléfonos virtuales de alquiler</a></li>
+<li><a href="../../es/news/whatsapp-november-flaws/">WhatsApp corrige tres fallos; uno de la app para Android pudo usarse con mensajes de estafa</a></li>
+<li><a href="../../es/news/bazuka-android-framework/">ThreatFabric describe Bazuka, un malware para Android que se oculta tras una imagen de la pantalla de inicio</a></li>
+<li><a href="../../es/news/meta-facebook-gallery-fine/">Italia multa a Meta con 805 millones de euros por el acceso de la app de Facebook para Android a las galerías de fotos</a></li>
+<li><a href="../../es/news/telegram-widget-isolation/">Telegram aísla en Android los widgets de mensajes de los bots tras un fallo denunciado que su director ejecutivo niega</a></li>
+<li><a href="../../es/news/chrome-xml-zero-day/">Google corrige un fallo de Chrome ya explotado en ataques, en la versión 157.0.8103.50</a></li>
+<li><a href="../../es/news/xandr-grindr-norway/">La multa récord de Noruega recae sobre Xandr, de Microsoft, por datos publicitarios de usuarios de Grindr</a></li>
+<li><a href="../../es/news/webloc-ad-surveillance/">Citizen Lab detalla Webloc, una herramienta que rastrea teléfonos mediante datos de apps y de publicidad</a></li>
+<li><a href="../../es/news/keenadu-signed-firmware/">Hallan la puerta trasera Keenadu en firmware de tabletas Android con firma válida</a></li>
+<li><a href="../../es/news/ipidea-takedown/">Google interrumpe la actividad de IPIDEA, una red de proxies basada en apps comunes</a></li>
+<li><a href="../../es/news/landfall-samsung-spyware/">El software espía LANDFALL tuvo como objetivo teléfonos Samsung Galaxy mediante un fallo en el procesamiento de imágenes</a></li>
+<li><a href="../../es/news/pixnapping-side-channel/">Pixnapping: una app de Android sin permisos podía leer las pantallas de otras apps</a></li>
+<li><a href="../../es/news/hidden-vpn-families/">Un estudio vincula en tres familias apps de VPN con más de 700 millones de descargas</a></li>
+<li><a href="../../es/news/catwatchful-stalkerware/">La app stalkerware Catwatchful expone datos de los teléfonos de 26 000 víctimas</a></li>
+<li><a href="../../es/news/android-idle-data-verdict/">Un jurado ordena a Google pagar 314,6 millones de dólares por datos que los teléfonos Android enviaban mientras estaban inactivos</a></li>
+<li><a href="../../es/news/badbox-2/">El FBI advierte sobre BADBOX 2.0: millones de dispositivos domésticos infectados, algunos antes de la compra</a></li>
+<li><a href="../../es/news/meta-yandex-localhost/">Las apps de Facebook, Instagram y Yandex vincularon la navegación web a los usuarios mediante un canal local</a></li>
+<li><a href="../../es/news/paragon-graphite-whatsapp/">WhatsApp avisa a unas 90 personas sobre el software espía de Paragon; hallan rastros en teléfonos Android</a></li>
+<li><a href="../../es/news/gravy-analytics-breach/">El hackeo de Gravy Analytics muestra cómo los datos de ubicación de las apps llegan a los corredores de datos</a></li>
+<li><a href="../../es/news/databroker-files/">La muestra gratuita de un corredor de datos contenía 3600 millones de puntos de ubicación de teléfonos en Alemania</a></li>
+<li><a href="../../es/news/proxylib-free-vpns/">Apps de VPN gratuitas en Google Play convertían en secreto los teléfonos en proxies</a></li>
+<li><a href="../../es/news/ftc-x-mode-location/">La FTC prohíbe a X-Mode vender datos de ubicación sensibles recopilados a través de apps</a></li>
+<li><a href="../../es/news/push-notification-records/">Un senador estadounidense dice que hubo gobiernos que solicitaron registros de notificaciones push de teléfonos</a></li>
+<li><a href="../../es/news/spinok-sdk/">Hallan el SDK SpinOk, con funciones de software espía, en apps con 421 millones de descargas</a></li>
+<li><a href="../../es/news/mozilla-data-safety-labels/">Mozilla concluye que las etiquetas de seguridad de Google Play de la mayoría de las apps principales son falsas o engañosas</a></li>
+<li><a href="../../es/news/android-platform-keys/">Se descubrió que claves de firma de plataforma de fabricantes de teléfonos firmaban malware para Android</a></li>
+<li><a href="../../es/news/measurement-systems-sdk/">Google retira apps con un SDK que recopila datos, presente según estimaciones en 60 millones de dispositivos</a></li></ul></li>
 <li><a href="../../es/privacy/">Política de privacidad</a></li>
 <li><a href="../../es/bots/">Qué puede ver un bot o una miniapp</a></li>
 <li><a href="../../es/phone-search/">Si alguien puede revisar tu teléfono</a></li>

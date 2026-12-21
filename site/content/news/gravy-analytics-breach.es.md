@@ -1,6 +1,7 @@
 ---
 title: "El hackeo de Gravy Analytics muestra cómo los datos de ubicación de las apps llegan a los corredores de datos"
 date: 2025-01-07
+categories: ["data"]
 params:
   source: "404 Media"
   link: "https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/"

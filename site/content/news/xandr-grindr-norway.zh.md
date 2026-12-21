@@ -1,6 +1,7 @@
 ---
 title: "挪威开出创纪录罚单，微软旗下 Xandr 因 Grindr 用户的广告数据被罚"
 date: 2026-10-12
+categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"

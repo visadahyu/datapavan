@@ -1,6 +1,7 @@
 ---
 title: "إيطاليا تفرض على Meta غرامة قدرها ٨٠٥ ملايين يورو بسبب وصول تطبيق Facebook لنظام Android إلى معارض الصور"
 date: 2026-11-14
+categories: ["law", "data"]
 params:
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"

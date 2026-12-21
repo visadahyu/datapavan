@@ -1,6 +1,7 @@
 ---
 title: "Le piratage de Gravy Analytics montre comment les données de position des applis arrivent chez les courtiers"
 date: 2025-01-07
+categories: ["data"]
 params:
   source: "404 Media"
   link: "https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/"

@@ -1,6 +1,7 @@
 ---
 title: "L’amende record de la Norvège frappe Xandr, de Microsoft, pour les données publicitaires d’utilisateurs de Grindr"
 date: 2026-10-12
+categories: ["law", "data"]
 params:
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"
