@@ -240,6 +240,21 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 .news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
 .tags{font-size:.95rem;color:var(--mute)}
 .item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
 .back{margin:0 0 1rem;font-weight:600}
 .back.end{margin:2rem 0 0}
 .meta{color:var(--mute);margin:0 0 .3rem}
@@ -253,7 +268,7 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <a class="skip" href="#main">التخطي إلى المحتوى</a>
 <div class="w"><header class="top"><a class="brand" href="../../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>داتاباوان</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../../#checks">ما الذي يفحصه</a><a href="../../#limits">ما لا يمكنه رؤيته</a><a href="../../#plan">ما يمكنك فعله</a><a href="../../#advanced">Datapavan Advanced</a><a href="../../#faq">أسئلة</a><a href="../../#get">الحصول عليه</a><a href="../../#names">الاسمان</a><a href="../../news/">الأخبار</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
 <details class="lng"><summary aria-label="اللغة: العربية">العربية</summary><ul><li><a href="../../../news/keenadu-signed-firmware/" hreflang="en" lang="en">English</a></li><li><a href="../../../fr/news/keenadu-signed-firmware/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../../de/news/keenadu-signed-firmware/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../../es/news/keenadu-signed-firmware/" hreflang="es" lang="es">Español</a></li><li><a href="../../../ru/news/keenadu-signed-firmware/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../../zh/news/keenadu-signed-firmware/" hreflang="zh" lang="zh">简体中文</a></li><li><a href="../../../ar/news/keenadu-signed-firmware/" hreflang="ar" lang="ar" aria-current="true">العربية</a></li><li><a href="../../../fa/news/keenadu-signed-firmware/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="../../../ar/news/">كل الأخبار</a></p>
 <h1 itemprop="headline">العثور على الباب الخلفي Keenadu في برامج ثابتة موقَّعة توقيعًا صحيحًا لأجهزة Android اللوحية</h1>
 <p class="meta"><time datetime="2026-02-17" itemprop="datePublished">١٧ فبراير ٢٠٢٦</time></p><p class="tags">التصنيفات: <a href="../../../ar/news/category/malware/"><span itemprop="articleSection">البرمجيات الخبيثة</span></a></p>
@@ -262,7 +277,12 @@ item's own page. What the script shows stays hidden until it runs, whatever disp
 <p class="lede">وجدت Kaspersky بابًا خلفيًا مدمجًا في البرامج الثابتة لأجهزة Alldocube اللوحية وأجهزة لوحية أخرى لم تُسمَّ، في نسخ موقَّعة توقيعًا صحيحًا وفي بعض التحديثات عبر الهواء. وهو يتيح التحكم عن بُعد ويُستخدم أساسًا في الاحتيال الإعلاني. وأحصت Kaspersky ١٣٬٧١٥ مستخدمًا واجهوه أو واجهوا وحداته.</p><p>لم يكن التوقيع الصحيح يعني أن البرامج الثابتة نظيفة: يعتقد الباحثون أن الرمز البرمجي أُضيف أثناء بنائها.</p><p><b>موضع خلاف:</b> أقرّت Alldocube سابقًا بوجود برامج ضارة في طراز واحد، وأصدرت لاحقًا برامج ثابتة وجدتها Kaspersky نظيفة. وتقول Google إن تطبيقات Play المتأثرة أُزيلت وإن Play Protect يحظر الإصدارات المعروفة.</p>
 <p class="src">المصدر: <a href="https://securelist.com/keenadu-android-backdoor/118913/" rel="noreferrer">Kaspersky Securelist</a> · <a href="https://www.bleepingcomputer.com/news/security/new-keenadu-backdoor-found-in-android-firmware-google-play-apps/" rel="noreferrer">BleepingComputer</a></p>
 <p class="back end"><a href="../../../ar/news/">كل الأخبار</a></p>
-</article></div></section></main>
+</article><aside class="side">
+<div class="blk"><h2>المزيد من هذا التصنيف</h2><p class="d"><a href="../../../ar/news/category/malware/">البرمجيات الخبيثة</a></p><ul><li><a href="../../../ar/news/keenadu-bsi-device-notice/">المكتب الألماني BSI يحذّر مالكي أجهزة Android المصابة بـ Keenadu بنافذة منبثقة تُرسل عبر البرنامج الضار نفسه</a><span class="d">١٦ ديسمبر ٢٠٢٦</span></li><li><a href="../../../ar/news/tzrat-android-rat/">ESET تكتشف TZRat، برنامجًا ضارًا لنظام Android ينتحل صفة Chrome ويبث الشاشة دون الموافقة المعتادة</a><span class="d">١ ديسمبر ٢٠٢٦</span></li><li><a href="../../../ar/news/greedyrat-tv-boxes/">GreedyRat يحوّل أجهزة Android TV الرخيصة إلى خوادم وكيلة وهواتف افتراضية للإيجار</a><span class="d">٣٠ نوفمبر ٢٠٢٦</span></li><li><a href="../../../ar/news/bazuka-android-framework/">ThreatFabric تكشف تفاصيل Bazuka، برنامج ضار لنظام Android يختبئ خلف صورة للشاشة الرئيسية</a><span class="d">١٨ نوفمبر ٢٠٢٦</span></li><li><a href="../../../ar/news/ipidea-takedown/">Google تعطّل IPIDEA، وهي شبكة خوادم وكيلة قائمة على تطبيقات عادية</a><span class="d">٢٩ يناير ٢٠٢٦</span></li></ul></div>
+<div class="blk"><h2>تصنيفات الأخبار</h2><ul><li><a href="../../../ar/news/category/spyware/">برامج التجسس والمراقبة الحكومية</a></li><li><a href="../../../ar/news/category/malware/">البرمجيات الخبيثة</a></li><li><a href="../../../ar/news/category/flaws/">الثغرات والتحديثات</a></li><li><a href="../../../ar/news/category/data/">البيانات والإعلانات وأدوات التتبع</a></li><li><a href="../../../ar/news/category/vpns/">شبكات VPN وأدوات تجاوز الحجب</a></li><li><a href="../../../ar/news/category/law/">القوانين والأحكام والغرامات</a></li><li><a href="../../../ar/news/category/own-findings/">اكتشافات داتاباوان الخاصة</a></li></ul></div>
+</aside>
+
+</div></div></section></main>
 
 <div class="w"><footer><div class="fl"><a href="../../news/">الأخبار</a>
 <a href="../../bots/">ما يمكن للبوت رؤيته</a>

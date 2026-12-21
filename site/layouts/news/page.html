@@ -1,12 +1,13 @@
 {{ define "main" }}
 {{- /* A news item's own page (ADR 0063, amendment 1, points 1 and 3): the lead (what, why, what is disputed), then
-the body where the item has one, else its two sources as on the list before. Its schema.org data, as microdata, says
+the body where the item has one, else its two sources as on the list before; beside it, on a wide screen, the
+side column (news-side.html). Its schema.org data, as microdata, says
 only what the page shows, and names no author, since none is shown. */ -}}
 {{- $t := index site.Data.text site.Language.Lang -}}
 {{- $up := partial "up.html" . -}}
 {{- $list := printf "%s%s" $up (strings.TrimPrefix "/" .CurrentSection.RelPermalink) -}}
 {{- $p := . -}}
-<main id="main"><section><div class="w"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
+<main id="main"><section><div class="w"><div class="item-grid"><article class="prose item" itemscope itemtype="https://schema.org/NewsArticle">
 <p class="back"><a href="{{ $list }}">{{ $t.news_back }}</a></p>
 <h1 itemprop="headline">{{ .Title }}</h1>
 <p class="meta"><time datetime="{{ .Date.Format "2006-01-02" }}" itemprop="datePublished">{{ partial "date.html" . }}</time>
@@ -21,5 +22,7 @@ only what the page shows, and names no author, since none is shown. */ -}}
 <p class="src">{{ $t.news_source }} <a href="{{ .Params.link }}" rel="noreferrer">{{ .Params.source }}</a>{{ with .Params.link2 }} · <a href="{{ . }}" rel="noreferrer">{{ $p.Params.source2 }}</a>{{ end }}</p>
 {{- end }}
 <p class="back end"><a href="{{ $list }}">{{ $t.news_back }}</a></p>
-</article></div></section></main>
+</article>
+{{- partial "news-side.html" (dict "page" . "up" $up) }}
+</div></div></section></main>
 {{ end }}
