@@ -508,7 +508,11 @@ case $picker in
         fi
         ;;
 esac
-within 30 has_id tunnel-confirm || fail "no confirmation after the picture was picked"
+# Where no confirmation came, the screen's own words say which of the decoder's outcomes it was (QrDecode.Failure, one
+# sentence each: no code, not a picture, too large, too long, too slow, the reader stopped); on CI runs 45591465112 and
+# 50533802716 it was no code, which ZXing's detector gave for about one clean code in a hundred (the decoder's fix).
+within 30 has_id tunnel-confirm ||
+    fail "no confirmation after the picture was picked; the screen says: $(screen_text | grep -oE 'text="(No QR code could be read|This is not a picture|This picture is too large|This QR code holds more text|Reading this picture took|Datapavan[^"]*picture reader)[^"]*"' | head -1)"
 shown=$(screen_text)
 grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port $WGLAB_PORT2\." <<<"$shown" &&
     grep -q "Largest packet inside it: $MTU bytes\." <<<"$shown" ||

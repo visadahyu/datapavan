@@ -191,6 +191,41 @@ tile_in_panel() {
     grep -q '="Datapavan, ' <<<"$xml" && return 0
     return 2
 }
+# The page of the open panel SystemUI shows, as its page indicator says it ("Page 3 of 3"), or nothing where it shows one
+# page alone or none can be read; from the last dump.
+panel_page() { adb shell cat "$DUMP" </dev/null 2>/dev/null | grep -oE 'content-desc="Page [0-9]+ of [0-9]+"' | head -1 | sed 's/content-desc="//; s/"$//' || true; }
+# The "Datapavan" tile's node on the open panel, from a dump of it: on the page SystemUI shows, else on the page it is
+# on, the panel's pager swiped a page at a time, first back to the first page and then on to the last, at most twice the
+# pages, each page read once it shows. SystemUI opens the panel on the page it showed last: on CI's Android 14 (run
+# 50533802716) the locked panel opened on "Page 3 of 3" while the two tiles of Datapavan stood at the panel's first
+# places (SystemUI's own record of the panel, positions 0 and 1), and a reading of the page shown alone found none.
+datapavan_tile_node() {
+    local xml node page pages pager y left right back=1 _
+    for _ in $(seq 1 12); do
+        xml=$(adb shell cat "$DUMP" </dev/null 2>/dev/null | tr '>' '\n')
+        node=$(grep -E 'text="Datapavan, |content-desc="Datapavan"' <<<"$xml" | head -1 || true)
+        [ -n "$node" ] && { echo "$node"; return 0; }
+        read -r page pages < <(grep -oE 'content-desc="Page [0-9]+ of [0-9]+"' <<<"$xml" | head -1 | grep -oE '[0-9]+' | tr '\n' ' ')
+        [ -n "${pages:-}" ] && [ "$pages" -gt 1 ] || return 1
+        [ "$page" -gt 1 ] || back=""
+        [ -n "$back" ] || [ "$page" -lt "$pages" ] || return 1
+        pager=$(grep 'resource-id="com.android.systemui:id/qs_pager"' <<<"$xml" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
+        [ -n "$pager" ] || return 1
+        set -- $pager
+        y=$((($2 + $4) / 2))
+        left=$(($1 + ($3 - $1) / 6))
+        right=$(($3 - ($3 - $1) / 6))
+        # Back towards the first page, the finger moves to the right; on towards the last, to the left.
+        if [ -n "$back" ]; then
+            adb shell input swipe "$left" "$y" "$right" "$y" 300 </dev/null
+        else
+            adb shell input swipe "$right" "$y" "$left" "$y" 300 </dev/null
+        fi
+        sleep 1
+        dump_screen >/dev/null || return 1
+    done
+    return 1
+}
 # Opens the panel until SystemUI shows the "Datapavan" tile as its service drew it. After a boot, Android 15's SystemUI
 # can create its tiles twice (its QS log says "Tile C(...NetworkTile) created" twice, with no destruction between), and
 # the service, bound for the first tile while the panel showed it, keeps that tile's token for the second: Android hands
@@ -692,10 +727,11 @@ sleep 2
 panel
 dump_screen || fail "the locked screen could not be read"
 # The tile's node: its text "Datapavan, ..." where SystemUI shows the tile large, its description alone where it shows
-# it small (the lock screen's panel on Android 17). What it says is the tile's own line in the log.
-node=$(adb shell cat "$DUMP" </dev/null | tr '>' '\n' | grep -E 'text="Datapavan, |content-desc="Datapavan"' | head -1 || true)
+# it small (the lock screen's panel on Android 17). What it says is the tile's own line in the log. On the page of the
+# panel where the tile is (datapavan_tile_node).
+node=$(datapavan_tile_node || true)
 bounds=$(grep -o 'bounds="[^"]*"' <<<"$node" | grep -o '[0-9]\+' | tr '\n' ' ' || true)
-[ -n "$bounds" ] || fail "the locked phone's Quick Settings show no Datapavan tile"
+[ -n "$bounds" ] || fail "the locked phone's Quick Settings show no Datapavan tile on any of their pages (the last shown: $(panel_page))"
 [ -n "$(last_tile network)" ] || fail "the locked panel did not draw the tile"
 grep -qE 'subtitle On$' <<<"$(last_tile network)" || fail "the locked phone's tile says more than On: $(last_tile network)"
 # SystemUI's own text of the tile, what anyone holding the locked phone reads: no count.

@@ -91,11 +91,19 @@ lock_sentence() {
         grep -E '^(Records of earlier days|This phone has no PIN, pattern or password|This phone did not let Datapavan)' | head -1 | grep . || echo none
 }
 
+# Starts the network part's tunnel and waits for it, at most 20 s. Where no network process of the app runs, as after a
+# force-stop, it first waits, at most 10 s, until Android no longer lists the VPN of the process that ended: Android keeps
+# it until its agent disconnects, a moment after the process went, and on CI run 50533802716 (Android 10) the wait took
+# that one for the new tunnel (the force-stop at 12:05:17.289, the old VPN disconnected at 17.520), stopped waiting, and
+# its last reading, between the two, found none.
 start_network() {
+    if [ -z "$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')" ]; then
+        within 10 vpn_down || fail "Android still lists the VPN of $PKG 10 s after its network process ended"
+    fi
     start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-    for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-    vpn_up || fail "the network part's tunnel did not come up"
+    within 20 vpn_up || fail "the network part's tunnel did not come up"
 }
+vpn_down() { ! vpn_up; }
 
 vpn_up() {
     local uid
