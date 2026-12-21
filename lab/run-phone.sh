@@ -454,8 +454,21 @@ hold() {
     ledger held "decision 4: $1; the run is in build/gaps-hold/$ATTEMPT" "$ROOT/build/gaps-hold/ledger.csv"
     echo "== held: a registered trigger ($1). The run is in build/gaps-hold/$ATTEMPT, with no row; read it privately (ADR 0048, decision 4)" >&2
 }
+# Sets the session in $DIR apart: it did not end as it should. Its triggers are read on what it wrote, before any line of the
+# public ledger; one that holds takes the whole run to the hold (status 3). Otherwise the session is kept beside the run's
+# tools, never counted. A file of it that the privacy check refuses goes at once.
+set_apart() {
+    local check=0
+    python3 -I "$TOOLS/check-lab-privacy.py" --phone "$DIR" 2>"$KEEP/privacy.err" || drop_unclean
+    java -cp "$TOOLS/classes" org.visadahyu.lab.gapstools.GapsRows triggers "$DIR" >/dev/null 2>"$KEEP/triggers.err" || check=$?
+    if [ "$check" -eq 3 ]; then
+        hold "session $N of $SESSIONS, which ended part-way: $(tail -1 "$KEEP/triggers.err")"
+        return 3
+    fi
+    mv "$DIR" "$KEEP/not-counted/session-$N-$(date -u +%Y%m%dT%H%M%SZ)"
+}
 on_exit() {
-    local status=$? check=0
+    local status=$?
     # The way out is not interrupted: the phone is put back first.
     trap '' INT TERM HUP
     trap - EXIT
@@ -464,17 +477,11 @@ on_exit() {
     leave_phone
     set +e
     if [ -n "$DIR" ] && [ -d "$DIR" ]; then
-        # The session did not end as it should: its triggers are read on what it wrote, before any line of the public ledger,
-        # and it is then kept apart, never counted. A withheld line, or a file with anything the check refuses, goes at once.
-        python3 -I "$TOOLS/check-lab-privacy.py" --phone "$DIR" 2>"$KEEP/privacy.err" || drop_unclean
-        java -cp "$TOOLS/classes" org.visadahyu.lab.gapstools.GapsRows triggers "$DIR" >/dev/null 2>"$KEEP/triggers.err"
-        check=$?
-        if [ "$check" -eq 3 ]; then
-            hold "session $N of $SESSIONS, which ended part-way: $(tail -1 "$KEEP/triggers.err")"
+        set_apart
+        if [ $? -eq 3 ]; then
             rm -f "$STATE/holder" "$STATE/now"
             exit 3
         fi
-        mv "$DIR" "$KEEP/not-counted/session-$N-$(date -u +%Y%m%dT%H%M%SZ)"
         if [ "$RESTORED" != yes ]; then
             [ "$EVENT" = not-restored ] || DETAIL="${DETAIL:-ended at $STAGE}; the phone was not read back as it was found"
             EVENT=not-restored
@@ -896,6 +903,19 @@ session() {
 }
 
 mkdir -p "$KEEP/not-counted"
+# What a killed script left: a session that never said how it ended. It is set apart as any that failed, and has its line now.
+for left in "$OUT"/session-*; do
+    if [ ! -d "$left" ] || { [ -s "$left/rows.csv" ] && grep -qxF "restored yes" "$left/run.txt"; }; then continue; fi
+    N=${left##*-}
+    DIR=$left
+    if ! set_apart; then
+        trap - EXIT
+        rm -f "$STATE/holder"
+        exit 3
+    fi
+    DIR=""
+    ledger failed "session $N of $SESSIONS: the script was killed; the session was set apart at the next start"
+done
 made=0
 while [ "$made" -lt "$NOW" ]; do
     N=1

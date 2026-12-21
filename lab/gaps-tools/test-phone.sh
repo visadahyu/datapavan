@@ -40,7 +40,7 @@ export HOME="$H/home" GIT_CONFIG_NOSYSTEM=1 GIT_AUTHOR_NAME=lab GIT_AUTHOR_EMAIL
     GIT_COMMITTER_NAME=lab GIT_COMMITTER_EMAIL=lab@example.invalid ANDROID_HOME="$H/sdk" FAKE_PHONE="$P"
 unset XDG_STATE_HOME GAPS_PHONE_GAP_S GAPS_PHONE_LEFT_S GAPS_ROOT GAPS_TOOLS
 export GAPS_PHONE_WAIT_S=3 GAPS_PHONE_BOUND_S=60 GAPS_PHONE_SETTLE_S=0 GAPS_PHONE_CUT_S=2 GAPS_PHONE_INSTALL_S=8
-printf '# the lab phones\nR58FAKE0XYZ SM-A405FN\nZX1FAKE0ABC SM-A505FN\n10.0.0.5:5555 SM-W1\nemulator-5554 SM-E1\nA1FAKE SM-D1\nA2FAKE SM-D1\n' >"$H/home/.config/datapavan/lab-phones"
+printf '# the lab phones\nR00FAKE0XYZ SM-A405FN\nZX0FAKE0ABC SM-A505FN\n10.0.0.5:5555 SM-W1\nemulator-5554 SM-E1\nA1FAKE SM-D1\nA2FAKE SM-D1\n' >"$H/home/.config/datapavan/lab-phones"
 passed=0
 fail() {
     echo "FAIL $*" >&2
@@ -87,22 +87,23 @@ expect unread "$(printf '%s\n' "$WIFI" | networks)" "a dump with no default netw
 expect "running=true since=1797900000123 starts=1 fd_open=true routes=lab apps=peer list=a.b lifetime_s=600 left_s=590 overflow=0" \
     "$(printf 'running true\nobserver routes=lab apps=peer mode=extras since=1797900000123 list=a.b\ntunnel state=up fd_open=true since=1 starts=1\nphone lifetime_s=600 left_s=590\nflows kept=1 max=4096 overflow=0\n' | python3 -I "$C" observer)" "the observer's state"
 contains "$(printf '' | python3 -I "$C" observer)" "running=no-dump since=0" "no observer"
-expect R58FAKE0XYZ "$(python3 -I "$C" serial SM-A405FN)" "the one phone of its model"
+expect R00FAKE0XYZ "$(python3 -I "$C" serial SM-A405FN)" "the one phone of its model"
 for model in SM-NONE SM-W1 SM-E1 SM-D1; do
     code=0; out=$(python3 -I "$C" serial "$model" 2>&1) || code=$?
     expect 3 "$code" "the lab phones' file and $model"
     for s in 10.0.0.5 emulator-5554 A1FAKE A2FAKE; do lacks "$out" "$s" "the refusal of $model"; done
 done
 who() { GAPS_SERIAL=$1 python3 -I "$C" identity "${@:2}"; }
-expect ok "$(who R58FAKE0XYZ SM-A405FN R58FAKE0XYZ " " SM-A405FN R58FAKE0XYZ "")" "the phone named"
-for other in "R58FAKE0XYZ|SM-A405FN|R58FAKE0XYZ| |SM-A505FN|R58FAKE0XYZ" "R58FAKE0XYZ|SM-A405FN|R58FAKE0XYZ| |SM-A405FN|OTHER" \
-    "R58FAKE0XYZ|SM-A405FN|R58FAKE0XYZ|1 |SM-A405FN|R58FAKE0XYZ" "R58FAKE0XYZ|SM-A405FN|OTHER| |SM-A405FN|R58FAKE0XYZ" \
-    "emulator-5554|SM-A405FN|emulator-5554|1 |SM-A405FN|x" "R58FAKE0XYZ|-|R58FAKE0XYZ| |SM-A405FN|R58FAKE0XYZ" "emulator-5554|-|emulator-5554| |sdk|x"; do
+expect ok "$(who R00FAKE0XYZ SM-A405FN R00FAKE0XYZ " " SM-A405FN R00FAKE0XYZ "")" "the phone named"
+for other in "R00FAKE0XYZ|SM-A405FN|R00FAKE0XYZ| |SM-A505FN|R00FAKE0XYZ" "R00FAKE0XYZ|SM-A405FN|R00FAKE0XYZ| |SM-A405FN|OTHER" \
+    "R00FAKE0XYZ|SM-A405FN|R00FAKE0XYZ|1 |SM-A405FN|R00FAKE0XYZ" "R00FAKE0XYZ|SM-A405FN|OTHER| |SM-A405FN|R00FAKE0XYZ" \
+    "emulator-5554|SM-A405FN|emulator-5554|1 |SM-A405FN|x" "R00FAKE0XYZ|-|R00FAKE0XYZ| |SM-A405FN|R00FAKE0XYZ" "emulator-5554|-|emulator-5554| |sdk|x"; do
     IFS='|' read -r -a args <<<"$other"
     [ "$(who "${args[@]}")" != ok ] || fail "taken for the device named: $other"
     ok
 done
 expect ok "$(who emulator-5554 - emulator-5554 "1 " sdk x)" "the dry run's emulator"
+expect "the serial is not an emulator's" "$(who R00FAKE0XYZ - R00FAKE0XYZ "1 " x R00FAKE0XYZ)" "a phone is refused for the dry run before anything it says"
 fi
 
 # --- the fake phone ----------------------------------------------------------------------------------------------------
@@ -123,7 +124,7 @@ cat >"$H/sdk/platform-tools/adb" <<'EOF'
 # A fake phone behind a fake adb. Its state is files under $FAKE_PHONE, which a test sets before a run, or from "hook", a
 # script read before each call with the call's words in $CALL.
 P=${FAKE_PHONE:?}
-serial=R58FAKE0XYZ
+serial=R00FAKE0XYZ
 [ "${1:-}" = -s ] || { echo "no serial named: $*" >>"$P/unnamed"; exit 1; }
 [ "$2" = "$(cat "$P/serial")" ] || { echo "another serial" >>"$P/unnamed"; exit 1; }
 shift 2
@@ -271,8 +272,8 @@ phone() {
     local file
     for file in gone gone.next cut started hook play-protect install-refused stuck silent leaks outside ownerless other-vpn vpn left list endless avd flows; do rm -f "${P:?}/$file"; done
     for file in "${P:?}"/settings/*; do rm -f "$file"; done
-    echo R58FAKE0XYZ >"$P/serial"
-    printf 'ro.product.model=SM-A405FN\nro.serialno=R58FAKE0XYZ\nro.boot.serialno=R58FAKE0XYZ\nro.build.version.sdk=30\nro.product.manufacturer=samsung\nro.build.version.sep=120100\nro.build.fingerprint=samsung/labxx/lab:11/RP1A.200720.012/L405FNXXU4CWC1:user/release-keys\nro.build.version.security_patch=2023-03-01\nro.csc.sales_code=XXX\n' >"$P/props"
+    echo R00FAKE0XYZ >"$P/serial"
+    printf 'ro.product.model=SM-A405FN\nro.serialno=R00FAKE0XYZ\nro.boot.serialno=R00FAKE0XYZ\nro.build.version.sdk=30\nro.product.manufacturer=samsung\nro.build.version.sep=120100\nro.build.fingerprint=samsung/labxx/lab:11/RP1A.200720.012/L405FNXXU4CWC1:user/release-keys\nro.build.version.security_patch=2023-03-01\nro.csc.sales_code=XXX\n' >"$P/props"
     printf 'com.android.settings\ncom.example.bank\ncom.example.work.vpn\n' >"$P/packages"
     printf 'default via 192.168.7.1 dev wlan0 table 1021 proto static\n192.168.7.0/24 dev wlan0 proto kernel scope link src 192.168.7.23\n' >"$P/routes"
     echo "0 AUDIO_MODE_NORMAL 0" >"$P/call"
@@ -477,7 +478,7 @@ phone
 run 2 "an emulator's serial listed as a phone" proc-net --phone SM-E1
 run 2 "two phones of one model" proc-net --phone SM-D1
 contains "$out" "2 lab phones of the model SM-D1" "two phones of one model"
-run 2 "a phone as the dry run's emulator" proc-net --test-emulator R58FAKE0XYZ=gaps-m6-dry
+run 2 "a phone as the dry run's emulator" proc-net --test-emulator R00FAKE0XYZ=gaps-m6-dry
 run 2 "another lane's emulator" proc-net --test-emulator emulator-5600=gaps-short-lived-api30
 run 2 "a counted dry run" proc-net --test-emulator emulator-5600=gaps-m6-dry --purpose m6
 run 2 "too few sessions" short-lived --phone SM-A405FN --sessions 4
@@ -528,6 +529,7 @@ contains "$out" "--recover --phone SM-A405FN" "what to do next"
 contains "$(last_line)" ",not-restored,session 1 of 1: the phone left adb; the phone was not read back as it was found" "a session left open, in the ledger"
 [ -s "$STATE/open" ] || fail "no record of the open session"
 ok
+lacks "$(cat "$STATE/open")" com.example "the record of the phone, which names no app"
 [ ! -d "$CUT/session-1" ] || fail "a session cut off was kept as one"
 ok
 rm -f "${P:?}/gone" "${P:?}/hook"
@@ -541,6 +543,11 @@ contains "$out" "the phone is as the session found it" "--recover's read-back"
 clean "--recover"
 ! grep 'uninstall' "$P/adb.log" | grep -vE 'pm uninstall org\.visadahyu\.lab\.(gapsprobe|gapsprobe\.peer|gapsobserver)$' || fail "--recover removed something else"
 ok
+# A list of packages that cannot be read is no proof that an app is gone.
+phone; echo org.visadahyu.lab.gapsprobe >>"$P/packages"
+echo 'case $CALL in "shell pm list packages org."*) exit 1 ;; esac' >"$P/hook"
+run 4 "--recover on a phone whose packages cannot be read" --recover --phone SM-A405FN
+lacks "$out" "are not on the phone" "--recover claims nothing it did not read"
 phone
 run 0 "--recover with nothing left open" --recover --phone SM-A405FN
 contains "$out" "nothing to compare" "--recover with nothing left open"
@@ -633,6 +640,14 @@ ok
 run 0 "--recover after a killed script" --recover --phone SM-A405FN
 contains "$out" "the phone is as the session found it" "--recover after a killed script"
 clean "a killed script"
+# What it had written is no session: it is set apart, and made again.
+KILLED=$(ls -d "$R"/build/gaps-out/*-short-lived-* | tail -1)
+[ -d "$KILLED/session-1" ] || fail "the killed script left no session behind it"
+ok
+phone; later 700
+run 0 "the killed session made again" --continue "$KILLED"
+contains "$(tail -3 "$LEDGER" | sed -n 1p)" ",failed,session 1 of 1: the script was killed" "a killed script, in the ledger"
+contains "$out" "session 1 of 1 done" "the killed session made again"
 fi
 
 if part void; then
@@ -754,7 +769,7 @@ D=$(copy "$(name 04)"); rm -rf "${D:?}/session-2"; refused "$D" "no session-2/ru
 D=$(copy "$(name 05)"); echo "test_emulator yes" >>"$D/run.txt"; refused "$D" "a dry run on an emulator tests the tools"
 D=$(copy "$(name 06)"); sed -i 's/^purpose m6$/purpose smoke/' "$D/run.txt"; refused "$D" "a smoke run tests the tools"
 D=$(copy "$(name 07)"); sed -i 's/^purpose m6$/purpose m1/' "$D/run.txt"; refused "$D" "its purpose is m6, not m1"
-D=$(copy "$(name 08)"); echo "serial R58FAKE0XYZ" >>"$D/session-1/run.txt"; refused "$D" "names a serial"
+D=$(copy "$(name 08)"); echo "serial R00FAKE0XYZ" >>"$D/session-1/run.txt"; refused "$D" "names a serial"
 D=$(copy "$(name 09)"); sed -i 's/^date .*/date 2020-01-01T10:00:00Z/' "$D/session-2/run.txt"; refused "$D" "on a day of no batch agreed for SM-A405FN"
 D=$(copy "$(name 10)"); echo "network_apk_sha256 $(printf x | sha256sum | cut -d' ' -f1)" >>"$D/session-1/run.txt"; refused "$D" "names a build of Advanced"
 D=$(copy "$(name 11)"); echo "loopback listen dns=192.168.7.1" >>"$D/session-1/probe.log"; refused "$D" "the privacy check failed"
@@ -765,7 +780,7 @@ D="$R/build/gaps-out/emulators"; mkdir -p "$D"
 printf 'behaviour proc-net\nandroid 11\napi 30\ndate 2026-12-22T10:00:00Z\nprobe_commit %s\npurpose m1\ncapture none\nrun runs/emulators\n' "$(git -C "$R" rev-parse --short=12 HEAD)" >"$D/run.txt"
 for file in image.txt uids.txt rows.csv; do echo x >"$D/$file"; done
 refused "$D" "no capture.txt in the run"
-echo x >"$D/capture.txt"; sed -i 's/^purpose m1$/purpose m6/' "$D/run.txt"; refused "$D" "the purpose m6 is a phone's"
+echo x >"$D/capture.txt"; sed -i 's/^purpose m1$/purpose m6/' "$D/run.txt"; refused "$D" "(M6's pre-registration), and the run names no device"
 # The run as it was made.
 text=$("$R/lab/promote.sh" "$LOOP" 2>&1) || fail "a run on a phone was not promoted: $text"
 contains "$(last_line)" ",promoted,runs/$N" "a promoted run, in the ledger"
@@ -785,7 +800,7 @@ fi
 # held or not counted), no ledger and no state, under any name.
 if part nowhere; then
 [ "$tests" -gt 0 ] || fail "nothing was run"
-for word in R58FAKE0XYZ com.example. HomeWifi 192.168.7 10.11.12.13 fe80:: sales_code dns.example.net; do
+for word in R00FAKE0XYZ com.example. HomeWifi 192.168.7 10.11.12.13 fe80:: sales_code dns.example.net; do
     # The tools name some of them in their own rules; promote's test above plants a serial and an address in copies of a run.
     found=$(grep -rlF -- "$word" "$LOGS" "$R/build" "$R/docs/platform-gaps" "$HOME/.local" 2>/dev/null |
         grep -vE '/(check-lab-privacy\.py|device\.py|run-phone\.sh|phone-checks\.py)$|/gaps-out/20261222T1000|/classes/|M[0-9]-PREREGISTRATION' || true)

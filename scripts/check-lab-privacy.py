@@ -444,7 +444,7 @@ PHONE_PLANTED = [
     ("probe.log", "vpn-seen none active handler=com.example_bank.app"),
     ("probe.log", "vpn-seen none active handler=org.visadahyu.datapavan.advanced"),
     ("probe.log", "vpn-seen none active host=router.home"),
-    ("probe.log", "vpn-seen none active serial=R58M12ABCDE"),
+    ("probe.log", "vpn-seen none active serial=R00FAKE1234"),
     ("probe.log", "vpn-seen none active id=ce051715b2aa8c1f"),
     ("probe.log", "vpn-seen none active imei=356789101234567"),
     ("probe.log", "vpn-seen none active number=+15550100000"),
@@ -453,14 +453,15 @@ PHONE_PLANTED = [
     ("probe.log", "vpn-seen none active zone=GMT+9"),
     ("probe.log", "vpn-seen none active time=1797900011123"),
     ("probe.log", "vpn-seen none active account=somebody@example.org"),
+    ("probe.log", "vpn-seen none active account=somebody@x-7.test"),
     ("probe.log", "I ActivityManager: Start proc"),
-    ("run.txt", "serial R58M12ABCDE"),
+    ("run.txt", "serial R00FAKE1234"),
     ("run.txt", "sales_code XXX"),
     ("run.txt", "timezone unset"),
     ("run.txt", "operator Somebody"),
     ("run.txt", "beside_before load=1,1,1"),
     ("image.txt", "sales_code XXX"),
-    ("image.txt", "fingerprint R58M12ABCDE"),
+    ("image.txt", "fingerprint R00FAKE1234"),
     ("uids.txt", "package:com.whatsapp uid:10200"),
     ("uids.txt", "package:org.visadahyu.lab.gapsfixture uid:10313"),
     ("observed.txt", "private-dns mode=hostname default=unset effective=dns.example.com"),
@@ -524,7 +525,7 @@ def phone_self_test():
         "interface tun0 10.222.0.1/32; the emulator's reference boots (runs/20261212T164653Z-short-lived-api30)", "1 reference 20/20", ["SM-A405FN", "samsung", "One UI 3.1"]
     if phone_row(row):
         failures.append(f"a phone's row failed: {phone_row(row)}")
-    for index, text in ((14, "interface wlan0 10.11.12.13/24"), (27, "R58M12ABCDE"), (8, "R58M12ABCDE"), (31, "a b"), (33, "Antarctica/Troll")):
+    for index, text in ((14, "interface wlan0 10.11.12.13/24"), (27, "R00FAKE1234"), (8, "R00FAKE1234"), (31, "a b"), (33, "Antarctica/Troll")):
         if not phone_row(row[:index] + [text] + row[index + 1:]):
             failures.append(f"a phone's row passed with: {text}")
     # The redaction: what it gives passes the check whole, and what must stay readable for the row stays so.
