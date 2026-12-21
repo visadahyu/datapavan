@@ -12,7 +12,8 @@ what face unlock and the torch do on the A40.
 
 **Status: run on Android 10, 11, 12, 14, 15 and 16 (emulators) and the A40; Android 17 not measured (its emulator
 does not hold up on GitHub's runners); on the A40 the real call and face unlock not measured, the call cases moved to the
-Galaxy A56. The observation is feasible. The call rule is proposed, provisional until the A56's real calls; the
+Galaxy A56. The observation is feasible. The call rule is proposed, provisional until the A56's real calls, and took an
+upload over UDP with small, frequent replies for a call (the choices this leaves are the maintainer's); the
 candidates' order is provisional until an accessibility-service fixture is measured (the spike's review, 2026-12-21).
 ADR 0060's amendment for what the spike set waits for the A56's calls, and is the maintainer's to accept.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
@@ -163,22 +164,27 @@ shows every other app as `other`.
 
 ## Results
 
-Each criterion per version, from the run of 2026-12-21 at 766d090a (the emulators) and the A40's attended runs, as the
-check judges them after the spike's review (the candidates at the open; criterion 5 added). A recording is counted once
+Each criterion per version, from the spike workflow's third run (50808846792, at 7b241ca2, the check as the spike's
+review left it: the candidates at the open, criterion 5 added) and the A40's attended runs. A recording is counted once
 per app; a camera once per opening.
 
 | Android | Logged | Within 1 s | Silence right | Among candidates | First when alone | No call as screen off | No false call | Refused left none |
 |---|---|---|---|---|---|---|---|---|
-| 10 | **32 of 41** | **31 of 32** | 23 of 23 | 32 of 32 | 25 of 25 | 4 of 4 | 28 of 28 | none refused |
-| 11 | 37 of 37 | 37 of 37 | 30 of 30 | **36 of 37** | **28 of 29** | 5 of 5 | 32 of 32 | 4 of 4 |
-| 12 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | 1 of 1 |
-| 14 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | none refused |
-| 15 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | none refused |
-| 16 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | none refused |
+| 10 | **33 of 45** | **32 of 33** | 24 of 24 | 33 of 33 | 26 of 26 | 4 of 4 | **28 of 29** | none refused |
+| 11 | 39 of 39 | 39 of 39 | 32 of 32 | 39 of 39 | 31 of 31 | 5 of 5 | **33 of 34** | 6 of 6 |
+| 12 | 42 of 42 | 42 of 42 | 35 of 35 | 42 of 42 | 34 of 34 | 5 of 5 | **36 of 37** | 1 of 1 |
+| 14 | 43 of 43 | 43 of 43 | 35 of 35 | 43 of 43 | 35 of 35 | 5 of 5 | **37 of 38** | none refused |
+| 15 | 43 of 43 | 43 of 43 | 35 of 35 | 43 of 43 | 35 of 35 | 5 of 5 | **37 of 38** | none refused |
+| 16 | 43 of 43 | 43 of 43 | 35 of 35 | 43 of 43 | 35 of 35 | 5 of 5 | **37 of 38** | none refused |
 | 17 | not measured | | | | | | | |
 | A40 (11) | 22 of 22 | 22 of 22 | 17 of 17 | 22 of 22 | 16 of 16 | not measured: no call ran (below) | 22 of 22 | 4 of 4 |
 
-On Android 12 to 16 every criterion held, and no session was logged that the fixture did not make. The log's start came
+The one false call on every version is `comm-ack-udp-off`, an upload acknowledged as a QUIC upload is, read as a call
+(the rule, below). The background recordings 30 s and 90 s after leaving were logged on 12 to 16 with the fixture first,
+in the "just left" tier; on 11 Android refused them, and on 10 it did not list them.
+
+Apart from that false call and Android 10's list, every criterion held on Android 11 to 16, and no session was logged
+that the fixture did not make. The log's start came
 within tens of milliseconds of the fixture's own; a camera's end 116 to 268 ms after it was closed on the emulators, and
 500 to 574 ms on the A40. "No call as screen off" counts the phone's own calls (`adb emu gsm`, answered, the screen off,
 two recordings) and the fixture's synthetic call (`MODE_IN_COMMUNICATION` with two-way traffic in a voice call's rhythm,
@@ -187,10 +193,10 @@ to the lab's peer: screen off, screen on, and with a camera): every one was logg
 communication cases with no traffic, a burst, sparse traffic or a one-way upload among them. "Refused left none" counts
 the uses Android refused at the open; a camera that Android opened and then cut is a use (Who may record, below).
 
-**Android 11 misses one session's candidates at its open.** In `act-mic` the fixture starts recording as its activity is
-created, before Android has written its `ACTIVITY_RESUMED` in the usage events, so the observer's reading at the open
-did not list it (the Google app, as the assistant, came first); the reading at the close listed it first. So the
-fixture was among the open's candidates in 36 of 37 sessions and first in 28 of 29. Any recorder started from a widget
+**Android 11 missed one session's candidates at its open in the second run.** In `act-mic` the fixture starts recording
+as its activity is created, before Android has written its `ACTIVITY_RESUMED` in the usage events, so the observer's
+reading at the open did not list it (the Google app, as the assistant, came first); the reading at the close listed it
+first: 36 of 37 among the candidates and 28 of 29 first in that run, every one in the third. Any recorder started from a widget
 or a shortcut starts so. BH2's build is to rank each open session again a moment after its open (for example at the
 next reading, or 2 s later) and show that ranking as the session's candidates, and to read the usage events at a
 sensor session's open and close outside ADR 0046's rate limits, or measure the candidates under them; the spike read
@@ -247,7 +253,8 @@ Each communication case on Android 10 to 16, by the engine's trace in 5-second w
 | `comm-sparse-off` (one datagram each 2 s, answered) | 2 to 3 packets | 2 to 3 of 5 | not a call | not a call |
 | `comm-upload-udp-off`, `comm-upload-tcp-off` (one way, nothing back) | 250 packets up, none down | 0 of 5 | not a call | not a call |
 | `comm-none-off` (no traffic) | none | 0 of 5 | not a call | not a call |
-| `comm-ack-udp-off`, `comm-ack-tcp-off` (uploads acknowledged as real ones are) | added after the review; the next run gives them | | | |
+| `comm-ack-udp-off` (an upload over UDP, every third datagram answered with 40 bytes, as a QUIC upload is) | 250 up, 40 KB; 83 down, 3.3 KB | 5 of 5 | **call** | **call** |
+| `comm-ack-tcp-off` (an upload over TCP, 16 bytes back each second) | 245 up, 40 KB; 4 to 5 down, 64 to 80 B | 4 to 5 of 5 | not a call | not a call |
 
 (`echo-normal-off` has no call mode, so it is no call whatever its traffic.) ADR 0060 decision 1's proposal, at least 10
 packets and 1 KB each way in each 5-second window, called the bursty exchange a call. **The rule the spike proposes**
@@ -272,8 +279,24 @@ stricter than the proposal. Its errors do not weigh the same:
 - **A recording read as a call** keeps it out of the history and the notice: the stalkerware case of decision 8. Besides
   the traffic an app makes on purpose, which decision 8 accepts, an ordinary upload with its acknowledgements can be
   two-way and steady: over QUIC, acknowledgement datagrams come back every few packets, every second. The cases
-  `comm-ack-udp-off` and `comm-ack-tcp-off` measure it in the next run; if the UDP one reads as a call, decision 8's
-  accepted limit is to say that an upload's own acknowledgements can make two-way traffic.
+  `comm-ack-udp-off` and `comm-ack-tcp-off` measured it in the third run: on every version the UDP one, small replies
+  every second, met the proposed rule in every window and was logged as a call; the TCP one, a few bytes back a second,
+  did not. So **the proposed rule cannot tell an app that sets `MODE_IN_COMMUNICATION` and uploads over UDP with small,
+  frequent replies from a call**, with no traffic made on purpose: wider than decision 8's accepted limit.
+
+**What that means for the design.** A session counted as a call keeps no time and no candidates in the history, only the
+day's count and minutes (ADR 0060, decision 3), and raises no notice. So an app that records could set
+`MODE_IN_COMMUNICATION` and upload what it records over QUIC, and look like a call, keeping its recording out of the
+history's detail; "Now" would still show the session live with its candidates. The choices are the maintainer's, not
+decided here, and each is to be measured with the A56's real calls:
+- only the phone's own call modes (`MODE_IN_CALL`, `MODE_CALL_SCREENING`, `MODE_CALL_REDIRECT`) get the reduced record,
+  and a session under an app's own `MODE_IN_COMMUNICATION` keeps its times and candidates, so that a messenger's call is
+  in the history as any recording is, with what that costs the call log decision 3 was meant to avoid;
+- the rule adds a test of the replies, their sizes or their rhythm (a call's media comes both ways in packets of a
+  similar kind; an upload's acknowledgements are small and follow its own packets), set from real calls and real
+  uploads;
+- a session under an app's communication mode is kept as a call only within the day's count, with its candidates kept
+  apart for "Now" and not in the history, as decision 3 does now, its limit said in "What this view cannot see".
 
 **What BH2's build does about it,** until the A56's calls set the thresholds: it does not take the rule as final; it
 errs toward the call for a session already counted as one (a stretch between two that hold, or after one, within a
@@ -398,7 +421,8 @@ service) left no session. No session the fixture did not make was logged.
   where two sessions overlap and Android silenced one, the session with audio ranks the app in use (or the latest
   started) first and the silenced one the others, with a JVM test and the two-app cases as its check.
 - **The call rule is proposed, provisional until the A56's real calls** (above); an app can claim a call only through
-  `MODE_IN_COMMUNICATION`.
+  `MODE_IN_COMMUNICATION`, and the proposed rule took an acknowledged UDP upload for a call: the maintainer chooses how
+  an app's own communication mode is kept (the choices above).
 - **Android lets some apps out of sight use a sensor briefly or wholly:** a camera opened and cut within a second on 12,
   15 and 16, a camera for 4 s on 14, and a recording with audio from an app holding a broadcast open on 12 and 14. Each was
   logged as the use it was; such short sessions are real, and the log is right to show them.
