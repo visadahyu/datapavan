@@ -794,10 +794,12 @@ else
 fi
 EMU_PID=$!
 if [ "$TIMING" = yes ]; then
-    # The scope and its weight, read back: a timing run whose emulator is not in a scope of that weight stops.
+    # The scope and its weight, read back: a timing run whose emulator is not in a scope of that weight stops. The
+    # emulator's cgroup is read until it is no longer this script's (systemd-run moves it first).
+    own_cgroup=$(cgroup_dir $$)
     for _ in $(seq 1 20); do
         QUIET_SCOPE=$(cgroup_dir "$EMU_PID")
-        case $QUIET_SCOPE in *.scope) break ;; esac
+        [ -z "$QUIET_SCOPE" ] || [ "$QUIET_SCOPE" = "$own_cgroup" ] || break
         sleep 0.5
     done
     weight=$(cat "$QUIET_SCOPE/cpu.weight" 2>/dev/null || echo none)
