@@ -14,15 +14,17 @@ part's dump, `sensor-session` and the timeline: android/network/src/debug/.../Se
 engine's lab trace, scripts/real-apps/FORMAT.md section 1), where the build has it.
 
 The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the fixture logged:
-  1. every recording and camera session the fixture made is logged, its start and end within 1 s of the fixture's own;
-  2. its silenced state is the one Android gave the fixture's own recording (first state, and whether it was ever
-     silenced);
-  3. the fixture is among the candidates every time, and first where it was the only app of the run using the sensor;
-  4. no session during a call is logged as use while the screen was off without a call: a session under the phone's
-     own call modes is a call, and one under MODE_IN_COMMUNICATION is a call where ADR 0060 decision 1's rule holds
-     on the engine's trace (each 5 s window: one app other than Advanced sent and received at least 10 packets and
-     1 KB each way).
-A use Android refused must leave no session. Sessions the fixture did not make are listed apart (the system's own).
+  1. every recording and camera session the fixture made is logged, its start and end within 1 s of the fixture's own
+     (a camera Android opened and then cut: of its cut);
+  2. its silenced states are the ones Android gave the fixture's own recording, compared over time (silence_matches);
+  3. the fixture is among the candidates read at the open, and first where it was the only app of the run using a
+     sensor; an app just left and an accessibility service, in one tier, are equal; the close's reading is reported;
+  4. no session during a call is logged as use while the screen was off without a call: a session under the phone's own
+     call modes is a call, and one under MODE_IN_COMMUNICATION is a call where the rule (RULE) holds on the engine's
+     trace;
+  5. no session of a case without a call is logged as a call, not even in part (the stalkerware case, ADR 0060
+     decision 8; added after the spike's review).
+A use Android refused must leave no session. Sessions the fixture did not make are listed apart.
 
 It writes `results.tsv` (one row per use), `rule.tsv` (each window of each session under a call mode or with traffic),
 `sweep.tsv` (the rule's verdicts under other thresholds) and `summary.txt`, and exits 0 when every criterion is met,
@@ -44,8 +46,11 @@ TOLERANCE_MS = 1000
 WINDOW_MS = 5000
 # ADR 0060 decision 1's rule as BH2's spike sets it: in each 5 s window, one app other than Advanced sent and received at
 # least 10 packets and 1 KB each way, and did both in at least 80 % of the window's seconds (a call's media flows every
-# second; an app's exchange comes in bursts: the case comm-burst-off). The packets are the trace's events, which for UDP
-# are its datagrams (scripts/real-apps/FORMAT.md, section 1). RULE_PROPOSED is the ADR's first proposal, with no
+# second; an app's exchange comes in bursts: the case comm-burst-off). Proposed by the spike, provisional until real
+# calls are measured (the Galaxy A56). What a packet and a byte are for the rule: a UDP datagram and a TCP segment that
+# carries payload, and their payload bytes; a TCP segment that only acknowledges is not counted. The trace counts the
+# engine's datagrams and payload reads and writes (scripts/real-apps/FORMAT.md, section 1), which is that unit for UDP
+# and close to it for TCP (a read or a write may span segments). RULE_PROPOSED is the ADR's first proposal, with no
 # steadiness, which the sweep keeps beside it.
 RULE = (10, 1024, 0.8)
 RULE_PROPOSED = (10, 1024, 0.0)
@@ -72,6 +77,8 @@ CASES = [
     ("bg-fgs-camera", True, False, "emulator phone fixture", "a service started from the background, a camera"),
     ("bg-mic", True, False, "emulator phone fixture", "a recording from the background with no service"),
     ("bg-camera", True, False, "emulator phone fixture", "a camera from the background with no service"),
+    ("bg-mic-after-30s", True, False, "emulator", "a recording from the background, no service, 30 s after leaving"),
+    ("bg-mic-after-90s", True, False, "emulator", "a recording from the background, no service, 90 s after leaving"),
     ("two-mic-on", False, False, "emulator phone fixture", "two apps record at once, one in front"),
     ("two-mic-off", False, False, "emulator phone", "two apps' services record at once, screen off"),
     ("two-cam-mic", False, False, "emulator phone fixture", "one app's camera in front, another's recording"),
@@ -86,6 +93,8 @@ CASES = [
     ("echo-normal-off", True, False, "emulator phone", "two-way traffic with no call mode"),
     ("comm-camera-echo-off", True, True, "emulator phone", "MODE_IN_COMMUNICATION, a camera and two-way traffic"),
     ("comm-burst-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic in one burst each 5 s"),
+    ("comm-ack-udp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, an upload over UDP, every third datagram acknowledged (traffic)"),
+    ("comm-ack-tcp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, an upload over TCP, acknowledged each second (traffic)"),
     ("mode-screening", True, False, "emulator phone fixture", "the fixture asks for MODE_CALL_SCREENING"),
     ("mode-in-call", True, False, "emulator phone fixture", "the fixture asks for MODE_IN_CALL"),
     # A control, after Android 10's runs of 2026-12-21 left some recordings out of Android's own list: the same cases with
@@ -175,14 +184,34 @@ def read_observer(path):
     return sessions, timeline
 
 
+# The candidates' tiers (SensorLog.kt, Candidates.Reason): an app just left and an accessibility service share the equal
+# tier. A dump of before the tiers (no fourth field) is read by the reasons.
+TIERS = {"fgs-typed": 1, "in-use": 2, "fgs": 3, "recently-used": 4, "accessibility": 4, "assistant": 5, "keyboard": 6}
+EQUAL_TIER = 4
+
+
 def parse_candidates(text):
+    """Each candidate as (app, reasons, granted, tier)."""
     if text in ("", "-"):
         return []
     out = []
     for part in text.split(";"):
-        app, reasons, granted = (part.split("/") + ["", ""])[:3]
-        out.append((app, reasons.split("+") if reasons else [], granted))
+        app, reasons, granted, tier = (part.split("/") + ["", "", ""])[:4]
+        reasons = reasons.split("+") if reasons else []
+        tier = int(tier) if tier.isdigit() else min((TIERS.get(r, 9) for r in reasons), default=9)
+        out.append((app, reasons, granted, tier))
     return out
+
+
+def first_of(cands, app):
+    """Whether app is first among the candidates: listed first, or in the first candidate's tier and grant where that tier's
+    members are equal (an app just left, an accessibility service)."""
+    if not cands:
+        return False
+    if cands[0][0] == app:
+        return True
+    mine = next((c for c in cands if c[0] == app), None)
+    return mine is not None and mine[3] == cands[0][3] == EQUAL_TIER and mine[2] == cands[0][2]
 
 
 def read_trace(path):
@@ -328,7 +357,9 @@ def check(out, quiet=False):
                 calls_up[p[1]] = len(p) > 2 and "2" in p[2].split(",")
     rows, rule_rows, problems, notes = [], [], [], []
     matched = set()
-    counts = {k: [0, 0] for k in ("logged", "times", "silenced", "candidates", "first", "calls", "refused")}
+    counts = {k: [0, 0] for k in ("logged", "times", "silenced", "candidates", "first", "calls", "no_false_call", "refused")}
+    # Reported, not judged: the candidates read at the close (the record judges the open's).
+    at_close = {"among": [0, 0], "first": [0, 0]}
 
     def fail(criterion, text):
         problems.append(f"{criterion}: {text}")
@@ -350,10 +381,13 @@ def check(out, quiet=False):
             end_lo, end_hi = int(u.get("end") or 0), int(u.get("stopped") or 0)
         else:
             lo, hi = int(u.get("open") or 0), int(u.get("opened") or u.get("open") or 0)
-            # The end: the planned close, Android's own cut of a camera it had opened (cut_at), and the close's answer.
-            ends = [int(u.get(k) or 0) for k in ("close", "closed", "cut_at")]
-            ends = [x for x in ends if x > 0] or [0]
-            end_lo, end_hi = min(ends), max(ends)
+            # The end: where Android cut a camera it had opened, its cut and the close's answer (the review's finding 6);
+            # otherwise the fixture's close and the close's answer.
+            cut_at, closed = int(u.get("cut_at") or 0), int(u.get("closed") or 0)
+            if cut_at > 0:
+                end_lo, end_hi = cut_at, max(cut_at, closed)
+            else:
+                end_lo, end_hi = int(u.get("close") or 0), closed or int(u.get("close") or 0)
             candidates = [s for s in sessions if s["kind"] == "camera" and s["key"] == u.get("camera") and s["n"] not in matched
                           and lo - TOLERANCE_MS <= s["start"] <= max(hi, lo) + TOLERANCE_MS]
         if refused:
@@ -417,18 +451,22 @@ def check(out, quiet=False):
         row["candidates_end"] = s.get("candidates_end", "-")
         rank = names.index(u["pkg"]) + 1 if u["pkg"] in names else None
         row["rank"] = rank if rank else "-"
+        # Judged at the open, the moment the log reads its candidates for the session; the close's reading is reported.
         counts["candidates"][1] += 1
-        if u["pkg"] in names or u["pkg"] in names_end:
+        at_close["among"][1] += 1
+        at_close["among"][0] += u["pkg"] in names_end
+        if u["pkg"] in names:
             counts["candidates"][0] += 1
         else:
-            fail("3 candidates", f"{case} {u['pkg']} {u['kind']}: not among {row['candidates']} nor {row['candidates_end']}")
+            fail("3 candidates", f"{case} {u['pkg']} {u['kind']}: not among the open's {row['candidates']} (the close's: {row['candidates_end']})")
         if meta[1]:
             counts["first"][1] += 1
-            first_end = names_end[:1] == [u["pkg"]]
-            if rank == 1 or (rank is None and first_end):
+            at_close["first"][1] += 1
+            at_close["first"][0] += first_of(s["cands_end"], u["pkg"])
+            if first_of(s["cands"], u["pkg"]):
                 counts["first"][0] += 1
             else:
-                fail("3 first", f"{case} {u['pkg']} {u['kind']}: alone, ranked {row['rank']} in {row['candidates']}")
+                fail("3 first", f"{case} {u['pkg']} {u['kind']}: alone, ranked {row['rank']} at the open in {row['candidates']}")
         v, mode = verdict(s, timeline, events, exclude)
         row["call_mode"] = mode
         row["verdict"] = v
@@ -447,6 +485,14 @@ def check(out, quiet=False):
                 fail("4 calls", f"{case} {u['pkg']} {u['kind']}: during a call, logged as {logged_as} (mode {mode}, {v})")
             else:
                 counts["calls"][0] += 1
+        else:
+            # Criterion 5 (the review's finding 3): a session of a case without a call is not logged as a call, not even
+            # in part: the stalkerware case, a recorder that claims a call (ADR 0060, decision 8).
+            counts["no_false_call"][1] += 1
+            if logged_as in ("call", "partly-call", "partly-screen-off-without-call"):
+                fail("5 no false call", f"{case} {u['pkg']} {u['kind']}: no call, logged as {logged_as} (mode {mode}, {v})")
+            else:
+                counts["no_false_call"][0] += 1
         if mode == "communication" or (events is not None and CASE.get(case, ("", True, False, "", ""))[4].find("traffic") >= 0):
             proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
@@ -521,10 +567,14 @@ def check(out, quiet=False):
     if observed:
         names = {"logged": "1 every session logged", "times": "1 start and end within 1 s", "silenced": "2 silenced state right",
                  "candidates": "3 the fixture among the candidates", "first": "3 first where it was the only one",
-                 "calls": "4 no call logged as screen off without a call", "refused": "a use Android refused left no session"}
+                 "calls": "4 no call logged as screen off without a call",
+                 "no_false_call": "5 no session without a call logged as a call",
+                 "refused": "a use Android refused left no session"}
         for key, label in names.items():
             got, of = counts[key]
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+        lines.append(f"at the close (reported, not judged): among the candidates {at_close['among'][0]} of {at_close['among'][1]}, "
+                     f"first where alone {at_close['first'][0]} of {at_close['first'][1]}")
         for case, s, mode, v, logged_as in manual:
             lines.append(f"manual {case} n={s['n']} kind={s['kind']} key={s['key']} source={s.get('source', '-')} start={s['start']} "
                          f"end={s['end']} screen={s.get('screen_start', '-')}/{s.get('screen_end', '-')} mode={mode} verdict={v} "
@@ -702,6 +752,7 @@ def self_test():
             "PASS 3 the fixture among the candidates: 6 of 6",
             "FAIL 3 first where it was the only one: 5 of 6",
             "PASS 4 no call logged as screen off without a call: 1 of 1",
+            "PASS 5 no session without a call logged as a call: 5 of 5",
             "PASS a use Android refused left no session: 1 of 1",
             "sessions the fixture did not make: 1",
         ]
@@ -714,6 +765,29 @@ def self_test():
         rule = open(os.path.join(out, "rule.tsv")).read().splitlines()
         assert any("comm-echo-off\t3\t0\tfixture\t250\t250" in r for r in rule), rule[:3]
         assert "r0" not in results and "session=99" not in results
+        # Mutations that must fail (the review's findings 3 and 6): a phone's call mode inside the no-call
+        # communication session; a cut camera's end moved 4.85 s past its cut.
+        obs_text = open(os.path.join(out, "observer.txt")).read()
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text + f"sensor-mode at={t0 + 41000} mode=IN_CALL by=listener\n"
+                    f"sensor-mode at={t0 + 53000} mode=NORMAL by=listener\n")
+        check(out, quiet=True)
+        mutated = open(os.path.join(out, "summary.txt")).read()
+        assert "FAIL 5 no session without a call logged as a call: 4 of 5" in mutated, mutated
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text.replace(f"start={t0 + 80032} end={t0 + 80305}", f"start={t0 + 80032} end={t0 + 85150}"))
+        check(out, quiet=True)
+        mutated = open(os.path.join(out, "summary.txt")).read()
+        assert "FAIL 1 start and end within 1 s: 5 of 6" in mutated, mutated
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text)
+        # The equal tier: an app just left and an accessibility service, either first.
+        equal = parse_candidates("aa.reader/accessibility/granted/4;zz.left/recently-used/granted/4;launcher/in-use/denied/2")
+        assert first_of(equal, "zz.left") and first_of(equal, "aa.reader") and not first_of(equal, "launcher")
+        ranked = parse_candidates("aa.svc/fgs/granted/3;zz.left/recently-used/granted/4")
+        assert first_of(ranked, "aa.svc") and not first_of(ranked, "zz.left")
+        old_dump = parse_candidates("x/assistant/granted;y/recently-used/granted")
+        assert old_dump[0][3] == 5 and old_dump[1][3] == 4
         # The rule: a call's steady two-way traffic holds it, as proposed and as set; one burst each window holds the
         # proposed rule only.
         steady = [(t0 + k, 5, 10100, 160) for k in range(0, 5000, 20)] + \
