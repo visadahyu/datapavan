@@ -1,0 +1,22 @@
+behaviour carried-by-system
+android 15
+api 35
+date 2026-12-21T12:29:56Z
+probe_commit 5c11bea3d929
+tools_sha256 a1ca6d11c6e85d47998b649049ea00c62e02c05683b5bb09fb8422f70b5846cd
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261221T122956Z-carried-by-system-api35-tab/boot-2
+beside_before load=12.98,10.73,10.73 mem_available_mb=41926 emulators=0 busy=other:115%
+connectivity_module com.google.android.tethering@350820300
+build_id AE3A.240806.043
+beside_after load=12.24,10.90,10.79 mem_available_mb=36400 emulators=1 busy=python3:267%,other:15%
+alone yes
+capture_sha256 066732fdec4b2029d49bd0bc6822b2b8cf2b5cf0aa61261bc326eb9f3fb6d888

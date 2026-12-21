@@ -1,0 +1,22 @@
+behaviour carried-by-system
+android 17
+api 37
+date 2026-12-21T12:34:45Z
+probe_commit 5c11bea3d929
+tools_sha256 a1ca6d11c6e85d47998b649049ea00c62e02c05683b5bb09fb8422f70b5846cd
+purpose m1
+trials 1
+boot 2/2
+observer advanced
+parts tab
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+serial emulator-5600
+cores 16-23
+run runs/20261221T123445Z-carried-by-system-api37-tab/boot-2
+beside_before load=12.55,11.64,11.09 mem_available_mb=41997 emulators=0 busy=python3:92%,other:32%
+connectivity_module com.google.android.tethering@370399999
+build_id CE2A.260420.051.A2
+beside_after load=12.87,11.79,11.17 mem_available_mb=36174 emulators=1 busy=qemu-system-x86:160%,python3:272%,other:134%
+alone yes
+capture_sha256 d5665e86055cc176d52446c4bbcb2c65202c3c7c53cc5647fa0b6a0e5ebad0bd
