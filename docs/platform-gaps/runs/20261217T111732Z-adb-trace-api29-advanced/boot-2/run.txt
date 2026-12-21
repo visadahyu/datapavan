@@ -1,0 +1,30 @@
+behaviour adb-trace
+android 10
+api 29
+date 2026-12-17T11:17:32Z
+probe_commit 62f67ea5faa5
+tools_sha256 62f52cf443beeb3bb80172e3691f29a7943e2c8b2b4a0a8dd18b424fd3837e2d
+purpose m3
+trials 1
+boot 2/2
+parts advanced
+way shell
+lab_apk_sha256 gaps-fixture.apk 6903644964ef3f8b69fe853789880f802e621ebe7c847c7d11767346186af2e6
+lab_apk_sha256 gaps-installee.apk fe0664cf8598c2572f1112abc9dc16da2990a24f3f9baeb9b9e958a91ad2169e
+lab_apk_sha256 gaps-probe.apk 998935e28d4c1d730de67070c6a413be20190a6faf1eabf50cc64115d5e44e2d
+lab_apk_sha256 gaps-probe-installers.apk 86e9ec47bf5e577d9b21e68162e5ffdd1d4c0c26ca40b7e28f21aab5a7f0764a
+lab_apk_sha256 gaps-probe-reader29.apk 94222f0e3eb746ed19a1c767631b7ede6cb6ee17f20256b3f9da60bf68f10fcd
+network_apk_sha256 400abea9e0060e4a632050f831f0849bab621f3dbc8f1ec5d19284c686487eca
+network_built_from ce2d9e911b9447d516abe875063b42c8df32e080
+serial emulator-5600
+cores 16-23
+run runs/20261217T111732Z-adb-trace-api29-advanced/boot-2
+beside_before load=9.80,8.24,6.96 mem_available_mb=47794 emulators=0 busy=rustc:51%,other:99%
+connectivity_module none
+build_id QSR1.211112.011
+permission_module none
+permission_controller com.google.android.permissioncontroller@290000000
+special_access run_grants=org.visadahyu.lab.gapsfixture:READ_CONTACTS,org.visadahyu.lab.gapsfixture:GET_USAGE_STATS,org.visadahyu.lab.gapsfixture:NOTIFICATION_LISTENER,org.visadahyu.lab.gapsinstallee:INSTALL hidden_api_policy=null get_app_ops_stats_granted=none
+beside_after load=8.37,8.17,7.07 mem_available_mb=42267 emulators=1 busy=other:183%
+alone yes
+capture_sha256 f7b0ff761eac15cc54b26fcbd29e9a7082b9702ce2c96141daa7ab98634638f0

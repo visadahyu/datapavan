@@ -1,0 +1,121 @@
+boot setup install pkg=org.visadahyu.datapavan.advanced uid=10192
+boot setup install pkg=org.visadahyu.lab.gapsfixture uid=10193
+boot setup advanced-ready method=debug-files profile=off setup_seen=what,profile,retention,tool,start summary=off
+boot covariates build_id=UE1A.230829.050 security_patch=2023-09-05 play_update=2023-07 permission_module=com.google.android.permission@340818080 permission_controller=com.google.android.permissioncontroller@340818080
+boot time end=1797514074164 res=ms
+before time start=1797514074177 res=ms
+before state change=grant granted=false
+before state change=special mode=No_operations. uid_mode=none
+before state change=listener enabled=false
+before state change=install installed=false
+before restricted pkg=org.visadahyu.lab.gapsfixture mode=No_operations. uid_mode=none
+before ecm pkg=org.visadahyu.lab.gapsfixture answer=not-in-version
+before shade-text Internet, T-Mobile, 3G
+before shade-text Internet
+before shade-text Bluetooth, On
+before shade-text Bluetooth
+before shade-text Flashlight, Camera in use
+before shade-text Flashlight
+before shade-text Do Not Disturb, Off
+before shade-text Do Not Disturb
+before shade-text Silent
+before shade-text Android System
+before shade-text 2
+before shade-text Serial console enabled
+before shade-text Performance is impacted. To disable, check bootloader.
+before shade-text Configure AT Translated Set 2 keyboard
+before shade-text Tap to select language and layout
+before shade-text Manage
+before shade-text 1:27
+before shade-text Thu, Dec 17
+before shade-text 100%
+before shade-desc Internet
+before shade-desc Bluetooth.
+before shade-desc Do Not Disturb.
+before shade-desc Expand
+before shade-desc Manage
+before shade-desc 1:27 PM
+before shade-desc Phone signal full.
+before shade-desc 3G
+before shade-desc Battery charging, 100 percent.
+before notification pkg=android channel=DEVELOPER
+before notification pkg=android channel=PHYSICAL_KEYBOARD
+before time end=1797514078385 res=ms
+grant time start=1797514078418 res=ms
+grant setup shell command=pm_grant_org.visadahyu.lab.gapsfixture_android.permission.READ_CONTACTS exit=0 output=-
+grant state change=grant granted=true
+grant time end=1797514079476 res=ms
+special time start=1797514079489 res=ms
+special setup shell command=appops_set_org.visadahyu.lab.gapsfixture_GET_USAGE_STATS_allow exit=0 output=-
+special state change=special mode=allow uid_mode=none
+special time end=1797514080569 res=ms
+listener time start=1797514080580 res=ms
+listener setup shell command=cmd_notification_allow_listener_org.visadahyu.lab.gapsfixture/org.visadahyu.lab.gapsfixture.FixtureListener exit=0 output=-
+listener state change=listener enabled=true
+listener time end=1797514081629 res=ms
+listener log-fixture fixture listener event=connected connects=1 disconnects=0 pid=5739 at=2026-12-17T13:28:00Z
+install time start=1797514081641 res=ms
+install setup shell command=pm_install_/data/local/tmp/gaps-installee.apk exit=0 output=Success
+install state change=install installed=true
+install time end=1797514082797 res=ms
+audit-phone time start=1797514082808 res=ms
+audit-phone setup open screen=audit-phone answer=opened
+audit-phone screen package=org.visadahyu.datapavan.advanced known=id:nav-phone dumps=2 answer=dumped opened=app-tab
+audit-phone screen-text Phone
+audit-phone screen-text Settings
+audit-phone screen-text Medium
+audit-phone screen-text USB debugging is on
+audit-phone screen-text A computer connected by cable can install apps and read data once you accept its key. Turn it off when you do not need it.
+audit-phone screen-text Developer options
+audit-phone screen-text No hardware check on an emulator
+audit-phone screen-text This device reports itself as an Android emulator, a program that runs Android on a computer, usually to test apps. An emulator keeps its keys in software, so there is no hardware check of the bootloader or the system. If this is a real phone, that report is false: only a modified system makes it, and such a system can hide an unlocked bootloader this way. Treat that as a serious warning.
+audit-phone screen-text Security updates are old
+audit-phone screen-text The last security patch on this phone is more than a year old, so known vulnerabilities are not fixed.
+audit-phone screen-text Note
+audit-phone screen-text System built for development
+audit-phone screen-text This system is signed with Google's key for test phones and emulators, not with a phone maker's key for phones that are sold.
+audit-phone screen-text Security patch, as the system states it: ⁦2023-09⁩
+audit-phone screen-text About the phone's identity
+audit-phone screen-text Summary
+audit-phone screen-text Apps
+audit-phone screen-text Data use
+audit-phone screen-row - | Settings
+audit-phone screen-row - | Developer options
+audit-phone screen-row - | About the phone's identity
+audit-phone screen-row - | Summary
+audit-phone screen-row - | Apps
+audit-phone screen-row - | Data use
+audit-phone time end=1797514096450 res=ms
+audit-installee time start=1797514096458 res=ms
+audit-installee setup tap what=filter text=All_226 enabled=true answer=tapped
+audit-installee screen package=org.visadahyu.datapavan.advanced known=Gaps_installee_(lab) dumps=2 answer=dumped opened=app-tap
+audit-installee screen-text Back
+audit-installee screen-text Gaps installee (lab)
+audit-installee screen-text ⁦org.visadahyu.lab.gapsinstallee⁩
+audit-installee screen-text Install source unknown
+audit-installee screen-text Enabled
+audit-installee screen-text Installed Dec 17, 2026 · last updated Dec 17, 2026
+audit-installee screen-text In plain words
+audit-installee screen-text What it can reach
+audit-installee screen-text No sensor, special access or VPN permission.
+audit-installee screen-text Trackers in its code
+audit-installee screen-text No known tracker found.
+audit-installee screen-text In the last 30 days
+audit-installee screen-text Allow usage access to see this.
+audit-installee screen-text What you can do
+audit-installee screen-text System settings
+audit-installee screen-text What we found
+audit-installee screen-text Note
+audit-installee screen-text Not from a known app store
+audit-installee screen-text This app was not installed from a known app store. That is fine if you installed it yourself from its official website; a modified copy can carry spyware.
+audit-installee screen-text Access and permissions
+audit-installee screen-text Trackers and SDKs
+audit-installee screen-text Network
+audit-installee screen-row - | Back
+audit-installee screen-row - | System settings
+audit-installee screen-row - | What we found
+audit-installee screen-row - | Access and permissions
+audit-installee screen-row - | Trackers and SDKs
+audit-installee screen-row - | Network
+audit-installee time end=1797514134337 res=ms
+audit result usb_debugging=named installee=yes installer=none list_end=no
