@@ -1,0 +1,46 @@
+behaviour carried-by-system
+android 17
+api 37
+date 2026-12-21T09:38:39Z
+probe_commit e449e0b39d44
+tools_sha256 54330be0f348a130d265342c8578749987297a2a71cbaa747179d60c975afdc1
+purpose m1
+trials 20
+boot 6/10
+observer reference
+parts cache
+cache_trials 24
+observer_apk_sha256 33a366ce391bf3726f42c251ddfa6bc82a04110eb630ea08c5cdd8ce71baf019
+observer_routes lab
+observer_apps every
+serial emulator-5600
+cores 8-11,20-23
+run runs/20261221T093839Z-carried-by-system-api37-cache/boot-6
+beside_before load=8.05,10.23,12.09 mem_available_mb=34907 emulators=0 busy=other:323%
+quiet_threshold cores<=100% (the others' use of the emulator's CPUs 8-11,20-23, its own scope's left out; its waiting, load1, other and siblings - recorded; corrected 2026-12-21)
+quiet_before load=7.97 other=498% siblings=0% (recorded)
+quiet_scope cpu.weight=10000
+connectivity_module com.google.android.tethering@370399999
+build_id CE2A.260420.051.A2
+quiet_cache-answer-0 cores=- span=- wait=- run=- threads=208 load=11.51 other=388% siblings=0%
+quiet_cache-answer-1 cores=0.0% span=17.8s wait=50.5% run=33.0s threads=217 load=10.37 other=620% siblings=0%
+quiet_cache-answer-2 cores=0.0% span=17.6s wait=52.1% run=28.2s threads=219 load=9.83 other=433% siblings=0%
+quiet_cache-answer-3 cores=0.0% span=17.6s wait=61.8% run=38.2s threads=224 load=9.02 other=528% siblings=0%
+quiet_cache-answer-4 cores=0.0% span=18.0s wait=44.5% run=25.5s threads=227 load=9.46 other=228% siblings=0%
+quiet_cache-answer-5 cores=1.1% span=17.8s wait=55.7% run=30.2s threads=228 load=9.53 other=1074% siblings=0%
+quiet_cache-answer-6 cores=0.0% span=17.8s wait=53.7% run=28.7s threads=229 load=10.68 other=593% siblings=0%
+quiet_cache-answer-7 cores=0.6% span=17.9s wait=59.3% run=33.6s threads=232 load=11.20 other=439% siblings=0%
+quiet_cache-answer-end cores=7.9% span=14.3s wait=51.8% run=20.8s threads=268 load=11.89 other=432% siblings=0%
+quiet_cache-nxdomain-0 cores=6.3% span=4.4s wait=46.7% run=6.5s threads=232 load=11.74 other=367% siblings=0%
+quiet_cache-nxdomain-1 cores=5.4% span=14.5s wait=53.5% run=22.5s threads=270 load=10.54 other=388% siblings=0%
+quiet_cache-nxdomain-2 cores=3.8% span=14.0s wait=67.6% run=27.0s threads=271 load=9.69 other=171% siblings=0%
+quiet_cache-nxdomain-3 cores=3.5% span=14.1s wait=56.5% run=21.3s threads=271 load=9.00 other=473% siblings=0%
+quiet_cache-nxdomain-4 cores=1.0% span=14.0s wait=59.6% run=21.2s threads=271 load=8.59 other=342% siblings=0%
+quiet_cache-nxdomain-5 cores=15.9% span=14.0s wait=61.8% run=22.4s threads=271 load=8.49 other=216% siblings=0%
+quiet_cache-nxdomain-6 cores=1.5% span=14.3s wait=60.0% run=22.8s threads=271 load=10.28 other=975% siblings=0%
+quiet_cache-nxdomain-7 cores=5.6% span=14.2s wait=56.7% run=21.9s threads=271 load=11.01 other=967% siblings=0%
+quiet_cache-nxdomain-end cores=8.8% span=14.2s wait=51.9% run=18.5s threads=271 load=12.57 other=1159% siblings=0%
+beside_after load=13.49,11.02,11.86 mem_available_mb=28062 emulators=1 busy=other:1213%
+alone yes
+quiet yes
+capture_sha256 33f237a0809a0d6745327bf637fba5709f8144f2bbd1e0db49b13a0c07f68170

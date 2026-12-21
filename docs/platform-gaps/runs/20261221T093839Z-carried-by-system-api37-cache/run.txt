@@ -1,0 +1,16 @@
+behaviour carried-by-system
+android 17
+api 37
+date 2026-12-21T09:38:39Z
+probe_commit e449e0b39d44
+tools_sha256 54330be0f348a130d265342c8578749987297a2a71cbaa747179d60c975afdc1
+purpose m1
+trials 20
+boots 10
+observers advanced,reference,reference,advanced,advanced,reference,reference,advanced,advanced,reference
+parts cache
+cache_trials 24
+network_apk_sha256 1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a
+network_built_from 2e268be17f847ab5f7ca91651fb1aa56ccac081e
+observer_apk_sha256 33a366ce391bf3726f42c251ddfa6bc82a04110eb630ea08c5cdd8ce71baf019
+run runs/20261221T093839Z-carried-by-system-api37-cache

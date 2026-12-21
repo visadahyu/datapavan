@@ -1,0 +1,1189 @@
+block 0 ttl=normal netid=102 previous_netid=- uncached=off
+start 0 read
+start 0 observer running=true since=1797848105180
+start 0 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+start 0 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+start 0 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+start 0 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 0 uncached off
+probe 0 read
+probe 0 observer running=true since=1797848105180
+probe 0 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+probe 0 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+probe 0 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+probe 0 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 0 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+peer 0 read
+peer 0 observer running=true since=1797848105180
+peer 0 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+peer 0 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+peer 0 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+peer 0 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+peer 0 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+probe 1 uncached off
+probe 1 read
+probe 1 observer running=true since=1797848105180
+probe 1 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+probe 1 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+probe 1 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+probe 1 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 1 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+probe 1 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+peer 1 read
+peer 1 observer running=true since=1797848105180
+peer 1 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+peer 1 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+peer 1 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+peer 1 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+peer 1 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+peer 1 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+probe 2 uncached off
+probe 2 read
+probe 2 observer running=true since=1797848105180
+probe 2 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+probe 2 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+probe 2 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+probe 2 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 2 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+probe 2 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+probe 2 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+probe 2 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+probe 2 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+probe 2 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+probe 2 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+peer 2 read
+peer 2 observer running=true since=1797848105180
+peer 2 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+peer 2 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+peer 2 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+peer 2 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+peer 2 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+peer 2 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+peer 2 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+peer 2 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+peer 2 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+peer 2 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+peer 2 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+peer 2 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+probe 3 uncached off
+probe 3 read
+probe 3 observer running=true since=1797848105180
+probe 3 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+probe 3 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+probe 3 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+probe 3 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 3 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+probe 3 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+probe 3 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+probe 3 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+probe 3 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+probe 3 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+probe 3 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+probe 3 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+probe 3 flow udp 10.222.0.1:63872 10.222.0.53:53 10231 seen first=1797848116312 ask_us=345 packets=1 - www.example.com -
+peer 3 read
+peer 3 observer running=true since=1797848105180
+peer 3 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+peer 3 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+peer 3 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+peer 3 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+peer 3 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+peer 3 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+peer 3 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+peer 3 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+peer 3 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+peer 3 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+peer 3 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+peer 3 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+peer 3 flow udp 10.222.0.1:63872 10.222.0.53:53 10231 seen first=1797848116312 ask_us=345 packets=1 - www.example.com -
+probe 4 uncached off
+probe 4 read
+probe 4 observer running=true since=1797848105180
+probe 4 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+probe 4 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+probe 4 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+probe 4 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 4 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+probe 4 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+probe 4 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+probe 4 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+probe 4 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+probe 4 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+probe 4 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+probe 4 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+probe 4 flow udp 10.222.0.1:63872 10.222.0.53:53 10231 seen first=1797848116312 ask_us=345 packets=1 - www.example.com -
+probe 4 flow udp 10.222.0.1:53482 10.222.0.53:53 10231 seen first=1797848118465 ask_us=155 packets=1 - www.example.net -
+peer 4 read
+peer 4 observer running=true since=1797848105180
+peer 4 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+peer 4 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+peer 4 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+peer 4 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+peer 4 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+peer 4 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+peer 4 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+peer 4 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+peer 4 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+peer 4 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+peer 4 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+peer 4 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+peer 4 flow udp 10.222.0.1:63872 10.222.0.53:53 10231 seen first=1797848116312 ask_us=345 packets=1 - www.example.com -
+peer 4 flow udp 10.222.0.1:53482 10.222.0.53:53 10231 seen first=1797848118465 ask_us=155 packets=1 - www.example.net -
+probe 5 uncached off
+probe 5 read
+probe 5 observer running=true since=1797848105180
+probe 5 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+probe 5 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+probe 5 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+probe 5 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+probe 5 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+probe 5 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+probe 5 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+probe 5 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+probe 5 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+probe 5 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+probe 5 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+probe 5 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+probe 5 flow udp 10.222.0.1:63872 10.222.0.53:53 10231 seen first=1797848116312 ask_us=345 packets=1 - www.example.com -
+probe 5 flow udp 10.222.0.1:53482 10.222.0.53:53 10231 seen first=1797848118465 ask_us=155 packets=1 - www.example.net -
+probe 5 flow udp 10.222.0.1:50611 10.222.0.53:53 10231 seen first=1797848120605 ask_us=209 packets=1 - www.example.org -
+probe 5 flow udp 10.222.0.1:26852 10.222.0.53:53 10162 seen first=1797848121475 ask_us=127 packets=2 - - -
+probe 5 flow udp 10.222.0.1:35019 10.222.0.53:53 10162 seen first=1797848121475 ask_us=85 packets=2 - - -
+probe 5 flow udp 10.222.0.1:39577 10.222.0.53:53 10162 seen first=1797848121475 ask_us=46 packets=2 - - -
+peer 5 read
+peer 5 observer running=true since=1797848105180
+peer 5 flow udp 10.222.0.1:60796 10.222.0.53:53 10220 seen first=1797848105265 ask_us=232 packets=2 - - -
+peer 5 flow udp 10.222.0.1:11108 10.222.0.53:53 10220 seen first=1797848109107 ask_us=229 packets=2 - - -
+peer 5 flow udp 10.222.0.1:46028 10.222.0.53:53 10220 seen first=1797848109252 ask_us=128 packets=2 - - -
+peer 5 flow udp 10.222.0.1:49761 10.222.0.53:53 10220 seen first=1797848109253 ask_us=69 packets=2 - - -
+peer 5 flow udp 10.222.0.1:57503 10.222.0.53:53 10231 seen first=1797848109420 ask_us=196 packets=1 - example.com -
+peer 5 flow udp 10.222.0.1:9398 10.222.0.53:53 10231 seen first=1797848111978 ask_us=183 packets=1 - example.net -
+peer 5 flow udp 10.222.0.1:4763 10.222.0.53:53 10231 seen first=1797848114150 ask_us=148 packets=1 - example.org -
+peer 5 flow udp 10.222.0.1:50231 10.222.0.53:53 10220 seen first=1797848114278 ask_us=133 packets=2 - - -
+peer 5 flow udp 10.222.0.1:41517 10.222.0.53:53 10220 seen first=1797848114279 ask_us=91 packets=2 - - -
+peer 5 flow udp 10.222.0.1:31932 10.222.0.53:53 10220 seen first=1797848114281 ask_us=82 packets=2 - - -
+peer 5 flow udp 10.222.0.1:45660 10.222.0.53:53 10220 seen first=1797848114281 ask_us=69 packets=2 - - -
+peer 5 flow udp 10.222.0.1:24946 10.222.0.53:53 10220 seen first=1797848115471 ask_us=235 packets=2 - - -
+peer 5 flow udp 10.222.0.1:63872 10.222.0.53:53 10231 seen first=1797848116312 ask_us=345 packets=1 - www.example.com -
+peer 5 flow udp 10.222.0.1:53482 10.222.0.53:53 10231 seen first=1797848118465 ask_us=155 packets=1 - www.example.net -
+peer 5 flow udp 10.222.0.1:50611 10.222.0.53:53 10231 seen first=1797848120605 ask_us=209 packets=1 - www.example.org -
+peer 5 flow udp 10.222.0.1:26852 10.222.0.53:53 10162 seen first=1797848121475 ask_us=127 packets=2 - - -
+peer 5 flow udp 10.222.0.1:35019 10.222.0.53:53 10162 seen first=1797848121475 ask_us=85 packets=2 - - -
+peer 5 flow udp 10.222.0.1:39577 10.222.0.53:53 10162 seen first=1797848121475 ask_us=46 packets=2 - - -
+peer 5 flow udp 10.222.0.1:57333 10.222.0.53:53 10150 seen first=1797848121872 ask_us=155 packets=2 - - -
+block 1 ttl=zero netid=103 previous_netid=102 uncached=on
+start 1 read
+start 1 observer running=true since=1797848123077
+start 1 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+start 1 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+start 1 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 6 uncached on
+probe 6 read
+probe 6 observer running=true since=1797848123077
+probe 6 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+probe 6 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+probe 6 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 6 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 6 read
+peer 6 observer running=true since=1797848123077
+peer 6 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+peer 6 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+peer 6 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+peer 6 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 6 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+peer 6 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+peer 6 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+probe 7 uncached on
+probe 7 read
+probe 7 observer running=true since=1797848123077
+probe 7 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+probe 7 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+probe 7 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 7 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+probe 7 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+probe 7 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+probe 7 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+probe 7 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+peer 7 read
+peer 7 observer running=true since=1797848123077
+peer 7 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+peer 7 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+peer 7 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+peer 7 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 7 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+peer 7 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+peer 7 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+peer 7 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+peer 7 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+probe 8 uncached on
+probe 8 read
+probe 8 observer running=true since=1797848123077
+probe 8 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+probe 8 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+probe 8 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 8 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+probe 8 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+probe 8 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+probe 8 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+probe 8 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+probe 8 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+probe 8 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+peer 8 read
+peer 8 observer running=true since=1797848123077
+peer 8 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+peer 8 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+peer 8 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+peer 8 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 8 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+peer 8 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+peer 8 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+peer 8 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+peer 8 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+peer 8 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+peer 8 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+probe 9 uncached on
+probe 9 read
+probe 9 observer running=true since=1797848123077
+probe 9 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+probe 9 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+probe 9 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 9 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+probe 9 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+probe 9 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+probe 9 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+probe 9 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+probe 9 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+probe 9 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+probe 9 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+probe 9 flow udp 10.222.0.1:49731 10.222.0.53:53 10231 seen first=1797848134062 ask_us=136 packets=1 - www.example.com -
+probe 9 flow udp 10.222.0.1:49762 10.222.0.53:53 10113 seen first=1797848134081 ask_us=570 packets=2 - - -
+probe 9 flow udp 10.222.0.1:65245 10.222.0.53:53 10220 seen first=1797848134717 ask_us=136 packets=2 - - -
+probe 9 flow udp 10.222.0.1:28676 10.222.0.53:53 10220 seen first=1797848134718 ask_us=96 packets=2 - - -
+probe 9 flow udp 10.222.0.1:14832 10.222.0.53:53 10220 seen first=1797848134718 ask_us=102 packets=2 - - -
+probe 9 flow udp 10.222.0.1:40347 10.222.0.53:53 10220 seen first=1797848134719 ask_us=92 packets=2 - - -
+peer 9 read
+peer 9 observer running=true since=1797848123077
+peer 9 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+peer 9 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+peer 9 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+peer 9 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 9 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+peer 9 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+peer 9 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+peer 9 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+peer 9 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+peer 9 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+peer 9 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+peer 9 flow udp 10.222.0.1:49731 10.222.0.53:53 10231 seen first=1797848134062 ask_us=136 packets=1 - www.example.com -
+peer 9 flow udp 10.222.0.1:49762 10.222.0.53:53 10113 seen first=1797848134081 ask_us=570 packets=2 - - -
+peer 9 flow udp 10.222.0.1:65245 10.222.0.53:53 10220 seen first=1797848134717 ask_us=136 packets=2 - - -
+peer 9 flow udp 10.222.0.1:28676 10.222.0.53:53 10220 seen first=1797848134718 ask_us=96 packets=2 - - -
+peer 9 flow udp 10.222.0.1:14832 10.222.0.53:53 10220 seen first=1797848134718 ask_us=102 packets=2 - - -
+peer 9 flow udp 10.222.0.1:40347 10.222.0.53:53 10220 seen first=1797848134719 ask_us=92 packets=2 - - -
+peer 9 flow udp 10.222.0.1:41932 10.222.0.53:53 10233 seen first=1797848135257 ask_us=249 packets=1 - www.example.com -
+probe 10 uncached on
+probe 10 read
+probe 10 observer running=true since=1797848123077
+probe 10 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+probe 10 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+probe 10 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 10 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+probe 10 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+probe 10 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+probe 10 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+probe 10 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+probe 10 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+probe 10 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+probe 10 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+probe 10 flow udp 10.222.0.1:49731 10.222.0.53:53 10231 seen first=1797848134062 ask_us=136 packets=1 - www.example.com -
+probe 10 flow udp 10.222.0.1:49762 10.222.0.53:53 10113 seen first=1797848134081 ask_us=570 packets=2 - - -
+probe 10 flow udp 10.222.0.1:65245 10.222.0.53:53 10220 seen first=1797848134717 ask_us=136 packets=2 - - -
+probe 10 flow udp 10.222.0.1:28676 10.222.0.53:53 10220 seen first=1797848134718 ask_us=96 packets=2 - - -
+probe 10 flow udp 10.222.0.1:14832 10.222.0.53:53 10220 seen first=1797848134718 ask_us=102 packets=2 - - -
+probe 10 flow udp 10.222.0.1:40347 10.222.0.53:53 10220 seen first=1797848134719 ask_us=92 packets=2 - - -
+probe 10 flow udp 10.222.0.1:41932 10.222.0.53:53 10233 seen first=1797848135257 ask_us=249 packets=1 - www.example.com -
+probe 10 flow udp 10.222.0.1:49812 10.222.0.53:53 10231 seen first=1797848136343 ask_us=148 packets=1 - www.example.net -
+peer 10 read
+peer 10 observer running=true since=1797848123077
+peer 10 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+peer 10 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+peer 10 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+peer 10 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 10 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+peer 10 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+peer 10 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+peer 10 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+peer 10 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+peer 10 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+peer 10 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+peer 10 flow udp 10.222.0.1:49731 10.222.0.53:53 10231 seen first=1797848134062 ask_us=136 packets=1 - www.example.com -
+peer 10 flow udp 10.222.0.1:49762 10.222.0.53:53 10113 seen first=1797848134081 ask_us=570 packets=2 - - -
+peer 10 flow udp 10.222.0.1:65245 10.222.0.53:53 10220 seen first=1797848134717 ask_us=136 packets=2 - - -
+peer 10 flow udp 10.222.0.1:28676 10.222.0.53:53 10220 seen first=1797848134718 ask_us=96 packets=2 - - -
+peer 10 flow udp 10.222.0.1:14832 10.222.0.53:53 10220 seen first=1797848134718 ask_us=102 packets=2 - - -
+peer 10 flow udp 10.222.0.1:40347 10.222.0.53:53 10220 seen first=1797848134719 ask_us=92 packets=2 - - -
+peer 10 flow udp 10.222.0.1:41932 10.222.0.53:53 10233 seen first=1797848135257 ask_us=249 packets=1 - www.example.com -
+peer 10 flow udp 10.222.0.1:49812 10.222.0.53:53 10231 seen first=1797848136343 ask_us=148 packets=1 - www.example.net -
+peer 10 flow udp 10.222.0.1:3050 10.222.0.53:53 10233 seen first=1797848137433 ask_us=192 packets=1 - www.example.net -
+probe 11 uncached on
+probe 11 read
+probe 11 observer running=true since=1797848123077
+probe 11 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+probe 11 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+probe 11 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+probe 11 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+probe 11 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+probe 11 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+probe 11 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+probe 11 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+probe 11 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+probe 11 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+probe 11 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+probe 11 flow udp 10.222.0.1:49731 10.222.0.53:53 10231 seen first=1797848134062 ask_us=136 packets=1 - www.example.com -
+probe 11 flow udp 10.222.0.1:49762 10.222.0.53:53 10113 seen first=1797848134081 ask_us=570 packets=2 - - -
+probe 11 flow udp 10.222.0.1:65245 10.222.0.53:53 10220 seen first=1797848134717 ask_us=136 packets=2 - - -
+probe 11 flow udp 10.222.0.1:28676 10.222.0.53:53 10220 seen first=1797848134718 ask_us=96 packets=2 - - -
+probe 11 flow udp 10.222.0.1:14832 10.222.0.53:53 10220 seen first=1797848134718 ask_us=102 packets=2 - - -
+probe 11 flow udp 10.222.0.1:40347 10.222.0.53:53 10220 seen first=1797848134719 ask_us=92 packets=2 - - -
+probe 11 flow udp 10.222.0.1:41932 10.222.0.53:53 10233 seen first=1797848135257 ask_us=249 packets=1 - www.example.com -
+probe 11 flow udp 10.222.0.1:49812 10.222.0.53:53 10231 seen first=1797848136343 ask_us=148 packets=1 - www.example.net -
+probe 11 flow udp 10.222.0.1:3050 10.222.0.53:53 10233 seen first=1797848137433 ask_us=192 packets=1 - www.example.net -
+probe 11 flow udp 10.222.0.1:62197 10.222.0.53:53 10231 seen first=1797848138637 ask_us=119 packets=1 - www.example.org -
+probe 11 flow udp 10.222.0.1:26439 10.222.0.53:53 10220 seen first=1797848138790 ask_us=155 packets=2 - - -
+peer 11 read
+peer 11 observer running=true since=1797848123077
+peer 11 flow udp 10.222.0.1:41126 10.222.0.53:53 10220 seen first=1797848123142 ask_us=2181 packets=2 - - -
+peer 11 flow udp 10.222.0.1:37022 10.222.0.53:53 10220 seen first=1797848123946 ask_us=211 packets=2 - - -
+peer 11 flow udp 10.222.0.1:41680 10.222.0.53:53 10220 seen first=1797848125423 ask_us=142 packets=2 - - -
+peer 11 flow udp 10.222.0.1:7039 10.222.0.53:53 10231 seen first=1797848127282 ask_us=244 packets=1 - example.com -
+peer 11 flow udp 10.222.0.1:5454 10.222.0.53:53 10233 seen first=1797848128512 ask_us=142 packets=1 - example.com -
+peer 11 flow udp 10.222.0.1:6677 10.222.0.53:53 10220 seen first=1797848129683 ask_us=133 packets=2 - - -
+peer 11 flow udp 10.222.0.1:48424 10.222.0.53:53 10220 seen first=1797848129683 ask_us=97 packets=2 - - -
+peer 11 flow udp 10.222.0.1:45819 10.222.0.53:53 10231 seen first=1797848129727 ask_us=113 packets=1 - example.net -
+peer 11 flow udp 10.222.0.1:52812 10.222.0.53:53 10233 seen first=1797848130795 ask_us=119 packets=1 - example.net -
+peer 11 flow udp 10.222.0.1:34394 10.222.0.53:53 10231 seen first=1797848131879 ask_us=452 packets=1 - example.org -
+peer 11 flow udp 10.222.0.1:17239 10.222.0.53:53 10233 seen first=1797848132956 ask_us=120 packets=1 - example.org -
+peer 11 flow udp 10.222.0.1:49731 10.222.0.53:53 10231 seen first=1797848134062 ask_us=136 packets=1 - www.example.com -
+peer 11 flow udp 10.222.0.1:49762 10.222.0.53:53 10113 seen first=1797848134081 ask_us=570 packets=2 - - -
+peer 11 flow udp 10.222.0.1:65245 10.222.0.53:53 10220 seen first=1797848134717 ask_us=136 packets=2 - - -
+peer 11 flow udp 10.222.0.1:28676 10.222.0.53:53 10220 seen first=1797848134718 ask_us=96 packets=2 - - -
+peer 11 flow udp 10.222.0.1:14832 10.222.0.53:53 10220 seen first=1797848134718 ask_us=102 packets=2 - - -
+peer 11 flow udp 10.222.0.1:40347 10.222.0.53:53 10220 seen first=1797848134719 ask_us=92 packets=2 - - -
+peer 11 flow udp 10.222.0.1:41932 10.222.0.53:53 10233 seen first=1797848135257 ask_us=249 packets=1 - www.example.com -
+peer 11 flow udp 10.222.0.1:49812 10.222.0.53:53 10231 seen first=1797848136343 ask_us=148 packets=1 - www.example.net -
+peer 11 flow udp 10.222.0.1:3050 10.222.0.53:53 10233 seen first=1797848137433 ask_us=192 packets=1 - www.example.net -
+peer 11 flow udp 10.222.0.1:62197 10.222.0.53:53 10231 seen first=1797848138637 ask_us=119 packets=1 - www.example.org -
+peer 11 flow udp 10.222.0.1:26439 10.222.0.53:53 10220 seen first=1797848138790 ask_us=155 packets=2 - - -
+peer 11 flow udp 10.222.0.1:23917 10.222.0.53:53 10233 seen first=1797848139714 ask_us=202 packets=1 - www.example.org -
+block 2 ttl=normal netid=104 previous_netid=103 uncached=off
+start 2 read
+start 2 observer running=true since=1797848141063
+start 2 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 12 uncached off
+probe 12 read
+probe 12 observer running=true since=1797848141063
+probe 12 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 12 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+peer 12 read
+peer 12 observer running=true since=1797848141063
+peer 12 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+peer 12 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+probe 13 uncached off
+probe 13 read
+probe 13 observer running=true since=1797848141063
+probe 13 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 13 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+probe 13 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+peer 13 read
+peer 13 observer running=true since=1797848141063
+peer 13 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+peer 13 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+peer 13 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+peer 13 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+peer 13 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+probe 14 uncached off
+probe 14 read
+probe 14 observer running=true since=1797848141063
+probe 14 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 14 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+probe 14 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+probe 14 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+probe 14 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+probe 14 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+peer 14 read
+peer 14 observer running=true since=1797848141063
+peer 14 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+peer 14 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+peer 14 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+peer 14 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+peer 14 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+peer 14 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+probe 15 uncached off
+probe 15 read
+probe 15 observer running=true since=1797848141063
+probe 15 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 15 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+probe 15 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+probe 15 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+probe 15 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+probe 15 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+probe 15 flow udp 10.222.0.1:42186 10.222.0.53:53 10231 seen first=1797848151991 ask_us=178 packets=1 - www.example.com -
+peer 15 read
+peer 15 observer running=true since=1797848141063
+peer 15 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+peer 15 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+peer 15 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+peer 15 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+peer 15 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+peer 15 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+peer 15 flow udp 10.222.0.1:42186 10.222.0.53:53 10231 seen first=1797848151991 ask_us=178 packets=1 - www.example.com -
+probe 16 uncached off
+probe 16 read
+probe 16 observer running=true since=1797848141063
+probe 16 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 16 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+probe 16 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+probe 16 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+probe 16 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+probe 16 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+probe 16 flow udp 10.222.0.1:42186 10.222.0.53:53 10231 seen first=1797848151991 ask_us=178 packets=1 - www.example.com -
+probe 16 flow udp 10.222.0.1:60304 10.222.0.53:53 10231 seen first=1797848154138 ask_us=108 packets=1 - www.example.net -
+probe 16 flow udp 10.222.0.1:58192 10.222.0.53:53 10220 seen first=1797848155137 ask_us=134 packets=2 - - -
+peer 16 read
+peer 16 observer running=true since=1797848141063
+peer 16 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+peer 16 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+peer 16 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+peer 16 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+peer 16 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+peer 16 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+peer 16 flow udp 10.222.0.1:42186 10.222.0.53:53 10231 seen first=1797848151991 ask_us=178 packets=1 - www.example.com -
+peer 16 flow udp 10.222.0.1:60304 10.222.0.53:53 10231 seen first=1797848154138 ask_us=108 packets=1 - www.example.net -
+peer 16 flow udp 10.222.0.1:58192 10.222.0.53:53 10220 seen first=1797848155137 ask_us=134 packets=2 - - -
+probe 17 uncached off
+probe 17 read
+probe 17 observer running=true since=1797848141063
+probe 17 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+probe 17 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+probe 17 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+probe 17 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+probe 17 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+probe 17 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+probe 17 flow udp 10.222.0.1:42186 10.222.0.53:53 10231 seen first=1797848151991 ask_us=178 packets=1 - www.example.com -
+probe 17 flow udp 10.222.0.1:60304 10.222.0.53:53 10231 seen first=1797848154138 ask_us=108 packets=1 - www.example.net -
+probe 17 flow udp 10.222.0.1:58192 10.222.0.53:53 10220 seen first=1797848155137 ask_us=134 packets=2 - - -
+probe 17 flow udp 10.222.0.1:5243 10.222.0.53:53 10231 seen first=1797848156288 ask_us=369 packets=1 - www.example.org -
+probe 17 flow udp 10.222.0.1:59000 10.222.0.53:53 10156 seen first=1797848157156 ask_us=122 packets=2 - - -
+peer 17 read
+peer 17 observer running=true since=1797848141063
+peer 17 flow udp 10.222.0.1:16396 10.222.0.53:53 10220 seen first=1797848141151 ask_us=390 packets=2 - - -
+peer 17 flow udp 10.222.0.1:57814 10.222.0.53:53 10231 seen first=1797848145264 ask_us=197 packets=1 - example.com -
+peer 17 flow udp 10.222.0.1:35320 10.222.0.53:53 10231 seen first=1797848147714 ask_us=148 packets=1 - example.net -
+peer 17 flow udp 10.222.0.1:9982 10.222.0.53:53 10220 seen first=1797848149767 ask_us=202 packets=2 - - -
+peer 17 flow udp 10.222.0.1:44087 10.222.0.53:53 10220 seen first=1797848149768 ask_us=110 packets=2 - - -
+peer 17 flow udp 10.222.0.1:57714 10.222.0.53:53 10231 seen first=1797848149849 ask_us=116 packets=1 - example.org -
+peer 17 flow udp 10.222.0.1:42186 10.222.0.53:53 10231 seen first=1797848151991 ask_us=178 packets=1 - www.example.com -
+peer 17 flow udp 10.222.0.1:60304 10.222.0.53:53 10231 seen first=1797848154138 ask_us=108 packets=1 - www.example.net -
+peer 17 flow udp 10.222.0.1:58192 10.222.0.53:53 10220 seen first=1797848155137 ask_us=134 packets=2 - - -
+peer 17 flow udp 10.222.0.1:5243 10.222.0.53:53 10231 seen first=1797848156288 ask_us=369 packets=1 - www.example.org -
+peer 17 flow udp 10.222.0.1:59000 10.222.0.53:53 10156 seen first=1797848157156 ask_us=122 packets=2 - - -
+block 3 ttl=zero netid=105 previous_netid=104 uncached=on
+start 3 read
+start 3 observer running=true since=1797848158670
+start 3 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 18 uncached on
+probe 18 read
+probe 18 observer running=true since=1797848158670
+probe 18 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 18 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 18 read
+peer 18 observer running=true since=1797848158670
+peer 18 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+peer 18 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 18 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+peer 18 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+peer 18 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+peer 18 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+peer 18 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+peer 18 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+peer 18 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+peer 18 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+peer 18 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+probe 19 uncached on
+probe 19 read
+probe 19 observer running=true since=1797848158670
+probe 19 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 19 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+probe 19 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+probe 19 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+probe 19 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+probe 19 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+probe 19 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+probe 19 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+probe 19 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+probe 19 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+probe 19 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+probe 19 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+peer 19 read
+peer 19 observer running=true since=1797848158670
+peer 19 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+peer 19 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 19 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+peer 19 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+peer 19 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+peer 19 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+peer 19 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+peer 19 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+peer 19 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+peer 19 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+peer 19 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+peer 19 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+peer 19 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+probe 20 uncached on
+probe 20 read
+probe 20 observer running=true since=1797848158670
+probe 20 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 20 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+probe 20 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+probe 20 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+probe 20 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+probe 20 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+probe 20 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+probe 20 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+probe 20 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+probe 20 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+probe 20 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+probe 20 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+probe 20 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+probe 20 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+peer 20 read
+peer 20 observer running=true since=1797848158670
+peer 20 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+peer 20 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 20 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+peer 20 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+peer 20 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+peer 20 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+peer 20 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+peer 20 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+peer 20 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+peer 20 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+peer 20 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+peer 20 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+peer 20 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+peer 20 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+peer 20 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+probe 21 uncached on
+probe 21 read
+probe 21 observer running=true since=1797848158670
+probe 21 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 21 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+probe 21 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+probe 21 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+probe 21 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+probe 21 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+probe 21 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+probe 21 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+probe 21 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+probe 21 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+probe 21 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+probe 21 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+probe 21 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+probe 21 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+probe 21 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+probe 21 flow udp 10.222.0.1:65006 10.222.0.53:53 10231 seen first=1797848169641 ask_us=147 packets=1 - www.example.com -
+probe 21 flow udp 10.222.0.1:58600 10.222.0.53:53 10220 seen first=1797848169939 ask_us=215 packets=2 - - -
+peer 21 read
+peer 21 observer running=true since=1797848158670
+peer 21 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+peer 21 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 21 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+peer 21 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+peer 21 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+peer 21 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+peer 21 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+peer 21 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+peer 21 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+peer 21 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+peer 21 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+peer 21 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+peer 21 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+peer 21 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+peer 21 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+peer 21 flow udp 10.222.0.1:65006 10.222.0.53:53 10231 seen first=1797848169641 ask_us=147 packets=1 - www.example.com -
+peer 21 flow udp 10.222.0.1:58600 10.222.0.53:53 10220 seen first=1797848169939 ask_us=215 packets=2 - - -
+peer 21 flow udp 10.222.0.1:47583 10.222.0.53:53 10233 seen first=1797848170726 ask_us=284 packets=1 - www.example.com -
+probe 22 uncached on
+probe 22 read
+probe 22 observer running=true since=1797848158670
+probe 22 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 22 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+probe 22 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+probe 22 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+probe 22 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+probe 22 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+probe 22 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+probe 22 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+probe 22 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+probe 22 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+probe 22 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+probe 22 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+probe 22 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+probe 22 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+probe 22 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+probe 22 flow udp 10.222.0.1:65006 10.222.0.53:53 10231 seen first=1797848169641 ask_us=147 packets=1 - www.example.com -
+probe 22 flow udp 10.222.0.1:58600 10.222.0.53:53 10220 seen first=1797848169939 ask_us=215 packets=2 - - -
+probe 22 flow udp 10.222.0.1:47583 10.222.0.53:53 10233 seen first=1797848170726 ask_us=284 packets=1 - www.example.com -
+probe 22 flow udp 10.222.0.1:6013 10.222.0.53:53 10231 seen first=1797848171927 ask_us=515 packets=1 - www.example.net -
+peer 22 read
+peer 22 observer running=true since=1797848158670
+peer 22 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+peer 22 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 22 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+peer 22 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+peer 22 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+peer 22 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+peer 22 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+peer 22 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+peer 22 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+peer 22 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+peer 22 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+peer 22 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+peer 22 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+peer 22 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+peer 22 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+peer 22 flow udp 10.222.0.1:65006 10.222.0.53:53 10231 seen first=1797848169641 ask_us=147 packets=1 - www.example.com -
+peer 22 flow udp 10.222.0.1:58600 10.222.0.53:53 10220 seen first=1797848169939 ask_us=215 packets=2 - - -
+peer 22 flow udp 10.222.0.1:47583 10.222.0.53:53 10233 seen first=1797848170726 ask_us=284 packets=1 - www.example.com -
+peer 22 flow udp 10.222.0.1:6013 10.222.0.53:53 10231 seen first=1797848171927 ask_us=515 packets=1 - www.example.net -
+peer 22 flow udp 10.222.0.1:42427 10.222.0.53:53 10233 seen first=1797848172992 ask_us=137 packets=1 - www.example.net -
+probe 23 uncached on
+probe 23 read
+probe 23 observer running=true since=1797848158670
+probe 23 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+probe 23 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+probe 23 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+probe 23 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+probe 23 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+probe 23 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+probe 23 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+probe 23 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+probe 23 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+probe 23 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+probe 23 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+probe 23 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+probe 23 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+probe 23 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+probe 23 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+probe 23 flow udp 10.222.0.1:65006 10.222.0.53:53 10231 seen first=1797848169641 ask_us=147 packets=1 - www.example.com -
+probe 23 flow udp 10.222.0.1:58600 10.222.0.53:53 10220 seen first=1797848169939 ask_us=215 packets=2 - - -
+probe 23 flow udp 10.222.0.1:47583 10.222.0.53:53 10233 seen first=1797848170726 ask_us=284 packets=1 - www.example.com -
+probe 23 flow udp 10.222.0.1:6013 10.222.0.53:53 10231 seen first=1797848171927 ask_us=515 packets=1 - www.example.net -
+probe 23 flow udp 10.222.0.1:42427 10.222.0.53:53 10233 seen first=1797848172992 ask_us=137 packets=1 - www.example.net -
+probe 23 flow udp 10.222.0.1:29377 10.222.0.53:53 10231 seen first=1797848174108 ask_us=142 packets=1 - www.example.org -
+probe 23 flow udp 10.222.0.1:33651 10.222.0.53:53 10220 seen first=1797848175026 ask_us=122 packets=2 - - -
+probe 23 flow udp 10.222.0.1:49471 10.222.0.53:53 10220 seen first=1797848175027 ask_us=101 packets=2 - - -
+peer 23 read
+peer 23 observer running=true since=1797848158670
+peer 23 flow udp 10.222.0.1:36942 10.222.0.53:53 10220 seen first=1797848158703 ask_us=323 packets=2 - - -
+peer 23 flow udp 10.222.0.1:55838 10.222.0.53:53 10231 seen first=1797848162880 ask_us=605 packets=1 - example.com -
+peer 23 flow udp 10.222.0.1:34904 10.222.0.53:53 10233 seen first=1797848164124 ask_us=1076 packets=1 - example.com -
+peer 23 flow udp 10.222.0.1:28455 10.222.0.53:53 10220 seen first=1797848164993 ask_us=134 packets=2 - - -
+peer 23 flow udp 10.222.0.1:6205 10.222.0.53:53 10220 seen first=1797848164993 ask_us=73 packets=2 - - -
+peer 23 flow udp 10.222.0.1:58996 10.222.0.53:53 10220 seen first=1797848164994 ask_us=103 packets=2 - - -
+peer 23 flow udp 10.222.0.1:19623 10.222.0.53:53 10220 seen first=1797848164994 ask_us=89 packets=2 - - -
+peer 23 flow udp 10.222.0.1:38431 10.222.0.53:53 10220 seen first=1797848165011 ask_us=144 packets=2 - - -
+peer 23 flow udp 10.222.0.1:34784 10.222.0.53:53 10220 seen first=1797848165012 ask_us=133 packets=2 - - -
+peer 23 flow udp 10.222.0.1:51778 10.222.0.53:53 10220 seen first=1797848165032 ask_us=148 packets=2 - - -
+peer 23 flow udp 10.222.0.1:15318 10.222.0.53:53 10220 seen first=1797848165033 ask_us=103 packets=2 - - -
+peer 23 flow udp 10.222.0.1:29651 10.222.0.53:53 10231 seen first=1797848165332 ask_us=130 packets=1 - example.net -
+peer 23 flow udp 10.222.0.1:29459 10.222.0.53:53 10233 seen first=1797848166399 ask_us=135 packets=1 - example.net -
+peer 23 flow udp 10.222.0.1:32325 10.222.0.53:53 10231 seen first=1797848167488 ask_us=273 packets=1 - example.org -
+peer 23 flow udp 10.222.0.1:51022 10.222.0.53:53 10233 seen first=1797848168564 ask_us=132 packets=1 - example.org -
+peer 23 flow udp 10.222.0.1:65006 10.222.0.53:53 10231 seen first=1797848169641 ask_us=147 packets=1 - www.example.com -
+peer 23 flow udp 10.222.0.1:58600 10.222.0.53:53 10220 seen first=1797848169939 ask_us=215 packets=2 - - -
+peer 23 flow udp 10.222.0.1:47583 10.222.0.53:53 10233 seen first=1797848170726 ask_us=284 packets=1 - www.example.com -
+peer 23 flow udp 10.222.0.1:6013 10.222.0.53:53 10231 seen first=1797848171927 ask_us=515 packets=1 - www.example.net -
+peer 23 flow udp 10.222.0.1:42427 10.222.0.53:53 10233 seen first=1797848172992 ask_us=137 packets=1 - www.example.net -
+peer 23 flow udp 10.222.0.1:29377 10.222.0.53:53 10231 seen first=1797848174108 ask_us=142 packets=1 - www.example.org -
+peer 23 flow udp 10.222.0.1:33651 10.222.0.53:53 10220 seen first=1797848175026 ask_us=122 packets=2 - - -
+peer 23 flow udp 10.222.0.1:49471 10.222.0.53:53 10220 seen first=1797848175027 ask_us=101 packets=2 - - -
+peer 23 flow udp 10.222.0.1:59994 10.222.0.53:53 10233 seen first=1797848175178 ask_us=163 packets=1 - www.example.org -
+block 4 ttl=normal netid=106 previous_netid=105 uncached=off
+start 4 read
+start 4 observer running=true since=1797848176650
+start 4 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 24 uncached off
+probe 24 read
+probe 24 observer running=true since=1797848176650
+probe 24 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 24 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+peer 24 read
+peer 24 observer running=true since=1797848176650
+peer 24 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+peer 24 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+probe 25 uncached off
+probe 25 read
+probe 25 observer running=true since=1797848176650
+probe 25 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 25 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+probe 25 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+peer 25 read
+peer 25 observer running=true since=1797848176650
+peer 25 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+peer 25 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+peer 25 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+probe 26 uncached off
+probe 26 read
+probe 26 observer running=true since=1797848176650
+probe 26 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 26 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+probe 26 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+probe 26 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+peer 26 read
+peer 26 observer running=true since=1797848176650
+peer 26 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+peer 26 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+peer 26 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+peer 26 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+probe 27 uncached off
+probe 27 read
+probe 27 observer running=true since=1797848176650
+probe 27 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 27 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+probe 27 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+probe 27 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+probe 27 flow udp 10.222.0.1:34487 10.222.0.53:53 10231 seen first=1797848187643 ask_us=223 packets=1 - www.example.com -
+peer 27 read
+peer 27 observer running=true since=1797848176650
+peer 27 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+peer 27 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+peer 27 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+peer 27 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+peer 27 flow udp 10.222.0.1:34487 10.222.0.53:53 10231 seen first=1797848187643 ask_us=223 packets=1 - www.example.com -
+probe 28 uncached off
+probe 28 read
+probe 28 observer running=true since=1797848176650
+probe 28 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 28 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+probe 28 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+probe 28 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+probe 28 flow udp 10.222.0.1:34487 10.222.0.53:53 10231 seen first=1797848187643 ask_us=223 packets=1 - www.example.com -
+probe 28 flow udp 10.222.0.1:48964 10.222.0.53:53 10231 seen first=1797848189798 ask_us=125 packets=1 - www.example.net -
+probe 28 flow udp 10.222.0.1:23002 10.222.0.53:53 10220 seen first=1797848190086 ask_us=143 packets=2 - - -
+probe 28 flow udp 10.222.0.1:27530 10.222.0.53:53 10220 seen first=1797848190086 ask_us=123 packets=2 - - -
+peer 28 read
+peer 28 observer running=true since=1797848176650
+peer 28 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+peer 28 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+peer 28 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+peer 28 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+peer 28 flow udp 10.222.0.1:34487 10.222.0.53:53 10231 seen first=1797848187643 ask_us=223 packets=1 - www.example.com -
+peer 28 flow udp 10.222.0.1:48964 10.222.0.53:53 10231 seen first=1797848189798 ask_us=125 packets=1 - www.example.net -
+peer 28 flow udp 10.222.0.1:23002 10.222.0.53:53 10220 seen first=1797848190086 ask_us=143 packets=2 - - -
+peer 28 flow udp 10.222.0.1:27530 10.222.0.53:53 10220 seen first=1797848190086 ask_us=123 packets=2 - - -
+probe 29 uncached off
+probe 29 read
+probe 29 observer running=true since=1797848176650
+probe 29 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+probe 29 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+probe 29 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+probe 29 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+probe 29 flow udp 10.222.0.1:34487 10.222.0.53:53 10231 seen first=1797848187643 ask_us=223 packets=1 - www.example.com -
+probe 29 flow udp 10.222.0.1:48964 10.222.0.53:53 10231 seen first=1797848189798 ask_us=125 packets=1 - www.example.net -
+probe 29 flow udp 10.222.0.1:23002 10.222.0.53:53 10220 seen first=1797848190086 ask_us=143 packets=2 - - -
+probe 29 flow udp 10.222.0.1:27530 10.222.0.53:53 10220 seen first=1797848190086 ask_us=123 packets=2 - - -
+probe 29 flow udp 10.222.0.1:54321 10.222.0.53:53 10231 seen first=1797848191954 ask_us=145 packets=1 - www.example.org -
+peer 29 read
+peer 29 observer running=true since=1797848176650
+peer 29 flow udp 10.222.0.1:35006 10.222.0.53:53 10220 seen first=1797848176709 ask_us=393 packets=2 - - -
+peer 29 flow udp 10.222.0.1:41188 10.222.0.53:53 10231 seen first=1797848180866 ask_us=189 packets=1 - example.com -
+peer 29 flow udp 10.222.0.1:21982 10.222.0.53:53 10231 seen first=1797848183346 ask_us=121 packets=1 - example.net -
+peer 29 flow udp 10.222.0.1:60135 10.222.0.53:53 10231 seen first=1797848185491 ask_us=219 packets=1 - example.org -
+peer 29 flow udp 10.222.0.1:34487 10.222.0.53:53 10231 seen first=1797848187643 ask_us=223 packets=1 - www.example.com -
+peer 29 flow udp 10.222.0.1:48964 10.222.0.53:53 10231 seen first=1797848189798 ask_us=125 packets=1 - www.example.net -
+peer 29 flow udp 10.222.0.1:23002 10.222.0.53:53 10220 seen first=1797848190086 ask_us=143 packets=2 - - -
+peer 29 flow udp 10.222.0.1:27530 10.222.0.53:53 10220 seen first=1797848190086 ask_us=123 packets=2 - - -
+peer 29 flow udp 10.222.0.1:54321 10.222.0.53:53 10231 seen first=1797848191954 ask_us=145 packets=1 - www.example.org -
+block 5 ttl=zero netid=107 previous_netid=106 uncached=on
+start 5 read
+start 5 observer running=true since=1797848194376
+start 5 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 30 uncached on
+probe 30 read
+probe 30 observer running=true since=1797848194376
+probe 30 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 30 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 30 read
+peer 30 observer running=true since=1797848194376
+peer 30 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+peer 30 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 30 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+probe 31 uncached on
+probe 31 read
+probe 31 observer running=true since=1797848194376
+probe 31 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 31 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+probe 31 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+probe 31 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+peer 31 read
+peer 31 observer running=true since=1797848194376
+peer 31 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+peer 31 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 31 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+peer 31 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+peer 31 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+probe 32 uncached on
+probe 32 read
+probe 32 observer running=true since=1797848194376
+probe 32 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 32 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+probe 32 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+probe 32 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+probe 32 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+probe 32 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+peer 32 read
+peer 32 observer running=true since=1797848194376
+peer 32 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+peer 32 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 32 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+peer 32 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+peer 32 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+peer 32 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+peer 32 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+probe 33 uncached on
+probe 33 read
+probe 33 observer running=true since=1797848194376
+probe 33 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 33 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+probe 33 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+probe 33 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+probe 33 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+probe 33 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+probe 33 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+probe 33 flow udp 10.222.0.1:10770 10.222.0.53:53 10231 seen first=1797848205390 ask_us=159 packets=1 - www.example.com -
+peer 33 read
+peer 33 observer running=true since=1797848194376
+peer 33 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+peer 33 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 33 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+peer 33 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+peer 33 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+peer 33 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+peer 33 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+peer 33 flow udp 10.222.0.1:10770 10.222.0.53:53 10231 seen first=1797848205390 ask_us=159 packets=1 - www.example.com -
+peer 33 flow udp 10.222.0.1:37091 10.222.0.53:53 10233 seen first=1797848206466 ask_us=169 packets=1 - www.example.com -
+probe 34 uncached on
+probe 34 read
+probe 34 observer running=true since=1797848194376
+probe 34 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 34 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+probe 34 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+probe 34 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+probe 34 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+probe 34 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+probe 34 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+probe 34 flow udp 10.222.0.1:10770 10.222.0.53:53 10231 seen first=1797848205390 ask_us=159 packets=1 - www.example.com -
+probe 34 flow udp 10.222.0.1:37091 10.222.0.53:53 10233 seen first=1797848206466 ask_us=169 packets=1 - www.example.com -
+probe 34 flow udp 10.222.0.1:41772 10.222.0.53:53 10231 seen first=1797848207548 ask_us=127 packets=1 - www.example.net -
+peer 34 read
+peer 34 observer running=true since=1797848194376
+peer 34 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+peer 34 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 34 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+peer 34 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+peer 34 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+peer 34 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+peer 34 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+peer 34 flow udp 10.222.0.1:10770 10.222.0.53:53 10231 seen first=1797848205390 ask_us=159 packets=1 - www.example.com -
+peer 34 flow udp 10.222.0.1:37091 10.222.0.53:53 10233 seen first=1797848206466 ask_us=169 packets=1 - www.example.com -
+peer 34 flow udp 10.222.0.1:41772 10.222.0.53:53 10231 seen first=1797848207548 ask_us=127 packets=1 - www.example.net -
+peer 34 flow udp 10.222.0.1:43362 10.222.0.53:53 10233 seen first=1797848208616 ask_us=141 packets=1 - www.example.net -
+probe 35 uncached on
+probe 35 read
+probe 35 observer running=true since=1797848194376
+probe 35 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+probe 35 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+probe 35 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+probe 35 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+probe 35 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+probe 35 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+probe 35 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+probe 35 flow udp 10.222.0.1:10770 10.222.0.53:53 10231 seen first=1797848205390 ask_us=159 packets=1 - www.example.com -
+probe 35 flow udp 10.222.0.1:37091 10.222.0.53:53 10233 seen first=1797848206466 ask_us=169 packets=1 - www.example.com -
+probe 35 flow udp 10.222.0.1:41772 10.222.0.53:53 10231 seen first=1797848207548 ask_us=127 packets=1 - www.example.net -
+probe 35 flow udp 10.222.0.1:43362 10.222.0.53:53 10233 seen first=1797848208616 ask_us=141 packets=1 - www.example.net -
+probe 35 flow udp 10.222.0.1:38026 10.222.0.53:53 10231 seen first=1797848209696 ask_us=386 packets=1 - www.example.org -
+probe 35 flow udp 10.222.0.1:61520 10.222.0.53:53 10113 seen first=1797848210127 ask_us=289 packets=2 - - -
+peer 35 read
+peer 35 observer running=true since=1797848194376
+peer 35 flow udp 10.222.0.1:13880 10.222.0.53:53 10220 seen first=1797848194425 ask_us=230 packets=2 - - -
+peer 35 flow udp 10.222.0.1:58292 10.222.0.53:53 10231 seen first=1797848198591 ask_us=378 packets=1 - example.com -
+peer 35 flow udp 10.222.0.1:62392 10.222.0.53:53 10233 seen first=1797848199858 ask_us=243 packets=1 - example.com -
+peer 35 flow udp 10.222.0.1:34901 10.222.0.53:53 10231 seen first=1797848201071 ask_us=140 packets=1 - example.net -
+peer 35 flow udp 10.222.0.1:48545 10.222.0.53:53 10233 seen first=1797848202147 ask_us=143 packets=1 - example.net -
+peer 35 flow udp 10.222.0.1:45649 10.222.0.53:53 10231 seen first=1797848203240 ask_us=153 packets=1 - example.org -
+peer 35 flow udp 10.222.0.1:32171 10.222.0.53:53 10233 seen first=1797848204314 ask_us=139 packets=1 - example.org -
+peer 35 flow udp 10.222.0.1:10770 10.222.0.53:53 10231 seen first=1797848205390 ask_us=159 packets=1 - www.example.com -
+peer 35 flow udp 10.222.0.1:37091 10.222.0.53:53 10233 seen first=1797848206466 ask_us=169 packets=1 - www.example.com -
+peer 35 flow udp 10.222.0.1:41772 10.222.0.53:53 10231 seen first=1797848207548 ask_us=127 packets=1 - www.example.net -
+peer 35 flow udp 10.222.0.1:43362 10.222.0.53:53 10233 seen first=1797848208616 ask_us=141 packets=1 - www.example.net -
+peer 35 flow udp 10.222.0.1:38026 10.222.0.53:53 10231 seen first=1797848209696 ask_us=386 packets=1 - www.example.org -
+peer 35 flow udp 10.222.0.1:61520 10.222.0.53:53 10113 seen first=1797848210127 ask_us=289 packets=2 - - -
+peer 35 flow udp 10.222.0.1:8521 10.222.0.53:53 10233 seen first=1797848210749 ask_us=108 packets=1 - www.example.org -
+block 6 ttl=normal netid=108 previous_netid=107 uncached=off
+start 6 read
+start 6 observer running=true since=1797848212084
+start 6 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+start 6 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 36 uncached off
+probe 36 read
+probe 36 observer running=true since=1797848212084
+probe 36 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+probe 36 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 36 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+probe 36 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 36 read
+peer 36 observer running=true since=1797848212084
+peer 36 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+peer 36 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+peer 36 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+peer 36 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 36 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+probe 37 uncached off
+probe 37 read
+probe 37 observer running=true since=1797848212084
+probe 37 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+probe 37 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 37 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+probe 37 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+probe 37 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+probe 37 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+peer 37 read
+peer 37 observer running=true since=1797848212084
+peer 37 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+peer 37 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+peer 37 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+peer 37 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 37 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+peer 37 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+probe 38 uncached off
+probe 38 read
+probe 38 observer running=true since=1797848212084
+probe 38 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+probe 38 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 38 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+probe 38 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+probe 38 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+probe 38 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+probe 38 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+probe 38 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+peer 38 read
+peer 38 observer running=true since=1797848212084
+peer 38 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+peer 38 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+peer 38 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+peer 38 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 38 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+peer 38 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+peer 38 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+peer 38 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+probe 39 uncached off
+probe 39 read
+probe 39 observer running=true since=1797848212084
+probe 39 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+probe 39 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 39 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+probe 39 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+probe 39 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+probe 39 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+probe 39 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+probe 39 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+probe 39 flow udp 10.222.0.1:16019 10.222.0.53:53 10231 seen first=1797848223057 ask_us=243 packets=1 - www.example.com -
+peer 39 read
+peer 39 observer running=true since=1797848212084
+peer 39 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+peer 39 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+peer 39 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+peer 39 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 39 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+peer 39 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+peer 39 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+peer 39 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+peer 39 flow udp 10.222.0.1:16019 10.222.0.53:53 10231 seen first=1797848223057 ask_us=243 packets=1 - www.example.com -
+probe 40 uncached off
+probe 40 read
+probe 40 observer running=true since=1797848212084
+probe 40 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+probe 40 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 40 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+probe 40 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+probe 40 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+probe 40 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+probe 40 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+probe 40 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+probe 40 flow udp 10.222.0.1:16019 10.222.0.53:53 10231 seen first=1797848223057 ask_us=243 packets=1 - www.example.com -
+probe 40 flow udp 10.222.0.1:15488 10.222.0.53:53 10231 seen first=1797848225213 ask_us=317 packets=1 - www.example.net -
+peer 40 read
+peer 40 observer running=true since=1797848212084
+peer 40 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+peer 40 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+peer 40 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+peer 40 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 40 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+peer 40 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+peer 40 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+peer 40 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+peer 40 flow udp 10.222.0.1:16019 10.222.0.53:53 10231 seen first=1797848223057 ask_us=243 packets=1 - www.example.com -
+peer 40 flow udp 10.222.0.1:15488 10.222.0.53:53 10231 seen first=1797848225213 ask_us=317 packets=1 - www.example.net -
+probe 41 uncached off
+probe 41 read
+probe 41 observer running=true since=1797848212084
+probe 41 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+probe 41 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+probe 41 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+probe 41 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+probe 41 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+probe 41 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+probe 41 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+probe 41 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+probe 41 flow udp 10.222.0.1:16019 10.222.0.53:53 10231 seen first=1797848223057 ask_us=243 packets=1 - www.example.com -
+probe 41 flow udp 10.222.0.1:15488 10.222.0.53:53 10231 seen first=1797848225213 ask_us=317 packets=1 - www.example.net -
+probe 41 flow udp 10.222.0.1:16538 10.222.0.53:53 10231 seen first=1797848227388 ask_us=152 packets=1 - www.example.org -
+peer 41 read
+peer 41 observer running=true since=1797848212084
+peer 41 flow udp 10.222.0.1:27892 10.222.0.53:53 10220 seen first=1797848212165 ask_us=238 packets=2 - - -
+peer 41 flow udp 10.222.0.1:19502 10.222.0.53:53 10220 seen first=1797848215573 ask_us=176 packets=2 - - -
+peer 41 flow udp 10.222.0.1:36277 10.222.0.53:53 10231 seen first=1797848216279 ask_us=438 packets=1 - example.com -
+peer 41 flow udp 10.222.0.1:18587 10.222.0.53:53 10156 seen first=1797848217208 ask_us=150 packets=2 - - -
+peer 41 flow udp 10.222.0.1:12158 10.222.0.53:53 10220 seen first=1797848218345 ask_us=289 packets=2 - - -
+peer 41 flow udp 10.222.0.1:28929 10.222.0.53:53 10231 seen first=1797848218739 ask_us=114 packets=1 - example.net -
+peer 41 flow udp 10.222.0.1:10385 10.222.0.53:53 10231 seen first=1797848220908 ask_us=125 packets=1 - example.org -
+peer 41 flow udp 10.222.0.1:9760 10.222.0.53:53 10220 seen first=1797848221575 ask_us=155 packets=2 - - -
+peer 41 flow udp 10.222.0.1:16019 10.222.0.53:53 10231 seen first=1797848223057 ask_us=243 packets=1 - www.example.com -
+peer 41 flow udp 10.222.0.1:15488 10.222.0.53:53 10231 seen first=1797848225213 ask_us=317 packets=1 - www.example.net -
+peer 41 flow udp 10.222.0.1:16538 10.222.0.53:53 10231 seen first=1797848227388 ask_us=152 packets=1 - www.example.org -
+block 7 ttl=zero netid=109 previous_netid=108 uncached=on
+start 7 read
+start 7 observer running=true since=1797848229824
+start 7 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 42 uncached on
+probe 42 read
+probe 42 observer running=true since=1797848229824
+probe 42 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 42 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 42 read
+peer 42 observer running=true since=1797848229824
+peer 42 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+peer 42 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 42 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+probe 43 uncached on
+probe 43 read
+probe 43 observer running=true since=1797848229824
+probe 43 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 43 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+probe 43 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+probe 43 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+peer 43 read
+peer 43 observer running=true since=1797848229824
+peer 43 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+peer 43 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 43 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+peer 43 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+peer 43 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+probe 44 uncached on
+probe 44 read
+probe 44 observer running=true since=1797848229824
+probe 44 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 44 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+probe 44 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+probe 44 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+probe 44 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+probe 44 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+peer 44 read
+peer 44 observer running=true since=1797848229824
+peer 44 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+peer 44 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 44 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+peer 44 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+peer 44 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+peer 44 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+peer 44 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+probe 45 uncached on
+probe 45 read
+probe 45 observer running=true since=1797848229824
+probe 45 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 45 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+probe 45 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+probe 45 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+probe 45 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+probe 45 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+probe 45 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+probe 45 flow udp 10.222.0.1:8279 10.222.0.53:53 10231 seen first=1797848241027 ask_us=152 packets=1 - www.example.com -
+peer 45 read
+peer 45 observer running=true since=1797848229824
+peer 45 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+peer 45 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 45 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+peer 45 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+peer 45 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+peer 45 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+peer 45 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+peer 45 flow udp 10.222.0.1:8279 10.222.0.53:53 10231 seen first=1797848241027 ask_us=152 packets=1 - www.example.com -
+peer 45 flow udp 10.222.0.1:36669 10.222.0.53:53 10233 seen first=1797848242226 ask_us=152 packets=1 - www.example.com -
+probe 46 uncached on
+probe 46 read
+probe 46 observer running=true since=1797848229824
+probe 46 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 46 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+probe 46 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+probe 46 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+probe 46 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+probe 46 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+probe 46 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+probe 46 flow udp 10.222.0.1:8279 10.222.0.53:53 10231 seen first=1797848241027 ask_us=152 packets=1 - www.example.com -
+probe 46 flow udp 10.222.0.1:36669 10.222.0.53:53 10233 seen first=1797848242226 ask_us=152 packets=1 - www.example.com -
+probe 46 flow udp 10.222.0.1:12691 10.222.0.53:53 10231 seen first=1797848243437 ask_us=2612 packets=1 - www.example.net -
+peer 46 read
+peer 46 observer running=true since=1797848229824
+peer 46 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+peer 46 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 46 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+peer 46 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+peer 46 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+peer 46 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+peer 46 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+peer 46 flow udp 10.222.0.1:8279 10.222.0.53:53 10231 seen first=1797848241027 ask_us=152 packets=1 - www.example.com -
+peer 46 flow udp 10.222.0.1:36669 10.222.0.53:53 10233 seen first=1797848242226 ask_us=152 packets=1 - www.example.com -
+peer 46 flow udp 10.222.0.1:12691 10.222.0.53:53 10231 seen first=1797848243437 ask_us=2612 packets=1 - www.example.net -
+peer 46 flow udp 10.222.0.1:39632 10.222.0.53:53 10233 seen first=1797848244493 ask_us=419 packets=1 - www.example.net -
+probe 47 uncached on
+probe 47 read
+probe 47 observer running=true since=1797848229824
+probe 47 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+probe 47 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+probe 47 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+probe 47 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+probe 47 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+probe 47 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+probe 47 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+probe 47 flow udp 10.222.0.1:8279 10.222.0.53:53 10231 seen first=1797848241027 ask_us=152 packets=1 - www.example.com -
+probe 47 flow udp 10.222.0.1:36669 10.222.0.53:53 10233 seen first=1797848242226 ask_us=152 packets=1 - www.example.com -
+probe 47 flow udp 10.222.0.1:12691 10.222.0.53:53 10231 seen first=1797848243437 ask_us=2612 packets=1 - www.example.net -
+probe 47 flow udp 10.222.0.1:39632 10.222.0.53:53 10233 seen first=1797848244493 ask_us=419 packets=1 - www.example.net -
+probe 47 flow udp 10.222.0.1:2709 10.222.0.53:53 10231 seen first=1797848245575 ask_us=134 packets=1 - www.example.org -
+peer 47 read
+peer 47 observer running=true since=1797848229824
+peer 47 flow udp 10.222.0.1:46209 10.222.0.53:53 10220 seen first=1797848229863 ask_us=408 packets=2 - - -
+peer 47 flow udp 10.222.0.1:25273 10.222.0.53:53 10231 seen first=1797848234023 ask_us=277 packets=1 - example.com -
+peer 47 flow udp 10.222.0.1:48842 10.222.0.53:53 10233 seen first=1797848235274 ask_us=223 packets=1 - example.com -
+peer 47 flow udp 10.222.0.1:36351 10.222.0.53:53 10231 seen first=1797848236478 ask_us=139 packets=1 - example.net -
+peer 47 flow udp 10.222.0.1:11211 10.222.0.53:53 10233 seen first=1797848237542 ask_us=105 packets=1 - example.net -
+peer 47 flow udp 10.222.0.1:2553 10.222.0.53:53 10231 seen first=1797848238627 ask_us=1028 packets=1 - example.org -
+peer 47 flow udp 10.222.0.1:5963 10.222.0.53:53 10233 seen first=1797848239822 ask_us=952 packets=1 - example.org -
+peer 47 flow udp 10.222.0.1:8279 10.222.0.53:53 10231 seen first=1797848241027 ask_us=152 packets=1 - www.example.com -
+peer 47 flow udp 10.222.0.1:36669 10.222.0.53:53 10233 seen first=1797848242226 ask_us=152 packets=1 - www.example.com -
+peer 47 flow udp 10.222.0.1:12691 10.222.0.53:53 10231 seen first=1797848243437 ask_us=2612 packets=1 - www.example.net -
+peer 47 flow udp 10.222.0.1:39632 10.222.0.53:53 10233 seen first=1797848244493 ask_us=419 packets=1 - www.example.net -
+peer 47 flow udp 10.222.0.1:2709 10.222.0.53:53 10231 seen first=1797848245575 ask_us=134 packets=1 - www.example.org -
+peer 47 flow udp 10.222.0.1:34877 10.222.0.53:53 10233 seen first=1797848246649 ask_us=123 packets=1 - www.example.org -

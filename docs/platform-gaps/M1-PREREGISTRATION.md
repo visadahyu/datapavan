@@ -579,9 +579,9 @@ ledger, with its date, when the finding is published or moves to route 1.
   the script and everything it started (adb's calls, the lab's server, logcat). The adb server is not: it serves
   every device on the computer, another lane's phone too, so its use counts as the others' (changed 2026-11-29,
   before any run: the first rule counted it as the run's own).
-- **Before each boot:** two samples in a row, five seconds apart, within both thresholds. Otherwise the run samples
-  again every 60 seconds, for at most 20 minutes, then refuses before it makes the boot's directory (the ledger says
-  `refused`, and names the boot).
+- **Before each boot** (until 2026-12-21; below): two samples in a row, five seconds apart, within both thresholds.
+  Otherwise the run samples again every 60 seconds, for at most 20 minutes, then refuses before it makes the boot's
+  directory (the ledger says `refused`, and names the boot).
 - **Around every timing phase** (each step of `short-lived` and of the resolver, each block of the cache): a sample;
   if it is above 100 %, a second one five seconds later; two above in a row make the boot `quiet no`. The boot
   stops, and **that boot is run again**, on a fresh emulator, at most twice: the boot that was not quiet has its
@@ -589,10 +589,59 @@ ledger, with its date, when the finding is published or moves to route 1.
   `build/gaps-runs/<run>/not-quiet/`, out of the run and its rows; a third `quiet no` of the same boot ends the run,
   which is run again (changed 2026-11-29, before any run: the first rule ended the run at once). Whether a boot is
   quiet does not depend on its result, so making it again selects nothing.
-- **`run.txt` records** `quiet_threshold load1<=2.0 other<=100%`, each sample as `quiet_<label> load=… other=…%`,
+- **`run.txt` records** `quiet_threshold load1<=2.0 other<=100%` (from 2026-12-21, `quiet_threshold cores<=100%`,
+  below), each sample as `quiet_<label> load=… other=…%` (from 2026-12-21 led by `cores=…%`),
   and `quiet yes` or `quiet no`. `GapsRows` refuses a timing M1 run without `quiet yes`; the 2026-11-14 runs, which
   have no such line, are read as they were.
 - A `smoke` run records the gate's samples and never stops on them.
+
+**Corrected on 2026-12-21, at the maintainer's word, before M1's last timing row (the cache on Android 17) runs.**
+Its attempts were refused for 12 hours on 2026-12-17 and 18, and again on the morning of 2026-12-21, by the load and
+the machine-wide others' thresholds (the ledger's `refused` and `quiet-no` lines of those days), while other projects
+built and tested on the same computer: 24 threads (12 cores, two threads each), of which the run holds its emulator to
+8 with `taskset` (`--cores`). The gate above judges the whole machine's use, most of which never touches the
+emulator's CPUs. From this day it judges what runs on them:
+
+- **The emulator's scope:** a timing run starts its emulator in a transient scope of its own, under the user's
+  service manager, with CPU weight 10000 (cgroup v2's `cpu.weight`, 100 by default), so that its own use can be read
+  exactly. The weight ranks the scope only among its siblings, the user's other app units; against the system's
+  services, containers among them, the slices above decide, 100 against 100, so it is no protection. The run reads
+  the weight back and stops if it is not 10000 (`quiet_scope cpu.weight=…` in `run.txt`), and refuses before it
+  starts when the user's service manager makes no scope.
+- **The threshold:** at every check, the use of everything but the emulator on the emulator's CPUs (the list given to
+  `--cores`) since the check before: the CPUs' whole use in `/proc/stat` (every column, niced work included) less the
+  scope's own (its `cpu.stat` `usage_usec`; the emulator runs on those CPUs alone), over the time between the two
+  checks, at most 100 % of one thread: the first gate's figure, held to the CPUs the emulator runs on. A reading that
+  cannot be made (a CPU or the scope unread, no time between) is never within it. The checks are where they were
+  (around every step of `short-lived` and of the resolver, at each block of the cache) and one more after the cache's
+  last block, so that every block is read; the first check of a boot sets the start and judges nothing. One reading
+  above makes the boot `quiet no`, with the consequences above; no second sample is taken, since the reading covers
+  the whole phase. Before boot the run no longer waits: the computer is read and recorded.
+- **Recorded, not judged:** with every reading, the share of the emulator's threads' runnable time spent waiting for a
+  CPU (`/proc/<tid>/schedstat` over the scope's threads: `wait=… run=… threads=…`), the one-minute load, the CPU of the
+  processes other than the run's own over the whole machine (the gate before this correction), and the use of the
+  emulator's CPUs' SMT siblings outside the list (`siblings`; none when the list holds both threads of each core).
+- **Why not the waiting:** a second form of this correction, committed the same morning, judged the emulator's
+  waiting share, at most 5 %. Its smoke boots read 37 to 87 % on the default cores 16-23, among other projects'
+  containers pinned to CPUs of the emulator and its siblings (`20261221T081704Z`), and 24 to 68 % on the reserved
+  cores below (`20261221T085152Z`), where everything else used 0.2 to 0.6 of a thread with no emulator: the waiting is
+  mostly the emulator's own threads (about 300: 4 virtual CPUs, software rendering, input and output) waiting for
+  each other on its 8 CPUs, which a quiet computer has too, so a limit on it cannot tell the others' slowing apart.
+  It ran no counted attempt.
+- **What it leaves out:** the memory's bandwidth and the processor's shared cache, which work on other CPUs also uses.
+- **The cores of the cache on Android 17:** the maintainer reserved physical cores 8-11 (CPUs 8-11 and 20-23, both
+  threads of each core) for this row, and the other projects' pinned work moved off them; the row runs with `--cores
+  8-11,20-23`. The timing rows before it ran on 16-23, one thread of each of 8 cores, their siblings idle on the quiet
+  computer the first gate required; `run.txt` records the cores of every run.
+- **A first form of this correction**, committed the same morning and never published, judged the others' use at
+  normal priority on the emulator's threads and their siblings. Its review found that it undercounted when the run
+  itself is niced (the queue's shell was at nice 5) and that its premise, that the kernel weighs niced work far below
+  the emulator, does not hold between cgroups, where each unit's weight decides. Its one attempt
+  (`20261221T075558Z-carried-by-system-api37-cache`) was stopped in its first boot and counts for nothing.
+- **Which rows:** the timing rows run before this day (short-lived and the resolver on Android 10 to 17, the cache on
+  10 to 16) ran under the first gate and keep it; the cache on Android 17, and any timing run from this day, runs
+  under this one, and its `run.txt` says which (`quiet_threshold`). The rows' rules, exclusions and controls are
+  unchanged.
 
 ## The ledger
 
