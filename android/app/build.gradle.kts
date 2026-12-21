@@ -767,6 +767,13 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     @get:Input
     abstract val absentNames: ListProperty<String>
 
+    /**
+     * Names the APK's code must hold: the positive control of [absentNames] for the words only a debug build has, so that
+     * the release check is shown to look for words that exist (for Advanced's debug APK, the sensor log spike's dump).
+     */
+    @get:Input
+    abstract val presentNames: ListProperty<String>
+
     @get:OutputFile
     abstract val report: RegularFileProperty
 
@@ -840,6 +847,12 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     }
                     if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which only the lab's debug build may")
                     lines += "OK $apk names no $name"
+                }
+                presentNames.get().forEach { name ->
+                    if (!code.contains(name)) {
+                        throw GradleException("${element.outputFile}: its code does not name $name, so the release check of it cannot see it")
+                    }
+                    lines += "OK $apk names $name"
                 }
 
             }
@@ -1028,6 +1041,8 @@ androidComponents {
             absentNames.set(
                 if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", "sensor-session", "sensor-started"),
             )
+            // Their positive control: Advanced's debug APK holds the spike's words (Basic carries no network part).
+            presentNames.set(if (variant.buildType == "debug" && advanced) listOf("sensor-session", "sensor-started") else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }
