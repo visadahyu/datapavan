@@ -1551,7 +1551,9 @@ carried_tab_and_resolver() {
     chrome_first_run
     # The Custom Tab: the image's browser loads the page, unless it first shows a screen of its own.
     flows tab-before
-    probe "$PROBE" carried-by-system tab
+    # Not waited for its screen: the probe opens the Custom Tab at once, and on Android 12 "am start -W" then waited
+    # past its bound in four tries of five (2026-12-21); the probe's own line below is what the step waits for.
+    probe_nowait "$PROBE" carried-by-system tab
     wait_line "carried-by-system tab done" 30
     sleep 10
     flows tab-after
