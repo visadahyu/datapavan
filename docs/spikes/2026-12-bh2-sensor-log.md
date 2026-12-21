@@ -12,7 +12,9 @@ what face unlock and the torch do on the A40.
 
 **Status: run on Android 10, 11, 12, 14, 15 and 16 (emulators) and the A40; Android 17 not measured (its emulator
 does not hold up on GitHub's runners); on the A40 the real call and face unlock not measured, the call cases moved to the
-Galaxy A56.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
+Galaxy A56. The observation is feasible. The call rule is proposed, provisional until the A56's real calls; the
+candidates' order is provisional until an accessibility-service fixture is measured (the spike's review, 2026-12-21).
+ADR 0060's amendment for what the spike set waits for the A56's calls, and is the maintainer's to accept.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
 ## Method
 
@@ -60,20 +62,28 @@ usage events since its last reading, the screen, the lock and the mode, and rank
 1. an app with a foreground service running whose declared type is the session's sensor;
 2. the app in use, only while the screen is interactive;
 3. an app with any other foreground service;
-4. an app whose screen was left within the last two minutes, screen on or off: Android may still let such an app start
-   a recording from the background, and give it audio or silence;
+4. **one tier, its members equal:** an app whose screen was left within the last two minutes, screen on or off (Android
+   may still let such an app start a recording from the background, and give it audio or silence), and an app with an
+   accessibility service on (`ENABLED_ACCESSIBILITY_SERVICES`), which Android lets record in the background; listed by
+   package, no order implied between them;
 5. the assistant (`Settings.Secure` `assistant`, or `voice_interaction_service`, where Android lets an app read them);
-6. an app with an accessibility service on (`ENABLED_ACCESSIBILITY_SERVICES`);
-7. the keyboard in use (`DEFAULT_INPUT_METHOD`), only while the screen is interactive.
+6. the keyboard in use (`DEFAULT_INPUT_METHOD`), only while the screen is interactive.
 
 The first run on the emulators (below) put the app just left last, after the assistant; every background recording
 with no service on Android 12 to 16 was the app just left, and the assistant's own background listening uses the
-wake-word source, which Android never lists, so it now comes before the assistant. Where an accessibility service on
-belongs against an app just left is not measured: the lab has no app with one (Not checked).
+wake-word source, which Android never lists, so it was moved before the assistant, and the second run then passed on
+the same cases: the placement was set on the cases it then passed. An accessibility service, which Android's audio
+policy lets capture whether or not its app is on top and which stalkerware uses, was not measured (the lab had no app
+with one), so the two share a tier, shown as equal, until a fixture of the project's with an accessibility service is
+measured beside an app just left (BH2's build, Not checked). The two minutes were measured at 4 s, 30 s and 90 s after
+leaving only.
 
 Within a tier the latest first; an app that Android says does not hold the sensor's permission goes below every one
 that does, still listed; Datapavan itself, which holds neither permission, is never one. The ranking is ADR 0060
-decision 2's first proposal with the declared type, the permission and the app just left added. On a phone the dump shows every package that is not the project's as `other`.
+decision 2's first proposal with the declared type, the permission and the app just left added. The spike read the usage
+events at every session's open and close, with no rate limit; the product reads them within ADR 0046's rates (every 5 s
+at most with the screen on, once a minute with it off), so its candidates at an open can be older, which the spike did
+not measure. On a phone the dump shows every package that is not the project's as `other`.
 
 ### The cases and the check (`lab/sensor-log`)
 
@@ -81,10 +91,14 @@ decision 2's first proposal with the declared type, the permission and the app j
 fixtures, grants the VPN, usage access and the fixtures' permissions over adb, starts the tunnel, the observer and the
 trace, and runs each case of `check.py --cases`: the activity's three sources, its camera, both at once, and a recording
 whose screen goes off; the service started while visible, screen on and off, each source and the camera; the service
-and the receiver from the background; two apps at once, screen on and off, and one's camera beside the other's
+and the receiver from the background, and the receiver's recording again 30 s and 90 s after the fixture's screen was
+left (the window of "just left"); two apps at once, screen on and off, and one's camera beside the other's
 recording; on emulators, the phone's own call from the emulator's modem (`adb emu gsm call`, answered, screen off) with
-`VOICE_COMMUNICATION` and `MIC`; `MODE_IN_COMMUNICATION` with no traffic, two-way traffic (screen off and on, and with
-a camera), sparse two-way traffic and one-way uploads over UDP and TCP, and two-way traffic with no call mode; and the
+`VOICE_COMMUNICATION` and `MIC`; `MODE_IN_COMMUNICATION` with no traffic, the fixture's synthetic call (two-way traffic
+in a voice call's rhythm: screen off and on, and with a camera), sparse two-way traffic, a burst each 5 s, one-way uploads
+over UDP and TCP, and uploads acknowledged as real ones are (over UDP every third datagram answered with 40 bytes, as a
+QUIC upload's acknowledgements come; over TCP 16 bytes back each second, as an upload's own protocol answers), and two-way
+traffic with no call mode; and the
 fixture asking for call screening and for `MODE_IN_CALL`. It then keeps the observer's dump, the trace, the fixture's
 lines and the emulator's log.
 
@@ -93,23 +107,36 @@ disabled, four of the cases are run again (`nohw-*`), and the app is enabled aga
 found recordings that Android's own list never held.
 
 `check.py` joins each use the fixture logged to the observer's session (a recording by its audio session, a camera by
-its id and time) and checks the criteria: the session logged, its start and end within 1 s of the fixture's own, its
-first silenced state and whether it was ever silenced the same as the fixture's own reading, the fixture among the
-candidates at the open or the close, and first at the open in each case where it was the only app of the run using a
-sensor (every case but the two-app ones and the phone's own call, whose call app is a candidate by right), and, for the
-sessions during a call, not logged as use while the screen was off without a call. A session under the phone's own
-modes (`MODE_IN_CALL`, `MODE_CALL_SCREENING`, `MODE_CALL_REDIRECT`) is a call; one under `MODE_IN_COMMUNICATION` is a
-call where, in each whole 5-second window of the session, one app other than Advanced sent and received at least 10
-packets and 1 KB each way in the engine's trace (ADR 0060 decision 1's first proposal), and did both in at least four of
-the window's five seconds: a call's media flows every second, an app's exchange comes in bursts (the case
-`comm-burst-off`: 30 datagrams each way in 150 ms, once every 5 s). The proposal without that steadiness is kept beside
-it in `rule.tsv` and the sweep. A use Android refused must leave no session; a camera Android opened and then cut is a
-use, from its open to the cut. Sessions the fixture did not make are listed apart. `sweep.tsv` gives the rule's verdict on each
-communication case under other thresholds (3 to 40 packets, 256 B to 4 KB, windows of 2, 5 and 10 s).
+its id and time) and checks the criteria:
+
+1. the session logged, its start and end within 1 s of the fixture's own (a camera Android cut: of its cut);
+2. its silenced states the ones Android gave the fixture's own recording, compared over time: each state the fixture
+   read is the log's within 1 s of the read, and each the log held that the fixture could have read is one it read (the
+   fixture reads its state after each 100 ms chunk, so a state held under 300 ms before its first read is set aside);
+3. the fixture among the candidates read at the session's open, and first among them in each case where it was the only
+   app of the run using a sensor (every case but the two-app ones and the phone's own call, whose call app is a
+   candidate by right); the close's reading is reported beside, not judged;
+4. no session during a call logged as use while the screen was off without a call;
+5. no session of a case without a call logged as a call, not even in part (added after the spike's review: the
+   stalkerware case, a recorder that claims a call, ADR 0060 decision 8).
+
+A session under the phone's own modes (`MODE_IN_CALL`, `MODE_CALL_SCREENING`, `MODE_CALL_REDIRECT`) is a call; one under
+`MODE_IN_COMMUNICATION` is a call where, in each whole 5-second window of the session, one app other than Advanced sent and
+received at least 10 packets and 1 KB each way in the engine's trace (ADR 0060 decision 1's first proposal), and did
+both in at least four of the window's five seconds: a call's media flows every second, an app's exchange comes in bursts
+(the case `comm-burst-off`: 30 datagrams each way in 150 ms, once every 5 s). For the rule a packet is a UDP datagram or
+a TCP segment that carries payload, and a byte a payload byte; a TCP segment that only acknowledges is not counted. The
+proposal without the steadiness is kept beside it in `rule.tsv` and the sweep. A use Android refused must leave no
+session; a camera Android opened and then cut is a use, from its open to the cut. Sessions the fixture did not make are
+listed apart. `sweep.tsv` gives the rule's verdict on each communication case under other thresholds (3 to 40 packets,
+256 B to 4 KB, windows of 2, 5 and 10 s).
 
 The trace counts what passes the engine's one counting place for an app's bytes: a UDP datagram is one event, so its
-events are the datagrams of the rule; TCP's are the app's writes and reads, not its segments, so an upload over TCP
-shows nothing coming back (scripts/real-apps/FORMAT.md, section 1).
+events are the datagrams of the rule; TCP's are the app's payload writes and reads, not its segments, so TCP's own
+acknowledgements are not counted, as the rule's unit asks, and a read or a write may span segments
+(scripts/real-apps/FORMAT.md, section 1). The product counts packets each way per second (ADR 0061, decision 1): its
+counter is to count the same unit, payload-bearing packets and payload bytes, and where it cannot leave pure
+acknowledgements out, the rule is to be measured again on it.
 
 ### Where
 
@@ -136,38 +163,55 @@ shows every other app as `other`.
 
 ## Results
 
-Each criterion per version, from the run of 2026-12-21 at 766d090a (the emulators) and the A40's attended runs. A
-recording is counted once per app; a camera once per opening.
+Each criterion per version, from the run of 2026-12-21 at 766d090a (the emulators) and the A40's attended runs, as the
+check judges them after the spike's review (the candidates at the open; criterion 5 added). A recording is counted once
+per app; a camera once per opening.
 
-| Android | Logged | Within 1 s | Silence right | Among candidates | First when alone | No call as screen off | Refused left none |
-|---|---|---|---|---|---|---|---|
-| 10 | **32 of 41** | **31 of 32** | 23 of 23 | 32 of 32 | 25 of 25 | 4 of 4 | none refused |
-| 11 | 37 of 37 | 37 of 37 | 30 of 30 | 37 of 37 | 29 of 29 | 5 of 5 | 4 of 4 |
-| 12 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 1 of 1 |
-| 14 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | none refused |
-| 15 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | none refused |
-| 16 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | none refused |
-| 17 | not measured | | | | | | |
-| A40 (11) | 22 of 22 | 22 of 22 | 17 of 17 | 22 of 22 | 16 of 16 | not measured: no call ran (below) | 4 of 4 |
+| Android | Logged | Within 1 s | Silence right | Among candidates | First when alone | No call as screen off | No false call | Refused left none |
+|---|---|---|---|---|---|---|---|---|
+| 10 | **32 of 41** | **31 of 32** | 23 of 23 | 32 of 32 | 25 of 25 | 4 of 4 | 28 of 28 | none refused |
+| 11 | 37 of 37 | 37 of 37 | 30 of 30 | **36 of 37** | **28 of 29** | 5 of 5 | 32 of 32 | 4 of 4 |
+| 12 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | 1 of 1 |
+| 14 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | none refused |
+| 15 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | none refused |
+| 16 | 39 of 39 | 39 of 39 | 31 of 31 | 39 of 39 | 31 of 31 | 5 of 5 | 34 of 34 | none refused |
+| 17 | not measured | | | | | | | |
+| A40 (11) | 22 of 22 | 22 of 22 | 17 of 17 | 22 of 22 | 16 of 16 | not measured: no call ran (below) | 22 of 22 | 4 of 4 |
 
-On Android 11 to 16 every criterion held, and no session was logged that the fixture did not make. The log's start came
-within tens of milliseconds of the fixture's own; a camera's end about half a second after it was closed, as on the
-A40. "No call as screen off" counts the phone's own calls (`adb emu gsm`, answered, the screen off, two recordings) and
-the lab's call between the project's own ends (`MODE_IN_COMMUNICATION` with two-way traffic: screen off, screen on, and
-with a camera): every one was logged as a call. "Refused left none" counts the uses Android refused at the open; a
-camera that Android opened and then cut is a use (Who may record, below).
+On Android 12 to 16 every criterion held, and no session was logged that the fixture did not make. The log's start came
+within tens of milliseconds of the fixture's own; a camera's end 116 to 268 ms after it was closed on the emulators, and
+500 to 574 ms on the A40. "No call as screen off" counts the phone's own calls (`adb emu gsm`, answered, the screen off,
+two recordings) and the fixture's synthetic call (`MODE_IN_COMMUNICATION` with two-way traffic in a voice call's rhythm,
+to the lab's peer: screen off, screen on, and with a camera): every one was logged as a call. No real call was measured
+(the rule, below). "No false call" counts every session of a case without a call: none was logged as a call, the
+communication cases with no traffic, a burst, sparse traffic or a one-way upload among them. "Refused left none" counts
+the uses Android refused at the open; a camera that Android opened and then cut is a use (Who may record, below).
 
-**Android 10 fails criterion 1, through Android's own list.** In both runs Android 10 left some of the fixture's
-recordings out of its list of recordings: 10 of 27 in the first, 9 of 27 in the second, all but one started while the
-screen was on (in an activity, from a service, the modes asked for, a two-way call with the screen on, the background
-ones), and the fixture's own reading of its recording's configuration (`AudioRecord.getActiveRecordingConfiguration`)
-found nothing either, so Android listed them nowhere; one more, the second of two apps, was listed only once the first
-stopped and it had audio, 2.9 s late. On that image the Google app listens for its wake word (`HOTWORD`) with the
-microphone while the screen is on. The control disabled the Google app and ran four of the cases again, three of them
-missed in both runs: all four were listed and logged within 1 s. So on Android 10, while the assistant listens for its
-wake word, a recording an app starts can be absent from the list Android gives every app, and the log cannot see it:
-a limit of Android 10, not of the log, which the view's "What this view cannot see" is to say for Android 10. Android 11
-to 16, with the same Google app listening, listed every recording.
+**Android 11 misses one session's candidates at its open.** In `act-mic` the fixture starts recording as its activity is
+created, before Android has written its `ACTIVITY_RESUMED` in the usage events, so the observer's reading at the open
+did not list it (the Google app, as the assistant, came first); the reading at the close listed it first. So the
+fixture was among the open's candidates in 36 of 37 sessions and first in 28 of 29. Any recorder started from a widget
+or a shortcut starts so. BH2's build is to rank each open session again a moment after its open (for example at the
+next reading, or 2 s later) and show that ranking as the session's candidates, and to read the usage events at a
+sensor session's open and close outside ADR 0046's rate limits, or measure the candidates under them; the spike read
+them with no limit.
+
+**Android 10 fails criterion 1, through Android's own list.** In both runs the Android 10 emulator image left some of the
+fixture's recordings out of its list of recordings: 10 of 27 in the first run, 9 of 28 in the second, all but one started
+while the screen was on (in an activity, from a service, the modes asked for, the synthetic call with the screen on, the
+background ones), and the fixture's own reading of its recording's configuration (`AudioRecord.getActiveRecordingConfiguration`)
+found nothing either, so Android listed them nowhere; they had sound (samples not zero), so on 10 an app in the
+background with no service recorded with sound and was listed nowhere. One more, the second of two apps, was listed only
+once the first stopped and it had audio, 2.9 s late. On that image the Google app listens for its wake word (`HOTWORD`)
+with the microphone while the screen is on, in software. The control disabled the Google app and ran four of the cases
+again, three of them missed in both runs: all four were listed and logged within 1 s. So on the Android 10 emulator
+image, while the Google app listened for its wake word, a recording an app started could be absent from the list Android
+gives every app, and the log could not see it: a limit of Android 10's list, not of the log. No Android 10 phone ran (most
+phones listen for a wake word through a separate processor), and a user cannot tell whether the assistant listens, so the
+view's "What this view cannot see" is to say for Android 10, plainly: "On Android 10, Android can leave a recording out of
+what it tells apps, so the log can miss it (seen while the assistant listened for its wake word)." Android 11 to 16,
+with the same Google app listening, listed every recording.
+
 ### Who may record, by start mode
 
 As the fixture read it (the lab app targets API 37), on the emulators (the second run) and the A40:
@@ -175,45 +219,73 @@ As the fixture read it (the lab app targets API 37), on the emulators (the secon
 | | 10 | 11 | 12 | 14 | 15 | 16 | A40 (11) |
 |---|---|---|---|---|---|---|---|
 | Activity, every source and the camera | audio | audio | audio | audio | audio | audio | audio |
-| Activity, the screen then off | (not listed) | audio | audio | audio | audio, then silence | audio, then silence | audio |
+| Activity, the screen then off | audio (not listed) | audio | audio | audio | audio, then silence | audio, then silence | audio |
 | Service started while visible, screen on or off | audio | audio | audio | audio | audio | audio | audio |
-| Service started from the background, microphone | starts, records (not listed) | starts; recording refused | service refused | service refused (its type) | service refused (its type) | service refused | starts; recording refused |
+| Service started from the background, microphone | starts, audio (not listed) | starts; recording refused | service refused | service refused (its type) | service refused (its type) | service refused | starts; recording refused |
 | Service started from the background, camera | starts, opens | starts; camera refused | starts; camera refused | service refused | service refused | service refused | starts; camera refused |
-| Background, no service, microphone | (not listed) | refused | audio | audio | audio, then silence | silence | refused |
+| Background, no service, microphone | audio (not listed) | refused | audio | audio | audio, then silence | silence | refused |
 | Background, no service, camera | opens | refused | opened, then cut | opened, ran 4 s | opened, then cut | opened, then cut | refused |
 | Two apps at once, one in front | the other not listed until the first stopped | the other's silence until the first stopped | the same | the same | the same | the same | the same |
 | During the phone's own call | silence | silence | silence | silence | silence | silence | not run |
 
 "Refused" is the recording not created or the camera disabled at its open; "service refused" is
 `ForegroundServiceStartNotAllowedException`, or on 14 and 15 a `SecurityException` for the service's microphone or
-camera type. "Opened, then cut": the camera opened and streamed, and Android cut it with an error 0.01 to 0.6 s later
-over the two runs (`ERROR_CAMERA_DEVICE` on 12, `ERROR_CAMERA_DISABLED` on 15 and 16); the log logged that short use,
-from its open to its cut. A receiver held open (`goAsync`) is how the fixture records with no service, and Android 12 and 14 let it
+camera type. "Opened, then cut": the camera opened, and Android cut it with an error 0.01 to 0.6 s later over the two
+runs (`ERROR_CAMERA_DEVICE` on 12, `ERROR_CAMERA_DISABLED` on 15 and 16); in the second run one frame came, delivered at
+the close, on 12 and 15, and six on 16; the log logged that short use, from its open to its cut. A receiver held open (`goAsync`) is how the fixture records with no service, and Android 12 and 14 let it
 record with audio; whatever Android gave it, the log logged the session with its silence. A recording during the phone's
 own call is given silence on every version, and logged as during a call.
 
-### The rule for `MODE_IN_COMMUNICATION`
+### The rule for `MODE_IN_COMMUNICATION` (proposed, provisional until the A56's real calls)
 
 Each communication case on Android 10 to 16, by the engine's trace in 5-second windows (two whole windows each):
 
 | Case | Each way per window | Seconds with both ways | Proposed rule | With steadiness |
 |---|---|---|---|---|
-| `comm-echo-off`, `comm-echo-on`, `comm-camera-echo-off`, `echo-normal-off` (the lab's call) | 250 packets, 40 KB | 5 of 5 | call | call |
+| `comm-echo-off`, `comm-echo-on`, `comm-camera-echo-off`, `echo-normal-off` (the fixture's synthetic call) | 250 packets, 40 KB | 5 of 5 | call | call |
 | `comm-burst-off` (30 datagrams each way in 150 ms, once every 5 s) | 30 packets, 4.8 KB | 2 of 5 | **call** | not a call |
 | `comm-sparse-off` (one datagram each 2 s, answered) | 2 to 3 packets | 2 to 3 of 5 | not a call | not a call |
-| `comm-upload-udp-off`, `comm-upload-tcp-off` (one way) | 250 packets up, none down | 0 of 5 | not a call | not a call |
+| `comm-upload-udp-off`, `comm-upload-tcp-off` (one way, nothing back) | 250 packets up, none down | 0 of 5 | not a call | not a call |
 | `comm-none-off` (no traffic) | none | 0 of 5 | not a call | not a call |
+| `comm-ack-udp-off`, `comm-ack-tcp-off` (uploads acknowledged as real ones are) | added after the review; the next run gives them | | | |
 
 (`echo-normal-off` has no call mode, so it is no call whatever its traffic.) ADR 0060 decision 1's proposal, at least 10
-packets and 1 KB each way in each 5-second window, called the bursty exchange a call. **The rule this spike sets** adds
-steadiness: in each 5-second window of the session, one app other than Advanced sent and received at least 10 packets
-and 1 KB each way, **and did both in at least four of the window's five seconds**. A session is split where that starts
-or stops holding, as decision 1 says. On every version it gave every case its verdict, and it kept doing so under every
-other threshold the sweep tried (3 to 40 packets, 256 B to 4 KB, windows of 2, 5 and 10 s, the seconds at 80 % of the
-window), where the proposal alone was right in 18 of the 45. The engine's per-second counts of packets each way (ADR
-0061, decision 1) give it with nothing more kept. What it does not settle: a real call's media with silence suppression
-sends about 2.5 packets a second each way, which still meets it, but no real call was measured (the A56); and an app
-that makes steady two-way traffic on purpose while it records still passes as a call, as decision 8 accepts.
+packets and 1 KB each way in each 5-second window, called the bursty exchange a call. **The rule the spike proposes**
+adds steadiness: in each 5-second window of the session, one app other than Advanced sent and received at least 10
+packets and 1 KB each way, **and did both in at least four of the window's five seconds**; a packet is a UDP datagram
+or a TCP segment that carries payload, a byte a payload byte, and a TCP segment that only acknowledges is not counted.
+A session is split where that starts or stops holding, as decision 1 says. On every version it gave every case above its
+verdict, and kept doing so under every other threshold the sweep tried (3 to 40 packets, 256 B to 4 KB, windows of 2, 5
+and 10 s, the seconds at 80 % of the window), where the proposal alone was right in 18 of the 45.
+
+**It is provisional.** Every call it was set on is the fixture's own: 50 datagrams a second each way, every second. No
+real call ran (the A40 could not make one, and the call cases moved to the Galaxy A56), and the steadiness makes the rule
+stricter than the proposal. Its errors do not weigh the same:
+
+- **A real call read as no call** keeps that stretch's times and candidates in the history and can raise the notice: the
+  record of the user's calls that ADR 0060 decision 3 exists to prevent. The likely case is a silent side. With silence
+  suppression a voice app sends a comfort-noise packet about every 400 ms (an estimate, not measured here), about 12
+  packets a window, each about 25 to 45 bytes of UDP payload (a few bytes of audio, the RTP header, the SRTP tag, header
+  extensions; an estimate), so about 300 to 550 bytes a window: under the 1 KB each way. So a window where one side is
+  silent would read no call, and the call would be split. The same is open for one side muted, video off, a call relayed
+  over TCP or TLS (TURN on port 443, where UDP is blocked), and a call through the user's circumvention tool.
+- **A recording read as a call** keeps it out of the history and the notice: the stalkerware case of decision 8. Besides
+  the traffic an app makes on purpose, which decision 8 accepts, an ordinary upload with its acknowledgements can be
+  two-way and steady: over QUIC, acknowledgement datagrams come back every few packets, every second. The cases
+  `comm-ack-udp-off` and `comm-ack-tcp-off` measure it in the next run; if the UDP one reads as a call, decision 8's
+  accepted limit is to say that an upload's own acknowledgements can make two-way traffic.
+
+**What BH2's build does about it,** until the A56's calls set the thresholds: it does not take the rule as final; it
+errs toward the call for a session already counted as one (a stretch between two that hold, or after one, within a
+grace to be set, stays a call), so that a silent side does not split a call into the history; and it counts packets in
+the rule's unit (ADR 0061's per-second counter, payload-bearing packets and payload bytes), or the rule is measured again
+on what that counter counts.
+
+**The A56's cases, for the maintainer to run** (no agent touches the A56), each with the windows that held and failed, so
+that the packets, bytes and seconds are set from them and the byte term checked against comfort noise: an ordinary
+voice call; one side silent for over 10 s; one side muted; a video call with the camera off and on; a call forced over
+TCP; a call through a chained circumvention tool; and, as a recording that is no call, an app uploading while it
+records (`run.sh --cases manual-call` on the A56 waits for the call and needs no screen to be driven).
 
 ### Call screening and `MODE_IN_CALL` asked for by an app
 
@@ -271,7 +343,8 @@ app of the run using a sensor; each of the 4 uses Android refused (the backgroun
 service) left no session. No session the fixture did not make was logged.
 
 - **Times.** The log's start came 17 to 47 ms after the fixture's own; its end 25 to 57 ms after for a recording, and 500
-  to 574 ms for a camera: Android tells that a camera is available again about half a second after it was closed.
+  to 574 ms for a camera: on the A40 Android tells that a camera is available again about half a second after it was
+  closed.
 - **Screen off.** A recording started in the activity kept its audio after the screen went off, here as Android said and
   the log said (`act-mic-screenoff`). The services' recordings and camera with the screen off were logged with the screen
   off and no call, as they were.
@@ -298,7 +371,7 @@ service) left no session. No session the fixture did not make was logged.
 - **The real call** through Jitsi or Meet: the maintainer could not make it with this phone; the call cases on a phone
   are to be done later on the Galaxy A56, at the maintainer's word of 2026-12-21. So the criterion "no call recorded as
   use while the screen was off without a call" has no phone row yet; the emulators' rows hold it for the phone's own call
-  and the lab's call.
+  and the fixture's synthetic call.
 - **Face unlock:** in the one attempt the screen was woken at the lock screen and the phone was not unlocked by face within
   2 minutes; the observer logged no camera session and no camera unavailable in that window. Whether face unlock on the A40
   opens a camera Android tells apps of is not known from it.
@@ -307,36 +380,49 @@ service) left no session. No session the fixture did not make was logged.
 
 - **The log is feasible as ADR 0060 decision 1 places it.** In the network part's process, with no permission, the
   recording callback and the cameras' availability told every session on Android 11 to 16 and the A40 within tens of
-  milliseconds of its start and end (a camera's end half a second late), with the silence Android gave it, the screen,
-  the lock and the call mode, and nothing that was not a session. BH2 can be built on it as decided.
-- **Android 10's own list misses recordings while the assistant listens for its wake word.** The log cannot see what
-  Android does not list, and Android 10 shows no indicator either, so on Android 10 "What this view cannot see" says
-  that recordings made while the assistant's wake word listens may be missing from the log.
-- **The candidates' order** is the first proposal with three changes: a service that declares the sensor's type ahead
-  of one that does not, and an app without the sensor's permission last, both from Android's own rules (the runs had no
-  other app to test them against); and an app whose screen was left in the last two minutes before the assistant, which
-  the runs set, since every recording from the background with no service on 12 to 16 was the app just left. "Inferred: one of these apps, most likely first" was right for the fixture
-  in every session where it was alone.
-- **An open question of the order: silenced sessions.** With two apps recording, Android gives the app in front audio and
-  the other's service silence; the ranking puts the service (its type declared) first for both sessions, so for the
-  session that had audio the likely app is second. A rule that uses the session's silence (a session Android gave
-  audio, with a silenced one beside it, is more likely the app in front's) fits the runs, but they hold too few such
-  sessions to set it: it is for BH2's build to decide, or a later spike with more two-app cases.
-- **The call rule is set** (above), with steadiness; and an app can claim a call only through `MODE_IN_COMMUNICATION`.
-- **Android lets some apps out of sight use a sensor briefly or wholly:** a camera opened and cut within a second on
-  12, 15 and 16, a camera for 4 s and a recording with audio on 14, from an app holding a broadcast open. Each was logged
-  as the use it was; such short sessions are real, and the log is right to show them.
+  milliseconds of its start and end (a camera's end 116 to 268 ms late on the emulators, about half a second on the A40),
+  with the silence Android gave it, the screen, the lock and the call mode, and nothing that was not a session. BH2 can
+  build the observation on it.
+- **Android 10's own list misses recordings,** on its emulator image while the Google app listened for its wake word; the
+  view says so for Android 10 (Results).
+- **The candidates' order is provisional.** It is the first proposal with three changes: a service that declares the
+  sensor's type ahead of one that does not, and an app without the sensor's permission last, both from Android's own
+  rules (the runs had no other app to test them against); and an app whose screen was left in the last two minutes
+  before the assistant, set on the same cases it then passed. An app just left and an accessibility service share a tier
+  and are shown as equal until a fixture of the project's with an accessibility service is measured. The fixture was
+  among the open's candidates and first wherever it was alone in every session but Android 11's `act-mic`, missed at the
+  open as Android writes an activity's resume after a recording that starts at its creation: the build ranks a session
+  again a moment after its open.
+- **Two apps at once.** Android gives the app in front audio and the other's service silence; both sessions carry the
+  same list, so one of them names the wrong app first. The build's rule, from Android's own arbitration and these runs:
+  where two sessions overlap and Android silenced one, the session with audio ranks the app in use (or the latest
+  started) first and the silenced one the others, with a JVM test and the two-app cases as its check.
+- **The call rule is proposed, provisional until the A56's real calls** (above); an app can claim a call only through
+  `MODE_IN_COMMUNICATION`.
+- **Android lets some apps out of sight use a sensor briefly or wholly:** a camera opened and cut within a second on 12,
+  15 and 16, a camera for 4 s on 14, and a recording with audio from an app holding a broadcast open on 12 and 14. Each was
+  logged as the use it was; such short sessions are real, and the log is right to show them.
+- **ADR 0060 is to be amended** for what the spike set (decision 1's rule and its unit, decision 2's kinds and order, the
+  context's "Who may record at all", DESIGN's BH2 row), once the A56's calls and the accessibility fixture have run: the
+  maintainer's to accept.
 
 ## Not checked
 
 - Apps that target an older API level: the fixture targets 37, so it meets every version's limits on the background
   as a current app does; an app that targets less may be let record where it is not.
-- A real call: on the emulators the phone's own call is the emulator's modem's, and the call between the project's own
-  ends is the fixture and the lab's peer, in a voice call's rhythm. The real call through Jitsi or Meet could not be made
-  with the A40, and the call cases on a phone are to be done on the Galaxy A56 (the maintainer, 2026-12-21).
+- A real call: on the emulators the phone's own call is the emulator's modem's, and the fixture's synthetic call is the
+  fixture and the lab's peer in a voice call's rhythm. The real call through Jitsi or Meet could not be made with the
+  A40, and the call cases on a phone are to be done on the Galaxy A56 (the maintainer, 2026-12-21; the cases above).
 - Face unlock: on the A40 its one attempt did not unlock and opened no camera the log saw; not measured.
-- Android 17: its emulator did not hold up on GitHub's runners (Where).
+- Android 17: its emulator did not hold up on GitHub's runners (Where). Its route: one local run of `run.sh` on the gaps
+  lab's Android 17 image, which ran there this week, at the maintainer's word and at a time the research lane does not
+  need it.
 - The call rule on a busy phone and against traffic chained through the user's tool: not measured.
+- The candidates' timeliness under ADR 0046's reading rates: the spike read the usage events at each open and close.
 - Makers other than Samsung, the A40 being the lab's only maker's phone.
-- An app with an accessibility service on, as a recorder: the lab has none, so its place in the candidates' order
-  against an app just left is not measured (ADR 0060's lane-2 check with real recording apps).
+- **For BH2's build, an accessibility-service fixture:** a second build of the sensor fixture with an accessibility
+  service declared, enabled over adb on the emulators (lane 1, an app of the project's), recording in the background
+  beside an app just left, screen on and off; it sets the order of the shared tier.
+- On the A40, a manual case (`manual-face`, `manual-call`) keeps every app's sessions and traffic within its marks,
+  unnamed (`other`) and with their UIDs replaced; elsewhere the phone's files keep only the sessions within the
+  fixture's own uses.
