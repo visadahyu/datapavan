@@ -244,6 +244,40 @@ def verdict(session, timeline, events, exclude, rule=RULE, window=WINDOW_MS):
     return "no-call", "none"
 
 
+def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300):
+    """Whether the log's silenced states are the ones Android gave the fixture's own recording: each state the fixture
+    read is the log's within 1 s of when it read it, and each state of the log the fixture could have read is one it
+    read within 1 s. The fixture reads its state after each 100 ms chunk, the first a little later still, so a state
+    the log holds for less than `glimpse` ms before that first read is one the fixture could not see (two apps at once:
+    Android gives the first app audio until the second's recording starts)."""
+    own = [(t, s) for t, s in own if s is not None]
+    observed = [(t, s) for t, s in observed if s is not None]
+    if not own or not observed:
+        return False
+
+    def around(timeline, t):
+        found, holding = set(), None
+        for ti, si in timeline:
+            if ti <= t - near:
+                holding = si
+            elif ti <= t + near:
+                found.add(si)
+        if holding is not None:
+            found.add(holding)
+        return found
+
+    if any(s not in around(observed, t) for t, s in own):
+        return False
+    first_read = own[0][0]
+    for i, (t, s) in enumerate(observed):
+        until = observed[i + 1][0] if i + 1 < len(observed) else None
+        if t < first_read and until is not None and until - t < glimpse:
+            continue
+        if s not in around(own, max(t, first_read)):
+            return False
+    return True
+
+
 def silenced_summary(pairs):
     states = [s for _, s in pairs if s is not None]
     if not states:
@@ -345,7 +379,7 @@ def check(out, quiet=False):
             o_first, o_ever = silenced_summary(s["silenced_list"])
             row["observer_silenced"] = s.get("silenced", "")
             counts["silenced"][1] += 1
-            ok = f_first is not None and (o_first, o_ever) == (f_first, f_ever)
+            ok = silence_matches(own, s["silenced_list"])
             row["silenced_ok"] = ok
             if ok:
                 counts["silenced"][0] += 1
@@ -644,6 +678,13 @@ def self_test():
         rule = open(os.path.join(out, "rule.tsv")).read().splitlines()
         assert any("comm-echo-off\t3\t0\tfixture\t250\t250" in r for r in rule), rule[:3]
         assert "r0" not in results and "session=99" not in results
+        # Silence: a state the log held 132 ms before the fixture's first read (A40, two-mic-off) is one it could not
+        # see; a state the fixture read that the log never held, or a long one it never read, is a fault.
+        assert silence_matches([(4773, True)], [(4591, False), (4723, True)])
+        assert silence_matches([(3755, True), (6851, False)], [(3670, True), (6776, False)])
+        assert not silence_matches([(4773, True)], [(4591, False)])
+        assert not silence_matches([(4773, True)], [(4000, False), (4723, True)])
+        assert not silence_matches([(1000, False)], [(1000, False), (3000, True)])
         # A manual call's session: the screen off, MODE_IN_COMMUNICATION, another app's two-way traffic in its windows.
         with open(os.path.join(out, "run.txt"), "a") as f:
             f.write(f"mark manual-call {t0 + 100000} {t0 + 112000}\n")

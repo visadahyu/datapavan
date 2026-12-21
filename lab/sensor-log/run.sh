@@ -516,6 +516,7 @@ if [ "$OBSERVED" = 1 ]; then
         say "the engine's trace: ${drain:-no answer} (no trace: the rule of ADR 0060 decision 1 is not measured on this run)"
     fi
     net sensor-stop >/dev/null
+    net lab-trace stop >/dev/null
 fi
 ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
 kill "$LOGCAT" 2>/dev/null || true
