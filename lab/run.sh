@@ -1500,7 +1500,7 @@ CHROME_LABELS=("Accept & continue" "Accept & Continue" "Stay signed out" "Use wi
 chrome_first_run() {
     a shell pm path "$CHROME" </dev/null 2>/dev/null | grep -q '^package:' || { echo "chrome-first-run none (no $CHROME)" >>"$OUT/observed.txt"; return 0; }
     start_w -f 0x10008000 -n "$CHROME/com.google.android.apps.chrome.Main" </dev/null >/dev/null || true
-    local step activity label escaped tapped
+    local step activity label point x y
     for step in $(seq 1 12); do
         sleep 3
         activity=$(a shell dumpsys activity activities </dev/null | tr -d '\r' |
@@ -1514,16 +1514,32 @@ chrome_first_run() {
             *) ;;
         esac
         dump_to "$KEEP/chrome-first-run-$step.xml" || continue
-        tapped=no
-        for label in "${CHROME_LABELS[@]}"; do
-            escaped=$(sed "s/&/\&amp;/g; s/'/\&apos;/g" <<<"$label")
-            grep -qF "text=\"$escaped\"" "$KEEP/chrome-first-run-$step.xml" || continue
-            if tap_on "${CHROME//./\\.}|com\.(google\.)?android\.permissioncontroller" "$label"; then
-                echo "chrome-first-run tap $label on ${activity:-unknown}" >>"$OUT/observed.txt"
-                tapped=yes
-            fi
-            break
-        done
+        # The first listed label on the screen, tapped at the centre of its own node's bounds in this dump (the UI
+        # helpers' tap_text matches no label with "&"), and only while Chrome or Android's permission dialog is on top.
+        point=$(python3 -I - "$KEEP/chrome-first-run-$step.xml" "${CHROME_LABELS[@]}" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    nodes = list(ET.parse(sys.argv[1]).iter("node"))
+except ET.ParseError:
+    sys.exit(0)
+for label in sys.argv[2:]:
+    for n in nodes:
+        if n.get("text") == label:
+            m = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", n.get("bounds", ""))
+            if m:
+                x1, y1, x2, y2 = map(int, m.groups())
+                print(f"{(x1 + x2) // 2} {(y1 + y2) // 2} {label}")
+                sys.exit(0)
+PY
+        )
+        [ -n "$point" ] || continue
+        case ${activity%%/*} in
+            "$CHROME" | com.android.permissioncontroller | com.google.android.permissioncontroller) ;;
+            *) continue ;;
+        esac
+        read -r x y label <<<"$point"
+        a shell input tap "$x" "$y"
+        echo "chrome-first-run tap $label on ${activity:-unknown}" >>"$OUT/observed.txt"
     done
     echo "chrome-first-run not-passed ${activity:-unknown}" >>"$OUT/observed.txt"
     a shell input keyevent KEYCODE_HOME
