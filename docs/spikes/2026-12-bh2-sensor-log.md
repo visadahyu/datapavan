@@ -59,16 +59,20 @@ usage events since its last reading, the screen, the lock and the mode, and rank
 1. an app with a foreground service running whose declared type is the session's sensor;
 2. the app in use, only while the screen is interactive;
 3. an app with any other foreground service;
-4. the assistant (`Settings.Secure` `assistant`, or `voice_interaction_service`, where Android lets an app read them);
-5. an app with an accessibility service on (`ENABLED_ACCESSIBILITY_SERVICES`);
-6. the keyboard in use (`DEFAULT_INPUT_METHOD`), only while the screen is interactive;
-7. an app whose screen was left within the last two minutes, screen on or off: Android may still let such an app start
-   a recording from the background, and give it silence.
+4. an app whose screen was left within the last two minutes, screen on or off: Android may still let such an app start
+   a recording from the background, and give it audio or silence;
+5. the assistant (`Settings.Secure` `assistant`, or `voice_interaction_service`, where Android lets an app read them);
+6. an app with an accessibility service on (`ENABLED_ACCESSIBILITY_SERVICES`);
+7. the keyboard in use (`DEFAULT_INPUT_METHOD`), only while the screen is interactive.
+
+The first run on the emulators (below) put the app just left last, after the assistant; every background recording
+with no service on Android 12 to 16 was the app just left, and the assistant's own background listening uses the
+wake-word source, which Android never lists, so it now comes before the assistant. Where an accessibility service on
+belongs against an app just left is not measured: the lab has no app with one (Not checked).
 
 Within a tier the latest first; an app that Android says does not hold the sensor's permission goes below every one
 that does, still listed; Datapavan itself, which holds neither permission, is never one. The ranking is ADR 0060
-decision 2's first proposal with the declared type, the permission and the last tier added; this record says below
-whether the runs keep it. On a phone the dump shows every package that is not the project's as `other`.
+decision 2's first proposal with the declared type, the permission and the app just left added. On a phone the dump shows every package that is not the project's as `other`.
 
 ### The cases and the check (`lab/sensor-log`)
 
@@ -83,6 +87,10 @@ a camera), sparse two-way traffic and one-way uploads over UDP and TCP, and two-
 fixture asking for call screening and for `MODE_IN_CALL`. It then keeps the observer's dump, the trace, the fixture's
 lines and the emulator's log.
 
+After them, on the emulators, a control: the Google app, whose wake-word listening holds the microphone there, is
+disabled, four of the cases are run again (`nohw-*`), and the app is enabled again, since the first run on Android 10
+found recordings that Android's own list never held.
+
 `check.py` joins each use the fixture logged to the observer's session (a recording by its audio session, a camera by
 its id and time) and checks the criteria: the session logged, its start and end within 1 s of the fixture's own, its
 first silenced state and whether it was ever silenced the same as the fixture's own reading, the fixture among the
@@ -91,8 +99,11 @@ sensor (every case but the two-app ones and the phone's own call, whose call app
 sessions during a call, not logged as use while the screen was off without a call. A session under the phone's own
 modes (`MODE_IN_CALL`, `MODE_CALL_SCREENING`, `MODE_CALL_REDIRECT`) is a call; one under `MODE_IN_COMMUNICATION` is a
 call where, in each whole 5-second window of the session, one app other than Advanced sent and received at least 10
-packets and 1 KB each way in the engine's trace (ADR 0060 decision 1's first proposal). A use Android refused must
-leave no session. Sessions the fixture did not make are listed apart. `sweep.tsv` gives the rule's verdict on each
+packets and 1 KB each way in the engine's trace (ADR 0060 decision 1's first proposal), and did both in at least four of
+the window's five seconds: a call's media flows every second, an app's exchange comes in bursts (the case
+`comm-burst-off`: 30 datagrams each way in 150 ms, once every 5 s). The proposal without that steadiness is kept beside
+it in `rule.tsv` and the sweep. A use Android refused must leave no session; a camera Android opened and then cut is a
+use, from its open to the cut. Sessions the fixture did not make are listed apart. `sweep.tsv` gives the rule's verdict on each
 communication case under other thresholds (3 to 40 packets, 256 B to 4 KB, windows of 2, 5 and 10 s).
 
 The trace counts what passes the engine's one counting place for an app's bytes: a UDP datagram is one event, so its
@@ -238,3 +249,5 @@ Pending the runs.
   project's own ends is the fixture and the lab's peer, in a voice call's rhythm; a real call through Jitsi or Meet is
   the A40's case.
 - Makers other than Samsung, the A40 being the lab's only maker's phone.
+- An app with an accessibility service on, as a recorder: the lab has none, so its place in the candidates' order
+  against an app just left is not measured (ADR 0060's lane-2 check with real recording apps).

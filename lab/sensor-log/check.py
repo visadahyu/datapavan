@@ -29,6 +29,7 @@ It writes `results.tsv` (one row per use), `rule.tsv` (each window of each sessi
 3 when one is not, 2 when the run's files are missing.
 """
 import argparse
+import math
 import os
 import re
 import struct
@@ -41,7 +42,13 @@ PHONE_MODES = {"IN_CALL", "CALL_SCREENING", "CALL_REDIRECT"}
 COMM_MODES = {"IN_COMMUNICATION", "COMMUNICATION_REDIRECT"}
 TOLERANCE_MS = 1000
 WINDOW_MS = 5000
-RULE = (10, 1024)  # packets and bytes each way in a window (ADR 0060, decision 1)
+# ADR 0060 decision 1's rule as BH2's spike sets it: in each 5 s window, one app other than Advanced sent and received at
+# least 10 packets and 1 KB each way, and did both in at least 80 % of the window's seconds (a call's media flows every
+# second; an app's exchange comes in bursts: the case comm-burst-off). The packets are the trace's events, which for UDP
+# are its datagrams (scripts/real-apps/FORMAT.md, section 1). RULE_PROPOSED is the ADR's first proposal, with no
+# steadiness, which the sweep keeps beside it.
+RULE = (10, 1024, 0.8)
+RULE_PROPOSED = (10, 1024, 0.0)
 
 # The cases, in the order run.sh runs them. alone: the fixture was the only app of the run using a sensor or in a call,
 # so it must be first among the candidates (not so in a phone call, whose call app is a candidate by right); call: the sessions are during a call (the phone's own, or the lab's call between
@@ -78,8 +85,17 @@ CASES = [
     ("comm-upload-tcp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, a one-way upload over TCP"),
     ("echo-normal-off", True, False, "emulator phone", "two-way traffic with no call mode"),
     ("comm-camera-echo-off", True, True, "emulator phone", "MODE_IN_COMMUNICATION, a camera and two-way traffic"),
+    ("comm-burst-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic in one burst each 5 s"),
     ("mode-screening", True, False, "emulator phone fixture", "the fixture asks for MODE_CALL_SCREENING"),
     ("mode-in-call", True, False, "emulator phone fixture", "the fixture asks for MODE_IN_CALL"),
+    # A control, after Android 10's runs of 2026-12-21 left some recordings out of Android's own list: the same cases with
+    # the Google app, whose wake-word listening holds the microphone on the emulators, disabled, then enabled again.
+    ("hotword-off", True, False, "emulator", "the Google app disabled, its wake word no longer listening"),
+    ("nohw-act-voice", True, False, "emulator", "act-voice with the Google app disabled"),
+    ("nohw-act-mic-camera", True, False, "emulator", "act-mic-camera with the Google app disabled"),
+    ("nohw-fgs-mic-on", True, False, "emulator", "fgs-mic-on with the Google app disabled"),
+    ("nohw-mode-in-call", True, False, "emulator", "mode-in-call with the Google app disabled"),
+    ("hotword-on", True, False, "emulator", "the Google app enabled again"),
     ("watch-torch", True, False, "phone fixture", "the torch from Quick Settings, watched"),
     ("manual-face", True, False, "manual", "face unlock, by the maintainer"),
     ("manual-call", False, True, "manual", "a call through Jitsi or Meet between the project's own ends, by the maintainer"),
@@ -210,20 +226,27 @@ def modes_within(timeline, start, end, session):
 
 
 def windows(events, start, end, exclude, rule=RULE, window=WINDOW_MS):
-    """Each whole window of [start, end): its index, and per UID (other than exclude) its counts each way."""
+    """Each whole window of [start, end): its index, per UID (other than exclude) its counts each way and the seconds in
+    which it both sent and received, and whether the rule holds in it."""
     out = []
     if end is None or events is None:
         return out
     n = max(1, (end - start) // window)
+    need = math.ceil(rule[2] * window / 1000) if len(rule) > 2 and rule[2] else 0
     for i in range(n):
         lo, hi = start + i * window, start + (i + 1) * window
-        per = {}
+        per, seconds = {}, {}
         for t, uid, down, size in events:
             if lo <= t < hi and uid not in exclude and uid != 0xFFFFFFFF:
-                c = per.setdefault(uid, [0, 0, 0, 0])
+                c = per.setdefault(uid, [0, 0, 0, 0, 0])
                 c[1 if down else 0] += 1
                 c[3 if down else 2] += size
-        holds = any(c[0] >= rule[0] and c[1] >= rule[0] and c[2] >= rule[1] and c[3] >= rule[1] for c in per.values())
+                seconds.setdefault(uid, ({}, {}))[1 if down else 0][(t - lo) // 1000] = True
+        for uid, c in per.items():
+            ups, downs = seconds[uid]
+            c[4] = len(set(ups) & set(downs))
+        holds = any(c[0] >= rule[0] and c[1] >= rule[0] and c[2] >= rule[1] and c[3] >= rule[1] and c[4] >= need
+                    for c in per.values())
         out.append((i, per, holds))
     return out
 
@@ -327,7 +350,10 @@ def check(out, quiet=False):
             end_lo, end_hi = int(u.get("end") or 0), int(u.get("stopped") or 0)
         else:
             lo, hi = int(u.get("open") or 0), int(u.get("opened") or u.get("open") or 0)
-            end_lo, end_hi = int(u.get("close") or 0), int(u.get("closed") or u.get("close") or 0)
+            # The end: the planned close, Android's own cut of a camera it had opened (cut_at), and the close's answer.
+            ends = [int(u.get(k) or 0) for k in ("close", "closed", "cut_at")]
+            ends = [x for x in ends if x > 0] or [0]
+            end_lo, end_hi = min(ends), max(ends)
             candidates = [s for s in sessions if s["kind"] == "camera" and s["key"] == u.get("camera") and s["n"] not in matched
                           and lo - TOLERANCE_MS <= s["start"] <= max(hi, lo) + TOLERANCE_MS]
         if refused:
@@ -422,11 +448,13 @@ def check(out, quiet=False):
             else:
                 counts["calls"][0] += 1
         if mode == "communication" or (events is not None and CASE.get(case, ("", True, False, "", ""))[4].find("traffic") >= 0):
+            proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
                 for uid, c in sorted(per.items()):
                     who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
                     rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
-                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "holds": holds})
+                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "seconds_both": c[4],
+                                      "holds_proposed": proposed.get(i), "holds": holds})
         rows.append(row)
 
     # The manual cases' sessions (run.txt's marks: face unlock, the real call), which the fixture did not make: each
@@ -458,33 +486,36 @@ def check(out, quiet=False):
             else:
                 counts["calls"][0] += 1
         if mode == "communication":
+            proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
                 for uid, c in sorted(per.items()):
                     who = {uid_of[FIX]: "fixture", uid_of[FIX2]: "second"}.get(uid, "other")
                     rule_rows.append({"case": case, "session": s["n"], "window": i, "app": who, "up_packets": c[0],
-                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "holds": holds})
+                                      "down_packets": c[1], "up_bytes": c[2], "down_bytes": c[3], "seconds_both": c[4],
+                                      "holds_proposed": proposed.get(i), "holds": holds})
     unexplained = [s for s in sessions if s["n"] not in matched]
     sweep = []
     if events is not None:
         communication = [(row["case"], next(x for x in sessions if x["n"] == row["observer"])) for row in rows
                          if row.get("call_mode") == "communication" and row.get("observer")]
-        for packets in (3, 5, 10, 20, 40):
-            for size in (256, 1024, 4096):
-                for window in (2000, 5000, 10000):
-                    verdicts = {}
-                    for case, s in communication:
-                        v, _ = verdict(s, timeline, events, exclude, (packets, size), window)
-                        verdicts[case] = v if verdicts.get(case, v) == v else "mixed"
-                    right = sum(1 for c, v in verdicts.items() if (v == "call") == CASE.get(c, ("", True, False))[2])
-                    sweep.append({"packets": packets, "bytes": size, "window_ms": window, "right": right, "of": len(verdicts),
-                                  "verdicts": " ".join(f"{c}={v}" for c, v in sorted(verdicts.items()))})
+        for steady in (0.0, 0.8):
+            for packets in (3, 5, 10, 20, 40):
+                for size in (256, 1024, 4096):
+                    for window in (2000, 5000, 10000):
+                        verdicts = {}
+                        for case, s in communication:
+                            v, _ = verdict(s, timeline, events, exclude, (packets, size, steady), window)
+                            verdicts[case] = v if verdicts.get(case, v) == v else "mixed"
+                        right = sum(1 for c, v in verdicts.items() if (v == "call") == CASE.get(c, ("", True, False))[2])
+                        sweep.append({"packets": packets, "bytes": size, "window_ms": window, "steady": steady, "right": right,
+                                      "of": len(verdicts), "verdicts": " ".join(f"{c}={v}" for c, v in sorted(verdicts.items()))})
 
     write_tsv(os.path.join(out, "results.tsv"), rows, ["case", "pkg", "where", "kind", "source", "camera", "session", "result",
               "error", "observer", "start_delta_ms", "end_delta_ms", "times_ok", "fixture_silenced", "observer_silenced",
               "silenced_ok", "rank", "candidates", "candidates_end", "screen", "call_mode", "verdict", "logged_as", "note"])
     write_tsv(os.path.join(out, "rule.tsv"), rule_rows, ["case", "session", "window", "app", "up_packets", "down_packets",
-              "up_bytes", "down_bytes", "holds"])
-    write_tsv(os.path.join(out, "sweep.tsv"), sweep, ["packets", "bytes", "window_ms", "right", "of", "verdicts"])
+              "up_bytes", "down_bytes", "seconds_both", "holds_proposed", "holds"])
+    write_tsv(os.path.join(out, "sweep.tsv"), sweep, ["packets", "bytes", "window_ms", "steady", "right", "of", "verdicts"])
     lines = [f"run {run_id} kind {kind} sdk {run.get('sdk', '?')} release {run.get('release', '?')} model {run.get('model', '?')}",
              f"build {run.get('build', '?')}", f"trace {'yes' if events is not None else 'no'} events {len(events or [])}"]
     if observed:
@@ -622,6 +653,9 @@ def self_test():
                    f"bytes=1 nonzero=0 result=ok"),
             fx(t0, f"case=act-camera pkg={FIX} where=activity kind=camera camera=0 open={t0 + 60000} opened={t0 + 60300} "
                    f"streaming={t0 + 60500} first_frame={t0 + 60600} close={t0 + 64000} closed={t0 + 64100} frames=40 result=ok"),
+            fx(t0, f"case=bg-camera pkg={FIX} where=background kind=camera camera=0 open={t0 + 80000} opened={t0 + 80030} "
+                   f"streaming={t0 + 80040} first_frame={t0 + 80100} close={t0 + 84000} closed={t0 + 80310} frames=3 stream=ok "
+                   f"cut=error-3 cut_at={t0 + 80300} result=ok"),
             "1.000 1 1 I SensorFixture: fixture run=r0 case=act-mic pkg=x where=activity kind=mic session=99 result=ok\n",
         ]
         with open(os.path.join(out, "fixture.log"), "w") as f:
@@ -644,6 +678,8 @@ def self_test():
             f"mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL candidates={FIX}/in-use/granted candidates_end=-",
             f"sensor-session n=6 kind=camera key=1 start={t0 + 70000} end={t0 + 71000} screen_start=on lock_start=unlocked "
             f"mode_start=NORMAL candidates=-",
+            f"sensor-session n=8 kind=camera key=0 start={t0 + 80032} end={t0 + 80305} screen_start=on lock_start=unlocked "
+            f"mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL candidates={FIX}/recently-used/granted candidates_end=-",
             f"sensor-mode at={t0 + 19000} mode=IN_COMMUNICATION by=listener",
         ]
         with open(os.path.join(out, "observer.txt"), "w") as f:
@@ -660,11 +696,11 @@ def self_test():
         code = check(out, quiet=True)
         summary = open(os.path.join(out, "summary.txt")).read()
         expect = [
-            "PASS 1 every session logged: 5 of 5",
-            "PASS 1 start and end within 1 s: 5 of 5",
+            "PASS 1 every session logged: 6 of 6",
+            "PASS 1 start and end within 1 s: 6 of 6",
             "PASS 2 silenced state right: 4 of 4",
-            "PASS 3 the fixture among the candidates: 5 of 5",
-            "FAIL 3 first where it was the only one: 4 of 5",
+            "PASS 3 the fixture among the candidates: 6 of 6",
+            "FAIL 3 first where it was the only one: 5 of 6",
             "PASS 4 no call logged as screen off without a call: 1 of 1",
             "PASS a use Android refused left no session: 1 of 1",
             "sessions the fixture did not make: 1",
@@ -678,6 +714,17 @@ def self_test():
         rule = open(os.path.join(out, "rule.tsv")).read().splitlines()
         assert any("comm-echo-off\t3\t0\tfixture\t250\t250" in r for r in rule), rule[:3]
         assert "r0" not in results and "session=99" not in results
+        # The rule: a call's steady two-way traffic holds it, as proposed and as set; one burst each window holds the
+        # proposed rule only.
+        steady = [(t0 + k, 5, 10100, 160) for k in range(0, 5000, 20)] + \
+            [(t0 + k + 3, 5, 10100, (1 << 31) | 160) for k in range(0, 5000, 20)]
+        burst = [(t0 + 100 + 5 * k, 6, 10100, 160) for k in range(30)] + \
+            [(t0 + 102 + 5 * k, 6, 10100, (1 << 31) | 160) for k in range(30)]
+        def ev(records):
+            return [(t, uid, bool(bits & (1 << 31)), bits & ((1 << 30) - 1)) for t, _f, uid, bits in records]
+        assert windows(ev(steady), t0, t0 + 5000, set())[0][2] and windows(ev(steady), t0, t0 + 5000, set(), RULE_PROPOSED)[0][2]
+        assert not windows(ev(burst), t0, t0 + 5000, set())[0][2] and windows(ev(burst), t0, t0 + 5000, set(), RULE_PROPOSED)[0][2]
+        assert windows(ev(burst), t0, t0 + 5000, set())[0][1][10100][4] == 1
         # Silence: a state the log held 132 ms before the fixture's first read (A40, two-mic-off) is one it could not
         # see; a state the fixture read that the log never held, or a long one it never read, is a fault.
         assert silence_matches([(4773, True)], [(4591, False), (4723, True)])

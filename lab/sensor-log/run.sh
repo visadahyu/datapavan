@@ -115,7 +115,7 @@ else
     APK1="$FIXTURES/sensor-fixture-lab-phone.apk" APK2="$FIXTURES/sensor-fixture-lab-phone-second.apk"
 fi
 [ -f "$APK1" ] && [ -f "$APK2" ] || die "the fixture is not built: lab/sensor-fixture/build.sh$([ "$KIND" = emulator ] || echo ' --lab-phone')"
-case ,$CASES, in *,comm-echo*|*,comm-sparse*|*,comm-upload*|*,comm-camera-echo*|*,echo-*)
+case ,$CASES, in *,comm-echo*|*,comm-sparse*|*,comm-upload*|*,comm-camera-echo*|*,comm-burst*|*,echo-*)
     [ -n "$PEER" ] || die "the cases with traffic need --peer HOST:PORT" ;;
 esac
 
@@ -220,11 +220,33 @@ for node in re.findall(r"<node [^>]*>", xml):
     ad shell cmd statusbar collapse >/dev/null
 }
 
+# Installs an APK (-g: with its runtime permissions) once Android's package service answers, at most 5 tries 10 s apart:
+# on Android 17's image the system server started again after boot and the install met no package service (the spike
+# workflow's run 50771873617). Each failure's words go to the run's log.
+install_apk() {
+    local grant="" apk out try
+    [ "$1" != -g ] || { grant=-g; shift; }
+    apk=$1
+    for try in 1 2 3 4 5; do
+        if grep -q 'Service package: found' <<<"$(ad shell service check package 2>/dev/null | tr -d '\r')" &&
+            out=$(ad install -r $grant "$apk" 2>&1) && grep -q Success <<<"$out"; then
+            return 0
+        fi
+        echo "== install of $(basename "$apk") failed (try $try of 5): $(tr '\n' ' ' <<<"${out:-no package service}" | cut -c1-200)" >>"$OUT/run.log"
+        out=""
+        sleep 10
+    done
+    return 1
+}
+
 cleanup() {
     [ -z "${LOGCAT:-}" ] || kill "$LOGCAT" 2>/dev/null || true
     for pkg in "$FIX" "$FIX2"; do ad shell am broadcast -n "$pkg/$RCV" --es cmd stop >/dev/null 2>&1 || true; done
     if [ "$KIND" = emulator ]; then
         ad emu gsm cancel "$CALLER" >/dev/null 2>&1 || true
+        ad shell pm enable com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
+        # A run that stopped early keeps the emulator's log for its reason.
+        [ -s "$OUT/logcat.txt" ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
     elif [ "$INSTALLED" = 0 ]; then
         # The phone keeps none of the apps this run installed; those the maintainer installed stay for the next run.
         for pkg in "$FIX" "$FIX2"; do ad uninstall "$pkg" >/dev/null 2>&1 || true; done
@@ -267,7 +289,7 @@ if [ "$INSTALLED" = 1 ]; then
         done
     done
 else
-    for apk in "$APK1" "$APK2"; do ad install -r -g "$apk" >/dev/null || die "the fixture $apk did not install"; done
+    for apk in "$APK1" "$APK2"; do install_apk -g "$apk" || die "the fixture $apk did not install"; done
 fi
 if [ "$SDK_INT" -ge 37 ]; then
     for pkg in "$FIX" "$FIX2"; do ad shell pm grant "$pkg" android.permission.ACCESS_LOCAL_NETWORK >/dev/null 2>&1 || true; done
@@ -282,7 +304,7 @@ if [ "$KIND" != phone-fixture-only ]; then
             die "the Advanced on the device is not a debug build (--installed)"
     else
         [ -f "$ADVANCED_APK" ] || die "no Advanced debug build at $ADVANCED_APK"
-        ad install -r "$ADVANCED_APK" >/dev/null || die "Advanced's debug build did not install"
+        install_apk "$ADVANCED_APK" || die "Advanced's debug build did not install"
         echo "advanced_sha256 $(sha256sum "$ADVANCED_APK" | cut -d' ' -f1)" >>"$OUT/run.txt"
     fi
     echo "uid_advanced $(uid_of "$ADVANCED")" >>"$OUT/run.txt"
@@ -412,6 +434,22 @@ case_comm_upload_udp_off() { comm comm-upload-udp-off upload-udp communication o
 case_comm_upload_tcp_off() { comm comm-upload-tcp-off upload-tcp communication off; }
 case_echo_normal_off() { comm echo-normal-off echo none off; }
 case_comm_camera_echo_off() { USES=camera comm comm-camera-echo-off echo communication off; }
+case_comm_burst_off() { comm comm-burst-off burst communication off; }
+# The control of Android 10's missing recordings (emulators only): the Google app, whose wake-word listening holds the
+# microphone, disabled for four cases, then enabled again.
+case_hotword_off() {
+    [ "$KIND" = emulator ] || return 0
+    echo "hotword-off $(ad shell pm disable-user --user 0 com.google.android.googlequicksearchbox 2>&1 | tr -d '\r' | tr ' ' _)" >>"$OUT/run.txt"
+    sleep 3
+}
+case_nohw_act_voice() { front "$FIX" nohw-act-voice --es do mic --es source voice; wait_done nohw-act-voice 1 20; }
+case_nohw_act_mic_camera() { front "$FIX" nohw-act-mic-camera --es do mic,camera; wait_done nohw-act-mic-camera 1 30; }
+case_nohw_fgs_mic_on() { fgs nohw-fgs-mic-on mic --es delay 3000; wait_done nohw-fgs-mic-on 1 25; }
+case_nohw_mode_in_call() { fgs nohw-mode-in-call mic --es mode in_call --es delay 2000; wait_done nohw-mode-in-call 1 25; }
+case_hotword_on() {
+    [ "$KIND" = emulator ] || return 0
+    echo "hotword-on $(ad shell pm enable com.google.android.googlequicksearchbox 2>&1 | tr -d '\r' | tr ' ' _)" >>"$OUT/run.txt"
+}
 case_mode_screening() { fgs mode-screening mic --es mode screening --es delay 2000; wait_done mode-screening 1 25; }
 case_mode_in_call() { fgs mode-in-call mic --es mode in_call --es delay 2000; wait_done mode-in-call 1 25; }
 case_watch_torch() {
