@@ -15,7 +15,10 @@ does not hold up on GitHub's runners); on the A40 the real call and face unlock 
 Galaxy A56. The observation is feasible. The call rule is proposed, provisional until the A56's real calls, and took an
 upload over UDP with small, frequent replies for a call (the choices this leaves are the maintainer's); the
 candidates' order is provisional until an accessibility-service fixture is measured (the spike's review, 2026-12-21).
-ADR 0060's amendment for what the spike set waits for the A56's calls, and is the maintainer's to accept.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
+On the Galaxy A56 (Android 17, 2026-12-21) the observer logged every recording and camera of the real calls; the rule
+read every connected WhatsApp and IMO call but one short IMO call as a call, and both of the carrier's calls as no call,
+since the phone's own mode showed `IN_CALL` for their first second only. ADR 0060's amendment for what the spike set is
+the maintainer's to accept, with the choices the A56's calls leave.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
 ## Method
 
@@ -162,7 +165,7 @@ records no identifier of it; it checks the call state before each step that driv
 fixture's own lines and the observer's sessions within the fixture's uses, never the phone's log; and the observer
 shows every other app as `other`.
 
-### The Galaxy A56 (the real calls; prepared, not yet run)
+### The Galaxy A56 (the real calls; run 2026-12-21)
 
 The call cases run on the maintainer's own Galaxy A56 (SM-A566B, Android 17), which keeps its Advanced 0.2.1: on
 2026-12-21 the maintainer chose a lab build beside it over removing it. `-Pdatapavan.labPackage=true` builds Advanced's
@@ -182,8 +185,9 @@ switches 0.2.1's tunnel off, and its Always-on VPN if set, before the session, a
 lab build its own VPN consent and usage access (gone with the app), and starts its tunnel, the trace (with room for
 1,048,576 events) and the observer, which names the call apps (WhatsApp, IMO, the phone's own call screens) besides the
 project's and shows every other app as `other`. For each case it says what the maintainer does, waits for a call's audio
-mode, then reads only the mode until the call ends; the case's window runs from 10 s before the call's mode was first read
-to 5 s after its end. After each call it drains the trace, keeping within the window every app's traffic (the call apps'
+mode (a call already up when the case begins is the case's, since the first session: Results, "The Galaxy A56"), then
+reads only the mode until the call ends; the case's window runs from 10 s before the call's mode was first read to 5 s
+after its end. After each call it drains the trace, keeping within the window every app's traffic (the call apps'
 by their UIDs, every other app's UID replaced) and nothing outside it, and removes the trace's file from the phone. At its
 end it keeps the observer's sessions within the windows, stops the observer, the trace and the lab build's tunnel (never
 during a call), and leaves 0.2.1 as it was. It is the observer's first run on Android 17.
@@ -340,7 +344,8 @@ on what that counter counts.
 bytes and seconds are set from them and the byte term checked against comfort noise: an ordinary voice call; one side
 silent for over 10 s; one side muted; a video call with the camera off and on; a call forced over TCP; a call through a
 chained circumvention tool; and, as a recording that is no call, an app uploading while it records. The first session
-(Method, "The Galaxy A56") runs the first four in WhatsApp and IMO, and one call through the carrier.
+ran on 2026-12-21 (Results, "The Galaxy A56"): what it measured of the rule, and what it means for the choices above,
+are there.
 
 ### Call screening and `MODE_IN_CALL` asked for by an app
 
@@ -431,6 +436,103 @@ service) left no session. No session the fixture did not make was logged.
   2 minutes; the observer logged no camera session and no camera unavailable in that window. Whether face unlock on the A40
   opens a camera Android tells apps of is not known from it.
 
+### The Galaxy A56, real calls (2026-12-21)
+
+Run `r20261221151443` (`build/sensor-log/a56-calls-20261221T151443Z/`): the maintainer's own Galaxy A56 (SM-A566B,
+Android 17, firmware CP2A.260605.016.A566BXXSFDZK1, security patch 2026-11-05), the lab build beside Advanced 0.2.1
+(Method, "The Galaxy A56"), the maintainer making each call from the phone, its screen on in every session; the run
+sent the phone no key or tap, and changed nothing of it but the lab build's own state. It is a real Samsung phone, real
+apps and real calls, and the observer's first run on Android 17.
+
+**How the run went.** The run's own reading of the audio mode, once a second from outside the app, found each call's
+mode at the moment the observer's listener reported it, so the windows were set where the calls were. Its nine drains
+of the trace held 118,361 events, none dropped, and kept 29,753, those within the windows. The observer logged 17
+sessions, 15 of them within the windows; the two others fell in a stretch with no window (below) and were dropped, as the
+phone's rules say. With no fixture there is no independent list to hold the observer to; what it logged agrees with the
+modes the run read and with what the maintainer did. Two faults of the run and the check were found and fixed after it:
+
+- **A call already up when a case began was dropped.** Right after the IMO video call of the fifth window ended, another
+  IMO call began (a ring, then the camera for 127 s and the microphone for 14 min 5 s). The next case waited for the
+  phone to be idle, gave up after 10 minutes, and set no window, so that call's traffic was not kept, and the check judged
+  its sessions on windows without trace (no call in 0 of 168). The run now takes a call already up as the case's, and the
+  check judges a phone's session only over the part inside its window, giving no verdict where less than a window of it
+  was traced (`untraced`). The table below is the check as fixed (its first output is kept beside it,
+  `summary-first-check.txt`).
+- **The calls did not follow the plan,** as the maintainer could make them, so the cases' names are not what each window
+  holds. The check now says what each window shows (the phone's own call mode, the first candidate of each recording and
+  camera); the table names each window by that.
+
+Each window, by what the run shows it was (the call app is the first candidate of every session; the packets and bytes
+are the call app's, each way, per 5-second window):
+
+| Window (planned case) | What it was | What Android reported | Logged | The rule's verdict | Right? |
+|---|---|---|---|---|---|
+| 1 (`call-wa-voice`) | IMO in front, the front camera on, no microphone: a video call begun and dropped before the microphone opened, it seems (not one of the maintainer's calls) | camera 1 for 21 s; `IN_COMMUNICATION` for 22 s; no recording | 1 camera session, IMO first | split, 3 of 4: IMO's traffic (a 12.8 MB download in the first window, then 13 to 58 KB each way) | read in part as a call with no conversation |
+| 2 (`call-wa-silent`) | **the carrier's call** (the maintainer's first call, on the speaker; the other side's voice came with heavy noise, on the carrier's line, which no VPN carries) | `IN_CALL` for 1.0 s, then `IN_COMMUNICATION` to the end; the call state off the hook; Samsung's in-call screen recording `VOICE_COMMUNICATION` for 69 s, from 12 s into the call | 1 recording, the in-call screen first | **no call**, 0 of 13: the recording began under `IN_COMMUNICATION`, and the call's voice passes no VPN | **wrong** |
+| 3 (`call-wa-muted`) | a WhatsApp voice call, 186 s, with stretches where one side was quiet or muted | `IN_COMMUNICATION`; `VOICE_COMMUNICATION` for 8 s, then `MIC` for 177 s | 2 recordings, WhatsApp first | call, 1 of 1 and 35 of 35 | right |
+| 4 (`call-wa-video`) | a WhatsApp call that rang 23 s and was not answered; no camera | `IN_COMMUNICATION`; `VOICE_COMMUNICATION` for 23 s | 1 recording, WhatsApp first | no call, 0 of 4: 12 to 21 packets each way, 0.2 to 1.3 KB, both ways in 4 or 5 of 5 seconds | no conversation; the microphone was open |
+| 5 (`call-imo-voice`) | an IMO video call, 188 s; then the second IMO call above, untraced | camera 1 for 188 s; `VOICE_COMMUNICATION` for 175 s; then a ring (`RINGTONE`), the camera, an audio source numbered 16 for 4 s, and `VOICE_COMMUNICATION` for 14 min | 2 sessions, then 3 | call, 37 of 37 and 34 of 34; the three later sessions `untraced` | right |
+| 6 (`call-imo-silent`) | no window (the fault above) | | | | |
+| 7 (`call-imo-muted`) | an IMO voice call, 18 s | `IN_COMMUNICATION`; `VOICE_COMMUNICATION` for 18 s | 1 recording, IMO first | **split**, 2 of 3: the last window had 24 packets and 0.7 KB down | **wrong** |
+| 8 (`call-imo-video`) | an IMO video call that rang on the A56, 82 s | `RINGTONE`; camera 1 for 85 s; source 16 for 4 s; `VOICE_COMMUNICATION` for 82 s | 3 sessions, IMO first | call, 17 of 17, 1 of 1, 16 of 16 | right |
+| 9 (`call-carrier`) | **the carrier's call** | `IN_CALL` for 1.1 s, then `IN_COMMUNICATION`; the in-call screen recording `VOICE_COMMUNICATION` for 60 s, from 4 s into the call | 1 recording, the in-call screen first | **split**, 1 of 11: the one window that held was IMO's own background traffic (31 and 32 packets, 38 and 25 KB, both ways in 4 of 5 seconds), not the call | **wrong** |
+
+No session was logged with the screen off, so criterion 4 (12 of 12) says nothing here. The planned WhatsApp video call,
+a timed mute and a timed silence, and an IMO voice call of over a minute are not in the run; the quiet stretches of
+window 3 are, without a record of which side was muted and which was silent.
+
+**What the real calls show about the rule.**
+
+- **The phone's own call is not "under the phone's own call mode" on this phone.** In both carrier calls Android 17 on
+  the A56 reported `IN_CALL` for about a second, then `IN_COMMUNICATION` until the call ended, and Samsung's in-call
+  screen held a `VOICE_COMMUNICATION` recording through the call; the call's voice goes over the carrier, so no traffic
+  passes the tunnel. The rule's first clause (a session under `IN_CALL`, `MODE_CALL_SCREENING` or `MODE_CALL_REDIRECT`
+  is a call) never applied, and its traffic clause cannot hold for a carrier call. Read as an episode, from the phone's
+  own call mode to the next `NORMAL` (the check reports it, `phone_episode`, without judging it), both carrier calls are
+  calls, and no messenger session falls in one. The reviewer's major 1 holds here in full: both calls would keep their
+  times and candidates in the history, with the in-call screen named first.
+- **Connected messenger calls met the rule's packets and steadiness with room; the bytes are the thin term.** In every
+  window of every connected call both directions carried at least 23 packets and flowed in all five seconds. WhatsApp's
+  quiet side (this side muted or silent) sent 25 to 33 packets of about 45 bytes; its four quietest windows carried
+  1,112 to 1,330 bytes, 9 to 30 % over the 1 KB term. IMO's quiet side sent 24 packets of about 30 bytes, 0.7 KB, under
+  it, and that window split the 18-second call: the comfort-noise case the review estimated, seen once, on IMO.
+- **No byte term separates the real calls from the ringing.** WhatsApp's unanswered ring carried 12 to 21 packets each
+  way in 4 or 5 of every 5 seconds, so packets and steadiness took it for a call, and only its bytes (0.2 to 1.3 KB) did
+  not. At every byte term from 256 B to 1.5 KB, either a window of the ringing holds or IMO's quiet window fails
+  (`summary.txt`, each session's `bytes_sweep`).
+- **The rule takes any app's traffic, not the recording app's.** In the second carrier call an unrelated app's background
+  exchange met it in one window; in window 1 IMO's own traffic, with the camera on and no microphone, met it in three of
+  four. Judged on the first candidate's own traffic only (`own_app_held`), the carrier call's window no longer holds,
+  and the other verdicts stay the same.
+- **The candidates were right in every session:** the call app first, by its typed foreground service and its screen in
+  use (or its screen alone), Samsung's in-call screen for the carrier's calls. WhatsApp moved its recording from `VOICE_COMMUNICATION` to
+  `MIC` 8 seconds into its call, so the source does not mark a call either; IMO used an audio source numbered 16, which
+  the observer's table of AOSP's sources does not name, for about 4 seconds at each ring.
+
+**What it means for the maintainer's three choices** (after the third run, above; set out, not decided):
+
+- **Whatever is chosen,** the phone's own call is to be followed from its call mode to the next `NORMAL`, or taken from
+  another sign (the phone's in-call screen with its call's foreground service, or the call state, which needs
+  `READ_PHONE_STATE`, a permission Advanced does not ask for), or the carrier's calls on this phone go into the history
+  with their times.
+- **Only the phone's own calls reduced:** the data raise no technical bar. Every messenger session would keep its times
+  and candidates, and the candidates named the messenger first every time, so the history would say when the user talked
+  on WhatsApp or IMO: the record of calls decision 3 meant to avoid.
+- **A test of the replies:** what these calls support is narrower than the choice. A quiet side's packets (WhatsApp's
+  about 45 bytes, IMO's about 30) are as small as an upload's acknowledgements (the emulators' case: 40 bytes), and the
+  bytes do not separate a ring from a quiet call; a test of the recording app's own traffic would have removed the two
+  windows taken from other traffic here. Whether any test of sizes or rhythm tells an acknowledged upload from a quiet
+  side is not shown by these data.
+- **An app's communication mode kept as a call within the day's count only:** every messenger session here would be a
+  call, the split IMO call and the unanswered ring included, so the traffic test's errors go; with them goes the
+  history's detail of every session under the mode, also those that were no conversation (the ring with the microphone
+  open, IMO's camera with no microphone) and an app that sets the mode on purpose (decision 8); "Now" still shows them
+  live.
+
+**A second session** is wanted only if a traffic test stays in the rule (the first two choices with the rule kept): then
+a WhatsApp video call with its camera off and on, a timed mute and a timed silence in each messenger, and an IMO voice
+call of over a minute, with the run as fixed. The lab build needs no change for it.
+
 ## What this means
 
 - **The log is feasible as ADR 0060 decision 1 places it.** In the network part's process, with no permission, the
@@ -452,9 +554,12 @@ service) left no session. No session the fixture did not make was logged.
   same list, so one of them names the wrong app first. The build's rule, from Android's own arbitration and these runs:
   where two sessions overlap and Android silenced one, the session with audio ranks the app in use (or the latest
   started) first and the silenced one the others, with a JVM test and the two-app cases as its check.
-- **The call rule is proposed, provisional until the A56's real calls** (above); an app can claim a call only through
-  `MODE_IN_COMMUNICATION`, and the proposed rule took an acknowledged UDP upload for a call: the maintainer chooses how
-  an app's own communication mode is kept (the choices above).
+- **The call rule is proposed, provisional;** an app can claim a call only through `MODE_IN_COMMUNICATION`, and the
+  proposed rule took an acknowledged UDP upload for a call. On the A56's real calls it read the connected WhatsApp and
+  IMO calls as calls but for one quiet window of a short IMO call, and both carrier calls as no call, since Samsung's
+  Android 17 shows the phone's own call mode for a second only; no byte term separated a quiet call from a ring. The
+  maintainer chooses how an app's own communication mode is kept (the choices above, and what the A56's calls say of
+  them).
 - **Android lets some apps out of sight use a sensor briefly or wholly:** a camera opened and cut within a second on 12,
   15 and 16, a camera for 4 s on 14, and a recording with audio from an app holding a broadcast open on 12 and 14. Each was
   logged as the use it was; such short sessions are real, and the log is right to show them.
@@ -467,8 +572,9 @@ service) left no session. No session the fixture did not make was logged.
 - Apps that target an older API level: the fixture targets 37, so it meets every version's limits on the background
   as a current app does; an app that targets less may be let record where it is not.
 - A real call: on the emulators the phone's own call is the emulator's modem's, and the fixture's synthetic call is the
-  fixture and the lab's peer in a voice call's rhythm. The real call through Jitsi or Meet could not be made with the
-  A40, and the call cases on a phone are to be done on the Galaxy A56 (the maintainer, 2026-12-21; the cases above).
+  fixture and the lab's peer in a voice call's rhythm. The real calls ran on the Galaxy A56 (Results); a WhatsApp video
+  call, a timed mute and silence, an IMO voice call of over a minute, a call forced over TCP and one through a chained
+  tool, and an app uploading while it records did not.
 - Face unlock: on the A40 its one attempt did not unlock and opened no camera the log saw; not measured.
 - Android 17: its emulator did not hold up on GitHub's runners (Where). Its route: one local run of `run.sh` on the gaps
   lab's Android 17 image, which ran there this week, at the maintainer's word and at a time the research lane does not
