@@ -162,7 +162,7 @@ first, on the same terms as one of the platform goes to Google.
 - **On the phone the probe prints less:** the addresses of a tunnel's interface alone, and of the others the transport and how many
   addresses of each family they hold.
 - **Flows** are kept only between the lab's exact addresses, with the lab's names. An app's UID that is not the lab's is not kept:
-  such flows are one count for each step, with no time. A UID of Android's own (below 10000) stays, without its time.
+  such flows are one count for each step, with no time (one that asks for a name of the lab's, a trigger, is kept as `app`). A UID of Android's own (below 10000) stays, without its time.
 - **The check:** `scripts/check-lab-privacy.py` allows a phone's run only the files and the kinds of line that the runner writes,
   and refuses any other address, package, UID, time of day or shape of an identifier. It runs on each session before it counts, at
   promotion, and in CI, and its own test plants what it must refuse.
@@ -187,8 +187,26 @@ Before the first session on the phone, the whole path runs on an emulator of And
 emulator's own network is 10.0.2.0/24, so the route's refusal is read and passed over. The runs say `capture none`, as a phone's
 do; the same sessions are then judged a second time with the emulator's capture beside them. The two readings must give the same
 result words, and the capture must hold no payload and no name of the lab's. A dry run has the purpose `smoke` and names its
-emulator: it is never promoted, and its ledger stays under `build/`. Its result is added here, with its date, before the first
-counted session.
+emulator: it is never promoted, and its ledger stays under `build/`.
+
+**Its result, 2026-12-21** (the tools of commit 45a49ae3d4b4; one emulator of Android 11, revision 16, not restarted between the
+sessions): 16 sessions, 2 of each one-trial behaviour and 5 of each timing one, seconds apart instead of 10 minutes. Each was read
+back as it was found.
+
+| Row | Without the capture | With it | The lab's payloads and names in the capture |
+|---|---|---|---|
+| `proc-net` | `held` | `held` | none |
+| `vpn-seen` | `held` | `held` | none |
+| `loopback` | `held` | `held` | none |
+| `short-lived` UDP | `held`, 98 of 100 | the same | none |
+| `short-lived` TCP | `held`, 98 of 100 | the same | none |
+| `resolver-opportunistic` | `measured`, 100 of 100 | the same | none |
+
+The capture is not blind to them: the same emulator, asked for 7 datagrams and 5 lookups with no tunnel and without the
+phone's mode, showed all 7 and all 5 names, and those are the only ones in it from boot to end. Three more tries, each as it would
+go on a phone: a tunnel whose end came while the probe was sending stopped the step at its next trial, and no payload is in the
+capture; a tunnel's end came on time while the emulator was forced into deep idle with its screen off; and a script killed in
+the middle of a step was refused its next session until `--recover` had removed the apps and read the emulator back.
 
 ## What M6 cannot claim
 
