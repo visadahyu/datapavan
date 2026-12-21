@@ -107,11 +107,12 @@ def read_run(out):
 
 
 def read_fixture(path, run_id):
-    """The fixture's lines of this run, from the log streamed during the run and the dump read at its end
-    (fixture-dump.log beside it), each line once: each a dict of its fields, with `logged` the logcat epoch in ms."""
+    """The fixture's lines of this run, from the log streamed during the run, the lines read at each case's wait
+    (fixture-cases.log) and the dump read at its end (fixture-dump.log), each line once: each a dict of its fields, with `logged` the logcat epoch in ms."""
     uses, seen = [], set()
     lines = []
-    for name in (path, os.path.join(os.path.dirname(path), "fixture-dump.log")):
+    for name in (path, os.path.join(os.path.dirname(path), "fixture-dump.log"),
+                 os.path.join(os.path.dirname(path), "fixture-cases.log")):
         if os.path.exists(name):
             with open(name, encoding="utf-8", errors="replace") as f:
                 lines += f.readlines()

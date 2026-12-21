@@ -66,15 +66,18 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
 
-# adb with the device's serial; a command adb itself fails with 255 (its transport, not the command: the A40's run of
-# 2026-12-21 stopped so at a screen-off) is tried once more, once the device answers again within 30 s.
+# adb with the device's serial. Where a command fails and adb no longer sees the device, it waits up to 3 min for the
+# device and tries once more: the A40 leaves adb for a while when it is unlocked (its USB configuration changes as its
+# storage is opened to the computer), which stopped its runs of 2026-12-21 at their first unlock. A command that fails
+# with the device there (a permission Android 11 does not know, 255) is not tried again.
 ad() {
     local code=0
     "$ADB" -s "$SERIAL" "$@" </dev/null || code=$?
-    [ "$code" = 255 ] || return "$code"
-    [ ! -d "${OUT:-}" ] || echo "== adb failed (255) at: $1 ${2:-} ${3:-}; once more" >>"$OUT/run.log"
-    timeout 30 "$ADB" -s "$SERIAL" wait-for-device </dev/null >/dev/null 2>&1 || true
-    sleep 1
+    [ "$code" != 0 ] || return 0
+    [ "$("$ADB" -s "$SERIAL" get-state </dev/null 2>/dev/null)" != device ] || return "$code"
+    [ ! -d "${OUT:-}" ] || echo "== adb lost the device at: $1 ${2:-} ${3:-}; waiting up to 3 min" >>"$OUT/run.log"
+    timeout 180 "$ADB" -s "$SERIAL" wait-for-device </dev/null >/dev/null 2>&1 || true
+    sleep 2
     "$ADB" -s "$SERIAL" "$@" </dev/null
 }
 say() { echo "== $*" | tee -a "$OUT/run.log"; }
@@ -175,6 +178,8 @@ wait_done() {
     local name=$1 count=$2 bound=$3 i n=0 log
     for i in $(seq 1 "$bound"); do
         log=$(ad logcat -d -v epoch -s SensorFixture:I 2>/dev/null || true)
+        # Kept as read: the streamed log ends where adb loses the device.
+        grep " run=$RUN " <<<"$log" >>"$OUT/fixture-cases.log" || true
         n=$(grep -c " run=$RUN case=$name .*kind=done" <<<"$log" || true)
         [ "$n" -ge "$count" ] && return 0
         sleep 1
