@@ -65,8 +65,8 @@ run in it. On the phone:
   of room makes the session void.
 
 **Nothing is meant to leave the phone.** The probe sends to 10.0.2.2, an address of the emulators' that is nobody's on the
-phone's network, and the observer's tunnel takes that address. A payload of 16 bytes, or a name under `.example`, could still
-leave, if the tunnel fell within a trial. So the probe checks before every trial and lookup that its own network is a VPN, and
+phone's network, and the observer's tunnel takes that address. A payload of 16 bytes, a connection's first
+packet, which carries none, or a name under `.example` could still leave, if the tunnel fell within a trial. So the probe checks before every trial and lookup that its own network is a VPN, and
 stops the step if it is not (the session is void); and a session is refused, and a step is not started, while the phone's own
 network has a route that covers 10.0.2.2.
 

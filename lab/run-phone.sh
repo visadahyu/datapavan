@@ -35,7 +35,8 @@
 # maintainer agreed to (docs/platform-gaps/m6-consent.txt).
 #
 # The phone's traffic stays its own: the observer's tunnel takes the lab's apps alone and forwards nothing. Nothing is meant
-# to leave the phone; a payload of 16 bytes, or a name under .example, could, if the tunnel fell within a trial. The observer's
+# to leave the phone; a payload of 16 bytes, a connection's first packet, or a name under .example could, if the tunnel fell
+# within a trial. The observer's
 # tunnel ends by itself 10 minutes after its start, with nobody there.
 #
 # Nothing unredacted is written, on failure either: every dump is read on the stream, and only a verdict, a count or a
