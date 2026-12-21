@@ -553,39 +553,25 @@ case $BEHAVIOUR in
             refuse "the lab's server's ports (8792, 8793, 8796) are in use: another run uses them" ;;
 esac
 
-# The quiet gate of a timing run (M1's pre-registration, corrected 2026-12-21): the processes other than the run's own,
-# at normal priority, at most 100 % of one thread on the emulator's threads ($CORES) and their SMT siblings, in two
-# samples in a row before boot and around every timing phase. Work niced to 10 or more is left out: on a thread they
-# share, the scheduler gives the emulator's threads, at nice 0, 9 times its weight at nice 10 and 68 times at nice 19.
-# Work niced 1 to 9 counts, wherever on the machine it ran. The machine's one-minute load, the others' use over the
-# whole machine (the gate before the correction) and niced work on the gate's threads are recorded in every sample,
-# never judged. The run's own: the emulator and its children, this script and all it
-# started (adb's calls, the lab's server, logcat). The adb server is not: it serves every device on the machine,
-# another lane's phone too, so its use counts as the others'. On the gate's threads, the run's own time is that of its
-# processes held to them (the emulator, by taskset); any other of its processes that ran there counts as the others',
-# which only makes the gate stricter. A sample is one second, read from /proc.
+# The quiet gate of a timing run (M1's pre-registration, corrected 2026-12-21): the emulator runs in a scope of its
+# own at CPU weight 10000 (every other unit has 100), and at every check around a timing phase the gate reads how long
+# its threads waited for a CPU while runnable since the last check (lab/gaps-lib.sh's quiet_wait_of): at most 5 % of
+# that runnable time (quiet_within), or the boot is "quiet no" and stops (a smoke run only records it). The first check
+# of a boot sets the reading's start. Beside each reading, recorded and never judged: the one-minute load, the
+# processes other than the run's own over the whole machine (the gate before the correction), and the use of the
+# emulator's threads' SMT siblings, which a busy sibling slows and the weight does not govern. The run's own: the
+# emulator and its children, this script and all it started (adb's calls, the lab's server, logcat). The adb server
+# is not: it serves every device on the machine, another lane's phone too, so its use counts as the others'.
 QUIET=yes
 EMU_PID=""
-QUIET_CORES=$(quiet_cores "$CORES")
-quiet_sample() { quiet_sample_of "$QUIET_CORES" "$$" "${EMU_PID:-0}"; }
-# quiet_within, the threshold, and quiet_sample_of, the sample, are lab/gaps-lib.sh's.
+QUIET_SCOPE=""
+QUIET_WEIGHT=10000
+QUIET_SIBLINGS=$(quiet_siblings "$CORES")
+quiet_sample() { quiet_sample_of "$QUIET_SIBLINGS" "$$" "${EMU_PID:-0}"; }
+# quiet_within, quiet_wait_of and quiet_sample_of are lab/gaps-lib.sh's. Before boot the computer is read and
+# recorded only (before 2026-12-21 the run waited there for a quiet computer, at most 20 minutes).
 QUIET_BEFORE=-
-if [ "$TIMING" = yes ]; then
-    deadline=$((SECONDS + 1200))
-    while :; do
-        sample=$(quiet_sample)
-        if quiet_within "$sample"; then
-            sleep 5
-            second=$(quiet_sample)
-            if quiet_within "$second"; then QUIET_BEFORE="$sample then $second"; break; fi
-            sample="$sample then $second"
-        fi
-        if [ "$PURPOSE" = smoke ]; then QUIET_BEFORE="$sample (smoke: recorded only)"; QUIET=no; break; fi
-        [ "$SECONDS" -lt "$deadline" ] || refuse "the computer was not quiet for 20 minutes (quiet gate): $sample"
-        echo "not quiet yet ($sample): the next sample in 60 s" >&2
-        sleep 60
-    done
-fi
+[ "$TIMING" = no ] || QUIET_BEFORE="$(quiet_sample) (recorded)"
 mkdir -p "$OUT" "$KEEP"
 OUT=$(cd "$OUT" && pwd)
 STAGE=boot
@@ -601,28 +587,24 @@ check_alone() {
     ALONE=no
     [ "$MUST_ALONE" = no ] || { echo "another emulator runs ($1), and this run must run alone: run it again" >&2; exit 1; }
 }
-# The quiet gate around a timing phase ($1 names it): a sample, and a second one five seconds later when the first
-# is above the threshold; two above in a row make the run "quiet no", and it stops (a smoke run only records it).
+# The quiet gate around a timing phase ($1 names it): the emulator's threads' waiting since the last check, with the
+# computer's use beside it, recorded on a line of run.txt; above the threshold, the boot is "quiet no" and stops (a
+# smoke run only records it). The first check of a boot sets the reading's start and judges nothing.
 quiet_check() {
     [ "$TIMING" = yes ] || return 0
-    local sample second
-    sample=$(quiet_sample)
-    if ! quiet_within "$sample"; then
-        sleep 5
-        second=$(quiet_sample)
-        sample="$sample then $second"
-        if ! quiet_within "$second"; then
-            echo "quiet_$1 $sample" >>"$OUT/run.txt"
-            QUIET=no
-            [ "$PURPOSE" != smoke ] || return 0
-            echo "quiet no" >>"$OUT/run.txt"
-            LEDGER_EVENT=quiet-no
-            LEDGER_DETAIL="$1: $sample"
-            echo "the computer was not quiet at $1 ($sample): run it again" >&2
-            exit 1
-        fi
-    fi
+    local wait sample
+    wait=$(quiet_wait_of "$QUIET_SCOPE" "$KEEP/quiet-wait.state")
+    sample="$wait $(quiet_sample)"
     echo "quiet_$1 $sample" >>"$OUT/run.txt"
+    case $wait in "wait=- "*) return 0 ;; esac
+    quiet_within "$sample" && return 0
+    QUIET=no
+    [ "$PURPOSE" != smoke ] || return 0
+    echo "quiet no" >>"$OUT/run.txt"
+    LEDGER_EVENT=quiet-no
+    LEDGER_DETAIL="$1: $sample"
+    echo "the emulator waited for a CPU above the quiet gate's threshold at $1 ($sample): run it again" >&2
+    exit 1
 }
 
 # What ran beside the emulator: the load, the memory, the emulators, and the processes that used at least
@@ -785,7 +767,7 @@ echo "== $BEHAVIOUR on Android $ANDROID ($IMAGE), emulator $SERIAL (AVD $AVD), c
     echo "run runs/$ATTEMPT/$(basename "$OUT")"
     beside before
     if [ "$TIMING" = yes ]; then
-        echo "quiet_threshold cores=$QUIET_CORES not-niced-others<=100% (load1, other and niced recorded; corrected 2026-12-21)"
+        echo "quiet_threshold wait<=${QUIET_WAIT_MAX}% (the emulator's threads, in a scope of CPU weight $QUIET_WEIGHT; load1, other and siblings ${QUIET_SIBLINGS:--} recorded; corrected 2026-12-21)"
         echo "quiet_before $QUIET_BEFORE"
     fi
 } >"$OUT/run.txt"
@@ -801,9 +783,27 @@ sed -i -e "s/^hw.ramSize=.*/hw.ramSize=$RAM_MB/" -e 's/^hw.cpu.ncore=.*/hw.cpu.n
 # publishes. TZ=UTC for the emulator's own process too: its capture's timestamps were off the host's clock by the
 # host's offset from UTC (the smoke runs of 2026-12-15), as a start time taken from the clock's date by the process's
 # local zone would be; lockdown's readers check that clock against the p0 marker in any case.
-TZ=UTC taskset -c "$CORES" "$EMULATOR" -avd "$AVD" -port "$PORT" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$KEEP/capture.pcap" \
-    -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none >"$KEEP/emulator.log" 2>&1 &
+# A timing run's emulator in a scope of its own at the quiet gate's weight (in_scope keeps the process, so $! is it).
+if [ "$TIMING" = yes ]; then
+    in_scope "$QUIET_WEIGHT" env TZ=UTC taskset -c "$CORES" "$EMULATOR" -avd "$AVD" -port "$PORT" -no-snapshot -wipe-data \
+        -timezone Etc/UTC -tcpdump "$KEEP/capture.pcap" -no-window -gpu swiftshader_indirect -no-boot-anim \
+        -camera-back none -camera-front none >"$KEEP/emulator.log" 2>&1 &
+else
+    TZ=UTC taskset -c "$CORES" "$EMULATOR" -avd "$AVD" -port "$PORT" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$KEEP/capture.pcap" \
+        -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none >"$KEEP/emulator.log" 2>&1 &
+fi
 EMU_PID=$!
+if [ "$TIMING" = yes ]; then
+    # The scope and its weight, read back: a timing run whose emulator is not in a scope of that weight stops.
+    for _ in $(seq 1 20); do
+        QUIET_SCOPE=$(cgroup_dir "$EMU_PID")
+        case $QUIET_SCOPE in *.scope) break ;; esac
+        sleep 0.5
+    done
+    weight=$(cat "$QUIET_SCOPE/cpu.weight" 2>/dev/null || echo none)
+    echo "quiet_scope cpu.weight=$weight" >>"$OUT/run.txt"
+    [ "$weight" = "$QUIET_WEIGHT" ] || { echo "the emulator's scope has CPU weight $weight, not $QUIET_WEIGHT: run it again" >&2; exit 1; }
+fi
 booted=no
 for _ in $(seq 1 150); do
     if [ "$(a shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then booted=yes; break; fi
@@ -1592,6 +1592,8 @@ carried_cache() {
                 cache_state "peer $g" >>"$OUT/cache-$kind.txt"
             done
         done
+        # The last block's reading (corrected 2026-12-21: the gate reads each block's waiting at the next check).
+        quiet_check "cache-$kind-end"
     done
     a shell dumpsys activity service "$NETWORK_SERVICE" dns-uncached off </dev/null >/dev/null
     a shell settings delete global private_dns_mode >/dev/null

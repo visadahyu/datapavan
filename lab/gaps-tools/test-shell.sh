@@ -108,60 +108,89 @@ expect 124 "$code" "a start that never answers ends at its bound"
 contains "$err" "did not return within 1 s" "the bound's line"
 [ $((SECONDS - started)) -lt 10 ] || fail "the bound did not stop the hung start"
 ok
-quiet_within "load=1.50 other=80% cores=80% niced=0%" || fail "a quiet sample"
-quiet_within "load=0.10 other=20% cores=100% niced=0%" || fail "one thread's use exactly is within the gate"
-quiet_within "load=0.10 other=20% cores=101% niced=0%" && fail "others above one thread on the gate's threads"
-quiet_within "load=0.10 other=150% cores=120% niced=0%" && fail "others above one thread, the machine quiet otherwise"
-quiet_within "load=7.50 other=900% cores=40% niced=850%" || fail "the load, the machine's others and niced work are recorded, not judged"
-quiet_within "load=0.10 other=20%" && fail "a sample without the gate's threads (the gate before 2026-12-21) is never quiet"
-quiet_within "load=0.10 other=20% cores=% niced=0%" && fail "a sample with no number for the gate's threads"
+quiet_within "wait=0.4% run=12.0s threads=40 load=7.50 other=900% siblings=600%" ||
+    fail "the load, the machine's others and the siblings are recorded, not judged"
+quiet_within "wait=5.0% run=3.0s threads=40 load=0.10 other=0% siblings=0%" || fail "5 % exactly is within the gate"
+quiet_within "wait=5.1% run=3.0s threads=40 load=0.10 other=0% siblings=0%" && fail "above 5 %, the emulator waited too long"
+quiet_within "wait=12% run=3.0s threads=40" && fail "a share without decimals is read too"
+quiet_within "wait=- run=- threads=40 load=0.10 other=0% siblings=0%" && fail "the first reading judges nothing and is never within"
+quiet_within "wait=none load=0.10 other=0% siblings=0%" && fail "no thread read is never within"
+quiet_within "load=0.10 other=20% cores=20% niced=0%" && fail "a sample of the gate before (no wait) is never within"
+ok
+# The emulator's threads: a scope's cgroup.threads and each thread's schedstat (on-CPU ns, waiting ns, slices).
+mkdir -p "$H/scope" "$H/sched/11" "$H/sched/12" "$H/sched/13"
+printf '11\n12\n' >"$H/scope/cgroup.threads"
+echo "4000000000 100000000 50" >"$H/sched/11/schedstat"
+echo "1000000000 0 20" >"$H/sched/12/schedstat"
+rm -f "$H/wait.state"
+expect "wait=- run=- threads=2" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "the first reading sets the start"
+# 2 s more on a CPU and 0.1 s more waiting: 0.1 of 2.1 s; thread 13, new, is left out of the share.
+printf '11\n12\n13\n' >"$H/scope/cgroup.threads"
+echo "5500000000 180000000 70" >"$H/sched/11/schedstat"
+echo "1500000000 20000000 25" >"$H/sched/12/schedstat"
+echo "9000000000 9000000000 9" >"$H/sched/13/schedstat"
+expect "wait=4.8% run=2.1s threads=2" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "the waiting share since the last reading"
+# From that reading: thread 13 counts now; 1 s on a CPU, 0.2 s waiting in all.
+echo "5500000000 180000000 70" >"$H/sched/11/schedstat"
+echo "1500000000 20000000 25" >"$H/sched/12/schedstat"
+echo "10000000000 9200000000 12" >"$H/sched/13/schedstat"
+expect "wait=16.7% run=1.2s threads=3" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "each reading starts from the last"
+: >"$H/scope/cgroup.threads"
+expect "wait=none" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/scope" "$H/wait.state")" "an empty scope"
+expect "wait=none" "$(GAPS_QUIET_PROC="$H/sched" quiet_wait_of "$H/no-scope" "$H/wait.state")" "a scope that cannot be read"
 ok
 mkdir -p "$H/sys/cpu4/topology" "$H/sys/cpu16/topology" "$H/sys/cpu17/topology" "$H/sys/cpu5/topology"
 echo "4,16" >"$H/sys/cpu4/topology/thread_siblings_list"
 echo "4,16" >"$H/sys/cpu16/topology/thread_siblings_list"
 echo "5,17" >"$H/sys/cpu17/topology/thread_siblings_list"
 echo "5,17" >"$H/sys/cpu5/topology/thread_siblings_list"
-expect "4,5,16,17" "$(quiet_cores 16-17 "$H/sys")" "the emulator's threads and their SMT siblings"
-expect "4,16,18" "$(quiet_cores 16,18 "$H/sys")" "a thread with no topology stands alone"
-expect "2,3,4,5,16,17" "$(quiet_cores 2-3,16-17 "$H/sys")" "ranges and single threads, sorted"
+expect "4,5" "$(quiet_siblings 16-17 "$H/sys")" "the emulator's threads' SMT siblings"
+expect "4" "$(quiet_siblings 16,18 "$H/sys")" "a thread with no topology has no sibling"
+expect "" "$(quiet_siblings 4,16 "$H/sys")" "a sibling in the list is not a sibling outside it"
 ok
-# The sample over two fake trees of /proc, one second apart, ticks at 100 a second. On the gate's threads 16 and 17:
-# 160 ticks at normal priority and 40 niced. The emulator (PID 500, the root given, held to 16-17) spent 100 of them;
-# its child 900 (not held) 10, which stays the others' if it ran there. Others: 600 at nice 0 (50), 700 at nice 5 (30,
-# counted wherever it ran), 800 at nice 19 (40, left out).
-fake_proc() { # $1 dir, $2 cpu16 "user nice system", $3 cpu17, then pid:ppid:utime:nice:allowed...
-    local dir=$1 c16=$2 c17=$3 spec pid ppid utime nice allowed
+# The use beside the emulator over two fake trees of /proc, one second apart, ticks at 100 a second: the siblings 4
+# and 5 used 30 + 45 ticks in every column (nice included); others over the machine 50 + 30 + 40 (PIDs 600, 700, 800),
+# the run's own (500 and its child 900) left out.
+fake_proc() { # $1 dir, $2 cpu4 "user nice system", $3 cpu5, then pid:ppid:utime...
+    local dir=$1 c4=$2 c5=$3 spec pid ppid utime
     shift 3
     mkdir -p "$dir"
     {
         echo "cpu  0 0 0 0 0 0 0 0 0 0"
-        echo "cpu0 50 0 50 900 0 0 0 0 0 0"
-        read -r u n s <<<"$c16"; echo "cpu16 $u $n $s 0 0 0 0 0 0 0"
-        read -r u n s <<<"$c17"; echo "cpu17 $u $n $s 0 0 0 0 0 0 0"
+        read -r u n s <<<"$c4"; echo "cpu4 $u $n $s 0 0 0 0 0 0 0"
+        read -r u n s <<<"$c5"; echo "cpu5 $u $n $s 0 0 0 0 0 0 0"
+        echo "cpu16 900 0 900 0 0 0 0 0 0 0"
     } >"$dir/stat"
     echo "6.50 6.00 5.50 3/900 999" >"$dir/loadavg"
     for spec in "$@"; do
-        IFS=: read -r pid ppid utime nice allowed <<<"$spec"
+        IFS=: read -r pid ppid utime <<<"$spec"
         mkdir -p "$dir/$pid"
-        echo "$pid (some (name)) S $ppid 0 0 0 0 0 0 0 0 0 $utime 0 0 0 20 $nice 1 0 0" >"$dir/$pid/stat"
-        printf 'Name:\tx\nCpus_allowed_list:\t%s\n' "$allowed" >"$dir/$pid/status"
+        echo "$pid (some (name)) S $ppid 0 0 0 0 0 0 0 0 0 $utime 0 0 0 20 0 1 0 0" >"$dir/$pid/stat"
     done
 }
-fake_proc "$H/proc1" "1000 500 200" "1000 0 300" 500:1:1000:0:16-17 900:500:100:0:0-23 600:1:100:0:0-23 700:1:100:5:0-23 800:1:100:19:0-23
-fake_proc "$H/proc2" "1080 540 200" "1070 0 310" 500:1:1100:0:16-17 900:500:110:0:0-23 600:1:150:0:0-23 700:1:130:5:0-23 800:1:140:19:0-23
-expect "load=6.50 other=120% cores=90% niced=40%" \
-    "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 16,17 500)" \
-    "the gate's threads less the emulator's own, work niced 1 to 9 added, nice 19 recorded only"
-quiet_within "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 16,17 500)" ||
-    fail "that sample is within the gate"
-# The emulator's own time above the threads' (the reads a moment apart) gives no negative use.
-fake_proc "$H/proc3" "1010 500 200" "1000 0 300" 500:1:1150:0:16-17
-fake_proc "$H/proc5" "1020 500 200" "1000 0 300" 500:1:1300:0:16-17
-expect "load=6.50 other=0% cores=0% niced=0%" \
-    "$(GAPS_QUIET_PROC="$H/proc3" GAPS_QUIET_PROC_AFTER="$H/proc5" quiet_sample_of 16,17 500)" "the own time is capped at the threads'"
-# Without the root, the same work is the others': above the gate.
-expect "load=6.50 other=230% cores=190% niced=40%" \
-    "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 16,17 1)" "a run's own processes are only those under its roots"
+fake_proc "$H/proc1" "100 100 100" "100 100 100" 500:1:1000 900:500:100 600:1:100 700:1:100 800:1:100
+fake_proc "$H/proc2" "110 110 110" "115 115 115" 500:1:1100 900:500:110 600:1:150 700:1:130 800:1:140
+expect "load=6.50 other=120% siblings=75%" \
+    "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of 4,5 500)" \
+    "the machine's others less the run's own, and every use of the siblings"
+expect "load=6.50 other=230% siblings=0%" \
+    "$(GAPS_QUIET_PROC="$H/proc1" GAPS_QUIET_PROC_AFTER="$H/proc2" quiet_sample_of "" 1)" \
+    "no root: every process is the others'; no sibling: none read"
+ok
+# The scope: systemd-run's arguments, and the command kept in place (a fake systemd-run that runs what follows "--").
+mkdir -p "$H/scopebin"
+cat >"$H/scopebin/systemd-run" <<'EOF'
+#!/bin/sh
+echo "systemd-run $*" >"$FAKE_SCOPE_ARGS"
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
+EOF
+chmod +x "$H/scopebin/systemd-run"
+expect "kept" "$( (PATH="$H/scopebin:$PATH" FAKE_SCOPE_ARGS="$H/scope-args" in_scope 10000 echo kept) )" "the command runs in place"
+expect "systemd-run --user --scope --quiet --collect -p CPUWeight=10000 -- echo kept" "$(cat "$H/scope-args")" "the scope's weight"
+expect "/x$(sed -n 's/^0:://p' /proc/$$/cgroup)" "$(cgroup_dir $$ /x)" "a process's cgroup, under the root given"
+expect "" "$(cgroup_dir 0 /x)" "no cgroup for a process that cannot be read"
 ok
 expect com.google.android.permissioncontroller "$(resumed_package <<'EOF'
   mResumedActivity: ActivityRecord{c0ffee u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.ManagePermissionsActivity t12}

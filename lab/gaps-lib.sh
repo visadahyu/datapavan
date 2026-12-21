@@ -42,22 +42,73 @@ new_flows() {
         END { for (id in last) print last[id] }' "$1" - | LC_ALL=C sort
 }
 
-# True when the quiet gate's sample $1 ("load=<l> other=<p>% cores=<p>% niced=<p>%") is within its threshold: the
-# others' use at normal priority on the emulator's threads and their SMT siblings ("cores") at most 100 % of one
-# thread. The load and the others' use over the whole machine, niced work's included, are recorded and not judged
-# (M1's pre-registration, corrected 2026-12-21; before, the load at most 2.0 before boot and "other" at most 100 %). A
-# sample without "cores" is never within it.
+# True when the quiet gate's reading $1 is within its threshold (M1's pre-registration, corrected 2026-12-21): its
+# "wait=<p>%", the share of the time the emulator's threads were runnable that they spent waiting for a CPU since the
+# gate's last check, at most 5 %. A reading without that number (none yet, "-", or no threads) is never within it.
+QUIET_WAIT_MAX=5
 quiet_within() {
-    awk -v sample="$1" 'BEGIN {
+    awk -v sample="$1" -v max="$QUIET_WAIT_MAX" 'BEGIN {
         n = split(sample, f, / +/)
-        for (i = 1; i <= n; i++) if (f[i] ~ /^cores=[0-9]+%$/) { v = f[i]; sub(/^cores=/, "", v); sub(/%$/, "", v); found = 1 }
-        exit !(found && v + 0 <= 100) }'
+        for (i = 1; i <= n; i++) if (f[i] ~ /^wait=[0-9]+(\.[0-9]+)?%$/) { v = f[i]; sub(/^wait=/, "", v); sub(/%$/, "", v); found = 1 }
+        exit !(found && v + 0 <= max + 0) }'
 }
 
-# The quiet gate's sample: one second of the computer's use, as "load=<l> other=<p>% cores=<p>% niced=<p>%", for the
-# gate's threads $1 (quiet_cores's list) and the run's own processes, the trees under the PIDs $2... (lab/run.sh's
-# quiet_sample says what each figure is). It reads /proc; the tests give two trees instead, the first and the second
-# read (GAPS_QUIET_PROC, GAPS_QUIET_PROC_AFTER).
+# The gate's reading of the emulator's threads: those of the cgroup $1 (the emulator's scope; its cgroup.threads),
+# each thread's time on a CPU and time runnable but waiting for one (the kernel's /proc/<tid>/schedstat), summed over
+# the threads present at this reading and at the last one, which the state file $2 keeps. It prints
+# "wait=<p>% run=<s>s threads=<n>": the waiting share of the runnable time since the last reading, the runnable time
+# in seconds, and the threads read; "wait=- ..." at the first reading (no state yet), and "wait=none" when the cgroup
+# has no thread or cannot be read. The tests give their own tree for /proc (GAPS_QUIET_PROC).
+quiet_wait_of() {
+    python3 -I - "$1" "$2" <<'PY'
+import os, sys
+scope, state = sys.argv[1], sys.argv[2]
+proc = os.environ.get("GAPS_QUIET_PROC", "/proc")
+try:
+    with open(f"{scope}/cgroup.threads") as f:
+        tids = [int(x) for x in f.read().split()]
+except (OSError, ValueError):
+    tids = []
+now = {}
+for tid in tids:
+    try:
+        with open(f"{proc}/{tid}/schedstat") as f:
+            on_cpu, waiting = (int(x) for x in f.read().split()[:2])
+    except (OSError, ValueError):
+        continue
+    now[tid] = (on_cpu, waiting)
+if not now:
+    print("wait=none")
+    sys.exit(0)
+last = {}
+try:
+    with open(state) as f:
+        for line in f:
+            tid, on_cpu, waiting = (int(x) for x in line.split())
+            last[tid] = (on_cpu, waiting)
+    first = False
+except OSError:
+    first = True
+with open(state, "w") as f:
+    for tid, (on_cpu, waiting) in sorted(now.items()):
+        f.write(f"{tid} {on_cpu} {waiting}\n")
+if first:
+    print(f"wait=- run=- threads={len(now)}")
+    sys.exit(0)
+both = [t for t in now if t in last]
+on_cpu = sum(now[t][0] - last[t][0] for t in both)
+waiting = sum(now[t][1] - last[t][1] for t in both)
+runnable = on_cpu + waiting
+share = 100 * waiting / runnable if runnable > 0 else 0.0
+print(f"wait={share:.1f}% run={runnable / 1e9:.1f}s threads={len(both)}")
+PY
+}
+
+# The computer's use beside the emulator, recorded with every reading of the gate and never judged: the one-minute
+# load, the CPU of the processes other than the run's own over the whole machine (the gate before 2026-12-21), and the
+# use of the emulator's threads' SMT siblings $1 (quiet_siblings's list), whoever ran there: one second, from /proc.
+# The run's own processes are the trees under the PIDs $2...; the tests give two trees for /proc, the first and the
+# second read (GAPS_QUIET_PROC, GAPS_QUIET_PROC_AFTER).
 quiet_sample_of() {
     python3 -I - "$@" <<'PY'
 import os, sys, time
@@ -68,7 +119,7 @@ def expand(text):
             a, _, b = part.partition("-")
             out.update(range(int(a), int(b or a) + 1))
     return out
-gate = expand(sys.argv[1])
+siblings = expand(sys.argv[1])
 roots = {int(a) for a in sys.argv[2:] if a.isdigit() and int(a) > 0}
 def processes(root):
     out = {}
@@ -81,18 +132,17 @@ def processes(root):
         except OSError:
             continue
         rest = text[text.rindex(")") + 2:].split()
-        out[int(name)] = (int(rest[1]), int(rest[11]) + int(rest[12]), int(rest[16]))
+        out[int(name)] = (int(rest[1]), int(rest[11]) + int(rest[12]))
     return out
 def threads(root):
-    # Per thread: the time at normal priority (user, system, irq, softirq, steal; guest time is inside user) and
-    # niced user time; idle and iowait are left out.
+    # Per thread, every column of use: user, nice, system, irq, softirq, steal (guest time is inside user).
     out = {}
     with open(f"{root}/stat") as f:
         for line in f:
             k = line.split()
             if k[0].startswith("cpu") and k[0] != "cpu":
                 v = [int(x) for x in k[1:9]]
-                out[int(k[0][3:])] = (v[0] + v[2] + v[5] + v[6] + v[7], v[1])
+                out[int(k[0][3:])] = v[0] + v[1] + v[2] + v[5] + v[6] + v[7]
     return out
 first = os.environ.get("GAPS_QUIET_PROC", "/proc")
 second = os.environ.get("GAPS_QUIET_PROC_AFTER", first)
@@ -108,33 +158,16 @@ def ours(pid):
         seen.add(pid)
         pid = parents.get(pid, 0)
     return False
-def held_to_gate(pid):
-    try:
-        with open(f"{second}/{pid}/status") as f:
-            for line in f:
-                if line.startswith("Cpus_allowed_list:"):
-                    return expand(line.split(":", 1)[1]) <= gate
-    except OSError:
-        pass
-    return False
 ticks = os.sysconf("SC_CLK_TCK")
-spent = {p: after[p][1] - before[p][1] for p in after if p in before}
-other = sum(t for p, t in spent.items() if not ours(p))
-own_on_gate = sum(t for p, t in spent.items() if ours(p) and held_to_gate(p))
-normal = sum(cpu_after[c][0] - cpu_before[c][0] for c in gate if c in cpu_after and c in cpu_before)
-niced = sum(cpu_after[c][1] - cpu_before[c][1] for c in gate if c in cpu_after and c in cpu_before)
-# Work niced 1 to 9 is in /proc/stat's niced column; it counts in full, wherever it ran.
-low_niced = sum(t for p, t in spent.items() if not ours(p) and 1 <= after[p][2] <= 9)
-cores = max(0, normal - own_on_gate) + low_niced
-pct = lambda t: round(t * 100 / ticks)
-print(f"load={open(f'{second}/loadavg').read().split()[0]} other={pct(other)}% cores={pct(cores)}% niced={pct(niced)}%")
+other = sum(after[p][1] - before[p][1] for p in after if p in before and not ours(p))
+used = sum(cpu_after[c] - cpu_before[c] for c in siblings if c in cpu_after and c in cpu_before)
+print(f"load={open(f'{second}/loadavg').read().split()[0]} other={round(other * 100 / ticks)}% siblings={round(used * 100 / ticks)}%")
 PY
 }
 
-# The quiet gate's threads: those of the list $1 ("16-23", "0,2-3") and their SMT siblings, as the kernel's topology
-# under $2 (default /sys/devices/system/cpu) gives them, sorted and comma-separated. A thread with no topology file
-# stands alone.
-quiet_cores() {
+# The SMT siblings of the threads in the list $1 ("16-23", "0,2-3") that are not in it, as the kernel's topology under
+# $2 (default /sys/devices/system/cpu) gives them, sorted and comma-separated; empty when there are none.
+quiet_siblings() {
     python3 -I - "$1" "${2:-/sys/devices/system/cpu}" <<'PY'
 import sys
 def expand(text):
@@ -145,15 +178,32 @@ def expand(text):
             out.update(range(int(a), int(b or a) + 1))
     return out
 threads = expand(sys.argv[1])
-cores = set(threads)
+siblings = set()
 for t in threads:
     try:
         with open(f"{sys.argv[2]}/cpu{t}/topology/thread_siblings_list") as f:
-            cores |= expand(f.read())
+            siblings |= expand(f.read())
     except OSError:
         pass
-print(",".join(str(c) for c in sorted(cores)))
+print(",".join(str(c) for c in sorted(siblings - threads)))
 PY
+}
+
+# The command $2... in a transient scope of its own with the CPU weight $1 (cgroup v2's cpu.weight, 1 to 10000; every
+# other unit has 100 unless set), under the user's service manager; the command keeps this process (systemd-run
+# --scope runs it in place), so "$!" is its PID.
+in_scope() {
+    local weight=$1
+    shift
+    exec systemd-run --user --scope --quiet --collect -p "CPUWeight=$weight" -- "$@"
+}
+
+# The cgroup of the process $1, as a directory under $2 (default /sys/fs/cgroup), from /proc/<pid>/cgroup (v2's
+# single line); empty when it cannot be read.
+cgroup_dir() {
+    local path
+    path=$(sed -n 's/^0:://p' "/proc/$1/cgroup" 2>/dev/null || true)
+    if [ -n "$path" ]; then echo "${2:-/sys/fs/cgroup}$path"; fi
 }
 
 # The package of the activity on top of the screen, from `dumpsys activity activities` on stdin: topResumedActivity

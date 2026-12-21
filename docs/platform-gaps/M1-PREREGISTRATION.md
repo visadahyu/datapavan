@@ -589,31 +589,43 @@ ledger, with its date, when the finding is published or moves to route 1.
   `build/gaps-runs/<run>/not-quiet/`, out of the run and its rows; a third `quiet no` of the same boot ends the run,
   which is run again (changed 2026-11-29, before any run: the first rule ended the run at once). Whether a boot is
   quiet does not depend on its result, so making it again selects nothing.
-- **`run.txt` records** `quiet_threshold load1<=2.0 other<=100%` (from 2026-12-21, `quiet_threshold cores=…
-  not-niced-others<=100%`, below), each sample as `quiet_<label> load=… other=…%` (from 2026-12-21 with `cores=…%
-  niced=…%`),
+- **`run.txt` records** `quiet_threshold load1<=2.0 other<=100%` (from 2026-12-21, `quiet_threshold wait<=5%`,
+  below), each sample as `quiet_<label> load=… other=…%` (from 2026-12-21 led by the emulator's `wait=…%`),
   and `quiet yes` or `quiet no`. `GapsRows` refuses a timing M1 run without `quiet yes`; the 2026-11-14 runs, which
   have no such line, are read as they were.
 - A `smoke` run records the gate's samples and never stops on them.
 
-**Corrected on 2026-12-21, at the maintainer's word («قاعده را اصلاح کن»), before M1's last timing row (the cache on
-Android 17) runs.** Its attempts were refused for 12 hours on 2026-12-17 and 18, and again on the morning of
-2026-12-21, by the load threshold, while other projects built and tested on the same computer. The gate above judges
-the whole machine; this computer has 24 threads (12 cores, two threads each), and the run holds its emulator to 8 of
-them with `taskset` (`--cores`, 16-23 by default). Most of the other projects' work was niced (cargo's builds at nice
-19), which the scheduler weighs against the emulator's threads, at nice 0, about 1 to 68 on a thread they share. From
-this day the gate judges what competes with the emulator:
+**Corrected on 2026-12-21, at the maintainer's word, before M1's last timing row (the cache on Android 17) runs.**
+Its attempts were refused for 12 hours on 2026-12-17 and 18, and again on the morning of 2026-12-21, by the load and
+the machine-wide others' thresholds (the ledger's `refused` and `quiet-no` lines of those days), while other projects
+built and tested on the same computer: 24 threads (12 cores, two threads each), of which the run holds its emulator to
+8 with `taskset` (`--cores`, 16-23 by default). The gate above judges the whole machine's use, which is not what slows
+the emulator. From this day it judges the emulator's own waiting (the maintainer chose this form, «گزینه ۱», over
+counting every other process's use on the emulator's threads, which would wait for other projects' builds to end):
 
-- **The threshold:** the use of the processes other than the run's own on the emulator's threads and their SMT
-  siblings (with the default cores, 4-11 and 16-23, the kernel's topology read at each run), at normal priority, at
-  most 100 % of one thread. Work niced 1 to 9 counts in full, wherever on the machine it ran; work niced 10 or more is
-  left out (the scheduler gives a nice-0 thread 9 times its weight at nice 10). The run's own time on those threads is
-  that of its processes held to them (the emulator); any other of its processes that ran there counts as the others',
-  which only makes the gate stricter. The samples, their number, their places and their consequences are as above.
-- **Recorded, not judged:** in every sample, the one-minute load, the others' use over the whole machine (the gate
-  before this correction) and niced work on the gate's threads (`load=… other=…% cores=…% niced=…%`).
-- **What it leaves out:** niced work on an SMT sibling still shares that core with an emulator's thread (the sample's
-  `niced` shows how much), and the memory's bandwidth is not measured.
+- **The emulator's scope:** a timing run starts its emulator in a transient scope of its own, under the user's
+  service manager, with CPU weight 10000 (cgroup v2's `cpu.weight`; every other unit has 100), so that where the
+  emulator's threads and another unit's want the same CPU, the kernel gives the emulator's the larger share, whatever
+  either's nice. The run reads the weight back and stops if it is not 10000 (`quiet_scope cpu.weight=…` in `run.txt`).
+- **The threshold:** at every check, the share of the time the emulator's threads were runnable since the check
+  before that they spent waiting for a CPU, from the kernel's per-thread scheduler statistics
+  (`/proc/<tid>/schedstat`, every thread of the scope), at most 5 %. The checks are where they were (around every step
+  of `short-lived` and of the resolver, at each block of the cache) and one more after the cache's last block, so
+  that every block is read; the first check of a boot sets the start and judges nothing. One reading above 5 % makes
+  the boot `quiet no`, with the consequences above; no second sample is taken, since the reading covers the whole
+  phase. Before boot the run no longer waits: the computer is read and recorded.
+- **Recorded, not judged:** with every reading, the runnable time and the threads it covers, the one-minute load, the
+  CPU of the processes other than the run's own over the whole machine (the gate before this correction), and the use
+  of the emulator's threads' SMT siblings (with the default cores, 4-11), whoever ran there
+  (`wait=…% run=…s threads=… load=… other=…% siblings=…%`).
+- **What it leaves out:** a busy SMT sibling slows the emulator's thread on the same core without making it wait (the
+  `siblings` figure shows it), and the memory's bandwidth is not measured. The waiting share includes the emulator's
+  own threads waiting for each other on its 8 threads, which a quiet computer has too.
+- **A first form of this correction**, committed the same morning and never published, judged the others' use at
+  normal priority on the emulator's threads and their siblings. Its review found that it undercounted when the run
+  itself is niced (the queue's shell was at nice 5) and that its premise, that the kernel weighs niced work far below
+  the emulator, does not hold between cgroups, where each unit's weight decides. Its one attempt
+  (`20261221T075558Z-carried-by-system-api37-cache`) was stopped in its first boot and counts for nothing.
 - **Which rows:** the timing rows run before this day (short-lived and the resolver on Android 10 to 17, the cache on
   10 to 16) ran under the first gate and keep it; the cache on Android 17, and any timing run from this day, runs
   under this one, and its `run.txt` says which (`quiet_threshold`). The rows' rules, exclusions and controls are
