@@ -66,7 +66,17 @@ while [ $# -gt 0 ]; do
 done
 [ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
 
-ad() { "$ADB" -s "$SERIAL" "$@" </dev/null; }
+# adb with the device's serial; a command adb itself fails with 255 (its transport, not the command: the A40's run of
+# 2026-12-21 stopped so at a screen-off) is tried once more, once the device answers again within 30 s.
+ad() {
+    local code=0
+    "$ADB" -s "$SERIAL" "$@" </dev/null || code=$?
+    [ "$code" = 255 ] || return "$code"
+    [ ! -d "${OUT:-}" ] || echo "== adb failed (255) at: $1 ${2:-} ${3:-}; once more" >>"$OUT/run.log"
+    timeout 30 "$ADB" -s "$SERIAL" wait-for-device </dev/null >/dev/null 2>&1 || true
+    sleep 1
+    "$ADB" -s "$SERIAL" "$@" </dev/null
+}
 say() { echo "== $*" | tee -a "$OUT/run.log"; }
 die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
 
@@ -116,7 +126,8 @@ fi
 idle() {
     [ "$KIND" = emulator ] && return 0
     local states
-    states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -)
+    states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -) ||
+        states="unread"
     [ "$states" = 0 ] || die "the phone's call state is '$states', not idle: the run stops and drives nothing"
 }
 screen_on() {
@@ -128,9 +139,9 @@ screen_on() {
         sleep 1
     else
         local i
-        for i in $(seq 1 120); do
+        for i in $(seq 1 300); do
             grep -q 'isKeyguardShowing=true' <<<"$(ad shell dumpsys window | tr -d '\r')" || return 0
-            [ "$i" != 1 ] || say "the phone is locked: unlock it, please (waiting up to 2 min)"
+            [ "$i" != 1 ] || say "the phone is locked: unlock it, please (waiting up to 5 min)"
             sleep 1
         done
         die "the phone stayed locked"
@@ -286,9 +297,10 @@ if [ "$KIND" != phone-fixture-only ]; then
     grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$(ad shell dumpsys connectivity | tr -d '\r')" ||
         die "the network part's tunnel did not come up"
     say "the tunnel is up"
-    trace=$(net lab-trace start)
+    # Only the commands' own lines: the rest of the service's dump names the phone's networks and other apps' UIDs.
+    trace=$(net lab-trace start | grep '^lab-trace' || true)
     say "the engine's trace: ${trace:-no answer}"
-    net sensor-start >"$OUT/observer-start.txt"
+    net sensor-start | grep '^sensor-' >"$OUT/observer-start.txt" || true
     say "the observer: $(paste -sd' ' "$OUT/observer-start.txt")"
     OBSERVED=1
     home
@@ -477,7 +489,7 @@ if [ "$OBSERVED" = 1 ]; then
         net sensor-dump | python3 -I "$HERE/check.py" --phone-filter "$OUT"
     fi
     say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
-    drain=$(net lab-trace drain)
+    drain=$(net lab-trace drain | grep '^lab-trace' || true)
     n=$(sed -n 's/^lab-trace drain-started \([0-9]*\) .*/\1/p' <<<"$drain")
     if [ -n "$n" ]; then
         for _ in $(seq 1 30); do grep -q "^lab-trace drained $n " <<<"$(net lab-trace poll "$n")" && break; sleep 1; done
