@@ -931,7 +931,7 @@ echo "Pkg.Revision=9" >"$SDK/system-images/android-35/google_apis/x86_64/source.
 cat >"$SDK/platform-tools/adb" <<'EOF'
 #!/usr/bin/env bash
 # A fake adb: it answers lab/run.sh's commands for a boot of proc-net. FAKE_PROC=read makes the probe read
-# /proc/net/tcp (not held: a trigger); FAKE_FAIL=uids makes the list of UIDs fail.
+# /proc/net/tcp (not held: a trigger); FAKE_FAIL=uids makes the list of UIDs fail, FAKE_FAIL=shutdown ends the run.
 S=$FAKE_STATE
 [ "${1:-}" != -s ] || shift 2
 cmd=${1:-}
@@ -1065,6 +1065,17 @@ open(sys.argv[1], "ab").write(struct.pack("<4I", t // 1000, t % 1000 * 1000, len
         printf '    pkgFlags=[ SYSTEM HAS_CODE ]\n    privatePkgFlags=[ PRIVILEGED ]\n    install permissions:\n      android.permission.NETWORK_STACK: granted=true\n'
         printf '  Package [org.visadahyu.lab.gapsprobe] (b):\n    appId=10210\n    versionCode=1 minSdk=29 targetSdk=37\n    pkgFlags=[ HAS_CODE ]\n' ;;
     *"--es behaviour proc-net --es step once"*)
+        if [ "${FAKE_FAIL:-}" = shutdown ]; then
+            # The computer shuts down: the boot and its run, this fake's ancestors that are lab/run.sh, get a TERM.
+            p=$PPID
+            runs=()
+            while [ "${p:-1}" -gt 1 ]; do
+                ! tr '\0' ' ' <"/proc/$p/cmdline" | grep -q '/run\.sh proc-net' || runs+=("$p")
+                p=$(sed -n 's/^PPid:[[:space:]]*//p' "/proc/$p/status")
+            done
+            kill -TERM "${runs[@]}"
+            exit 0
+        fi
         {
             for f in tcp tcp6 udp udp6 unix route; do
                 if [ "$f" = tcp ] && [ "${FAKE_PROC:-}" = read ]; then echo "proc-net once file=tcp answer=read lines=7"
@@ -1228,6 +1239,13 @@ expect 1 "$status" "a failed run ($(tail -3 "$H/failed.log"))"
 contains "$(tail -1 "$LEDGER")" ",failed,exit 1 at boot 1 of 2 (none)" "the failed run's ledger line"
 [ -s "$R/build/gaps-out/failed/boot-1/probe.log" ] || fail "the failed boot keeps its probe's lines for the check"
 ok
+
+# A run that a signal ends (the computer shut down) with its last command's status 0: failed, never done.
+run 2 shutdown FAKE_PROC=refused FAKE_FAIL=shutdown
+[ "$status" -ne 0 ] || fail "a run that a signal ended says it is done ($(tail -3 "$H/shutdown.log"))"
+ok
+contains "$(tail -1 "$LEDGER")" ",failed,exit 143 at boot 1 of 2 (none)" "the ledger line of a run that a signal ended"
+run 2 failed-again FAKE_PROC=read FAKE_FAIL=uids
 
 # A boot that fails after its steps ended (its capture's summary): the trigger in what it wrote holds the run.
 held_before=$(wc -l <"$HOLD")
