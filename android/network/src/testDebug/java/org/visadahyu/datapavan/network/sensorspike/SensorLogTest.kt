@@ -137,7 +137,22 @@ class SensorLogTest {
     }
 
     @Test
-    fun anAppLeftAMomentAgoIsTheLastCandidateEvenWithTheScreenOff() {
+    fun anAppJustLeftComesAfterTheServicesAndBeforeTheAssistant() {
+        val ranked = Candidates.rank(
+            input(
+                inUse = mapOf("launcher" to 50L),
+                recent = mapOf("fixture" to 40L),
+                assistant = "assistant",
+                accessibility = setOf("reader"),
+                keyboard = "keys",
+                services = mapOf("music" to (5L to 2)),
+            ),
+        )
+        assertEquals(listOf("launcher", "music", "fixture", "assistant", "reader", "keys"), ranked.map { it.app })
+    }
+
+    @Test
+    fun anAppLeftAMomentAgoIsACandidateEvenWithTheScreenOff() {
         val ranked = Candidates.rank(
             input(interactive = false, keyboard = "keys", recent = mapOf("fixture" to 90L, "older" to 80L), services = mapOf("music" to (5L to 2))),
         )

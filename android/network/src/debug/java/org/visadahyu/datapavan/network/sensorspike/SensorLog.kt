@@ -106,29 +106,32 @@ class SensorLog(private val bound: Int = 4000) {
 }
 
 /**
- * The candidates of a session (ADR 0060, decision 2), ranked, never one named as known. The first proposal's order,
- * which the spike's record discusses: a foreground service whose declared type is the session's sensor, the app in use
- * (only while the screen is interactive), any other foreground service, the assistant, an app with an accessibility
- * service on, and the keyboard in use (only while the screen is interactive); and last, an app whose screen was left
- * within [RECENT_MS], which Android may still let start a recording, and give it silence. Within a tier the latest
- * first. An app that Android says does not hold the sensor's permission goes below every one that does, still listed.
+ * The candidates of a session (ADR 0060, decision 2), ranked, never one named as known. The order, the first proposal's
+ * as BH2's spike's emulator runs of 2026-12-21 set it: a foreground service whose declared type is the session's sensor,
+ * the app in use (only while the screen is interactive), any other foreground service, an app whose screen was left
+ * within [RECENT_MS], the assistant, an app with an accessibility service on, and the keyboard in use (only while the
+ * screen is interactive). An app just left comes before the assistant: on Android 12 to 16 every recording from the
+ * background with no service was the app just left, given audio or silence, and the assistant's own background
+ * listening uses the wake-word source, which Android never lists. Within a tier the latest first. An app that Android
+ * says does not hold the sensor's permission goes below every one that does, still listed.
  */
 object Candidates {
     /** The declared foreground service types (`ServiceInfo`) of the microphone and the camera. */
     const val TYPE_MICROPHONE = 128
     const val TYPE_CAMERA = 64
 
-    /** How long after an app's screen was left it stays a candidate, in the last tier. */
+    /** How long after an app's screen was left it stays a candidate, in its tier. */
     const val RECENT_MS = 120_000L
 
+    /** The tiers, in their order. */
     enum class Reason(val word: String) {
         SERVICE_TYPED("fgs-typed"),
         IN_USE("in-use"),
         SERVICE("fgs"),
+        RECENT("recently-used"),
         ASSISTANT("assistant"),
         ACCESSIBILITY("accessibility"),
         KEYBOARD("keyboard"),
-        RECENT("recently-used"),
     }
 
     /** A candidate: its package, every reason that names it, best first, and whether it holds the permission. */

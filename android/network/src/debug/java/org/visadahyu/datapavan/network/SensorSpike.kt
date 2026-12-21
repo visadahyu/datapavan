@@ -255,8 +255,11 @@ internal object SensorSpike {
 
         /**
          * The usage events from [from] to now, each applied once: those at the edge of the last reading, read again
-         * within [EDGE_MS], are known by their fields and skipped.
+         * within [EDGE_MS], are known by their fields and skipped. Usage access is the package's, declared by the audit's
+         * manifest (`:app`, ADR 0022) and shared by the network process, as StateTracker reads it; where the run has not
+         * granted it, Android refuses the read and the observer says so (`usage=refused`).
          */
+        @SuppressLint("MissingPermission")
         private fun readUsage(from: Long) {
             val until = System.currentTimeMillis()
             val events = try {
