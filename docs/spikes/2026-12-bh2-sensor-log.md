@@ -10,7 +10,7 @@ was off without a call ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-gran
 decision 1's rule for when a session under `MODE_IN_COMMUNICATION` counts as a call, tries call screening, and records
 what face unlock and the torch do on the A40.
 
-**Status: built; the A40's fixture-only rows run (below); the emulators' runs and the A40's rows with the observer are
+**Status: built; the A40's rows run (below), without a call and without face unlock; the emulators' runs are
 pending.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
 ## Method
@@ -129,7 +129,7 @@ largest); which start modes Android refused or silenced; the two-app arbitration
 | 15 | | | | | | | |
 | 16 | | | | | | | |
 | 17 | | | | | | | |
-| A40 (11) | | | | | | | |
+| A40 (11) | 22 of 22 | 22 of 22 | 17 of 17 | 22 of 22 | 16 of 16 | not measured: no call ran (below) | 4 of 4 |
 
 ### Who may record, by start mode
 
@@ -179,7 +179,52 @@ from Quick Settings): Android told the torch's callback "on" and then "off" for 
 available throughout. So on the A40 the torch is not seen as a camera in use: the camera's availability, which the log
 reads, does not change; a torch line in the log would come only from the torch's own callback.
 
-**Face unlock:** pending, with the maintainer (face recognition enrolled, the screen locked and unlocked by face).
+### The A40, with the observer (2026-12-21)
+
+Runs `r20261221101759` (10 sessions; it stopped at the A40's second unlock, below) and `r20261221105748` (the other 14
+cases, 12 sessions and 4 refused uses), the maintainer at the phone: Advanced 0.2.1 replaced for the session by the debug
+build with the observer and the lab trace (at the maintainer's word; 0.2.1 reinstalled after), the fixture installed by
+the maintainer, the screen turned off by the run seven times and unlocked by the maintainer with the PIN each time. Every
+package that was not the project's shows as `other` in the observer's dump; only the sessions within the fixture's own
+uses were kept.
+
+Every criterion held on all of it: 22 sessions logged of 22; start and end within 1 s, 22 of 22; the silenced state right,
+17 of 17 recordings; the fixture among the candidates, 22 of 22, and first in each of the 16 sessions where it was the only
+app of the run using a sensor; each of the 4 uses Android refused (the background's recording and camera, with and with no
+service) left no session. No session the fixture did not make was logged.
+
+- **Times.** The log's start came 17 to 47 ms after the fixture's own; its end 25 to 57 ms after for a recording, and 500
+  to 574 ms for a camera: Android tells that a camera is available again about half a second after it was closed.
+- **Screen off.** A recording started in the activity kept its audio after the screen went off, here as Android said and
+  the log said (`act-mic-screenoff`). The services' recordings and camera with the screen off were logged with the screen
+  off and no call, as they were.
+- **Two at once.** Android gave the app in front audio and the other app's service silence while both recorded, and the
+  second its audio back as soon as the first stopped; the log had each change. The ranking put the silenced service (its
+  declared type the sensor's) above the app in use whose recording Android let through: right as candidates, but the
+  order does not yet use the silence, which this record's results discuss.
+- **The silence over time.** In `two-mic-off` Android gave the second app audio for 132 ms, until the first app's
+  recording began, then silence; the log held both, the fixture read only the silence, since it reads its own state after
+  each 100 ms chunk. The check compares the states over time: each state the fixture read must be the log's within 1 s of
+  the read, and each the log held that the fixture could have read must be one it read; a state held under 300 ms before
+  the fixture's first read is one it could not see.
+- **`MODE_IN_COMMUNICATION` with no traffic** (`comm-none-off`): the fixture set the mode, and its recording with the
+  screen off was logged as use while the screen was off with no call, as it was. No case with traffic ran on the A40: the
+  lab's peer on the lab's computer was not reachable from the phone through the computer's firewall, and the call rule's
+  cases on a phone wait for the A56 (below). The rule is measured on the emulators.
+- **The torch:** the log had only the torch's own callback, on and off, and no camera session; while the fixture had the
+  camera open, the torch was told unavailable.
+- **The A40 and adb.** The A40 leaves adb for a while when it is unlocked, and once stayed listed while its shell answered
+  nothing: the first attended run stopped there. The run waits up to 3 min for the device after such a failure, bounds each
+  command at 90 s and reconnects after a hang (`run.sh`).
+
+**Not measured on the A40.**
+- **The real call** through Jitsi or Meet: the maintainer could not make it with this phone; the call cases on a phone
+  are to be done later on the Galaxy A56, at the maintainer's word of 2026-12-21. So the criterion "no call recorded as
+  use while the screen was off without a call" has no phone row yet; the emulators' rows hold it for the phone's own call
+  and the lab's call.
+- **Face unlock:** in the one attempt the screen was woken at the lock screen and the phone was not unlocked by face within
+  2 minutes; the observer logged no camera session and no camera unavailable in that window. Whether face unlock on the A40
+  opens a camera Android tells apps of is not known from it.
 
 ## What this means
 
