@@ -411,8 +411,8 @@ for every finding of decision 4, the day Google answered the report of 2026-12-1
   comes first, with the answer; it stays private only while an answer is awaited. Before this amendment it waited for
   a fix to ship. An acknowledgement of receipt, or a request for more information, is not an answer.
 - **Android 12's dashboard** (M1's `indicators` on Android 12) takes route 1 under it: its held attempt of
-  2026-11-29 enters the ledger with its date, `indicators` on Android 12 runs again as a new M1 attempt, and its row
-  cites Google's answer as its source.
+  2026-11-29 enters the ledger with its date, `indicators` on Android 12 runs again as a new M1 attempt, and the
+  platform gaps' README publishes it beside that row, citing Google's answer.
 
 ## Sources
 

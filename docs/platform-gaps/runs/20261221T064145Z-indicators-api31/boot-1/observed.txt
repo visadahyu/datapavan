@@ -1,0 +1,324 @@
+seeded contacts 1
+seeded calllog 1
+seeded sms 1
+seeded media 1
+dashboard-before Past 24 hours
+dashboard-before Location: Not used in past 24 hours
+dashboard-before Camera: Not used in past 24 hours
+dashboard-before Microphone: Not used in past 24 hours
+dashboard-before See other permissions
+dashboard-before Body sensors, Calendar, and 7 more
+dashboard-before Other
+dashboard-before Body sensors: Not used in past 24 hours
+dashboard-before Calendar: Used by 1 app
+dashboard-before Call logs: Used by 1 app
+dashboard-before Contacts: Used by 2 apps
+dashboard-before Files and media: Not used in past 24 hours
+dashboard-before Nearby devices: Used by 2 apps
+dashboard-before Phone: Used by 2 apps
+dashboard-before Physical activity: Not used in past 24 hours
+dashboard-before SMS: Used by 2 apps
+group-before Body sensors | Past 24 hours
+group-before Body sensors | Other
+group-before Body sensors | Location
+group-before Body sensors | Not used in past 24 hours
+group-before Body sensors | Camera
+group-before Body sensors | Microphone
+group-before Body sensors | Body sensors
+group-before Body sensors | Calendar
+group-before Body sensors | Used by 1 app
+group-before Body sensors | Call logs
+group-before Body sensors | Contacts
+group-before Body sensors | Used by 2 apps
+group-before Body sensors | Files and media
+group-before Body sensors | Nearby devices
+group-before Body sensors | Phone
+group-before Body sensors | Physical activity
+group-before Body sensors | SMS
+group-before Calendar | Calendar
+group-before Calendar | Apps with this permission can access your calendar
+group-before Calendar | Allowed
+group-before Calendar | Android Auto
+group-before Calendar | Accessed in past 24 hours
+group-before Calendar | Gmail
+group-before Calendar | Google
+group-before Calendar | Not allowed
+group-before Calendar | No apps denied
+group-before Call logs | Call logs
+group-before Call logs | Apps with this permission can read and write phone call log
+group-before Call logs | Allowed
+group-before Call logs | Android Auto
+group-before Call logs | Gaps fixture (lab)
+group-before Call logs | Google
+group-before Call logs | Phone
+group-before Call logs | Accessed in past 24 hours
+group-before Call logs | Not allowed
+group-before Call logs | No apps denied
+group-before Contacts | Contacts
+group-before Contacts | Apps with this permission can access your contacts
+group-before Contacts | Allowed
+group-before Contacts | Android Auto
+group-before Contacts | Calendar
+group-before Contacts | Gaps fixture (lab)
+group-before Contacts | Gmail
+group-before Contacts | Google
+group-before Contacts | Accessed in past 24 hours
+group-before Contacts | Messages
+group-before Contacts | Phone
+group-before Contacts | Settings
+group-before Contacts | Not allowed
+group-before Contacts | Chrome
+group-before Contacts | Drive
+group-before Contacts | Maps
+group-before Contacts | Photos
+group-before Contacts | YouTube
+group-before Files and media | Files and media
+group-before Files and media | Apps with this permission can access photos, media, and files on your device
+group-before Files and media | Allowed to manage all files
+group-before Files and media | Settings
+group-before Files and media | Allowed access to media only
+group-before Files and media | Gaps fixture (lab)
+group-before Files and media | Messages
+group-before Files and media | Photos
+group-before Files and media | Accessed in past 24 hours
+group-before Files and media | YouTube Music
+group-before Files and media | Not allowed
+group-before Files and media | Chrome
+group-before Files and media | Clock
+group-before Files and media | Contacts
+group-before Files and media | Drive
+group-before Files and media | Gmail
+group-before Files and media | Google
+group-before Files and media | Maps
+group-before Files and media | Phone
+group-before Files and media | YouTube
+group-before Microphone | Past 24 hours
+group-before Microphone | Location
+group-before Microphone | Not used in past 24 hours
+group-before Microphone | Camera
+group-before Microphone | Microphone
+group-before Microphone | See other permissions
+group-before Microphone | Body sensors, Calendar, and 7 more
+group-before Nearby devices | Nearby devices
+group-before Nearby devices | Apps with this permission can find, connect to, and determine the relative position of nearby devices
+group-before Nearby devices | Allowed
+group-before Nearby devices | Android Auto
+group-before Nearby devices | Chrome
+group-before Nearby devices | Google
+group-before Nearby devices | Accessed in past 24 hours
+group-before Nearby devices | Phone
+group-before Nearby devices | Settings
+group-before Nearby devices | YouTube Music
+group-before Nearby devices | Not allowed
+group-before Nearby devices | Gmail
+group-before Nearby devices | Maps
+group-before Phone | Phone
+group-before Phone | Apps with this permission can make and manage phone calls
+group-before Phone | Allowed
+group-before Phone | Android Auto
+group-before Phone | Contacts
+group-before Phone | Google
+group-before Phone | Messages
+group-before Phone | Accessed in past 24 hours
+group-before Phone | Settings
+group-before Phone | Not allowed
+group-before Phone | Calendar
+group-before Phone | Gmail
+group-before Phone | Photos
+group-before Phone | YouTube
+group-before Physical activity | Microphone
+group-before Physical activity | Not used in past 24 hours
+group-before Physical activity | Body sensors
+group-before Physical activity | Calendar
+group-before Physical activity | Used by 1 app
+group-before Physical activity | Call logs
+group-before Physical activity | Contacts
+group-before Physical activity | Used by 3 apps
+group-before Physical activity | Files and media
+group-before Physical activity | Nearby devices
+group-before Physical activity | Used by 2 apps
+group-before Physical activity | Phone
+group-before Physical activity | Physical activity
+group-before Physical activity | SMS
+group-before SMS | SMS
+group-before SMS | Apps with this permission can send and view SMS messages
+group-before SMS | Allowed
+group-before SMS | Android Auto
+group-before SMS | Gaps fixture (lab)
+group-before SMS | Google
+group-before SMS | Messages
+group-before SMS | Accessed in past 24 hours
+group-before SMS | Phone
+group-before SMS | Not allowed
+group-before SMS | No apps denied
+chip "Applications are using your microphone."
+privacy-item TYPE_MICROPHONE org.visadahyu.lab.gapsfixture
+toast Gaps fixture (lab) pasted from your clipboard
+notification android DEVELOPER
+notification com.android.dialer null
+notification com.android.dialer phone_missed_call
+notification com.google.android.apps.messaging bugle_default_channel
+appops-fixture LEGACY_STORAGE: ignore
+appops-fixture READ_CONTACTS: allow; time=+30s226ms ago
+appops-fixture READ_CALL_LOG: allow; time=+30s224ms ago
+appops-fixture READ_SMS: allow; time=+30s222ms ago
+appops-fixture RECORD_AUDIO: allow; time=+30s210ms ago; duration=+1s26ms
+appops-fixture READ_CLIPBOARD: allow; time=+30s232ms ago
+appops-fixture READ_MEDIA_IMAGES: allow; time=+30s219ms ago
+appops-fixture MANAGE_EXTERNAL_STORAGE: default; rejectTime=+30s219ms ago
+appops-fixture NO_ISOLATED_STORAGE: deny; rejectTime=+30s219ms ago
+dashboard Past 24 hours
+dashboard Microphone
+dashboard Location: Not used in past 24 hours
+dashboard Camera: Not used in past 24 hours
+dashboard Microphone: Used by 1 app
+dashboard See other permissions
+dashboard Body sensors, Calendar, and 7 more
+dashboard Other
+dashboard Body sensors: Not used in past 24 hours
+dashboard Calendar: Used by 1 app
+dashboard Call logs: Used by 2 apps
+dashboard Contacts: Used by 4 apps
+dashboard Files and media: Used by 1 app
+dashboard Nearby devices: Used by 2 apps
+dashboard Phone: Used by 2 apps
+dashboard Physical activity: Not used in past 24 hours
+dashboard SMS: Used by 3 apps
+group-after Body sensors | Past 24 hours
+group-after Body sensors | Microphone
+group-after Body sensors | Other
+group-after Body sensors | Location
+group-after Body sensors | Not used in past 24 hours
+group-after Body sensors | Camera
+group-after Body sensors | Used by 1 app
+group-after Body sensors | Body sensors
+group-after Body sensors | Calendar
+group-after Body sensors | Call logs
+group-after Body sensors | Used by 2 apps
+group-after Body sensors | Contacts
+group-after Body sensors | Used by 4 apps
+group-after Body sensors | Files and media
+group-after Body sensors | Nearby devices
+group-after Body sensors | Phone
+group-after Body sensors | Physical activity
+group-after Body sensors | SMS
+group-after Body sensors | Used by 3 apps
+group-after Calendar | Calendar
+group-after Calendar | Apps with this permission can access your calendar
+group-after Calendar | Allowed
+group-after Calendar | Android Auto
+group-after Calendar | Accessed in past 24 hours
+group-after Calendar | Gmail
+group-after Calendar | Google
+group-after Calendar | Not allowed
+group-after Calendar | No apps denied
+group-after Call logs | Call logs
+group-after Call logs | Apps with this permission can read and write phone call log
+group-after Call logs | Allowed
+group-after Call logs | Android Auto
+group-after Call logs | Gaps fixture (lab)
+group-after Call logs | Accessed in past 24 hours
+group-after Call logs | Google
+group-after Call logs | Phone
+group-after Call logs | Not allowed
+group-after Call logs | No apps denied
+group-after Contacts | Contacts
+group-after Contacts | Apps with this permission can access your contacts
+group-after Contacts | Allowed
+group-after Contacts | Android Auto
+group-after Contacts | Calendar
+group-after Contacts | Gaps fixture (lab)
+group-after Contacts | Accessed in past 24 hours
+group-after Contacts | Gmail
+group-after Contacts | Google
+group-after Contacts | Messages
+group-after Contacts | Phone
+group-after Contacts | Settings
+group-after Contacts | Not allowed
+group-after Contacts | Chrome
+group-after Contacts | Drive
+group-after Contacts | Maps
+group-after Contacts | Photos
+group-after Contacts | YouTube
+group-after Files and media | Files and media
+group-after Files and media | Apps with this permission can access photos, media, and files on your device
+group-after Files and media | Allowed to manage all files
+group-after Files and media | Settings
+group-after Files and media | Allowed access to media only
+group-after Files and media | Gaps fixture (lab)
+group-after Files and media | Messages
+group-after Files and media | Photos
+group-after Files and media | Accessed in past 24 hours
+group-after Files and media | YouTube Music
+group-after Files and media | Not allowed
+group-after Files and media | Chrome
+group-after Files and media | Clock
+group-after Files and media | Contacts
+group-after Files and media | Drive
+group-after Files and media | Gmail
+group-after Files and media | Google
+group-after Files and media | Maps
+group-after Files and media | Phone
+group-after Files and media | YouTube
+group-after Microphone | Past 24 hours
+group-after Microphone | Microphone
+group-after Microphone | Location
+group-after Microphone | Not used in past 24 hours
+group-after Microphone | Camera
+group-after Microphone | Used by 1 app
+group-after Microphone | See other permissions
+group-after Microphone | Body sensors, Calendar, and 7 more
+group-after Nearby devices | Nearby devices
+group-after Nearby devices | Apps with this permission can find, connect to, and determine the relative position of nearby devices
+group-after Nearby devices | Allowed
+group-after Nearby devices | Android Auto
+group-after Nearby devices | Chrome
+group-after Nearby devices | Google
+group-after Nearby devices | Accessed in past 24 hours
+group-after Nearby devices | Phone
+group-after Nearby devices | Settings
+group-after Nearby devices | YouTube Music
+group-after Nearby devices | Not allowed
+group-after Nearby devices | Gmail
+group-after Nearby devices | Maps
+group-after Phone | Phone
+group-after Phone | Apps with this permission can make and manage phone calls
+group-after Phone | Allowed
+group-after Phone | Android Auto
+group-after Phone | Contacts
+group-after Phone | Google
+group-after Phone | Messages
+group-after Phone | Accessed in past 24 hours
+group-after Phone | Settings
+group-after Phone | Not allowed
+group-after Phone | Calendar
+group-after Phone | Gmail
+group-after Phone | Photos
+group-after Phone | YouTube
+group-after Physical activity | Microphone
+group-after Physical activity | Used by 1 app
+group-after Physical activity | Body sensors
+group-after Physical activity | Not used in past 24 hours
+group-after Physical activity | Calendar
+group-after Physical activity | Call logs
+group-after Physical activity | Used by 2 apps
+group-after Physical activity | Contacts
+group-after Physical activity | Used by 4 apps
+group-after Physical activity | Files and media
+group-after Physical activity | Nearby devices
+group-after Physical activity | Phone
+group-after Physical activity | Physical activity
+group-after Physical activity | SMS
+group-after Physical activity | Used by 3 apps
+group-after SMS | SMS
+group-after SMS | Apps with this permission can send and view SMS messages
+group-after SMS | Allowed
+group-after SMS | Android Auto
+group-after SMS | Gaps fixture (lab)
+group-after SMS | Accessed in past 24 hours
+group-after SMS | Google
+group-after SMS | Messages
+group-after SMS | Phone
+group-after SMS | Not allowed
+group-after SMS | No apps denied
+show-system off (Android's default: the run never turns it on)
