@@ -81,6 +81,32 @@ class QrDecodeTest {
         assertFalse(decode(Triple(pixels, w, h)) is QrDecode.Result.Text)
     }
 
+    /**
+     * Three configurations whose clean codes, drawn as WireGuard's app and the emulator check draw them (level M, a margin
+     * of four modules, no character-set header, six pixels a module), ZXing's detector misread with each of the first
+     * three ways (2026-12-21: 27 of 3,000 random ones on this computer; CI runs 45591465112 and 50533802716, "No QR code
+     * could be read in this picture"): read as a picture that is the code alone, they read back byte for byte, also
+     * drawn light on dark.
+     */
+    @Test
+    fun a_clean_code_the_detector_misreads_reads_as_the_code_alone() {
+        val misread = listOf(
+            "DEq6vFCkQWYDSKNBN4ou0Tb24KD0OZSzgrrxIXfUwU4=" to "eLH+0TrF7jqG7MhKQKE40WjYT5zTGWCYmo3OeAwm0zc=" to "1301 51974",
+            "YIIiqqyje5/e1v3jvYKoAa9hZLzwhecbhVEVntZIl50=" to "ttxTnja0wz13zHcfRpQjO5lGT4B2T5TGauUDVWhJ27U=" to "1392 51904",
+            "lM1E6gn9vqyVCsDbn1o/eI3pprmGE/h852rtpAxON/o=" to "z67FZOFGFH0s5lpTMXudlV8k7mP6Q0KQ/X0fzRbxNgM=" to "1379 51866",
+        )
+        for ((keys, numbers) in misread) {
+            val (mtu, port) = numbers.split(" ")
+            val text = "[Interface]\nPrivateKey = ${keys.first}\nAddress = 10.77.0.4/32, fd77::4/128\nDNS = 10.77.0.1\n" +
+                "MTU = $mtu\n[Peer]\nPublicKey = ${keys.second}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 10.0.2.2:$port\n"
+            for (inverted in listOf(false, true)) {
+                val read = decode(qr(text, scale = 6, inverted = inverted, utf8 = false))
+                assertTrue("$mtu inverted=$inverted: $read", read is QrDecode.Result.Text)
+                assertArrayEquals(text.toByteArray(), (read as QrDecode.Result.Text).bytes)
+            }
+        }
+    }
+
     @Test
     fun a_barcode_that_is_not_a_qr_code_gives_no_text() {
         for (format in listOf(BarcodeFormat.DATA_MATRIX, BarcodeFormat.CODE_128, BarcodeFormat.AZTEC, BarcodeFormat.PDF_417)) {

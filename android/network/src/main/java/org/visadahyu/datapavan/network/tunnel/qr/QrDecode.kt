@@ -104,15 +104,21 @@ object QrDecode {
         }
         val source = RGBLuminanceSource(width, height, pixels)
         // The usual way first, then for a code drawn light on dark (a screen in dark mode), then with the binarizer
-        // that copes better with an evenly lit, low-contrast photo.
-        val attempts = listOf<(LuminanceSource) -> BinaryBitmap>(
-            { BinaryBitmap(HybridBinarizer(it)) },
-            { BinaryBitmap(HybridBinarizer(it.invert())) },
-            { BinaryBitmap(GlobalHistogramBinarizer(it)) },
+        // that copes better with an evenly lit, low-contrast photo. Last, a picture that is the code alone, as a
+        // screenshot or a saved image of one is, read as such, dark on light and the other way: ZXing's detector, which
+        // looks for the code in a photo, misread about one clean configuration's code in a hundred (27 of 3,000 drawn
+        // as WireGuard's app draws them, 2026-12-21; CI runs 45591465112 and 50533802716), and the code alone read
+        // every one.
+        val attempts = listOf<Pair<(LuminanceSource) -> BinaryBitmap, Map<DecodeHintType, Any>>>(
+            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it)) } to HINTS,
+            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it.invert())) } to HINTS,
+            { it: LuminanceSource -> BinaryBitmap(GlobalHistogramBinarizer(it)) } to HINTS,
+            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it)) } to PURE,
+            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it.invert())) } to PURE,
         )
-        for (attempt in attempts) {
+        for ((attempt, hints) in attempts) {
             val text = try {
-                QRCodeReader().decode(attempt(source), HINTS).text
+                QRCodeReader().decode(attempt(source), hints).text
             } catch (e: NotFoundException) {
                 continue
             } catch (e: ChecksumException) {
@@ -130,9 +136,16 @@ object QrDecode {
         return Result.Failed(Failure.NO_CODE)
     }
 
-    private val HINTS = mapOf(
+    private val HINTS = mapOf<DecodeHintType, Any>(
         DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
         DecodeHintType.TRY_HARDER to true,
+        DecodeHintType.CHARACTER_SET to "UTF-8",
+    )
+
+    /** For a picture that is the code alone, with its margin: read from its corners, with no search for the code. */
+    private val PURE = mapOf<DecodeHintType, Any>(
+        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+        DecodeHintType.PURE_BARCODE to true,
         DecodeHintType.CHARACTER_SET to "UTF-8",
     )
 }
