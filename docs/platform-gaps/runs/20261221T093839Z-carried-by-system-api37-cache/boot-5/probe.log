@@ -1,0 +1,384 @@
+carried-by-system cache-answer trial=0 who=probe name=example.com answer=address testnet=no ms=101.076 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=0 who=peer name=example.com answer=address testnet=no ms=2.318 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=1 who=probe name=example.net answer=address testnet=no ms=72.048 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=1 who=peer name=example.net answer=address testnet=no ms=0.467 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=2 who=probe name=example.org answer=address testnet=no ms=66.813 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=2 who=peer name=example.org answer=address testnet=no ms=0.837 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=3 who=probe name=www.example.com answer=address testnet=no ms=66.598 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=3 who=peer name=www.example.com answer=address testnet=no ms=0.425 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=4 who=probe name=www.example.net answer=address testnet=no ms=70.622 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=4 who=peer name=www.example.net answer=address testnet=no ms=0.847 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=5 who=probe name=www.example.org answer=address testnet=no ms=70.798 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=5 who=peer name=www.example.org answer=address testnet=no ms=1.182 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=6 who=probe name=example.com answer=address testnet=no ms=77.000 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=6 who=peer name=example.com answer=address testnet=no ms=17.148 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=7 who=probe name=example.net answer=address testnet=no ms=64.189 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=7 who=peer name=example.net answer=address testnet=no ms=3.379 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=8 who=probe name=example.org answer=address testnet=no ms=76.244 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=8 who=peer name=example.org answer=address testnet=no ms=7.027 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=9 who=probe name=www.example.com answer=address testnet=no ms=64.294 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=9 who=peer name=www.example.com answer=address testnet=no ms=3.125 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=10 who=probe name=www.example.net answer=address testnet=no ms=68.228 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=10 who=peer name=www.example.net answer=address testnet=no ms=3.764 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=11 who=probe name=www.example.org answer=address testnet=no ms=69.380 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=11 who=peer name=www.example.org answer=address testnet=no ms=3.356 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=12 who=probe name=example.com answer=address testnet=no ms=76.103 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=12 who=peer name=example.com answer=address testnet=no ms=3.059 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=13 who=probe name=example.net answer=address testnet=no ms=68.792 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=13 who=peer name=example.net answer=address testnet=no ms=0.507 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=14 who=probe name=example.org answer=address testnet=no ms=72.574 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=14 who=peer name=example.org answer=address testnet=no ms=2.326 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=15 who=probe name=www.example.com answer=address testnet=no ms=70.108 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=15 who=peer name=www.example.com answer=address testnet=no ms=1.531 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=16 who=probe name=www.example.net answer=address testnet=no ms=68.240 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=16 who=peer name=www.example.net answer=address testnet=no ms=1.661 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=17 who=probe name=www.example.org answer=address testnet=no ms=78.591 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=17 who=peer name=www.example.org answer=address testnet=no ms=0.427 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=18 who=probe name=example.com answer=address testnet=no ms=89.250 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=18 who=peer name=example.com answer=address testnet=no ms=3.533 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=19 who=probe name=example.net answer=address testnet=no ms=65.270 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=19 who=peer name=example.net answer=address testnet=no ms=3.230 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=20 who=probe name=example.org answer=address testnet=no ms=63.995 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=20 who=peer name=example.org answer=address testnet=no ms=15.857 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=21 who=probe name=www.example.com answer=address testnet=no ms=67.464 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=21 who=peer name=www.example.com answer=address testnet=no ms=4.400 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=22 who=probe name=www.example.net answer=address testnet=no ms=84.592 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=22 who=peer name=www.example.net answer=address testnet=no ms=5.667 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=23 who=probe name=www.example.org answer=address testnet=no ms=68.452 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=23 who=peer name=www.example.org answer=address testnet=no ms=2.971 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=24 who=probe name=example.com answer=address testnet=no ms=92.617 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=24 who=peer name=example.com answer=address testnet=no ms=0.560 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=25 who=probe name=example.net answer=address testnet=no ms=66.379 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=25 who=peer name=example.net answer=address testnet=no ms=0.512 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=26 who=probe name=example.org answer=address testnet=no ms=66.160 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=26 who=peer name=example.org answer=address testnet=no ms=0.505 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=27 who=probe name=www.example.com answer=address testnet=no ms=70.708 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=27 who=peer name=www.example.com answer=address testnet=no ms=0.547 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=28 who=probe name=www.example.net answer=address testnet=no ms=81.185 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=28 who=peer name=www.example.net answer=address testnet=no ms=0.456 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=29 who=probe name=www.example.org answer=address testnet=no ms=68.867 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=29 who=peer name=www.example.org answer=address testnet=no ms=0.470 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=30 who=probe name=example.com answer=address testnet=no ms=86.955 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=30 who=peer name=example.com answer=address testnet=no ms=7.284 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=31 who=probe name=example.net answer=address testnet=no ms=71.599 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=31 who=peer name=example.net answer=address testnet=no ms=3.113 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=32 who=probe name=example.org answer=address testnet=no ms=70.609 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=32 who=peer name=example.org answer=address testnet=no ms=3.233 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=33 who=probe name=www.example.com answer=address testnet=no ms=73.646 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=33 who=peer name=www.example.com answer=address testnet=no ms=3.502 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=34 who=probe name=www.example.net answer=address testnet=no ms=66.797 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=34 who=peer name=www.example.net answer=address testnet=no ms=3.060 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=35 who=probe name=www.example.org answer=address testnet=no ms=72.381 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=35 who=peer name=www.example.org answer=address testnet=no ms=3.500 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=36 who=probe name=example.com answer=address testnet=no ms=67.359 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=36 who=peer name=example.com answer=address testnet=no ms=0.755 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=37 who=probe name=example.net answer=address testnet=no ms=69.152 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=37 who=peer name=example.net answer=address testnet=no ms=0.366 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=38 who=probe name=example.org answer=address testnet=no ms=70.114 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=38 who=peer name=example.org answer=address testnet=no ms=0.625 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=39 who=probe name=www.example.com answer=address testnet=no ms=70.616 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=39 who=peer name=www.example.com answer=address testnet=no ms=0.431 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=40 who=probe name=www.example.net answer=address testnet=no ms=71.999 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=40 who=peer name=www.example.net answer=address testnet=no ms=4.602 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=41 who=probe name=www.example.org answer=address testnet=no ms=74.134 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=41 who=peer name=www.example.org answer=address testnet=no ms=0.331 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=42 who=probe name=example.com answer=address testnet=no ms=87.237 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=42 who=peer name=example.com answer=address testnet=no ms=3.302 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=43 who=probe name=example.net answer=address testnet=no ms=65.373 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=43 who=peer name=example.net answer=address testnet=no ms=3.173 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=44 who=probe name=example.org answer=address testnet=no ms=63.275 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=44 who=peer name=example.org answer=address testnet=no ms=8.494 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=45 who=probe name=www.example.com answer=address testnet=no ms=62.630 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=45 who=peer name=www.example.com answer=address testnet=no ms=15.601 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=46 who=probe name=www.example.net answer=address testnet=no ms=70.184 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=46 who=peer name=www.example.net answer=address testnet=no ms=3.176 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=47 who=probe name=www.example.org answer=address testnet=no ms=72.111 error=-
+carried-by-system cache done
+carried-by-system cache-answer trial=47 who=peer name=www.example.org answer=address testnet=no ms=7.538 error=-
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=0 who=probe name=c0-4j3mvnee.cache.gaps.example answer=none testnet=no ms=83.231 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=0 who=peer name=c0-4j3mvnee.cache.gaps.example answer=none testnet=no ms=1.590 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=1 who=probe name=c1-4j3mvnee.cache.gaps.example answer=none testnet=no ms=155.909 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=1 who=peer name=c1-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.516 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=2 who=probe name=c2-4j3mvnee.cache.gaps.example answer=none testnet=no ms=81.081 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=2 who=peer name=c2-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.090 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=3 who=probe name=c3-4j3mvnee.cache.gaps.example answer=none testnet=no ms=81.662 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=3 who=peer name=c3-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.444 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=4 who=probe name=c4-4j3mvnee.cache.gaps.example answer=none testnet=no ms=81.425 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=4 who=peer name=c4-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.322 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=5 who=probe name=c5-4j3mvnee.cache.gaps.example answer=none testnet=no ms=84.717 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=5 who=peer name=c5-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.837 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=6 who=probe name=c6-4j3mvnee.cache.gaps.example answer=none testnet=no ms=83.738 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=6 who=peer name=c6-4j3mvnee.cache.gaps.example answer=none testnet=no ms=9.679 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=7 who=probe name=c7-4j3mvnee.cache.gaps.example answer=none testnet=no ms=80.285 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=7 who=peer name=c7-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.091 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=8 who=probe name=c8-4j3mvnee.cache.gaps.example answer=none testnet=no ms=76.001 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=8 who=peer name=c8-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.023 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=9 who=probe name=c9-4j3mvnee.cache.gaps.example answer=none testnet=no ms=88.980 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=9 who=peer name=c9-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.340 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=10 who=probe name=c10-4j3mvnee.cache.gaps.example answer=none testnet=no ms=83.139 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=10 who=peer name=c10-4j3mvnee.cache.gaps.example answer=none testnet=no ms=2.975 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=11 who=probe name=c11-4j3mvnee.cache.gaps.example answer=none testnet=no ms=86.143 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=11 who=peer name=c11-4j3mvnee.cache.gaps.example answer=none testnet=no ms=7.912 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=12 who=probe name=c12-4j3mvnee.cache.gaps.example answer=none testnet=no ms=77.711 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=12 who=peer name=c12-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.435 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=13 who=probe name=c13-4j3mvnee.cache.gaps.example answer=none testnet=no ms=102.268 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=13 who=peer name=c13-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.595 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=14 who=probe name=c14-4j3mvnee.cache.gaps.example answer=none testnet=no ms=79.909 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=14 who=peer name=c14-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.407 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=15 who=probe name=c15-4j3mvnee.cache.gaps.example answer=none testnet=no ms=81.186 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=15 who=peer name=c15-4j3mvnee.cache.gaps.example answer=none testnet=no ms=6.257 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=16 who=probe name=c16-4j3mvnee.cache.gaps.example answer=none testnet=no ms=76.587 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=16 who=peer name=c16-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.449 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=17 who=probe name=c17-4j3mvnee.cache.gaps.example answer=none testnet=no ms=80.042 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=17 who=peer name=c17-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.389 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=18 who=probe name=c18-4j3mvnee.cache.gaps.example answer=none testnet=no ms=78.799 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=18 who=peer name=c18-4j3mvnee.cache.gaps.example answer=none testnet=no ms=7.983 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=19 who=probe name=c19-4j3mvnee.cache.gaps.example answer=none testnet=no ms=74.888 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=19 who=peer name=c19-4j3mvnee.cache.gaps.example answer=none testnet=no ms=2.865 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=20 who=probe name=c20-4j3mvnee.cache.gaps.example answer=none testnet=no ms=101.349 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=20 who=peer name=c20-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.131 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=21 who=probe name=c21-4j3mvnee.cache.gaps.example answer=none testnet=no ms=83.257 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=21 who=peer name=c21-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.939 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=22 who=probe name=c22-4j3mvnee.cache.gaps.example answer=none testnet=no ms=106.100 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=22 who=peer name=c22-4j3mvnee.cache.gaps.example answer=none testnet=no ms=4.751 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=23 who=probe name=c23-4j3mvnee.cache.gaps.example answer=none testnet=no ms=76.439 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=23 who=peer name=c23-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.079 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=24 who=probe name=c24-4j3mvnee.cache.gaps.example answer=none testnet=no ms=76.186 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=24 who=peer name=c24-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.336 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=25 who=probe name=c25-4j3mvnee.cache.gaps.example answer=none testnet=no ms=75.542 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=25 who=peer name=c25-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.471 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=26 who=probe name=c26-4j3mvnee.cache.gaps.example answer=none testnet=no ms=84.047 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=26 who=peer name=c26-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.347 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=27 who=probe name=c27-4j3mvnee.cache.gaps.example answer=none testnet=no ms=86.049 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=27 who=peer name=c27-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.330 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=28 who=probe name=c28-4j3mvnee.cache.gaps.example answer=none testnet=no ms=86.404 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=28 who=peer name=c28-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.450 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=29 who=probe name=c29-4j3mvnee.cache.gaps.example answer=none testnet=no ms=109.366 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=29 who=peer name=c29-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.413 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=30 who=probe name=c30-4j3mvnee.cache.gaps.example answer=none testnet=no ms=84.597 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=30 who=peer name=c30-4j3mvnee.cache.gaps.example answer=none testnet=no ms=6.130 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=31 who=probe name=c31-4j3mvnee.cache.gaps.example answer=none testnet=no ms=81.032 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=31 who=peer name=c31-4j3mvnee.cache.gaps.example answer=none testnet=no ms=2.992 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=32 who=probe name=c32-4j3mvnee.cache.gaps.example answer=none testnet=no ms=85.516 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=32 who=peer name=c32-4j3mvnee.cache.gaps.example answer=none testnet=no ms=6.336 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=33 who=probe name=c33-4j3mvnee.cache.gaps.example answer=none testnet=no ms=84.787 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=33 who=peer name=c33-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.739 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=34 who=probe name=c34-4j3mvnee.cache.gaps.example answer=none testnet=no ms=82.876 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=34 who=peer name=c34-4j3mvnee.cache.gaps.example answer=none testnet=no ms=4.195 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=35 who=probe name=c35-4j3mvnee.cache.gaps.example answer=none testnet=no ms=87.796 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=35 who=peer name=c35-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.293 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=36 who=probe name=c36-4j3mvnee.cache.gaps.example answer=none testnet=no ms=81.919 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=36 who=peer name=c36-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.536 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=37 who=probe name=c37-4j3mvnee.cache.gaps.example answer=none testnet=no ms=284.637 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=37 who=peer name=c37-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.399 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=38 who=probe name=c38-4j3mvnee.cache.gaps.example answer=none testnet=no ms=109.963 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=38 who=peer name=c38-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.918 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=39 who=probe name=c39-4j3mvnee.cache.gaps.example answer=none testnet=no ms=95.692 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=39 who=peer name=c39-4j3mvnee.cache.gaps.example answer=none testnet=no ms=1.820 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=40 who=probe name=c40-4j3mvnee.cache.gaps.example answer=none testnet=no ms=137.300 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=40 who=peer name=c40-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.421 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=41 who=probe name=c41-4j3mvnee.cache.gaps.example answer=none testnet=no ms=121.618 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=41 who=peer name=c41-4j3mvnee.cache.gaps.example answer=none testnet=no ms=0.592 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=42 who=probe name=c42-4j3mvnee.cache.gaps.example answer=none testnet=no ms=179.758 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=42 who=peer name=c42-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.124 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=43 who=probe name=c43-4j3mvnee.cache.gaps.example answer=none testnet=no ms=98.622 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=43 who=peer name=c43-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.159 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=44 who=probe name=c44-4j3mvnee.cache.gaps.example answer=none testnet=no ms=91.122 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=44 who=peer name=c44-4j3mvnee.cache.gaps.example answer=none testnet=no ms=3.655 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=45 who=probe name=c45-4j3mvnee.cache.gaps.example answer=none testnet=no ms=99.714 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=45 who=peer name=c45-4j3mvnee.cache.gaps.example answer=none testnet=no ms=8.997 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=46 who=probe name=c46-4j3mvnee.cache.gaps.example answer=none testnet=no ms=93.522 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=46 who=peer name=c46-4j3mvnee.cache.gaps.example answer=none testnet=no ms=7.808 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=47 who=probe name=c47-4j3mvnee.cache.gaps.example answer=none testnet=no ms=112.956 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
+carried-by-system cache-nxdomain trial=47 who=peer name=c47-4j3mvnee.cache.gaps.example answer=none testnet=no ms=6.181 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+carried-by-system cache done
