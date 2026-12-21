@@ -307,8 +307,16 @@ refuse() {
 }
 # Set once the run's emulator may exist: the cleanup below stops it.
 CLEANUP=""
+# Set at the run's own two ends, a boot's and the whole run's: a script that a signal ends (the computer shut down,
+# 2026-12-15) reaches the trap below with the status of its last command, often 0, and its ledger line said "done".
+COMPLETE=""
 on_exit() {
-    local status=$?
+    local status=$? cut=""
+    if [ "$status" -eq 0 ] && [ -z "$COMPLETE" ]; then
+        status=143
+        cut="ended by a signal before its end, at $STAGE"
+        LEDGER_DETAIL=${LEDGER_DETAIL:-$cut}
+    fi
     # A boot that ends part-way leaves what it wrote readable for the run's trigger check (M1's pre-registration, "The
     # stop rule"): the probe's lines, the apps' UIDs and the window of flows it was reading, before the cleanup.
     [ "$status" -eq 0 ] || [ -z "$CHILD" ] || [ -z "$CLEANUP" ] || partial_output
@@ -325,6 +333,7 @@ on_exit() {
         0:*) ledger done "${LEDGER_DETAIL:-rows in build}" ;;
         *) ledger failed "exit $status at $STAGE${LEDGER_DETAIL:+; $LEDGER_DETAIL}" ;;
     esac
+    [ -z "$cut" ] || exit "$status"
 }
 trap on_exit EXIT
 
@@ -520,6 +529,7 @@ if [ -z "$CHILD" ]; then
     cat "$OUT/rows.csv"
     echo "== done: $OUT, $BOOTS boots (the captures, the emulators' logs and the run's tools: $KEEP); every emulator is stopped and its AVD deleted"
     echo "   promote it after reading its rows: lab/promote.sh $OUT"
+    COMPLETE=yes
     exit 0
 fi
 
@@ -3954,3 +3964,4 @@ if [ "$rows_status" -eq 3 ]; then
 fi
 [ "$rows_status" -eq 0 ] || exit "$rows_status"
 echo "== boot $GAPS_BOOT done: $OUT (the capture and the emulator's log: $KEEP); the emulator $SERIAL is stopped and its AVD deleted"
+COMPLETE=yes
