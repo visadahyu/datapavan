@@ -224,7 +224,9 @@ final class GapsBoots {
                     row.put("observers", observers(behaviour, name, part, ours, theirs, others));
                 }
             }
-            if (phone) row.put("measured", row.get("measured") + "; " + boots.size() + " session" + (boots.size() == 1 ? "" : "s") + " of one phone, not restarted between them");
+            if (phone) row.put("measured", row.get("measured") + "; " + boots.size() + " session" + (boots.size() == 1 ? "" : "s") + " of one phone, not restarted between them"
+                    // Every row of a phone says it (the amendment), loopback's in its own place.
+                    + (boots.get(0).noCapture() && !row.get("measured").contains("; no capture: ") ? "; no capture: the phone gives none" : ""));
             else row.put("measured", row.get("measured") + "; " + boots.size() + " boots, the row from those of "
                     + (primary.equals("advanced") ? "Advanced" : primary.equals("none") ? "all" : "the reference observer"));
             out.add(row);

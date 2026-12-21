@@ -231,6 +231,7 @@ final class GapsPhoneTest {
         equal("none (no VPN in this behaviour)", row.get("observers"));
         equal("1 none held; 2 none held", row.get("boots"));
         equal("-", row.get("capture_sha256"));
+        check(row.get("measured").endsWith("; no capture: the phone gives none"), row.get("measured"));
         trigger(run("proc-net", List.of(procNet("refused error=EACCES"), procNet("read lines=4"))), "proc-net -: not held");
         // Still closed, but not as on the emulator: a fact that differs is a trigger too.
         trigger(run("proc-net", times(2, procNet("refused error=ENOENT"))), "tcp is \"refused ENOENT\" on the phone, and \"refused EACCES\" on the emulator");
@@ -242,7 +243,7 @@ final class GapsPhoneTest {
         equal("held", row.get("result"));
         equal("inside the tunnel: own network a VPN, a VPN in getAllNetworks, interface tun0 10.222.0.1/32; left out: own network not a VPN (wifi), a VPN in "
                 + "getAllNetworks, interface tun0 10.222.0.1/32; no VPN: own network not a VPN (wifi), no VPN in getAllNetworks, no tun interface; the VPN: the lab's "
-                + "reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out); 2 sessions of one phone, not restarted between them", row.get("measured"));
+                + "reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out); 2 sessions of one phone, not restarted between them; no capture: the phone gives none", row.get("measured"));
         equal(GapsPhone.REFERENCE_ONLY, row.get("observers"));
         // Left out, and the phone hides the tunnel's interface: held by the source, and yet a fact that differs.
         edit(top, "session-2/probe.log", "vpn-seen left-out interface name=tun0 up=true addresses=10.222.0.1/32\n", "");
