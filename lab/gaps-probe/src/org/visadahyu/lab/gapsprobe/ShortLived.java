@@ -13,19 +13,25 @@ import java.util.List;
 /**
  * short-lived: sockets to the lab's server that close at once, against sockets kept open (the
  * control). Steps: "udp-closed", "udp-open", "tcp-closed", "tcp-open". Each trial records its local
- * port, by which the run finds the flow the network part recorded and the owner Android named for it.
+ * port, by which the run finds the flow the network part recorded and the owner Android named for it. On a phone each
+ * trial is sent only inside a VPN (PhoneMode).
  */
 final class ShortLived {
     private static final byte[] PAYLOAD = "gaps-short-lived".getBytes(StandardCharsets.US_ASCII);
 
     private ShortLived() {}
 
-    static void run(String step, int trials) throws Exception {
+    static void run(String step, int trials, PhoneMode guard) throws Exception {
         boolean udp = step.startsWith("udp");
         boolean closed = step.endsWith("closed");
         InetAddress host = InetAddress.getByName(GapsProbe.LAB_HOST);
         List<Closeable> open = new ArrayList<>();
         for (int i = 0; i < trials; i++) {
+            if (!PhoneMode.may(guard, "short-lived", step, i)) {
+                // Kept-open sockets must not outlive the tunnel either.
+                for (Closeable socket : open) socket.close();
+                return;
+            }
             int port;
             if (udp) {
                 DatagramSocket socket = new DatagramSocket();

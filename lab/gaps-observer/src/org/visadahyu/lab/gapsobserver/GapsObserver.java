@@ -30,6 +30,8 @@ import android.util.Log;
  *       app; it starts nothing. The stored mode stays lab and lab until a run stores another, so that M1's and M2's
  *       steps, which never store one, see the observer as before.</li>
  * </ul>
+ * Since M6 (the lab's phone) the start also takes "apps" as "peer" (the probe's peer alone), and hands on the extras "phone"
+ * and "lifetime_s", the tunnel's fixed end (ObserverService).
  * Each of these logs "vpn pkg=&lt;package&gt; ..." lines (ObserverService.say), prepare's result included.
  */
 public final class GapsObserver extends Activity {
@@ -67,9 +69,12 @@ public final class GapsObserver extends Activity {
     }
 
     private Intent service() {
-        return new Intent(this, ObserverService.class)
+        Intent service = new Intent(this, ObserverService.class)
                 .putExtra("routes", "all".equals(getIntent().getStringExtra("routes")) ? "all" : "lab")
-                .putExtra("apps", "every".equals(getIntent().getStringExtra("apps")) ? "every" : "lab");
+                .putExtra("apps", ObserverService.takes(getIntent().getStringExtra("apps")));
+        if (getIntent().getBooleanExtra("phone", false)) service.putExtra("phone", true);
+        if (getIntent().hasExtra("lifetime_s")) service.putExtra("lifetime_s", getIntent().getIntExtra("lifetime_s", ObserverService.PHONE_LIFETIME_S));
+        return service;
     }
 
     /** The control of M2's part 2: what Android tells this app about its own VPN network. */

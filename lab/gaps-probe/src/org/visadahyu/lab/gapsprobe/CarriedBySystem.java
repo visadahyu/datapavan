@@ -23,7 +23,8 @@ import java.net.UnknownHostException;
  * exist, built here under a fixed reserved suffix from the trial and the run's token, which is checked first. It
  * logs the answer, whether its addresses are the lab's reference observer's own one alone (192.0.2.1, TEST-NET-1:
  * "testnet=yes", the witness that the reference observer answered the name, directly or through the cache), and how
- * long the lookup took. The probe takes no name from outside (ADR 0048, decision 3).
+ * long the lookup took. The probe takes no name from outside (ADR 0048, decision 3). On a phone each lookup of "resolve"
+ * is made only inside a VPN, and no other step runs (PhoneMode).
  */
 final class CarriedBySystem {
     /** The names of the kind "answer": RFC 2606's second-level names and their www. names. */
@@ -33,10 +34,10 @@ final class CarriedBySystem {
 
     private CarriedBySystem() {}
 
-    static void run(Activity activity, String step, int trials, Intent intent) throws Exception {
+    static void run(Activity activity, String step, int trials, Intent intent, PhoneMode guard) throws Exception {
         if (step.equals("download")) download(activity);
         else if (step.equals("tab")) tab(activity);
-        else if (step.startsWith("resolve")) resolve(step, trials);
+        else if (step.startsWith("resolve")) resolve(step, trials, guard);
         else if (step.equals("cache")) cache(activity, intent.getStringExtra("kind"), intent.getIntExtra("trial", -1), intent.getStringExtra("token"));
     }
 
@@ -108,9 +109,10 @@ final class CarriedBySystem {
         activity.startActivity(view);
     }
 
-    private static void resolve(String step, int trials) throws InterruptedException {
+    private static void resolve(String step, int trials, PhoneMode guard) throws InterruptedException {
         String run = Long.toString(System.nanoTime() & 0xffffffL, 36);
         for (int i = 0; i < trials; i++) {
+            if (!PhoneMode.may(guard, "carried-by-system", step, i)) return;
             String name = "t" + i + "-" + run + ".gaps.example";
             String answer;
             try {
