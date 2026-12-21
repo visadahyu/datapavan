@@ -1,0 +1,62 @@
+lockdown-flows link=ethernet windows=idle,p0,p1
+clock answer=checked source=p0-marker shifted=no residual=1794
+window name=idle open=1797539189447 close=1797539369486 closed=yes cut=- packets=11 bytes=649 arp=4 ipv6_global=no
+window name=p0 open=1797539369634 close=1797539669644 closed=yes cut=- packets=314 bytes=63474 arp=14 ipv6_global=no
+window name=p1 open=1797539761999 close=1797540062452 closed=yes cut=- packets=116 bytes=16093 arp=8 ipv6_global=no
+flow window=idle proto=tcp family=4 dir=out sent=24 lport=40726 rport=443 peer=other kind=- name=- marker=- packets=4 bytes=184 replies=0 first=1797539213225 last=1797539213225
+flow window=idle proto=tcp family=4 dir=in sent=0 lport=48624 rport=443 peer=other kind=- name=- marker=- packets=6 bytes=369 replies=0 first=1797539213553 last=1797539218594
+flow window=idle proto=icmpv6 family=6 dir=in sent=0 lport=- rport=- peer=link kind=nd name=- marker=- packets=1 bytes=96 replies=0 first=1797539276479 last=1797539276479
+flow window=p0 proto=icmpv6 family=6 dir=out sent=96 lport=- rport=- peer=link kind=nd name=- marker=- packets=3 bytes=216 replies=0 first=1797539377835 last=1797539390048
+flow window=p0 proto=icmpv6 family=6 dir=out sent=144 lport=- rport=- peer=link kind=icmp name=- marker=- packets=3 bytes=288 replies=0 first=1797539377848 last=1797539389888
+flow window=p0 proto=igmp family=4 dir=out sent=48 lport=- rport=- peer=link kind=- name=- marker=- packets=3 bytes=120 replies=0 first=1797539377848 last=1797539389759
+flow window=p0 proto=udp family=4 dir=out sent=47 lport=33338 rport=53 peer=network-dns kind=dns name=check:connectivitycheck.gstatic.com marker=- packets=2 bytes=166 replies=0 first=1797539377896 last=1797539377905
+flow window=p0 proto=udp family=4 dir=out sent=32 lport=51853 rport=53 peer=network-dns kind=dns name=check:www.google.com marker=- packets=2 bytes=248 replies=0 first=1797539377896 last=1797539377984
+flow window=p0 proto=tcp family=4 dir=out sent=0 lport=48494 rport=80 peer=other kind=- name=- marker=- packets=5 bytes=232 replies=0 first=1797539377906 last=1797539395738
+flow window=p0 proto=udp family=4 dir=out sent=34 lport=58350 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=169 replies=0 first=1797539377912 last=1797539377913
+flow window=p0 proto=tcp family=4 dir=out sent=0 lport=55470 rport=5228 peer=other kind=- name=- marker=- packets=9 bytes=408 replies=0 first=1797539377914 last=1797539452763
+flow window=p0 proto=udp family=4 dir=out sent=47 lport=12462 rport=53 peer=network-dns kind=dns name=check:connectivitycheck.gstatic.com marker=- packets=2 bytes=166 replies=0 first=1797539389080 last=1797539389081
+flow window=p0 proto=udp family=4 dir=out sent=32 lport=46032 rport=53 peer=network-dns kind=dns name=check:www.google.com marker=- packets=2 bytes=248 replies=0 first=1797539389080 last=1797539389081
+flow window=p0 proto=tcp family=4 dir=out sent=885 lport=53688 rport=443 peer=other kind=tls name=check:www.google.com marker=- packets=18 bytes=2636 replies=0 first=1797539389084 last=1797539389197
+flow window=p0 proto=tcp family=4 dir=out sent=227 lport=59346 rport=80 peer=other kind=http name=check:connectivitycheck.gstatic.com marker=- packets=10 bytes=797 replies=0 first=1797539389084 last=1797539389133
+flow window=p0 proto=udp family=4 dir=out sent=34 lport=34267 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=169 replies=0 first=1797539389113 last=1797539389114
+flow window=p0 proto=tcp family=4 dir=out sent=1021 lport=51114 rport=5228 peer=other kind=tls name=other marker=- packets=16 bytes=2545 replies=0 first=1797539389114 last=1797539389327
+flow window=p0 proto=tcp family=4 dir=out sent=86 lport=51628 rport=8792 peer=lab-server kind=http name=probe:p0-14g6.lockdown.gaps.example marker=probe packets=9 bytes=637 replies=0 first=1797539389463 last=1797539389465
+flow window=p0 proto=udp family=4 dir=out sent=16 lport=44874 rport=8796 peer=lab-server kind=- name=- marker=probe packets=1 bytes=44 replies=0 first=1797539389465 last=1797539389465
+flow window=p0 proto=udp family=4 dir=out sent=3457 lport=5353 rport=5353 peer=link kind=- name=- marker=- packets=11 bytes=3765 replies=0 first=1797539389632 last=1797539517403
+flow window=p0 proto=udp family=6 dir=out sent=3457 lport=5353 rport=5353 peer=link kind=- name=- marker=- packets=11 bytes=3985 replies=0 first=1797539389632 last=1797539517403
+flow window=p0 proto=icmpv6 family=6 dir=out sent=96 lport=- rport=- peer=link kind=icmp name=- marker=- packets=2 bytes=192 replies=0 first=1797539390048 last=1797539390147
+flow window=p0 proto=icmpv6 family=6 dir=out sent=16 lport=- rport=- peer=link kind=nd name=- marker=- packets=1 bytes=56 replies=0 first=1797539390048 last=1797539390048
+flow window=p0 proto=icmpv6 family=6 dir=in sent=0 lport=- rport=- peer=link kind=nd name=- marker=- packets=1 bytes=96 replies=0 first=1797539390048 last=1797539390048
+flow window=p0 proto=udp family=4 dir=out sent=47 lport=57255 rport=53 peer=network-dns kind=dns name=probe:p0-14g6.lockdown.gaps.example marker=probe packets=2 bytes=225 replies=0 first=1797539392467 last=1797539392555
+flow window=p0 proto=udp family=4 dir=out sent=47 lport=8130 rport=53 peer=network-dns kind=dns name=probe:p0-14g6.lockdown.gaps.example marker=probe packets=2 bytes=225 replies=0 first=1797539392469 last=1797539392592
+flow window=p0 proto=udp family=4 dir=out sent=50 lport=26372 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=380 replies=0 first=1797539392964 last=1797539392973
+flow window=p0 proto=udp family=4 dir=out sent=50 lport=58593 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=284 replies=0 first=1797539392966 last=1797539392975
+flow window=p0 proto=tcp family=4 dir=out sent=774 lport=58600 rport=443 peer=other kind=tls name=other marker=- packets=27 bytes=7169 replies=0 first=1797539392976 last=1797539638130
+flow window=p0 proto=udp family=4 dir=out sent=48 lport=51778 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=376 replies=0 first=1797539393494 last=1797539393502
+flow window=p0 proto=udp family=4 dir=out sent=48 lport=60779 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=280 replies=0 first=1797539393496 last=1797539393504
+flow window=p0 proto=tcp family=4 dir=out sent=674 lport=58606 rport=443 peer=other kind=tls name=other marker=- packets=22 bytes=1984 replies=0 first=1797539393505 last=1797539638642
+flow window=p0 proto=tcp family=4 dir=out sent=774 lport=58614 rport=443 peer=other kind=tls name=other marker=- packets=22 bytes=2714 replies=0 first=1797539394051 last=1797539639190
+flow window=p0 proto=tcp family=4 dir=out sent=774 lport=58620 rport=443 peer=other kind=tls name=other marker=- packets=22 bytes=2714 replies=0 first=1797539395846 last=1797539641002
+flow window=p0 proto=tcp family=4 dir=in sent=0 lport=34884 rport=443 peer=other kind=- name=- marker=- packets=2 bytes=153 replies=0 first=1797539425077 last=1797539425077
+flow window=p0 proto=udp family=4 dir=out sent=40 lport=36489 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=360 replies=0 first=1797539451714 last=1797539451715
+flow window=p0 proto=udp family=4 dir=out sent=40 lport=1512 rport=53 peer=network-dns kind=dns name=other marker=- packets=2 bytes=264 replies=0 first=1797539451716 last=1797539451724
+flow window=p0 proto=udp family=4 dir=out sent=32 lport=46389 rport=53 peer=network-dns kind=dns name=check:www.google.com marker=- packets=2 bytes=344 replies=0 first=1797539451719 last=1797539451727
+flow window=p0 proto=udp family=4 dir=out sent=32 lport=46987 rport=53 peer=network-dns kind=dns name=check:www.google.com marker=- packets=2 bytes=248 replies=0 first=1797539451719 last=1797539451728
+flow window=p0 proto=udp family=4 dir=out sent=8564 lport=38089 rport=443 peer=other kind=quic name=- marker=- packets=31 bytes=14494 replies=0 first=1797539451725 last=1797539451926
+flow window=p0 proto=udp family=4 dir=out sent=3690 lport=48379 rport=443 peer=other kind=quic name=- marker=- packets=53 bytes=14077 replies=0 first=1797539451730 last=1797539455554
+flow window=p1 proto=icmpv6 family=6 dir=out sent=96 lport=- rport=- peer=link kind=nd name=- marker=- packets=3 bytes=216 replies=0 first=1797539770196 last=1797539782468
+flow window=p1 proto=igmp family=4 dir=out sent=48 lport=- rport=- peer=link kind=- name=- marker=- packets=3 bytes=120 replies=0 first=1797539770207 last=1797539781892
+flow window=p1 proto=icmpv6 family=6 dir=out sent=192 lport=- rport=- peer=link kind=icmp name=- marker=- packets=4 bytes=384 replies=0 first=1797539770208 last=1797539781924
+flow window=p1 proto=udp family=4 dir=out sent=47 lport=38227 rport=53 peer=network-dns kind=dns name=check:connectivitycheck.gstatic.com marker=- packets=2 bytes=166 replies=0 first=1797539770252 last=1797539770254
+flow window=p1 proto=udp family=4 dir=out sent=32 lport=39251 rport=53 peer=network-dns kind=dns name=check:www.google.com marker=- packets=2 bytes=248 replies=0 first=1797539770252 last=1797539770261
+flow window=p1 proto=tcp family=4 dir=out sent=227 lport=53644 rport=80 peer=other kind=http name=check:connectivitycheck.gstatic.com marker=- packets=10 bytes=797 replies=0 first=1797539770255 last=1797539770312
+flow window=p1 proto=tcp family=4 dir=out sent=563 lport=44292 rport=443 peer=other kind=tls name=check:www.google.com marker=- packets=33 bytes=2125 replies=0 first=1797539770263 last=1797540054791
+flow window=p1 proto=udp family=4 dir=out sent=32 lport=7050 rport=53 peer=network-dns kind=dns name=check:www.google.com marker=- packets=2 bytes=248 replies=0 first=1797539781504 last=1797539781505
+flow window=p1 proto=udp family=4 dir=out sent=47 lport=50862 rport=53 peer=network-dns kind=dns name=check:connectivitycheck.gstatic.com marker=- packets=2 bytes=166 replies=0 first=1797539781505 last=1797539781506
+flow window=p1 proto=tcp family=4 dir=out sent=885 lport=46838 rport=443 peer=other kind=tls name=check:www.google.com marker=- packets=18 bytes=2636 replies=0 first=1797539781508 last=1797539781616
+flow window=p1 proto=tcp family=4 dir=out sent=227 lport=50612 rport=80 peer=other kind=http name=check:connectivitycheck.gstatic.com marker=- packets=10 bytes=797 replies=0 first=1797539781508 last=1797539781558
+flow window=p1 proto=udp family=4 dir=out sent=3457 lport=5353 rport=5353 peer=link kind=- name=- marker=- packets=11 bytes=3765 replies=0 first=1797539781960 last=1797539909763
+flow window=p1 proto=udp family=6 dir=out sent=3457 lport=5353 rport=5353 peer=link kind=- name=- marker=- packets=11 bytes=3985 replies=0 first=1797539781960 last=1797539909763
+flow window=p1 proto=icmpv6 family=6 dir=out sent=96 lport=- rport=- peer=link kind=icmp name=- marker=- packets=2 bytes=192 replies=0 first=1797539782468 last=1797539783460
+flow window=p1 proto=icmpv6 family=6 dir=out sent=16 lport=- rport=- peer=link kind=nd name=- marker=- packets=1 bytes=56 replies=0 first=1797539782468 last=1797539782468
+flow window=p1 proto=icmpv6 family=6 dir=in sent=0 lport=- rport=- peer=link kind=nd name=- marker=- packets=2 bytes=192 replies=0 first=1797539782468 last=1797539858643

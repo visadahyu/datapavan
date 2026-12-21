@@ -1,0 +1,25 @@
+behaviour lockdown
+android 16
+api 36
+date 2026-12-17T20:41:12Z
+probe_commit 5186f7f4d282
+tools_sha256 e6d09f14e964f680bbc70f018565d4eab44a3a481806c02a96c41fe52499e9eb
+purpose m4
+trials 1
+boot 3/3
+observer reference
+parts tunnel-up
+lab_apk_sha256 gaps-probe.apk e6bbc7afc0a6ccf483f74dc590d3024e036fa122e30eb79870b77914b494db0f
+lab_apk_sha256 gaps-observer.apk 737bba63fe114de4ab13da1a2f460c6ba7ca8e7466f63b8d5872ba8d6ef47b61
+observer_apk_sha256 737bba63fe114de4ab13da1a2f460c6ba7ca8e7466f63b8d5872ba8d6ef47b61
+observer_routes all
+observer_apps every
+serial emulator-5600
+cores 16-23
+run runs/20261217T204112Z-lockdown-api36/boot-3
+beside_before load=5.79,6.22,6.80 mem_available_mb=41086 emulators=0 busy=other:225%
+connectivity_module com.google.android.tethering@360527520
+build_id BE2A.250530.026.F3
+beside_after load=6.52,6.55,6.31 mem_available_mb=33425 emulators=1 busy=qemu-system-x86:11%,other:268%
+alone yes
+capture_sha256 98d94dbc7f30bd354fbe8ae45c7f3832c4adf5a90565d07a380160cee14d2480

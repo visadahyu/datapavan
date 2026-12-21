@@ -287,3 +287,17 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-17T09:15:27Z,20261217T085528Z-lockdown-api37,lockdown,37,-,smoke,-,done,rows in build
 2026-12-17T10:20:32Z,20261217T100024Z-lockdown-api30,lockdown,30,-,smoke,-,done,rows in build
 2026-12-17T10:40:29Z,20261217T102032Z-lockdown-api31,lockdown,31,-,smoke,-,done,rows in build
+2026-12-17T16:42:21Z,20261217T154313Z-lockdown-api29,lockdown,29,-,m4,-,done,rows in build
+2026-12-17T16:42:23Z,20261217T154313Z-lockdown-api29,lockdown,29,tunnel-up,m4,-,promoted,runs/20261217T154313Z-lockdown-api29
+2026-12-17T17:42:18Z,20261217T164223Z-lockdown-api30,lockdown,30,-,m4,-,done,rows in build
+2026-12-17T17:42:20Z,20261217T164223Z-lockdown-api30,lockdown,30,tunnel-up,m4,-,promoted,runs/20261217T164223Z-lockdown-api30
+2026-12-17T18:41:54Z,20261217T174220Z-lockdown-api31,lockdown,31,-,m4,-,done,rows in build
+2026-12-17T18:41:57Z,20261217T174220Z-lockdown-api31,lockdown,31,tunnel-up,m4,-,promoted,runs/20261217T174220Z-lockdown-api31
+2026-12-17T19:41:36Z,20261217T184157Z-lockdown-api34,lockdown,34,-,m4,-,done,rows in build
+2026-12-17T19:41:39Z,20261217T184157Z-lockdown-api34,lockdown,34,tunnel-up,m4,-,promoted,runs/20261217T184157Z-lockdown-api34
+2026-12-17T20:41:09Z,20261217T194139Z-lockdown-api35,lockdown,35,-,m4,-,done,rows in build
+2026-12-17T20:41:12Z,20261217T194139Z-lockdown-api35,lockdown,35,tunnel-up,m4,-,promoted,runs/20261217T194139Z-lockdown-api35
+2026-12-17T21:40:46Z,20261217T204112Z-lockdown-api36,lockdown,36,-,m4,-,done,rows in build
+2026-12-17T21:40:49Z,20261217T204112Z-lockdown-api36,lockdown,36,tunnel-up,m4,-,promoted,runs/20261217T204112Z-lockdown-api36
+2026-12-17T22:40:23Z,20261217T214049Z-lockdown-api37,lockdown,37,-,m4,-,done,rows in build
+2026-12-17T22:40:25Z,20261217T214049Z-lockdown-api37,lockdown,37,tunnel-up,m4,-,promoted,runs/20261217T214049Z-lockdown-api37

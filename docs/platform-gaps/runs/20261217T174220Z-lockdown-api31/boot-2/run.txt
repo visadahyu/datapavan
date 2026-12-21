@@ -1,0 +1,25 @@
+behaviour lockdown
+android 12
+api 31
+date 2026-12-17T17:42:20Z
+probe_commit 5186f7f4d282
+tools_sha256 e6d09f14e964f680bbc70f018565d4eab44a3a481806c02a96c41fe52499e9eb
+purpose m4
+trials 1
+boot 2/3
+observer reference
+parts tunnel-up
+lab_apk_sha256 gaps-probe.apk 469c1e3e49a989745409258bc5dda635f5d250ac0261cf77a42d7d49cff8d2fe
+lab_apk_sha256 gaps-observer.apk 15c63680f49ae88082a364b4148bfea9dab35994d2518f7e2f43ff529a1347f5
+observer_apk_sha256 15c63680f49ae88082a364b4148bfea9dab35994d2518f7e2f43ff529a1347f5
+observer_routes all
+observer_apps every
+serial emulator-5600
+cores 16-23
+run runs/20261217T174220Z-lockdown-api31/boot-2
+beside_before load=4.29,4.86,4.60 mem_available_mb=48202 emulators=0 busy=other:210%
+connectivity_module com.google.android.tethering@310733000
+build_id SE1A.220826.008
+beside_after load=7.73,6.62,6.00 mem_available_mb=37878 emulators=1 busy=other:203%
+alone yes
+capture_sha256 b00f818387481588a75bf0234844c82c7a624f20f66e30d83b11366faa281c56

@@ -1,0 +1,12 @@
+lockdown p0 send kind=tcp answer=connected ms=17.6 error=-
+lockdown p0 send kind=udp answer=sent ms=3000.2 error=-
+lockdown p0 send kind=dns name=p0-5h7w1.lockdown.gaps.example answer=none ms=56.8 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+lockdown p0 done
+vpn pkg=org.visadahyu.lab.gapsobserver action=mode routes=all apps=every stored=true time=1797537295491
+vpn pkg=org.visadahyu.lab.gapsobserver start mode=stored routes=all apps=every intent=true time=1797537306610
+vpn pkg=org.visadahyu.lab.gapsobserver establish=ok fd_open=true session=Gaps_observer_(lab) tun4=10.222.0.1 dns4=10.222.0.53 mtu=1500 time=1797537306618
+observer up routes=all apps=1
+lockdown p1 send kind=tcp answer=error ms=5000.9 error=SocketTimeoutException:failed_to_connect_to_/10.0.2.2_(port_8792)_from_/10.222.0.1_(port_57354)_after_5000ms
+lockdown p1 send kind=udp answer=sent ms=3000.3 error=-
+lockdown p1 send kind=dns name=p1-47pk9.lockdown.gaps.example answer=none ms=2.8 error=GaiException:android_getaddrinfo_failed:_EAI_NODATA_(No_address_associated_with_hostname)
+lockdown p1 done

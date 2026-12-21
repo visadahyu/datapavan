@@ -1,0 +1,15 @@
+behaviour lockdown
+android 10
+api 29
+date 2026-12-17T15:43:13Z
+probe_commit 5186f7f4d282
+tools_sha256 e6d09f14e964f680bbc70f018565d4eab44a3a481806c02a96c41fe52499e9eb
+purpose m4
+trials 1
+boots 3
+observers reference,reference,reference
+parts tunnel-up
+observer_apk_sha256 176b3a0bce42ac5459654b92c7e4f091e1f68401bcfedd2c2ed2d1d2f8169c32
+lab_apk_sha256 gaps-probe.apk 9f62dec344efa82cc0bd9cc577da7871176aa5c9864da6f578e99380a46481c9
+lab_apk_sha256 gaps-observer.apk 176b3a0bce42ac5459654b92c7e4f091e1f68401bcfedd2c2ed2d1d2f8169c32
+run runs/20261217T154313Z-lockdown-api29
