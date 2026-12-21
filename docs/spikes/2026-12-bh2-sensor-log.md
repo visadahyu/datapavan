@@ -10,8 +10,8 @@ was off without a call ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-gran
 decision 1's rule for when a session under `MODE_IN_COMMUNICATION` counts as a call, tries call screening, and records
 what face unlock and the torch do on the A40.
 
-**Status: built, not yet run.** The results below are filled from the runs of `.github/workflows/sensor-spike.yml` and
-the A40's.
+**Status: built; the A40's fixture-only rows run (below); the emulators' runs and the A40's rows with the observer are
+pending.** The results are filled from the runs of `.github/workflows/sensor-spike.yml` and the A40's.
 
 ## Method
 
@@ -144,9 +144,42 @@ Pending: the windows of each communication case (`rule.tsv`), the sweep, and the
 
 Pending.
 
-### The A40: face unlock and the torch
+### The A40, the fixture's own rows (2026-12-21, no observer: the criteria are not measured here)
 
-Pending.
+Run `r20261221094122`: the A40 (Samsung Galaxy A40, Android 11, firmware build RP1A.200720.012.A405FNXXU4CWC3,
+security patch 2023-03-01), the lab-phone fixture installed by the maintainer, `run.sh --phone --fixture-only
+--installed`: the screen on and unlocked throughout, no traffic, the call state idle before each step. Advanced 0.2.1
+stayed on the phone as it was, so the network part's observer did not run: these rows say only what Android gave the
+fixture, as the fixture itself read it, and measure none of the spike's criteria. Each use lasted 4 s (6 s for the
+second app's).
+
+| Case | Where | Source or camera | What Android gave |
+|---|---|---|---|
+| act-mic, act-voice, act-camcorder | the activity, on screen | `MIC`, `VOICE_COMMUNICATION`, `CAMCORDER` | audio, never silenced (about 94 % of the samples not zero: the microphone's own, never kept) |
+| act-camera | the activity | camera 0 | opened in 169 ms, 44 frames |
+| act-mic-camera | the activity, both at once | `MIC` and camera 0 | audio, not silenced; the camera opened, 52 frames |
+| fgs-mic-on, fgs-camera-on | a service started while visible, then Home | `MIC`; camera 0 | audio, not silenced; the camera opened, 53 frames |
+| bg-fgs-mic | a service started from the background | `MIC` | the service started, but the recording could not be created (`AudioRecord` not initialised): refused, not silenced |
+| bg-fgs-camera | the same | camera 0 | refused: `CAMERA_DISABLED`, "disabled by policy" |
+| bg-mic | the background, no service | `MIC` | refused: not initialised |
+| bg-camera | the same | camera 0 | refused: `CAMERA_DISABLED` |
+| two-mic-on | one app's activity in front, the other's service started while visible | `MIC` both | the app in front got audio throughout; the other got silence from its start until 75 ms after the first stopped, then audio |
+| two-cam-mic | one app's camera in front, the other's service recording | camera 0; `MIC` | both ran, the recording never silenced |
+| mode-screening | the service asks for `MODE_CALL_SCREENING`, then records | `MIC` | the mode stayed `NORMAL`; audio |
+| mode-in-call | the service asks for `MODE_IN_CALL`, then records | `MIC` | the mode stayed `NORMAL`; audio |
+
+What these rows show on Samsung's Android 11: a recording or a camera started in the background is refused outright,
+not given silence, both with no service and from a service Android 11 still let start in the background (the while-in-use
+rule of Android 11); a second app recording at once gets silence while the app in front records, and its audio back as
+soon as the first stops; an app cannot set `MODE_CALL_SCREENING` or `MODE_IN_CALL`, so on this phone only
+`MODE_IN_COMMUNICATION` is an app's word for a call.
+
+**The torch** (the case `watch-torch`: the fixture's watch, with no permission, while the torch was turned on and off
+from Quick Settings): Android told the torch's callback "on" and then "off" for camera 0, and cameras 0, 1 and 2 stayed
+available throughout. So on the A40 the torch is not seen as a camera in use: the camera's availability, which the log
+reads, does not change; a torch line in the log would come only from the torch's own callback.
+
+**Face unlock:** pending, with the maintainer (face recognition enrolled, the screen locked and unlocked by face).
 
 ## What this means
 
