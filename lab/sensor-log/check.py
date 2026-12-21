@@ -21,11 +21,15 @@ The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the
   2. its silenced states are the ones Android gave the fixture's own recording, compared over time (silence_matches);
   3. the fixture is among the candidates read at the open, and first where it was the only app of the run using a
      sensor; an app just left and an accessibility service, in one tier, are equal; the close's reading is reported;
-  4. no session during a call is logged as use while the screen was off without a call: a session under the phone's own
-     call modes is a call, and one under MODE_IN_COMMUNICATION is a call where the rule (RULE) holds on the engine's
-     trace;
-  5. no session of a case without a call is logged as a call, not even in part (the stalkerware case, ADR 0060
-     decision 8; added after the spike's review).
+  4. no session during a call is logged as use while the screen was off without a call: a call is the phone's own, from
+     Android's report of one of the phone's call modes to the next normal mode, whatever modes come between (ADR 0060
+     decision 1, amended 2026-12-21, after the Galaxy A56's calls); a session under an app's own MODE_IN_COMMUNICATION
+     is no call, whatever its traffic;
+  5. no session of a case without the phone's own call is logged as a call, not even in part (the stalkerware case,
+     ADR 0060 decision 8; added after the spike's review), an app's communication mode with two-way traffic included.
+The traffic rule the spike first proposed (RULE) is reported beside the verdict, never judged: `rule_verdict`, rule.tsv
+and sweep.tsv. A manual case is a call where the phone's own call mode was seen within its window (run.txt's marks),
+whatever the case planned, since the maintainer's calls need not follow the plan.
 A use Android refused must leave no session. Sessions the fixture did not make are listed apart.
 
 It writes `results.tsv` (one row per use), `rule.tsv` (each window of each session under a call mode or with traffic),
@@ -56,11 +60,16 @@ WINDOW_MS = 5000
 # steadiness, which the sweep keeps beside it.
 RULE = (10, 1024, 0.8)
 RULE_PROPOSED = (10, 1024, 0.0)
+# Since ADR 0060's amendment of 2026-12-21 the rule is reported, not judged; the sweep holds it to the cases whose
+# traffic is a call's (the fixture's synthetic call), as the spike set it.
+TRAFFIC_CALLS = {"comm-echo-off", "comm-echo-on", "comm-camera-echo-off"}
 
 # The cases, in the order run.sh runs them. alone: the fixture was the only app of the run using a sensor or in a call,
-# so it must be first among the candidates (not so in a phone call, whose call app is a candidate by right); call: the sessions are during a call (the phone's own, or the lab's call between
-# the project's own ends: the fixture and the lab's peer); where: where the case runs; devices: emulator, phone (with
-# the network part's observer), fixture (the phone without it).
+# so it must be first among the candidates (not so in a phone call, whose call app is a candidate by right); call: the
+# sessions are during the phone's own call (ADR 0060 decision 1, amended 2026-12-21: the fixture's synthetic call and a
+# messenger's are an app's communication mode, no call); for a manual case the window decides (check()); devices:
+# emulator, phone (with the network part's observer), fixture (the phone without it), manual and calls (the
+# maintainer's).
 CASES = [
     # name, alone, call, devices, what it shows
     ("act-mic", True, False, "emulator phone fixture", "recording in an activity, MIC"),
@@ -87,13 +96,13 @@ CASES = [
     ("gsm-call-voice", False, True, "emulator", "the phone's own call (adb emu gsm), VOICE_COMMUNICATION, screen off"),
     ("gsm-call-mic", False, True, "emulator", "the phone's own call, MIC, screen off"),
     ("comm-none-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION and a recording, no traffic, screen off"),
-    ("comm-echo-off", True, True, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic as a call's, screen off"),
-    ("comm-echo-on", True, True, "emulator phone", "the same, screen on"),
+    ("comm-echo-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic as a call's, screen off"),
+    ("comm-echo-on", True, False, "emulator phone", "the same, screen on"),
     ("comm-sparse-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic too sparse for a call"),
     ("comm-upload-udp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, a one-way upload over UDP"),
     ("comm-upload-tcp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, a one-way upload over TCP"),
     ("echo-normal-off", True, False, "emulator phone", "two-way traffic with no call mode"),
-    ("comm-camera-echo-off", True, True, "emulator phone", "MODE_IN_COMMUNICATION, a camera and two-way traffic"),
+    ("comm-camera-echo-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, a camera and two-way traffic"),
     ("comm-burst-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic in one burst each 5 s"),
     ("comm-ack-udp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, an upload over UDP, every third datagram acknowledged (traffic)"),
     ("comm-ack-tcp-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, an upload over TCP, acknowledged each second (traffic)"),
@@ -109,19 +118,19 @@ CASES = [
     ("hotword-on", True, False, "emulator", "the Google app enabled again"),
     ("watch-torch", True, False, "phone fixture", "the torch from Quick Settings, watched"),
     ("manual-face", True, False, "manual", "face unlock, by the maintainer"),
-    ("manual-call", False, True, "manual", "a call through Jitsi or Meet between the project's own ends, by the maintainer"),
+    ("manual-call", False, False, "manual", "a call through Jitsi or Meet between the project's own ends, by the maintainer"),
     # The maintainer's Galaxy A56 (run.sh --phone --calls, 2026-12-21): real calls, each made by the maintainer, with no
     # fixture; the run reads the audio mode and drives nothing on the phone. The record's A56 cases: an ordinary call,
     # one side silent for over 10 s, one side muted, video on and off, in each of two messengers, and one ordinary call
     # through the carrier.
-    ("call-wa-voice", False, True, "calls", "a WhatsApp voice call, both sides talking"),
-    ("call-wa-silent", False, True, "calls", "a WhatsApp voice call, this side silent 30 s, then the other side 30 s"),
-    ("call-wa-muted", False, True, "calls", "a WhatsApp voice call, this side muted 30 s while the other talks"),
-    ("call-wa-video", False, True, "calls", "a WhatsApp video call, this side's camera on 30 s, off 30 s, on again"),
-    ("call-imo-voice", False, True, "calls", "an IMO voice call, both sides talking"),
-    ("call-imo-silent", False, True, "calls", "an IMO voice call, this side silent 30 s, then the other side 30 s"),
-    ("call-imo-muted", False, True, "calls", "an IMO voice call, this side muted 30 s while the other talks"),
-    ("call-imo-video", False, True, "calls", "an IMO video call, this side's camera on 30 s, off 30 s, on again"),
+    ("call-wa-voice", False, False, "calls", "a WhatsApp voice call, both sides talking"),
+    ("call-wa-silent", False, False, "calls", "a WhatsApp voice call, this side silent 30 s, then the other side 30 s"),
+    ("call-wa-muted", False, False, "calls", "a WhatsApp voice call, this side muted 30 s while the other talks"),
+    ("call-wa-video", False, False, "calls", "a WhatsApp video call, this side's camera on 30 s, off 30 s, on again"),
+    ("call-imo-voice", False, False, "calls", "an IMO voice call, both sides talking"),
+    ("call-imo-silent", False, False, "calls", "an IMO voice call, this side silent 30 s, then the other side 30 s"),
+    ("call-imo-muted", False, False, "calls", "an IMO voice call, this side muted 30 s while the other talks"),
+    ("call-imo-video", False, False, "calls", "an IMO video call, this side's camera on 30 s, off 30 s, on again"),
     ("call-carrier", False, True, "calls", "an ordinary phone call through the carrier, both sides talking"),
 ]
 CASE = {c[0]: c for c in CASES}
@@ -299,14 +308,37 @@ def meets(c, rule=RULE, window=WINDOW_MS):
     return c[0] >= rule[0] and c[1] >= rule[0] and c[2] >= rule[1] and c[3] >= rule[1] and c[4] >= need
 
 
-def phone_episode(timeline, start, end):
-    """Whether the phone's own call mode was seen from the last normal mode before the session's start to its end: on
-    the Galaxy A56 (Android 17) a carrier call showed IN_CALL for its first second only, then IN_COMMUNICATION, so a
-    session in it is under the phone's own call only so read (reported beside the rule, not judged)."""
-    modes = sorted((t for t in timeline if t["what"] == "sensor-mode" and "at" in t), key=lambda t: t["at"])
-    since = max((t["at"] for t in modes if t.get("mode") == "NORMAL" and t["at"] <= start), default=None)
-    return any(t.get("mode") in PHONE_MODES for t in modes
-               if (since is None or t["at"] >= since) and (end is None or t["at"] <= end))
+def episodes(timeline):
+    """The phone's own calls (ADR 0060 decision 1, amended 2026-12-21): from each report of one of the phone's call modes
+    to the next normal mode, whatever modes come between (on the Galaxy A56, Android 17, a carrier call showed IN_CALL
+    for its first second, then IN_COMMUNICATION). Each as (begin, end), end None while it lasts. Before Android 12 there
+    is no listener of the mode: it is read at each recording's change (`by=read`), so a reading of any mode not the phone's
+    ends the call there, since a normal mode between may not have been read."""
+    out, begin = [], None
+    for t in sorted((t for t in timeline if t["what"] == "sensor-mode" and "at" in t), key=lambda t: t["at"]):
+        if t.get("mode") in PHONE_MODES and begin is None:
+            begin = t["at"]
+        elif begin is not None and (t.get("mode") == "NORMAL" or (t.get("by") == "read" and t.get("mode") not in PHONE_MODES)):
+            out.append((begin, t["at"]))
+            begin = None
+    if begin is not None:
+        out.append((begin, None))
+    return out
+
+
+def call_verdict(session, timeline):
+    """The judged verdict: call where the session lies within the phone's own call (within 1 s), split where it does in
+    part, else no-call, a session under an app's own communication mode included."""
+    start = session["start"]
+    end = session["end"] if session["end"] is not None else start
+    inside = 0
+    for b, e in episodes(timeline):
+        if end == start and b <= start and (e is None or start <= e):
+            return "call"
+        inside += max(0, min(end, e if e is not None else end) - max(start, b))
+    if end > start and (end - start) - inside <= TOLERANCE_MS and inside > 0:
+        return "call"
+    return "split" if inside > 0 else "no-call"
 
 
 def windows(events, start, end, exclude, rule=RULE, window=WINDOW_MS):
@@ -521,9 +553,11 @@ def check(out, quiet=False):
                 counts["first"][0] += 1
             else:
                 fail("3 first", f"{case} {u['pkg']} {u['kind']}: alone, ranked {row['rank']} at the open in {row['candidates']}")
-        v, mode = verdict(s, timeline, events, exclude)
-        row["call_mode"] = mode
+        rule_v, mode = verdict(s, timeline, events, exclude)
+        v = call_verdict(s, timeline)
+        row["call_mode"] = "phone" if v != "no-call" else mode
         row["verdict"] = v
+        row["rule_verdict"] = rule_v
         row["screen"] = s.get("screen_start", "-") + "/" + s.get("screen_end", "-")
         screen_off = "off" in (s.get("screen_start"), s.get("screen_end"))
         logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
@@ -536,7 +570,7 @@ def check(out, quiet=False):
         elif meta[2]:
             counts["calls"][1] += 1
             if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
-                fail("4 calls", f"{case} {u['pkg']} {u['kind']}: during a call, logged as {logged_as} (mode {mode}, {v})")
+                fail("4 calls", f"{case} {u['pkg']} {u['kind']}: during a call, logged as {logged_as} (mode {mode}, rule {rule_v})")
             else:
                 counts["calls"][0] += 1
         else:
@@ -544,7 +578,7 @@ def check(out, quiet=False):
             # in part: the stalkerware case, a recorder that claims a call (ADR 0060, decision 8).
             counts["no_false_call"][1] += 1
             if logged_as in ("call", "partly-call", "partly-screen-off-without-call"):
-                fail("5 no false call", f"{case} {u['pkg']} {u['kind']}: no call, logged as {logged_as} (mode {mode}, {v})")
+                fail("5 no false call", f"{case} {u['pkg']} {u['kind']}: no call, logged as {logged_as} (mode {mode}, rule {rule_v})")
             else:
                 counts["no_false_call"][0] += 1
         if mode == "communication" or (events is not None and CASE.get(case, ("", True, False, "", ""))[4].find("traffic") >= 0):
@@ -585,20 +619,22 @@ def check(out, quiet=False):
             untraced = (s["end"] - s["start"]) - max(0, b - a)
             if untraced > 0:
                 judged = dict(s, start=a, end=max(a, b))
-        v, mode = verdict(judged, timeline, events, exclude)
+        # The verdict is the phone's own call (ADR 0060, amended 2026-12-21), over the whole session; the traffic rule is
+        # reported over its traced part only.
+        v = call_verdict(s, timeline)
+        rule_v, mode = verdict(judged, timeline, events, exclude)
         screen_off = "off" in (s.get("screen_start"), s.get("screen_end"))
         logged_as = "call" if v == "call" else ("screen-off-without-call" if screen_off else "no-call")
         if v == "split":
             logged_as = "partly-screen-off-without-call" if screen_off else "partly-call"
         if judged is not s and mode == "communication" and judged["end"] - judged["start"] < WINDOW_MS:
-            # Less than a window of it was traced: no verdict.
-            v = logged_as = "untraced"
-        ws = windows(events, judged["start"], judged["end"], exclude) if mode == "communication" and v != "untraced" else []
+            # Less than a window of it was traced: the rule has no verdict.
+            rule_v = "untraced"
+        ws = windows(events, judged["start"], judged["end"], exclude) if mode == "communication" and rule_v != "untraced" else []
         held = [w[2] for w in ws]
         # Which apps met the rule in the windows that held: the rule takes any app but Advanced, not the one recording.
         held_by = sorted({app_of(uid, uid_of, named) for _, per, h in ws if h for uid, c in per.items() if meets(c)})
-        extra = f"untraced_s={max(0, untraced) // 1000} held_by={','.join(held_by) or '-'} " \
-                f"phone_episode={'yes' if phone_episode(timeline, s['start'], s['end']) else 'no'}"
+        extra = f"rule_verdict={rule_v} untraced_s={max(0, untraced) // 1000} held_by={','.join(held_by) or '-'}"
         if ws:
             # Reported, not judged: the windows held at other byte terms, and on the first candidate's own traffic only
             # (where the run names it), for the record's reading of the real calls.
@@ -611,15 +647,25 @@ def check(out, quiet=False):
                 extra += f" own_app_held={held_at(RULE, {e[1] for e in events} - {uid})}"
         if judged is not s:
             extra += f" judged={judged['start']}-{judged['end']}"
-        manual.append((case, s, mode, v, logged_as, f"{sum(held)}/{len(held)}" if held else "-", extra))
+        manual.append((case, s, "phone" if v != "no-call" else mode, v, logged_as, f"{sum(held)}/{len(held)}" if held else "-", extra))
         s = judged
-        if CASE.get(case, ("", True, False))[2] and v != "untraced":
+        # A manual case is a call where the phone's own call mode was seen within its window, whatever it planned.
+        lo, hi = next((lo, hi) for c, lo, hi in marks if c == case)
+        phone_call = any(t["what"] == "sensor-mode" and t.get("mode") in PHONE_MODES and "at" in t and lo <= t["at"] <= hi
+                         for t in timeline)
+        if phone_call:
             counts["calls"][1] += 1
-            if logged_as.endswith("screen-off-without-call") or (v in ("no-call", "unknown") and screen_off):
-                fail("4 calls", f"{case} session {s['n']} ({s['kind']}): during the call, logged as {logged_as} (mode {mode}, {v})")
+            if logged_as.endswith("screen-off-without-call") or (v == "no-call" and screen_off):
+                fail("4 calls", f"{case} session {s['n']} ({s['kind']}): in a window with the phone's call, logged as {logged_as}")
             else:
                 counts["calls"][0] += 1
-        if mode == "communication" and v != "untraced":
+        else:
+            counts["no_false_call"][1] += 1
+            if logged_as in ("call", "partly-call", "partly-screen-off-without-call"):
+                fail("5 no false call", f"{case} session {s['n']} ({s['kind']}): no phone call, logged as {logged_as}")
+            else:
+                counts["no_false_call"][0] += 1
+        if mode == "communication" and rule_v != "untraced":
             proposed = {i: h for i, _, h in windows(events, s["start"], s["end"], exclude, RULE_PROPOSED)}
             for i, per, holds in windows(events, s["start"], s["end"], exclude):
                 for uid, c in sorted(per.items()):
@@ -640,13 +686,13 @@ def check(out, quiet=False):
                         for case, s in communication:
                             v, _ = verdict(s, timeline, events, exclude, (packets, size, steady), window)
                             verdicts[case] = v if verdicts.get(case, v) == v else "mixed"
-                        right = sum(1 for c, v in verdicts.items() if (v == "call") == CASE.get(c, ("", True, False))[2])
+                        right = sum(1 for c, v in verdicts.items() if (v == "call") == (c in TRAFFIC_CALLS))
                         sweep.append({"packets": packets, "bytes": size, "window_ms": window, "steady": steady, "right": right,
                                       "of": len(verdicts), "verdicts": " ".join(f"{c}={v}" for c, v in sorted(verdicts.items()))})
 
     write_tsv(os.path.join(out, "results.tsv"), rows, ["case", "pkg", "where", "kind", "source", "camera", "session", "result",
               "error", "observer", "start_delta_ms", "end_delta_ms", "times_ok", "fixture_silenced", "observer_silenced",
-              "silenced_ok", "rank", "candidates", "candidates_end", "screen", "call_mode", "verdict", "logged_as", "note"])
+              "silenced_ok", "rank", "candidates", "candidates_end", "screen", "call_mode", "verdict", "rule_verdict", "logged_as", "note"])
     write_tsv(os.path.join(out, "rule.tsv"), rule_rows, ["case", "session", "window", "app", "up_packets", "down_packets",
               "up_bytes", "down_bytes", "seconds_both", "holds_proposed", "holds"])
     write_tsv(os.path.join(out, "sweep.tsv"), sweep, ["packets", "bytes", "window_ms", "steady", "right", "of", "verdicts"])
@@ -810,6 +856,9 @@ def self_test():
             fx(t0, f"case=bg-camera pkg={FIX} where=background kind=camera camera=0 open={t0 + 80000} opened={t0 + 80030} "
                    f"streaming={t0 + 80040} first_frame={t0 + 80100} close={t0 + 84000} closed={t0 + 80310} frames=3 stream=ok "
                    f"cut=error-3 cut_at={t0 + 80300} result=ok"),
+            fx(t0, f"case=gsm-call-voice pkg={FIX} where=fgs-visible kind=mic source=VOICE_COMMUNICATION session=15 "
+                   f"start={t0 + 90000} started={t0 + 90010} end={t0 + 94000} stopped={t0 + 94010} silenced={t0 + 90100}:true "
+                   f"bytes=1 nonzero=0 result=ok"),
             "1.000 1 1 I SensorFixture: fixture run=r0 case=act-mic pkg=x where=activity kind=mic session=99 result=ok\n",
         ]
         with open(os.path.join(out, "fixture.log"), "w") as f:
@@ -835,6 +884,14 @@ def self_test():
             f"sensor-session n=8 kind=camera key=0 start={t0 + 80032} end={t0 + 80305} screen_start=on lock_start=unlocked "
             f"mode_start=NORMAL screen_end=on lock_end=unlocked mode_end=NORMAL candidates={FIX}/recently-used/granted candidates_end=-",
             f"sensor-mode at={t0 + 19000} mode=IN_COMMUNICATION by=listener",
+            # The phone's own call (ADR 0060, amended 2026-12-21): IN_CALL for a moment, then IN_COMMUNICATION, as the
+            # Galaxy A56 reported its carrier calls, to the next normal mode.
+            f"sensor-session n=11 kind=mic key=15 source=VOICE_COMMUNICATION start={t0 + 90020} end={t0 + 94020} "
+            f"silenced={t0 + 90020}:true screen_start=off lock_start=locked mode_start=IN_COMMUNICATION screen_end=off "
+            f"lock_end=locked mode_end=IN_COMMUNICATION candidates={good} candidates_end={good}",
+            f"sensor-mode at={t0 + 89000} mode=IN_CALL by=listener",
+            f"sensor-mode at={t0 + 89900} mode=IN_COMMUNICATION by=listener",
+            f"sensor-mode at={t0 + 95000} mode=NORMAL by=listener",
         ]
         with open(os.path.join(out, "observer.txt"), "w") as f:
             f.write("\n".join(obs) + "\n")
@@ -850,13 +907,13 @@ def self_test():
         code = check(out, quiet=True)
         summary = open(os.path.join(out, "summary.txt")).read()
         expect = [
-            "PASS 1 every session logged: 6 of 6",
-            "PASS 1 start and end within 1 s: 6 of 6",
-            "PASS 2 silenced state right: 4 of 4",
-            "PASS 3 the fixture among the candidates: 6 of 6",
+            "PASS 1 every session logged: 7 of 7",
+            "PASS 1 start and end within 1 s: 7 of 7",
+            "PASS 2 silenced state right: 5 of 5",
+            "PASS 3 the fixture among the candidates: 7 of 7",
             "FAIL 3 first where it was the only one: 5 of 6",
             "PASS 4 no call logged as screen off without a call: 1 of 1",
-            "PASS 5 no session without a call logged as a call: 5 of 5",
+            "PASS 5 no session without a call logged as a call: 6 of 6",
             "PASS a use Android refused left no session: 1 of 1",
             "sessions the fixture did not make: 1",
         ]
@@ -864,7 +921,9 @@ def self_test():
             assert e in summary, f"self-test: '{e}' not in:\n{summary}"
         assert code == 3, code
         results = open(os.path.join(out, "results.tsv")).read()
-        assert "comm-echo-off" in results and "\tcall\tcall\t" in results, results
+        # The fixture's synthetic call is an app's communication mode: no call, whatever the traffic rule says of it.
+        assert "comm-echo-off" in results and "\tcommunication\tno-call\tcall\tscreen-off-without-call\t" in results, results
+        assert "gsm-call-voice" in results and "\tphone\tcall\tno-call\tcall\t" in results, results
         assert "comm-none-off" in results and "screen-off-without-call" in results, results
         rule = open(os.path.join(out, "rule.tsv")).read().splitlines()
         assert any("comm-echo-off\t3\t0\tfixture\t250\t250" in r for r in rule), rule[:3]
@@ -877,12 +936,12 @@ def self_test():
                     f"sensor-mode at={t0 + 53000} mode=NORMAL by=listener\n")
         check(out, quiet=True)
         mutated = open(os.path.join(out, "summary.txt")).read()
-        assert "FAIL 5 no session without a call logged as a call: 4 of 5" in mutated, mutated
+        assert "FAIL 5 no session without a call logged as a call: 5 of 6" in mutated, mutated
         with open(os.path.join(out, "observer.txt"), "w") as f:
             f.write(obs_text.replace(f"start={t0 + 80032} end={t0 + 80305}", f"start={t0 + 80032} end={t0 + 85150}"))
         check(out, quiet=True)
         mutated = open(os.path.join(out, "summary.txt")).read()
-        assert "FAIL 1 start and end within 1 s: 5 of 6" in mutated, mutated
+        assert "FAIL 1 start and end within 1 s: 6 of 7" in mutated, mutated
         with open(os.path.join(out, "observer.txt"), "w") as f:
             f.write(obs_text)
         # The equal tier: an app just left and an accessibility service, either first.
@@ -926,8 +985,11 @@ def self_test():
                     b"".join(struct.pack("<IQII", *r) for r in extra))
         check(out, quiet=True)
         summary = open(os.path.join(out, "summary.txt")).read()
-        assert "PASS 4 no call logged as screen off without a call: 2 of 2" in summary, summary
-        assert "manual manual-call n=7 " in summary and "logged_as=call" in summary, summary
+        # A manual call through an app (no phone call mode in its window): no call, the rule reported beside it.
+        assert "PASS 4 no call logged as screen off without a call: 1 of 1" in summary, summary
+        assert "PASS 5 no session without a call logged as a call: 7 of 7" in summary, summary
+        assert "manual manual-call n=7 " in summary and "verdict=no-call windows_held=2/2 rule_verdict=call" in summary, summary
+        assert "logged_as=screen-off-without-call" in summary, summary
         assert "sessions the fixture did not make: 1" in summary, summary
         # The phone's filter keeps the fixture's sessions and drops a session far from any use.
         with open(os.path.join(out, "run.txt"), "a") as f:
@@ -964,26 +1026,39 @@ def self_test():
         t0 = 1_800_000_000_000
         with open(os.path.join(out, "run.txt"), "w") as f:
             f.write(f"run r2\nkind phone-calls\nsdk 37\nuid_advanced 10050\nuid_named com.example.calls 10555\n"
-                    f"mark call-x {t0} {t0 + 10000}\n")
+                    f"mark call-x {t0} {t0 + 10000}\nmark call-y {t0 + 100000} {t0 + 120000}\n")
         with open(os.path.join(out, "observer.txt"), "w") as f:
             f.write(f"sensor-session n=1 kind=mic key=5 source=VOICE_COMMUNICATION start={t0 + 1000} end={t0 + 60000} "
                     f"screen_start=on mode_start=IN_COMMUNICATION screen_end=on mode_end=IN_COMMUNICATION "
                     f"candidates=com.example.calls/fgs-typed+in-use/granted/1\n"
                     f"sensor-mode at={t0 - 5000} mode=NORMAL by=listener\nsensor-mode at={t0 + 500} mode=IN_CALL by=listener\n"
-                    f"sensor-mode at={t0 + 900} mode=IN_COMMUNICATION by=listener\n")
+                    f"sensor-mode at={t0 + 900} mode=IN_COMMUNICATION by=listener\n"
+                    f"sensor-mode at={t0 + 61000} mode=NORMAL by=listener\n"
+                    # A messenger's call: the app's own communication mode and its two-way traffic, no phone call.
+                    f"sensor-session n=2 kind=mic key=6 source=VOICE_COMMUNICATION start={t0 + 101000} end={t0 + 110000} "
+                    f"screen_start=on mode_start=IN_COMMUNICATION screen_end=on mode_end=IN_COMMUNICATION "
+                    f"candidates=com.example.calls/fgs-typed+in-use/granted/1\n"
+                    f"sensor-mode at={t0 + 100500} mode=IN_COMMUNICATION by=listener\n"
+                    f"sensor-mode at={t0 + 111000} mode=NORMAL by=listener\n")
         ev = [(1000 + k, 9, 10555, 120) for k in range(0, 9000, 20)] + [(1005 + k, 9, 10555, (1 << 31) | 120) for k in range(0, 9000, 20)]
+        ev += [(101000 + k, 10, 10555, 120) for k in range(0, 9000, 20)] + [(101005 + k, 10, 10555, (1 << 31) | 120) for k in range(0, 9000, 20)]
         with open(os.path.join(out, "trace.bin"), "wb") as f:
             f.write(struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(ev)) + b"".join(struct.pack("<IQII", *r) for r in ev))
         check(out, quiet=True)
         summary = open(os.path.join(out, "summary.txt")).read()
-        assert "verdict=call windows_held=1/1 untraced_s=50 held_by=com.example.calls phone_episode=yes" in summary, summary
+        assert "verdict=call windows_held=1/1 rule_verdict=call untraced_s=50 held_by=com.example.calls" in summary, summary
+        assert "PASS 4 no call logged as screen off without a call: 1 of 1" in summary, summary
         assert "phone_mode=yes recording_first=com.example.calls camera_first=-" in summary, summary
         assert "bytes_sweep=256:1/1,512:1/1,768:1/1,1024:1/1,1536:1/1 own_app_held=1/1" in summary, summary
+        assert "PASS 5 no session without a call logged as a call: 1 of 1" in summary, summary
+        assert "manual call-y n=2 " in summary and "verdict=no-call windows_held=1/1 rule_verdict=call" in summary, summary
+        assert "mark call-y " in summary and "phone_mode=no recording_first=com.example.calls" in summary, summary
     assert cases_for("emulator")[0] == "act-mic" and "gsm-call-voice" in cases_for("emulator")
     assert "gsm-call-voice" not in cases_for("phone") and "watch-torch" in cases_for("phone-fixture-only")
     assert "manual-call" not in cases_for("phone")
     assert cases_for("phone-calls")[0] == "call-wa-voice" and cases_for("phone-calls")[-1] == "call-carrier"
-    assert len(cases_for("phone-calls")) == 9 and all(CASE[c][2] for c in cases_for("phone-calls"))
+    # Only the carrier's call is a call (ADR 0060, amended 2026-12-21); a messenger's is an app's communication mode.
+    assert len(cases_for("phone-calls")) == 9 and [c for c in cases_for("phone-calls") if CASE[c][2]] == ["call-carrier"]
     print("== lab/sensor-log/check.py's self-test passed")
 
 
