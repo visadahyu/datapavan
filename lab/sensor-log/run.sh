@@ -2,8 +2,9 @@
 # BH2's spike of the sensor log (DESIGN §13.3, BH2; ADR 0060, decision 7): runs the scripted sessions on one device and
 # checks them (lab/sensor-log/check.py); docs/spikes/2026-12-bh2-sensor-log.md says how, where, and what came out.
 #
-#   lab/sensor-log/run.sh --serial SERIAL --out DIR [--peer HOST:PORT] [--cases LIST]
-#                         [--phone (--fixture-only | --with-advanced) [--attended]] [--advanced APK] [--installed] [--no-check]
+#   lab/sensor-log/run.sh --serial SERIAL --out DIR [--peer HOST:PORT] [--cases LIST] [--package PKG]
+#                         [--phone (--fixture-only | --with-advanced [--attended] | --calls)] [--advanced APK] [--installed]
+#                         [--no-check]
 #
 #   --serial     the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
 #   --out        where the run's files go (made; an existing run there is refused)
@@ -15,6 +16,15 @@
 #     --with-advanced  installs Advanced's debug build over the edition on the phone, at the maintainer's word only
 #     --attended       the maintainer is at the phone and unlocks it after each screen-off; without it the cases that
 #                      turn the screen off are skipped, since the phone has a PIN, which this script never enters
+#     --calls          the maintainer's own phone (the Galaxy A56, 2026-12-21): the maintainer's real calls only (check.py
+#                      --cases phone-calls), with no fixture, and Advanced's lab build, installed by the maintainer beside
+#                      the released Advanced (--installed and --package are required). The run sends no key, tap or
+#                      setting to the phone: it reads the call state and the audio mode before each step, starts the
+#                      lab build's tunnel only once its preflight has read that no VPN is on and none is always-on, starts
+#                      and stops the observer and the trace, reads the audio mode while the maintainer calls, and stops
+#                      the lab build's tunnel at its end (never during a call)
+#   --package    the package of the Advanced build to observe: org.visadahyu.datapavan.advanced by default; the lab's
+#                build beside a released Advanced is org.visadahyu.datapavan.advanced.lab (-Pdatapavan.labPackage=true)
 #   --advanced   Advanced's debug APK, built with the lab's trace (-Pdatapavan.labTrace=true -Pdatapavan.rustRelease=true);
 #                by default android/app/build-advanced/outputs/apk/debug/app-debug.apk
 #   --installed  the fixtures, and with --with-advanced Advanced's debug build, are installed already, by the maintainer
@@ -36,8 +46,9 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
 ADB=$(command -v adb || echo "$SDK/platform-tools/adb")
 ADVANCED=org.visadahyu.datapavan.advanced
+# The released Advanced's package, which a lab build beside it (--package) must leave as it is.
+RELEASED=org.visadahyu.datapavan.advanced
 NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
-NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
 FIX=org.visadahyu.lab.sensorfixture
 FIX2=org.visadahyu.lab.sensorfixture.second
 ACT=org.visadahyu.lab.sensorfixture.SensorFixture
@@ -47,7 +58,7 @@ CALLER=5551234
 
 SERIAL="" OUT="" PEER="" CASES="" PHONE=0 MODE="" ATTENDED=0 CHECK=1 INSTALLED=0
 ADVANCED_APK="$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk"
-usage() { sed -n '4,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '4,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --serial) SERIAL=$2; shift 2 ;;
@@ -57,6 +68,8 @@ while [ $# -gt 0 ]; do
         --phone) PHONE=1; shift ;;
         --fixture-only) MODE=fixture-only; shift ;;
         --with-advanced) MODE=with-advanced; shift ;;
+        --calls) MODE=calls; shift ;;
+        --package) ADVANCED=$2; shift 2 ;;
         --attended) ATTENDED=1; shift ;;
         --advanced) ADVANCED_APK=$2; shift 2 ;;
         --installed) INSTALLED=1; shift ;;
@@ -65,6 +78,11 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
+[[ $ADVANCED =~ ^org\.visadahyu\.datapavan\.advanced(\.[a-z]+)?$ ]] || { echo "--package names an Advanced build of the project's" >&2; exit 2; }
+NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
+# The call apps a run on the A56 names in the observer's dump and the trace (`sensor-start named=`): the two messengers
+# whose calls it measures, and the phone's own call screens; every other app stays `other`.
+CALL_APPS=com.whatsapp,com.imo.android.imoim,com.samsung.android.incallui,com.samsung.android.dialer,com.android.server.telecom
 
 # adb with the device's serial, each command bounded at 90 s. Where a command fails and adb no longer sees the device,
 # or hangs, it waits up to 3 min for the device (after `adb reconnect` for a hang) and tries once more: the A40 leaves
@@ -98,6 +116,11 @@ else
     case $MODE in
         fixture-only) KIND=phone-fixture-only ;;
         with-advanced) KIND=phone ;;
+        calls)
+            KIND=phone-calls ATTENDED=1
+            [ "$INSTALLED" = 1 ] && [ "$ADVANCED" != "$RELEASED" ] ||
+                { echo "--calls observes the lab's build beside the released Advanced, installed by the maintainer: --installed --package $RELEASED.lab" >&2; exit 2; }
+            ;;
         *) echo "on the lab's phone: --fixture-only, or --with-advanced at the maintainer's word" >&2; exit 2 ;;
     esac
 fi
@@ -114,7 +137,10 @@ else
     FIXTURES="$ROOT/build/sensor-fixture-lab-phone"
     APK1="$FIXTURES/sensor-fixture-lab-phone.apk" APK2="$FIXTURES/sensor-fixture-lab-phone-second.apk"
 fi
-[ -f "$APK1" ] && [ -f "$APK2" ] || die "the fixture is not built: lab/sensor-fixture/build.sh$([ "$KIND" = emulator ] || echo ' --lab-phone')"
+# The maintainer's own phone (--calls) gets no fixture.
+if [ "$KIND" != phone-calls ]; then
+    [ -f "$APK1" ] && [ -f "$APK2" ] || die "the fixture is not built: lab/sensor-fixture/build.sh$([ "$KIND" = emulator ] || echo ' --lab-phone')"
+fi
 case ,$CASES, in *,comm-echo*|*,comm-sparse*|*,comm-upload*|*,comm-camera-echo*|*,comm-burst*|*,echo-*|*,comm-ack*)
     [ -n "$PEER" ] || die "the cases with traffic need --peer HOST:PORT" ;;
 esac
@@ -130,13 +156,87 @@ if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$KIND" = emulator ]; then
     say "the image is the one pinned for API level $SDK_INT ($(cat "$mark"))"
 fi
 
-# The phone's own call state, before each step that drives its screen: never during a call (the lab phone's rules).
+# The phone's audio mode as its audio policy states it (AUDIO_MODE_NORMAL, AUDIO_MODE_IN_COMMUNICATION, ...): read only.
+# A number is read as its mode's name (audio.h's audio_mode_t); where the audio policy's dump has no phone state, the
+# audio service's own line is read (`mode (external) = IN_CALL`, or the internal one).
+phone_mode() {
+    local mode
+    mode=$(ad shell dumpsys media.audio_policy | tr -d '\r' | sed -n 's/^ *Phone state: *//p' | head -1)
+    if [ -z "$mode" ]; then
+        mode=$(ad shell dumpsys audio | tr -d '\r' | sed -n 's/^.*mode (external) *= *\([A-Z_]*\).*$/\1/p; s/^.*mode (internal) *= *\([A-Z_]*\).*$/\1/p' | head -1)
+    fi
+    case $mode in
+        0) mode=NORMAL ;; 1) mode=RINGTONE ;; 2) mode=IN_CALL ;; 3) mode=IN_COMMUNICATION ;;
+        4) mode=CALL_SCREENING ;; 5) mode=CALL_REDIRECT ;; 6) mode=COMMUNICATION_REDIRECT ;;
+    esac
+    case $mode in "" | AUDIO_MODE_*) echo "$mode" ;; *) echo "AUDIO_MODE_$mode" ;; esac
+}
+# The phone's own call state, before each step that drives its screen: never during a call (the lab phone's rules). On
+# the maintainer's own phone (--calls) before every step that changes anything, with its audio mode normal too: an
+# app's call (a messenger's) leaves the call state idle and sets the mode.
 idle() {
     [ "$KIND" = emulator ] && return 0
-    local states
+    local states mode
     states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -) ||
         states="unread"
     [ "$states" = 0 ] || die "the phone's call state is '$states', not idle: the run stops and drives nothing"
+    [ "$KIND" = phone-calls ] || return 0
+    mode=$(phone_mode) || mode=""
+    [ "$mode" = AUDIO_MODE_NORMAL ] || die "the phone's audio mode is '${mode:-unread}', not normal: the run stops and drives nothing"
+}
+# The same, as a test that stops nothing: no call and, on the maintainer's own phone, the audio mode normal.
+phone_quiet() {
+    local states
+    states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -) ||
+        return 1
+    [ "$states" = 0 ] || return 1
+    [ "$KIND" != phone-calls ] || [ "$(phone_mode)" = AUDIO_MODE_NORMAL ]
+}
+# The phone unlocked, read only: the run waits for the maintainer, and presses nothing (--calls).
+unlocked() {
+    local i
+    for i in $(seq 1 300); do
+        grep -q 'isKeyguardShowing=true' <<<"$(ad shell dumpsys window | tr -d '\r')" || return 0
+        [ "$i" != 1 ] || say "the phone is locked: unlock it, please (waiting up to 5 min; the run presses nothing)"
+        sleep 1
+    done
+    die "the phone stayed locked"
+}
+# The VPNs Android has up now, one line each, read from its networks: "OWNER_UID" (or "?"); fails where the networks
+# cannot be read.
+vpns_up() {
+    local dump
+    dump=$(ad shell dumpsys connectivity | tr -d '\r' | grep 'NetworkAgentInfo' || true)
+    [ -n "$dump" ] || return 1
+    grep 'Transports: VPN' <<<"$dump" | sed -n 's/.*OwnerUid: \([0-9]*\).*/\1/p; t; s/.*/?/p' || true
+}
+# The preflight of the maintainer's own phone (--calls), all read, nothing changed: no call, the audio mode normal, the
+# lab's build installed as a debug build beside the released Advanced, no VPN always-on, and no VPN up: only one VPN can
+# be active at a time, and the lab build's tunnel would take the place of the released Advanced's (or of any other app's)
+# and, where that one is always-on, could not start. The maintainer switches them off; the run never does.
+calls_preflight() {
+    local always up released_uid own_uid
+    idle
+    grep -q 'DEBUGGABLE' <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | grep -m1 'pkgFlags=' || true)" ||
+        die "$ADVANCED is not installed as a debug build: install the lab's build first (from your terminal)"
+    released_uid=$(uid_of "$RELEASED")
+    always=$(ad shell settings get secure always_on_vpn_app | tr -d '\r')
+    case $always in
+        "" | null) ;;
+        "$RELEASED") die "Datapavan Advanced 0.2.1 is the always-on VPN: in Settings, Connections, More connection settings, VPN, Datapavan Advanced's gear, switch Always-on VPN off and its tunnel off, then run again (the run changes no setting)" ;;
+        *) die "another app is the always-on VPN: switch its Always-on VPN and its tunnel off in Settings, VPN, for the session, then run again (the run changes no setting)" ;;
+    esac
+    up=$(vpns_up) || die "Android's networks could not be read (dumpsys connectivity): the run cannot tell whether a VPN is on, and stops"
+    # The lab build's own tunnel, left on by a run stopped during a call, is the run's own.
+    own_uid=$(uid_of "$ADVANCED")
+    up=$(grep -vx "$own_uid" <<<"$up" || true)
+    if [ -n "$up" ]; then
+        if [ -n "$released_uid" ] && grep -qx "$released_uid" <<<"$up"; then
+            die "Datapavan Advanced 0.2.1's VPN is on: switch its tunnel off in the app (and keep Always-on VPN off), then run again (the run changes no setting)"
+        fi
+        die "a VPN is on ($(wc -l <<<"$up") of them, not the released Advanced's): switch it off for the session, then run again (the run changes no setting)"
+    fi
+    say "preflight: no call, the audio mode normal, $ADVANCED a debug build, no VPN on and none always-on$([ -z "$released_uid" ] || echo ", $RELEASED installed and left as it is")"
 }
 screen_on() {
     idle
@@ -240,9 +340,32 @@ install_apk() {
     return 1
 }
 
+# The lab build's tunnel stopped at the run's end (--calls), never during a call: its screen's debug stop, then the app
+# closed; the released Advanced is left as it is, for the maintainer to switch on again.
+stop_tunnel() {
+    [ "${TUNNEL:-0}" = 1 ] || return 0
+    if ! phone_quiet; then
+        say "a call is up: the lab build's tunnel stays on; stop it in Datapavan Advanced lab after the call, or remove the app"
+        return 0
+    fi
+    timeout -k 5 60 "$ADB" -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null 2>&1 || true
+    sleep 3
+    ad shell am force-stop "$ADVANCED" >/dev/null 2>&1 || true
+    TUNNEL=0
+    local uid
+    uid=$(uid_of "$ADVANCED")
+    if grep -qx "$uid" <<<"$(vpns_up 2>/dev/null || true)"; then
+        say "the lab build's tunnel is still up: stop it in Datapavan Advanced lab, or remove the app"
+    else
+        say "the lab build's tunnel is off; switch Datapavan Advanced 0.2.1 on again when you want it"
+    fi
+}
+
 cleanup() {
     [ -z "${LOGCAT:-}" ] || kill "$LOGCAT" 2>/dev/null || true
-    for pkg in "$FIX" "$FIX2"; do ad shell am broadcast -n "$pkg/$RCV" --es cmd stop >/dev/null 2>&1 || true; done
+    if [ "$KIND" != phone-calls ]; then
+        for pkg in "$FIX" "$FIX2"; do ad shell am broadcast -n "$pkg/$RCV" --es cmd stop >/dev/null 2>&1 || true; done
+    fi
     if [ "$KIND" = emulator ]; then
         ad emu gsm cancel "$CALLER" >/dev/null 2>&1 || true
         ad shell pm enable com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
@@ -256,7 +379,8 @@ cleanup() {
             ad shell dumpsys activity service "$NETWORK_SERVICE" lab-trace stop >/dev/null 2>&1 || true
             ad shell run-as "$ADVANCED" sh -c "'rm -f no_backup/lab/trace-*.bin'" >/dev/null 2>&1 || true
         fi
-        ad shell rm -f /data/local/tmp/sensor-qs.xml >/dev/null 2>&1 || true
+        [ "$KIND" = phone-calls ] || ad shell rm -f /data/local/tmp/sensor-qs.xml >/dev/null 2>&1 || true
+        stop_tunnel
         # The phone keeps none of the apps this run installed; those the maintainer installed stay for the next run.
         if [ "$INSTALLED" = 0 ]; then
             for pkg in "$FIX" "$FIX2"; do ad uninstall "$pkg" >/dev/null 2>&1 || true; done
@@ -277,7 +401,8 @@ trap cleanup EXIT
         # The firmware's build and security patch: the same on every phone of the model, never a device's own identifier.
         echo "build $(ad shell getprop ro.build.display.id | tr -d '\r' | tr ' ' _) patch $(ad shell getprop ro.build.version.security_patch | tr -d '\r')"
     fi
-    echo "fixture_sha256 $(sha256sum "$APK1" | cut -d' ' -f1)"
+    [ "$KIND" = phone-calls ] || echo "fixture_sha256 $(sha256sum "$APK1" | cut -d' ' -f1)"
+    echo "advanced $ADVANCED"
     echo "cases $CASES"
 } >"$OUT/run.txt"
 say "BH2's sensor log spike: run $RUN, $KIND, API $SDK_INT"
@@ -288,11 +413,16 @@ if [ "$KIND" = emulator ]; then
     ad shell svc power stayon true
     ad shell settings put system screen_off_timeout 1800000
 fi
-# The fixture's lines only, under its own tag; on the phone nothing else of its log is read.
-"$ADB" -s "$SERIAL" logcat -v epoch -s SensorFixture:I >"$OUT/fixture.log" 2>/dev/null </dev/null &
-LOGCAT=$!
+# The fixture's lines only, under its own tag; on the phone nothing else of its log is read. The maintainer's own phone
+# (--calls) has no fixture, and its log is not read at all.
+if [ "$KIND" != phone-calls ]; then
+    "$ADB" -s "$SERIAL" logcat -v epoch -s SensorFixture:I >"$OUT/fixture.log" 2>/dev/null </dev/null &
+    LOGCAT=$!
+fi
 
-if [ "$INSTALLED" = 1 ]; then
+if [ "$KIND" = phone-calls ]; then
+    calls_preflight
+elif [ "$INSTALLED" = 1 ]; then
     for pkg in "$FIX" "$FIX2"; do [ -n "$(uid_of "$pkg")" ] || die "$pkg is not installed (--installed)"; done
     for pkg in "$FIX" "$FIX2"; do
         for permission in RECORD_AUDIO CAMERA POST_NOTIFICATIONS; do
@@ -302,11 +432,18 @@ if [ "$INSTALLED" = 1 ]; then
 else
     for apk in "$APK1" "$APK2"; do install_apk -g "$apk" || die "the fixture $apk did not install"; done
 fi
-if [ "$SDK_INT" -ge 37 ]; then
-    for pkg in "$FIX" "$FIX2"; do ad shell pm grant "$pkg" android.permission.ACCESS_LOCAL_NETWORK >/dev/null 2>&1 || true; done
+if [ "$KIND" != phone-calls ]; then
+    if [ "$SDK_INT" -ge 37 ]; then
+        for pkg in "$FIX" "$FIX2"; do ad shell pm grant "$pkg" android.permission.ACCESS_LOCAL_NETWORK >/dev/null 2>&1 || true; done
+    fi
+    echo "uid_fixture $(uid_of "$FIX")" >>"$OUT/run.txt"
+    echo "uid_second $(uid_of "$FIX2")" >>"$OUT/run.txt"
+else
+    for pkg in ${CALL_APPS//,/ }; do
+        uid=$(uid_of "$pkg")
+        [ -z "$uid" ] || echo "uid_named $pkg $uid" >>"$OUT/run.txt"
+    done
 fi
-echo "uid_fixture $(uid_of "$FIX")" >>"$OUT/run.txt"
-echo "uid_second $(uid_of "$FIX2")" >>"$OUT/run.txt"
 
 OBSERVED=0
 if [ "$KIND" != phone-fixture-only ]; then
@@ -319,6 +456,9 @@ if [ "$KIND" != phone-fixture-only ]; then
         echo "advanced_sha256 $(sha256sum "$ADVANCED_APK" | cut -d' ' -f1)" >>"$OUT/run.txt"
     fi
     echo "uid_advanced $(uid_of "$ADVANCED")" >>"$OUT/run.txt"
+    # On the maintainer's own phone, each of these is the lab build's own state (its VPN consent, its usage access, its
+    # files), gone with the app: nothing of the released Advanced or of the phone's settings.
+    idle
     for _ in $(seq 1 10); do
         ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1 || true
         grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN | tr -d '\r')" && break
@@ -330,7 +470,13 @@ if [ "$KIND" != phone-fixture-only ]; then
     ad shell run-as "$ADVANCED" sh -c "'echo seen=what,profile,retention,tool,start > /data/data/$ADVANCED/no_backup/setup && echo summary=off >> /data/data/$ADVANCED/no_backup/setup'"
     [ "$SDK_INT" -lt 37 ] || ad shell pm grant "$ADVANCED" android.permission.ACCESS_LOCAL_NETWORK
     ad shell appops set "$ADVANCED" GET_USAGE_STATS allow
-    screen_on
+    if [ "$KIND" = phone-calls ]; then
+        unlocked
+        idle
+        TUNNEL=1
+    else
+        screen_on
+    fi
     timeout -k 5 60 "$ADB" -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
     uid=$(uid_of "$ADVANCED")
     for _ in $(seq 1 30); do
@@ -341,12 +487,19 @@ if [ "$KIND" != phone-fixture-only ]; then
         die "the network part's tunnel did not come up"
     say "the tunnel is up"
     # Only the commands' own lines: the rest of the service's dump names the phone's networks and other apps' UIDs.
-    trace=$(net lab-trace start | grep '^lab-trace' || true)
+    if [ "$KIND" = phone-calls ]; then
+        # Room for a run of calls (the engine's most, 1048576 events, 24 MiB): the trace is drained after each call too.
+        trace=$(net lab-trace start 1048576 | grep '^lab-trace' || true)
+        named="named=$CALL_APPS"
+    else
+        trace=$(net lab-trace start | grep '^lab-trace' || true)
+        named=""
+    fi
     say "the engine's trace: ${trace:-no answer}"
-    net sensor-start | grep '^sensor-' >"$OUT/observer-start.txt" || true
+    net sensor-start $named | grep '^sensor-' >"$OUT/observer-start.txt" || true
     say "the observer: $(paste -sd' ' "$OUT/observer-start.txt")"
     OBSERVED=1
-    home
+    [ "$KIND" = phone-calls ] || home
 fi
 
 # The cases. Each starts with the screen on, unlocked, at the home screen, and leaves it so.
@@ -489,8 +642,6 @@ case_watch_torch() {
     torch_tap || true
     wait_done watch-torch 1 40
 }
-# The phone's audio mode as its audio policy states it (AUDIO_MODE_NORMAL, AUDIO_MODE_IN_COMMUNICATION, ...): read only.
-phone_mode() { ad shell dumpsys media.audio_policy | tr -d '\r' | sed -n 's/^ *Phone state: *//p' | head -1; }
 # Face unlock (the maintainer at the phone, face recognition enrolled): the screen off, then woken at the lock screen,
 # which the maintainer unlocks by looking at it; the window is the case's mark (run.txt), for the observer's sessions.
 case_manual_face() {
@@ -540,8 +691,81 @@ case_manual_call() {
     say "manual-call: ended"
 }
 
-screen_on
-home
+# A real call on the maintainer's own phone (--calls): the run says what the case asks, waits up to 10 min for the audio
+# mode of a call, then, reading only the mode and driving nothing, for it to be normal again (at most 20 min). A call
+# already up when the case begins is the case's call: in the A56's first session (2026-12-21) an IMO call began as the
+# one before ended and lasted 14 min, while the run waited for the phone to be idle with no window set, so that its
+# traffic was not kept. The case's window (its mark) runs from 10 s before the call's mode was first read (or from the
+# last case's end, if later) to 5 s after its end, so that the call app's recording, which may start a moment before the
+# mode, is in it, and little else is.
+LAST_END=0
+call_case() {
+    local name=$1 what=$2 up="" seen="" mode end states
+    say "$name: $what"
+    mode=$(phone_mode)
+    case $mode in
+        *IN_COMMUNICATION* | *IN_CALL* | *CALL_SCREENING* | *CALL_REDIRECT*)
+            say "$name: a call is up already ($mode): it is this case's (the run reads only the audio mode, and drives nothing)" ;;
+        *) say "$name: make the call now (the run waits up to 10 min for it, reads only the audio mode, and drives nothing)" ;;
+    esac
+    for _ in $(seq 1 600); do
+        mode=$(phone_mode)
+        case $mode in *IN_COMMUNICATION* | *IN_CALL* | *CALL_SCREENING* | *CALL_REDIRECT*) seen=$mode; up=$(device_ms); break ;; esac
+        sleep 1
+    done
+    [ -n "$seen" ] || { say "$name: no call came up within 10 min"; echo "call $name none" >>"$OUT/run.txt"; return 1; }
+    states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -) || states=unread
+    say "$name: the call is up ($seen); hang up when the case is done (the run waits up to 20 min)"
+    for _ in $(seq 1 1200); do
+        [ "$(phone_mode)" != AUDIO_MODE_NORMAL ] || break
+        sleep 1
+    done
+    sleep 5
+    end=$(device_ms)
+    echo "mark $name $(( up - 10000 > LAST_END ? up - 10000 : LAST_END + 1 )) $end" >>"$OUT/run.txt"
+    LAST_END=$end
+    echo "call $name 2 $seen telephony=$states" >>"$OUT/run.txt"
+    say "$name: ended after $(( (end - up) / 1000 )) s"
+}
+case_call_wa_voice() { call_case call-wa-voice "a WhatsApp voice call to your other phone or a person: both sides talk for about 1 min, then hang up"; }
+case_call_wa_silent() { call_case call-wa-silent "a WhatsApp voice call: both sides talk about 20 s; then this side (the A56) says nothing, in a quiet room, for 30 s while the other side talks; then the other side says nothing for 30 s while this side talks; then both talk 10 s, and hang up"; }
+case_call_wa_muted() { call_case call-wa-muted "a WhatsApp voice call: both sides talk about 20 s; then tap Mute on the A56 for 30 s while the other side talks; unmute, talk 10 s, and hang up"; }
+case_call_wa_video() { call_case call-wa-video "a WhatsApp video call: both cameras on for 30 s, then turn the A56's camera off for 30 s (the call's camera button), then on again for 20 s, and hang up"; }
+case_call_imo_voice() { call_case call-imo-voice "an IMO voice call to your other phone or a person: both sides talk for about 1 min, then hang up"; }
+case_call_imo_silent() { call_case call-imo-silent "an IMO voice call: both sides talk about 20 s; then this side (the A56) says nothing, in a quiet room, for 30 s while the other side talks; then the other side says nothing for 30 s while this side talks; then both talk 10 s, and hang up"; }
+case_call_imo_muted() { call_case call-imo-muted "an IMO voice call: both sides talk about 20 s; then tap Mute on the A56 for 30 s while the other side talks; unmute, talk 10 s, and hang up"; }
+case_call_imo_video() { call_case call-imo-video "an IMO video call: both cameras on for 30 s, then turn the A56's camera off for 30 s (the call's camera button), then on again for 20 s, and hang up"; }
+case_call_carrier() { call_case call-carrier "an ordinary phone call through the carrier (the Phone app, not a messenger): both sides talk for about 1 min, then hang up"; }
+
+# The engine's trace since its last drain, kept as the run's rules say: on an emulator whole; on a phone only the
+# fixtures' traffic and, within the manual cases' marks, every app's, other apps' UIDs replaced (check.py --phone-trace,
+# from a base of its own for each drain); the trace's own files removed from the phone. $1 says when, for run.txt.
+DRAINS=0
+drain_trace() {
+    local drain n
+    drain=$(net lab-trace drain | grep '^lab-trace' || true)
+    n=$(sed -n 's/^lab-trace drain-started \([0-9]*\) .*/\1/p' <<<"$drain")
+    if [ -z "$n" ]; then
+        say "the engine's trace: ${drain:-no answer} (no trace: the rule of ADR 0060 decision 1 is not measured on this run)"
+        return 0
+    fi
+    for _ in $(seq 1 30); do grep -q "^lab-trace drained $n " <<<"$(net lab-trace poll "$n")" && break; sleep 1; done
+    if [ "$KIND" = emulator ]; then
+        "$ADB" -s "$SERIAL" exec-out run-as "$ADVANCED" cat "no_backup/lab/trace-$n.bin" >"$OUT/trace.bin" </dev/null
+    else
+        "$ADB" -s "$SERIAL" exec-out run-as "$ADVANCED" cat "no_backup/lab/trace-$n.bin" </dev/null |
+            python3 -I "$HERE/check.py" --phone-trace "$OUT" --base $((1000000 + 1000 * DRAINS))
+        ad shell run-as "$ADVANCED" rm -f "no_backup/lab/trace-$n.bin"
+    fi
+    DRAINS=$((DRAINS + 1))
+    echo "trace ${1:-end} $drain" >>"$OUT/run.txt"
+    say "the engine's trace: $drain"
+}
+
+if [ "$KIND" != phone-calls ]; then
+    screen_on
+    home
+fi
 failed=0
 for name in ${CASES//,/ }; do
     fn=case_${name//-/_}
@@ -553,6 +777,11 @@ for name in ${CASES//,/ }; do
     fi
     say "case $name"
     "$fn" || failed=1
+    if [ "$KIND" = phone-calls ]; then
+        # Each call's traffic drained at once: a video call fills the trace's room in minutes.
+        drain_trace "$name"
+        continue
+    fi
     for pkg in "$FIX" "$FIX2"; do send "$pkg" "-" --es cmd stop || true; done
     screen_on
     home
@@ -566,28 +795,14 @@ if [ "$OBSERVED" = 1 ]; then
         net sensor-dump | python3 -I "$HERE/check.py" --phone-filter "$OUT"
     fi
     say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
-    drain=$(net lab-trace drain | grep '^lab-trace' || true)
-    n=$(sed -n 's/^lab-trace drain-started \([0-9]*\) .*/\1/p' <<<"$drain")
-    if [ -n "$n" ]; then
-        for _ in $(seq 1 30); do grep -q "^lab-trace drained $n " <<<"$(net lab-trace poll "$n")" && break; sleep 1; done
-        if [ "$KIND" = emulator ]; then
-            "$ADB" -s "$SERIAL" exec-out run-as "$ADVANCED" cat "no_backup/lab/trace-$n.bin" >"$OUT/trace.bin" </dev/null
-        else
-            # On the phone only the fixtures' traffic, and within a manual case's marks every app's, its UID replaced.
-            "$ADB" -s "$SERIAL" exec-out run-as "$ADVANCED" cat "no_backup/lab/trace-$n.bin" </dev/null |
-                python3 -I "$HERE/check.py" --phone-trace "$OUT"
-            ad shell run-as "$ADVANCED" rm -f "no_backup/lab/trace-$n.bin"
-        fi
-        say "the engine's trace: $drain"
-    else
-        say "the engine's trace: ${drain:-no answer} (no trace: the rule of ADR 0060 decision 1 is not measured on this run)"
-    fi
+    [ "$KIND" = phone-calls ] || drain_trace end
     net sensor-stop >/dev/null
     net lab-trace stop >/dev/null
 fi
-ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
-kill "$LOGCAT" 2>/dev/null || true
+[ "$KIND" = phone-calls ] || ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
+[ -z "${LOGCAT:-}" ] || kill "$LOGCAT" 2>/dev/null || true
 LOGCAT=""
+stop_tunnel
 [ "$KIND" != emulator ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
 [ "$failed" = 0 ] || say "a case did not end in time (above)"
 [ "$CHECK" = 1 ] || exit "$failed"

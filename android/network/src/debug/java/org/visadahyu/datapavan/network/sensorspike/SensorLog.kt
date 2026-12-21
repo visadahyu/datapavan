@@ -246,7 +246,22 @@ class UsageView {
 /** The dump's words (lab/sensor-log/check.py reads them). */
 object SensorFormat {
     /** The project's own packages are named; every other package shows as `other` where redaction is on. */
-    fun redacted(app: String): String = if (app.startsWith("org.visadahyu.")) app else "other"
+    fun redacted(app: String): String = redacted(app, emptySet())
+
+    /**
+     * The same, with the packages a run names besides ([named]: on the maintainer's Galaxy A56, the call apps whose
+     * calls the session measures, `sensor-start named=...`).
+     */
+    fun redacted(app: String, named: Set<String>): String = if (app.startsWith("org.visadahyu.") || app in named) app else "other"
+
+    /** The packages of `named=a,b` among the dump's arguments, each a package name; others are ignored. */
+    fun named(args: List<String>): Set<String> =
+        args.filter { it.startsWith("named=") }
+            .flatMap { it.removePrefix("named=").split(',') }
+            .filter { PACKAGE.matches(it) }
+            .toSet()
+
+    private val PACKAGE = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
     fun mode(mode: Int?): String = when (mode) {
         null -> "-"

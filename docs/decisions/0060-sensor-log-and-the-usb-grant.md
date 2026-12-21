@@ -5,6 +5,10 @@
   clipboard, as Android recorded it, the time only, never the contents; none of it under the profile (decisions 4, 5,
   7 and 8; «بله، اضافه کن», "yes, add it", to the coordinator's proposal; the section "Amended by the maintainer on
   2026-12-19").
+- Amended by the maintainer on 2026-12-21, after BH2's spike: a call is the phone's own call, from Android's report of
+  the phone's call mode to the next normal mode; a session under an app's own communication mode keeps its times and
+  candidates; no traffic test (decisions 1, 3, 6 and 8; «راه یک (پیشنهاد)», "option one (the recommended)", to the
+  coordinator's three choices; the section "Amended by the maintainer on 2026-12-21").
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -22,7 +26,8 @@
   [0045](0045-three-editions-of-one-app.md) (decisions 2 and 9), [0046](0046-live-activity.md) (decisions 3, 4 and 5) and [0047](0047-profile-for-phones-that-may-be-searched.md) (decisions 3 and 8; decision 6
   unchanged); DESIGN §8 and §13.3's BH3 (a quoted switch); [PRIVACY.md](../../PRIVACY.md). And on 2026-12-19, by the
   amendment of that day (its section says each change): ADRs 0014, 0034 (item 7), 0046 (decision 5) and 0047
-  (decisions 3 and 8); DESIGN §8 and §13.3's BH3; PRIVACY.md; ROADMAP.md.
+  (decisions 3 and 8); DESIGN §8 and §13.3's BH3; PRIVACY.md; ROADMAP.md. And on 2026-12-21, by the amendment of that
+  day: ADR 0046 (decision 5), DESIGN §13.3's BH2, PRIVACY.md.
 
 ## Context
 
@@ -112,22 +117,24 @@ this. While the tunnel runs it listens to:
   silence;
 - the cameras' availability: each camera's start and end of use;
 - the call state: `AudioManager.getMode()` at each start, and its listener from Android 12 [doc: `AudioManager`],
-  kept as the mode itself, never only as "a call": `MODE_IN_CALL`, `MODE_CALL_SCREENING` and `MODE_CALL_REDIRECT` as a
-  call of the phone's own; `MODE_IN_COMMUNICATION` and `MODE_COMMUNICATION_REDIRECT` by the rule below, since any app
-  can set the first; BH2's spike tries call screening;
+  kept as the mode itself, never only as "a call": `MODE_IN_CALL`, `MODE_CALL_SCREENING` and `MODE_CALL_REDIRECT` as
+  the start of a call of the phone's own; `MODE_IN_COMMUNICATION` and `MODE_COMMUNICATION_REDIRECT` as an app's
+  communication mode, never a call by itself, since any app can set the first (amended 2026-12-21); BH2's spike tries
+  call screening;
 - the screen and the lock, as ADR 0046 decision 1 already reads them (the broadcasts and the usage events);
 - usage events, as ADR 0046 decision 1 reads them, for the candidates (decision 2).
 
-**What counts as a call** (the maintainer, 2026-12-15, «Yes, both»). A session under `MODE_IN_CALL`,
-`MODE_CALL_SCREENING` or `MODE_CALL_REDIRECT`, which only the phone's own call stack sets, counts as a call, as the
-plan's decision 16 (a) says. A session under `MODE_IN_COMMUNICATION` or `MODE_COMMUNICATION_REDIRECT` counts as a call
-**only while Advanced sees two-way real-time traffic**: a voice or video call moves media both ways over the network,
-and a local recording need not. Otherwise it is a session with no call, kept with its times and candidates. In
-measurable terms, first proposed here and set by BH2's spike from its measured calls and recordings: in each 5-second
-window of the session, one app other than Advanced (a chained app's traffic through the user's tool included) both sent
-and received at least 10 packets, at least 1 KB each way; a session is split where that starts or stops holding, so that
-its stretches with such traffic count as a call and the rest do not. The engine's per-second counts of packets each way
-(ADR 0061, decision 1) give it, in memory, with nothing more kept.
+**What counts as a call** (amended by the maintainer on 2026-12-21; the text of 2026-12-15, «Yes, both», also counted a
+session under an app's communication mode while two-way real-time traffic flowed, a test this amendment drops). A call
+is **the phone's own call**: it begins when Android reports `MODE_IN_CALL`, `MODE_CALL_SCREENING` or
+`MODE_CALL_REDIRECT`, which only the phone's own call stack sets, and lasts until the mode is `MODE_NORMAL` again,
+whatever modes Android reports between: on the Galaxy A56 (Android 17), a carrier call showed `MODE_IN_CALL` for its
+first second and `MODE_IN_COMMUNICATION` to its end [lab: BH2's spike]. A session within it is a session during a call;
+a session is split where the call begins or ends, so that only its stretch within the call counts as one. Before
+Android 12, with no listener of the mode, the mode is read at each session's start and end, and a reading of a mode not
+the phone's ends the call there. A session under an app's own `MODE_IN_COMMUNICATION` or `MODE_COMMUNICATION_REDIRECT`
+outside such a call is a session with no call, a call through WhatsApp, IMO or the like among them, kept with its times
+and candidates as any other; no traffic is looked at for it.
 
 Event-driven only: a callback per change, one incremental reading of usage events at each start and end within ADR
 0046's rates, no timer and no wake. The recording's own source (`VOICE_COMMUNICATION`) is kept as a fact; it is never
@@ -159,8 +166,8 @@ by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-
 
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys:
 - **a session with no call up:** its times, its source or camera, silence, the screen and the lock, and its candidates
-  (or the named app); the history's whole point is this record;
-- **a session while a call was up** (what counts as one: decision 1): only a count and minutes
+  (or the named app); the history's whole point is this record; a call through an app is one (amended 2026-12-21);
+- **a session during the phone's own call** (decision 1, amended 2026-12-21): only a count and minutes
   for the day, for the microphone and for the cameras, with no time and no candidate, so that the history never becomes
   a record of the user's calls. ADR 0037's rows are appended in batches about 30 seconds apart, and the file shows how
   many rows each day has and their sizes, so a row written at a call's end would date the call by its place among the
@@ -282,8 +289,9 @@ ADR 0047 decision 6 stands as it is.
 
 "What this view cannot see" (ADR 0046, decision 5) adds, in plain words: which app records is inferred, unless the
 optional mode names it from Android's record; wake-word listening and the system's own recordings are not seen; on
-some phones face unlock and the torch use a camera; a call is told from Android's audio mode, which an app can set
-itself, and for that mode from two-way traffic, which an app can also make (decision 8's limits).
+some phones face unlock and the torch use a camera; a call is the phone's own call, told from Android's audio mode, which
+only the phone's call stack can set to a call, and a call through an app shows as any other use, with its times and the
+apps that may have recorded (amended 2026-12-21; decision 8's limits).
 
 ### 7. How it is checked before it ships
 
@@ -318,17 +326,21 @@ itself, and for that mode from two-way traffic, which an app can also make (deci
 
 ### 8. Accepted limits
 
-- **Calls are told from the audio mode, and any app can claim one.** `MODE_IN_COMMUNICATION` is set by voice and video
-  apps, and any app with `MODIFY_AUDIO_SETTINGS`, a normal permission, can set it, visible or not, and on 17 keep it
-  while it records [code: `AudioService.java` `setMode`, android12- and android17-release, read by this record's audit].
-  An app that records from a foreground service could so move its recording from the screen-off line to the minutes
-  "during calls", keep it from the notice, and, if such sessions count as calls in the history, leave only a day's count
-  there: the stalkerware case the log is for. `MODE_IN_CALL` cannot be set so. Decision 1's rule closes most of it: a
-  `MODE_IN_COMMUNICATION` session counts as a call only while two-way real-time traffic flows. **What stays:** an app
-  that makes such traffic on purpose while it records, to any server, still passes as a call; a real call Advanced does
-  not carry (an app left out of the tunnel, ADR 0041, or while the tunnel is down) reads as no call and keeps its times
-  and candidates in the history. BH2's spike measures the rule on the lab's calls and recordings. "Now" keeps every
-  session's candidates live, and the grant names the app.
+- **Calls are told from the audio mode** (amended 2026-12-21). `MODE_IN_COMMUNICATION` is set by voice and video apps,
+  and any app with `MODIFY_AUDIO_SETTINGS`, a normal permission, can set it, visible or not, and on 17 keep it while it
+  records [code: `AudioService.java` `setMode`, android12- and android17-release, read by this record's audit]; since
+  the amendment it counts for nothing, so a recorder that claims a call gains nothing. `MODE_IN_CALL` cannot be set so
+  [code: as above; lab: BH2's spike, where the lab app asked for it and for call screening and got `MODE_NORMAL` on 10
+  to 16 and the A40]. **What stays:** a call through an app keeps its times and candidates in the history, under the
+  user's retention and behind Advanced's lock, and nothing of it under the profile (ADR 0047, decision 6): the history
+  shows when the user talked through WhatsApp, IMO or the like, which the text of 2026-12-15 meant to avoid, and the
+  maintainer accepted it; such a call with the screen off counts in the minutes while the screen was off and can raise
+  the opt-in notice; a recording by any app during the phone's own call counts among that call's minutes, as before
+  (the summary gives them apart, never left out); the phone's call is told from its mode, so a maker whose phone call
+  reports none of the phone's call modes would have its calls kept with their times (none measured did); its bearer
+  (Wi-Fi Calling or VoLTE) is not told apart, and a call over the circuit-switched network is not yet measured; before
+  Android 12 its end is read only at each session's change. "Now" keeps every session's candidates live, and the grant
+  names the app.
 - **Inference on makers' phones.** Every rule above was read in AOSP or measured on Google's images; the A40 is the only
   maker's build in the lab. Face unlock, the torch, makers' assistants, launchers, split screen and pop-up views are
   untested beyond it.
@@ -470,7 +482,8 @@ With the acceptance («Yes, accept all»):
 3. **Lane 2:** a check of the log against real stalkerware or recording apps stays apart, on the analysis machine; 0.2.2
    does not wait for it.
 4. **What stays for research:** the call rule of decision 1 is not robust against an app that fakes two-way traffic on
-   purpose; telling such traffic from a call is the research lane's question on steady uploads (ADR 0061).
+   purpose; telling such traffic from a call is the research lane's question on steady uploads (ADR 0061). (Since the
+   amendment of 2026-12-21 the sensor log looks at no traffic for a call; the question stays ADR 0061's.)
 
 ## Amended by the maintainer on 2026-12-19: the clipboard
 
@@ -547,6 +560,69 @@ record with one development permission, never reads the contents, says what an e
 shows none of it where Android shows none. S-tier for an installed app without root. **No frontier research is
 needed:** what stays open is a measurement, in BH3's spike.
 
+## Amended by the maintainer on 2026-12-21: what counts as a call
+
+«راه یک (پیشنهاد)» ("option one (the recommended)"), to the coordinator's three choices after BH2's spike
+([docs/spikes/2026-12-bh2-sensor-log.md](../spikes/2026-12-bh2-sensor-log.md)): only the phone's own calls get decision
+3's reduced record, a count and minutes for the day with no time and no candidate, counted as a call from the moment
+Android reports the phone's call mode until the mode is normal again; a session under an app's own communication mode
+(WhatsApp, IMO and the like) keeps its times and candidates; no traffic test. And «البته روی گوشی من سیستم وایفای کالینگ
+فعاله» ("Wi-Fi Calling is on on my phone, mind"), said of the Galaxy A56 the spike's real calls ran on. This amendment
+was drafted with AI help.
+
+**What BH2's spike measured** [lab: the spike's record, run on the emulators of Android 10 to 16, the A40 (Android 11)
+and the maintainer's Galaxy A56 (Android 17), 2026-12-21]:
+- The rule of 2026-12-15, with a test of steadiness set on the lab's synthetic call, took an upload over UDP whose every
+  third datagram was answered, as a QUIC upload's are, for a call in every window on every emulator.
+- On the A56, real calls: both carrier calls showed `MODE_IN_CALL` for their first second, then `MODE_IN_COMMUNICATION`
+  to their end, with Samsung's in-call screen recording through the call, and their voice passed no VPN (most likely
+  carried over Wi-Fi Calling, through Android's IWLAN tunnel, which Google's comment on issue 250529027 names among what
+  is exempted from a VPN; the platform gaps' G9), so the rule read both as no call. WhatsApp's and IMO's connected calls
+  met it but for one quiet IMO window of 0.7 KB; WhatsApp's unanswered ring met its packets and steadiness; no byte term
+  from 256 B to 1.5 KB separated the real calls from the ring; and the rule took an unrelated app's traffic once.
+- The lab app asked for `MODE_IN_CALL` and `MODE_CALL_SCREENING` and got `MODE_NORMAL` on 10 to 16 and the A40.
+- The candidates were right in every real session: the call app first, Samsung's in-call screen for the carrier's.
+
+**Why.** No traffic test separated the real calls from the ring and from the acknowledged upload, and each of its errors
+cost what the log is for: an upload read as a call hid a recording's detail, a quiet window read as no call wrote a
+call's times. An app cannot obtain the phone's call mode, so no recorder can pass as a phone call. And the candidates
+were right in every real session, so what the history keeps of a call through an app is right; it stays behind
+Advanced's lock, under the user's retention, and under the profile nothing of it is kept (ADR 0047, decision 6).
+
+**What changes in this record,** made in its text above and marked "amended 2026-12-21": decision 1 (the call state's
+reading; what counts as a call), decision 3 (a call through an app is a session with no call; the reduced record is for
+the phone's own call), decision 6 (the view's words), decision 8 (the accepted limits), and the settled item 4.
+Decision 7's spike stands as it was run; its record says what it measured. Everything else stands.
+
+**What follows.**
+- A call through an app is kept as any session with no call: in "Now", and with the retention in the history with its
+  times, source, the screen and lock and its candidates, sealed under the day keys.
+- With the screen off it counts in the summary's minutes while the screen was off, not among those during calls, and is
+  an input of the opt-in notice: a messenger's call with the screen off can raise "1 event to look at". Whether Android
+  reports the screen off when the proximity sensor darkens the display during a call is not measured.
+- The sensor log reads no traffic: ADR 0061's per-second counts are not used for it; ADR 0061 is unchanged.
+
+**Limits.** The phone's call bearer (Wi-Fi Calling or VoLTE) is not told apart, and a carrier call with Wi-Fi Calling
+off, over VoLTE or the circuit-switched network, is not yet measured: BH2's next phone session runs one, to check that
+the phone's call begins the same way. Only Samsung's phones were measured; a maker whose phone call reports none of the
+phone's call modes would have its calls kept with their times. Before Android 12, with no listener of the mode, the
+call's end is read at each session's change, so a session after a phone's call ended but before a normal mode was read
+could be counted in it, or a call reported as `MODE_IN_COMMUNICATION` in its middle, as on the A56, could end early
+there; the call state, which a listener read with no permission before Android 12 [unverified], is BH2's build's to try.
+
+**What it changes elsewhere,** made the same day: ADR 0046 decision 5's bullet "Which app records is inferred" (the
+call's words); DESIGN §13.3's BH2 row (what counts as a call); PRIVACY.md's paragraph on the sensor log (a call through
+an app kept as other use, the phone's own calls as counts) and its Updated line, the site's seven translations to follow
+by ADR 0030's process; the spike's record. ADRs 0025, 0037, 0046 (decisions 3 and 4) and 0047 say "during calls" by
+this record's definition and stand as written.
+
+**Against the field.** Android's privacy dashboard and indicator name the app that used the microphone, a messenger in
+its call too, for 24 hours [lab: the register's `indicators` rows, for an app's use]; iOS's App Privacy Report keeps
+apps' sensor access for seven days ([Apple](https://support.apple.com/en-us/102188), read 2026-11-14 for ADR 0046; its
+treatment of calls not read). Datapavan now keeps a call through an app as they keep any use, and keeps the phone's own
+calls as counts only, which neither does. S-tier for an installed app. **No frontier research is needed:** what stays
+open is a measurement (a carrier call with Wi-Fi Calling off, other makers, and the call's end before Android 12).
+
 ## Consequences
 
 - **Advanced and Basic gain one permission each** (not Basic on Play), which does nothing until the user grants it over
@@ -579,4 +655,7 @@ the same refs: `services/core/java/com/android/server/clipboard/ClipboardService
 `core/java/android/app/AppOpsManager.java` (10 to 17), `services/core/java/com/android/server/appop/AppOpsService.java`
 (10, 17) and `AttributedOp.java` (17), `core/res/AndroidManifest.xml` (10, 17), and `core/res/res/values*/strings.xml`
 (17) for the message's words in the site's eight languages. The platform gaps register
-([docs/platform-gaps/README.md](../platform-gaps/README.md)), rows `appops-closed` and `indicators`.
+([docs/platform-gaps/README.md](../platform-gaps/README.md)), rows `appops-closed` and `indicators`. For the amendment of
+2026-12-21: BH2's spike record ([docs/spikes/2026-12-bh2-sensor-log.md](../spikes/2026-12-bh2-sensor-log.md)), and Google's
+issue tracker, 250529027, as the platform gaps' G9 cites it
+([docs/platform-gaps/M4-PREREGISTRATION.md](../platform-gaps/M4-PREREGISTRATION.md)).

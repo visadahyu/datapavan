@@ -31,6 +31,19 @@ val editionApplicationId = when (edition) {
     else -> "org.visadahyu.datapavan"
 }
 
+// -Pdatapavan.labPackage=true: Advanced's debug build under a package of its own, org.visadahyu.datapavan.advanced.lab,
+// named "Datapavan Advanced lab", so that it installs beside a released Advanced and deletes nothing: BH2's spike of the
+// sensor log on the maintainer's own Galaxy A56, which keeps its Advanced 0.2.1 (the maintainer, 2026-12-21;
+// lab/sensor-log/run.sh --calls). Only the debug build type takes the suffix, so no release task can make it; it needs
+// the lab's trace, which only a debug build has (network/build.gradle.kts). Everything Android keys on the package
+// follows it: the two providers' authorities and the removed permission are ${applicationId}'s, ":network" is the
+// package's own process, and the app defines no permission (below).
+val labPackage = providers.gradleProperty("datapavan.labPackage").orNull == "true"
+check(!labPackage || advanced) { "-Pdatapavan.labPackage=true is for Advanced only (-Pdatapavan.edition=advanced)" }
+check(!labPackage || providers.gradleProperty("datapavan.labTrace").orNull == "true") {
+    "-Pdatapavan.labPackage=true is the lab's build: it needs -Pdatapavan.labTrace=true (and -Pdatapavan.rustRelease=true)"
+}
+
 // Advanced builds in a directory of its own, so that switching editions rebuilds nothing of the other's,
 // and Basic's outputs stay where every script and recipe looks for them. Each edition also keeps a task
 // history of its own (Gradle's project cache): with one history, a task that runs again for one edition
@@ -209,6 +222,12 @@ android {
     buildTypes {
         debug {
             isPseudoLocalesEnabled = true
+            // The lab's package beside a released Advanced (-Pdatapavan.labPackage, above), with a name of its own in the
+            // launcher and Settings.
+            if (labPackage) {
+                applicationIdSuffix = ".lab"
+                resValue("string", "app_name", "Datapavan Advanced lab")
+            }
         }
         release {
             isMinifyEnabled = true

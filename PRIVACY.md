@@ -7,7 +7,8 @@
   notifications and network permissions; and 2026-12-15, with what 0.2.2 brings to both editions (ADRs 0060, 0061 and
   0062): the sensor log, the grant over USB, the counts by kind of destination, the baseline and its flags, and the
   proofs of the transparency log; and 2026-12-19, with each app's last use of the clipboard, as Android records it,
-  through the same grant (ADR 0060)
+  through the same grant (ADR 0060); and 2026-12-21, with what the sensor log counts as a call: your phone's own calls
+  only (ADR 0060)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -153,8 +154,9 @@ record. Datapavan Basic from Google Play does not ask for it.
   the screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and
   which services ran (or the app Android's record names, with the grant above). In memory for the "Now" view; if you
   keep a connection log, also in it, encrypted as its records are, for the days you chose: sessions without a call
-  with their times and apps, and sessions during calls only as each day's count and minutes, with no time and no app,
-  so that the log never becomes a record of your calls. With "Keep nothing on this phone", only this screen-on
+  with their times and apps, a call through an app such as WhatsApp among them, and sessions during your phone's own
+  calls (through your mobile carrier, Wi-Fi Calling included) only as each day's count and minutes, with no time and no
+  app, so that the log never becomes a record of your phone calls. With "Keep nothing on this phone", only this screen-on
   session's, in memory, and nothing while the screen is off.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
   most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of
