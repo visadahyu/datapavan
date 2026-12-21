@@ -414,6 +414,28 @@ for every finding of decision 4, the day Google answered the report of 2026-12-1
   2026-11-29 enters the ledger with its date, `indicators` on Android 12 runs again as a new M1 attempt, and the
   platform gaps' README publishes it beside that row, citing Google's answer.
 
+**Accepted 2026-12-21 by the maintainer** («می پذیرم»), for rows made on the lab's own phone (M6). Decision 2 lets the table cover the lab's own phones. This says
+how such a row is made, since three rules above were written for emulators.
+
+- **A script of its own.** `lab/run-phone.sh` runs a session on a phone named on its command line, and `lab/run.sh` still
+  touches no phone. A session installs the lab's apps, runs a behaviour's steps, removes them, and reads back that the
+  phone is as it was. It never reboots or wipes the phone, never answers a security dialog, and changes no setting.
+- **The observer.** Rows made with nobody beside the phone are observed by the lab's reference observer alone, whose
+  tunnel takes the lab's apps only and forwards nothing. Such a row says so, and stands beside the emulators'
+  reference boots, never beside Advanced's numbers.
+- **No capture.** A phone that is not rooted gives none. The row says "no capture", `capture_sha256` is `-`, and it
+  claims nothing about what else left the phone. A behaviour whose result rests on the capture is not run this way.
+- **Sessions, not boots.** The phone is not restarted between them, so a row is of one phone and one build, and its
+  interval is over sessions. It stands in a table of its own, with the maker, the model, the maker's version of Android
+  and the build.
+- **What is never recorded:** the serial, an IMEI, the number, the operator, the accounts, the sales code, the network's
+  name or addresses, the time zone, and which other apps are on the phone.
+- **A difference.** Where the phone's result differs from its public source, or a fact differs from the emulator's row of
+  the same version, the run is held and read privately, by decision 4. A weakness in a maker's own change goes to that
+  maker first, on the same terms as Google. A rate that differs is reported, not held.
+- **Consent.** Each session, or a batch of them named with its dates, is at the maintainer's word, as decision 5 says. The
+  fixture still waits for the maintainer's own confirmation on its screen.
+
 ## Sources
 
 - Android 10 privacy changes: https://developer.android.com/about/versions/10/privacy/changes (read on 2026-11-14)
