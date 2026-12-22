@@ -61,6 +61,8 @@ class Device:
         self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
         # An install that Android has not told of yet, as far as the network part knows, and the tunnel's routes.
         self.fresh, self.routes = False, "whole"
+        # When the user's list is taken, where it waits.
+        self.turn = "none"
         # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
         self.since, self.dying = 0, 0.0
         self.stretches, self.taken, self.quiet = [], {}, None
@@ -104,10 +106,16 @@ class Device:
             self.say(x, pkg, f"kind={kind} total tried={number} within={within} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
 
     def fixture(self, pkg, x):
-        if "halt" in x:
+        if "session" in x:
+            if x["session"] == ADVANCED:
+                self.say(x, pkg, "kind=session id=72")
+        elif "halt" in x:
             self.running.pop((pkg, x["halt"]), None)
         elif "ask" in x:
             self.say(x, pkg, "kind=answers asked=5 connections=5 lookups=5 rcodes=3,3,3,3,3 at=1")
+        elif "do" in x and self.fault == "breaks" and pkg.endswith("straight") and x["case"] == "same" and not x.get("late"):
+            # Slow to begin, longer than the case takes: it must be waited for.
+            threading.Timer(22, self.fixture, [pkg, {**x, "late": True}]).start()
         elif "do" in x:
             self.running[pkg, x["case"]] = True
             threading.Thread(target=self.work, args=(pkg, x), daemon=True).start()
@@ -183,12 +191,19 @@ class Device:
         threading.Timer(0.1, self.up).start()
 
     def session(self):
-        """An update that names the package: the routes in halves a moment later."""
+        """An update that names the package, written: the routes in halves a moment later."""
         def halve():
             self.set_up("kept", 0.01, "set_up")
             self.routes = "halves"
         threading.Timer(0.2, halve).start()
-        return "Success: created install session [71]"
+        return "Success: streamed 1 bytes"
+
+    def told(self):
+        """Android has told of the install: the network part makes the routes whole itself, and leaves the list as it waits."""
+        def whole():
+            self.set_up("kept", 0.01, "set_up")
+            self.fresh, self.routes = False, "whole"
+        threading.Timer(0.3, whole).start()
 
     def run_job(self):
         if self.untold:
@@ -240,7 +255,7 @@ class Device:
                 f"  always-on {str(self.always_on).lower()} lockdown {str(self.locked).lower()} off-since-restart false"]
         if "left-out-set" in words:
             app, on, turn = (words[words.index("left-out-set") + 1:] + ["now"])[:3]
-            self.settings[app] = on
+            self.settings[app], self.turn = on, turn
             if self.quiet:
                 self.quiet.cancel()
             if turn == "now":
@@ -258,6 +273,11 @@ class Device:
         if "keeper-end" in words:
             self.keeper = False
             said.append("  keeper-end true")
+        waits = {app for app, on in self.settings.items() if "." in app and on == "on"} != set(self.taken)
+        said.append(f"  left-out-turn {self.turn if waits else 'none'} waits {str(waits).lower()}")
+        if "routes-told" in words:
+            self.told()
+            said.append("  routes-told 8000")
         if "routes-whole" in words:
             if self.routes == "halves":
                 self.set_up("kept", 0.01, "set_up")
@@ -309,7 +329,7 @@ class Device:
                     "      Transient extras: mParcelledData.dataSize=65600\n" if self.job else ""),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
                 (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
-                (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH"),
+                (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH 0"),
                 (r"shell dumpsys connectivity", lambda: "\n".join(
                     ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]
                     + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else [])
@@ -319,12 +339,15 @@ class Device:
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
                 (r"shell pidof", lambda: (f"{self.pid} 99999" if time.time() < self.dying else str(self.pid)) if ADVANCED in self.installed else ""),
                 (r"push ", lambda: "1 file pushed"),
-                (rf"shell cmd package install-create -r -t --pkg {ADVANCED} -S \d+$", self.session),
-                (r"shell cmd package install-write -S \d+ 71 base\.apk /data/local/tmp/", lambda: "Success: streamed 1 bytes"),
+                (rf"shell cmd package install-create -r -t -i com\.android\.shell --pkg {ADVANCED} -S \d+$", lambda: "Success: created install session [71]"),
+                (r"shell cmd package install-write -S \d+ 71 base\.apk /data/local/tmp/", self.session),
+                (r"shell echo \$EPOCHREALTIME$", lambda: f"{time.time():.6f}"),
+                (rf"shell am start -W -a android\.intent\.action\.MAIN .*-p {ADVANCED}$", lambda: ""),
                 (r"shell cmd package install-commit 71$", lambda: self.install("advanced")),
                 (rf"shell run-as \S+ kill -9 {self.pid}$", lambda: self.end_tunnel(True)),
                 (rf"shell run-as \S+ kill -6 {self.pid}$", self.crash),
-                (rf"shell am force-stop {ADVANCED}$", lambda: self.end_tunnel(False)),
+                # Android takes the running tunnel's job with it, by which an update tells that nothing is to come back.
+                (rf"shell am force-stop {ADVANCED}$", lambda: (setattr(self, "meant", False), setattr(self, "job", False), self.end_tunnel(False))),
                 (r"shell su 0 sh -c '.*kill -STOP", lambda: self.hold(int(re.search(r"\$p = (\d+) ", said)[1]))),
                 (r"shell su 0 sh -c 'old=\d+; .*kill -6", lambda: self.crash_early(int(re.search(r"old=(\d+);", said)[1]))),
                 (rf"shell su 0 kill -CONT {self.pid}$", self.go_on),

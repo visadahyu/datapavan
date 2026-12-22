@@ -80,7 +80,9 @@ mkdir -p "$OUT"
 # adb with the device's serial, each command bounded at 90 s, its stdin closed.
 ad() { timeout -k 5 90 adb -s "$SERIAL" "$@" </dev/null; }
 say() { echo "== $*" | tee -a "$OUT/run.log"; }
-note() { echo "$*" >>"$OUT/run.txt"; }
+# A line of the run; an event's with the phone's own time, which the check sets beside the capture's.
+note() { echo "$*$(case $1 in event*) phone_time ;; esac)" >>"$OUT/run.txt"; }
+phone_time() { ad shell 'echo $EPOCHREALTIME' | tr -d '\r' | sed -n 's/^\([0-9]*\)[.,]\([0-9]\{3\}\).*/ @\1\2/p'; }
 # Ends the case under way, where one is, or else the run.
 CASE=""
 die() {
@@ -183,11 +185,13 @@ awake() {
     ad shell input keyevent KEYCODE_WAKEUP
     ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
 }
+# The installer of record of what the lab installs: the shell, which holds the permission to install packages, as a store does.
+INSTALLER=com.android.shell
 install_apk() {
     local out try
     for try in 1 2 3 4 5; do
         if grep -q 'Service package: found' <<<"$(ad shell service check package 2>/dev/null | tr -d '\r')" &&
-            out=$(ad install -r "$1" 2>&1) && grep -q Success <<<"$out"; then
+            out=$(ad install -r -i "$INSTALLER" "$1" 2>&1) && grep -q Success <<<"$out"; then
             return 0
         fi
         echo "== install of $(basename "$1") failed (try $try of 5): $(tr '\n' ' ' <<<"${out:-no package service}" | cut -c1-200)" >>"$OUT/run.log"
@@ -259,12 +263,15 @@ begin() {
     # The straight app begins first and ends last: its open socket's datagrams tell the check the case's time.
     fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
     fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api --ei gap "$GAP"
-    within 20 fixture_said "$1" 3 'kind=(turn|opened)' || say "$1: the fixtures were slow to begin"
+    # One that begins after the case was halted would never be halted: after a start of the emulator one took 31 s (run 51171190050).
+    within 90 fixture_said "$1" 3 'kind=(turn|opened)' || die "the fixtures did not begin"
     pause 2
 }
 end() {
     local pkg
     pause 1
+    # The check looks from a second and a half after the tunnel is back on, on a made-up device too.
+    [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
     for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
     # The last lookups end once Android gives them up.
     within 90 fixture_said "$1" 6 ' total ' || say "$1: the fixtures did not say all they did"
@@ -344,16 +351,32 @@ do_kept() {
         pause 2
     done
 }
-# The setup that makes the routes whole, after an update: at a quiet moment some minutes after it on a phone, at once here, after
-# Android has told of the update.
+# The setup that makes the routes whole, after an update, as the network part comes to it itself: five minutes after the update on a
+# phone, here some seconds after Android has told of it, with the screen on all the while. The user's list of apps left out, which
+# waits for the next start, waits on.
 do_whole() {
     local before
     routes_are halves || die "a tunnel set up just after an update has not its routes in halves ($(routes))"
+    install_told 60 2>>"$OUT/run.log"
+    takes "left-out-set $OTHER on$" left-out-set "$OTHER" on next
     before=$(setups)
-    make_whole
+    takes 'routes-told 8000$' routes-told 8000
+    within 90 routes_are whole || die "the tunnel's routes were not made whole by themselves"
     set_up_since "$before" || die "the routes are said to be whole, and the tunnel was not set up again"
     note "event $1 whole"
+    grep -q '^left-out-turn next waits true$' <<<"$(net)" || die "the setup for the routes took the list of apps left out with it: $(net | grep '^left-out-turn' || true)"
     pause 2
+    takes "left-out-set $OTHER off$" left-out-set "$OTHER" off next
+}
+# An app with no permission makes a session in which Advanced would be installed, and keeps it open: it must halve no routes, which
+# would let the network beneath reach every app in the VPN (the review of 2026-12-23, C1).
+do_stranger() {
+    fixture "$OTHER" --es run "$RUN" --es case "$1" --es session "$ADVANCED"
+    within 20 fixture_said "$1" 1 'kind=session id=' || die "the fixture made no session: $(grep "case=$1 .*kind=session" "$OUT/fixture.log" | tail -1 | cut -d= -f5- || true)"
+    pause 6
+    routes_are whole || die "an app with no permission had the tunnel's routes halved"
+    note "event $1 stranger"
+    fixture "$OTHER" --es run "$RUN" --es case "$1" --es session none
 }
 do_address() {
     local i before to=spare
@@ -488,18 +511,20 @@ do_stopped() {
     note "event $1 stopped"
     stays_off "$1" "$at"
 }
-# The user's "Force stop" in Android's settings; then the network screen opened, which says that the tunnel is off, and left so;
-# then an update of Advanced.
-do_forced() {
+# The user's "Force stop" in Android's settings; then Advanced opened, by its network screen, which says that the tunnel is off, or
+# by its launcher alone, whose screens are the audit's; then an update of Advanced.
+do_forced() { force_stopped "$1" -W -n "$ADVANCED/$NETWORK_SCREEN"; }
+do_launched() { force_stopped "$1" -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$ADVANCED"; }
+force_stopped() {
     local at
     at=$(now_ms)
     ad shell am force-stop "$ADVANCED"
     within 20 tunnel_down || die "the tunnel did not stop"
-    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" </dev/null >/dev/null || true
+    timeout -k 5 60 adb -s "$SERIAL" shell am start "${@:2}" </dev/null >/dev/null || true
     pause 3
     in_sight
     install_apk "$APK" || die "Advanced could not be updated"
-    note "event $1 forced"
+    note "event $1 ${DOES[$1]}"
     stays_off "$1" "$at"
 }
 # The lab's own VPN (lab/gaps-observer) takes the slot, as a circumvention tool does; then the network part's process dies, and
@@ -653,8 +678,6 @@ job_size() {
 came_back_as() {
     note "state $1 $(frozen) $(net | sed -n 's/^routes-held //p')"
     pause 8
-    # The check looks from a second and a half after the return on, on a made-up device too.
-    [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
 }
 do_wiped() {
     local at before
@@ -684,22 +707,24 @@ after_wiped() {
     chained
 }
 after_held() { after_wiped; }
-# An update as a store makes one: in a session of Android's that names the package before anything of it is there. The network
-# part must have its routes in halves by then, below Android 17, since Android may tell itself of the install before it knows that
+# An update as a store makes one: in a session of Android's that names the package before anything of it is there, by an installer that
+# may install packages. Until it is opened to be written the routes stay whole. The network part must have them in halves by then, below Android 17, since Android may tell itself of the install before it knows that
 # the tunnel of before went with the process (run 51109419413, Android 10 and 12). `adb install` names no package.
 SESSION="" UPDATE=/data/local/tmp/handover-update.apk
 before_update() {
     ad push "$APK" "$UPDATE" >>"$OUT/run.log" 2>&1 || die "the update could not be copied to the emulator"
-    SESSION=$(ad shell cmd package install-create -r -t --pkg "$ADVANCED" -S "$(stat -c %s "$APK")" | sed -n 's/^Success.*\[\([0-9]*\)\].*/\1/p')
+    SESSION=$(ad shell cmd package install-create -r -t -i "$INSTALLER" --pkg "$ADVANCED" -S "$(stat -c %s "$APK")" | sed -n 's/^Success.*\[\([0-9]*\)\].*/\1/p')
     [ -n "$SESSION" ] || die "Android made no session for the update"
+    pause 3
+    routes_are whole || die "an update that only waits has the tunnel's routes halved"
+    grep -q '^Success' <<<"$(ad shell cmd package install-write -S "$(stat -c %s "$APK")" "$SESSION" base.apk "$UPDATE")" || die "the update could not be written"
     [ "$SDK_INT" -ge 37 ] || within 15 routes_are halves || die "an update is being installed, and the tunnel's routes are not in halves"
 }
 do_update() {
     local at
     at=$(now_ms)
     find_network
-    grep -q '^Success' <<<"$(ad shell cmd package install-write -S "$(stat -c %s "$APK")" "$SESSION" base.apk "$UPDATE")" &&
-        grep -q '^Success' <<<"$(ad shell cmd package install-commit "$SESSION")" || die "Advanced could not be updated"
+    grep -q '^Success' <<<"$(ad shell cmd package install-commit "$SESSION")" || die "Advanced could not be updated"
     ad shell rm -f "$UPDATE" || true
     note "event $1 update"
     back "$1" "$at" "$PID"

@@ -45,12 +45,42 @@ public final class HandoverFixture extends Activity {
         }
         String name = intent.getStringExtra("case");
         String kinds = intent.getStringExtra("do");
+        if (run != null && name != null && intent.hasExtra("session")) {
+            session(run, name, intent.getStringExtra("session"));
+            return;
+        }
         if (run == null || name == null || kinds == null) return;
         try {
             HandoverTraffic.start(getApplicationContext(), run, name, intent.getStringExtra("server"), kinds.split(","),
                     intent.getIntExtra("gap", 0));
         } catch (IllegalArgumentException e) {
             HandoverTraffic.out("refused: " + e.getMessage());
+        }
+    }
+
+    /** The session that {@link #session} keeps open, in this process's memory. */
+    private static android.content.pm.PackageInstaller.Session kept;
+
+    /**
+     * A session in which the package {@code of} would be installed, opened and said to be nearly written, as any app may make one
+     * with no permission; nothing is written into it and it is never committed. Given up where {@code of} is "none".
+     */
+    private void session(String run, String name, String of) {
+        String head = "run=" + run + " case=" + name + " pkg=" + getPackageName() + " kind=session ";
+        try {
+            if (kept != null) kept.abandon();
+            kept = null;
+            if (of.equals("none")) return;
+            android.content.pm.PackageInstaller installer = getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams params =
+                    new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            params.setAppPackageName(of);
+            int id = installer.createSession(params);
+            kept = installer.openSession(id);
+            kept.setStagingProgress(0.9f);
+            HandoverTraffic.out(head + "id=" + id);
+        } catch (java.io.IOException | RuntimeException e) {
+            HandoverTraffic.out(head + "error=" + e.getClass().getSimpleName());
         }
     }
 

@@ -1003,10 +1003,13 @@ install_told() {
 # app's tunnel is up: AOSP's PermissionMonitor.onPackageAdded leaves out no VPN's own app, where onVpnUidRangesAdded does
 # (Android 10, 11, 12, 14 and main, read on 2026-12-22). From then on everything the network part sends leaves and no answer reaches
 # it, for TCP, UDP and its own resolver alike, until the phone restarts: the filter's removal leaves the VPN's own app
-# out again.
+# out again. The interface 0 is none: Android 13 and later give a VPN without a default route such an entry, from which "allowed
+# interface=0 is a wildcard and does not drop packets" (netd.c), and Advanced has it too where Android tells of an update while its
+# routes are in halves (run 51171190050, Android 15, 5 of 5 answered). It stays so as the routes are made whole, since that setup
+# leaves the VPN's own app out.
 ingress_filter_line() {
     local lines
-    lines=$(tr -d '\r' | grep -E "^ *$1 .*IIF_MATCH") || return 1
+    lines=$(tr -d '\r' | grep -E "^ *$1 .*IIF_MATCH" | grep -vE ' 0 *$') || return 1
     sed 's/^ *//;q' <<<"$lines"
 }
 

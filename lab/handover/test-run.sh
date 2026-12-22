@@ -18,6 +18,16 @@ chmod +x "$WORK/bin/adb"
 : >"$WORK/advanced.apk"
 export HANDOVER_QUICK=1 PATH="$WORK/bin:$PATH"
 
+# What Android's firewall map says of an app that its VPN's ingress filter holds, and of one that it does not (scripts/adb-ui.sh).
+# shellcheck source=scripts/adb-ui.sh
+held() (. "$HERE/../../scripts/adb-ui.sh" >/dev/null 2>&1; ingress_filter_line 10192 <<<"$1" >/dev/null)
+for line in "    10192 IIF_MATCH 48" "      10192  IIF_MATCH tun0" "    10192 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH 48"; do
+    held "$line" || { echo "lab/handover/test-run.sh: the filter that holds an app is not read: $line" >&2; exit 1; }
+done
+for line in "    10192 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH 0" "    10192 HAPPY_BOX_MATCH" "    10193 IIF_MATCH 48"; do
+    ! held "$line" || { echo "lab/handover/test-run.sh: an app is said to be held by the filter: $line" >&2; exit 1; }
+done
+
 # A run on a device of the API $3 with the fault $2, which the check must end with $1. In a subshell of its own, beside the others;
 # its number $4 gives each run ports of its own.
 judged() (
@@ -76,6 +86,9 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
         "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "unkept: the tunnel comes back by itself" \
         "given-up: the tunnel comes back by itself" "off-on: the tunnel comes back by itself" \
+        "stranger: nothing leaves outside the tunnel" "forced-launcher: the tunnel stays off" \
+        "list: once the tunnel is back nothing leaves outside it" "whole: once the tunnel is back nothing leaves outside it" \
+        "death: once the tunnel is back nothing leaves outside it" "crash-loop: once the tunnel is back nothing leaves outside it" \
         "first: Android lets the network part have its answers" "whole: Android lets the network part have its answers" \
         "update-on: Android lets the network part have its answers" \
         "wiped: back as it was: the copy there, held false; since then 0 left outside" "wiped-held: back holding every app: the copy not there" \
@@ -93,7 +106,8 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
         [ "$starts" = "$due" ] || fail "the emulator was started anew $starts times, not $due"
     else
         # And not before each case, as where more than the routed app's flows are counted: a real start takes a minute and more.
-        [ "$starts" -gt 2 ] && [ "$starts" -lt 9 ] || fail "the emulator was started anew $starts times, not 3 to 8"
+        cases=$(grep -c '^begin ' "$out/run/run.txt")
+        [ "$starts" -gt 2 ] && [ "$starts" -lt $((cases / 2)) ] || fail "the emulator was started anew $starts times in $cases cases, not 3 to half as often"
         grep -q "^fact: Android 10's pace: at the most " "$out/run/summary.txt" || fail "Android 10's pace was not told"
     fi
     [ -z "${HANDOVER_SHOW:-}" ] || cat "$out/run/summary.txt"
