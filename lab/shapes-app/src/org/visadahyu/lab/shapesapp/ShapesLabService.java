@@ -41,6 +41,12 @@ public final class ShapesLabService extends Service {
                 .setContentTitle("The shapes lab is sending").build());
         String peer = intent == null ? null : intent.getStringExtra("peer");
         String session = intent == null ? null : intent.getStringExtra("session");
+        // The next session may be asked for as the last one ends, once the peer has its log.
+        try {
+            if (playing != null) playing.join(3_000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         if (playing != null && playing.isAlive()) {
             Log.i(TAG, "session=" + session + " result=refused error=another-is-playing");
             return START_NOT_STICKY;
@@ -52,7 +58,7 @@ public final class ShapesLabService extends Service {
             } catch (Exception e) {
                 Log.i(TAG, "session=" + session + " result=failed error=" + e.getClass().getSimpleName() + " " + e.getMessage());
             }
-            stopSelf();
+            stopSelf(id); // not where a later session was asked for
         }, "shapes-session");
         playing.start();
         return START_NOT_STICKY;

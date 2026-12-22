@@ -57,7 +57,8 @@ so a late one moves none after it. One that is more than 200 ms late, as after a
 and the label is cut there. The session's two marks, datagrams whose sizes come from the plan's hash, find
 the session in a trace that holds many; then each datagram must be there, in order and whole, and on a connection every byte.
 
-**A session on an emulator,** from its capture, before the engine writes a trace of its own:
+**A session on an emulator,** from its capture, before the engine writes a trace of its own ([smoke.sh](smoke.sh) does this for
+every class):
 
 ```
 python3 -I lab/shapes/speech/speech.py make SPEECH
