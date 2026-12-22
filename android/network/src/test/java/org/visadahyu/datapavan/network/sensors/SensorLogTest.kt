@@ -58,6 +58,22 @@ class SensorLogTest {
         assertEquals(CallDay(calls.day, recordings = 1, microphoneMs = 30_000, cameras = 1, cameraMs = 30_000), calls)
     }
 
+    /** The app that records is the same through the call: the parts keep the answer of the recording's own start. */
+    @Test
+    fun thePartsOfASplitSessionKeepTheAppsOfItsStart() {
+        val phone = SensorBench()
+        phone.front(FIXTURE)
+        phone.recordings(sound(17))
+        phone.pass(10_000)
+        phone.front(LAUNCHER, from = FIXTURE)
+        phone.pass(300_000)
+        val readings = phone.readings
+        phone.mode(IN_CALL)
+        phone.pass(10_000)
+        assertEquals(listOf(listOf(FIXTURE), listOf(FIXTURE)), phone.sessions().map { phone.names(it) })
+        assertEquals("nothing is asked again", readings, phone.readings)
+    }
+
     /** Two at once are two sessions of the day, and one length of time. */
     @Test
     fun theMinutesDuringCallsCountTheTimeOnce() {
@@ -169,6 +185,20 @@ class SensorLogTest {
         assertEquals(ScreenOffUse(from + 240_000, null), phone.snapshot().screenOff)
     }
 
+    /** A recording that runs through two nights is an event of each. */
+    @Test
+    fun aRecordingIsAnEventOfEachTimeTheScreenWasOff() {
+        val phone = SensorBench()
+        phone.screen(false)
+        phone.recordings(sound(17))
+        phone.pass(1_000)
+        phone.screen(true)
+        phone.pass(1_000)
+        phone.screen(false)
+        phone.pass(2_000)
+        assertEquals(1 to 2_000L, phone.snapshot().screenOff!!.let { it.events to it.microphoneMs })
+    }
+
     /** A recording with a call in its middle is one event to look at, not two; and the call's minutes are apart. */
     @Test
     fun aRecordingACallSplitsIsOneEvent() {
@@ -222,7 +252,10 @@ class SensorLogTest {
         phone.recordings(sound(17))
         assertEquals("before any reading", Said.NOT_YET, phone.sessions().single().inferred.said)
         phone.pass(10_000)
+        assertEquals(1, phone.readings)
         phone.recordings()
+        phone.pass(10_000)
+        assertEquals("answered, though not known: its end asks for none", 1, phone.readings)
         val session = phone.sessions().single()
         assertEquals(Said.NO_USAGE_ACCESS, session.inferred.said)
         assertEquals("no list, which would leave out the likeliest", emptyList<Candidate>(), session.inferred.candidates)

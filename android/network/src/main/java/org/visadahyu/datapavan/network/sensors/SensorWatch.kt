@@ -128,7 +128,7 @@ internal class SensorWatch(service: Context) : EventsFollower {
         watchCalls()
         seesMicrophone = watched("the recordings") {
             audio.registerAudioRecordingCallback(recordings, handler)
-            recordings(audio.activeRecordingConfigurations, already = true)
+            recordings(audio.activeRecordingConfigurations.orEmpty(), already = true)
         }
         seesCameras = watched("the cameras") {
             // Android answers with every camera's state at once: what it says ahead of the mark was in use before.
