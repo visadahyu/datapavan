@@ -15,9 +15,14 @@ import android.widget.TextView;
  * extra "reads" lists, in order: contacts and media (the lab's own contact and picture alone), mic (the extra
  * "mic_s", 1 to 10 seconds) and socket. It knows nothing else, whatever it is asked. Each result is one line of logcat under the
  * tag GapsFixture; a time there is "t", the milliseconds since the session's start, which the extra "t0" names.
+ *
+ * One tap is all it takes: a screen that Android makes again offers no second one, whose reads and microphone would come beside the
+ * session's own. It shows the device by its maker, model and build; an app cannot read a serial since Android 10.
  */
 public final class PhoneFixture extends Activity {
     private static long start;
+    /** Whether the person's tap came already in this process, whichever screen had it; only the screen's thread looks. */
+    private static boolean confirmed;
 
     static void out(String line) {
         Log.i("GapsFixture", "fixture " + line);
@@ -43,7 +48,10 @@ public final class PhoneFixture extends Activity {
                 + "picture but the lab's.\n\nNow: " + reads() + "\n\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL + "\nBuild: " + Build.FINGERPRINT);
         Button confirm = new Button(this);
         confirm.setText("Confirm");
+        confirm.setEnabled(!confirmed);
         confirm.setOnClickListener(v -> {
+            if (confirmed) return;
+            confirmed = true;
             confirm.setEnabled(false);
             out("confirmed t=" + t());
             new Thread(this::run, "gaps-fixture").start();
@@ -51,7 +59,7 @@ public final class PhoneFixture extends Activity {
         screen.addView(text);
         screen.addView(confirm);
         setContentView(screen);
-        out("waiting confirm");
+        if (!confirmed) out("waiting confirm");
     }
 
     private String reads() {

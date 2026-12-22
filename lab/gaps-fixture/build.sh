@@ -7,8 +7,9 @@
 #
 # Without --lab-phone the fixture stops on anything but an emulator before it reads anything. With it, another app is
 # built, from phone/ alone (M6; ADR 0048's amendment of 2026-12-22), into build/gaps-fixture-lab-phone/: the same package and
-# label, a manifest and sources of its own, no installee inside. It cannot read SMS, the call log or the clipboard, nor any contact or
-# picture but the lab's, and check-phone-build.py fails the build if it could. It waits for a person's tap; each phone and
+# label, a manifest and sources of its own, no installee inside. It cannot read SMS, the call log or the clipboard, and asks for no contact or
+# picture but the lab's; check-phone-build.py fails the build if it asks for another permission, calls a method that is not listed there, or puts
+# its one question to a provider without the lab's own conditions. It waits for a person's tap; each phone and
 # each visit needs the maintainer's consent.
 #
 # The build fails if the manifest, or the APK it makes, names the INTERNET permission: the fixture never
@@ -71,7 +72,8 @@ keytool -genkeypair -keystore "$OUT/lab.keystore" -storepass gapslab -keypass ga
 rm -f "$OUT/lab.keystore"
 if [ "$NAME" = gaps-fixture-lab-phone ]; then
     "$TOOLS/aapt2" dump permissions "$OUT/$NAME.apk" >"$OUT/permissions.txt"
-    python3 -I "$HERE/check-phone-build.py" "$OUT/$NAME.apk" "$OUT/permissions.txt" || { rm -f "$OUT/$NAME.apk"; exit 1; }
+    "$TOOLS/dexdump" -d "$OUT/$NAME.apk" >"$OUT/code.txt"
+    python3 -I "$HERE/check-phone-build.py" "$OUT/$NAME.apk" "$OUT/permissions.txt" "$OUT/code.txt" || { rm -f "$OUT/$NAME.apk"; exit 1; }
     echo "$OUT/$NAME.apk"
     exit 0
 fi

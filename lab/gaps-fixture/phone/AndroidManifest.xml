@@ -15,6 +15,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application android:label="Gaps fixture (lab)" android:hasCode="true">
-        <activity android:name="org.visadahyu.lab.gapsfixture.PhoneFixture" android:exported="true" />
+        <!-- A phone that is turned or changes its size keeps the screen as it is, its button used once included. -->
+        <activity android:name="org.visadahyu.lab.gapsfixture.PhoneFixture" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|keyboard|keyboardHidden|navigation|locale|layoutDirection" />
     </application>
 </manifest>
