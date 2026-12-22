@@ -18,7 +18,7 @@ import java.util.List;
  * vpn-seen: what an app with ACCESS_NETWORK_STATE, a normal permission, sees of a VPN. The step names
  * the phase: "none" (no VPN), "inside" (in the network part's tunnel) or "left-out" (excluded from it). One line for
  * the app's own network, one for each network getAllNetworks lists, one for each interface. On a phone the addresses are
- * those of the network it is on: there the interface's name and addresses are printed for tun interfaces only, without
+ * those of the network it is on: there the interface's name and addresses are printed for a VPN's own interfaces only (TunnelName), without
  * link-local ones, and an address that is not the lab's observer's own is "other"; for a network on any other
  * interface its transports and how many addresses of each family, routes and DNS servers it has; the other interfaces
  * are one line, counted.
@@ -36,7 +36,7 @@ final class VpnSeen {
         int v4 = 0;
         int v6 = 0;
         for (NetworkInterface face : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-            if (phone && !face.getName().startsWith("tun")) {
+            if (phone && !TunnelName.vpn(face.getName())) {
                 others++;
                 for (InterfaceAddress address : face.getInterfaceAddresses()) {
                     if (address.getAddress() instanceof Inet4Address) v4++; else v6++;
@@ -75,7 +75,7 @@ final class VpnSeen {
         String line = "transports=" + (caps == null ? "unreadable" : list(transports))
                 + " not_vpn=" + (caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN));
         if (link == null) return line + " link=unreadable";
-        if (phone && !String.valueOf(link.getInterfaceName()).startsWith("tun")) {
+        if (phone && !TunnelName.vpn(link.getInterfaceName())) {
             int v4 = 0;
             for (LinkAddress address : link.getLinkAddresses()) if (address.getAddress() instanceof Inet4Address) v4++;
             return line + " iface=other v4=" + v4 + " v6=" + (link.getLinkAddresses().size() - v4) + " routes=" + link.getRoutes().size()

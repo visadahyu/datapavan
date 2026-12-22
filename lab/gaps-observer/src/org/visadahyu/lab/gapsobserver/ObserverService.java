@@ -72,7 +72,7 @@ import java.util.Map;
  * On a phone (M6, ADR 0048's amendment of 2026-12-21): nobody may be there when a cable is pulled or a script dies, so a
  * tunnel started on a phone has an end fixed at its start ({@link #PHONE_LIFETIME_S} seconds, or the fewer that the
  * extra "lifetime_s" asks for), which no later start moves. At the end it closes its descriptor, stops, and ends its own
- * process, from an alarm on the elapsed clock that wakes the phone and works in idle; a timer of its own and every
+ * process (as it does whenever its tunnel closes there), from an alarm on the elapsed clock that wakes the phone and works in idle; a timer of its own and every
  * packet it reads look at the same end. The dump then holds one line more, "phone lifetime_s=<s> left_s=<s>". A phone
  * is any device that is not an emulator by its hardware name, or a start with the extra "phone". With apps=peer (M6's
  * vpn-seen) its tunnel takes the probe's peer alone, so that the probe is the app left out. On an emulator without the
@@ -223,7 +223,7 @@ public final class ObserverService extends VpnService {
                 establish();
             } catch (Exception e) {
                 Log.i(TAG, "observer establish failed " + e.getClass().getSimpleName());
-                unlimit();
+                if (tun != null) close(); else unlimit();
                 stopSelf();
             }
         }
@@ -274,6 +274,7 @@ public final class ObserverService extends VpnService {
     /** The timer beside the alarm: it runs only while the phone is awake. */
     private final Runnable late = () -> expire("timer");
 
+    /** Takes the end back: only for a tunnel that never came up. */
     private void unlimit() {
         main.removeCallbacks(late);
         if (alarm != null) {
@@ -295,8 +296,6 @@ public final class ObserverService extends VpnService {
         close();
         say(this, "ended fd_open=" + open());
         stopSelf();
-        // A read that still waits on the closed descriptor would hold the tunnel's file open: the process goes too.
-        main.postDelayed(() -> Process.killProcess(Process.myPid()), 500);
     }
 
     private void establish() throws IOException {
@@ -444,8 +443,13 @@ public final class ObserverService extends VpnService {
         super.onDestroy();
     }
 
+    /**
+     * Closes the tunnel's descriptor. On a phone, whoever asked for it (the end, the run, Android's onRevoke, the service's
+     * own end), the process goes too, half a second later: a read that still waits on the closed descriptor would hold the
+     * tunnel's file open. The end stays armed until then, so that no tunnel is ever left without one.
+     */
     private void close() {
-        unlimit();
+        if (endsAt != 0) main.postDelayed(() -> Process.killProcess(Process.myPid()), 500);
         if (reader != null) reader.interrupt();
         try {
             if (tun != null) tun.close();
