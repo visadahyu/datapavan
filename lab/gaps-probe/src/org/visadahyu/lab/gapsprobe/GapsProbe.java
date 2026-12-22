@@ -45,7 +45,9 @@ public final class GapsProbe extends Activity {
         }
         PhoneMode phone = PhoneMode.of(this);
         if (phone != null) {
-            if (!PhoneMode.allows(behaviour, step)) {
+            // Never a clip on a phone, whatever is asked: it would take the place of its owner's.
+            clipped = true;
+            if (!PhoneMode.allows(behaviour, step, getIntent().getBooleanExtra("attended", false))) {
                 out(word(behaviour), word(step), "refused phone=yes");
                 return;
             }
@@ -56,13 +58,14 @@ public final class GapsProbe extends Activity {
             return;
         }
         if (behaviour.equals("indicators")) {
+            if (phone != null) IndicatorsControl.run(this, step);
             return;
         }
         new Thread(() -> {
             try {
                 switch (behaviour) {
                     case "vpn-seen": VpnSeen.run(this, step, phone != null); break;
-                    case "appops-closed": AppOpsClosed.run(this, step, getIntent().getStringExtra("as")); break;
+                    case "appops-closed": AppOpsClosed.run(this, step, getIntent().getStringExtra("as"), phone != null); break;
                     case "proc-net": ProcNet.run(step); break;
                     case "loopback": LoopbackExchange.run(step); break;
                     case "carried-by-system": CarriedBySystem.run(this, step, trials, getIntent(), phone); break;

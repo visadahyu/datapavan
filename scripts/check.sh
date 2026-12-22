@@ -241,11 +241,16 @@ lab_gates() {
         # The fixture's build builds the installee first (lab/gaps-installee/build.sh) and carries it (M3); the installers
         # control carries the fixture so built (M3's review, M-4): the installee, the fixture, then its carrier.
         "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
+        # The fixture for a lab phone, another app of its own sources (M6), whose build refuses what a phone's may not read.
+        python3 -I "$ROOT/lab/gaps-fixture/check-phone-build.py" --self-test
+        "$ROOT/lab/gaps-fixture/build.sh" --lab-phone >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --installers >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" --peer >/dev/null
         echo "== Lab: the fixture, the installee it carries, the reference observer and its peer, and the probe's three readers hold no INTERNET permission (ADR 0048, decision 5; M1, M2, M3)"
         no_internet "$ROOT/lab/gaps-fixture/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-fixture.apk" "the lab's fixture"
+        no_internet "$ROOT/lab/gaps-fixture/phone/AndroidManifest.xml" "$ROOT/build/gaps-fixture-lab-phone/gaps-fixture-lab-phone.apk" \
+            "the lab's fixture for a phone"
         no_internet "$ROOT/lab/gaps-observer/AndroidManifest.xml" "$ROOT/build/gaps-observer/gaps-observer.apk" "the lab's reference observer"
         no_internet "$ROOT/build/gaps-probe-reader29/AndroidManifest.xml" "$ROOT/build/gaps-probe-reader29/gaps-probe-reader29.apk" \
             "the probe's reader for target SDK 29"
@@ -278,6 +283,8 @@ lab_gates() {
     "$ROOT/lab/gaps-tools/test-shell.sh"
     echo "== Lab: lab/run-phone.sh's paths, a phone's run through lab/promote.sh, and what neither ever writes, on a fake phone (M6)"
     "$ROOT/lab/gaps-tools/test-phone.sh"
+    echo "== Lab: lab/run-phone-attended.sh's visit, its refusals and its ends, on the fake phone with a person played (M6)"
+    "$ROOT/lab/gaps-tools/test-attended.sh"
     echo "== Lab: no published run holds an address or a name of the network that ran it"
     python3 -I "$ROOT/scripts/check-lab-privacy.py" --self-test
     python3 -I "$ROOT/scripts/check-lab-privacy.py"
@@ -290,6 +297,7 @@ lab_gates() {
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/gaps-probe/gaps-probe.apk "$ROOT"/build/gaps-probe-peer/gaps-probe-peer.apk \
         "$ROOT"/build/gaps-probe-reader29/gaps-probe-reader29.apk "$ROOT"/build/gaps-probe-visible/gaps-probe-visible.apk \
         "$ROOT"/build/gaps-fixture/gaps-fixture.apk "$ROOT"/build/gaps-fixture/gaps-installee.apk \
+        "$ROOT"/build/gaps-fixture-lab-phone/gaps-fixture-lab-phone.apk \
         "$ROOT"/build/gaps-probe-installers/gaps-probe-installers.apk \
         "$ROOT"/build/gaps-observer/gaps-observer.apk "$ROOT"/build/gaps-observer-peer/gaps-observer-peer.apk
     echo "== Lab: the release check's lab strings cover every lab app"

@@ -24,6 +24,8 @@ public final class GapsToolsTest {
         for (Method m : GapsLockdownTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
         // And so do the lab's phone's (M6).
         for (Method m : GapsPhoneTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
+        // And those of the sessions that a person confirms.
+        for (Method m : GapsAttendedTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
         tests.sort((a, b) -> a.getName().compareTo(b.getName()));
         for (Method test : tests) {
             try {
