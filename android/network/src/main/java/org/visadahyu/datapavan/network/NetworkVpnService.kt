@@ -1334,13 +1334,23 @@ class NetworkVpnService : VpnService() {
             asked = { owners.asked },
             unnamed = { owners.unnamed },
             handed = { owners.handed },
-            hand = ::applyChain,
+            hand = ::ownersHand,
             setUp = ::ownersSetUp,
         )
         main.removeCallbacksAndMessages(ownersLook)
         if (owners.setting.rules.tool && (owners.near || owners.view.value?.warned == true)) {
             main.postDelayed(::ownersTurn, ownersLook, OWNERS_LOOK_MS)
         }
+    }
+
+    /**
+     * Tells the engine what flows without a name do, by the chain it goes with. The tunnels' routes first, as at the screen's
+     * own change ([onStartCommand]): this may run between that change and its command, and an app moved from the tool to a
+     * configuration would else leave the chain's list with no route yet, and go directly in between.
+     */
+    private fun ownersHand() {
+        applyTunnels()
+        applyChain()
     }
 
     /** The token of [ownersTurn]'s look once a minute. */

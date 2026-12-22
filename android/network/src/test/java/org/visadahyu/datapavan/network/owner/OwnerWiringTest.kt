@@ -82,10 +82,12 @@ class OwnerWiringTest {
         )
         body("ownersTurn").has(
             "if (!active || held) return", "ownersRules()", "OwnerStages.turn(", "leaves = { owners.leaves }", "asked = { owners.asked }",
-            "unnamed = { owners.unnamed }", "handed = { owners.handed }", "hand = ::applyChain", "setUp = ::ownersSetUp",
+            "unnamed = { owners.unnamed }", "handed = { owners.handed }", "hand = ::ownersHand", "setUp = ::ownersSetUp",
             "main.postDelayed(::ownersTurn, ownersLook, OWNERS_LOOK_MS)",
         )
         assertTrue("fun ownersSetUp() = setUpAgain()" in service)
+        // The routes first: an app moved from the tool to a configuration never goes directly in between.
+        body("ownersHand").has("applyTunnels()", "applyChain()")
     }
 
     /** After each change that may move it, the turn is taken: a stage's, the chain's, a route's, the tool's, its UID's, a hold's end. */
