@@ -11,6 +11,8 @@
   [0048](0048-lab-probe-of-android-gaps.md).
 - Amends: the audit's finding "Not from a known app store" (`UNKNOWN_SOURCE`), which stops covering
   installs made by the phone's own software (decision 1).
+- Amended by the maintainer on 2026-12-22, on BH10's first measured rows (decision 1's rule and the Consequences; «بله، ادعا
+  نکن», "yes, claim nothing", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
 
 ## Context
 
@@ -124,10 +126,11 @@ permissions Android gave it.
   installer and its signing certificate; whether that installer is a system app, whether it holds
   `INSTALL_PACKAGES` (`PackageManager.checkPermission`) and whether it is signed with this phone's system key
   (ADR 0023); the package source on Android 13 and later; and the first install time.
-- **The rule.** A user app counts as installed by the phone's own software when its initiating installer, or its
-  installer of record where Android gives no initiating one, is a system app that holds `INSTALL_PACKAGES` and is
-  neither a store in `audit/Stores.kt` nor the phone's package installer (found on the phone, as the safety floor
-  already finds it). The lab's first rows (decision 5) record what each field holds after an install from a store,
+- **The rule** (amended 2026-12-22). A user app counts as installed by the phone's own software when its initiating
+  installer is a system app that holds `INSTALL_PACKAGES` and is not a store (listed in `audit/Stores.kt`, or this maker's
+  own), the phone's package installer (found on the phone, as the safety floor already finds it), or the shell
+  (`com.android.shell`), which Android 14 and later record for an install over adb. Where Android names no initiating
+  installer, nothing is claimed: the finding stays "Not from a known app store" and says what is recorded. The lab's first rows (decision 5) record what each field holds after an install from a store,
   through the package installer, by adb and by a maker's or operator's agent, and the rule is fixed against them
   before it ships.
 - **Its own finding, at the information level,** in place of "Not from a known app store". In sense: "Installed by
@@ -279,7 +282,7 @@ permissions Android gave it.
   weaker than they look, with steps that work on any phone and need no Datapavan feature.
 - **No new permission.** Basic keeps its permissions and never holds INTERNET; the SIM line needs none.
 - **Limits stay visible:** the installer's name can be hidden once it is uninstalled; Android 10 gives the installer
-  of record only; installs made through Google Play on a partner's behalf look like the user's own; a second SIM is
+  of record only, so there no app is ever said to be installed by the phone's software (amended 2026-12-22); installs made through Google Play on a partner's behalf look like the user's own; a second SIM is
   not shown; and the SIM at the audit may not be the SIM at the install.
 - **More texts to translate and review** in eight languages, care texts among them, and service help pages to read
   again when they change.
@@ -287,6 +290,25 @@ permissions Android gave it.
   consent. Rows from makers' builds stay few until ADR 0048's wider set of makers is decided.
 - **The rule of decision 1 depends on measurements,** so decision 1 ships only once the lab's first rows of item 1
   exist.
+
+## Amended by the maintainer on 2026-12-22: nothing is claimed from the installer of record alone
+
+«بله، ادعا نکن» ("yes, claim nothing"), to the coordinator's proposal on BH10's first run: 80 rows of what Android 11, 12, 13,
+14 and 16 record of an install by a store, by the package installer, by a system app and over adb, on Google's emulator
+images (10 and 15 run again). Drafted with AI help.
+
+- **What the rows showed.** On 11 to 13 an install over adb that names a system app (`adb install -i`) leaves that name as
+  the installer of record and no initiating installer. The rule of 2026-11-14 fell back to the installer of record, and
+  would have told someone whose phone another person had plugged into a computer that the phone's own software had
+  installed the app. From 14 the shell itself is the initiating installer, a system app that holds `INSTALL_PACKAGES`, so
+  by the rule as written every install over adb would have counted.
+- **What it costs.** Android 10 never names an initiating installer, so there Basic never says "installed by the phone's
+  software"; it says what is recorded.
+- **Not taken:** the fallback kept, which says more on Android 10 and is wrong where it matters most.
+- **Still to come,** in decision 5's rows: a maker's or an operator's own agent, with a lab SIM and after a factory reset.
+
+**Against the field.** Tools that show an app's installer show the name of record, which adb sets to anything. No frontier
+research is needed: what is missing is a measurement on phones whose maker or operator installs apps.
 
 ## Where it lands
 
