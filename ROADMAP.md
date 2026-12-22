@@ -261,7 +261,10 @@ destination split ([ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destina
 app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log
 ([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)). On 2026-12-22 the maintainer accepted amendments
 to two of 0.2.2's records: ADR 0060, on silence, calls and the grant's reach, and
-[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), on when an app is said to be installed by the phone's own software.
+[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), on when an app is said to be installed by the phone's own software. That finding
+is built and on `gate2` since 2026-12-22, its rule held against what Android 10 to 16 record of 19 kinds of install
+([the record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator, the page "Your number and your SIM" and Advanced's
+marks come next.
 
 The items, in order:
 
