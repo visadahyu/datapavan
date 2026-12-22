@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
+  copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as
+  its installer where that is another one, and when; and the app list has a filter for these apps, newest first. It is
+  information, never something to look at. Android keeps only the last installer: where the app was updated since, the
+  page says so, and an app that a store has updated since is not among them. Where Android does not say which app ran the
+  install, as on Android 10, the page says what is recorded and that Datapavan cannot tell. An app installed from a
+  computer is never counted as the phone's own software's.
+  What this rests on: installs by a store, through the package installer and over adb, measured on emulators with the
+  project's own apps. **Not measured yet:** the installs of a real phone maker's or operator's software, with a SIM made for
+  the lab, and what a phone holds after a factory reset. Both wait for the lab.
+
 ## [0.2.1] - 2026-12-11
 
 The first release of **Datapavan Advanced**, and **Datapavan Basic 0.2.1**, from one commit under one tag. 0.2.0 was

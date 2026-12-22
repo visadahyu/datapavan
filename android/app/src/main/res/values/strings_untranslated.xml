@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    ADR 0050, decision 1: which apps the phone's own software installed, in place of "Not from a known app store" for them.
+    The words hold to ADR 0025's list: what Android records and what it does not, never that the user did not agree, which
+    Datapavan cannot know. In English only until ADR 0030's next round translates them into the seven other languages; they
+    then move into strings.xml, where scripts/check-translations.py holds them to every language. Until then the
+    plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it
+    alone. A release needs it gone (docs/RELEASE.md, "Strings"; scripts/prepare-signing.sh).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- An installer as the texts below name it: %1$s is its name on this phone, %2$s its package name. -->
+    <string name="installer_named">%1$s (%2$s)</string>
+    <!-- A finding on an app's page, of information. -->
+    <string name="finding_phone_install_title">Installed by the phone\'s own software</string>
+    <!-- Its text where the app was never updated: %1$s is the installer (installer_named), %2$s the date. -->
+    <string name="finding_phone_install_body">%1$s, part of the phone\'s own software, installed this app on %2$s. It did not come through a store that Datapavan knows.</string>
+    <!-- Its text where the app was updated since: Android keeps the last installer only. %1$s is that installer, %2$s the
+         date of the update, %3$s the date of the first install. -->
+    <string name="finding_phone_update_body">%1$s, part of the phone\'s own software, installed the version you have now on %2$s. The app was first installed on %3$s. Android keeps only the last installer, so Datapavan cannot tell which app installed it first.</string>
+    <!-- After either text, where Android's record names another app as the installer: %1$s is that app. -->
+    <string name="finding_phone_install_record">Android\'s record gives another app as the installer: %1$s.</string>
+    <!-- After the texts above. -->
+    <string name="finding_phone_install_why">Phone makers and mobile operators install apps this way: during setup, when a SIM is inserted, or when you move to a new phone. It can also be a maker\'s store that Datapavan does not list yet. Datapavan cannot tell whether you agreed to it. If you do not need the app, you can uninstall it.</string>
+    <!-- Under the title "Not from a known app store", where Android names the phone's own software as the installer and not
+         which app ran the install; %1$s is the installer (installer_named). -->
+    <string name="finding_phone_on_record_body">Android gives %1$s, part of the phone\'s own software, as this app\'s installer. It does not say which app ran the install. Phone makers and mobile operators can install apps this way. A computer connected to the phone can also install an app, and can name any app as the installer. Datapavan cannot tell which it was.</string>
+    <!-- The app list's filter for the finding above, and the note under its list. -->
+    <string name="filter_phone_installed">Installed by the phone\'s software</string>
+    <string name="phone_installed_note">Android keeps only the last installer of each app. An app that a store has updated since is not in this list, and Android 10 does not say which app ran an install.</string>
+</resources>

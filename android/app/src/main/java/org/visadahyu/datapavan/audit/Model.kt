@@ -64,6 +64,8 @@ data class AppFacts(
      * says shows allowed (ADR 0059, point 6): it may still be allowed. Never with [vpnAuthorised].
      */
     val vpnUnread: Boolean = false,
+    /** Where the phone's own software stands in the record of this app's install ([PhoneInstalls], ADR 0050, decision 1). */
+    val phoneInstall: PhoneInstall? = null,
 )
 
 /**

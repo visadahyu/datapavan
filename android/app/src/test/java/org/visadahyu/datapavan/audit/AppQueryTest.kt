@@ -52,6 +52,23 @@ class AppQueryTest {
     }
 
     @Test
+    fun whatThePhonesSoftwareInstalledIsAFilterOfItsOwnNewestFirst() {
+        val agent = PhoneInstall.Ran("com.example.agent")
+        fun installed(name: String, day: Int, kind: FindingKind) = ListedApp(app("com.example.$name", name, firstInstall = day * this.day).copy(phoneInstall = agent), listOf(kind))
+        val old = installed("Old", 100, FindingKind.INSTALLED_BY_PHONE)
+        val new = installed("New", 200, FindingKind.INSTALLED_BY_PHONE)
+        // Only on the record as the installer: Android does not say that it ran the install, so it is not listed.
+        val onRecord = installed("Record", 300, FindingKind.PHONE_ON_RECORD)
+        val filter = AppFilter.PHONE_INSTALLED
+        assertEquals(AppSort.INSTALLED, AppQuery.firstOrder(filter))
+        assertEquals(listOf("New", "Old"), AppQuery.list(all + old + new + onRecord, filter, "", AppQuery.firstOrder(filter), usage).map { it.app.label })
+        assertEquals(emptyList<ListedApp>(), AppQuery.list(all, filter, "", AppSort.NAME, usage))
+        (AppFilter.entries - filter).forEach { assertEquals(it.name, AppSort.URGENCY, AppQuery.firstOrder(it)) }
+        // Information alone is not something to look at.
+        assertEquals(emptyList<ListedApp>(), AppQuery.list(listOf(old, onRecord), AppFilter.WITH_FINDINGS, "", AppSort.NAME, usage))
+    }
+
+    @Test
     fun searchLooksAtTheNameAndThePackage() {
         assertTrue(AppQuery.search("tun", vpn.app))
         assertTrue(AppQuery.search("EXAMPLE.VPN", vpn.app))

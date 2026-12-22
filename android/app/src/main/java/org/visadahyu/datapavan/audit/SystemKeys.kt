@@ -60,7 +60,7 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
             app.updatedSystemApp -> Origin.UPDATED_SYSTEM_APP
             else -> Origin.SYSTEM_IMAGE
         }
-        val stores = setOf(PLAY_STORE) + MAKER_STORES[manufacturer.lowercase()].orEmpty()
+        val stores = setOf(PLAY_STORE) + makerStores(manufacturer) + MAKER_INSTALLERS[manufacturer.lowercase()].orEmpty()
         return KeyFacts(
             signedWithSystemKey, app.uid == SYSTEM_UID, untrusted(app.signing), origin, app.installer in stores,
             fromSetup = signedWithSystemKey && app.installer == null,
@@ -73,14 +73,9 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
         private const val PLAY_STORE = "com.android.vending"
         private val KINDS = mapOf("aosp-test" to KeyKind.AOSP_TEST, "google-dev" to KeyKind.GOOGLE_DEV, "leaked" to KeyKind.LEAKED)
 
-        /**
-         * The makers' own app stores and installers, by the maker the phone reports (`Build.MANUFACTURER`). Samsung's
-         * update center and OMC agent update and install its apps outside its store: on the Galaxy A56 on 2026-12-01,
-         * Bixby, its voice wake-up, Calendar, Clock and Samsung Kids, all signed with the leaked platform key, which
-         * Basic 0.1.3-ct1 called different from the official app (ADR 0023, decision 6).
-         */
+        /** The makers' own app stores, by the maker the phone reports (`Build.MANUFACTURER`). */
         private val MAKER_STORES = mapOf(
-            "samsung" to setOf("com.sec.android.app.samsungapps", "com.samsung.android.app.updatecenter", "com.samsung.android.app.omcagent"),
+            "samsung" to setOf("com.sec.android.app.samsungapps"),
             "xiaomi" to setOf("com.xiaomi.market", "com.xiaomi.mipicks"),
             "huawei" to setOf("com.huawei.appmarket"),
             "honor" to setOf("com.hihonor.appmarket"),
@@ -89,6 +84,20 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
             "oneplus" to setOf("com.heytap.market", "com.oppo.market"),
             "vivo" to setOf("com.bbk.appstore"),
         )
+
+        /**
+         * The makers' own installers that are no store. Samsung's update center and OMC agent update and install its apps
+         * outside its store: on the Galaxy A56 on 2026-12-01, Bixby, its voice wake-up, Calendar, Clock and Samsung Kids,
+         * all signed with the leaked platform key, which Basic 0.1.3-ct1 called different from the official app (ADR 0023,
+         * decision 6). They vouch for a key as the store does, but an app they installed is one the phone's own software
+         * installed (ADR 0050, decision 1; [PhoneInstalls]).
+         */
+        private val MAKER_INSTALLERS = mapOf(
+            "samsung" to setOf("com.samsung.android.app.updatecenter", "com.samsung.android.app.omcagent"),
+        )
+
+        /** The app stores of the maker that the phone reports as [manufacturer]. */
+        fun makerStores(manufacturer: String): Set<String> = MAKER_STORES[manufacturer.lowercase()].orEmpty()
 
         /**
          * Reads `keys.tsv` as `data/system-keys` holds it, through the reader the trust warning uses too

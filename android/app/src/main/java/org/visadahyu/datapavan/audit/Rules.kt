@@ -27,6 +27,13 @@ enum class FindingKind(val severity: Severity) {
     /** The same, under another package name than the app whose key it is: a build under another name, or anything. */
     SIGNER_COMPROMISED_OTHER_NAME(Severity.MEDIUM),
     UNKNOWN_SOURCE(Severity.INFO),
+    /** The phone's own software ran the app's install ([PhoneInstall.Ran], ADR 0050, decision 1), in place of [UNKNOWN_SOURCE]. */
+    INSTALLED_BY_PHONE(Severity.INFO),
+    /**
+     * Android names the phone's own software as the installer of record and not which app ran the install
+     * ([PhoneInstall.OnRecord]): under [UNKNOWN_SOURCE]'s title, with words that say what cannot be told.
+     */
+    PHONE_ON_RECORD(Severity.INFO),
     SIGNER_UNKNOWN(Severity.INFO),
     LEAKED_KEY_FROM_STORE(Severity.INFO),
 
@@ -170,9 +177,17 @@ object Rules {
         if (!app.isSystem && SpecialAccess.INSTALL_UNKNOWN_APPS in app.unread && installed.isNotEmpty()) add(FindingKind.INSTALLED_APPS)
         if (!app.isSystem && app.sensors.isNotEmpty()) add(FindingKind.SENSORS)
         if (trackers != null && trackers.embedded.isNotEmpty()) add(FindingKind.TRACKERS)
-        // The maker's own installers on its phones (keys.fromTrustedStore, `SystemKeys`) are no unknown source either:
-        // Samsung's update center installs Calendar and Clock on the Galaxy A56.
-        if (!app.isSystem && app.installer !in KNOWN_STORES && keys?.fromTrustedStore != true) add(FindingKind.UNKNOWN_SOURCE)
+        // What the phone's own software installed is told as that, whatever installer of record it named (ADR 0050, decision
+        // 1): Samsung's update center installs Calendar and Clock on the Galaxy A56. Where Android does not say which app
+        // ran the install, the maker's own stores and installers on its phones (keys.fromTrustedStore, `SystemKeys`) are
+        // no unknown source, as before, and another app of the phone's own on record is told as no more than that.
+        when {
+            app.isSystem -> Unit
+            app.phoneInstall is PhoneInstall.Ran -> add(FindingKind.INSTALLED_BY_PHONE)
+            app.installer in KNOWN_STORES || keys?.fromTrustedStore == true -> Unit
+            app.phoneInstall is PhoneInstall.OnRecord -> add(FindingKind.PHONE_ON_RECORD)
+            else -> add(FindingKind.UNKNOWN_SOURCE)
+        }
     }.sortedBy { it.severity }
 
     /**

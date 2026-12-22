@@ -219,6 +219,8 @@ else
     expect "Can install other apps"
 fi
 expect "Microphone, camera or location"
+# Installed over adb, which Android 14 and later record as run by the shell, a system app that may install others: still an
+# unknown source, never "Installed by the phone's own software" (ADR 0050, decision 1).
 expect "Not from a known app store"
 expect "Contains trackers"
 open_sections
