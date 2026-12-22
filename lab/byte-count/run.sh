@@ -22,8 +22,8 @@
 # records hold the tunnel's own count of each app. Around each case it takes a snapshot of three counts: Android's by the
 # shell (dumpsys netstats, polled first), Android's by the call an app may make (the reader), and the tunnel's own (the
 # log's `wire=`). The cases of lateness and of a restart read by the reader alone, never polled by the shell, as an app
-# must. On the lab's phone it changes no setting, keeps only the project's own apps' counts, checks the call state before
-# each step that drives the screen, and stops if a call is up or another VPN is on.
+# must. On the lab's phone it changes no setting, keeps only the counts of the project's own apps and of Android's download
+# provider, checks the call state before each step that drives the screen, and stops if a call is up or another VPN is on.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,8 +38,8 @@ READER=org.visadahyu.lab.bytefixture.reader
 ACT=org.visadahyu.lab.bytefixture.ByteFixture
 RCV=org.visadahyu.lab.bytefixture.ByteReader
 # Android's 15 seconds between two polls that an app's query may start (NetworkStatsService's POLL_RATE_LIMIT_MS; ADR
-# 0025), and a second more.
-FRESH=16
+# 0025), and a second more. lab/byte-count/test-run.sh shortens it for its made-up device.
+FRESH=${BYTE_COUNT_FRESH:-16}
 # The session of question 3: 10 MB of payload, TCP and UDP, both ways.
 SESSION=tcp-down:4000000,tcp-up:3000000,udp-down:1000000,udp-up:2000000
 
@@ -202,6 +202,9 @@ UID_DOWNLOADS=$(uid_of com.android.providers.downloads)
     [ "$KIND" = phone ] || echo "uid gms $(uid_of com.google.android.gms)"
 } >>"$OUT/run.txt"
 OWN_UIDS=$UID_IN/$UID_OUT/$UID_ADVANCED
+# What a phone's run keeps: the project's own apps, and Android's download provider, under whose UID the tunnel sees the
+# downloads Android makes for an app.
+KEPT_UIDS=$OWN_UIDS${UID_DOWNLOADS:+/$UID_DOWNLOADS}
 ad shell appops set "$READER" GET_USAGE_STATS allow
 # One period for every reading of the run (ADR 0025): a two-hour boundary at least a day before, to two days after.
 NOW=$(device_s)
@@ -226,14 +229,25 @@ stop_tunnel() {
     TUNNEL=0
 }
 net() { ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
-# The app $1 left out of the tunnel, or taken back ($2, on or off); each fixture waits for its own network after it.
+# How often the network part has set its tunnel up again.
+setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
+set_up_since() { [ "$(setups)" -gt "$1" ]; }
+# The app $1 left out of the tunnel, or taken back ($2, on or off): the tunnel is set up again for it, and nothing moves
+# until the engine has taken the new one. Android gives the apps the new VPN network a moment before that, and a download
+# begun 15 ms before the engine had it stood still after 341 kB (Android 10, run 50966200597).
 left_out() {
+    local before
+    before=$(setups)
+    [[ $before =~ ^[0-9]+$ ]] || die "the network part did not say how often it set its tunnel up"
     grep -q "^left-out-set $1 $2$" <<<"$(net left-out-set "$1" "$2")" || die "the network part did not take: $1 left out, $2"
+    within 20 set_up_since "$before" || die "the tunnel was not set up again after $1 was left out, $2"
+    sleep 2
 }
 
 # --- The three counts -------------------------------------------------------------------------------------------------
 
-# The tunnel's own count: the connection log's records of today, those of the project's own apps alone on a phone.
+# The tunnel's own count: the connection log's records of today; on a phone those of the project's own apps alone, and
+# the bytes alone, with no destination, of Android's download provider.
 engine() {
     local file="$OUT/engine-$1.txt"
     if [ "$TUNNEL" = 0 ]; then echo "no-tunnel" >"$file"; return 0; fi
@@ -242,35 +256,51 @@ engine() {
     if [ "$KIND" = emulator ]; then
         net log-today | sed -n 's/^log-record //p' >>"$file"
     else
-        net log-today | sed -n 's/^log-record //p' | awk -v uids="/$OWN_UIDS/" 'index(uids, "/" $2 "/")' >>"$file"
+        net log-today | sed -n 's/^log-record //p' | awk -v uids="/$OWN_UIDS/" -v provider="${UID_DOWNLOADS:-none}" '
+            index(uids, "/" $2 "/") { print; next }
+            $2 == provider && match($0, / wire=[0-9]+\/[0-9]+/) { print "sum", $2 substr($0, RSTART, RLENGTH) }' >>"$file"
     fi
 }
 # Android's count by the call an app may make: the reader's answer, and when it was asked, for the 15 seconds' rule.
 LAST_QUERY=-100
 FROM=""
 read_counts() {
-    local file="$OUT/api-$1.txt" args=() uids=$OWN_UIDS
-    # On an emulator every UID; on a phone the project's own apps' alone.
-    [ "$KIND" = phone ] || { args+=(--ez all true); uids+=${UID_DOWNLOADS:+/$UID_DOWNLOADS}; }
+    local file="$OUT/api-$1.txt" args=()
+    # On an emulator every UID; on a phone those kept alone.
+    [ "$KIND" = phone ] || args+=(--ez all true)
     [ -z "$FROM" ] || args+=(--el from "$FROM")
     ad shell am broadcast --include-stopped-packages --receiver-foreground -n "$READER/$RCV" --el start "$START" --el end "$END" \
-        --es uids "$uids" "${args[@]}" | tr -d '\r' >"$file"
+        --es uids "$KEPT_UIDS" "${args[@]}" | tr -d '\r' >"$file"
     LAST_QUERY=$SECONDS
     grep -q '^took ' "$file" || die "the reader gave no counts ($1): $(tail -c 300 "$file")"
 }
 wait_fresh() { while [ $((SECONDS - LAST_QUERY)) -le "$FRESH" ]; do sleep 1; done; }
-# All three, a moment after the traffic, Android's polled by the shell first, so that what is compared is what each count
-# holds and not how late it is.
+# Makes Android count now, and says how: by the shell; where the image refuses that to the shell, as Android 11's and 12's
+# do (NETWORK_STACK), as root by the image's own su; "query" where neither may, as on a phone: the reader's own query then
+# does it, 16 s after the last one.
+poll() {
+    if grep -q '^Forced poll' <<<"$(ad shell dumpsys netstats --poll 2>&1 | tr -d '\r')"; then echo forced; return; fi
+    if [ "$KIND" = emulator ] && grep -q '^Forced poll' <<<"$(ad shell su 0 dumpsys netstats --poll 2>&1 | tr -d '\r')"; then
+        echo forced-su
+        return
+    fi
+    echo query
+}
+# All three, a moment after the traffic, Android made to count first, so that what is compared is what each count holds
+# and not how late it is.
 snap() {
+    local how
     sleep 3
     engine "$1"
-    ad shell dumpsys netstats --poll >/dev/null
+    how=$(poll)
+    [ "$how" != query ] || wait_fresh
+    read_counts "$1"
+    echo "poll $1 $how" >>"$OUT/run.txt"
     if [ "$KIND" = emulator ]; then
         ad shell dumpsys netstats --uid --tag | tr -d '\r' >"$OUT/netstats-$1.txt"
     else
-        ad shell dumpsys netstats --uid --tag | tr -d '\r' | python3 -I "$HERE/check.py" --own-netstats "$OWN_UIDS" >"$OUT/netstats-$1.txt"
+        ad shell dumpsys netstats --uid --tag | tr -d '\r' | python3 -I "$HERE/check.py" --own-netstats "$KEPT_UIDS" >"$OUT/netstats-$1.txt"
     fi
-    read_counts "$1"
 }
 
 # --- The traffic ------------------------------------------------------------------------------------------------------
@@ -428,7 +458,7 @@ case_edge() {
     CLOCK_MOVED=1
     ad shell settings put global auto_time 0
     ad shell settings put global ntp_server bh4.invalid
-    ad shell cmd network_time_update_service clear_time >/dev/null 2>&1 || true
+    say "the network's time forgotten: $(ad shell su 0 cmd network_time_update_service clear_time 2>&1 | tr -d '\r' | head -1 | cut -c1-120)"
     ad shell su 0 date -u "$(date -u -d "@$((edge - 20))" +%m%d%H%M%Y.%S)" >/dev/null || say "the clock could not be set"
     FROM=$((edge - 20))000
     echo "edge ${edge}000 from $FROM" >>"$OUT/run.txt"

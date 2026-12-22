@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""A made-up Android for lab/byte-count/test-run.sh: it answers what run.sh asks of adb, moves the fixture's bytes to and
+from the real server.py, and counts them as run 50966200597 showed that Android does: nothing shows until Android is made to
+count, an inside app's bytes are repeated beneath, and a new tunnel is the apps' network a moment before its engine runs.
+
+    lab/byte-count/test_device.py serve SOCKET POLL    the device; POLL says who may force a poll: shell, root or nobody
+    lab/byte-count/test_device.py adb ARGS...          one adb command, to the device at $TEST_DEVICE
+"""
+import collections
+import json
+import os
+import re
+import socket
+import sys
+import threading
+import time
+
+IN, OUT = "org.visadahyu.lab.bytefixture", "org.visadahyu.lab.bytefixture.out"
+UIDS = {IN: 10201, OUT: 10202, "org.visadahyu.lab.bytefixture.reader": 10203, "org.visadahyu.datapavan.advanced": 10204,
+        "com.android.providers.downloads": 10050, "com.google.android.gms": 10060}
+LIMIT = float(os.environ.get("BYTE_COUNT_FRESH", "16")) - 0.5
+
+
+class Device:
+    def __init__(self, may_poll):
+        self.may_poll, self.lock = may_poll, threading.RLock()
+        self.android, self.engine = collections.Counter(), collections.Counter()
+        self.shown, self.log = {}, []
+        self.tunnel, self.left_out, self.setups, self.engine_from, self.query = False, set(), 0, 0.0, -100.0
+
+    def inside(self, package):
+        return self.tunnel and package not in self.left_out
+
+    def carry(self, package, received, sent, tag=0, socket_of=None):
+        with self.lock:
+            places = [("vpn", 1), ("wifi", 0.996)] if self.inside(package) else [("wifi", 1)]
+            for (network, share), t, (way, n) in ((p, t, w) for p in places for t in {0, tag} for w in ((0, received), (1, sent))):
+                self.android[network, UIDS[package], t, way] += int(n * share)
+            if self.inside(package):
+                self.engine[UIDS[socket_of or package], 0] += int(received)
+                self.engine[UIDS[socket_of or package], 1] += int(sent)
+
+    def count(self):
+        with self.lock:
+            self.shown = dict(self.android)
+
+    def set_up(self):
+        """The apps have the new VPN network now, and the engine has it a second later."""
+        self.engine_from = time.time() + 1
+        threading.Timer(1, lambda: setattr(self, "setups", self.setups + 1)).start()
+
+    def work(self, package, x):
+        host, port = x["server"].split(":")
+        at = ("127.0.0.1" if host == "10.0.2.2" else host, int(port))
+        head = f"run={x['run']} case={x['case']} pkg={package} uid={UIDS[package]}"
+        for op, asked in (item.split(":") for item in x["do"].split(",")):
+            asked, start, moved, datagrams, error = int(asked), int(time.time() * 1000), 0, 0, None
+            while x["net"] != "any" and x["net"] != ("vpn" if self.inside(package) else "direct"):
+                time.sleep(0.05)
+            vpn = self.inside(package)
+            if vpn and time.time() < self.engine_from:
+                error = "SocketTimeoutException:Read_timed_out"
+            elif op.startswith("tcp"):
+                with socket.create_connection(at) as s:
+                    s.sendall(f"{op[4:]} {asked} {x['case']} 0\n".encode())
+                    if op == "tcp-up":
+                        s.sendall(b"x" * asked)
+                        s.recv(64)
+                        moved = asked
+                    while op == "tcp-down" and (got := s.recv(65536)):
+                        moved += len(got)
+                self.carry(package, *((moved * 1.03, moved * 0.015) if op == "tcp-down" else (moved * 0.015, moved * 1.03)))
+            elif op.startswith("udp"):
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                    s.connect(at)
+                    s.settimeout(3)
+                    if op == "udp-down":
+                        s.send(f"down {asked // 1200} {x['case']}".encode())
+                        while len(s.recv(2048)) == 1200:
+                            datagrams += 1
+                    else:
+                        for datagrams in range(1, asked // 1200 + 1):
+                            s.send(f"up {x['case']} ".encode().ljust(1200, b"."))
+                            time.sleep(0.0004)
+                        time.sleep(0.2)
+                        s.send(f"fin {x['case']}".encode())
+                        s.recv(64)
+                moved = datagrams * 1200
+                self.carry(package, *((datagrams * 1228, 100) if op == "udp-down" else (100, datagrams * 1228)))
+            elif op == "download":
+                with socket.create_connection(at) as s:
+                    s.sendall(f"GET /down/{asked}/{x['case']} HTTP/1.1\r\n\r\n".encode())
+                    moved = len(b"".join(iter(lambda: s.recv(65536), b"")).partition(b"\r\n\r\n")[2])
+                self.carry(package, moved * 1.03, moved * 0.015, 0xFFFFFF01, "com.android.providers.downloads")
+            self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=op op={op} asked={asked} moved={moved} datagrams={datagrams} "
+                            f"vpn={str(vpn).lower()} beneath=wifi start={start} end={int(time.time() * 1000)} "
+                            + (f"result=failed error={error}" if error else "result=ok"))
+        self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=done at={int(time.time() * 1000)}")
+
+    def netstats(self):
+        lines = ["UID stats:"]
+        for network, uid, tag in sorted({k[:3] for k in self.shown}):
+            received, sent = (self.shown.get((network, uid, tag, way), 0) for way in (0, 1))
+            lines += [f"  ident=[{{type={17 if network == 'vpn' else 1}, metered=false, defaultNetwork=true}}] uid={uid} set=DEFAULT tag={tag:#x}",
+                      f"      st=1797494400 rb={received} rp=1 tb={sent} tp=1 op=0"]
+        return "\n".join(lines)
+
+    def read(self):
+        now = time.time()
+        if now - self.query > LIMIT:
+            self.count()
+        self.query = now
+        lines = ["me 10203 34", f"at {int(now * 1000)} {int(now * 1000) % 10**9}", "totals 1 2 3 4"]
+        lines += [f"q 0 wifi {uid} 2 {self.shown.get(('wifi', uid, 0, 0), 0)} {self.shown.get(('wifi', uid, 0, 1), 0)} 1 1"
+                  for uid in sorted({k[1] for k in self.shown})]
+        return 'Broadcast completed: result=0, data="' + "\n".join(lines + ["tags refused-SecurityException:x", "vpn null", "took 5"]) + '\n"'
+
+    def service(self, words):
+        if not self.tunnel:
+            return "No services match"
+        if "left-out-set" in words:
+            package, on = words[words.index("left-out-set") + 1:][:2]
+            (self.left_out.add if on == "on" else self.left_out.discard)(package)
+            self.set_up()
+            return f"  left-out-set {package} {on}"
+        said = [f"  setups kept 0 anew {self.setups}"]
+        said += ["  log-retention 30 set"] if "log-retention" in words else ["  log-flushed"] if "log-flush" in words else []
+        if "log-today" in words:
+            said += [f"  log-record tcp {uid} 10.0.2.2:1 up=1 down=1 ended wire={self.engine[uid, 1]}/{self.engine[uid, 0]} - flow=1"
+                     for uid in sorted({k[0] for k in self.engine})]
+        return "\n".join(said)
+
+    def answer(self, words):
+        words = words[2:] if words[:1] == ["-s"] else words
+        said = " ".join(words)
+        x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--el", "--ez")}
+        name = words[words.index("-n") + 1] if "-n" in words else ""
+        properties = {"ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "31"}
+        root = said.startswith("shell su 0 ")
+        said = said.replace("shell su 0 ", "shell ", 1)
+        for pattern, reply in (
+                (r"get-state", lambda: "device"),
+                (r"install ", lambda: "Success"),
+                (r"logcat .*-s ", lambda: "\n".join(self.log)),
+                (r"shell getprop ", lambda: properties.get(words[-1], "test")),
+                (r"shell date \+%s$", lambda: str(int(time.time()))),
+                (r"shell date \+%H:%M$", lambda: "12:00"),
+                (r"shell service check", lambda: "Service package: found"),
+                (r"shell cmd package list", lambda: "\n".join(f"package:{p} uid:{u}" for p, u in UIDS.items())),
+                (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
+                (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
+                (r"shell dumpsys connectivity", lambda: "\n".join(
+                    ["Active default network: 101", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }", "  NetworkAgentInfo{network{101} ni{WIFI CONNECTED extra: }"]
+                    + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else []))),
+                (r"shell dumpsys netstats --poll", lambda: (self.count(), "Forced poll")[1] if self.may_poll == "shell" or (root and self.may_poll == "root")
+                    else "Security exception: Requires one of the following permissions: android.permission.NETWORK_STACK"),
+                (r"shell dumpsys netstats", self.netstats),
+                (r"shell dumpsys activity service", lambda: self.service(words)),
+                (r"shell am broadcast", self.read),
+                (r"shell am start .*network\.MainActivity", lambda: setattr(self, "tunnel", x.get("start") == "true")),
+                (r"shell am start ", lambda: threading.Thread(target=self.work, args=(name.split("/")[0], x), daemon=True).start())):
+            if re.match(pattern, said):
+                return reply() or ""
+        return ""
+
+
+def serve(path, may_poll):
+    device, server = Device(may_poll), socket.socket(socket.AF_UNIX)
+    server.bind(path)
+    server.listen(16)
+
+    def one(conn):
+        with conn:
+            conn.sendall((device.answer(json.loads(conn.makefile().readline())) + "\n").encode())
+
+    while True:
+        threading.Thread(target=one, args=(server.accept()[0],), daemon=True).start()
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "serve":
+        serve(sys.argv[2], sys.argv[3])
+    with socket.socket(socket.AF_UNIX) as client:
+        client.connect(os.environ["TEST_DEVICE"])
+        client.sendall((json.dumps(sys.argv[2:]) + "\n").encode())
+        while data := client.recv(65536):
+            sys.stdout.buffer.write(data)
