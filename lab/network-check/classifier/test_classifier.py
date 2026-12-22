@@ -555,6 +555,80 @@ class Rule(unittest.TestCase):
         self.assertEqual(looked(of(made.SILENT, "tls-x"), families=(4,))["tls-name"].verdict, rule.SEEN)
 
     # --- The edges of each threshold ---
+    @staticmethod
+    def tried(four, six=(0, 0), change=None):
+        """A side with so many failures of so many tries over each family."""
+        label = {4: "tls-x@a:443/4", 6: "tls-x@a:443/6"}
+        return rule.Side([lines.Try(made.went(label[family], 0, 0, change or made.SILENT if number < failed else {}),
+                                    plan.Arm(label[family]), 0)
+                          for family, (failed, tries) in ((4, four), (6, six)) for number in range(tries)])
+
+    def test_a_difference(self):
+        """By the numbers: one family alone has the whole threshold, of two each a quarter and both together a half."""
+        def silent(four, six, others_four, others_six, part=1.0):
+            return rule.differ(self.tried(four, six), self.tried(others_four, others_six), part)
+        # 1/252 is 0.0040, 1/126 is 0.0079: against 0.005.
+        self.assertEqual(silent((5, 5), (0, 0), (0, 5), (0, 0)), [4])
+        self.assertEqual(silent((5, 5), (0, 0), (0, 4), (0, 0)), [])
+        # One of two families: 1/924 is 0.00108, 1/792 0.00126, against 0.00125.
+        self.assertEqual(silent((6, 6), (0, 9), (0, 6), (0, 9)), [4])
+        self.assertEqual(silent((5, 5), (0, 30), (0, 7), (0, 30)), [])
+        # Both together: 3 of 6 and 3 of 6 against none of 24 is 0.0005.
+        self.assertEqual(silent((3, 6), (3, 6), (0, 12), (0, 12)), [4, 6])
+        # A part of the threshold: 1/252 against 0.005 * 0.5.
+        self.assertEqual(silent((5, 5), (0, 0), (0, 5), (0, 0), 0.5), [])
+        self.assertEqual(silent((6, 6), (0, 0), (0, 6), (0, 0), 0.25), [4])
+        # Nothing on one side is no difference.
+        self.assertEqual(silent((5, 5), (0, 0), (0, 0), (0, 0)), [])
+        self.assertEqual(silent((0, 0), (0, 0), (0, 5), (0, 0)), [])
+
+    def test_a_difference_that_loss_does_not_make(self):
+        def reset(four, others):
+            return rule.differ(self.tried(four, change=made.RESET), self.tried(others))
+        # 2 of 6 against none of 24 is 0.034; against none of 12, 0.098; one alone is never enough.
+        self.assertEqual((reset((2, 6), (0, 24)), reset((2, 6), (0, 12)), reset((1, 1), (0, 200))), ([4], [], []))
+        self.assertEqual(rule.differ(self.tried((2, 6)), self.tried((0, 24))), [])
+
+    def test_so_few_failures_are_none(self):
+        clear = rule.clear
+        self.assertEqual([clear(self.tried((0, tries)), 0.5) for tries in (5, 6)], [False, True])
+        self.assertEqual([clear(self.tried((failed, 12), (0, 12)), 0.263) for failed in (1, 2)], [True, False])
+        self.assertFalse(clear(self.tried((0, 0)), 0.5))
+        self.assertFalse(clear(self.tried((1, 1), (0, 200)), 0.5), "nothing over one of the families")
+        self.assertFalse(clear(self.tried((1, 100), change=made.RESET), 0.5))
+
+    def test_the_parts_of_the_threshold(self):
+        """A question that looks at more things asks more of each: the shares add up to no more than what they divide."""
+        self.assertLessEqual(4 * rule.PART_SERVER, 1)
+        self.assertLessEqual(max(rule.PART_CELL, rule.PART_SERVER, rule.PART_RESIDUAL, rule.PART_PATH), 0.5)
+        self.assertLessEqual(exact.fisher(6, 6, 0, 6), rule.ALPHA_SILENT * rule.PART_PATH)
+
+    def test_a_server_that_fails_now_and_then_by_chance(self):
+        """Three of server c's 24 tries, and nothing else: less than its part of the threshold."""
+        found = looked(lambda arm, number: made.NO_WAY_IN if arm.host == "c" and arm.kind == "tls" and arm.name == "c" and
+                       arm.family == 4 and number < 3 else None)
+        self.assertEqual(found["address"].verdict, UNKNOWN)
+
+    def test_a_transfer_that_never_began(self):
+        found = looked(of({"how": "timeout", "stage": "answer", "ms": 8000.0, "curve": []}, "get-x"))
+        self.assertEqual((found["cut-name"].verdict, found["slow-name"].verdict), (UNKNOWN, UNKNOWN))
+        found = looked(of({"curve": [[0, 100]]}, "get-x"))
+        self.assertEqual(found["slow-name"].verdict, UNKNOWN)
+
+    def test_an_error_of_another_kind(self):
+        """It fails, but not in a way that loss could not make."""
+        def times(count, how):
+            return looked(lambda arm, number: {"how": how, "stage": "handshake"} if (arm.kind, arm.name, arm.family) ==
+                          ("tls", "x", 4) and arm.host == "a" and number < count else None)["tls-name"].said()
+        found = times(6, "unreachable")
+        self.assertEqual((found["verdict"], found["test"]["ends"]), (rule.SEEN, {"unreachable (handshake)": 6}))
+        self.assertEqual(times(1, "unreachable")["verdict"], rule.NOT_SEEN)
+        self.assertEqual(times(1, "received corrupt message")["test"]["ends"], {"an error (handshake)": 1})
+        self.assertEqual(times(1, "closed")["verdict"], UNKNOWN)
+
+    def test_the_network_that_gives_a_garbled_answer(self):
+        found = looked(of({"how": "garbled", "garbled": 1, "stage": "answer"}, "dns-x"))
+        self.assertEqual(found["dns-no-answer"].said()["test"]["ends"], {"another's answer (answer)": 24})
     def test_when_a_server_is_dead(self):
         """Four tries at least: the three at once after a failure and one late one, all failed."""
         def late(count):

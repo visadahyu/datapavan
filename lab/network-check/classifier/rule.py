@@ -38,7 +38,7 @@ import plan  # noqa: E402
 ALPHA_SILENT = 0.005
 # For ends that loss does not make: 3 of 24 against none of 48, or 2 of 6 against none of 24.
 ALPHA_ACTIVE = 0.05
-LEAST_ACTIVE = 2
+LEAST_FAILED = 2
 # How often a block of the least share may pass for "not seen". 0.02 is what 6 tries can show of one of 0.5.
 BETA = 0.02
 # The parts of the threshold where one question looks at several things: some ten servers with a port over each family, four
@@ -160,11 +160,12 @@ def differ(test, control, part=1.0):
     show it. Three looks (each family, both together) share the threshold where there are two; a question that looks at several things gives
     each a part of it."""
     def sharp(these, those, share):
-        if not these.n or not those.n:
+        # Never by a single try, however many the control has.
+        if not those.n or these.failed < LEAST_FAILED:
             return False
         if exact.fisher(these.failed, these.n, those.failed, those.n) <= ALPHA_SILENT * share:
             return True
-        return these.active >= LEAST_ACTIVE and \
+        return these.active >= LEAST_FAILED and \
             exact.fisher(these.active, these.n, those.active, those.n) <= ALPHA_ACTIVE * share
     there = sorted({went.arm.family for went in test.tries})
     if len(there) == 1:
@@ -333,7 +334,7 @@ class Look:
         for kind, word in (("dns-address", "another address"), ("dns-no-such-name", "no such name")):
             wrong = [went for went, bad in zip(answered.tries, answered.faults) if bad == word]
             others = Side([went for went, bad in zip(answered.tries, answered.faults) if bad != word], lambda went: None)
-            if len(wrong) >= LEAST_ACTIVE:
+            if len(wrong) >= LEAST_FAILED:
                 self.say(kind, SEEN, test=answered, control=control, families=sorted({went.arm.family for went in wrong}),
                          about=sorted({went.arm.type for went in wrong}))
             elif not all(truth.values()):
@@ -353,7 +354,7 @@ class Look:
 
         made_up = self.side("dns-m dns-w", judge=lambda went: fault(went) if not went.answer else
                             "another's answer" if went.answer[1] else None)
-        if made_up.active >= LEAST_ACTIVE:
+        if made_up.active >= LEAST_FAILED:
             self.say("dns-made-up", SEEN, test=made_up, families=sorted(
                 {went.arm.family for went, bad in zip(made_up.tries, made_up.faults) if bad == "another's answer"}))
         else:
@@ -367,7 +368,7 @@ class Look:
             return None if went.answer == (0, {labmap.address("out", 4)}) else "another's answer"
         elsewhere = self.side("dns-who", judge=own)
         others = [went for went, bad in zip(elsewhere.tries, elsewhere.faults) if bad == "another's answer" and went.answer]
-        if len(others) >= LEAST_ACTIVE:
+        if len(others) >= LEAST_FAILED:
             self.say("dns-intercepted", SEEN, test=elsewhere, families=sorted({went.arm.family for went in others}))
         elif not others and clear(Side([went for went in elsewhere.tries if went.answer], own), plan.LEAST_SHARE):
             self.say("dns-intercepted", NOT_SEEN, test=elsewhere)
@@ -398,7 +399,7 @@ class Look:
         """Whether another answers in every server's place."""
         control = self.side("http-c") + self.side("http-x http-c", late=True) + self.side("http-x", late=False)
         others = [went for went, bad in zip(control.tries, control.faults) if bad == "another's answer"]
-        if len(others) >= LEAST_ACTIVE:
+        if len(others) >= LEAST_FAILED:
             self.say("http-any-host", SEEN, test=control, families=sorted({went.arm.family for went in others}))
         elif clear(control, plan.LEAST_SHARE) or not others and control.right >= exact.tries_for(plan.LEAST_SHARE, BETA):
             self.say("http-any-host", NOT_SEEN, test=control)
@@ -511,7 +512,9 @@ class Look:
             rest = Side([went for went in tries.tries if self.reaches(went.arm)])
             if not left or any(how != "alive" for *_, how in left):
                 self.say(kind, UNKNOWN, "not every server and port was reached with the control name", test=tries)
-            elif clear(rest, plan.LEAST_SHARE):
+            elif all(clear(Side([went for went in rest.tries if one in (went.arm.host, went.arm.port)]), plan.LEAST_SHARE)
+                     for one in {key[0 if kind == "address" else 1] for _, key, _ in left}):
+                # Each server, and each port, by itself: what a few fail at one of them would be lost among them all.
                 self.say(kind, NOT_SEEN, test=rest)
             else:
                 self.say(kind, UNKNOWN, "some tries failed", test=tries)
