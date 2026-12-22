@@ -6,6 +6,8 @@ import org.visadahyu.datapavan.network.activity.EventsSource
 import org.visadahyu.datapavan.network.activity.ReadingRules
 import org.visadahyu.datapavan.network.activity.States
 import org.visadahyu.datapavan.network.activity.UsageStates
+import org.visadahyu.datapavan.network.log.HeldRow
+import org.visadahyu.datapavan.network.log.HeldRows
 import org.visadahyu.datapavan.network.log.LogClock
 
 /**
@@ -21,12 +23,14 @@ import org.visadahyu.datapavan.network.log.LogClock
 internal class SensorWatch(
     private val phone: SensorPhone,
     clock: LogClock = LogClock.Phone,
-    dayOver: (CallDay) -> Unit = {},
-    useOver: (SensorUse) -> Unit = {},
+    private val history: SensorHistory = SensorHistory(clock),
 ) : EventsFollower, SensorEvents {
-    /** Guards itself and what follows it here; Android is asked outside it. Both hand-overs run under it. */
-    private val log = SensorLog(clock, phone.toldEveryMode, dayOver, useOver)
+    /** Guards itself, [history] and what follows it here; Android is asked outside it. */
+    private val log = SensorLog(clock, phone.toldEveryMode, history)
     private var running = false
+
+    /** Up to when the usage events were last read, or Android said that they cannot be. */
+    private var readUntil = Long.MIN_VALUE
     private var seesMicrophone = false
     private var seesCameras = false
 
@@ -57,7 +61,30 @@ internal class SensorWatch(
         phone.watch(this)
     }
 
-    /** Ends with the tunnel: nothing more is told, and what was held goes with this. Main thread. */
+    /**
+     * What the sealed history gets, for the connection log ([org.visadahyu.datapavan.network.log.ConnectionLog.beside]), which
+     * asks before each of its writes, on its own thread: Android's word of a change only queues here, and never waits for a
+     * disk or a key. Once this has stopped, what is asked for last ([org.visadahyu.datapavan.network.log.ConnectionLog.last]).
+     */
+    val rows = object : HeldRows {
+        override fun due(): List<HeldRow> {
+            val at = phone.moment()
+            return synchronized(log) {
+                if (running) log.event(at)
+                history.due(at.wall, readUntil, closing = !running)
+            }
+        }
+
+        override fun forget() {
+            val at = phone.moment()
+            synchronized(log) { if (running) log.beginHistory(at) else history.forget() }
+        }
+    }
+
+    /**
+     * Ends with the tunnel, once its tracker has read a last time, so that the app of a recording that runs is told: nothing
+     * more is told, and what was held goes with this, but for [rows]. Main thread.
+     */
     fun stop() {
         val at = phone.moment()
         synchronized(log) {
@@ -176,7 +203,10 @@ internal class SensorWatch(
         timeline.read(events, until, bootedAt, screenOn)
         val once = Once(phone)
         log.answer(until, locked = { synchronized(log) { it() } }) { question -> Candidates.infer(question, timeline::around, once) }
-        synchronized(log) { log.nextQuestion() }?.let { tracker?.wantedFor(it) }
+        synchronized(log) {
+            readUntil = until
+            log.nextQuestion()
+        }?.let { tracker?.wantedFor(it) }
     }
 
     override fun unknown(why: Int) = followed {
@@ -186,7 +216,11 @@ internal class SensorWatch(
             ReadingRules.REFUSED -> Basis.REFUSED
             else -> Basis.NO_ACCESS
         }
-        synchronized(log) { log.unknown(basis) }
+        val until = phone.moment().wall
+        synchronized(log) {
+            log.unknown(basis)
+            readUntil = until
+        }
     }
 
     override fun clockSet(at: Long, step: Long) = followed {

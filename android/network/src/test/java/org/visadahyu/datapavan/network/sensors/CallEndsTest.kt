@@ -172,7 +172,8 @@ class CallEndsTest {
      * modes, and the recordings by audio session and source): two carrier calls, two of WhatsApp and four of IMO, here with
      * the screen off. The normal mode after the long IMO call is not in the run's files, which keep only its cases' windows,
      * and is put a second after that recording's end. The minutes of the carrier's two recordings are a call's to their end, the others' none, and in the
-     * history the carrier's have no time and each messenger's its own.
+     * history the carrier's have no time and each messenger's its own, but for the two parts of a WhatsApp call made half a
+     * minute after the first carrier's: the call's screen was still among the apps just left.
      */
     @Test
     fun theA56sCallsAsAndroidToldThem() {
@@ -202,8 +203,8 @@ class CallEndsTest {
         assertEquals("to the end of each, no sign having come before the normal mode", carriers, off.callMicrophoneMs)
         assertEquals(9, off.events)
         assertEquals(listOf(16257, 16537), phone.sessions().filter { it.inCall != InCall.NO }.map { it.audioSession })
-        assertEquals("the carrier's two alone have no time", carriers, phone.uses.filter { it.times == null }.sumOf { use -> use.days.sumOf { it.maybeMs } })
-        assertEquals(2 to 9, phone.uses.count { it.times == null } to phone.uses.count { it.times != null })
+        assertEquals("the carrier's two alone may have been a call's", carriers, phone.uses.sumOf { use -> use.days.sumOf { it.maybeMs } })
+        assertEquals(listOf(true, true, true, false, false, false, false, false, false, false, true), phone.uses.map { it.times == null })
         assertEquals("no recording ran under the phone's own mode", 0, phone.snapshot().calls!!.recordings)
     }
 
@@ -262,7 +263,101 @@ class CallEndsTest {
         assertEquals("starts as it ends", true to false, edges(205_000, 300_000))
         assertEquals("ends just after it", false to true, edges(20_000, 205_000))
         assertEquals(false to false, edges(20_000, 211_000))
-        assertEquals(false to false, edges(211_000, 300_000))
+        assertEquals("the call's screen is still one just left, and would be named beside its time", true to false, edges(319_000, 400_000))
+        assertEquals(false to false, edges(321_000, 400_000))
+    }
+
+    /** A call begins, for the edges near it, with the ring before it; a ring that comes to nothing is none, and one held on is none. */
+    @Test
+    fun theRingBeforeACallIsTheCalls() {
+        fun edges(from: Long, to: Long, ring: Long = 40_000, answered: Boolean = true): Pair<Boolean, Boolean> {
+            val phone = recorder()
+            phone.pass(100_000)
+            val steps = sortedMapOf<Long, () -> Unit>(
+                0L to { phone.mode(SensorBench.RINGTONE) },
+                ring to { phone.mode(if (answered) IN_CALL else NORMAL) },
+                ring + 60_000 to { phone.mode(NORMAL) },
+            )
+            for ((at, what) in listOf<Pair<Long, () -> Unit>>(from to { phone.recordings(sound(17)) }, to to { phone.recordings() })) {
+                steps.merge(at, what) { a, b -> { a(); b() } }
+            }
+            var now = steps.firstKey()
+            phone.pass(100_000 + now)
+            for ((at, step) in steps) {
+                phone.pass(at - now)
+                now = at
+                step()
+            }
+            phone.pass(200_000)
+            phone.snapshot()
+            return phone.uses.single().let { it.startInCall to it.endInCall }
+        }
+        assertEquals("starts as it rings", true to false, edges(5_000, 3_600_000))
+        assertEquals("both within the ring", true to true, edges(5_000, 9_000))
+        assertEquals("ends as it begins to ring", false to true, edges(-60_000, -5_000))
+        assertEquals(false to false, edges(-60_000, -11_000))
+        assertEquals("a call missed", false to false, edges(5_000, 3_600_000, answered = false))
+        assertEquals("longer than any call rings", false to false, edges(5_000, 9_000, ring = 200_000))
+    }
+
+    /**
+     * What Android did to a recording because of a call is not said beside its times: neither its silence, which may come a
+     * little before the call's mode and go a little after, nor whose recording it was told apart from.
+     */
+    @Test
+    fun aRecordingAcrossACallSaysNothingOfIt() {
+        for (call in listOf(true, false)) {
+            val phone = recorder()
+            phone.service("another.recorder", microphone)
+            phone.pass(10_000)
+            phone.recordings(sound(17))
+            phone.pass(300_000)
+            if (call) {
+                phone.recordings(silence(17))
+                phone.pass(400)
+                phone.a56Call(silence(17), ms = 60_000)
+                phone.pass(1_800)
+                phone.mode(NORMAL)
+                phone.pass(5_000)
+                phone.recordings(sound(17))
+            }
+            phone.pass(300_000)
+            phone.recordings()
+            phone.pass(80_000)
+            phone.snapshot()
+            val use = phone.uses.single { it.times != null }
+            assertEquals("$call", SensorUse.Silence.NEVER, use.silence)
+            assertEquals("$call", listOf("another.recorder", FIXTURE), use.inferred.candidates.map { it.app })
+            if (call) assertEquals("Now ranks it by the call's", listOf(FIXTURE, "another.recorder"), phone.sessions().first().inferred.candidates.map { it.app })
+        }
+    }
+
+    /** Away from a call its silence is said, and a call beside it changes nothing of that. */
+    @Test
+    fun aSilenceAwayFromACallIsSaid() {
+        fun silence(vararg told: Pair<Long, () -> Unit>): SensorUse.Silence? {
+            val phone = recorder()
+            val calls = listOf<Pair<Long, () -> Unit>>(100_000L to { phone.mode(IN_CALL) }, 200_000L to { phone.mode(NORMAL) })
+            var now = 0L
+            phone.recordings(sound(17))
+            for ((at, step) in (told.map { (at, _) -> at to { phone.recordings(if (told.indexOfFirst { it.first == at } % 2 == 0) silence(17) else sound(17)) } } + calls).sortedBy { it.first }) {
+                phone.pass(at - now)
+                now = at
+                step()
+            }
+            phone.pass(400_000 - now)
+            phone.recordings()
+            phone.pass(80_000)
+            phone.snapshot()
+            return phone.uses.single().silence
+        }
+        val none = {}
+        assertEquals(SensorUse.Silence.NEVER, silence())
+        assertEquals("long before it", SensorUse.Silence.PARTLY, silence(50_000L to none, 60_000L to none))
+        assertEquals("up to it", SensorUse.Silence.PARTLY, silence(89_000L to none, 201_000L to none))
+        assertEquals("as it begins", SensorUse.Silence.NEVER, silence(90_000L to none, 201_000L to none))
+        assertEquals("as it ends", SensorUse.Silence.NEVER, silence(110_000L to none, 210_000L to none))
+        assertEquals("well after it", SensorUse.Silence.PARTLY, silence(110_000L to none, 211_000L to none))
     }
 
     /** A log begun in what may be a carrier's call: no time until the mode is normal, and its minutes count (the review's minor 2). */
@@ -275,7 +370,7 @@ class CallEndsTest {
         assertEquals(InCall.MAYBE, phone.sessions().single().inCall)
         assertEquals("no call was seen to begin", 60_000L, phone.snapshot().screenOff!!.microphoneMs)
         phone.mode(NORMAL)
-        phone.pass(60_000)
+        phone.pass(Candidates.RECENT_MS + 1)
         phone.mode(IN_COMMUNICATION)
         phone.recordings(sound(18))
         phone.pass(60_000)
@@ -323,6 +418,7 @@ class CallEndsTest {
         assertEquals("ten seconds before midnight, one of them the call's", listOf(9_000L to 9_000L, 20_000L to 10_000L), days.map { it.outsideMs to it.silencedMs })
         assertEquals(1L, days[1].day - days[0].day)
         assertEquals(SensorUse.Silence.PARTLY, phone.uses.single().silence)
+        phone.pass(Candidates.RECENT_MS)
         phone.camera("0", inUse = true)
         phone.camera("0", inUse = false)
         phone.pass(3_000)

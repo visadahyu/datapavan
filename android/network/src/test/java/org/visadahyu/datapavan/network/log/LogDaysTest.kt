@@ -133,13 +133,13 @@ class LogDaysTest {
         assertEquals(1, clock.read)
         assertEquals(0, skipped)
         assertEquals(EngineRecords.records.size, filed.size)
-        for ((record, _, day) in filed) {
-            assertEquals(Instant.ofEpochMilli(record.start).atZone(journey[0]).toLocalDate().toEpochDay(), day)
+        for (row in filed) {
+            assertEquals(Instant.ofEpochMilli(row.record!!.start).atZone(journey[0]).toLocalDate().toEpochDay(), row.day)
         }
         // Days before the first kept are left out, unless kept by hand.
         val first = filed.maxOf { it.day }
         val kept = ConnectionLog.file(EngineRecords.batch, LogClock.Phone, first, pastRetention = false) {}
-        assertTrue(kept.all { LogClock.Phone.dayOf(it.record.start) >= first })
+        assertTrue(kept.all { LogClock.Phone.dayOf(it.record!!.start) >= first })
         assertEquals(EngineRecords.records.size, ConnectionLog.file(EngineRecords.batch, LogClock.Phone, Long.MAX_VALUE, pastRetention = true) {}.size)
     }
 }

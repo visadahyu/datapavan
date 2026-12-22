@@ -83,12 +83,14 @@ data class SensorUse(
     val source: Int?,
     val camera: String?,
     val inferred: Inferred,
-    /** Whether Android gave a recording silence, outside the phone's own call; null for a camera. */
+    /** Whether Android gave a recording silence: with its times, away from any call alone; null for a camera. */
     val silence: Silence?,
     /** Its own two edges, or null where one is a call's: [startInCall] and [endInCall] say which. */
     val times: Times?,
     val startInCall: Boolean,
     val endInCall: Boolean,
+    /** The local day it ended on (days since 1970). */
+    val endDay: Long,
     /** Where it has no times, how long it ran on each local day, in order. */
     val days: List<UseDay>,
 ) {

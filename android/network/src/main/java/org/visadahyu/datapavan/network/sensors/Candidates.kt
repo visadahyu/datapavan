@@ -18,6 +18,9 @@ enum class Basis {
 
     /** Android refused to give its usage events, though Datapavan has the access. */
     REFUSED,
+
+    /** The history's word for what no reading had told yet as the log ended, or which would tell of a call. */
+    NOT_TOLD,
 }
 
 /** What a screen says of a session's app; the words themselves are strings of their own (ADR 0060, decisions 2 and 6). */
@@ -43,7 +46,7 @@ enum class Said {
     /** That Android tells no app's use before the phone's first unlock. */
     BEFORE_UNLOCK,
 
-    /** That Android did not answer which apps were in use; never that usage access is missing. */
+    /** That it was not told which apps were in use; never that usage access is missing. */
     NOT_ANSWERED,
 }
 
@@ -71,10 +74,13 @@ enum class Reason(val tier: Int) {
     KEYBOARD(6),
 }
 
-/** An app that may have used the sensor: its package, every reason that names it, and whether it holds the permission. */
+/**
+ * An app that may have used the sensor: its package, every reason that names it, none where the history keeps it without its
+ * times, and whether it holds the permission.
+ */
 data class Candidate(val app: String, val reasons: Set<Reason>, val granted: Boolean) {
-    /** Its best reason's tier; members of [Candidates.EQUAL_TIER] with the same [granted] are shown as equal. */
-    val tier: Int get() = reasons.minOf { it.tier }
+    /** Its best reason's tier, 0 where none is kept; members of [Candidates.EQUAL_TIER] with the same [granted] are shown as equal. */
+    val tier: Int get() = reasons.minOfOrNull { it.tier } ?: 0
 }
 
 /**
@@ -94,7 +100,7 @@ data class Inferred(
             Basis.NOT_YET -> Said.NOT_YET
             Basis.NO_ACCESS -> Said.NO_USAGE_ACCESS
             Basis.LOCKED -> Said.BEFORE_UNLOCK
-            Basis.REFUSED -> Said.NOT_ANSWERED
+            Basis.REFUSED, Basis.NOT_TOLD -> Said.NOT_ANSWERED
             Basis.EVENTS -> when {
                 candidates.isEmpty() -> Said.NO_CANDIDATE
                 candidates.none { it.granted } -> Said.NONE_MAY
@@ -130,10 +136,13 @@ internal data class Question(
     val wall: Long,
     val interactive: Boolean,
     val named: Named,
-    /** What was answered already, where only [contest] came since. */
-    val inferred: Inferred,
-    val contest: Contest?,
+    /** What was answered already, where only [contests] came since. */
+    val ranked: Inferred,
+    val contests: List<Contest>,
 )
+
+/** The answer to a [Question]: the apps of its start, ranked, and for each of its contests the app Android favoured then. */
+internal data class Answer(val ranked: Inferred, val favoured: List<String?>)
 
 /**
  * The candidates of a session and their order (ADR 0060, decision 2), pure functions the JVM tests hold. The order is
@@ -162,13 +171,11 @@ internal object Candidates {
     /** The most candidates kept for a session. */
     const val MOST = 32
 
-    /** [question] answered from the apps [around] a moment: its candidates ranked, then its [Contest], if one came. */
-    fun infer(question: Question, around: (Long, Boolean) -> Apps, phone: Phone): Inferred {
-        val ranked = question.inferred.takeIf { it.basis == Basis.EVENTS }
+    /** [question] answered from the apps [around] a moment: its candidates ranked, and for each contest who had the sound. */
+    fun infer(question: Question, around: (Long, Boolean) -> Apps, phone: Phone): Answer {
+        val ranked = question.ranked.takeIf { it.basis == Basis.EVENTS }
             ?: rank(question.kind, question.interactive, around(question.wall, question.interactive), question.named, phone)
-        val contest = question.contest ?: return ranked
-        val favoured = favoured(ranked.candidates, contest.interactive, around(contest.wall, contest.interactive), phone)
-        return ranked.copy(candidates = contested(ranked.candidates, favoured, contest.silenced))
+        return Answer(ranked, question.contests.map { favoured(ranked.candidates, it.interactive, around(it.wall, it.interactive), phone) })
     }
 
     fun rank(kind: SensorKind, interactive: Boolean, apps: Apps, named: Named, phone: Phone): Inferred {

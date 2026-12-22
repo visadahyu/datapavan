@@ -1,0 +1,226 @@
+package org.visadahyu.datapavan.network.log
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.visadahyu.datapavan.network.sensors.Basis
+import org.visadahyu.datapavan.network.sensors.Candidate
+import org.visadahyu.datapavan.network.sensors.Edge
+import org.visadahyu.datapavan.network.sensors.Inferred
+import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.SensorKind
+import org.visadahyu.datapavan.network.sensors.SensorUse.Silence
+
+/**
+ * A record of the sensor log in the sealed history (ADR 0060, decision 3; ADR 0037, decision 7): the second kind of record
+ * under the same day keys, beside the engine's [LogRecord]s, with a version of its own. Its first byte is one no version of
+ * those has ([MARK]), so that neither reader takes the other's for its own. [bytes] writes it and [parse] reads it; one
+ * fixture holds both (`sensor-records.hex` among the test resources). A record of a version, a code or a length this does
+ * not know is not read, never read as another.
+ *
+ * The row says which local day it is of; nothing else here does, but a [Session]'s own times.
+ */
+internal sealed interface SensorRecord {
+    /** One end of a [Session]: when, by the wall clock; why there; and the screen and the lock then. */
+    data class Side(
+        val wall: Long,
+        /** The sensor or the log; null where the local day ends, the use going on in the next day's record. */
+        val by: Edge?,
+        /** Null with [by]. */
+        val interactive: Boolean? = null,
+        val locked: Boolean? = null,
+    )
+
+    /**
+     * A recording or a camera's use, neither edge of it a call's: its two times, on this day. Nothing here says whether a
+     * call was up within it.
+     */
+    data class Session(
+        val kind: SensorKind,
+        /** A recording's audio source, as Android gives it; null for a camera. */
+        val source: Int?,
+        /** The camera's id; null for a recording. */
+        val camera: String?,
+        val start: Side,
+        val end: Side,
+        /** Whether Android gave a recording silence; null for a camera. */
+        val silence: Silence?,
+        val inferred: Inferred,
+    ) : SensorRecord
+
+    /**
+     * One that a call touches, or that a mode any app can set may have made a call's: on the day it ended, with no time.
+     * Whole minutes, rounded up, all of them on this one day, since how they fall on two days would date an edge at
+     * midnight; no source nor camera; and its candidates with no reasons, since the flows say when an app was in use.
+     */
+    data class Untimed(
+        val kind: SensorKind,
+        /** Outside the phone's own call. */
+        val outsideMinutes: Int,
+        /** Where it "may have been during a call". */
+        val maybeMinutes: Int,
+        /** Of those two, how long Android gave it silence. */
+        val silencedMinutes: Int,
+        val inferred: Inferred,
+    ) : SensorRecord
+
+    /**
+     * What ran under the phone's own call mode on this day, all noughts where nothing did: one for each day that ended
+     * while the log ran, always of the same length.
+     */
+    data class Calls(
+        val recordings: Int,
+        val microphoneMinutes: Int,
+        val cameras: Int,
+        val cameraMinutes: Int,
+        /** How many uses of the day have no record, in a call or not, there having been too many. */
+        val leftOut: Int,
+    ) : SensorRecord
+
+    /** The record as it is sealed. */
+    fun bytes(): ByteArray {
+        val b = ByteBuffer.allocate(MOST).order(ByteOrder.LITTLE_ENDIAN).put(MARK).put(VERSION)
+        when (this) {
+            is Session -> {
+                require((source == null) == (kind == SensorKind.CAMERA) && (silence == null) == (kind == SensorKind.CAMERA))
+                b.put(SESSION).put(code(KINDS, kind))
+                if (source != null) b.putInt(source) else text(b, camera.orEmpty())
+                b.putLong(start.wall).putLong(end.wall).put(side(start)).put(side(end))
+                b.put(if (silence == null) 0 else code(SILENCES, silence))
+                apps(b, inferred, reasons = true)
+            }
+            is Untimed -> {
+                b.put(UNTIMED).put(code(KINDS, kind)).putInt(outsideMinutes).putInt(maybeMinutes).putInt(silencedMinutes)
+                apps(b, inferred, reasons = false)
+            }
+            is Calls -> b.put(CALLS).putInt(recordings).putInt(microphoneMinutes).putInt(cameras).putInt(cameraMinutes).putInt(leftOut)
+        }
+        return b.array().copyOf(b.position())
+    }
+
+    companion object {
+        /** What a sensor's record begins with, where the engine's begin with their version, from 1 up. */
+        const val MARK: Byte = 0x53
+        const val VERSION: Byte = 1
+
+        private const val SESSION: Byte = 1
+        private const val UNTIMED: Byte = 2
+        private const val CALLS: Byte = 3
+
+        // Each code is the place in its list, from 1: a new one goes last, and none is ever moved.
+        private val KINDS = listOf(SensorKind.MICROPHONE, SensorKind.CAMERA)
+        private val SILENCES = listOf(Silence.NEVER, Silence.PARTLY, Silence.THROUGHOUT)
+        private val BASES = listOf(Basis.EVENTS, Basis.NO_ACCESS, Basis.LOCKED, Basis.REFUSED, Basis.NOT_TOLD)
+        private val EDGES = listOf(Edge.SENSOR, Edge.LOG)
+
+        /** A reason is a bit, by its place from the lowest; the highest of the byte says that the app holds the permission. */
+        private val REASONS = listOf(
+            Reason.SERVICE_OF_SENSOR, Reason.IN_USE, Reason.SERVICE, Reason.JUST_LEFT, Reason.ACCESSIBILITY, Reason.ASSISTANT,
+            Reason.KEYBOARD,
+        )
+        private const val GRANTED = 0x80
+        private const val SCREEN_ON = 0x10
+        private const val LOCKED = 0x20
+
+        /** The longest text, by the byte that says how long; Android's package names are shorter. */
+        private const val TEXT = 255
+
+        /** The longest record: 255 candidates of the longest names, and what comes before them. */
+        private const val MOST = 64 + TEXT + 255 * (2 + TEXT)
+
+        /** Whether [bytes] are a sensor's record, of whatever version, rather than one of the engine's. */
+        fun isOne(bytes: ByteArray): Boolean = bytes.isNotEmpty() && bytes[0] == MARK
+
+        /** The record in [bytes], or null if it is not one this reads. */
+        fun parse(bytes: ByteArray): SensorRecord? = try {
+            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            require(b.get() == MARK && b.get() == VERSION)
+            val record = when (b.get()) {
+                SESSION -> {
+                    val kind = of(KINDS, b.get())
+                    val recording = kind == SensorKind.MICROPHONE
+                    val source = if (recording) b.int else null
+                    val camera = if (recording) null else text(b)
+                    val (start, end) = b.long to b.long
+                    require(start <= end)
+                    val sides = side(start, b.get()) to side(end, b.get())
+                    val silence = b.get()
+                    Session(
+                        kind, source, camera, sides.first, sides.second,
+                        if (recording) of(SILENCES, silence) else null.also { require(silence.toInt() == 0) },
+                        apps(b, reasons = true),
+                    )
+                }
+                UNTIMED -> Untimed(of(KINDS, b.get()), count(b), count(b), count(b), apps(b, reasons = false))
+                CALLS -> Calls(count(b), count(b), count(b), count(b), count(b))
+                else -> null
+            }
+            record.takeIf { !b.hasRemaining() }
+        } catch (e: java.nio.BufferUnderflowException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+
+        private fun <T> code(list: List<T>, value: T): Byte = (list.indexOf(value) + 1).also { require(it > 0) { "no code" } }.toByte()
+
+        private fun <T> of(list: List<T>, code: Byte): T = requireNotNull(list.getOrNull(code - 1))
+
+        private fun count(b: ByteBuffer): Int = b.int.also { require(it >= 0) }
+
+        private fun side(side: Side): Byte {
+            val by = side.by ?: return 0
+            return (code(EDGES, by) + (if (side.interactive == true) SCREEN_ON else 0) + (if (side.locked == true) LOCKED else 0)).toByte()
+        }
+
+        private fun side(wall: Long, code: Byte): Side {
+            if (code.toInt() == 0) return Side(wall, null)
+            val flags = code.toInt() and 0xf0
+            require(flags and (SCREEN_ON or LOCKED).inv() == 0)
+            return Side(wall, of(EDGES, (code.toInt() and 0x0f).toByte()), flags and SCREEN_ON != 0, flags and LOCKED != 0)
+        }
+
+        private fun apps(b: ByteBuffer, inferred: Inferred, reasons: Boolean) {
+            b.put(code(BASES, inferred.basis)).putInt(inferred.more).put(inferred.candidates.size.also { require(it <= 255) }.toByte())
+            for (app in inferred.candidates) {
+                val why = if (reasons) app.reasons.sumOf { 1 shl REASONS.indexOf(it) } else 0
+                b.put((why or if (app.granted) GRANTED else 0).toByte())
+                text(b, app.app)
+            }
+        }
+
+        private fun apps(b: ByteBuffer, reasons: Boolean): Inferred {
+            val basis = of(BASES, b.get())
+            val more = count(b)
+            val apps = List(b.get().toInt() and 0xff) {
+                val flags = b.get().toInt() and 0xff
+                val why = REASONS.filterIndexedTo(HashSet()) { bit, _ -> flags and (1 shl bit) != 0 }
+                require(why.isNotEmpty() == reasons)
+                Candidate(text(b), why, granted = flags and GRANTED != 0)
+            }
+            require(basis == Basis.EVENTS || (apps.isEmpty() && more == 0))
+            return Inferred(basis, apps, more)
+        }
+
+        private fun text(b: ByteBuffer, text: String) {
+            val bytes = text.toByteArray(Charsets.UTF_8).let { if (it.size > TEXT) it.copyOf(TEXT) else it }
+            b.put(bytes.size.toByte()).put(bytes)
+        }
+
+        private fun text(b: ByteBuffer): String {
+            val bytes = ByteArray(b.get().toInt() and 0xff).also { b.get(it) }
+            return String(bytes, Charsets.UTF_8)
+        }
+    }
+}
+
+/** A row the connection log writes beside the engine's records, filed under [day]: no app's, since it may name several. */
+internal class HeldRow(val day: Long, val bytes: ByteArray)
+
+/** Who holds rows for the connection log until it writes ([ConnectionLog.beside]): the sensor log. Asked on the log's own thread. */
+internal interface HeldRows {
+    /** What is due now, held no more. */
+    fun due(): List<HeldRow>
+
+    /** The history was wiped, or begins to be kept: nothing of before now is to be written after. */
+    fun forget()
+}

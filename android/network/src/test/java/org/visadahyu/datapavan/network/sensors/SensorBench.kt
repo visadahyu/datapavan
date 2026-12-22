@@ -85,7 +85,19 @@ internal class SensorBench(
         waiting += (elapsed + ms) to work
     }
 
-    val watch = SensorWatch(this, clock, { days += it }, { uses += it })
+    /** The product's own queue for the sealed history, which notes here what the log hands it. */
+    private val history = object : SensorHistory(clock) {
+        override fun day(over: CallDay) {
+            days += over
+            super.day(over)
+        }
+
+        override fun use(use: SensorUse) {
+            uses += use
+            super.use(use)
+        }
+    }
+    val watch = SensorWatch(this, clock, history)
 
     init {
         events += Event(booted, Kind.STARTUP, "android")
@@ -105,6 +117,9 @@ internal class SensorBench(
         go(end)
         if (asleep) due()
     }
+
+    /** The phone slept for [ms] and is just awake: what fell due meanwhile comes next. */
+    fun sleep(ms: Long) = go(elapsed + ms)
 
     private fun go(to: Long) {
         wall += (to - elapsed).coerceAtLeast(0)

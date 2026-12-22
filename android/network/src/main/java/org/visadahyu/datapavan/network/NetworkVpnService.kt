@@ -1749,6 +1749,7 @@ class NetworkVpnService : VpnService() {
         tracker = states
         // The sensors first, so that they follow the tracker's first reading, which goes back to the phone's start.
         sensors = watch.also { it.start(states) }
+        ConnectionLog.of(this).beside = watch.rows
         states.start()
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
         publishProxyContext()
@@ -1999,11 +2000,15 @@ class NetworkVpnService : VpnService() {
                 }
             }
         }
-        sensors?.stop()
-        sensors = null
-        // A last reading of the states, so that what the engine holds is placed before it stops.
+        // A last reading of the states, so that what the engine holds is placed before it stops, and the sensor log's last
+        // recordings have their apps before it ends.
         tracker?.stop()
         tracker = null
+        sensors?.let {
+            it.stop()
+            ConnectionLog.of(this).last(it.rows)
+        }
+        sensors = null
         Engine.nativeStop()
         // The encrypted resolver's connections go with the run, closed off the main thread: the engine is gone.
         exchanger.stop()
