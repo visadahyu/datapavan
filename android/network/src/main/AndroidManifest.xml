@@ -161,6 +161,27 @@
         </receiver>
 
         <!--
+            A started service that does nothing while the tunnel runs beside it, in the same process: Android makes it again
+            after that process died, as it does not the VPN's own, and it brings the tunnel back (Return.kt; ADR 0034, amended on
+            2026-12-22). Not exported, no notification, no permission.
+        -->
+        <service
+            android:name=".Return$Keeper"
+            android:exported="false"
+            android:process=":network" />
+
+        <!--
+            A job that does nothing: while the tunnel runs, Android keeps in its own memory what a wipe's frozen copy needs to
+            outlive this process (Carried.kt; ADR 0047, decision 7, amended on 2026-12-22). Not exported; only Android's job
+            scheduler binds it. No permission is asked.
+        -->
+        <service
+            android:name=".CarriedJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":network" />
+
+        <!--
             The two Quick Settings tiles (ADR 0046 (c); ADR 0053, decision 6 (c); ADR 0034's exported components; W9,
             part 2): "Datapavan" turns the network part on and off, "Pause blocking" pauses tracker blocking for ten
             minutes. Exported, as tiles are, and guarded by BIND_QUICK_SETTINGS_TILE, so that only SystemUI binds them;

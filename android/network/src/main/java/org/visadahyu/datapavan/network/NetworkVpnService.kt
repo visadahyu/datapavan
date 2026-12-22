@@ -421,10 +421,7 @@ class NetworkVpnService : VpnService() {
     private fun addressesNow(): TunnelAddresses.Set = forced
         ?: if (active) TunnelAddresses.goOn(addresses, networksBeneath()) else TunnelAddresses.choose(networksBeneath())
 
-    /**
-     * Whether the tunnel is meant to run: from a start until [stop]. While it is, the service is sticky, so that Android makes
-     * it again after its process died ([Return]). Main thread only.
-     */
+    /** Whether the tunnel is meant to run: from a start until [stop]. Main thread only. */
     private var meant = false
 
     /** Whether this start is the tunnel's return by itself ([Return]), and the token of what waits for it to have run a while. */
@@ -435,10 +432,8 @@ class NetworkVpnService : VpnService() {
     private var slotGone = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null) {
-            comeBack()
-            return if (meant) START_STICKY else START_NOT_STICKY
-        }
+        // Android gives none to a service that is not sticky; and no start is read into its absence.
+        if (intent == null) return START_NOT_STICKY.also { if (!meant) stopSelf() }
         when (intent.action) {
             // The user's own stop: the next boot shows plain "Off", not "Off until you turn it on" (W9, part 2).
             ACTION_STOP -> {
@@ -474,34 +469,13 @@ class NetworkVpnService : VpnService() {
                 startMeasured(intent)
             }
         }
-        return if (meant) START_STICKY else START_NOT_STICKY
-    }
-
-    /** Android made the service again after its process died, with no intent: the tunnel comes back where it was meant to run. */
-    private fun comeBack() {
-        if (active) return
-        meant = true
-        val ticket = ++starts
-        Return.decide(this, Return.After.DEATH) { next ->
-            // A start or a stop that came meanwhile decides.
-            if (ticket != starts || active) return@decide
-            when (next) {
-                Return.Next.START -> {
-                    Return.begins(this)
-                    startReturned(null)
-                }
-                Return.Next.GIVE_UP -> {
-                    Return.gaveUp(this)
-                    stop()
-                }
-                Return.Next.STAY_OFF -> stop()
-            }
-        }
+        // Android makes no service again that it bound as a VPN's: another beside it is, after their process died ([Return.Keeper]).
+        return START_NOT_STICKY
     }
 
     /** The tunnel's start by itself, once [Return.decide] said so. */
     private fun startReturned(intent: Intent?) {
-        // The tunnel is up already: the start that [returned] asks for, or another's that came first.
+        // The tunnel is up already, by a start that came first.
         if (active) return Return.release(this)
         meant = true
         returning = true
@@ -519,15 +493,10 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * Once a returned tunnel is up: the service is started, where it was only bound for the return, which Android allows now
-     * that it has bound it as a VPN's; the notice shown before it goes, and the row ends after a longer while.
+     * Once a returned tunnel is up: Android has bound the service as a VPN's, so that the return's own binding goes; the notice
+     * shown before it goes, and the row ends after a longer while.
      */
     private fun returned() {
-        try {
-            startService(Intent(this, NetworkVpnService::class.java).setAction(ACTION_RETURN))
-        } catch (e: IllegalStateException) {
-            Log.w(TAG, "The service was not started after its tunnel's return", e)
-        }
         Return.release(this)
         main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.back())
     }
@@ -1446,7 +1415,12 @@ class NetworkVpnService : VpnService() {
         }
         // After a wipe while the tunnel runs, the engine keeps the configurations and routes it has until it stops
         // (Frozen; W9, part 1): the store is gone, and reading it would send their apps directly.
-        if (Frozen.on) return
+        if (Frozen.on) {
+            // A run that began with a copy given back after the process died ([Carried]) has an engine with neither: each app is
+            // routed to its configuration, which is not there, so that it waits, and never goes directly.
+            if (!routesKnown) Frozen.routes?.let(::handRoutes) ?: holdEveryApp()
+            return
+        }
         val store = org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this)
         val state = try {
             store.state()
@@ -1493,6 +1467,14 @@ class NetworkVpnService : VpnService() {
                 org.visadahyu.datapavan.network.tunnel.Opened.Lost -> Log.w(TAG, "A configuration can no longer be opened")
             }
         }
+        handRoutes(state)
+        if (locked) waitForUnlock() else stopWaitingForUnlock()
+        Notices.show(this, Notices.Kind.UNLOCK, locked)
+        tryAgainLater(unavailable)
+    }
+
+    /** Hands the engine the order of the configurations and each app's, set or not, as [state] has them. */
+    private fun handRoutes(state: org.visadahyu.datapavan.network.tunnel.TunnelStore.State) {
         // The user's default first, set or not: while it is not set, flows of no app and pings wait for it (m4).
         Engine.nativeTunnelOrder(state.order.toIntArray())
         val routes = org.visadahyu.datapavan.network.tunnel.Routes.forEngine(state.routes, leftOutTaken) { app ->
@@ -1518,9 +1500,6 @@ class NetworkVpnService : VpnService() {
         // 2026-11-20).
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         handKnownApps(if (state.routes.isNotEmpty() || chain.on) installedUids() else null, held = false)
-        if (locked) waitForUnlock() else stopWaitingForUnlock()
-        Notices.show(this, Notices.Kind.UNLOCK, locked)
-        tryAgainLater(unavailable)
     }
 
     /** How many apps' UIDs were last handed to the engine as known, or `none`, for the debug builds' dump. Main thread. */
@@ -1619,6 +1598,10 @@ class NetworkVpnService : VpnService() {
         if (!active || !HeldStart.releases(holding, org.visadahyu.datapavan.setup.Setup.done(this))) return
         holding = false
         heldState.value = false
+        if (TunnelState.heldReturn) {
+            TunnelState.heldReturn = false
+            TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
+        }
         takeLeftOut()
         applyRoutes()
         if (leftOutTaken.isNotEmpty()) setUpAgain()
@@ -1863,6 +1846,7 @@ class NetworkVpnService : VpnService() {
         // lost and the user has not read so, every app is held, never read as unchained. A wipe's frozen copy runs on
         // what the stores held before it, and holds nothing for them.
         settingsHeld = !Frozen.on && SealedSettings.of(this).holds
+        TunnelState.heldReturn = holding && returning
         settingsTries = 0
         if (settingsHeld) retrySettingsLater()
         takeLeftOut()
@@ -1897,7 +1881,13 @@ class NetworkVpnService : VpnService() {
         state.value = true
         Stretches.began(System.currentTimeMillis())
         if (returning) returned() else Notices.show(this, Notices.Kind.STOPPED, false)
-        main.postDelayed({ TunnelState.ranSound(this) }, soundCheck, Return.SOUND_MS)
+        main.postDelayed({
+            TunnelState.ranSound(this)
+            Carried.ranSound()
+        }, soundCheck, Return.SOUND_MS)
+        Carried.begin(this, goesOn = returning)
+        carryAgain()
+        keepProcess()
         heldState.value = holding
         // Android's always-on VPN and lockdown, which it answers to the VPN's own app while its tunnel is established
         // (W9, part 2): for the checklist, the tile's Off under lockdown and "Off until you turn it on".
@@ -1928,6 +1918,21 @@ class NetworkVpnService : VpnService() {
         }
         connectivity.registerDefaultNetworkCallback(ownNetwork, handler)
     }
+
+    /** Has Android make the process again if it dies ([Return.keep]), asked again where it is refused, while the tunnel runs. */
+    private fun keepProcess() {
+        if (!Return.keep(this)) main.postDelayed(::keepProcess, soundCheck, Return.UP_MS)
+    }
+
+    /** Has the job of [Carried] made anew at a time drawn at random, again and again, while the tunnel runs. */
+    private fun carryAgain() {
+        main.postDelayed({
+            NetworkProcess.later { Carried.again(this) }
+            carryAgain()
+        }, carrying, Carried.nextMs())
+    }
+
+    private val carrying = Any()
 
     /**
      * Sets the tunnel up again for what changed, its addresses or the apps left out, and only for that: **each time there
@@ -2204,8 +2209,13 @@ class NetworkVpnService : VpnService() {
     }
 
     private fun close() {
-        // A wipe's frozen chain and routes last only as long as the tunnel (W9, part 1), and N5's hold as long as its run.
+        // A wipe's frozen chain and routes last only as long as the tunnel (W9, part 1), and N5's hold as long as its run; and
+        // with them what [Carried] keeps of them for a process after this one, which nothing has Android make any more.
+        Return.letGo(this)
+        main.removeCallbacksAndMessages(carrying)
+        Carried.end(this)
         Frozen.thaw()
+        TunnelState.heldReturn = false
         holding = false
         settingsHeld = false
         settingsReleasing = false
@@ -3829,7 +3839,7 @@ class NetworkVpnService : VpnService() {
         const val ACTION_START = "org.visadahyu.datapavan.network.START"
         const val ACTION_STOP = "org.visadahyu.datapavan.network.STOP"
 
-        /** The tunnel's return after an update ([Return]), and the service's own start once it is up. */
+        /** The tunnel's return by itself ([Return]). */
         const val ACTION_RETURN = "org.visadahyu.datapavan.network.RETURN"
 
         /**
@@ -3955,6 +3965,9 @@ class NetworkVpnService : VpnService() {
 
         /** The apps left out as the running tunnel has them, and when it takes the user's list; null while it is off. */
         internal val leftOutNow: StateFlow<LeftOutNow?> = leftOutState.asStateFlow()
+
+        /** Whether the tunnel runs in this process or a start of it is under way. Main thread only. */
+        internal val meantNow: Boolean get() = instance?.meant == true
 
         /** The user changed the list again ([leftOutChangedAgain]). Main thread only. */
         internal fun leftOutChanged() {

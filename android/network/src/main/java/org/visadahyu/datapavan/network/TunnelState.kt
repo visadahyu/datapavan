@@ -35,6 +35,16 @@ internal object TunnelState {
     private fun prefs(context: Context) = SealedSettings.of(context).section(Stores.NETWORK_STATE)
 
     /**
+     * Whether the tunnel that runs came through a wipe, or back after one by itself: nothing of its run is written then, since a
+     * file made after the wipe would say so (ADR 0047, decision 7, amended on 2026-12-22). [heldReturn] is the service's word for
+     * a return that holds every app.
+     */
+    private val leavesNoTrace: Boolean get() = Frozen.on || heldReturn
+
+    @Volatile
+    var heldReturn = false
+
+    /**
      * Makes [change] of the section once the sealed settings are open ([SealedSettings.afterOpen], the review's E5): a
      * write asked before they opened, as a tile's in a process its binding just started, on the main thread, is made on
      * the store's writer's thread after it opened them, in order with the others, not lost.
@@ -54,6 +64,7 @@ internal object TunnelState {
     fun ran(context: Context, alwaysOn: Boolean, lockdown: Boolean) {
         alwaysOnFlow.value = alwaysOn
         lockdownFlow.value = lockdown
+        if (leavesNoTrace) return
         val boot = boot(context)
         write(context) { prefs ->
             prefs.edit {
@@ -207,7 +218,9 @@ internal object TunnelState {
         listOf(MTU, MTU_BEFORE).map { prefs.getInt(it, 0) }.filter { it in TunnelMtu.LEAST until TunnelMtu.MOST }.minOrNull()
 
     /** A run of the tunnel began on a first hop of [measured]: the run before it becomes the one before, whose own goes. */
-    fun mtuRunBegan(context: Context, measured: Int) = write(context) { prefs -> mtuRunBegan(prefs, measured) }
+    fun mtuRunBegan(context: Context, measured: Int) {
+        if (!leavesNoTrace) write(context) { prefs -> mtuRunBegan(prefs, measured) }
+    }
 
     internal fun mtuRunBegan(prefs: android.content.SharedPreferences, measured: Int) = prefs.edit {
         val before = prefs.getInt(MTU, 0)
@@ -218,7 +231,7 @@ internal object TunnelState {
     /** A first hop of [measured] was met in this run ([TunnelMtu.choose]): kept where it is the run's narrowest. */
     fun metMtu(context: Context, measured: Int) {
         // Nothing is written for a network as wide as the widest: most measures end here.
-        if (measured < TunnelMtu.MOST) write(context) { prefs -> metMtu(prefs, measured) }
+        if (measured < TunnelMtu.MOST && !leavesNoTrace) write(context) { prefs -> metMtu(prefs, measured) }
     }
 
     internal fun metMtu(prefs: android.content.SharedPreferences, measured: Int) {

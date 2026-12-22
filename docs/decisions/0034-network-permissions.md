@@ -535,24 +535,29 @@ manifest under `android/app/build/intermediates/packaged_manifests/`.
 «بله، روشن شود» ("yes, let it start"), to the coordinator's proposal. This amendment was drafted with AI help.
 
 **Why.** When the network part's process dies, or an update replaces Advanced, the tunnel is gone and every app goes out
-directly, the ones sent through a tool or a WireGuard configuration among them. On Google's emulators of Android 14 and 15
-the tunnel did not come back within a minute after its process was killed, with Android's always-on VPN set; after an update
-it came back in 1.3 to 3.0 s with always-on, and not at all without (`lab/handover`, run 51034900940). Read in AOSP (`Vpn.java`,
+directly, the ones sent through a tool or a WireGuard configuration among them. On Google's emulators of Android 12, 14
+and 15 the tunnel did not come back within a minute after its process was killed, with Android's always-on VPN set; after an
+update it came back in 1.7 to 1.9 s with always-on, and not at all without (`lab/handover`, run 51042026108). Read in AOSP (`Vpn.java`,
 Android 10 to 16): Android starts an always-on VPN when it is set, at the user's first unlock and once its package was
 replaced, never after a death; and the network part asked Android for no start either (`START_NOT_STICKY`).
 
 **What it does** (`Return.kt`).
-- **After a death:** while the tunnel is meant to run, its service is sticky, so Android makes it again, about a second
-  later, and the network part starts the tunnel.
-- **After an update:** a receiver that is not exported hears `MY_PACKAGE_REPLACED` and starts the service. Android 10 and 11
-  let no app start a service from the background: the app binds its own there, and it starts itself once its tunnel is up.
+- **After a death:** a second service of the network part's runs beside the tunnel's, in the same process and for as long
+  (`Return.Keeper`). It is started, sticky and bound by nothing, so Android makes it again, about a second later, and it brings
+  the tunnel back. The tunnel's own service, sticky as first built, did not come back on Android 10, 12, 14 and 15 (run
+  51065722188). A foreground service would do no better, and shows a notification of its own.
+- **After an update:** a receiver that is not exported hears `MY_PACKAGE_REPLACED` and starts the service. Where Android lets
+  no app start one from the background, as on Android 10 and 11, the app binds its own, which makes it too.
 - Neither needs a permission, a foreground service or an exported component.
+- **Not taken:** an alarm or a job as a watch, which finds a death only at its next turn, minutes later; a binding held by the
+  audit's process, which would have to live as long as the tunnel and is made again no sooner.
 
 **Only where the tunnel was meant to run:**
 - it ran in this boot, and the user did not stop it, nor, before an update, open the network screen with the tunnel off, as
   after a "Force stop" in Android's settings, which tells the app nothing;
 - no other VPN took the slot: `VpnService.prepare` is not called, and Android gives a tunnel only to the app that holds it;
-- onboarding is done;
+- onboarding is done, but after a wipe while the tunnel ran, where a death alone brings it back, with the wipe's copy or
+  holding every app (ADR 0047, decision 7, amended the same day);
 - with sealed settings that do not open, or were lost, after a death alone, and every app is then held as at any start (ADR
   0047).
 
@@ -571,11 +576,12 @@ bound a row.
 (`network_state`, sealed; ADR 0047), with no time and no cause; and where the network screen was opened with the tunnel off
 though nothing ended it, Android's own time of Advanced's last install, until the tunnel runs again. A wipe takes all three.
 
-**What stays.** Apps go out directly until the tunnel is back: some seconds, which `lab/handover` measures on each version. A
+**What stays.** Apps go out directly until the tunnel is back: some seconds, which `lab/handover` measures on each version. Android
+spaces the restarts of all apps' services by ten seconds, so where it ended several at once this one may wait its turn. A
 "Force stop" in Android's settings is the user's own stop, and nothing starts after it. Phones whose makers end background
 apps in ways of their own are not measured.
 
 **The check** (`lab/handover`, always-on off and on): the tunnel comes back by itself after a death and after an update; it stays
-off after the user's stop and a death, after a "Force stop" and an update, and while the lab's own VPN holds the slot through a
-death and an update; in a crash loop it comes back three times at the most, and then the notification stands; and no
+off after the user's stop and a death, after a "Force stop" and an update, while the lab's own VPN holds the slot through a
+death and an update, and where that VPN takes the slot while the process is dead; in a crash loop it comes back three times at the most, and then the notification stands; and no
 notification says that the VPN is off once it is on again.

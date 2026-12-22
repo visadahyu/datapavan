@@ -17,6 +17,9 @@
 - Amended on 2026-12-19 by ADR 0060's amendment of that day, by the maintainer («بله، اضافه کن», "yes, add it"):
   decision 3's row on Android's record gains each app's last read of the clipboard, never shown under the profile, and
   decision 8's limit on screen-off use says so.
+- Amended by the maintainer on 2026-12-22: decision 7, after a wipe while the tunnel runs, a tunnel whose process dies goes on
+  as it was, with the wipe's copy from Android's own memory, and holds every app where that copy is not there («بله، راه
+  تازه», "yes, the new way", to the coordinator's proposal).
 - Date: 2026-11-14
 
 ## Context
@@ -49,6 +52,7 @@ Basic's items; it does not list Advanced's yet, since Advanced is not released.
 | Advanced | The apps left out of the tunnel ([ADR 0041](0041-visibility-and-coexistence.md)) | `left_out`, a section of the same sealed file | Little, and nothing readable without the phone's Keystore: apps that do not work with a VPN |
 | Advanced | Android's VPN settings as the tunnel last read them (always-on, lockdown, the boot it ran in), whether another VPN or the user took its slot, the tiles added (W9, part 2), and the narrowest MTU of a network met in the tunnel's latest two runs, two numbers alone, with no network named and no time ([ADR 0044](0044-udp-mapping-and-budgets.md), amended on 2026-12-22); how many times in a row the tunnel started again by itself, one number, and, where the network screen was opened with the tunnel off though nothing ended it, Android's own time of Advanced's last install, until the tunnel runs again ([ADR 0034](0034-network-permissions.md), amended on 2026-12-22) | `network_state`, the seventh section of the same sealed file since W9's threat model's fixes (m2; the audit's J10), before a plain preference file | Nothing readable without the phone's Keystore. With it, by code run as Datapavan: that the slot was taken, as by a tool running as a VPN |
 | Advanced | The WireGuard configurations ([ADR 0035](0035-wireguard-upstream.md), W7): each one's text, with its private key and its server, and its name, wrapped with AES-256-GCM under key B (`network-tunnels-unlocked`, which needs an unlocked phone) while the profile is on, under key A (`network-tunnels`, which opens at any time) otherwise; and what decides the routes, under key A always: which apps go through each, how many there are, the order and the default, "Local network directly", and whether the profile is on | `noBackupFilesDir/tunnels` (no backup, no device transfer), and the two non-exportable Keystore keys | Nothing without the phone's Keystore. With it, by code run as Datapavan or above: under key A, which apps the user sends through a VPN provider's configuration, at any time after the first unlock; the provider, its server and the account's key under key A without the profile, and under key B with it only while the phone is unlocked (from Android 12), not from a locked phone after its first unlock; and from a dump of the running `:network` process's memory, the configurations the engine set, which no app can prevent |
+| Advanced | While the tunnel runs, a job in Android's own memory, always of 64 KB: after a wipe it holds the running tunnel's frozen copy, the tool's user name and password among it, never a WireGuard configuration (decision 7, amended on 2026-12-22); before one, nothing | The memory of Android's system process; never a file | That Advanced's VPN runs, which Android says itself. The copy only to who can read that process's memory, or run code as Datapavan |
 | Advanced | Each stretch in which apps were without the tunnel, for "Now": when it began, how long it was and why, the latest twenty, with no app named ([ADR 0044](0044-udp-mapping-and-budgets.md), amended on 2026-12-22) | Memory; under this profile the ones before a screen-off go with it | When the VPN was off since the network part's process began, and whether the user turned it off |
 | Advanced | The flows of this run, in memory, for the network screen | Memory | What apps did since the network part started, to anyone who opens the network screen |
 
@@ -302,7 +306,35 @@ opens only once the screen-on's clear has run and the phone is interactive, as b
   nothing changes. Meanwhile every network screen says only "Turn the VPN off to see its settings." beside the switch
   that stops it (`Frozen`): neutral words, yet a network screen that shows nothing else is itself a sign, to someone
   who knows Advanced, that something was erased while the VPN ran (a wipe, or "Forgot the code"), until the VPN stops.
-  A stated limit (DESIGN §8, A2; W9's threat model's fixes, the claims review's J-2). Onboarding's start step, by "Start" or "Not now", releases the hold: the routes are handed from the
+  A stated limit (DESIGN §8, A2; W9's threat model's fixes, the claims review's J-2).
+  **If that process dies** (amended by the maintainer on 2026-12-22, «بله، راه تازه», "yes, the new way"; drafted with AI help),
+  the tunnel comes back by itself ([ADR 0034](0034-network-permissions.md), amended the same day) and goes on as it was: the
+  same tool, the same apps through it, the same apps left out, the same resolver. Holding every app instead, as after a restart
+  of the phone, would cut the phone's internet at the worst moment and is itself a sign; leaving the tunnel off would send the
+  chained apps out directly.
+  - **Where the copy is:** while the tunnel runs, a job of the network part's own is scheduled with Android that has nothing to
+    do, and its transient extras hold the copy (`Carried`). Android keeps such a job in its own memory, writes only persisted
+    jobs to a file, gives a job back to its own app alone, and prints the size of its extras in `dumpsys` and a bug report,
+    never their content (AOSP, Android 10, 14 and 16 by the parts read). It outlives the app's process; a "Force stop", an
+    uninstall and a restart of the phone take it.
+  - **No sign of a wipe:** the job is there for every user whenever the tunnel runs, with nothing in it before a wipe, always 64
+    KB, and is made anew at times drawn at random, a quarter of an hour in the mean, since Android also prints how long ago a job
+    was made. Nothing of a run after a wipe is written to the disk: not the tunnel's state, nor how often it came back, which is
+    counted in the same job.
+  - **What is in it:** the chain, its apps, its tool with host and port, and the user name and password of the tool's proxy; the
+    apps left out; the choice of a network's proxy; blocking's settings and, where they fit, the audit's scans; the setting for
+    names; and which app goes to which WireGuard configuration, by number. **Never a configuration:** no key, server or name, so
+    that after a return its apps wait, and never go directly.
+  - **Its end:** it goes when the tunnel stops. Where Android gives the app up and starts it no more, it runs out within about an
+    hour. Its bytes then stay in the memory of Android's system process until that is used again, as those of the frozen copy do
+    in the network part's: only who can read that process's memory finds either.
+  - **With no copy** (a maker's Android that keeps none, or one larger than the job): the tunnel comes back and holds every app,
+    as above. Android's own start of the service alone says that a tunnel ran. After an update of Advanced it stays off.
+  - **The check:** `scripts/verify-held-start.sh` and `lab/handover`: a wipe, a death, the same way out through the tool and no
+    flow outside; the job's size before and after; no file; and the same with the job taken away. *Not run yet.* No phone of a
+    maker's is tried yet, and a Samsung is to be before 0.2.2.
+
+  Onboarding's start step, by "Start" or "Not now", releases the hold: the routes are handed from the
   stores as at a normal start, and the apps left out are left out again. The network screen and onboarding say so in
   their first line, behind the code, with the way to release it; the ongoing notification stays as it is, under the
   profile the neutral "On". The other choice, a start with nothing chained, kept every app working and sent the

@@ -13,19 +13,33 @@ import org.visadahyu.datapavan.network.Return.Next.STAY_OFF
 
 /** When the tunnel starts again by itself (ADR 0034, amended on 2026-12-22). */
 class ReturnTest {
-    private fun next(after: Return.After, meant: Boolean? = true, setupDone: Boolean = true, inARow: Int = 0) =
-        Return.next(after, meant, setupDone, inARow)
+    private fun next(after: Return.After, meant: Boolean? = true, setupDone: Boolean = true, inARow: Int = 0, carried: Boolean = false) =
+        Return.next(after, meant, setupDone, inARow, carried)
 
     @Test
     fun onlyATunnelMeantToRunComesBack() {
         for (after in listOf(DEATH, UPDATE)) {
             assertEquals("$after", START, next(after))
             assertEquals("$after, stopped by the user or taken by another VPN", STAY_OFF, next(after, meant = false))
-            assertEquals("$after, before onboarding is done", STAY_OFF, next(after, setupDone = false))
-            assertEquals("$after, before onboarding is done, the settings closed", STAY_OFF, next(after, meant = null, setupDone = false))
         }
         assertEquals("the settings closed: Android made a running tunnel's service again", START, next(DEATH, meant = null))
         assertEquals("the settings closed: nothing says that it ran", STAY_OFF, next(UPDATE, meant = null))
+    }
+
+    /** After a wipe while the tunnel ran (ADR 0047, decision 7, amended on 2026-12-22): the disk says nothing of it. */
+    @Test
+    fun afterAWipeADeathComesBackAndAnUpdateDoesNot() {
+        for (meant in listOf(true, false, null)) {
+            assertEquals("a death, the frozen copy back: as it was", START, next(DEATH, meant, setupDone = false, carried = true))
+            assertEquals("a death with no copy: it comes back and holds every app", START, next(DEATH, meant, setupDone = false))
+            assertEquals("an update", STAY_OFF, next(UPDATE, meant, setupDone = false))
+        }
+        assertTrue("no copy: held", HeldStart.holds(HeldStart.byUser(null), setupDone = false, frozen = false))
+        assertFalse("the copy back: not held", HeldStart.holds(HeldStart.byUser(null), setupDone = false, frozen = true))
+        assertEquals("the copy came back, the wipe's own mark on onboarding not yet made", START, next(DEATH, meant = false, carried = true))
+        for (carried in listOf(true, false)) {
+            assertEquals("the bound holds there too", listOf(START, START, START, GIVE_UP), (0..3).map { next(DEATH, false, setupDone = false, it, carried) })
+        }
     }
 
     @Test
@@ -34,6 +48,22 @@ class ReturnTest {
             assertEquals(listOf(START, START, START, GIVE_UP, GIVE_UP), (0..4).map { next(after, inARow = it) })
             assertEquals("not meant to run: nothing to give up", STAY_OFF, next(after, meant = false, inARow = 3))
         }
+    }
+
+    /**
+     * What brings the tunnel back after a death is Android's to make again: a started service that nothing binds, in the
+     * tunnel's own process, which the process's death ends with the tunnel. The tunnel's own is not made again (run 51065722188).
+     */
+    @Test
+    fun theServiceAndroidMakesAgainIsBesideTheTunnelsInItsProcess() {
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        fun service(name: String) = checkNotNull(Regex("<service\\s[^>]*android:name=\"${Regex.escape(name)}\"[^>]*>").find(manifest)) { "$name is not in the manifest" }.value
+        fun process(name: String) = Regex("android:process=\"([^\"]*)\"").find(service(name))?.groupValues?.get(1)
+        val keeper = ".${Return.Keeper::class.java.name.substringAfterLast('.')}"
+        assertEquals(process(".NetworkVpnService"), process(keeper))
+        assertEquals(":network", process(keeper))
+        for (name in listOf(keeper, ".CarriedJob")) assertTrue(name, service(name).contains("android:exported=\"false\""))
+        assertFalse("a service that Android could bind as a VPN's is forgotten with the tunnel", service(keeper).contains("BIND_VPN_SERVICE"))
     }
 
     @Test

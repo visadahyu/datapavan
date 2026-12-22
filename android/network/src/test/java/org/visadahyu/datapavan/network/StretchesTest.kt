@@ -95,6 +95,16 @@ class StretchesTest {
     }
 
     @Test
+    fun theTimeBetweenTwoLooksCountsByHowItWasAtTheFirst() {
+        val watch = GapWatch(settledMs = 100)
+        // Outside from 10 on, and not looked at again before 110, as on a busy phone.
+        watch.look(0, inside = true, done = true)
+        watch.look(10, inside = false, done = true)
+        watch.look(110, inside = true, done = true)
+        assertEquals(100, watch.outside)
+    }
+
+    @Test
     fun aGapThatComesAfterTheSetupReturnedIsSeen() {
         assertEquals("the old tunnel answered a while longer", 50L, watched(from = 90, until = 140, made = 10).first.outside)
         val none = watched(from = 5_000, until = 5_100, made = 10).first
@@ -137,11 +147,14 @@ class StretchesTest {
         assertNull("and said once", said.poll(200, TimeUnit.MILLISECONDS))
 
         val looked = CountDownLatch(3)
-        val ended = GapThread({ looked.countDown(); false }, clock::incrementAndGet) { why, since, lasted -> said.put(Triple(why, since, lasted)) }
+        val back = AtomicBoolean(false)
+        val ended = GapThread({ looked.countDown(); back.get() }, { clock.addAndGet(100) }) { why, since, lasted -> said.put(Triple(why, since, lasted)) }
         ended.begin(Why.LIST)
         assertTrue(looked.await(5, TimeUnit.SECONDS))
         ended.cancel()
         ended.made()
+        // Another tunnel, as after the user's stop and start: the watch of the one before says nothing of it.
+        back.set(true)
         assertNull("the tunnel ended meanwhile", said.poll(200, TimeUnit.MILLISECONDS))
     }
 }

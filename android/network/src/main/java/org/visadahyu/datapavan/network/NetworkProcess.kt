@@ -315,13 +315,13 @@ object NetworkProcess {
                 sealed.wipeEnded()
             }
             LoggedApps.of(context).wipe()
-            // The frozen copies keep the running tunnel's proxy choices and blocking; the disk's go.
+            // The frozen copies keep the running tunnel's proxy choices, blocking and the names' setting; the disk's go.
             BlockingSettings.wipeDisk(context)
             // The scan's copy in memory too (W9, part 3); the frozen one keeps the running tunnel's grades.
             org.visadahyu.datapavan.network.blocking.ScanMemory.wipe()
             LeftOut.wipeDisk(context)
             ThroughProxy.wipeDisk(context)
-            DnsSettings.of(context).wipe()
+            DnsSettings.wipeDisk(context)
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
