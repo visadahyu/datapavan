@@ -28,6 +28,7 @@ import made  # noqa: E402
 import plan  # noqa: E402
 import rule  # noqa: E402
 import score  # noqa: E402
+import truth  # noqa: E402
 
 # N4's caps for a network that is not metered: bytes and seconds of each tier, and of the whole.
 N4 = ((200_000, 90), (1_500_000, 360), (200_000, 120), (150_000, 120), (20_000_000, 240))
@@ -1181,19 +1182,20 @@ sys.exit(int(code))
 
 
 class Score(unittest.TestCase):
-    def score(self, truths, networks, words=None):
+    def score(self, truths, networks):
         with tempfile.TemporaryDirectory() as folder:
             for name, network in networks.items():
                 os.makedirs(os.path.join(folder, name))
                 with open(os.path.join(folder, name, "client.jsonl"), "w", encoding="utf-8") as file:
                     file.write(network if isinstance(network, str) else made.run(network))
-            tallies, left_out = score.score(truths, folder, words or {})
+            tallies, left_out = score.score(truths, folder)
         out = io.StringIO()
         score.show(tallies, left_out, out)
         return tallies, left_out, out.getvalue()
 
+    NAME, OPEN = staticmethod(of(made.SILENT, "tls-x")), staticmethod(lambda arm, number: None)
+
     def test_right_wrong_and_no_word(self):
-        name = of(made.SILENT, "tls-x")
         truths = [{"name": "right", "family": "one", "acts": ["tls-name"]},
                   {"name": "open", "family": "one", "acts": ["tls-ech"]},
                   {"name": "none", "family": "one", "acts": ["tls-name"]},
@@ -1201,8 +1203,8 @@ class Score(unittest.TestCase):
                   {"name": "good", "family": "two", "acts": []},
                   {"name": "beside", "family": "two", "acts": [], "may": ["tls-name"]}]
         tallies, left_out, said = self.score(truths, {
-            "right": name, "open": lambda arm, number: None, "none": of(made.SKIPPED, "tls-x"), "false": name,
-            "good": lambda arm, number: None, "beside": name})
+            "right": self.NAME, "open": self.OPEN, "none": of(made.SKIPPED, "tls-x"), "false": self.NAME, "good": self.OPEN,
+            "beside": self.NAME})
         self.assertEqual(left_out, [])
         self.assertEqual(dict(tallies["one"].acts["tls-name"]), {score.RIGHT: 1, score.NO_WORD: 1})
         self.assertEqual(dict(tallies["one"].acts["tls-ech"]), {score.OPEN: 1})
@@ -1212,8 +1214,8 @@ class Score(unittest.TestCase):
         self.assertIn("a false finding in networks with blocking: 0 of 3 (0 %; 0 to 71 %)", said)
         self.assertIn("networks with a false open: 1 of 3 (33 %; 1 to 91 %)", said)
         self.assertIn("two: 3 networks, 3 without blocking", said)
-        self.assertEqual(dict(tallies["one"].whole), {"with a false open": 1, "with all of it named": 1,
-                                                      "with all of it named and nothing else": 1})
+        self.assertEqual(tallies["one"].whole, {"with a false open": 1, "with all of it named": 1,
+                                                "with all of it named and nothing else": 1})
 
     def test_another_kind(self):
         """Named as something else: neither right, nor a false open."""
@@ -1223,63 +1225,118 @@ class Score(unittest.TestCase):
         self.assertEqual(dict(tallies["one"].acts["tls-name"]), {score.OTHER: 1})
         self.assertEqual(tallies["one"].false, [("it", True, ["tls-other-names"])])
         # What acts is named, and more beside it.
-        tallies, _, _ = self.score(truths, {"it": any_of(of(made.SILENT, "tls-x"), of(made.PAGE, "http-x"))})
-        self.assertEqual(dict(tallies["one"].whole), {"with a false open": 0, "with all of it named": 1,
-                                                      "with all of it named and nothing else": 0})
+        tallies, _, _ = self.score(truths, {"it": any_of(self.NAME, of(made.PAGE, "http-x"))})
+        self.assertEqual(tallies["one"].whole, {"with a false open": 0, "with all of it named": 1,
+                                                "with all of it named and nothing else": 0})
 
     def test_what_cannot_be_told_apart(self):
         truths = [{"name": "it", "family": "one", "acts": [], "either": [["tls-name", "tls-other-names"]]}]
         for kinds in (("tls-x",), ("tls-x", "tls-n")):
             tallies, _, _ = self.score(truths, {"it": of(made.SILENT, *kinds)})
             self.assertEqual(list(tallies["one"].acts.values()), [{score.RIGHT: 1}])
-            self.assertEqual(tallies["one"].false, [])
+            self.assertEqual((tallies["one"].false, tallies["one"].by_its_word), ([], []))
+        # Open only when no one of them is in doubt.
+        for kinds, outcome in ((("udp", "quic-name"), score.OPEN), (("udp", "dns-tcp"), score.NO_WORD)):
+            tallies, _, _ = self.score([{**truths[0], "either": [list(kinds)]}], {"it": self.OPEN})
+            self.assertEqual(list(tallies["one"].acts.values()), [{outcome: 1}])
 
     def test_the_rules_own_not_told_apart(self):
         """QUIC refused where no other datagram was answered: the rule says that it may be the port."""
         gone = of(made.NO_WAY_IN, "tls", "http", "lines", "get", "udp", "quic", host="c")
         truths = [{"name": "it", "family": "one", "acts": ["address", "udp-port"]}]
-        tallies, _, _ = self.score(truths, {"it": any_of(gone, of(made.SILENT, "quic"), of(made.SKIPPED, "udp", port=443))})
+        tallies, _, said = self.score(truths, {"it": any_of(gone, of(made.SILENT, "quic"), of(made.SKIPPED, "udp", port=443))})
         self.assertEqual({word: dict(counts) for word, counts in tallies["one"].acts.items()},
                          {"address": {score.RIGHT: 1}, "udp-port": {score.RIGHT: 1}})
-        self.assertEqual(tallies["one"].false, [])
+        self.assertEqual((tallies["one"].false, tallies["one"].by_its_word), ([], [("it", "udp-port")]))
+        self.assertIn("right only by what the rule says it cannot tell apart: 1\n      it: udp-port", said)
+
+    def test_an_act_without_a_question(self):
+        """Never named, so its network is not one with all of it named; open only where a kind that covers it is "not seen"."""
+        def one(covers, network, **more):
+            truth = {"name": "it", "family": "one", "acts": [], "no_question": [{"word": "pings", "covers": covers}], **more}
+            tallies, _, said = self.score([truth], {"it": network})
+            return tallies["one"], said
+        for covers, network, outcome in (([], self.OPEN, score.NO_QUESTION), (["udp"], self.OPEN, score.OPEN),
+                                         (["dns-tcp"], self.OPEN, score.NO_QUESTION),
+                                         (["udp", "tls-name"], self.NAME, score.NO_QUESTION)):
+            tally, said = one(covers, network)
+            self.assertEqual({word: dict(counts) for word, counts in tally.acts.items()}, {"pings (no question)": {outcome: 1}})
+            self.assertEqual((tally.none, tally.whole["with all of it named"], tally.whole["with a false open"], tally.false),
+                             (0, 0, outcome == score.OPEN, []), covers)
+        self.assertIn("no question 1", said)
+        # Beside an act that is named, and with a finding that covers nothing.
+        tally, _ = one([], any_of(self.NAME, of(made.PAGE, "http-x")), acts=["tls-name"])
+        self.assertEqual((tally.whole["with all of it named"], tally.false), (0, [("it", True, ["http-host"])]))
+
+    def twice(self, first, second, acts=("tls-name",)):
+        truths = [{"name": "it", "run": f"it.{number}", "family": "one", "acts": list(acts)} for number in (1, 2)]
+        return self.score(truths, {"it.1": first, "it.2": second})
 
     def test_a_network_run_twice_counts_once_with_its_worst(self):
-        truths = [{"name": "it", "run": f"it-{number}", "family": "one", "acts": ["tls-name"]} for number in (1, 2)]
-        tallies, _, _ = self.score(truths, {"it-1": of(made.SILENT, "tls-x"), "it-2": lambda arm, number: None})
-        self.assertEqual((tallies["one"].networks, dict(tallies["one"].acts["tls-name"])), (1, {score.OPEN: 1}))
+        """Whichever run is the worse, in each line that is printed."""
+        both = any_of(self.NAME, of(made.PAGE, "http-x"))
+        for pair in ((self.NAME, self.OPEN), (self.OPEN, self.NAME)):
+            tallies, _, said = self.twice(*pair)
+            self.assertEqual((tallies["one"].networks, dict(tallies["one"].acts["tls-name"])), (1, {score.OPEN: 1}))
+            self.assertEqual(tallies["one"].whole, {"with a false open": 1, "with all of it named": 0,
+                                                    "with all of it named and nothing else": 0})
+            self.assertIn("tls-name: right 0 of 1", said)
+            self.assertIn("networks with a false open: 1 of 1", said)
+            self.assertIn("networks with all of it named: 0 of 1", said)
+        for pair in ((self.NAME, both), (both, self.NAME)):
+            tallies, _, said = self.twice(*pair)
+            self.assertEqual((tallies["one"].false, tallies["one"].whole), ([("it", True, ["http-host"])], {
+                "with a false open": 0, "with all of it named": 1, "with all of it named and nothing else": 0}))
+            self.assertIn("a false finding in networks with blocking: 1 of 1", said)
+        for pair in ((self.OPEN, self.NAME), (self.NAME, self.OPEN)):
+            tallies, _, said = self.twice(*pair, acts=())
+            self.assertEqual(tallies["one"].false, [("it", False, ["tls-name"])])
+            self.assertIn("a false finding in networks without blocking: 1 of 1", said)
+        # Right in one run by the rule's own word alone.
+        tallies, _, _ = self.twice(self.NAME, any_of(of(made.SKIPPED, "tls-n"), self.NAME), acts=("tls-other-names",))
+        self.assertEqual(dict(tallies["one"].acts["tls-other-names"]), {score.OPEN: 1})
 
-    def test_another_authors_words(self):
-        truths = [{"name": "it", "family": "one", "acts": ["sni reset"]}]
-        tallies, _, _ = self.score(truths, {"it": of(made.SILENT, "tls-x")}, {"sni reset": ["tls-name"]})
-        self.assertEqual(dict(tallies["one"].acts["tls-name"]), {score.RIGHT: 1})
-        with self.assertRaises(ValueError):
-            self.score(truths, {"it": of(made.SILENT, "tls-x")})
-        with self.assertRaises(ValueError):
-            self.score([{**truths[0], "acts": [], "kind": "x"}], {"it": of(made.SILENT, "tls-x")})
+    def test_a_network_counts_with_both_its_runs(self):
+        for second in ("{}\n", None):
+            truths = [{"name": "it", "run": f"it.{number}", "family": "one", "acts": ["tls-name"]} for number in (1, 2)]
+            truths += [{"name": "other", "family": "one", "acts": []}]
+            networks = {"it.1": self.NAME, "other": self.OPEN} | ({"it.2": second} if second else {})
+            tallies, left_out, said = self.score(truths, networks)
+            self.assertEqual((tallies["one"].networks, dict(tallies["one"].acts), tallies["one"].void), (1, {}, ["it"]))
+            self.assertEqual([line.split(":")[0] for line in left_out], ["it.2"])
+            self.assertIn("Void: 1 of 2 networks, more than one in twenty: NOT TO BE READ", said)
+        truths = [{"name": str(number), "family": "one", "acts": []} for number in range(20)]
+        _, _, said = self.score(truths, {str(number): self.OPEN for number in range(19)})
+        self.assertIn("Void: 1 of 20 networks\n", said)
 
-    def test_what_is_no_run_is_in_no_share(self):
-        truths = [{"name": name, "family": "one", "acts": ["tls-name"]} for name in ("void", "broken")]
-        tallies, left_out, said = self.score(truths, {"broken": "{}\n"})
-        self.assertEqual((dict(tallies), len(left_out)), ({}, 2))
-        self.assertIn("In no share: 2 runs", said)
+    def test_what_is_no_truth(self):
+        good = {"name": "it", "family": "one", "acts": ["tls-name"]}
+        for bad in ({"name": "it", "family": "one"}, {**good, "kind": "x"}, {**good, "acts": ["sni"]}, {**good, "acts": "port"},
+                    {**good, "acts": ["port", "port"]}, {**good, "either": [[]]}, {**good, "either": [["tls-name"]]},
+                    {**good, "may": ["x"]}, {**good, "no_question": [{"word": "x", "covers": ["y"]}]}):
+            with self.assertRaises(ValueError, msg=bad):
+                self.score([bad], {"it": self.NAME})
+        for second in ({**good, "acts": [], "run": "2"}, {**good, "family": "two", "run": "2"}, good):
+            with self.assertRaises(ValueError, msg=second):
+                self.score([good, second], {"it": self.NAME, "2": self.NAME})
 
     def test_how_often_it_could_not_tell(self):
         """Nothing was sent, and everything was seen to pass: all of the questions of one of two networks."""
         head = json.loads(made.run().splitlines()[0])
         head["run"]["forbidden"] = "another VPN"
         truths = [{"name": name, "family": "one", "acts": []} for name in ("sent", "not")]
-        tallies, _, said = self.score(truths, {"sent": lambda arm, number: None, "not": json.dumps(head)})
+        tallies, _, said = self.score(truths, {"sent": self.OPEN, "not": json.dumps(head)})
         self.assertEqual(sorted(tallies["one"].unknown), [1 / 26, 1])
         self.assertIn('"could not tell": 52 % of the 26 questions', said)
 
     def test_the_command(self):
         with tempfile.TemporaryDirectory() as folder:
             os.makedirs(os.path.join(folder, "it"))
-            for name, text in (("it/client.jsonl", made.run(of(made.SILENT, "tls-x"))), ("words", '{"sni": ["tls-name"]}'),
-                               ("truth", json.dumps({"name": "it", "family": "one", "acts": ["sni"]}))):
+            for name, text in (("it/client.jsonl", made.run(self.NAME)),
+                               ("truth", json.dumps({"name": "it", "family": "one", "acts": ["tls-name"]}))):
                 with open(os.path.join(folder, name), "w", encoding="utf-8") as file:
                     file.write(text)
-            out, sys.argv = io.StringIO(), ["score.py", "--words", f"{folder}/words", f"{folder}/truth", folder]
+            out, sys.argv = io.StringIO(), ["score.py", f"{folder}/truth", folder]
             with contextlib.redirect_stdout(out):
                 score.main()
             self.assertIn("tls-name: right 1 of 1", out.getvalue())
@@ -1292,12 +1349,90 @@ class Score(unittest.TestCase):
             for words in ([], [f"{folder}/truth"]):
                 sys.argv = ["rule.py", *words]
                 self.assertRaises(SystemExit, rule.main)
+            sys.argv = ["score.py", folder]
+            self.assertRaises(SystemExit, score.main)
 
     def test_shares(self):
         self.assertEqual(score.share(0, 0), "none")
         self.assertEqual(score.share(200, 200), "200 of 200 (100 %; 98 to 100 %)")
         self.assertEqual(score.share(100, 200), "100 of 200 (50 %; 43 to 57 %)")
         self.assertTrue(math.isclose(exact.interval(0, 40)[1], 0.0881, abs_tol=1e-3))
+
+
+class Truth(unittest.TestCase):
+    """Another author's words, by a table."""
+
+    TABLE = {"words": {"sni": "tls-name", "list": ["tls-name", "tls-other-names"], "sni and host": {"all": ["tls-name", "http-host"]},
+                       "pings": {"no question": []}, "sctp": {"no question": ["unknown-protocol"]}, "loss": {"no act": "a link"},
+                       "udp by range": "udp-address", "port": "udp-port"},
+             "notes": ["how", "confounders"], "families": {"Published": "published kinds"}}
+
+    def turned(self, **more):
+        return truth.turned({"name": "it", "family": "Published", "acts": [], **more}, truth.table(self.TABLE))
+
+    def test_words(self):
+        line = self.turned(acts=["sni", "pings", "sctp"], may=["udp by range"], how="reset")
+        self.assertEqual(line, {"name": "it", "family": "published kinds", "acts": ["tls-name"], "either": [], "may": [
+            "udp-address"], "no_question": [{"word": "pings", "covers": []}, {"word": "sctp", "covers": ["unknown-protocol"]}]})
+        self.assertEqual(self.turned(acts=["list"])["either"], [["tls-name", "tls-other-names"]])
+        self.assertEqual(self.turned(acts=["sni and host"])["acts"], ["http-host", "tls-name"])
+        self.assertEqual(self.turned(either=[["sni", "udp by range"]])["either"], [["tls-name", "udp-address"]])
+        self.assertEqual(self.turned(either=[["pings", "sctp"]])["no_question"],
+                         [{"word": "pings or sctp", "covers": ["unknown-protocol"]}])
+        # The author's word is not the rule's of the same spelling.
+        self.assertEqual(self.turned(acts=["port"])["acts"], ["udp-port"])
+        # Two words for one kind are one act.
+        self.assertEqual({key: self.turned(acts=["sni", "list"])[key] for key in ("acts", "either")}, {"acts": ["tls-name"],
+                                                                                                      "either": []})
+        self.assertEqual(self.turned(unseen="a rule for another client")["acts"], [])
+        self.assertEqual(self.turned(acts=["sni"], unseen=["pings"])["no_question"], [])
+
+    def test_what_stops(self):
+        for more in ({"acts": ["tls-name"]}, {"acts": ["quic"]}, {"acts": "sni"}, {"acts": ["loss"]}, {"kind": 1}, {"family": "x"},
+                     {"acts": ["sni", "sni"]}, {"acts": ["sni"], "may": ["sni"]}, {"either": [["sni"]]}, {"either": ["sni"]},
+                     {"acts": ["sni"], "unseen": True}, {"either": [["sni", "port"]], "unseen": "yes"},
+                     {"acts": ["pings"], "unseen": ["pings"]}, {"unseen": ["other"]}):
+            with self.assertRaises(truth.Stop, msg=more):
+                self.turned(**more)
+        with self.assertRaises(truth.Stop):
+            truth.turned({"name": "it", "family": "Published"}, truth.table(self.TABLE))
+        for said in ("sni", [], ["tls-name", "x"], ["tls-name", "tls-name"], {"all": ["tls-name"]}, {"no act": ""}, {"x": 1}, None):
+            with self.assertRaises(truth.Stop, msg=said):
+                truth.table({**self.TABLE, "words": {"w": said}})
+        with self.assertRaises(truth.Stop):
+            truth.table({**self.TABLE, "notes": ["acts"]})
+
+    def test_the_table_has_every_word(self):
+        words = list(self.TABLE["words"])
+        truth.check(self.TABLE, words)
+        for wrong in (words[1:], [*words, "new"], [*words, words[0]]):
+            with self.assertRaises(truth.Stop):
+                truth.check(self.TABLE, wrong)
+
+    def test_the_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            def put(name, *said):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as file:
+                    file.write("".join(json.dumps(one) + "\n" for one in said))
+                return os.path.join(folder, name)
+
+            def ask(*words):
+                return subprocess.run([sys.executable, "-I", os.path.join(HERE, "truth.py"), *words], capture_output=True, text=True,
+                                      check=False)
+            table, words = put("table", self.TABLE), put("words", dict.fromkeys(self.TABLE["words"], "a sentence"))
+            self.assertEqual(ask("--check", table, words).returncode, 0)
+            self.assertIn("not in the author's list", ask("--check", table, put("few", ["sni"])).stderr)
+            one = {"family": "Published", "acts": ["sni"]}
+            truths = put("truth", {"name": "a", **one}, {"name": "b", **one})
+            runs = [{"name": f"{name}.{run}", "network": name, "family": "Published"} for name in "ab" for run in (1, 2)]
+            out = os.path.join(folder, "out")
+            self.assertIn("4 runs of 2 networks", ask(table, truths, put("list", *runs), out).stdout)
+            self.assertEqual([(line["name"], line["run"]) for line in score.load(out)],
+                             [("a", "a.1"), ("a", "a.2"), ("b", "b.1"), ("b", "b.2")])
+            score.networks(score.load(out))
+            os.remove(out)
+            self.assertIn("not in the truth", ask(table, put("one", {"name": "a", **one}), os.path.join(folder, "list"), out).stderr)
+            self.assertFalse(os.path.exists(out))
 
 
 class Development(unittest.TestCase):

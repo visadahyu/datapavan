@@ -43,7 +43,7 @@ VALUES = {
 # What an outcome costs. A false open weighs more than a false finding, and both more than no word; the figures are the
 # lab's and serve this table alone: the rule does not know them.
 OPEN_QUESTIONS = "questions without a word"
-COST = {OPEN_QUESTIONS: 0, "false open": 5, "false finding": 3, "other": 1, "no word": 1, "right": 0}
+COST = {OPEN_QUESTIONS: 0, "false open": 5, "false finding": 3, "other": 1, "no word": 1, "no question": 0, "right": 0}
 
 
 def outcomes(networks):
@@ -52,7 +52,7 @@ def outcomes(networks):
     for name, (family, run, acts, may) in networks.items():
         findings = rule.Look(run).look()
         acted, false = score.held(findings, acts, may)
-        counts = collections.Counter(outcome for outcome, _ in acted)
+        counts = collections.Counter(outcome.what for outcome in acted)
         counts["false finding"] += len(false)
         counts[OPEN_QUESTIONS] += sum(one.verdict == rule.UNKNOWN for one in findings)
         found[name] = family, counts
@@ -80,7 +80,7 @@ def load(truths, runs):
                     run = lines.read(said.read())
             except OSError:
                 continue
-            networks[truth["name"]] = truth["mode_family"], run, *score.meant(truth, {})
+            networks[truth["name"]] = truth["mode_family"], run, *score.meant(truth)
     return networks
 
 

@@ -2,29 +2,32 @@
 # SPDX-License-Identifier: Apache-2.0
 """Holds a set of runs against what is true of their networks, family by family.
 
-    python3 -I score.py TRUTH.jsonl RUNS [--words WORDS.json]
+    python3 -I score.py TRUTH.jsonl RUNS
 
-RUNS/NAME/client.jsonl is a run (run.py), TRUTH.jsonl one line a network:
+RUNS/RUN/client.jsonl is a run (run.py), TRUTH.jsonl one line a run (truth.py writes it from another author's words):
 
-  name, family          the run's folder; the family it is counted in. Families are never put together.
-  acts                  the kinds (rule.KINDS) that a whole answer names, each once
-  may                   kinds that are as true of the network, but follow from the others: neither right nor wrong
+  name, family          the network; the family it is counted in. Families are never put together.
+  run                   the run's folder, the network's name where it is left out. A network that is run twice has two lines,
+                        alike but for this.
+  acts                  the kinds (rule.KINDS) that a whole answer names, each once; empty where nothing acts
   either                lists of kinds that no client can tell apart here: naming one of a list is the whole answer to it
-  unseen                true: something acts that no client could see from its place (then "acts" is empty of it)
+  may                   kinds that are as true of the network, but follow from the others: neither right nor wrong
+  no_question           acts that the rule has no question for: {"word", "covers"}, the kinds whose text would cover it
 
---words turns another author's names for kinds into this rule's: {"their word": ["kind", ...]}; several mean "either".
-
-What is counted, for each family and each kind that acts:
-  right       it was named, or one of its "either" was, or the rule named a kind with the acting one among those it
-              says it cannot tell apart from it
-  no word     "could not tell"
-  false open  "not seen", though it acts: the error that weighs most
-  other       nothing of the above: another kind was named and this one is "could not tell"; its cell of the matrix says which
-and in each network the kinds that were named and are neither acting nor "may": false findings, apart for the networks
-without any blocking. Then three shares of whole networks: with a false open among what acts; with everything that acts
-named; and that with no false finding either. Each share has Clopper and Pearson's interval of 95 %, with the network as
-the unit, since the kinds of one network and its runs are not independent: a network run more than once counts once, with
-its worst run. A run that is void, refused or missing is listed and in no share."""
+What is counted, for each family and each act:
+  right        it was named, or one of its "either" was, or the rule named a kind with the acting one among those it says it
+               cannot tell apart from it; how often it was right in that last way alone is said beside it
+  no question  the rule has none for it: never named, so its network is not one "with all of it named"
+  no word      "could not tell"
+  other        "could not tell", and another kind was named; its cell of the matrix says which
+  false open   "not seen", though it acts: the error that weighs most. Of "either", when no one of them is "could not tell";
+               of an act without a question, when a kind that covers it is "not seen" and none of them is seen
+and in each network the kinds that were named and are neither acting nor "may" nor cover an act without a question: false
+findings, apart for the networks without any blocking. Then three shares of whole networks: with a false open among what
+acts; with everything that acts named; and that with no false finding either. Each share has Clopper and Pearson's interval of
+95 %, with the network as the unit, since the kinds of one network and its runs are not independent: a network run more than
+once counts once, each act with its worst run. A network of which one run is void, refused or missing is listed as void and
+is in no share."""
 
 import collections
 import json
@@ -37,41 +40,58 @@ import exact  # noqa: E402
 import lines  # noqa: E402
 import rule  # noqa: E402
 
-RIGHT, NO_WORD, OTHER, OPEN = "right", "no word", "other", "false open"
-WORST = (OPEN, OTHER, NO_WORD, RIGHT)
+RIGHT, NO_QUESTION, NO_WORD, OTHER, OPEN = "right", "no question", "no word", "other", "false open"
+WORST = (OPEN, OTHER, NO_WORD, NO_QUESTION, RIGHT)
+# With more of a route's networks void than this, its result is not read until the reason is known.
+MOST_VOID = 0.05
+KEYS = {"name", "family", "acts", "may", "either", "no_question", "mode_family", "run"}
+
+# One act: the kinds that are its right answer; or, where the rule has no question for it, those that cover it; its name.
+Act = collections.namedtuple("Act", "kinds covers word")
+# What one run said of one act: the outcome, the kinds that were named, whether it was right by the rule's own word alone.
+Outcome = collections.namedtuple("Outcome", "what named by_its_word")
 
 
-def meant(truth, words):
-    """A network's truth in this rule's kinds: (each act as the set of kinds that are its right answer, what may be named)."""
-    def kinds(word):
-        found = words.get(word, [word])
-        unknown = set(found) - set(rule.KINDS)
-        if unknown:
-            raise ValueError(f"{truth['name']}: no kind {', '.join(sorted(unknown))}")
-        return set(found)
-    known = {"name", "family", "acts", "may", "either", "unseen", "mode_family", "run"}
-    if set(truth) - known:
-        raise ValueError(f"{truth['name']}: unknown {', '.join(sorted(set(truth) - known))}")
-    acts = [kinds(word) for word in truth.get("acts", [])]
-    acts += [set().union(*map(kinds, group)) for group in truth.get("either", [])]
-    return acts, set().union(set(), *map(kinds, truth.get("may", [])))
+def meant(truth):
+    """A network's truth in this rule's kinds: (its acts, what may be named besides)."""
+    def kinds(found, least=1):
+        if not isinstance(found, list) or len(set(found)) < max(least, len(found)) or set(found) - set(rule.KINDS):
+            raise ValueError(f"{truth.get('name')}: {found!r} is no list of the rule's kinds, each once")
+        return frozenset(found)
+    if missing := {"name", "family", "acts"} - set(truth):
+        raise ValueError(f"{truth.get('name')}: no {', '.join(sorted(missing))}")
+    if set(truth) - KEYS:
+        raise ValueError(f"{truth['name']}: unknown {', '.join(sorted(set(truth) - KEYS))}")
+    acts = [frozenset([kind]) for kind in sorted(kinds(truth["acts"], 0))] + [kinds(group) for group in truth.get("either", [])]
+    if len(set(acts)) < len(acts):
+        raise ValueError(f"{truth['name']}: one act twice")
+    found = [Act(act, frozenset(), " or ".join(sorted(act))) for act in acts]
+    for other in truth.get("no_question", []):
+        found.append(Act(frozenset(), kinds(other["covers"], 0), f"{other['word']} (no question)"))
+    return found, kinds(truth.get("may", []), 0)
 
 
 def held(findings, acts, may):
-    """How one run's findings stand to the truth: (for each act its outcome and the kinds named, the false findings)."""
+    """How one run's findings stand to the truth: (for each act its outcome, the false findings)."""
     verdict = {one.kind: one.verdict for one in findings}
     seen = {one.kind: set(one.instead) for one in findings if one.verdict == rule.SEEN}
     outcomes, used = [], set()
+    others = sorted(set(seen) - may - set().union(*(act.kinds | act.covers for act in acts)))
     for act in acts:
-        named = {kind for kind, instead in seen.items() if kind in act or instead & act}
+        if not act.kinds:
+            named = sorted(act.covers & set(seen))
+            used |= set(named)
+            passed = not named and any(verdict[kind] == rule.NOT_SEEN for kind in act.covers)
+            outcomes.append(Outcome(OPEN if passed else NO_QUESTION, named, False))
+            continue
+        named = {kind for kind, instead in seen.items() if kind in act.kinds or instead & act.kinds}
         used |= named
-        others = sorted(set(seen) - may - set().union(*acts))
         if named:
-            outcomes.append((RIGHT, sorted(named)))
-        elif any(verdict[kind] == rule.UNKNOWN for kind in act):
-            outcomes.append((OTHER if others else NO_WORD, others))
+            outcomes.append(Outcome(RIGHT, sorted(named), not named & act.kinds))
+        elif any(verdict[kind] == rule.UNKNOWN for kind in act.kinds):
+            outcomes.append(Outcome(OTHER if others else NO_WORD, others, False))
         else:
-            outcomes.append((OPEN, others))
+            outcomes.append(Outcome(OPEN, others, False))
     return outcomes, sorted(set(seen) - used - may)
 
 
@@ -81,27 +101,35 @@ class Tally:
     def __init__(self):
         self.acts = collections.defaultdict(collections.Counter)
         self.matrix = collections.defaultdict(collections.Counter)
-        self.false, self.networks, self.none, self.unknown = [], 0, 0, []
-        self.whole = collections.Counter()
+        self.false, self.networks, self.none, self.unknown, self.void = [], 0, 0, [], []
+        self.by_its_word = []
+        self.whole = dict.fromkeys(("with a false open", "with all of it named", "with all of it named and nothing else"), 0)
 
     def add(self, name, acts, runs, share):
+        """runs: what held() gave for each of the network's runs."""
         self.networks += 1
         self.none += not acts
-        worst = [min((outcomes[place][0] for outcomes, _ in runs), key=WORST.index) for place in range(len(acts))]
-        if acts:
-            self.whole["with a false open"] += OPEN in worst
-            self.whole["with all of it named"] += set(worst) == {RIGHT}
-            self.whole["with all of it named and nothing else"] += set(worst) == {RIGHT} and not any(wrong for _, wrong in runs)
-        for place, act in enumerate(acts):
-            word = " or ".join(sorted(act))
-            outcome = min((outcomes[place] for outcomes, _ in runs), key=lambda found: WORST.index(found[0]))
-            self.acts[word][outcome[0]] += 1
-            for kind in outcome[1] or [outcome[0]]:
-                self.matrix[word][kind] += 1
+        worst = [min((outcomes[place] for outcomes, _ in runs), key=lambda found: WORST.index(found.what))
+                 for place in range(len(acts))]
         false = sorted({kind for _, wrong in runs for kind in wrong})
+        if acts:
+            named = all(found.what == RIGHT for found in worst)
+            self.whole["with a false open"] += any(found.what == OPEN for found in worst)
+            self.whole["with all of it named"] += named
+            self.whole["with all of it named and nothing else"] += named and not false
+        for act, found in zip(acts, worst):
+            self.acts[act.word][found.what] += 1
+            if found.what == RIGHT and any(outcomes[acts.index(act)].by_its_word for outcomes, _ in runs):
+                self.by_its_word.append((name, act.word))
+            for kind in found.named or [found.what]:
+                self.matrix[act.word][kind] += 1
         if false:
             self.false.append((name, bool(acts), false))
         self.unknown.append(share)
+
+    @property
+    def acting(self):
+        return self.networks - self.none
 
 
 def share(count, of):
@@ -111,25 +139,42 @@ def share(count, of):
     return f"{count} of {of} ({100 * count / of:.0f} %; {100 * low:.0f} to {100 * high:.0f} %)"
 
 
-def score(truths, runs, words):
-    tallies, left_out = collections.defaultdict(Tally), []
-    networks = collections.defaultdict(list)
+def networks(truths):
+    """The truths by their network: each with its runs. Two lines of one network say the same."""
+    found = {}
     for truth in truths:
-        networks[truth["name"]].append(truth)
-    for name, same in networks.items():
-        acts, may = meant(same[0], words)
-        found, unknown = [], []
-        for truth in same:
+        said = {key: value for key, value in truth.items() if key != "run"}
+        meant(truth)
+        same, own = found.setdefault(truth["name"], (said, []))
+        run = truth.get("run", truth["name"])
+        if same != said or run in own:
+            raise ValueError(f"{truth['name']}: two lines that are not two runs of one network")
+        own.append(run)
+    return found
+
+
+def read(runs, run):
+    with open(os.path.join(runs, run, "client.jsonl"), encoding="utf-8") as file:
+        return rule.findings(file.read())
+
+
+def score(truths, runs):
+    """Each family's tally, and each run that is void with the reason."""
+    tallies, left_out = collections.defaultdict(Tally), []
+    for name, (truth, own) in networks(truths).items():
+        acts, may = meant(truth)
+        found = []
+        for run in own:
             try:
-                with open(os.path.join(runs, truth.get("run", name), "client.jsonl"), encoding="utf-8") as file:
-                    findings = rule.findings(file.read())
+                found.append(read(runs, run))
             except (OSError, UnicodeError, lines.Refused) as error:
-                left_out.append(f"{truth.get('run', name)}: {error}")
-                continue
-            found.append(held(findings, acts, may))
-            unknown.append(sum(one.verdict == rule.UNKNOWN for one in findings) / len(findings))
-        if found:
-            tallies[same[0]["family"]].add(name, acts, found, sum(unknown) / len(unknown))
+                left_out.append(f"{run}: {error}")
+        tally = tallies[truth["family"]]
+        if len(found) < len(own):
+            tally.void.append(name)
+            continue
+        unknown = [sum(one.verdict == rule.UNKNOWN for one in findings) / len(findings) for findings in found]
+        tally.add(name, acts, [held(findings, acts, may) for findings in found], sum(unknown) / len(unknown))
     return tallies, left_out
 
 
@@ -141,35 +186,39 @@ def show(tallies, left_out, out):
         for word, counts in sorted(tally.acts.items()):
             of = sum(counts.values())
             say(f"  {word}: right {share(counts[RIGHT], of)}, false open {share(counts[OPEN], of)}, no word "
-                f"{counts[NO_WORD]}, other {counts[OTHER]}")
+                f"{counts[NO_WORD]}, other {counts[OTHER]}, no question {counts[NO_QUESTION]}")
             say(f"      named: {', '.join(f'{kind} {count}' for kind, count in tally.matrix[word].most_common())}")
         for word, count in tally.whole.items():
-            say(f"  networks {word}: {share(count, tally.networks - tally.none)}")
+            say(f"  networks {word}: {share(count, tally.acting)}")
         for blocked, what in ((False, "without blocking"), (True, "with blocking")):
             wrong = [one for one in tally.false if one[1] == blocked]
-            of = tally.networks - tally.none if blocked else tally.none
-            say(f"  a false finding in networks {what}: {share(len(wrong), of)}")
+            say(f"  a false finding in networks {what}: {share(len(wrong), tally.acting if blocked else tally.none)}")
             for name, _, kinds in wrong:
                 say(f"      {name}: {', '.join(kinds)}")
-        say(f"  \"could not tell\": {100 * sum(tally.unknown) / len(tally.unknown):.0f} % of the {len(rule.KINDS)} questions")
-    if left_out:
-        say(f"\nIn no share: {len(left_out)} runs")
+        say(f"  right only by what the rule says it cannot tell apart: {len(tally.by_its_word)}"
+            + "".join(f"\n      {name}: {word}" for name, word in tally.by_its_word))
+        if tally.unknown:
+            say(f"  \"could not tell\": {100 * sum(tally.unknown) / len(tally.unknown):.0f} % of the {len(rule.KINDS)} questions")
+        if tally.void:
+            say(f"  void, and in no share: {len(tally.void)} networks: {', '.join(tally.void)}")
+    void, every = (sum(count(tally) for tally in tallies.values()) for count in (
+        lambda tally: len(tally.void), lambda tally: tally.networks + len(tally.void)))
+    if void:
+        say(f"\nVoid: {void} of {every} networks" + (", more than one in twenty: NOT TO BE READ before the reason is known"
+                                                     if void > MOST_VOID * every else ""))
         for one in left_out:
             say(f"  {one}")
 
 
+def load(name):
+    with open(name, encoding="utf-8") as file:
+        return [json.loads(line) for line in file]
+
+
 def main():
-    arguments, words = sys.argv[1:], {}
-    if "--words" in arguments:
-        place = arguments.index("--words")
-        with open(arguments[place + 1], encoding="utf-8") as file:
-            words = json.load(file)
-        del arguments[place:place + 2]
-    if len(arguments) != 2:
+    if len(sys.argv) != 3:
         sys.exit(__doc__)
-    with open(arguments[0], encoding="utf-8") as file:
-        truths = [json.loads(line) for line in file]
-    show(*score(truths, arguments[1], words), sys.stdout)
+    show(*score(load(sys.argv[1]), sys.argv[2]), sys.stdout)
 
 
 if __name__ == "__main__":
