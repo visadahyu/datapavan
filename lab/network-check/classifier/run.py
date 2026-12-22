@@ -94,8 +94,7 @@ def one(network, folder, out, until, route, avd):
 
 def main():
     words = sys.argv[1:]
-    if words[:1] == ["--inside"]:
-        words += ["-", "-"][:4 - len(words)]
+    if words[:1] == ["--inside"] and len(words) == 4:
         return inside(int(words[1]), words[2], words[3])
     options = {"--at-once": 4, "--for": 10 ** 6, "--route": "-", "--avd": "-"}
     for option in options:

@@ -109,6 +109,20 @@ NOT_TOLD_APART = [
     ("nothing passes", "a network that is cut off, and one that is down", "no control comes through"),
 ]
 
+# What no test of the plan would notice: "not seen" says nothing of it.
+NOT_LOOKED_AT = [
+    "a name refused towards some of the servers only: over TLS and QUIC it is shown to two of them, over HTTP to two",
+    "the tested name asked of a resolver that is neither the network's nor the encrypted one",
+    "an unknown protocol elsewhere than on port 80",
+    f"a transfer stopped after more than {plan.BYTES} bytes, an upload, a transfer over IPv6, over QUIC or any other UDP",
+    "pings, and datagrams in pieces, which a link with a small largest packet loses as well",
+    "whether an address that differs is a false one: a large service may answer each resolver with another",
+    "a block of fewer than one connection in four by a name, or in two by anything else; one that sleeps during the run",
+]
+
+# The servers and ports that are shown the tested name alone (plan.py: how they are shared out), over TLS and over HTTP.
+CROSSED = [{(arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if (arm.kind, arm.name) == (kind, "x")}
+           for kind in ("tls", "http")]
 SEEN, NOT_SEEN, UNKNOWN = "seen", "not seen", "could not tell"
 ACTIVE = ("reset", "refused", "closed", "another's answer")
 ANSWERS = {address: f"answered by {address}" for pair in labmap.HOSTS.values() for address in pair}
@@ -241,10 +255,11 @@ class Look:
             self.say(kind, SEEN, test=test, control=control, families=families, about=about, instead=instead)
         elif not test.n:
             self.say(kind, UNKNOWN, "it was not tried where the control comes through")
+        elif clear(test, share):
+            # What came through itself needs no control.
+            self.say(kind, NOT_SEEN, test=test, control=control)
         elif not control.right:
             self.say(kind, UNKNOWN, why, test=test, control=control)
-        elif clear(test, share):
-            self.say(kind, NOT_SEEN, test=test, control=control)
         else:
             self.say(kind, UNKNOWN, "some tries failed, or too few were made", test=test, control=control)
 
@@ -254,7 +269,7 @@ class Look:
         by = {}
         for went in self.run.tries:
             arm = went.arm
-            if went.ran and arm.family == family and arm.kind in ("tls", "http", "get", "lines"):
+            if went.ran and arm.family == family and arm.kind in ("tls", "http", "lines"):
                 by.setdefault((arm.host, arm.port), []).append(went)
         control = {key: Side([went for went in tries if went.arm.kind in ("tls", "http") and went.arm.name == "c"])
                    for key, tries in by.items()}
@@ -265,7 +280,7 @@ class Look:
         for key, side in control.items():
             if key in alive:
                 found[key] = "alive"
-            elif side.faults.count("another's answer") * 2 > side.n:
+            elif key[1] == 80 and side.faults.count("another's answer") * 2 > side.n:
                 found[key] = "another's"
             elif side.n >= LEAST_DEAD and (not reached.n or exact.fisher(side.failed, side.n, reached.failed, reached.n)
                                            <= ALPHA_SILENT * PART_CELL):
@@ -290,11 +305,29 @@ class Look:
             left = {key: how for key, how in known.items() if key[1] not in ports}
             hosts = {host for host, _ in left if all(how == "dead" for (other, _), how in left.items() if other == host)}
             self.dead_ports[family], self.dead_hosts[family] = ports, hosts
-            self.dead_pairs[family] = {key for key, how in left.items() if how == "dead" and key[0] not in hosts}
+            pairs = {key for key, how in left.items() if how == "dead" and key[0] not in hosts}
+            # Dead are just the two that the tested name was shown to, of two servers and two ports that all pass elsewhere:
+            # that is the name's doing, and its block outlasted the last try after it.
+            for named in CROSSED:
+                if pairs == named:
+                    cells.update(dict.fromkeys(named, "outlasted"))
+                    pairs = set()
+            self.dead_pairs[family] = pairs
 
     def reaches(self, arm):
         """Whether the control name comes, or may come, through where this arm goes over TCP."""
-        return self.state[arm.family].get((arm.host, arm.port)) not in ("dead", "another's")
+        cells = self.state[arm.family]
+        how = cells.get((arm.host, arm.port))
+        # Not known there, and dead at the same server's other port: what fails may be the server's.
+        return how not in ("dead", "another's") and not (
+            how is None and any(host == arm.host and other == "dead" for (host, _), other in cells.items()))
+
+    def outlasted(self, arm):
+        return self.state[arm.family].get((arm.host, arm.port)) == "outlasted"
+
+    def controls(self, arm):
+        """Whether a control's try there, late after a failure, may be held against the test's."""
+        return self.reaches(arm) and not self.outlasted(arm)
 
     def is_dead(self, arm):
         return arm.host in self.dead_hosts[arm.family]
@@ -407,7 +440,7 @@ class Look:
             self.say("http-any-host", UNKNOWN, "too few answers", test=control)
 
     def names(self):
-        control = self.side("tls-c", keep=self.reaches) + self.side("tls-x tls-n", late=True, keep=self.reaches)
+        control = self.side("tls-c", keep=self.reaches) + self.side("tls-x tls-n", late=True, keep=self.controls)
         third = self.side("tls-n", keep=self.reaches)
         self.ask("tls-other-names", third, control)
         test = self.side("tls-x", keep=self.reaches)
@@ -420,7 +453,7 @@ class Look:
         self.ask("tls-ech", self.side("tls-e", keep=self.reaches), self.side("tls-c", keep=self.reaches) +
                  self.side("tls-e", late=False, keep=self.reaches))
         self.ask("http-host", self.side("http-x", keep=self.reaches), self.side("http-c", keep=self.reaches) +
-                 self.side("http-x", late=True, keep=self.reaches), plan.LEAST_SHARE_OF_NAMES)
+                 self.side("http-x", late=True, keep=self.controls), plan.LEAST_SHARE_OF_NAMES)
         self.ask("unknown-protocol", self.side("lines", keep=self.reaches), self.side("http-c", keep=self.reaches))
 
     def datagrams(self):
@@ -466,8 +499,8 @@ class Look:
                      instead=[] if all(low.of(family).right for family in alone) else ["udp-port"])
         elif no_quic:
             self.say("quic", UNKNOWN, "no other datagram to that port comes back either", test=named + control)
-        elif clear(control, plan.LEAST_SHARE):
-            self.say("quic", NOT_SEEN, test=control)
+        elif clear(control, plan.LEAST_SHARE) or clear(named, plan.LEAST_SHARE):
+            self.say("quic", NOT_SEEN, test=control if control.n else named)
         else:
             self.say("quic", UNKNOWN, "some tries failed, or too few were made", test=control)
         named, control = (Side([went for went in side.tries if went.arm.family not in no_quic]) for side in (named, control))
@@ -675,7 +708,8 @@ def main():
         sys.exit(f"no run of this plan: {error}")
     for one in found:
         print(json.dumps(one.said()))
-    print(json.dumps({"not_told_apart": [{"as": word, "what": what, "why": why} for word, what, why in NOT_TOLD_APART]}))
+    print(json.dumps({"not_told_apart": [{"as": word, "what": what, "why": why} for word, what, why in NOT_TOLD_APART],
+                      "not_looked_at": NOT_LOOKED_AT}))
 
 
 if __name__ == "__main__":

@@ -492,8 +492,20 @@ class Rule(unittest.TestCase):
         for kind, name in (("tls", "tls-name"), ("http", "http-host"), ("quic", "quic-name")):
             self.only(self.after(kind, True, False), name, "residual")
             self.assertEqual(self.only(self.after(kind, False, False), name)["residual"].verdict, rule.NOT_SEEN)
-        # What does not come back is the server and port, not a block that the name left behind.
-        self.assertNotIn("residual", seen(self.after("tls", True, True)))
+
+    def test_a_block_that_does_not_end(self):
+        """It outlasts the last try after the failure. The name is told by where it was shown, not by what came after."""
+        for kind, name in (("tls", "tls-name"), ("http", "http-host"), ("quic", "quic-name")):
+            found = self.only(self.after(kind, True, True), name)
+            self.assertEqual(found["residual"].verdict, UNKNOWN)
+            self.assertEqual((found[name].test.failed, found[name].families), (24, (4, 6)))
+        # The same two and a third are servers and ports.
+        third = any_of(self.after("tls", True, True), of(made.NO_WAY_IN, "tls", "get", host="b", port=443))
+        self.assertEqual(looked(third)["address"].verdict, rule.SEEN)
+
+    def test_a_server_answered_for_by_another(self):
+        self.assertEqual(self.only(of({"said": "answered by 203.0.113.80"}, "tls", host="c"), "address")["address"].about,
+                         ["c:8443"])
 
     def test_residual_cut_off_by_a_cap(self):
         def network(arm, number):
