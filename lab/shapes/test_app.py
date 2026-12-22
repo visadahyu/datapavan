@@ -169,6 +169,22 @@ class Match(unittest.TestCase):
         fit = applog.match(log, plan, Trace(0, 0, events), APP)
         self.assertEqual((fit.offset_us, fit.lag_us, fit.datagrams), (5_000_300, 900, 3))
 
+    def test_a_session_that_did_not_happen_is_not_whole(self):
+        plan, log, trace = played("acks-quic")
+        due = sum(s.size for s in plan.sends)
+        log.received = {"u": (1, due)}
+        fit = applog.Match(0, 0, 2, [])
+        self.assertEqual((applog.received_share(log, plan), applog.shortfalls(log, plan, fit)), (1, []))
+        log.received = {"u": (1, due // 2)}
+        self.assertEqual(applog.shortfalls(log, plan, fit), ["50.0% not received"])
+        log.received = {}
+        self.assertEqual(applog.shortfalls(log, plan, fit), ["100.0% not received"])
+        plan, log, _ = played("upload")
+        self.assertEqual((applog.received_share(log, plan), applog.shortfalls(log, plan, fit)), (None, []))
+        log.sent, log.late = log.sent[:-40], [(us, i) for us, i in log.sent[-40:]]
+        log.failed = [(0, 0, "x")]
+        self.assertEqual(applog.shortfalls(log, plan, applog.Match(0, 0, 2, [], 20)), ["2.0% left out for lateness", "0.0% failed", "1.0% not counted"])
+
     def test_a_connections_bytes(self):
         for over, name in (("t", "voice-40"), ("s", "upload")):
             plan, log, trace = played(name, transport=over)
@@ -344,6 +360,22 @@ class Peer(unittest.TestCase):
         self.assertEqual((lines.readline(), lines.readline()), (b"go\n", b""))
         self.assertFalse(os.path.exists(os.path.join(self.folder, "out", "t-2")))
         self.assertTrue(self.said[-1].startswith("session failed: LogError"), self.said)
+        self.assertEqual(self.said[-2], "session begun: t-2")
+
+    def test_a_connection_left_waiting_is_not_the_next_sessions(self):
+        self.keep(plans.Plan("t-3", "mqtt", 1, [plans.Send(0, "p", "t", 5)]))
+        stale = socket.create_connection(("127.0.0.1", self.peer.port + 2), timeout=10)
+        self.addCleanup(stale.close)
+        control, lines = self.greet(b"shapes 1 t-3\n")
+        lines.read(int(lines.readline().split()[1]))
+        own = socket.create_connection(("127.0.0.1", self.peer.port + 2), timeout=10)
+        self.addCleanup(own.close)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as datagrams:
+            datagrams.settimeout(10)
+            datagrams.sendto(b"H", ("127.0.0.1", self.peer.port + 1))
+            datagrams.recv(1)
+        control.sendall(b"ready\n")
+        self.assertEqual((lines.readline(), own.recv(10)), (b"go\n", b"DDDDD"))
 
     def test_where_it_listens(self):
         for good in ("127.0.0.1", "10.0.0.1", "172.31.0.1", "192.168.1.1"):

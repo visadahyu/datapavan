@@ -211,6 +211,25 @@ def within(trace, fit, plan, before_ms=2000):
             replace(fit, offset_us=fit.offset_us - base))
 
 
+def received_share(log, plan):
+    """The least share, over the channels, of the bytes the peer had to send that the app received; None where it had none."""
+    due = {}
+    for s in plan.sends:
+        if s.side == plans.PEER:
+            due[s.channel] = due.get(s.channel, 0) + s.size
+    return min((log.received.get(channel, (0, 0))[1] / size for channel, size in due.items()), default=None)
+
+
+def shortfalls(log, plan, fit):
+    """Why a session that fits is not a whole one, in words; empty where it is: what was not sent, counted or received is what
+    a phone or a computer too busy for its class leaves out, and then the class did not happen."""
+    due = len(log.sent) + len(log.late) + len(log.failed)
+    received = received_share(log, plan)
+    shares = [("left out for lateness", len(log.late) / due if due else 0, 0.01), ("failed", len(log.failed) / due if due else 0, 0),
+              ("not counted", fit.uncounted / due if due else fit.uncounted, 0), ("not received", 0 if received is None else 1 - received, 0.01)]
+    return [f"{share:.1%} {words}" for words, share, most in shares if share > most]
+
+
 def label(log, plan, fit, split, uid, files, condition=None):
     """The session's label for scoring.py, its times moved to the trace's clock by the match. A wake lock is a condition."""
     ms = lambda us: max(0, (us + fit.offset_us) // 1000)

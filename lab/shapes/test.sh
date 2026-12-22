@@ -6,6 +6,7 @@
 #   lab/shapes/test.sh            the Python tools' tests
 #   lab/shapes/test.sh speech     the same, and every speech table made again and compared (a minute; NOT RUN is said where
 #                                 the encoder or the voices are missing or of another version)
+#   lab/shapes/test.sh smoke      the same, and smoke.sh's ways and ends with stand-ins for the emulator (test-smoke.sh; five minutes)
 #   lab/shapes/test.sh engine     the same, and the test that the engine's own code keeps the seconds of
 #                                 testdata/engine-seconds.tsv, built in a copy of core/ under a temporary folder with the
 #                                 crates already on this computer (a few minutes, some 2 GB, removed at the end)
@@ -15,11 +16,13 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-case "${1:-}" in "" | speech | engine) ;; *) echo "usage: $0 [speech | engine]" >&2; exit 2 ;; esac
+case "${1:-}" in "" | speech | smoke | engine) ;; *) echo "usage: $0 [speech | smoke | engine]" >&2; exit 2 ;; esac
 
 python3 -I -B -m unittest discover -s "$HERE" -p 'test_*.py'
 
 if [ "${1:-}" = speech ]; then python3 -I -B "$HERE/speech/speech.py" check; fi
+
+if [ "${1:-}" = smoke ]; then "$HERE/test-smoke.sh"; fi
 
 if [ "${1:-}" = engine ]; then
     copy="$(mktemp -d)"

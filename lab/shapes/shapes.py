@@ -153,8 +153,10 @@ def label(args):
           f"{fit.uncounted} not counted, counted within {fit.lag_us / 1000:.1f} ms")
     if fit.problems:
         raise applog.LogError(f"{plan.session}: {'; '.join(fit.problems)}")
+    short = applog.shortfalls(log, plan, fit)
     trace, fit = applog.within(trace, fit, plan)
     keep(args.session, trace, applog.label(log, plan, fit, args.split, args.uid, [], dict(c.split("=", 1) for c in args.condition)))
+    print(f"{plan.session}: {'fits, but ' + ', '.join(short) if short else 'whole'}")
 
 
 def main(argv=None):

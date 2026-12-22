@@ -20,6 +20,7 @@ python3 -I lab/shapes/shapes.py score OUT/*
 python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
 lab/shapes/test.sh                                     the tools' tests, a minute
 lab/shapes/test.sh speech                              and every speech table made again, a minute
+lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, five minutes
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
 lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
 ```

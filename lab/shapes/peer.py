@@ -139,6 +139,8 @@ class Peer:
         except Refused as e:
             conn.sendall(f"no {e}\n".encode("ascii"))
             raise
+        self.say(f"session begun: {plan.session}")
+        self._leave_none_waiting()
         folder = os.path.join(self.out, plan.session)
         self.app, self.received = None, {}  # before the app has the plan, and may greet
         conn.sendall(f"plan {len(text)} {hashlib.sha256(text).hexdigest()} {self.certificate}\n".encode("ascii") + text)
@@ -188,6 +190,16 @@ class Peer:
         if plan.session != hello[2]:
             raise Refused("a plan of another name")
         return plan, text
+
+    def _leave_none_waiting(self):
+        """Drops the connections of a session that broke off before the peer took them: the next one's are its own."""
+        for listener in self.listeners.values():
+            listener.settimeout(0)
+            try:
+                while True:
+                    listener.accept()[0].close()
+            except (BlockingIOError, TimeoutError):
+                pass
 
     def _stream(self, channel):
         """The app's connection on a channel, read and dropped as it comes."""

@@ -78,7 +78,7 @@ def play(folder, classes, plan):
         running.join()
         blob = recording.stop()
     assert done.returncode == 0, (done.stdout, done.stderr, said)
-    assert said == [f"session whole: {plan.session}"], said
+    assert said == [f"session begun: {plan.session}", f"session whole: {plan.session}"], said
     with open(os.path.join(folder, "out", plan.session, "app.log"), encoding="ascii") as f:
         log = applog.parse(f.read())
     with open(os.path.join(folder, "out", plan.session, "session.plan"), encoding="ascii") as f:
