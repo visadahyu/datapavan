@@ -29,7 +29,6 @@
     <string name="detail_installer">تم التثبيت بواسطة %1$s</string>
     <string name="detail_installed_from">تم التثبيت من %1$s</string>
     <string name="detail_installed_by_app">تم التثبيت بواسطة %1$s (%2$s)</string>
-    <string name="detail_system_app_source">تطبيق نظام مثبَّت مسبقًا · مصدر التثبيت: %1$s</string>
     <string name="detail_installer_unknown">مصدر التثبيت غير معروف</string>
     <string name="detail_dates">تم التثبيت في %1$s · آخر تحديث في %2$s</string>
     <string name="detail_findings">ما وجدناه</string>

@@ -917,10 +917,6 @@
          tool's name. A fact, never "your proxy" or "your tool": an installed tool is not always the one the user chose
          for the chain, and a tool in proxy mode also carries the apps that use its port. -->
     <string name="proxy_tool">%1$s is a circumvention tool. This is its own connection through a proxy.</string>
-    <!-- Apps and the VPN (ADR 0041), on the network screen: what leaving an app out of the tunnel does. Its English
-         gained the exception of Android's PAC proxy (unit B; measurements 7.2): an app left out that sends through it is
-         seen and logged as the PAC proxy's connections. -->
-    <string name="left_out_body">If an app does not work with Datapavan\'s VPN, leave it out. It then goes to the internet without Datapavan: Datapavan does not see or record its connections, and it does not go through your circumvention tool. One exception: where Android\'s settings give a PAC file, what the app sends through Android\'s PAC proxy can come back into the VPN, and Datapavan then sees and records it as that proxy\'s. Android no longer tells that app its network is a VPN, but the app may still find that the phone has a VPN interface. While the VPN is on, a change takes a moment, because Datapavan sets up its tunnel again.</string>
     <!-- Unit C (ADR 0052, decision 8, R3): the user's choice for one app. On the app's page, a switch: %1$s is the
          app's name. One verb, "log", for the choice and the switch (audit-brief 18). -->
     <string name="proxy_app_log">Log where %1$s connects through a proxy</string>
@@ -1170,7 +1166,6 @@
     <string name="setup_always_on_other_vpn">Another VPN is on now. \"%1$s\" for Datapavan is for when Datapavan is the phone\'s one VPN.</string>
     <string name="setup_always_on_last_run">As Datapavan\'s VPN read it when it last ran.</string>
     <!-- %1$s is Android's label of its VPN page, %2$s of Always-on VPN, %3$s of the switch below it that blocks connections without a VPN. -->
-    <string name="setup_always_on_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, turn on \"%2$s\", and turn on \"%3$s\" below it. No app then goes out while Datapavan\'s VPN is not running. An app you left out of it cannot reach the internet at all.</string>
     <!-- Apps left out of the VPN under Android's block (review K2). %1$d is how many, %2$s Android's "Block connections without VPN". -->
     <plurals name="setup_always_on_left_out">
         <item quantity="one">You left %1$d app out of Datapavan\'s VPN. While \"%2$s\" is on, it cannot reach the internet. Without it, that app works, but apps can go out unseen while Datapavan\'s VPN is not running.</item>

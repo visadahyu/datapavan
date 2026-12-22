@@ -108,6 +108,12 @@ internal object OwnerStages {
     fun leaves(count: Long, bounds: Bounds, rules: Rules, tool: Int): Int =
         if (count >= bounds.turn && way(rules) == Way.TOOL) tool else NOBODY
 
+    /**
+     * Whether the set-up that leaves the tool out may wait for a quiet moment: while Android is still asked ([stage]), so that
+     * flows have names and the tool's own never go back to it. The one that takes an app in again never waits.
+     */
+    fun waits(leaves: Int, stage: Stage): Boolean = leaves != NOBODY && stage != Stage.STOPPED
+
     /** What the engine does with a flow of no named app while a chain is on: its [mark] goes among the chain's apps. */
     enum class Unnamed(val mark: Int?) {
         /** As ever: refused, or by the default configuration. */

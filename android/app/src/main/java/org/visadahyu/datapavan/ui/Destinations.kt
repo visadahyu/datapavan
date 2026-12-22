@@ -57,6 +57,7 @@ import org.visadahyu.datapavan.audit.AppQuery
 import org.visadahyu.datapavan.audit.AppSort
 import org.visadahyu.datapavan.audit.AppTrackers
 import org.visadahyu.datapavan.audit.FindingKind
+import org.visadahyu.datapavan.audit.InstallSource
 import org.visadahyu.datapavan.audit.ListedApp
 import org.visadahyu.datapavan.audit.TrackerInfo
 import org.visadahyu.datapavan.audit.UnreadCounts
@@ -113,11 +114,14 @@ internal fun Destinations(
     BackHandler(enabled = tab != Destination.SUMMARY) { onTab(Destination.SUMMARY) }
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(AppFilter.WITH_FINDINGS) }
-    var sort by rememberSaveable { mutableStateOf(AppSort.URGENCY) }
+    // The order the user picked; until then each filter's own.
+    var picked by rememberSaveable { mutableStateOf<AppSort?>(null) }
+    val sort = picked ?: AppQuery.firstOrder(filter)
     val facts = (usage as? UsageState.Ready)?.facts
     val listed = remember(audit) {
         audit.apps.map { (app, findings) -> ListedApp(app, findings, audit.trackers?.get(app.packageName), app.packageName in audit.signatures) }
     }
+    val labels = remember(audit) { audit.apps.associate { (app, _) -> app.packageName to app.label } }
     val shown = remember(listed, filter, query, sort, facts) { AppQuery.list(listed, filter, query, sort, facts) }
     // Each destination keeps its own place in its list when the user switches (ADR 0027, point 1).
     val scroll = Destination.entries.associateWith { rememberLazyListState() }
@@ -134,10 +138,15 @@ internal fun Destinations(
                 item {
                     AppsControls(
                         listed, shown.size, facts, audit.trackers, scanProgress, query, filter, sort,
-                        onQuery = { query = it }, onFilter = { filter = it }, onSort = { sort = it },
+                        onQuery = { query = it }, onFilter = { filter = it }, onSort = { picked = it },
                     )
                 }
-                items(shown, key = { it.app.packageName }) { item -> AppRow(item.app, item.findings) { onOpen(item.app.packageName) } }
+                items(shown, key = { it.app.packageName }) { item ->
+                    // Among what the phone's software installed, by which of its apps (ADR 0050, decision 1).
+                    val by = if (filter == AppFilter.PHONE_INSTALLED) installLine(InstallSource.of(item.app, labels::get)) else null
+                    AppRow(item.app, item.findings, installedBy = by) { onOpen(item.app.packageName) }
+                }
+                if (filter == AppFilter.PHONE_INSTALLED) item { Note(stringResource(R.string.phone_installed_note)) }
                 // Android lists to an app only the apps of its own profile.
                 item { Note(stringResource(R.string.other_profiles)) }
             }
@@ -250,7 +259,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
                 }
             },
             // Each kind Android on this phone refused to show, counted, with Android's own list of it (ADR 0059, point 4).
-            more = { if (kind == FindingKind.ACCESS_UNREAD) UnreadKinds(UnreadCounts.of(audit.apps.map { it.first })) },
+            more = {
+                if (kind == FindingKind.ACCESS_UNREAD) UnreadKinds(UnreadCounts.of(audit.apps.map { it.first }))
+                // The updates of preinstalled apps with this key that nothing confirms, counted here and told on their pages.
+                val updates = if (kind == FindingKind.SYSTEM_KEY_LEAKED) audit.apps.count { FindingKind.KEY_UNCONFIRMED_UPDATE in it.second } else 0
+                if (updates > 0) Note(pluralStringResource(R.plurals.system_key_updates, updates, updates))
+            },
         )
     }
     item { IntegrityLine(audit.device) }
@@ -327,6 +341,7 @@ private fun filterName(filter: AppFilter) = when (filter) {
     AppFilter.CONTROL -> R.string.filter_control
     AppFilter.NOT_OPENED -> R.string.filter_not_opened
     AppFilter.PREINSTALLED -> R.string.filter_preinstalled
+    AppFilter.PHONE_INSTALLED -> R.string.filter_phone_installed
     AppFilter.VPN_PROXY -> R.string.filter_vpn_proxy
     AppFilter.ALL -> R.string.filter_all
 }

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: CC0-1.0
+# The app stores the audit believes, and what shows that an app which ran an install under a store's name is that store
+# (ADR 0050, decision 1, as amended on 2026-12-22): a system app of that name, on any phone, or one of the certificates below.
+# Written by hand; the app holds the same in audit/Stores.kt, and a test compares the two (StoresTest). Not read by update.py:
+# signers.tsv is the list of VPN, proxy and circumvention apps, and an app on it is shown as one of those.
+# Columns: package, name, SHA-256 of a signing certificate (- where none is recorded: a system app alone is believed), evidence,
+# source, checked.
+com.android.vending	Google Play	f0fd6c5b410f25cb25c3b53346c8972fae30f8ee7411df910480ad6b2d60db83	in Google's own Play services library for this package, and the key of Google's apps in its assetlinks.json; that library lists three more keys for this package, which no second source confirms, so they are left out	data/owners/publishers.tsv	2026-10-30
+com.sec.android.app.samsungapps	Galaxy Store	-	comes with Samsung's phones	-	2026-12-22
+org.fdroid.fdroid	F-Droid	43238d512c1e5eb2d6569f4a3afbf5523418b82e0a3ed1552770abb9a9c9ccab	published by F-Droid for its client; the same in its signed index	https://f-droid.org/docs/Release_Channels_and_Signing_Keys/	2026-12-22
+org.fdroid.basic	F-Droid	ef7f822b7653e2011cb8c5a7fc99e8d2ade1717e539ca56d6456295e3bc07312	the signer in F-Droid's index, whose own signature was checked against F-Droid's published key	https://f-droid.org/repo/index-v1.jar	2026-12-22
+org.fdroid.fdroid.privileged	F-Droid	-	F-Droid's Privileged Extension, which works only as a system app	https://f-droid.org/packages/org.fdroid.fdroid.privileged/	2026-12-22
+com.aurora.store	Aurora Store	5c83c7672b929955dc0a1db89a5e6ae4389e2eae7ec939956041694e5815f532	the signer of F-Droid's copy in its index, checked as above; no published fingerprint of Aurora's own builds was found	https://f-droid.org/repo/index-v1.jar	2026-12-22
+com.huawei.appmarket	AppGallery	-	comes with Huawei's phones; no published fingerprint for other phones was found	-	2026-12-22
+com.xiaomi.market	GetApps	-	comes with Xiaomi's phones	-	2026-12-22

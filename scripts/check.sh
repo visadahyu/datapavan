@@ -241,11 +241,16 @@ lab_gates() {
         # The fixture's build builds the installee first (lab/gaps-installee/build.sh) and carries it (M3); the installers
         # control carries the fixture so built (M3's review, M-4): the installee, the fixture, then its carrier.
         "$ROOT/lab/gaps-fixture/build.sh" >/dev/null
+        # The fixture for a lab phone, another app of its own sources (M6), whose build refuses what a phone's may not read.
+        python3 -I "$ROOT/lab/gaps-fixture/check-phone-build.py" --self-test
+        "$ROOT/lab/gaps-fixture/build.sh" --lab-phone >/dev/null
         "$ROOT/lab/gaps-probe/build.sh" --installers >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" >/dev/null
         "$ROOT/lab/gaps-observer/build.sh" --peer >/dev/null
         echo "== Lab: the fixture, the installee it carries, the reference observer and its peer, and the probe's three readers hold no INTERNET permission (ADR 0048, decision 5; M1, M2, M3)"
         no_internet "$ROOT/lab/gaps-fixture/AndroidManifest.xml" "$ROOT/build/gaps-fixture/gaps-fixture.apk" "the lab's fixture"
+        no_internet "$ROOT/lab/gaps-fixture/phone/AndroidManifest.xml" "$ROOT/build/gaps-fixture-lab-phone/gaps-fixture-lab-phone.apk" \
+            "the lab's fixture for a phone"
         no_internet "$ROOT/lab/gaps-observer/AndroidManifest.xml" "$ROOT/build/gaps-observer/gaps-observer.apk" "the lab's reference observer"
         no_internet "$ROOT/build/gaps-probe-reader29/AndroidManifest.xml" "$ROOT/build/gaps-probe-reader29/gaps-probe-reader29.apk" \
             "the probe's reader for target SDK 29"
@@ -278,6 +283,8 @@ lab_gates() {
     "$ROOT/lab/gaps-tools/test-shell.sh"
     echo "== Lab: lab/run-phone.sh's paths, a phone's run through lab/promote.sh, and what neither ever writes, on a fake phone (M6)"
     "$ROOT/lab/gaps-tools/test-phone.sh"
+    echo "== Lab: lab/run-phone-attended.sh's visit, its refusals and its ends, on the fake phone with a person played (M6)"
+    "$ROOT/lab/gaps-tools/test-attended.sh"
     echo "== Lab: no published run holds an address or a name of the network that ran it"
     python3 -I "$ROOT/scripts/check-lab-privacy.py" --self-test
     python3 -I "$ROOT/scripts/check-lab-privacy.py"
@@ -290,10 +297,22 @@ lab_gates() {
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/gaps-probe/gaps-probe.apk "$ROOT"/build/gaps-probe-peer/gaps-probe-peer.apk \
         "$ROOT"/build/gaps-probe-reader29/gaps-probe-reader29.apk "$ROOT"/build/gaps-probe-visible/gaps-probe-visible.apk \
         "$ROOT"/build/gaps-fixture/gaps-fixture.apk "$ROOT"/build/gaps-fixture/gaps-installee.apk \
+        "$ROOT"/build/gaps-fixture-lab-phone/gaps-fixture-lab-phone.apk \
         "$ROOT"/build/gaps-probe-installers/gaps-probe-installers.apk \
         "$ROOT"/build/gaps-observer/gaps-observer.apk "$ROOT"/build/gaps-observer-peer/gaps-observer-peer.apk
     echo "== Lab: the release check's lab strings cover every lab app"
     python3 -I "$ROOT/scripts/check-lab-classes.py" --self-test --lab "$ROOT/lab"
+    # What leaves outside the tunnel while it is replaced or gone (lab/handover, ADR 0044; handover.yml runs it): its fixture
+    # asks for nothing beyond its list (its build refuses more); the check of a run, on made-up runs, each expectation
+    # broken once; the lab's server, on this computer's loopback; the run script on a made-up device, a minute.
+    echo "== Lab: the handover fixture builds with the SDK's tools alone, and the handover check's tools pass their self-tests"
+    "$ROOT/lab/handover/fixture/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/handover-fixture/handover-fixture-routed.apk \
+        "$ROOT"/build/handover-fixture/handover-fixture-straight.apk "$ROOT"/build/handover-fixture/handover-fixture-other.apk
+    python3 -I "$ROOT/lab/handover/check.py" --self-test
+    python3 -I "$ROOT/lab/handover/server.py" --self-test
+    "$ROOT/lab/handover/test-run.sh"
+    bash -n "$ROOT/lab/handover/build.sh"
     # BH2's spike of the sensor log (docs/spikes/2026-12-bh2-sensor-log.md): its fixture, built both ways, asks for nothing
     # beyond its list and its traffic names no recording (its build refuses both); the check of a run, on made-up runs; the
     # lab's peer, on this computer's loopback; the run script's syntax.
@@ -313,6 +332,16 @@ lab_gates() {
     # each of its expectations broken once.
     python3 -I "$ROOT/lab/owner-descriptors/test_measure.py"
     bash -n "$ROOT/lab/owner-descriptors/build.sh"
+    # BH10's rows of what Android records of an install (docs/spikes/2026-12-bh10-install-sources.md): the fixtures, each
+    # with the permissions of its own list (their build refuses any other); the check of a run, each of its expectations
+    # broken once; the scripts' syntax, the emulator's own one under sh.
+    echo "== Lab: BH10's install-source fixtures build with the SDK's tools alone, and the check of a run passes its self-test"
+    "$ROOT/lab/install-sources/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/install-sources/store.apk \
+        "$ROOT"/build/install-sources/system.apk "$ROOT"/build/install-sources/reader.apk
+    python3 -I "$ROOT/lab/install-sources/check.py" --self-test
+    bash -n "$ROOT/lab/install-sources/run.sh"
+    sh -n "$ROOT/lab/install-sources/device.sh"
     # BH7's spike of apps that keep a connection of their own (docs/spikes/2026-12-bh7-own-connection.md): its fixtures, built
     # both ways, ask for nothing beyond their lists (their build refuses more); their roles on this computer against the
     # lab's server; the check of a night, on made-up nights, each expectation broken once; the run script on a made-up

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BH10's lab, emulators only: the permission the system fixture may hold as an app under /system/priv-app (device.sh). -->
+<permissions>
+    <privapp-permissions package="org.visadahyu.lab.installsource.system">
+        <permission name="android.permission.INSTALL_PACKAGES" />
+    </privapp-permissions>
+</permissions>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH10's lab rows of ADR 0050, decision 5, item 1 (docs/spikes/2026-12-bh10-install-sources.md): an ordinary app of the
+    project's that installs another one of the project's, so that a run can read what Android records of it. It stands
+    for a store or a browser that a person installed: it holds "Install unknown apps" alone (REQUEST_INSTALL_PACKAGES),
+    so Android asks the person at each install. It carries the one app it installs (lab/install-sources/app) and nothing
+    else, holds no INTERNET permission, and is never shipped. lab/install-sources/run.sh drives it over adb: only a caller
+    that holds DUMP may start it, which the shell does and no installed app can.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.installsource.store">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <package android:name="org.visadahyu.lab.installsource.app" />
+        <package android:name="org.visadahyu.lab.installsource.reader" />
+        <package android:name="org.visadahyu.lab.installsource.system" />
+    </queries>
+
+    <application android:label="Install source store (lab)" android:hasCode="true">
+        <activity
+            android:name="org.visadahyu.lab.installsource.InstallSourceAct"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <receiver android:name="org.visadahyu.lab.installsource.InstallSourceResult" android:exported="false" />
+        <provider
+            android:name="org.visadahyu.lab.installsource.InstallSourceApks"
+            android:authorities="org.visadahyu.lab.installsource.store.apks"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

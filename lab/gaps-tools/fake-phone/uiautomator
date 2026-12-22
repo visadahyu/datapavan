@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The fake phone's uiautomator: the status bar's windows as accessibility describes them, another app's notification among them, in the
+# shape of a dump kept from Android 11 (M3's run 20261217T112123Z, boot 1, shade-before.xml) and of "--windows" around it. One reader at a time,
+# as Android has it; a screen that never rests, or a file that cannot be written, is told in its errors, and it ends with 0 all the same.
+P=${FAKE_PHONE:?}
+[ "$1 $2" = "dump --windows" ] || [ "$1 $2 $#" = "dump $P/tmp/dry-tap.xml 2" ] || { echo "unknown: uiautomator $*" >>"$P/unknown"; exit 1; }
+exec 9>"$P/ui.lock"
+flock -n 9 || { echo "java.lang.IllegalStateException: UiAutomationService android.accessibilityservice.IAccessibilityServiceClient\$Stub\$Proxy@1 already registered!" >&2; exit 1; }
+# It waits for a second without a change of the screen; here a part of one.
+/usr/bin/sleep 0.3
+[ ! -f "$P/blind" ] || { echo "ERROR: could not get idle state." >&2; exit 0; }
+node() { printf '<node index="0" text="" resource-id="" class="android.widget.ImageView" package="com.android.systemui" content-desc="%s" checkable="false" bounds="[0,0][60,84]" />' "$1"; }
+if [ $# -eq 2 ]; then
+    # The app on top alone, as the dry run's tap asks for it (lab/gaps-tools/dry-visit.sh): the fixture's screen, while it waits.
+    {
+        printf "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation=\"0\">"
+        [ ! -f "$P/fixture-waits" ] || printf '<node index="1" text="Confirm" resource-id="" class="android.widget.Button" package="org.visadahyu.lab.gapsfixture" content-desc="" checkable="false" clickable="true" bounds="[48,700][1032,844]" />'
+        printf '</hierarchy>'
+    } >"$2"
+    echo "UI hierchary dumped to: $2"
+    exit 0
+fi
+if [ "$3" != /proc/self/fd/1 ] || [ ! -f "$P/no-pipe" ]; then
+    {
+        printf "<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><displays><display id=\"0\"><window index=\"0\" title=\"\" bounds=\"[0,0][1080,84]\" active=\"false\" type=\"3\"><hierarchy rotation=\"0\">"
+        node ""; node "11:22 AM"; node "Phone three bars."; node "Wi-Fi signal full."; node "Battery charging, 100 percent."
+        node "Chat notification: ${FAKE_OWNERS:?}"
+        [ ! -f "$P/icon" ] || node "Gaps probe (lab) notification: Gaps probe (lab)"
+        [ ! -f "$P/maker-chip" ] || [ ! -f "$P/reading" ] || node "Microphone in use"
+        printf '</hierarchy></window></display></displays>'
+    } >"$3"
+fi
+echo "UI hierchary dumped to: $3"

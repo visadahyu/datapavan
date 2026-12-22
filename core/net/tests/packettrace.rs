@@ -217,6 +217,8 @@ async fn each_datagram_at_the_tunnel_is_one_record_across_engines() -> Outcome {
 async fn another_apps_packets_leave_nothing_but_their_number() -> Outcome {
     let _turn = PROCESS.lock().await;
     let echo = udp_echo().await?;
+    // The last file of the trace another test of this process stopped, which it need not have read.
+    packettrace::drain();
     assert_eq!(packettrace::start(&[], 1_024), None);
     let (fd, mut tunnel) = Tunnel::new()?;
     let mut engine = Engine::start(fd, config(), Arc::new(Apps), None)?;

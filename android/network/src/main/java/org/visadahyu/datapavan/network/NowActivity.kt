@@ -233,6 +233,7 @@ class NowActivity : ComponentActivity() {
         setContent {
             val running by NetworkVpnService.running.collectAsState()
             val proxies by org.visadahyu.datapavan.network.proxy.ProxyContext.state.collectAsState()
+            val stretches by Stretches.told.collectAsState()
             NetworkTheme {
                 org.visadahyu.datapavan.safety.ProtectedContent {
                 org.visadahyu.datapavan.network.lock.Guarded(now = true) {
@@ -254,6 +255,7 @@ class NowActivity : ComponentActivity() {
                         proxies = proxies,
                         choices = choices.value,
                         beneathPassword = beneathPassword.value,
+                        stretches = stretches,
                         networkProxy = networkProxy,
                     ),
                     history = history.value,

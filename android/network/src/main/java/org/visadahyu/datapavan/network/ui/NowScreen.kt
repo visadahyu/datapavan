@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import org.visadahyu.datapavan.ui.isolate
 import org.visadahyu.datapavan.ui.isolateLtr
 import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.Stretches
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.NowRows
@@ -93,6 +94,8 @@ internal data class NowView(
     val choices: ProxyChoices = ProxyChoices(),
     /** Whether the network's own proxy asked the engine for a password (`407`; the proxy record's unit S2). */
     val beneathPassword: Boolean = false,
+    /** Each stretch in which apps were without the tunnel ([Stretches]; ADR 0044, amended on 2026-12-22). */
+    val stretches: Stretches.Told = Stretches.Told(),
     /** The taps of the network's own proxy's line (S2). */
     val networkProxy: NetworkProxyActions = NetworkProxyActions(),
 )
@@ -414,7 +417,73 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
             modifier = Modifier.testTag("now-off"),
         )
     }
+    WithoutTheVpn(view.stretches)
 }
+
+/** How many stretches "Now" names; it counts the ones before them. */
+private const val STRETCHES_SHOWN = 5
+
+/**
+ * Each stretch in which apps were without the tunnel, the newest first, with when it began, why and how long it was; what
+ * it means once, below them. Nothing where there was none.
+ */
+@Composable
+private fun WithoutTheVpn(told: Stretches.Told) {
+    if (told.stretches.isEmpty()) return
+    val context = LocalContext.current
+    Column(Modifier.testTag("now-stretches"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            stringResource(R.string.now_stretches_title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        for (one in told.stretches.take(STRETCHES_SHOWN)) {
+            val at = one.at
+            val lasted = one.lasted
+            Text(
+                if (at != null && lasted != null) {
+                    stringResource(stretchWords(one.why), whenText(context, at), stretchLength(lasted))
+                } else {
+                    stringResource(stretchWordsUnknown(one.why))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        val before = told.stretches.size - STRETCHES_SHOWN + told.dropped
+        if (before > 0) Text(pluralStringResource(R.plurals.now_stretches_before, before, before), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.now_stretches_meaning), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** A stretch's words by why, which take when it began and how long it was. */
+internal fun stretchWords(why: Stretches.Why): Int = when (why) {
+    Stretches.Why.LIST -> R.string.now_stretch_list
+    Stretches.Why.ADDRESSES -> R.string.now_stretch_addresses
+    Stretches.Why.SET_UP -> R.string.now_stretch_set_up
+    Stretches.Why.ITSELF -> R.string.now_stretch_itself
+    Stretches.Why.UPDATE -> R.string.now_stretch_update
+    Stretches.Why.USER -> R.string.now_stretch_you
+    Stretches.Why.TAKEN -> R.string.now_stretch_taken
+}
+
+/** The words of a stretch whose begin nothing says, as on Android 10 after the network part's process ended. */
+internal fun stretchWordsUnknown(why: Stretches.Why): Int =
+    if (why == Stretches.Why.UPDATE) R.string.now_stretch_update_unknown else R.string.now_stretch_itself_unknown
+
+/** A stretch's length: tenths of a second below ten, whole seconds below a minute, then as [duration]. */
+@Composable
+private fun stretchLength(millis: Long): String = when {
+    millis < 100 -> stringResource(R.string.now_seconds_least)
+    millis < 10_000 -> stringResource(R.string.now_seconds_tenths, isolate(tenths(millis)))
+    millis < 60_000 -> (millis / 1_000).toInt().let { pluralStringResource(R.plurals.now_seconds, it, it) }
+    else -> duration(millis)
+}
+
+/** [millis] in seconds with one digit after the point, in the user's own digits. */
+private fun tenths(millis: Long): String = java.text.NumberFormat.getInstance().apply {
+    minimumFractionDigits = 1
+    maximumFractionDigits = 1
+}.format(millis / 1_000.0)
 
 /** The three windows, as radio rows: the row is the control. */
 @Composable

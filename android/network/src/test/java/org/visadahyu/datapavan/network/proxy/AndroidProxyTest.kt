@@ -230,10 +230,15 @@ class AndroidProxyTest {
         // in every language since W9 part 4's round B.
         assertTrue(text("proxy_pac_handler").contains("connects for other apps, including apps you left out"))
         assertTrue(!Regex("\\bown\\b").containsMatchIn(text("proxy_pac_handler")))
-        assertTrue(text("left_out_body").contains("One exception: where Android\\'s settings give a PAC file"))
+        // Its text is another since 2026-12-22 (ADR 0041's amendment), in English until ADR 0030's next round.
+        val waiting = File("src/main/res/values/strings_untranslated.xml").takeIf { it.isFile }?.readText().orEmpty()
+        val does = checkNotNull(Regex("""<string name="left_out_does">([^<]*)</string>""").find(strings + waiting)).groupValues[1]
+        assertTrue(does.contains("One exception: where Android\\'s settings give a PAC file"))
         for (values in File("src/main/res").listFiles().orEmpty().filter { it.name.startsWith("values") }) {
             val file = File(values, "strings.xml").takeIf { it.isFile } ?: continue
-            assertTrue(values.name, file.readText().contains("\"left_out_body\""))
+            // Every language has it, or shows the English one, and none keeps the text it replaced.
+            assertTrue(values.name, file.readText().contains("\"left_out_does\"") || waiting.contains("\"left_out_does\""))
+            assertTrue(values.name, !file.readText().contains("\"left_out_body\""))
         }
     }
 

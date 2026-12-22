@@ -27,7 +27,6 @@
     <string name="detail_installer">Установлено приложением %1$s</string>
     <string name="detail_installed_from">Установлено из %1$s</string>
     <string name="detail_installed_by_app">Установлено приложением %1$s (%2$s)</string>
-    <string name="detail_system_app_source">Предустановленное системное приложение · источник установки: %1$s</string>
     <string name="detail_installer_unknown">Источник установки неизвестен</string>
     <string name="detail_dates">Установлено %1$s · последнее обновление %2$s</string>
     <string name="detail_findings">Что мы нашли</string>

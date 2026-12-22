@@ -52,8 +52,11 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
 5. **After the stop, with a tool, they go through the tool** (the maintainer, 2026-12-22), as a chained app's do: held or
    refused while it does not answer or carries no UDP, never directly, their lookups with them.
    - The tool's own app is left out of the tunnel from 23,000 on, by one set-up of it, so that its connections do not come
-     back into it. It is known by its UID: another tool on the same port, which the next question about the port names, or
-     the same installed anew, is left out in its turn, and from when it is found until then flows without a name go nowhere.
+     back into it. That set-up waits for a quiet moment, as a changed list of the apps left out does (ADR 0041): one in
+     which no app that goes through the tool sends anything for some seconds. It is made at once where the questions stop
+     before one came, and so is the one that takes the tool in again. It is known by its UID: another tool on the same
+     port, which the next question about the port names, or the same installed anew, is left out in its turn, and from
+     when it is found until then flows without a name go nowhere.
    - With a tool and a configuration both in use, they are refused: through the tool would break the configuration's apps'
      way, and through the configuration the tool's apps'.
    - With "Block connections without VPN" on, they are refused too: Android gives an app left out of the tunnel no

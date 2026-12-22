@@ -69,23 +69,34 @@ class OwnerWiringTest {
             "addresses.dns4", "addresses.dns6", "port = tool?.let { InetSocketAddress(InetAddress.getByName(it.host), it.port) }",
             "packageManager.getApplicationInfo(name, 0).uid", "toolPackage = tool?.packageName",
         )
-        body("applyTunnels").has("routedByTunnel = handed.isNotEmpty()", "ownersRules()", "Engine.nativeTunnelRoutes( handed")
+        body("applyTunnels").has("handRoutes(state)")
+        body("handRoutes").has("routedByTunnel = handed.isNotEmpty()", "ownersRules()", "Engine.nativeTunnelRoutes( handed")
     }
 
     /** The tunnel leaves out who [Owners] says, and says by UID whom it left out. */
     @Test
     fun theTunnelLeavesTheToolOut() {
-        body("establish").has(
-            "val leaves = if (held) NO_OWNER else owners.leaves", "val tool = owners.setting.toolPackage",
-            "OwnerStages.leftOut(held, LeftOut.of(this).apps, tool.takeIf { leaves != NO_OWNER })", "builder.addDisallowedApplication(app)",
-            "owners.setUp(asked = leaves, out = if (tool in disallowed && tool !in LeftOut.of(this).apps) leaves else NO_OWNER)",
+        body("wantedSetup").has(
+            "leavesWanted = if (held) NO_OWNER else owners.leaves",
+            "OwnerStages.leftOut(held, leftOutTaken, owners.setting.toolPackage.takeIf { leavesWanted != NO_OWNER })",
         )
+        body("establish").has("TunnelSetup.added(wanted.disallowedApps)", "builder.addDisallowedApplication(app)", "ownersAreSetUp(disallowed)")
+        body("ownersAreSetUp").has(
+            "owners.setUp(asked = leavesWanted, out = if (tool in disallowed && tool !in leftOutTaken) leavesWanted else NO_OWNER)",
+        )
+        // One that changes nothing says so too, or the turn would ask for it again each minute.
+        body("setUpAgain").has("TunnelSetup.changesNothing(before, wanted, forRoutes)", "ownersAreSetUp(wanted.disallowedApps)", "return")
         body("ownersTurn").has(
             "if (!active || held) return", "ownersRules()", "OwnerStages.turn(", "leaves = { owners.leaves }", "asked = { owners.asked }",
             "unnamed = { owners.unnamed }", "handed = { owners.handed }", "hand = ::ownersHand", "setUp = ::ownersSetUp",
             "main.postDelayed(::ownersTurn, ownersLook, OWNERS_LOOK_MS)",
         )
-        assertTrue("fun ownersSetUp() = setUpAgain()" in service)
+        // The tool goes out at a quiet moment while Android is still asked, and all else at once; the user's own list waits on.
+        body("ownersSetUp").has(
+            "OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null", "if (waits && quiet == null)",
+            "lookForQuiet(it, forRoutes = true)", "if (!waits) setUpAgain(forRoutes = true)",
+        )
+        body("lookForQuiet").has("setUpAgain(forRoutes = forRoutes)", "ownersTurn()")
         // The routes first: an app moved from the tool to a configuration never goes directly in between.
         body("ownersHand").has("applyTunnels()", "applyChain()")
     }
@@ -98,7 +109,8 @@ class OwnerWiringTest {
         commands.has("ACTION_APPLY_CHAIN -> if (active) applyRoutes().also { ownersTurn() }")
         commands.has("ACTION_APPLY_TUNNELS -> if (active) applyTunnels().also { ownersTurn() }")
         commands.has("ACTION_APPLY_BLOCKING -> if (active) {", "ownersRules()", "blocking.apply(full = full)")
-        commands.has("ACTION_APPLY_LEFT_OUT -> {", "setUpAgain() ownersTurn()")
+        commands.has("ACTION_APPLY_LEFT_OUT -> if (active) changeLeftOut(")
+        body("changeLeftOut").has("if (now) {", "setUpAgain()", "ownersTurn()")
         body("refreshChain").has("applyRoutes() else if (first) applyChain()", "ownersTurn()")
         body("followPackages").has("applyRoutes()", "ownersTurn()")
         body("releaseHold").has("applyRoutes()", "setUpAgain()", "ownersTurn()")
@@ -111,7 +123,7 @@ class OwnerWiringTest {
     fun theCountBeginsAndEndsWithTheTunnel() {
         body("start").has(
             "TunnelState.slotTaken(this)", "val alwaysOn = !HeldStart.byUser(intent?.action) && TunnelState.known(this).first == true",
-            "Owners.changed = { main.post(::ownersChanged) }", "Owners.begin(this, taken, alwaysOn)", "applyChain()", "establish()",
+            "Owners.changed = { main.post(::ownersChanged) }", "Owners.begin(this, taken, alwaysOn)", "applyChain()", "applyTunnels()", "establish(wantedSetup())",
             "active = true", "ownersTurn()",
         )
         body("close").has("Frozen.thaw()", "Engine.nativeStop()", "Notices.show(this, Notices.Kind.OWNERS, false)", "Owners.ended()")

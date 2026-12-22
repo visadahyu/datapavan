@@ -121,6 +121,10 @@ class OwnerStagesTest {
         assertEquals(setOf("a", "tool"), OwnerStages.leftOut(held = false, setOf("a"), "tool"))
         assertEquals(setOf("a"), OwnerStages.leftOut(held = false, setOf("a"), null))
         assertEquals(emptySet<String>(), OwnerStages.leftOut(held = true, setOf("a"), "tool"))
+        // The setup that leaves the tool out waits for a quiet moment only while Android is still asked; one that takes it in never.
+        assertTrue(OwnerStages.waits(leaves = 10_123, OwnerStages.Stage.NEEDED))
+        assertFalse(OwnerStages.waits(leaves = 10_123, OwnerStages.Stage.STOPPED))
+        assertFalse(OwnerStages.waits(leaves = OwnerStages.NOBODY, OwnerStages.Stage.NEEDED))
     }
 
     /** The phone as the turn meets it: which app the last set-up was to leave out, and what the engine was told. */

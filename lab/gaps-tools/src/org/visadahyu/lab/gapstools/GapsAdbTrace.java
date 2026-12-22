@@ -166,12 +166,15 @@ final class GapsAdbTrace {
             + "the originating package (null without INSTALL_PACKAGES), the system's logs, getInstallReason";
     private static final String FACT = "fact:";
     private static final String UNDATED = "-";
-    private static final String SOURCE = "adb's documentation of what the shell can do (pm grant, appops set, cmd notification allow_listener, pm install); "
+    private static final String SOURCE = "the adb page (developer.android.com/tools/adb), which documents pm grant and pm install and "
+            + "names neither appops set nor cmd notification allow_listener; "
             + "ADR 0048's amendment of 2026-12-12 (route 1 for a row in which nothing tells the two ways apart: a missing feature)";
     private static final String INSTALL_SOURCE = SOURCE + "; the InstallSourceInfo reference; AOSP commit 47cecc3c (a commit); "
             + "Google's developer-verification FAQ";
     private static final String ADVANCED_SAYS = "Says that USB debugging is on, and lists an app with no installer of record; never says which grant, "
             + "access or install came over adb (ADR 0048's amendment of 2026-12-12; measured in the part advanced)";
+    /** When every source of SOURCE and INSTALL_SOURCE was read. */
+    private static final String SOURCE_READ = "2026-12-22";
     private static final String ADVANCED_SOURCE = "ADR 0048, decision 3, as amended on 2026-12-12 (what Advanced shows)";
 
     private GapsAdbTrace() {}
@@ -1118,12 +1121,12 @@ final class GapsAdbTrace {
 
     // --- the rows -----------------------------------------------------------------------------------------------------
 
-    private static Map<String, String> row(String result, String measured, String source, String advanced) {
+    private static Map<String, String> row(String result, String measured, String source, String read, String advanced) {
         Map<String, String> row = new HashMap<>();
         row.put("result", result);
         row.put("measured", measured);
         row.put("source", source);
-        row.put("source_read", UNDATED);
+        row.put("source_read", read);
         row.put("advanced", advanced);
         return row;
     }
@@ -1396,7 +1399,7 @@ final class GapsAdbTrace {
                 + "; " + adbNotification(boots)
                 + (api >= 36 ? "; Advanced Protection off, its default (Intrusion Logging not on, and not read)" : "")
                 + "; " + covariates(boots);
-        Map<String, String> row = row(result, measured, change.equals("install") ? INSTALL_SOURCE : SOURCE, ADVANCED_SAYS);
+        Map<String, String> row = row(result, measured, change.equals("install") ? INSTALL_SOURCE : SOURCE, SOURCE_READ, ADVANCED_SAYS);
         row.put("part", change);
         if (names && !judgedNaming.isEmpty() && judgedNaming.stream().allMatch(d -> d.documented != null)) {
             row.put(GapsRows.NO_STOP, "its only differences that name adb are documented");
@@ -1474,7 +1477,7 @@ final class GapsAdbTrace {
                         + (listed.equals("yes") ? (installer.equals("none") ? ", and lists the installee with no installer of record" : ", and lists the installee with an installer")
                                 : ", and does not list the installee")
                         + "; never says which grant, access or install came over adb";
-        Map<String, String> row = row(result, measured, ADVANCED_SOURCE, shown);
+        Map<String, String> row = row(result, measured, ADVANCED_SOURCE, UNDATED, shown);
         row.put("part", "advanced");
         // Advanced's audit that does not say is Advanced's own screen (route 3), not an exposure: no trigger.
         if (control && !says) row.put(GapsRows.NO_STOP, "Advanced's audit does not say what ADR 0048's amendment says it shows");

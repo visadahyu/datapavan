@@ -14,12 +14,19 @@
     lab/phone-checks.py networks UID  <DUMP     "vpns=<n> ours=<yes|late|no> iface=<the observer's own interface or -> default=<kind>",
                                                 from "dumpsys connectivity"; "late" is the observer's VPN, not up yet
     lab/phone-checks.py observer      <DUMP     the observer's own state, one line, from its dump
+    lab/phone-checks.py rows          <ANSWER   "none", "one", "more" or "unread", from "content query --projection _id"
+    lab/phone-checks.py readings T0 CONFIRMED <LINES    the readings of indicators (lab/run-phone-attended.sh), their times in milliseconds
+                                                since the phone's second T0; a line of any other shape is "reading kind=unread". Whether
+                                                another app's toast was there is said, never how many, and only after CONFIRMED, the time
+                                                of the person's tap: before it that would tell of the owner's phone and nothing of the reads
     lab/phone-checks.py install APK SECONDS     installs one app for the phone's first user: "Success", or Android's own code for a
                                                 refusal, and nothing else that adb said (GAPS_ADB, GAPS_SERIAL)
-    lab/phone-checks.py log OUT SINCE           the lab's apps' lines, streamed into OUT (GAPS_ADB, GAPS_SERIAL)
+    lab/phone-checks.py log OUT SINCE [attended]    the lab's apps' lines, streamed into OUT (GAPS_ADB, GAPS_SERIAL); with
+                                                "attended" the fixture's too, and the behaviours that a person confirms
 
 Each prints a verdict and nothing of what it read: no address, no package, no network's name, no serial. A dump that does
-not hold what is looked for is "unread", which the runner takes as a refusal.
+not hold what is looked for is "unread", which the runner takes as a refusal. An error of the script's own is told by its
+kind alone, never with the text it was at.
 """
 import ctypes
 import importlib.util
@@ -210,26 +217,76 @@ def install(apk, seconds):
     return 1
 
 
+def rows(text):
+    """How many rows an answer of "content query --projection _id" lists; "unread" for anything it does not say so."""
+    lines = [line for line in text.replace("\r", "").splitlines() if line.strip()]
+    if lines == ["No result found."]:
+        return "none"
+    if not lines or not all(re.fullmatch(r"Row: \d+ _id=\d+", line) for line in lines):
+        return "unread"
+    return "one" if len(lines) == 1 else "more"
+
+
+READINGS = {"toast": ("control", "fixture", "system", "other"), "bar": ("lab", "mic", "fixture"),
+            "notifications": ("probe", "fixture", "named")}
+
+
+# What tells of apps that are not the lab's: said as there or not.
+OTHERS = ("system", "other", "mic", "named")
+
+
+def readings(text, since, confirmed):
+    """The lines of the readers on the phone, each "<kind> <began> <ended> read=<n> <what>=<n> ..." with the phone's clock as
+    "date +%s.%N" gives it. A clock without its fraction is taken as widely as it may be: a second's start, a second's end."""
+    out = []
+    number = {}
+    for line in text.replace("\r", "").splitlines():
+        words = line.split()
+        if not words:
+            continue
+        said = "reading kind=unread"
+        kind = words[0]
+        names = ("read",) + READINGS.get(kind, ())
+        pairs = [w.split("=", 1) for w in words[3:]]
+        clocks = [re.fullmatch(r"(\d{10})(?:\.(\d{9}))?(?:\.%?N)?", w) for w in words[1:3]]
+        if kind in READINGS and len(words) == 3 + len(names) and all(clocks) and all(len(p) == 2 and p[1].isdigit() for p in pairs) \
+                and tuple(p[0] for p in pairs) == names:
+            began, ended = [(int(c.group(1)) - since) * 1000 + (int(c.group(2)) // 1000000 if c.group(2) else 0) for c in clocks]
+            if clocks[1].group(2) is None:
+                ended += 999
+            number[kind] = number.get(kind, 0) + 1
+            if 0 <= began <= ended < 3600000:
+                counts = " ".join(f"{n}={'-' if kind == 'toast' and n in OTHERS and ended <= confirmed else min(int(v), 1 if n in OTHERS else 9)}" for n, v in pairs[1:])
+                said = f"reading kind={kind} n={number[kind]} from={began} to={ended} read={'yes' if int(pairs[0][1]) else 'no'} {counts}"
+        out.append(said)
+    return "\n".join(out)
+
+
 BEHAVIOURS = ("proc-net", "vpn-seen", "loopback", "short-lived", "carried-by-system")
+# What the sessions with a person beside the phone log besides: two behaviours of the probe's, and the fixture.
+ATTENDED = ("appops-closed", "indicators")
 LINE = re.compile(r"^\s*(\d+\.\d+)\s+(\d+)\s+(\d+)\s+([A-Z])\s+(\S+?)\s*:\s(.*)$")
 
 
-def log(out, since):
+def log(out, since, attended=False):
     """The probe's lines from the phone's log since a time of the phone's own clock. The log is never cleared. The stream
     starts again from the same time when the cable is cut, and a line already read (its time, process and text) is not
     written twice. A line that holds anything the privacy check does not allow is never written: its place says so."""
     check = privacy()
+    begins = {"GapsProbe": tuple(b + " " for b in BEHAVIOURS + (ATTENDED if attended else ()))}
+    if attended:
+        begins["GapsFixture"] = ("fixture ",)
     seen = set()
     child = [None]
     parent = os.getppid()
     ends_with_the_runner(child)
     with open(out, "a", encoding="utf-8") as f:
         while os.getppid() == parent:
-            child[0] = subprocess.Popen([os.environ["GAPS_ADB"], "-s", os.environ["GAPS_SERIAL"], "logcat", "-v", "epoch", "-T", since, "-s", "GapsProbe:I"],
+            child[0] = subprocess.Popen([os.environ["GAPS_ADB"], "-s", os.environ["GAPS_SERIAL"], "logcat", "-v", "epoch", "-T", since, "-s"] + [tag + ":I" for tag in begins],
                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace")
             for line in child[0].stdout:
                 m = LINE.match(line.rstrip("\r\n"))
-                if not m or m.group(5) != "GapsProbe" or not m.group(6).startswith(tuple(b + " " for b in BEHAVIOURS)):
+                if not m or not m.group(6).startswith(begins.get(m.group(5), "\0")):
                     continue
                 key = (m.group(1), m.group(2), m.group(3), m.group(6))
                 if key in seen:
@@ -266,13 +323,23 @@ def main(args):
         print(observer(sys.stdin.read()))
     elif what == "install" and len(args) == 3:
         return install(args[1], int(args[2]))
-    elif what == "log" and len(args) == 3:
-        log(args[1], args[2])
+    elif what == "rows":
+        print(rows(sys.stdin.read()))
+    elif what == "readings" and len(args) == 3:
+        print(readings(sys.stdin.read(), int(args[1]), int(args[2])))
+    elif what == "log" and (len(args) == 3 or args[3:] == ["attended"]):
+        log(args[1], args[2], len(args) == 4)
     else:
         print(__doc__, file=sys.stderr)
         return 2
     return 0
 
 
+def quiet(kind, *_):
+    """An error's kind alone: its message may hold what was read (a number that is none, a name)."""
+    print(f"phone-checks: a reading failed ({kind.__name__})", file=sys.stderr)
+
+
 if __name__ == "__main__":
+    sys.excepthook = quiet
     sys.exit(main(sys.argv[1:]))

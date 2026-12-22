@@ -1,6 +1,10 @@
 # 0044. UDP mapping, budgets for each app, and the engine's smaller gaps
 
 - Status: Accepted (by the maintainer on 2026-11-12)
+- Amended by the maintainer on 2026-12-22: the tunnel is never set up again for another MTU; it starts with the narrowest
+  first hop met in its latest two runs. And what this record said of a tunnel set up again, that nothing leaves outside
+  it meanwhile, is not so on Android (decision 5's proposal and units 12 and 12b; «بله، با تکمیل ها», "yes, with the
+  additions", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
 - Date: 2026-11-12
 
 ## Context
@@ -163,13 +167,11 @@ maintainer is recorded).**
     advertisements set.
   - The tunnel takes the smaller of the two values, never below 1280 or above 1500. It takes 1500 when neither
     socket answers.
-  - When a network change brings another value, the tunnel is set up again, as for an address clash (ADR 0041), and
-    make-before-break: the new tunnel is established while the engine still runs, so that nothing leaves outside the
-    tunnel meanwhile. Where its addresses stay and Android keeps the same VPN network (the apps the service hands its
-    `Builder` are the same, in the same order), the running engine goes on with the new tunnel and keeps its flows,
-    chain and all (unit 12b); a setup with other addresses or on a new VPN network starts a new engine, which goes on
-    with the one before's chain from its first packet. Within one network a lower value is taken at once and a higher
-    one only 10 minutes after the last setup, so that a flapping route cannot set the tunnel up again and again.
+  - *Amended on 2026-12-22.* The tunnel starts with the smaller of that value and the narrowest first hop met in its
+    latest two runs, and no network changes it while it runs: each setup again has a moment in which Android lets the
+    apps inside go out directly. Until the next start, a datagram larger than a narrower network's first hop goes out in
+    fragments, made by the engine's kernel. As first built, a network that brought another value had the tunnel set up
+    again, make-before-break, as for an address clash (ADR 0041).
   - Android's `Builder` takes one MTU for both IP versions, so the wider version meets the narrower one's MTU.
   - The app's own kernel then meets the first hop as it would without the VPN: it fragments the datagram or refuses
     it, by its socket's own setting. `LinkProperties.getMtu()` is 0 on most networks, so it is not used.
@@ -661,7 +663,8 @@ maintainer is recorded).**
   default socket fails its next call with `EMSGSIZE` and loses that datagram, an IPv6 socket set to
   `IPV6_PMTUDISC_OMIT` loses every one, and `PROBE` and `INTERFACE` sockets lose them silently. The engine keeps no
   probe of the first hop and no table of learned MTUs.
-- **The tunnel's MTU follows the network beneath** (Kotlin, `TunnelMtu`, `NetworkVpnService`).
+- **The tunnel's MTU follows the network beneath** (Kotlin, `TunnelMtu`, `NetworkVpnService`). *Only at its start since
+  2026-12-22: the measure stays as told here, and what is said of a setup again for it is history.*
   - A UDP socket of each IP version is bound to the network beneath (`Network.bindSocket`, or `protect` where that is
     refused or before any network is followed), connected toward an address only a default route covers, port 9
     (connecting sends nothing), and its `IP_MTU` read. The address is drawn anew at each measure, from 192.0.2.2 to
@@ -687,7 +690,9 @@ maintainer is recorded).**
     again.
   - The service's dump prints `mtu <chosen> first-hop <IPv4> <IPv6>`. Kotlin does not report the network's MTU to
     the engine, which has no use for it.
-- **The tunnel is set up again make-before-break** (re-review, major 1). Were the engine and the tunnel closed
+- **The tunnel is set up again make-before-break** (re-review, major 1). *Corrected on 2026-12-22: on Android a moment is
+  left all the same, "Why no window is left" below notwithstanding, and no MTU asks for it any more (the section of that
+  day).* Were the engine and the tunnel closed
   before `establish()`, Android would tear the VPN network down, and the apps, chained ones included, would go out
   directly until the new one was up, against W6's "nothing of a chained app goes out directly", or lose their
   traffic under "block connections without VPN". A new MTU, an address clash (ADR 0041), a change of the apps left
@@ -710,7 +715,8 @@ maintainer is recorded).**
   - with other addresses or on a new VPN network the engine's flows begin anew; otherwise unit 12b hands the new
     tunnel to the running engine, which keeps them;
   - the debug list of apps the end-to-end test sends through the tunnel holds for every setup of a run.
-  - **Why no window is left, and what that rests on.** Read in AOSP's `Vpn.java` (main, 2026-11-15): `establish()`
+  - **Why no window is left, and what that rests on.** *Not so, as measured on 2026-12-22: the code read here is right, and
+    what `ConnectivityService` and netd do with it was not read.* Read in AOSP's `Vpn.java` (main, 2026-11-15): `establish()`
     called while a VPN interface is up keeps the VPN network and updates its link properties in place when
     `allowBypass` and the allowed and disallowed apps are unchanged, as for a new MTU or new addresses
     (`updateLinkPropertiesInPlaceIfPossible`); otherwise, as when the apps left out change, it connects a new network
@@ -831,7 +837,9 @@ maintainer is recorded).**
   - an app's TCP fragments are put together too and handled as any segment; Android's stack sizes its segments to
     the tunnel, so they are rare.
 
-**Unit 12b, the engine keeps its flows when the tunnel is set up again (2026-11-16).**
+**Unit 12b, the engine keeps its flows when the tunnel is set up again (2026-11-16).** *Since 2026-12-22 no MTU sets the
+tunnel up again, and nothing else does with the same addresses and apps, so the debug builds' `setup-again` alone takes
+this way; other addresses and another list of apps start a new engine, as told below.*
 - **A tunnel set up again with the same addresses, on the VPN network Android kept, goes to the running engine,** as
   for a new MTU. The engine goes on with the new tunnel, and no TCP connection or UDP mapping of any app ends with the
   setup: it keeps everything, its NAT, TCP connections and listeners, UDP mappings, ping sockets, the reassembler,
@@ -2397,3 +2405,84 @@ the log's row.
   other bounds, a quarter of each to one app, the heaviest giving way past the bound itself; `told_late`, the 52nd
   counter, counts the seconds, and segments with no count, placed as told too late. `COUNTERS` is 52.
 
+## Amended by the maintainer on 2026-12-22: the tunnel's MTU, and what a tunnel set up again lets out
+
+«بله، با تکمیل ها» ("yes, with the additions"), to the coordinator's proposal, after BH4's spike measured what leaves
+while the tunnel is set up again. This amendment was drafted with AI help.
+
+**What was wrong.** This record, DESIGN and the code said that a tunnel set up again make-before-break leaves no moment in
+which an app inside goes out directly. Android leaves one:
+
+| On Google's images of Android 10 to 13, 15 and 16 (run 51009439922), six setups a case | Without the VPN, each time | Sent outside the tunnel |
+|---|---|---|
+| The list of apps left out changes | 57 to 309 ms | 2.9 to 6.0 MB by TCP, 0.2 to 0.6 MB by UDP |
+| The list is kept, as for a new MTU | 0 to 94 ms | 17 to 113 kB by UDP; on Android 15 also 524 kB handed to TCP |
+| Either, with "Block connections without VPN" on | 0 to 821 ms, with no network | nothing by TCP or UDP |
+
+Read in AOSP's code of Android 10 to 16 (`Vpn.java`, `ConnectivityService.java`, netd's `RouteController` and
+`NetworkController`):
+- **The list changes:** the new VPN network waits for an answer of the network stack's own process before its rules are set,
+  and the old one's are taken away at once. `Vpn.java` says in its own comment that a seamless handover is not supported
+  there.
+- **The list is kept:** `establish` takes the old interface down as it returns, and the routes into the new one are set
+  after, on another thread.
+- In that moment an app's packets fall to the network beneath, and so do its lookups. No call or order of calls that Android
+  offers an app avoids it.
+- **"Block connections without VPN"** stops the apps' TCP and UDP in it. It is no complete guard: Mullvad reported in 2024
+  that lookups can leave outside a VPN that is set up again with that switch on ([its
+  post](https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android)), and netd marks its resolver's
+  sockets as ones a VPN's rules do not hold (`getNetworkForDnsLocked`, Android 10 to 16). Its report names an app that is
+  force-stopped or crashes as well, and the code asks nothing of how long the VPN is off: so lookups can go out for all of that
+  time, and the setup checklist says so (the review of 2026-12-23).
+
+So the tunnel is set up again as seldom as can be.
+
+**The MTU.**
+- The tunnel starts with the smaller of the first hop's MTU, measured as before, and the narrowest first hop met in its
+  latest two runs, within 1,280 and 1,500. No network changes it while it runs. A setup made for another reason takes the
+  narrowest met since too.
+- **What is kept:** two numbers, the narrowest below 1,500 met in this run and in the one before (`TunnelState`), in the
+  section of the sealed settings that holds Android's VPN settings as last read (ADR 0047), with no network named and no
+  time. A network not met for two runs is forgotten, so that one very narrow network does not cost speed for good. A wipe
+  takes them; ADR 0047's switch does not.
+- **What it costs.**
+  - Until the next start on a narrower network than any met, an app that forbids fragments is not told that its datagram
+    is larger than the first hop: the engine's kernel sends it in fragments. The network lab shows that every datagram
+    arrives (`at_the_tunnels_mtu_every_socket_reaches_a_narrower_network`). TCP ends at the engine and is not concerned.
+  - On a wider network, the apps' kernels cut to the narrower MTU. In the network lab, a TCP transfer through the engine
+    took 3 % more processor time at 1,472, the most that IPv4 has on an IPv6-only network (464XLAT), 4 % at 1,440 and 12 %
+    at 1,280 than at 1,500 (the median of 15 transfers each way, on the development computer while it was busy). What it
+    does to the speed is not measured, there or on a phone.
+  - Any app can read the tunnel's MTU, as it could before. On a wide network it now shows the narrowest met of late, a
+    number that many operators share, where it showed the network's own.
+- **Not taken:** 1,280 on every phone, which costs that 12 % everywhere; 1,500 on every phone, with which such an app is
+  never told; and a number kept for good.
+
+**A setup that would change nothing is not made** (`TunnelSetup.changesNothing`): the same addresses and the same apps, as
+when an app is left out and taken back before the first was done, or a list changes while every app is held.
+
+**What still sets the tunnel up again:** another list of apps left out, all its changes at once and at a quiet moment (ADR
+0041, amended the same day), a network that uses the tunnel's addresses (ADR 0041), the end of a hold with apps left out
+(ADR 0047), and below Android 17, around each update of Advanced, its routes put in halves and made whole again, with the list
+and the addresses kept (ADR 0034, amended the same day).
+
+**"Now" says each stretch without the tunnel, with its length** (`Stretches`): a setup again, a death of the process, an update,
+the user's stop, and another VPN in its place.
+- **How long a setup again leaves apps outside** is seen as an app sees it: from before it until the tunnel held for 1.5 s, a
+  new socket every 2 ms, by whether it gets the tunnel's address. It is connected toward 192.0.2.0/24, which sends nothing.
+- **After a death or an update** the new process asks Android when the old one ended. Android 10 keeps no such record, and the
+  view says that the length is not known.
+- **Kept in the process's memory alone,** the latest twenty, with no app and no destination. A process that dies twice, or after
+  the user's stop, leaves some unsaid. A wipe takes them; under ADR 0047's profile the ones before a screen-off go with it, and
+  one while the screen was off stays, since the user did nothing then.
+- **Not measured yet:** how near these lengths are to what an app saw. `lab/handover` sets both side by side and fails where the
+  app saw a stretch of 20 ms or more that "Now" does not say; its runs before this change have no such line.
+
+**Android's own block.** The setup checklist advises "Block connections without VPN" only where no app is left out, and says its
+price beside it: no internet while the tunnel is set up again, some lookups of names that may still go out then, and none at
+all for an app left out later.
+
+**The check.** `lab/handover` (`.github/workflows/handover.yml`) runs on CI's versions of Android and reads from the
+emulator's own capture what left the virtual phone. Nothing may leave while the tunnel is left alone, while the same list
+is asked for again and while narrower networks are met, and the next start must have the narrowest; what the other setups,
+a killed process and an update of Advanced let out is measured.
