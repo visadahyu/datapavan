@@ -38,6 +38,11 @@ enum class RecordOp(val op: String) {
 /**
  * One app's entry for one operation, as Android's record gives it: whether it runs now, and for each state of the app
  * (`AppOpsManager.UID_STATE_*`) the time of its last access and that access's duration (for a running one, to now).
+ *
+ * [parts] are the same accesses told apart: by state, by who made them (`OP_FLAG_*`: the app itself, or one for it, as
+ * Android's audio server is from Android 12) and by attribution tag (Android 11 and later). Android answers "the last
+ * access of a state" with the one that **began** last, so that a short access hides a longer one that began before it and
+ * ended after: an app could hide its recording by noting the operation for itself while it records.
  */
 data class RecordEntry(
     val app: String,
@@ -48,7 +53,11 @@ data class RecordEntry(
     val foreground: Access?,
     val background: Access?,
     val states: List<Pair<Int, Access>>,
+    val parts: List<Part> = emptyList(),
 ) {
+    /** One access apart; [tag] is the place of its attribution tag among the entry's, never its name. */
+    data class Part(val state: Int, val flag: Int, val tag: Int, val access: Access)
+
     /**
      * One access. [time] is its start while it runs, and after on Android 11 and later; on Android 10 an access that ended
      * is stamped with its end. [duration] is -1 where Android keeps none, and on Android 10 an impossible negative number
@@ -122,6 +131,9 @@ class OpsReader(
         /** `AppOpsManager.OP_FLAGS_ALL`: the app's own accesses and those made for it or by it for another. */
         const val FLAGS_ALL = 0x1f
 
+        /** Each of those flags apart: `OP_FLAG_SELF`, trusted and untrusted proxy, trusted and untrusted proxied. */
+        val FLAGS = listOf(1, 2, 4, 8, 16)
+
         /** `AppOpsManager.UID_STATE_*`, Android 10 and later: persistent to cached. */
         val STATES = listOf(100, 200, 300, 400, 500, 600, 700)
 
@@ -133,6 +145,23 @@ class OpsReader(
 
         private fun access(time: Any?, duration: Any?): RecordEntry.Access? =
             (time as Long).takeIf { it > 0 }?.let { RecordEntry.Access(it, (duration as? Long) ?: -1) }
+
+        /** The accesses of an `OpEntry` apart; before Android 11, which has no attribution tags, those of the entry itself. */
+        private fun parts(entry: Any): List<RecordEntry.Part> {
+            val tagged = try {
+                (call(entry, "getAttributedOpEntries") as Map<*, *>).entries.sortedBy { it.key?.toString().orEmpty() }.mapNotNull { it.value }
+            } catch (e: NoSuchMethodException) {
+                listOf(entry)
+            }
+            return tagged.flatMapIndexed { tag, attributed ->
+                STATES.flatMap { state ->
+                    FLAGS.mapNotNull { flag ->
+                        access(call(attributed, "getLastAccessTime", state, state, flag), call(attributed, "getLastDuration", state, state, flag))
+                            ?.let { RecordEntry.Part(state, flag, tag, it) }
+                    }
+                }
+            }
+        }
 
         /**
          * The entries of an answer: a list of `AppOpsManager.PackageOps`, each with its `OpEntry` list, read through the
@@ -157,6 +186,7 @@ class OpsReader(
                         access(call(entry, "getLastAccessTime", state, state, FLAGS_ALL), call(entry, "getLastDuration", state, state, FLAGS_ALL))
                             ?.let { state to it }
                     },
+                    parts = parts(entry),
                 )
             }
         }
@@ -194,8 +224,9 @@ class OpsTimeline(private val name: (RecordEntry) -> String?) {
 
     private fun same(a: RecordEntry, b: RecordEntry): Boolean = when {
         a.running != b.running || a.mode != b.mode -> false
-        a.running -> a.states.map { it.first to it.second.time } == b.states.map { it.first to it.second.time }
-        else -> a.states == b.states
+        a.running -> a.states.map { it.first to it.second.time } == b.states.map { it.first to it.second.time } &&
+            a.parts.map { it.copy(access = it.access.copy(duration = 0)) } == b.parts.map { it.copy(access = it.access.copy(duration = 0)) }
+        else -> a.states == b.states && a.parts == b.parts
     }
 }
 
@@ -203,11 +234,12 @@ class OpsTimeline(private val name: (RecordEntry) -> String?) {
 object OpsFormat {
     private fun access(access: RecordEntry.Access?) = access?.let { "${it.time}:${it.duration}" } ?: "-"
 
-    /** `states=` holds each state's last access as `STATE:TIME:DURATION`, comma-separated. */
+    /** `states=` holds each state's last access as `STATE:TIME:DURATION`, comma-separated; `parts=`, `STATE/FLAG/TAG:TIME:DURATION`. */
     fun entry(entry: RecordEntry, shown: String): String =
         "op=${entry.op.word} app=$shown uid=${if (shown == entry.app) entry.uid else "-"} mode=${entry.mode ?: "-"} " +
             "running=${entry.running} fg=${access(entry.foreground)} bg=${access(entry.background)} " +
-            "states=" + entry.states.joinToString(",") { "${it.first}:${access(it.second)}" }.ifEmpty { "-" }
+            "states=" + entry.states.joinToString(",") { "${it.first}:${access(it.second)}" }.ifEmpty { "-" } +
+            " parts=" + entry.parts.joinToString(",") { "${it.state}/${it.flag}/${it.tag}:${access(it.access)}" }.ifEmpty { "-" }
 
     fun answer(answer: OpsReader.Answer, label: String, time: Long, pid: Int, forced: Boolean, tookUs: Long): String =
         "sensor-ops-read label=$label at=$time pid=$pid grant=${answer.granted} forced=$forced op=${answer.op.word} " +

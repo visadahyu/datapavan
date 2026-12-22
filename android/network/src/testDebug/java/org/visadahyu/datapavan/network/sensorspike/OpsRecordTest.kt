@@ -17,6 +17,8 @@ class OpsRecordTest {
     ) {
         private fun newest(range: IntRange) = states.filterKeys { it in range }.values.maxByOrNull { it.first }
 
+        // The accesses of these states are the app's own (OP_FLAG_SELF), as Android 10's and 11's are.
+
         fun getOpStr() = op
         fun getMode() = 0
         fun isRunning() = running
@@ -24,11 +26,37 @@ class OpsRecordTest {
         fun getLastForegroundDuration(flags: Int) = newest(100..500).takeIf { flags == 31 }?.second ?: -1L
         fun getLastAccessBackgroundTime(flags: Int) = newest(501..700).takeIf { flags == 31 }?.first ?: -1L
         fun getLastBackgroundDuration(flags: Int) = newest(501..700).takeIf { flags == 31 }?.second ?: -1L
-        fun getLastAccessTime(from: Int, to: Int, flags: Int) = newest(from..to).takeIf { flags == 31 }?.first ?: -1L
-        fun getLastDuration(from: Int, to: Int, flags: Int) = newest(from..to).takeIf { flags == 31 }?.second ?: -1L
+        fun getLastAccessTime(from: Int, to: Int, flags: Int) = newest(from..to).takeIf { flags and 1 != 0 }?.first ?: -1L
+        fun getLastDuration(from: Int, to: Int, flags: Int) = newest(from..to).takeIf { flags and 1 != 0 }?.second ?: -1L
     }
 
-    class FakeApp(private val name: String, private val uid: Int, private vararg val ops: FakeEntry) {
+    /** One access by its state and flag, of an `AttributedOpEntry`. */
+    data class Made(val state: Int, val flag: Int, val time: Long, val duration: Long)
+
+    /** An `AttributedOpEntry` (Android 11 and later): of the accesses asked for, the one that began last. */
+    class FakeTag(private val made: List<Made>) {
+        fun last(from: Int, to: Int, flags: Int) = made.filter { it.state in from..to && it.flag and flags != 0 }.maxByOrNull { it.time }
+        fun getLastAccessTime(from: Int, to: Int, flags: Int) = last(from, to, flags)?.time ?: -1L
+        fun getLastDuration(from: Int, to: Int, flags: Int) = last(from, to, flags)?.duration ?: -1L
+    }
+
+    /** An `OpEntry` of Android 11 and later, which answers over all its tags as each does. */
+    class FakeTaggedEntry(private val op: String, private val tags: Map<String?, FakeTag>) {
+        private fun last(from: Int, to: Int, flags: Int) = tags.values.mapNotNull { it.last(from, to, flags) }.maxByOrNull { it.time }
+
+        fun getOpStr() = op
+        fun getMode() = 0
+        fun isRunning() = false
+        fun getLastAccessForegroundTime(flags: Int) = last(100, 500, flags)?.time ?: -1L
+        fun getLastForegroundDuration(flags: Int) = last(100, 500, flags)?.duration ?: -1L
+        fun getLastAccessBackgroundTime(flags: Int) = last(501, 700, flags)?.time ?: -1L
+        fun getLastBackgroundDuration(flags: Int) = last(501, 700, flags)?.duration ?: -1L
+        fun getLastAccessTime(from: Int, to: Int, flags: Int) = last(from, to, flags)?.time ?: -1L
+        fun getLastDuration(from: Int, to: Int, flags: Int) = last(from, to, flags)?.duration ?: -1L
+        fun getAttributedOpEntries() = tags
+    }
+
+    class FakeApp(private val name: String, private val uid: Int, private vararg val ops: Any) {
         fun getPackageName() = name
         fun getUid() = uid
         fun getOps() = ops.toList()
@@ -97,13 +125,43 @@ class OpsRecordTest {
         assertEquals(RecordEntry.Access(900, 10), entry.background)
         assertEquals(listOf(200, 400, 700), entry.states.map { it.first })
         assertEquals(
-            "op=record_audio app=app uid=10007 mode=0 running=true fg=1300:50 bg=900:10 states=200:1000:300,400:1300:50,700:900:10",
+            "op=record_audio app=app uid=10007 mode=0 running=true fg=1300:50 bg=900:10 states=200:1000:300,400:1300:50,700:900:10 " +
+                "parts=200/1/0:1000:300,400/1/0:1300:50,700/1/0:900:10",
             OpsFormat.entry(entry, "app"),
         )
         // A mode set, or a refusal, with no access: an entry, with nothing in it.
         val empty = reader { listOf(FakeApp("app", 1, FakeEntry(mic))) }.ask(RecordOp.MICROPHONE).entries.single()
         assertNull(empty.newest)
-        assertEquals("op=record_audio app=app uid=1 mode=0 running=false fg=- bg=- states=-", OpsFormat.entry(empty, "app"))
+        assertEquals("op=record_audio app=app uid=1 mode=0 running=false fg=- bg=- states=- parts=-", OpsFormat.entry(empty, "app"))
+    }
+
+    @Test
+    fun anAccessHiddenByAShorterOneThatBeganLaterIsToldApart() {
+        // The audio server's access for the app, 1000 to 6000; the app's own note and short access while it ran, and one
+        // under a tag of its own.
+        val entry = reader {
+            listOf(
+                FakeApp(
+                    "app", 10_007,
+                    FakeTaggedEntry(
+                        mic,
+                        linkedMapOf(
+                            null to FakeTag(listOf(Made(200, 8, 1_000, 5_000), Made(200, 1, 2_000, 100))),
+                            "tag" to FakeTag(listOf(Made(200, 1, 3_000, -1))),
+                        ),
+                    ),
+                ),
+            )
+        }.ask(RecordOp.MICROPHONE).entries.single()
+        assertEquals("Android's one answer for the state", listOf(200 to RecordEntry.Access(3_000, -1)), entry.states)
+        assertEquals(
+            listOf(
+                RecordEntry.Part(200, 1, 0, RecordEntry.Access(2_000, 100)), RecordEntry.Part(200, 8, 0, RecordEntry.Access(1_000, 5_000)),
+                RecordEntry.Part(200, 1, 1, RecordEntry.Access(3_000, -1)),
+            ),
+            entry.parts,
+        )
+        assertTrue("the tag's name is never said", "tag" !in OpsFormat.entry(entry, "app"))
     }
 
     @Test
@@ -137,6 +195,10 @@ class OpsRecordTest {
         assertTrue(ended[0], " running=false " in ended[0])
         assertEquals("sensor-ops-change at=2500 prev=2000 op=record_audio app=b gone=true", ended[1])
         assertTrue("each operation has its own readings", timeline.read(2_600, RecordOp.CAMERA, emptyList()).isEmpty())
+        // The same answer for the state, another access behind it: a change.
+        val hiding = entry("c", false, Triple(200, 5, 5))
+        timeline.read(3_000, op, listOf(hiding))
+        assertEquals(1, timeline.read(3_500, op, listOf(hiding.copy(parts = listOf(RecordEntry.Part(200, 8, 0, RecordEntry.Access(1, 9)))))).count { "app=c" in it })
     }
 
     @Test
