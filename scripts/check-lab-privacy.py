@@ -48,17 +48,22 @@ ALLOWED4 = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "127.0.0.0/8", "192.
 PHONE_ADDRESSES = {"10.0.2.2", "10.222.0.1", "10.222.0.53", "127.0.0.1", "::1", "fd00:2:fd00:2:fd00:2:fd00:1"}
 LAB_PACKAGES = {"org.visadahyu.lab.gapsprobe", "org.visadahyu.lab.gapsprobe.peer", "org.visadahyu.lab.gapsobserver"}
 PHONE_PACKAGES = LAB_PACKAGES | {"com.android.resolv", "com.google.android.resolv"}
-ANY_IPV6 = re.compile(r"(?<![\w:.])([0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7})(?![\w:])")
-DOTTED = re.compile(r"(?<![\w.-])([a-z][a-z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)+)(?![\w-])")
+# An address of a phone is one wherever it stands in a word: after a slash, a letter or an underscore, which the probe puts in the
+# place of every space ("from_/192.168.1.5_(port_53)"). So four numbers or more joined by dots are read whole, whatever is around
+# them; and so is every run of hexadecimal digits and colons that has two colons or more. The emulators' patterns above leave
+# such words out, for their versions' sake.
+PHONE_IPV4 = re.compile(r"\d+(?:\.\d+){3,}")
+PHONE_COLONS = re.compile(r"[0-9a-fA-F:]*:[0-9a-fA-F]*:[0-9a-fA-F:]*")
+DOTTED = re.compile(r"(?<![\w.])([a-z][a-z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)+)(?![\w-])")
 UTC_DATE = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"
 FINGERPRINT = r"[\w.-]+/[\w.-]+/[\w.-]+:\d+/[\w.-]+/[\w.-]+:(?:user|userdebug)/(?:release|dev)-keys"
 PHONE_SHAPES = [
     ("a MAC address", re.compile(r"(?<![0-9a-fA-F:])[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}(?![0-9a-fA-F:])")),
-    ("a time of day", re.compile(r"(?<![\w.:])\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?![\w:])")),
+    ("a time of day", re.compile(r"(?<![\d.:])\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?![\w:])")),
     ("a time zone", re.compile(r"\b(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)/[A-Z]|\b(?:GMT|UTC)[+-]\d")),
-    ("a long number (an IMEI, an IMSI, a SIM's)", re.compile(r"(?<!\w)\d{14,}(?!\w)")),
+    ("a long number (an IMEI, an IMSI, a SIM's)", re.compile(r"\d{14,}")),
     ("a phone number", re.compile(r"\+\d{7,}")),
-    ("a serial's shape", re.compile(r"(?<![\w-])(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{8,20}(?![\w-])")),
+    ("a serial's shape", re.compile(r"(?<![A-Za-z0-9])(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{8,20}(?![A-Za-z0-9])")),
     ("a serial's or an identifier's shape", re.compile(r"(?<!\w)(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)(?:[0-9a-f]{8}|[0-9a-f]{16})(?!\w)")),
     ("an e-mail address", re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}")),
 ]
@@ -99,16 +104,16 @@ def phone_text(text, allowed_packages=PHONE_PACKAGES):
     text = re.sub(UTC_DATE, "DATE", text)
     # A run's name, "20261222T100000Z-loopback-...", is its UTC date.
     text = re.sub(r"(?<!\w)\d{8}T\d{6}Z(?=-)", "DATE", text)
+    # The probe writes a space as an underscore: a word beside one stands alone.
+    text = text.replace("_", " ")
     problems = []
-    for match in IPV4.finditer(text):
-        if match.group(1) not in PHONE_ADDRESSES:
+    for match in PHONE_IPV4.finditer(text):
+        if match.group(0) not in PHONE_ADDRESSES:
             problems.append("an IPv4 address that is not the lab's")
-    for match in ANY_IPV6.finditer(text):
-        try:
-            address = ipaddress.ip_address(match.group(1))
-        except ValueError:
-            continue
-        if str(address) not in PHONE_ADDRESSES:
+    for match in PHONE_COLONS.finditer(text):
+        # One colon at an end is the sentence's ("over ::1: yes"), two are the address's.
+        run = re.sub(r"(?<!:):$", "", re.sub(r"^:(?!:)", "", match.group(0)))
+        if run.count(":") >= 2 and run not in PHONE_ADDRESSES:
             problems.append("an IPv6 address that is not the lab's")
     for match in DOTTED.finditer(text):
         name = match.group(1)
@@ -434,6 +439,25 @@ PHONE_PLANTED = [
     ("probe.log", "vpn-seen none active transports=wifi dns=10.11.12.1"),
     ("probe.log", "vpn-seen none active transports=wifi addresses=192.168.1.5/24"),
     ("probe.log", "vpn-seen none active transports=wifi addresses=10.0.2.15/24"),
+    # An address inside a word, as an exception's text has it once its spaces are underscores.
+    ("probe.log", "loopback connect v4 error=/192.168.1.5"),
+    ("probe.log", "loopback connect v4 error=from_/192.168.1.5_(port"),
+    ("probe.log", "loopback connect v4 error=x_192.168.1.5"),
+    ("probe.log", "loopback connect v4 error=addr192.168.1.5x"),
+    ("probe.log", "loopback connect v4 error=failed_to_connect_to_/192.168.1.5:443"),
+    ("probe.log", "loopback connect v4 error=at_10.222.0.1.192.168.1.5"),
+    ("probe.log", "loopback connect v4 error=at_10.222.0.1.5"),
+    ("probe.log", "loopback connect v6 error=from_/fe80::1234:56ff:fe78:9abc_(port"),
+    ("probe.log", "loopback connect v6 error=x_fd12:3456:789a:1::5"),
+    ("probe.log", "loopback connect v6 error=addrsfe80::9abc%wlan0"),
+    ("probe.log", "loopback connect v6 error=[2a01:4f8:1:2::5]:443"),
+    ("probe.log", "loopback connect v6 error=x_::ffff:c0a8:105"),
+    ("probe.log", "vpn-seen none active handler=x_R00FAKE1234_y"),
+    ("probe.log", "vpn-seen none active handler=id-R00FAKE1234"),
+    ("probe.log", "vpn-seen none active handler=x-com.example.bank"),
+    ("probe.log", "vpn-seen none active handler=X_com.example.bank"),
+    ("probe.log", "vpn-seen none active handler=x_13:45:07_y"),
+    ("probe.log", "vpn-seen none active handler=n356789101234567"),
     ("probe.log", "vpn-seen inside active transports=vpn addresses=10.222.0.7/32"),
     ("probe.log", "vpn-seen none active transports=wifi addresses=fd12:3456:789a:1::5/64"),
     ("probe.log", "vpn-seen none active transports=wifi addresses=fe80::1234:56ff:fe78:9abc/64"),
