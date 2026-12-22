@@ -1,0 +1,53 @@
+# The shapes lab: offline tools
+
+For a research question (F2): can a steady small-packet upload be told from other steady uploads on the phone, without
+decrypting, from counts of packets and bytes per second, with a known error? [ADR
+0061](../../docs/decisions/0061-traffic-shapes-and-the-destination-split.md), decision 3, describes the statement; it is not
+built yet, and its release notes are to say that its error is not known.
+
+**Nothing here has measured an error.** The sessions these tools are tested on are made up by a program
+([synthetic.py](synthetic.py)): arithmetic with guessed sizes and pauses, which shows that the tools count and
+score as they should, and nothing about how often a rule is right about real traffic. Tables made from them say so in
+their first line. An error will be stated only from sessions recorded after the rules and their constants are registered.
+
+## From a trace to a table
+
+```
+python3 -I lab/shapes/shapes.py synthetic OUT          made-up sessions of every class
+python3 -I lab/shapes/shapes.py counts OUT/voice-20-0/trace-0.bin
+python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
+python3 -I lab/shapes/shapes.py score OUT/*
+python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
+lab/shapes/test.sh                                     the tools' tests, a few seconds
+lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
+```
+
+| File | What it is |
+|---|---|
+| [tracefile.py](tracefile.py) | The packet trace's format: one record a packet, its time, size, direction, flow and app; no address, name or payload |
+| [counters.py](counters.py) | The counts per app and second that ADR 0061 decision 1 describes, derived from a trace |
+| [rules.py](rules.py) | R1, a steady small-packet upload (ADR 0061, decision 3), and R0, two-way traffic (ADR 0060, decision 1, as accepted on 2026-12-15) |
+| [classes.py](classes.py) | The classes of traffic, each with its two labels: steady and small, and carrying audio |
+| [scoring.py](scoring.py) | A session's label and files, and the score table |
+| [intervals.py](intervals.py) | The table's 95 % intervals |
+
+Python with its own library alone, as the repository's other lab tools: the engine does not count packets per second
+yet, so there is no code of its to call, only accounting to follow.
+
+## What to know before reading a number
+
+- **The counts are a copy, tied to the engine.** The engine keeps bytes per second today
+  ([ADR 0046](../../docs/decisions/0046-live-activity.md)), not packets. `test.sh engine` runs its own code on
+  [testdata/engine-seconds.tsv](testdata/engine-seconds.tsv), and the Python tests read the same file: which second a count
+  falls in, and what a clock set back does, are the engine's. What counts as a packet has no engine code to be tied to.
+  Once ADR 0061 is built, its code replaces this copy, or a test of its own reads the same vectors with packets added.
+- **R1's constants are not the product's.** ADR 0061 gives a first window (30 seconds) and a first size (300 bytes). How
+  much of it must be small, how much the rate may vary, the least rate and how long a statement outlives a break are
+  marked "training" by `shapes.py rules`: the values here only let the tools run.
+- **R0 does not ship.** ADR 0060's amendment of 2026-12-21 took the traffic test out of what counts as a call.
+- **A row is one class, one condition and one family of senders.** The table has no total: a rate over several classes would
+  be that of the mix the lab chose.
+- **Held-out and external sessions** are read only with a registration's constants (`--registration`), and a held-out session
+  recorded before the registration is refused.
+- **A trace is never published.** The sizes of speech packets can tell what was said; the counts per second may be
+  published.
