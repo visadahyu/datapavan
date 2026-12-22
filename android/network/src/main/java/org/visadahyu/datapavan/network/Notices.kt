@@ -45,6 +45,12 @@ internal object Notices {
          * [LOST]'s, which names nothing either.
          */
         SETTINGS_LOST(7_204, R.string.lost_title, R.string.settings_lost_notice),
+
+        /**
+         * This phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0065): said once
+         * before the questions end and once when they have, with the lines the screens show ([show]'s words).
+         */
+        OWNERS(7_205, R.string.owners_title, R.string.owners_cure),
     }
 
     private const val CHANNEL = "network-unlock"
@@ -53,7 +59,7 @@ internal object Notices {
     private const val DNS_CHANNEL = "network-dns"
 
     /** Shows the notification [kind] while [on], and takes it away otherwise. */
-    fun show(context: Context, kind: Kind, on: Boolean) {
+    fun show(context: Context, kind: Kind, on: Boolean, words: String? = null) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!on) {
             manager.cancel(kind.id)
@@ -73,7 +79,7 @@ internal object Notices {
             },
         )
         val title = context.getString(kind.title)
-        val text = context.getString(kind.text)
+        val text = words ?: context.getString(kind.text)
         val open = PendingIntent.getActivity(
             context,
             kind.id,

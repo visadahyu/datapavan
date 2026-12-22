@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Strings waiting for the translation round of ADR 0030: Android 10's lost descriptors (ADR 0065). Held to ADR 0025's
+    words. They move to strings.xml with their translations.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="owners_title">This phone needs a system update, or a restart</string>
+    <string name="owners_cure">Google repaired an error in Android 10 in March 2020. A system update for this phone may hold the repair: look for one in Android\'s settings.</string>
+    <string name="owners_why">Each time Datapavan asks which app a connection belongs to, this phone\'s Android loses a little of the room it works in, and gets it back when the phone restarts. With none left, Android restarts by itself.</string>
+    <string name="owners_why_maybe">Datapavan can\'t read whether this phone\'s Android has the error. If it has, each question which app a connection belongs to costs Android a little of the room it works in, until the phone restarts. With none left, Android restarts by itself.</string>
+    <string name="owners_by">Restart the phone by %1$s. Then Datapavan stops asking, so that Android keeps its room.</string>
+    <string name="owners_today">Restart the phone today. Within a day Datapavan stops asking, so that Android keeps its room.</string>
+    <string name="owners_soon">Restart the phone in the next days. Datapavan stops asking before Android has no room left.</string>
+    <string name="owners_unseen">Another VPN app on this phone may have asked too since the phone started, which Datapavan can\'t see. Restart the phone once, so that the count is whole.</string>
+    <string name="owners_unnamed">New connections have no app name until the restart: none of your choices needs one.</string>
+    <string name="owners_then">From then until a restart, new connections have no app name.</string>
+    <string name="owners_then_tool">From then until a restart, every app\'s new connections go through your tool, also those of apps that went directly. The tool itself is outside Datapavan\'s tunnel meanwhile, and its own lookups go to the network.</string>
+    <string name="owners_then_tunnel">From then until a restart, every app\'s new connections go through your default WireGuard configuration, also those of apps that went directly.</string>
+    <string name="owners_then_nowhere">From then until a restart, apps have no connection: Datapavan can\'t tell which belong in your tool and which in a WireGuard configuration.</string>
+    <string name="owners_then_blocking">Trackers are then blocked in every app, also in browsers and where you allowed them.</string>
+    <string name="owners_stopped">Datapavan no longer asks Android which app a connection belongs to. New connections have no app name until the phone restarts.</string>
+    <string name="owners_stopped_tool">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, every app\'s new connections go through your tool. The tool itself is outside Datapavan\'s tunnel, and its own lookups go to the network.</string>
+    <string name="owners_stopped_tunnel">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, every app\'s new connections go through your default WireGuard configuration.</string>
+    <string name="owners_stopped_nowhere">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, apps have no connection: it can\'t tell which belong in your tool and which in a WireGuard configuration.</string>
+    <string name="owners_stopped_blocking">Trackers are blocked in every app until then, also in browsers and where you allowed them.</string>
+</resources>

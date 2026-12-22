@@ -434,10 +434,15 @@ class NetworkVpnService : VpnService() {
             // The tunnels' routes before the chain, from the store as it stands: an app the screen moved from the tool
             // to a configuration has its tunnel's route in the engine before it leaves the chain's list, so that it
             // never goes directly in between (fix round, security review M2).
-            ACTION_APPLY_CHAIN -> if (active) applyRoutes()
-            ACTION_APPLY_TUNNELS -> if (active) applyTunnels()
+            ACTION_APPLY_CHAIN -> if (active) applyRoutes().also { ownersTurn() }
+            ACTION_APPLY_TUNNELS -> if (active) applyTunnels().also { ownersTurn() }
             // A tap of the undo or the pause reads nothing again; a setting that changes what is covered reads all.
-            ACTION_APPLY_BLOCKING -> if (active) blocking.apply(full = intent.getBooleanExtra(EXTRA_FULL, true))
+            ACTION_APPLY_BLOCKING -> if (active) {
+                val full = intent.getBooleanExtra(EXTRA_FULL, true)
+                // A rule that needs a flow's app may have come or gone.
+                ownersRules()
+                blocking.apply(full = full)
+            }
             // The user's choice for one app changed (the proxy record's unit C): the store as it stands, by UID now.
             // And the choice "Send apps through this proxy" (S2): the engine's proxy is settled again.
             ACTION_APPLY_PROXIES -> if (active) {
@@ -1187,6 +1192,7 @@ class NetworkVpnService : VpnService() {
      * a tool that is not there leaves them waiting, not going directly.
      */
     private fun applyChain() {
+        ownersRules()
         val settings = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         val remembered = settings.lastTool
         fun uidOf(packageName: String): Int? = try {
@@ -1234,7 +1240,14 @@ class NetworkVpnService : VpnService() {
         }
         val password = settings.password().takeIf { known?.auth != "none" }
         val user = settings.user(remembered.packageName)
-        val apps = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
+        val chosen = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
+        // Once Android is no longer asked, every flow without a name goes through the tool, itself left out of the tunnel
+        // (ADR 0065, decision 5): -1 among the apps says so to the engine.
+        val apps = if (org.visadahyu.datapavan.network.owner.Owners.unnamedToTool) {
+            (chosen ?: installedUids()) + org.visadahyu.datapavan.network.blocking.Coverage.UNNAMED
+        } else {
+            chosen
+        }
         Engine.nativeChain(
             remembered.host,
             remembered.port,
@@ -1351,6 +1364,8 @@ class NetworkVpnService : VpnService() {
         // Debug builds: the routes part 1's check set through the dump's hook stay, now that the store's are handed
         // again on more occasions (a chain's change, an app installed); theirs win for their UIDs.
         val handed = (routes.toMap() + debugRoutes).toList()
+        routedByTunnel = handed.isNotEmpty()
+        ownersRules()
         Engine.nativeTunnelRoutes(
             handed.map { it.first }.toIntArray(),
             handed.map { it.second }.toIntArray(),
@@ -1658,6 +1673,7 @@ class NetworkVpnService : VpnService() {
         main.post {
             if (!active) return@post
             if (stranger) strangerState.value = true
+            org.visadahyu.datapavan.network.owner.Owners.portRefused()
             val now = android.os.SystemClock.elapsedRealtime()
             if (refusedSearchAt != 0L && now - refusedSearchAt < REFUSED_SEARCH_MS) return@post
             refusedSearchAt = now
@@ -1693,8 +1709,12 @@ class NetworkVpnService : VpnService() {
 
     private fun start(intent: Intent?) {
         if (active) return
-        // Before the first question to Android, which the engine's first flow asks.
-        org.visadahyu.datapavan.network.owner.Owners.begin(this)
+        // Before the first question to Android, which the engine's first flow asks (ADR 0065); and before this run clears
+        // that Android's VPN slot was taken from the last one.
+        val taken = SealedSettings.of(this).state == SealedSettings.State.OPEN && TunnelState.slotTaken(this)
+        org.visadahyu.datapavan.network.owner.Owners.toolIsOut = false
+        org.visadahyu.datapavan.network.owner.Owners.changed = { main.post(::ownersChanged) }
+        org.visadahyu.datapavan.network.owner.Owners.begin(this, taken)
         // C1: no tool is handed at a start before a search of this run confirmed its port's owner.
         toolConfirmed = false
         refusedSearchAt = 0L
@@ -1795,6 +1815,61 @@ class NetworkVpnService : VpnService() {
      * replaces a newer one. Android leaves the network callbacks as they are, so they are not registered
      * again.
      */
+    /**
+     * What the user chose that needs a flow's app, and what the questions about the tool's port and the network part's own
+     * address are told by, for [org.visadahyu.datapavan.network.owner.Owners]. Main thread only.
+     */
+    private fun ownersRules() {
+        val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        val tool = chain.lastTool
+        org.visadahyu.datapavan.network.owner.Owners.setting = org.visadahyu.datapavan.network.owner.Owners.Setting(
+            rules = org.visadahyu.datapavan.network.owner.OwnerStages.Rules(
+                tool = chain.on && (chain.allApps || chain.apps.isNotEmpty()),
+                tunnel = routedByTunnel,
+                blocking = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this).on,
+            ),
+            dns = setOf(InetAddress.getByName(addresses.dns4), InetAddress.getByName(addresses.dns6)),
+            port = tool?.let { InetSocketAddress(InetAddress.getByName(it.host), it.port) },
+            tool = tool?.packageName?.let { name ->
+                try {
+                    packageManager.getApplicationInfo(name, 0).uid
+                } catch (e: PackageManager.NameNotFoundException) {
+                    null
+                }
+            } ?: -1,
+        )
+    }
+
+    /** Whether any app is sent through a WireGuard configuration, as last handed to the engine. */
+    private var routedByTunnel = false
+
+    /**
+     * The questions to Android came to another stage, or the user is to be told ([Owners.changed]): said once, the tool taken
+     * out of the tunnel or back in where that changed, and the engine told what goes where now. Main thread only.
+     */
+    private fun ownersChanged() {
+        val owners = org.visadahyu.datapavan.network.owner.Owners
+        owners.news()?.let { view ->
+            val words = org.visadahyu.datapavan.network.owner.OwnerWords.lines(this, view).joinToString("\n\n")
+            Notices.show(this, Notices.Kind.OWNERS, true, words)
+        }
+        if (!active || held) return
+        ownersTurn()
+        applyChain()
+        blocking.apply(full = true)
+    }
+
+    /**
+     * The tool out of the tunnel, or back in, where that is not as it is to be (ADR 0065, decision 5): one set-up of the
+     * tunnel. At once for now; at a quiet moment, as a changed list of the apps left out waits for one, once that is here.
+     */
+    private fun ownersTurn() {
+        val owners = org.visadahyu.datapavan.network.owner.Owners
+        if (!active || held || owners.leavesTool == owners.toolIsOut) return
+        setUpAgain()
+        applyChain()
+    }
+
     private fun setUpAgain() {
         if (!active) return
         val before = setup
@@ -1896,7 +1971,12 @@ class NetworkVpnService : VpnService() {
             // VPN as their network (ADR 0041). Android allows either a list of apps inside or one of apps
             // outside, so the test's list above replaces this one. While every app is held (N5, ADR 0047 decision 7), none
             // is left out, so that none goes directly; the hold's release sets the tunnel up again with them.
-            disallowed = TunnelSetup.added(if (held) emptySet() else LeftOut.of(this).apps) { app ->
+            // The user's tool too, just before and while Android is no longer asked whose a flow is (ADR 0065, decision 5):
+            // its connections would come back into it without a name. The next start of the phone has it in again.
+            ownersRules()
+            val tool = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).lastTool?.packageName
+                ?.takeIf { !held && org.visadahyu.datapavan.network.owner.Owners.leavesTool }
+            disallowed = TunnelSetup.added(if (held) emptySet() else LeftOut.of(this).apps + setOfNotNull(tool)) { app ->
                 try {
                     builder.addDisallowedApplication(app)
                     true
@@ -1906,6 +1986,9 @@ class NetworkVpnService : VpnService() {
                 }
             }
         }
+        val userTool = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).lastTool?.packageName
+        org.visadahyu.datapavan.network.owner.Owners.toolIsOut =
+            userTool != null && userTool in disallowed && userTool !in LeftOut.of(this).apps
         val tunnel = try {
             builder.establish()
         } catch (e: IllegalStateException) {
@@ -3250,8 +3333,24 @@ class NetworkVpnService : VpnService() {
      * reads the phone's own code now, whatever its version, and says in how many microseconds.
      */
     private fun debugOwners(args: List<String>, writer: PrintWriter) {
+        // `owner-bounds WARN STOP RESERVE UNSEEN` lowers the stages' bounds and takes this phone for one whose Android loses
+        // a descriptor at each question, whatever its version, for the emulator check; `owner-bounds off` ends that.
+        args.indexOf("owner-bounds").takeIf { it >= 0 }?.let { at ->
+            val owners = org.visadahyu.datapavan.network.owner.Owners
+            val given = args.drop(at + 1).take(4).mapNotNull(String::toLongOrNull)
+            owners.forced = given.size == 4
+            owners.bounds = if (given.size == 4) {
+                org.visadahyu.datapavan.network.owner.OwnerStages.Bounds(given[0], given[1], given[2], given[3])
+            } else {
+                org.visadahyu.datapavan.network.owner.OwnerStages.Bounds()
+            }
+            owners.looked()
+        }
         val leak = org.visadahyu.datapavan.network.owner.Owners.leak
         writer.println("owner-questions ${org.visadahyu.datapavan.network.owner.Owners.said()}")
+        writer.println("owner-stage ${org.visadahyu.datapavan.network.owner.Owners.state()}")
+        org.visadahyu.datapavan.network.owner.Owners.view.value?.let { writer.println("owner-lines ${it.lines.joinToString(" ")} left-ms ${it.leftMs ?: "-"}") }
+        writer.println("owner-notice ${Notices.shown(this, Notices.Kind.OWNERS)}")
         writer.println("owner-leak ${leak?.reading?.name?.lowercase()?.replace('_', '-') ?: "unread"} ${leak?.why ?: "-"}")
         if ("owner-leak-files" in args) {
             val began = System.nanoTime()

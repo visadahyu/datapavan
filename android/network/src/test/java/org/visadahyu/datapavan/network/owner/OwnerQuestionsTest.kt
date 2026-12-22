@@ -85,6 +85,31 @@ class OwnerQuestionsTest {
         assertEquals(Kept(8, 1 + STEP), memory.kept)
     }
 
+    /** When the count began, what another VPN app may have asked, and what the user was told live as long as the count. */
+    @Test
+    fun whatGoesWithTheCountIsKeptUntilTheNextBoot() {
+        val memory = Memory()
+        var now = 500L
+        val first = OwnerQuestions(memory) { now }
+        assertEquals(false, first.counted())
+        assertNull(first.since())
+        first.ask(1)
+        now = 9_000
+        first.mayHaveMissed()
+        first.tell(OwnerQuestions.WARNED)
+        val next = OwnerQuestions(memory) { now }
+        assertEquals(true, next.counted())
+        assertEquals(500L, next.since())
+        assertTrue(next.unseen)
+        assertEquals(OwnerQuestions.WARNED, next.told)
+        next.tell(OwnerQuestions.NOTHING)
+        assertEquals("told once is told", OwnerQuestions.WARNED, OwnerQuestions(memory).also { it.sinceStart() }.told)
+        memory.boot = 8
+        val after = OwnerQuestions(memory) { now }
+        assertEquals(false, after.counted())
+        assertTrue(!after.unseen && after.told == OwnerQuestions.NOTHING && after.since() == null)
+    }
+
     /** While the store cannot be read, what earlier processes asked is not known, and is not said to be nothing. */
     @Test
     fun aClosedStoreIsNotTakenForAnEmptyOne() {

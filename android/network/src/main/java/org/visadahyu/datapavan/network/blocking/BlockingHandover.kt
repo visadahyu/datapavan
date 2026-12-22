@@ -79,7 +79,7 @@ internal class BlockingHandover(private val context: Context) {
             on = settings.on && read.table.rows.isNotEmpty(),
             toolDns = settings.toolDns,
             pausedMs = paused,
-            covered = read.covered,
+            covered = if (org.visadahyu.datapavan.network.owner.Owners.stopped) read.covered + Coverage.UNNAMED else read.covered,
             decided = read.decided,
             apps = apps,
             entries = entries,

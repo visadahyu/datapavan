@@ -26,7 +26,7 @@ object Handover {
         add("on ${if (on) 1 else 0}")
         add("tool-dns ${if (toolDns) 1 else 0}")
         add("paused ${pausedMs.coerceAtLeast(0)}")
-        add((listOf("covered") + covered.sorted().map { it.toString() }).joinToString(" "))
+        add((listOf("covered") + covered.sorted().map { it.toUInt().toString() }).joinToString(" "))
         for ((uid, rows) in decided.toSortedMap()) {
             for ((host, grade) in rows.toSortedMap()) add("graded $uid $host ${if (grade == Grades.Decided.BLOCK) "block" else "keep"}")
         }

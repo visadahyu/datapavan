@@ -437,6 +437,10 @@ private fun ItemTitle(id: Int, state: Checklist.State, tag: String) {
 private fun Item(item: Checklist.Item, facts: Checklist.Facts, battery: List<BatteryGuides.Step>, actions: ChecklistActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (item.kind) {
+            Checklist.Kind.OWNERS -> {
+                ItemTitle(R.string.owners_title, item.state, "owners")
+                org.visadahyu.datapavan.network.ui.OwnerLines(always = true, titled = false)
+            }
             Checklist.Kind.RETENTION -> {
                 ItemTitle(R.string.setup_item_retention, item.state, "retention")
                 Note(stringResource(R.string.setup_retention_again))

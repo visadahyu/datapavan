@@ -13,9 +13,12 @@ import java.util.concurrent.atomic.AtomicLong
  * without a word leaves a count too high by at most that, never too low. One question costs one addition; one in [STEP]
  * writes. It says nothing of what was asked before by another VPN app, which Android lets no app see.
  */
-internal class OwnerQuestions(private val store: Store) {
-    /** What was kept: the boot it was counted in, and how far the count may have come. */
-    data class Kept(val boot: Int, val upTo: Long)
+internal class OwnerQuestions(private val store: Store, private val clock: () -> Long = { 0 }) {
+    /**
+     * What was kept: the boot it was counted in, how far the count may have come, when it began (time since the phone
+     * started), whether another VPN app may have asked before ([OwnerStages.unseen]), and what the user was told of it.
+     */
+    data class Kept(val boot: Int, val upTo: Long, val began: Long = 0, val unseen: Boolean = false, val told: Int = 0)
 
     interface Store {
         /** The phone's boot count, or -1 where it gives none. */
@@ -40,6 +43,45 @@ internal class OwnerQuestions(private val store: Store) {
     @Volatile
     private var before: Long? = null
 
+    @Volatile
+    private var began = -1L
+
+    /** Whether another VPN app may have asked before since the system process started. */
+    @Volatile
+    var unseen = false
+        private set
+
+    /** What the user was told in this boot: [NOTHING], [WARNED] or [STOPPED]. */
+    @Volatile
+    var told = NOTHING
+        private set
+
+    /** Whether something was counted in this boot before this process; null where that cannot be read. */
+    @Synchronized
+    fun counted(): Boolean? = if (earlier() == null) null else store.read()?.boot == store.boot
+
+    /** Another VPN app may have asked: kept until the next boot. */
+    @Synchronized
+    fun mayHaveMissed() {
+        unseen = true
+        write()
+    }
+
+    /** The user was told [what]: kept until the next boot, so that nothing is said twice. */
+    @Synchronized
+    fun tell(what: Int) {
+        told = maxOf(told, what)
+        write()
+    }
+
+    /** Since when this boot's questions are counted, in time since the phone started; null before the first. */
+    fun since(): Long? = began.takeIf { earlier() != null && it >= 0 }
+
+    private fun write() {
+        val earlier = earlier() ?: return
+        store.write(Kept(store.boot, earlier + maxOf(ahead, here.get()), maxOf(began, 0), unseen, told))
+    }
+
     /** One more question was put to Android. */
     fun asked() {
         if (here.incrementAndGet() > ahead) keep()
@@ -58,7 +100,10 @@ internal class OwnerQuestions(private val store: Store) {
         val earlier = earlier()
         // Not to be read now: tried again soon, since what this process asks is not kept until then.
         ahead = now + if (earlier == null) RETRY else STEP
-        if (earlier != null) store.write(Kept(store.boot, earlier + ahead))
+        if (earlier != null) {
+            if (began < 0) began = clock()
+            store.write(Kept(store.boot, earlier + ahead, began, unseen, told))
+        }
     }
 
     @Synchronized
@@ -67,11 +112,21 @@ internal class OwnerQuestions(private val store: Store) {
         if (!store.opened) return null
         val boot = store.boot
         if (boot < 0) return null
-        return (store.read()?.takeIf { it.boot == boot }?.upTo ?: 0L).also { before = it }
+        val kept = store.read()?.takeIf { it.boot == boot }
+        if (kept != null) {
+            began = kept.began
+            unseen = unseen || kept.unseen
+            told = maxOf(told, kept.told)
+        }
+        return (kept?.upTo ?: 0L).also { before = it }
     }
 
     companion object {
         const val STEP = 1024L
         const val RETRY = 64L
+
+        const val NOTHING = 0
+        const val WARNED = 1
+        const val STOPPED = 2
     }
 }

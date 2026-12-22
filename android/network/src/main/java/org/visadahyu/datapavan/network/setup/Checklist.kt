@@ -22,7 +22,7 @@ object Checklist {
         INFO,
     }
 
-    enum class Kind { RETENTION, NOTIFICATIONS, SUMMARY, LOCAL_NETWORK, PRIVATE_DNS, ALWAYS_ON, BATTERY, TILES }
+    enum class Kind { OWNERS, RETENTION, NOTIFICATIONS, SUMMARY, LOCAL_NETWORK, PRIVATE_DNS, ALWAYS_ON, BATTERY, TILES }
 
     /** Private DNS as far as it can be known: before the tunnel only strict ([dns]), under it `PrivateDns.of`'s answer. */
     enum class Dns {
@@ -88,12 +88,18 @@ object Checklist {
          * its settings do not offer (AOSP's `Vpn.setVpnForcedLocked`, read for W9 part 2's review K2).
          */
         val leftOut: Int = 0,
+        /**
+         * Whether this phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0065): null
+         * where it does not, false while there is nothing to do yet, true once the user is told of it.
+         */
+        val losesDescriptors: Boolean? = null,
     )
 
     data class Item(val kind: Kind, val state: State)
 
     /** The items in their order, each with its state; the retention only while it was never chosen without the profile. */
     fun items(facts: Facts): List<Item> = buildList {
+        facts.losesDescriptors?.let { add(Item(Kind.OWNERS, if (it) State.ATTENTION else State.INFO)) }
         if (!facts.profile && !facts.retentionAsked) add(Item(Kind.RETENTION, State.ATTENTION))
         add(Item(Kind.NOTIFICATIONS, if (facts.notificationsAllowed) State.OK else State.ATTENTION))
         // The summary's own switch; under the profile it is off and greyed.
