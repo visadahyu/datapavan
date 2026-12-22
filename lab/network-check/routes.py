@@ -159,7 +159,7 @@ class Guest:
                                 stdout=subprocess.PIPE, stderr=self.log, text=True)
         look.stdout.readline()
         settings = {**client.SETTINGS, "silence_ms": 2000}
-        self.check({"settings": settings, "arms": [client.arm("udp.a.5000", family)]})
+        self.check(client.plan([client.arm("udp.a.5000", family)], settings))
         return look.communicate()[0].strip() or None
 
     def start(self, *command, **more):
@@ -271,7 +271,7 @@ class Guest:
                        f"LAB_CA={ON_PHONE}.ca LAB_CERTIFICATE={ON_PHONE}.pem {ON_PHONE}"]
         else:
             command = [*self.before, client.CLIENT]
-        done = subprocess.run(command, input=json.dumps(plan), capture_output=True, text=True, timeout=600)
+        done = subprocess.run(command, input=plan, capture_output=True, text=True, timeout=600)
         if done.returncode:
             print(done.stderr, file=self.log, flush=True)
             raise SystemExit(f"the client ended with {done.returncode}: {done.stderr[-300:]}")
@@ -321,7 +321,7 @@ def inside(route, avd, wifi, short):
                 arms = [arm(label, family) for label in labels for family in guest.families
                         if not (short and label.startswith("late."))]
                 settings = {**client.SETTINGS, "tries": 1 if short else TRIES, "at_once": 12, "silence_ms": 5000}
-                for line in guest.check({"settings": settings, "arms": arms}):
+                for line in guest.check(client.plan(arms, settings)):
                     if "try" in line:
                         print(json.dumps({"mode": mode, "began": began, **line}), file=file, flush=True)
                 print(f"{route}: {mode} after {time.time() - began:.0f} s", file=sys.stderr, flush=True)

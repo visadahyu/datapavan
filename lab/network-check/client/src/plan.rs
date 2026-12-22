@@ -8,9 +8,9 @@ use std::collections::{HashMap, HashSet};
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use rustls::pki_types::CertificateDer;
+use rustls::pki_types::{CertificateDer, ServerName};
 
-use crate::dns::Kind;
+use crate::dns::{self, Kind};
 use crate::tls::Shares;
 
 /// What a test costs and exposes: each tier has its own caps, and they are run in this order.
@@ -109,7 +109,8 @@ pub struct Hello {
     pub cut: Cut,
     /// Whether it offers Encrypted Client Hello, with nothing real in it (GREASE).
     pub ech_grease: bool,
-    /// Bytes sent before it that belong to no protocol. The lab's server throws them away; no other would.
+    /// Bytes sent before it that belong to no protocol: none, or 8 to 999. The lab's server throws them away; no other
+    /// would.
     pub preface: u16,
 }
 
@@ -231,9 +232,10 @@ impl Arm {
     /// The name it shows on the way, if it shows one.
     fn shows(&self) -> Option<&str> {
         match &self.what {
-            What::Tls { name, .. } | What::Quic { name, .. } | What::Http { host: name } => {
-                Some(name)
-            }
+            What::Tls { name, .. }
+            | What::Quic { name, .. }
+            | What::Http { host: name }
+            | What::Doh { resolver: name, .. } => Some(name),
             _ => None,
         }
     }
@@ -252,6 +254,8 @@ pub struct Settings {
     pub at_once: usize,
     /// The longest silence a try waits through.
     pub silence: Duration,
+    /// The longest a try may take, whatever comes: an answer that never ends would else take its tier's whole time.
+    pub longest_try: Duration,
     /// How long a second answer to a question is waited for.
     pub second_answer: Duration,
     /// The most it may take.
@@ -261,6 +265,16 @@ pub struct Settings {
     /// Lets arms that show different names use one server and port, and at the same time. Only for a lab that knows
     /// what lies between: otherwise a block one name brings falls on the other.
     pub arms_share_servers: bool,
+}
+
+/// Whether a name can be shown and asked for as it is: a DNS name of whole labels, no address, no dot at its end.
+fn is_name(name: &str) -> bool {
+    dns::question(name, Kind::A).is_some()
+        && !name.ends_with('.')
+        && name
+            .bytes()
+            .all(|sign| sign.is_ascii_alphanumeric() || b"-_.".contains(&sign))
+        && matches!(ServerName::try_from(name), Ok(ServerName::DnsName(_)))
 }
 
 /// Why a plan cannot be run.
@@ -277,6 +291,30 @@ pub fn check(arms: &[Arm], settings: &Settings) -> Result<(), String> {
     }
     let mut names: HashMap<_, (&str, &str)> = HashMap::new();
     for arm in arms {
+        let shown = match &arm.what {
+            What::Dns { name, .. } => vec![name],
+            What::Doh { resolver, name, .. } => vec![resolver, name],
+            _ => Vec::new(),
+        };
+        if let Some(name) = shown
+            .into_iter()
+            .map(String::as_str)
+            .chain(arm.shows())
+            .find(|name| !is_name(name))
+        {
+            return Err(format!(
+                "{}: {name:?} is no name that can be shown as it is",
+                arm.label
+            ));
+        }
+        if let What::Tls { hello, .. } | What::Doh { hello, .. } = &arm.what
+            && !matches!(hello.preface, 0 | 8..=999)
+        {
+            return Err(format!(
+                "{}: a preface has 8 to 999 bytes, or none",
+                arm.label
+            ));
+        }
         let others = [
             arm.control.as_deref(),
             arm.follow.as_ref().map(|follow| follow.arm.as_str()),

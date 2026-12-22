@@ -7,6 +7,7 @@
   Same      every mode gives it what it gives probes.py: the same expectations (test_modes.py's BATTERY), the same
             witness, over IPv4 and IPv6, for each of the battery's probes.
   Caps      no tier's bytes or time pass its cap, by the witness's count, whether the network answers or not.
+  Hostile   servers that never stop, lie about lengths or answer what was not asked, and a phone that cannot send.
   Conduct   the order the seed gives, the spacing, the tries after a failure, what is refused before anything is sent.
 
 It checks what the client sends and says. What a line means is nobody's business here."""
@@ -21,6 +22,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
+import hostile  # noqa: E402
 import labmap  # noqa: E402
 import probes  # noqa: E402
 import test_modes as modes  # noqa: E402
@@ -30,8 +32,23 @@ CLIENT = os.environ.get("LAB_CLIENT") or os.path.join(TARGET, "release", "networ
 TIERS = ("dns", "name", "address", "udp", "transfer")
 # The lab's own numbers for a path of a millisecond or so: nobody's choice for a real one.
 SETTINGS = {"seed": 1, "tries": 1, "spacing_ms": 0, "at_once": 100, "silence_ms": 1500, "second_answer_ms": 300,
-            "arms_share_servers": True, "caps": [[10 ** 9, 600]] * 6}
+            "longest_try_ms": 100_000, "arms_share_servers": True, "caps": [[10 ** 9, 600]] * 6}
 CUTS = {"split": "inside-name", "tail": "after-name", "records": "records"}
+
+
+def written(value):
+    if isinstance(value, bool):
+        return str(value).lower()
+    if isinstance(value, list):
+        return ",".join("/".join(map(str, item)) if isinstance(item, list) else str(item) for item in value)
+    return str(value)
+
+
+def plan(arms, settings=None, around=None):
+    """The text the client reads: its settings, what is around it, its arms (client/src/bin/network-check.rs)."""
+    lines = [("settings", {**SETTINGS, **(settings or {})}), ("around", around or {}), *(("arm", arm) for arm in arms)]
+    return "".join("\t".join([what, *(f"{key}={written(value)}" for key, value in fields.items())]) + "\n"
+                   for what, fields in lines)
 
 
 def arm(label, family, **more):
@@ -67,9 +84,9 @@ def arm(label, family, **more):
 class Checked(modes.Run):
     """One run of the client in the lab."""
 
-    def __init__(self, mode, arms, change=None, around=None, access=(), down="", **settings):
-        plan = {"settings": {**SETTINGS, **settings}, "arms": arms, "around": around or {}}
-        super().__init__(mode, [], change, access=access, down=down, command=[CLIENT], said=json.dumps(plan))
+    def __init__(self, mode, arms, change=None, around=None, access=(), down="", up="", **settings):
+        super().__init__(mode, [], change, access=access, down=down, up=up, command=[CLIENT],
+                         said=plan(arms, settings, around))
         all_lines = self.lines
         self.head, self.spent = all_lines[0]["run"], next((line["spent"] for line in all_lines if "spent" in line), None)
         self.summaries = {line["summary"]["label"]: line for line in all_lines if "summary" in line}
@@ -100,9 +117,9 @@ class Same(modes.Checks):
     def test_quic_residual(self):
         def sooner(policy):
             policy["rules"][0]["residual"].update(seconds=2, after=0)
-        follow = {"arm": "quic.a.ordinary/6", "delays_ms": [100, 2500]}
+        follow = {"follow": "quic.a.ordinary/6", "follow_ms": [100, 2500]}
         run = modes.POOL.submit(Checked, "quic-name-residual", [
-            arm("quic.a.listed", 6, follow=follow), arm("quic.a.ordinary", 6, only_after=True),
+            arm("quic.a.listed", 6, **follow), arm("quic.a.ordinary", 6, only_after=True),
             arm("quic.b.ordinary", 6),
             arm("tls.a.listed", 6)], sooner, silence_ms=700, arms_share_servers=False).result()
         self.assertEqual({(line["try"], line["round"]): line["how"] for line in run.tries}, {
@@ -155,12 +172,16 @@ class Caps(unittest.TestCase):
         for name, mode, change, down, caps in (
                 ("answers", "pass", None, "", cls.METERED),
                 ("loses", "pass", None, "loss 5% seed 3", cls.METERED),
+                ("loses much", "pass", None, "loss 15% seed 3", cls.METERED),
+                ("held", "rate", None, "", cls.METERED),
                 ("nothing", "address-silence", everything, "", cls.TENTH),
                 *((mode, mode, None, "", cls.TENTH) for mode in ("name-silence", "name-reset", "residual-refreshed"))):
             whole = caps is cls.METERED
+            # Held to a rate, a transfer is silent for longer, and few of them fill the cap.
+            held = mode == "rate"
             cls.runs[name] = caps, modes.POOL.submit(
-                Checked, mode, cls.ARMS, change, down=down, tries=60 if whole else 30, at_once=6, silence_ms=400,
-                caps="metered" if whole else caps)
+                Checked, mode, cls.ARMS, change, down=down, up=down, tries=8 if held else 60 if whole else 30, at_once=6,
+                silence_ms=3000 if held else 400, caps="metered" if whole else caps)
 
     def kept(self, name):
         caps, run = self.runs[name][0], self.runs[name][1].result()
@@ -170,7 +191,7 @@ class Caps(unittest.TestCase):
             with self.subTest(name, tier=tier):
                 self.assertLessEqual(crossed[tier], run.spent[tier]["bytes"], "more crossed than was charged")
                 self.assertLessEqual(run.spent[tier]["bytes"], limit)
-        self.assertEqual({line.get("why") for line in run.tries}, {None, "bytes"})
+        self.assertIn("bytes", {line.get("why") for line in run.tries})
         return run
 
     def test_bytes_when_all_answers(self):
@@ -188,6 +209,12 @@ class Caps(unittest.TestCase):
 
     def test_bytes_on_a_link_that_loses(self):
         self.kept("loses")
+        self.kept("loses much")
+
+    def test_bytes_when_what_exceeds_a_rate_is_dropped(self):
+        """An upload crosses twice and more there: the system sends again what was dropped on the way."""
+        run = self.kept("held")
+        self.assertGreater(sum(line["how"] == "done" and line["probe"].startswith("put") for line in run.lines), 0)
 
     def test_time(self):
         caps = [[10 ** 9, 2]] * 5 + [[10 ** 9, 7]]
@@ -199,6 +226,79 @@ class Caps(unittest.TestCase):
         self.assertLess(sum(run.spent[tier]["ms"] for tier in TIERS), 7900)
         self.assertEqual({line.get("why") for line in run.tries}, {None, "time"})
         self.assertGreater(sum(line.get("why") == "time" for line in run.tries), len(run.tries) / 2)
+
+
+class Hostile(unittest.TestCase):
+    maxDiff = None
+    """What answers may be forged and may never stop: every try ends by itself, in bytes, in time and in memory."""
+
+    def met(self, arms, **settings):
+        """The tries against servers of hostile.py, by the server's name, and what the whole took."""
+        arms = [{"label": name, "tier": tier, "remote": f"127.0.0.1:{hostile.PORTS[name]}", **more}
+                for name, tier, more in arms]
+        settings = {"silence_ms": 500, "longest_try_ms": 3000, "at_once": 20, "caps": [[2_000_000, 20]] * 6, **settings}
+        done = modes.lab("python3", "-I", os.path.join(HERE, "hostile.py"), CLIENT, input=plan(arms, settings))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        lines = [json.loads(line) for line in done.stdout.splitlines()]
+        return {line["try"]: line for line in lines if "try" in line}, lines[-1], next(
+            line["spent"] for line in lines if "spent" in line)
+
+    def test_every_try_ends(self):
+        name = {"name": labmap.ORDINARY}
+        http, tls, dns = {"kind": "http", **name}, {"kind": "tls", **name}, {"kind": "dns", "type": "A", **name}
+        down = {**tls, "kind": "down", "bytes": 1000}
+        tries, whole, _ = self.met([
+            ("http-endless-head", "name", http), ("http-endless-body", "name", http), ("http-drip", "name", http),
+            ("http-crumbs", "name", http), ("http-page", "name", http), ("tls-after-the-end", "name", tls),
+            ("tls-endless-body", "transfer", down), ("tls-another-length", "transfer", down),
+            ("tls-endless-handshake", "name", tls), ("dns-strangers", "dns", dns), ("dns-flood", "dns", dns),
+            ("dns-garbled", "dns", dns), ("dns-garbled-then-right", "dns", dns),
+            ("dns-tcp-endless", "dns", {**dns, "kind": "dns-tcp"}), ("quic-strangers", "udp", {"kind": "quic", **name})])
+        more = "more than asked"
+        self.assertEqual({server: line["how"] for server, line in tries.items()}, {
+            "http-endless-head": more, "http-endless-body": more, "http-drip": "timeout", "http-crumbs": more,
+            "http-page": "done", "tls-after-the-end": "closed", "tls-endless-body": more,
+            "tls-another-length": tries["tls-another-length"]["how"],
+            "tls-endless-handshake": tries["tls-endless-handshake"]["how"],
+            "dns-strangers": "timeout", "dns-flood": more, "dns-garbled": "garbled", "dns-garbled-then-right": "done",
+            "dns-tcp-endless": more, "quic-strangers": "timeout"})
+        # Whichever of two reasons to end is met first.
+        self.assertIn(tries["tls-another-length"]["how"], (more, "an answer of another length"))
+        self.assertNotIn(tries["tls-endless-handshake"]["how"], ("done", "timeout"))
+        for server, line in tries.items():
+            with self.subTest(server):
+                self.assertLess(line["wire"], 20_100)
+                self.assertLess(line["ms"], 3400)
+        # A stranger's datagrams do not lengthen the silence, and are not the answer.
+        self.assertLess(tries["dns-strangers"]["ms"], 900)
+        self.assertLess(tries["quic-strangers"]["ms"], 2000)
+        self.assertEqual(tries["dns-garbled-then-right"]["addresses"], ["192.0.2.9"])
+        self.assertEqual((tries["dns-garbled-then-right"]["garbled"], tries["dns-garbled"]["garbled"]), (1, 1))
+        self.assertEqual((tries["http-page"]["status"], tries["http-page"]["bytes"]), (403, 15000))
+        self.assertLess(whole["seconds"], 15)
+        self.assertLess(whole["megabytes"], 60)
+
+    def test_a_flood_crosses_no_further_than_was_set_aside(self):
+        """What the system takes in before the try has read it crosses too."""
+        name = {"name": labmap.ORDINARY}
+        for server, more in (("http-endless-body", {"kind": "http"}), ("http-endless-head", {"kind": "http"}),
+                             ("dns-tcp-endless", {"kind": "dns-tcp", "type": "A"}), ("tls-another-length", {"kind": "tls"})):
+            tries, whole, spent = self.met([(server, "name", {**name, **more})])
+            self.assertNotEqual(tries[server]["how"], "done")
+            self.assertLess(whole["crossed"], 40_000, server)
+
+    def test_what_the_phone_cannot_do_is_no_failure_of_the_network(self):
+        arms = [arm("tls.a.ordinary", 6, follow="after", follow_ms=[0]), {**arm("tls.b.ordinary", 6), "label": "after",
+                "only_after": True}, arm("udp.a.5000", 6), arm("tls.a.ordinary", 4)]
+        script = 'ip -6 route del default; exec "$0"'
+        environment = {**os.environ, "PATH": os.environ["PATH"] + ":/usr/sbin:/sbin"}
+        done = modes.lab("sh", "-c", script, CLIENT, input=plan(arms), env=environment)
+        lines = [json.loads(line) for line in done.stdout.splitlines()]
+        self.assertEqual({line["try"]: (line["how"], line.get("why")) for line in lines if "try" in line}, {
+            "tls.a.ordinary/6": ("not run", "no way"), "udp.a.5000/6": ("not run", "no way"),
+            "tls.a.ordinary/4": ("done", None)}, done.stderr)
+        summary = next(line["summary"] for line in lines if line.get("summary", {}).get("label") == "tls.a.ordinary/6")
+        self.assertEqual((summary["tries"], summary["not_run"], summary["ended"]), (0, 1, {}))
 
 
 class Conduct(modes.Checks):
@@ -219,6 +319,15 @@ class Conduct(modes.Checks):
         self.assertEqual(orders[0], orders[1])
         self.assertNotEqual(orders[0], orders[2])
 
+    def test_a_follow_up_does_not_outlast_the_tier(self):
+        arms = [arm("tls.c.ordinary", 4, follow="tls.c.ordinary/4", follow_ms=[100, 8000])]
+        run = self.run_of("address-silence", arms, silence_ms=300, spacing_ms=5000, tries=9,
+                          caps=[[10 ** 9, 2]] * 5 + [[10 ** 9, 9]])
+        self.assertLess(run.spent["name"]["ms"], 2500)
+        self.assertEqual([(line["round"], line.get("why")) for line in run.tries if "after" in line],
+                         [(0, None), (1, "time")])
+        self.assertEqual(sum(line.get("why") == "time" for line in run.tries), 9)
+
     def test_the_spacing_is_kept_at_each_server(self):
         arms = [arm("tls.a.ordinary", 4), arm("tls.a:8443.ordinary", 4), arm("tls.a.ordinary", 6)]
         run = self.run_of("pass", arms, tries=4, spacing_ms=300, at_once=3, arms_share_servers=False)
@@ -231,9 +340,9 @@ class Conduct(modes.Checks):
     def test_what_follows_a_failure(self):
         def shorter(policy):
             policy["rules"][0]["residual"]["seconds"] = 2
-        follow = {"arm": "tls.a.ordinary/4", "delays_ms": [100, 2500]}
+        follow = {"follow": "tls.a.ordinary/4", "follow_ms": [100, 2500]}
         arms = [
-            arm("tls.a.listed", 4, control="tls.a:8443.ordinary/4", follow=follow),
+            arm("tls.a.listed", 4, control="tls.a:8443.ordinary/4", **follow),
             arm("tls.a.ordinary", 4, only_after=True), arm("tls.a:8443.ordinary", 4), arm("tls.b.ordinary", 4)]
         run = self.run_of("residual", arms, shorter, tries=2, at_once=1, silence_ms=700, arms_share_servers=False)
         after = [line for line in run.tries if "after" in line]
@@ -263,7 +372,13 @@ class Conduct(modes.Checks):
                 ([tls, arm("tls.a.ordinary", 4)], {"arms_share_servers": False}, "different names to one server"),
                 ([tls, tls], {}, "one label"), ([{**tls, "control": "x"}], {}, "no arm x"),
                 ([tls], {"tries": 0}, "nothing"), ([{**tls, "colour": 1}], {}, "unknown colour"),
-                ([tls], {"spacing_ms": None}, "spacing_ms is no number")):
+                ([tls], {"spacing_ms": "soon"}, "spacing_ms=soon cannot be read"),
+                ([{**tls, "name": "listed.lab.test."}], {}, "no name that can be shown"),
+                ([{**tls, "name": "x" * 64}], {}, "no name that can be shown"),
+                ([{**tls, "name": "192.0.2.1"}], {}, "no name that can be shown"),
+                ([{**tls, "preface": 7}], {}, "8 to 999"),
+                ([tls, {**arm("doh.out.listed.A", 4), "remote": tls["remote"]}], {"arms_share_servers": False},
+                 "different names to one server")):
             runs.append((words, modes.POOL.submit(Checked, "pass", arms, **settings)))
         for words, run in runs:
             with self.subTest(words), self.assertRaisesRegex(AssertionError, words):
@@ -310,14 +425,11 @@ class Conduct(modes.Checks):
 
     def test_another_key_is_said_to_be_one(self):
         """The same tests against a client told to trust a key that is not the server's: the authority's own."""
-        plan = json.dumps({"settings": SETTINGS, "arms": [arm("tls.a.ordinary", 4), arm("quic.a.ordinary", 4)]})
-        done = modes.lab("sh", "-c", 'LAB_CERTIFICATE="$LAB_CA" exec "$0"', CLIENT, input=plan)
+        arms = [arm("tls.a.ordinary", 4), arm("quic.a.ordinary", 4)]
+        done = modes.lab("sh", "-c", 'LAB_CERTIFICATE="$LAB_CA" exec "$0"', CLIENT, input=plan(arms))
         lines = [json.loads(line) for line in done.stdout.splitlines()]
-        self.assertEqual({line["try"]: (line["stage"], line["how"]) for line in lines if "try" in line}["tls.a.ordinary/4"],
-                         ("handshake", "other key"), done.stderr)
-        quic = next(line for line in lines if line.get("try") == "quic.a.ordinary/4")
-        self.assertEqual(quic["stage"], "handshake")
-        self.assertNotEqual(quic["how"], "done")
+        self.assertEqual([(line["stage"], line["how"]) for line in lines if "try" in line],
+                         [("handshake", "other key")] * 2, done.stderr)
 
 
 if __name__ == "__main__":

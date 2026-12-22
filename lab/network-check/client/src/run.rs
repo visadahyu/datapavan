@@ -7,11 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use crate::around::Around;
 use crate::budget::{self, Budget};
 use crate::order::Order;
 use crate::path::Path;
-use crate::plan::{Arm, Follow, Settings, TIERS, check};
-use crate::tries::{self, Try};
+use crate::plan::{Arm, Follow, Settings, TIERS, Tier, check};
+use crate::tries::{self, Bounds, Try};
 
 /// The longest a waiting run goes without looking whether it was stopped.
 const LOOK: Duration = Duration::from_millis(50);
@@ -30,15 +31,19 @@ pub struct Spent {
 /// `stop` ends the run early: what is under way is finished, the rest is given as not run.
 ///
 /// # Errors
-/// When [`check`] refuses the plan; nothing is sent then.
+/// When [`check`] refuses the plan, or `around` forbids a run ([`Around::forbids`]); nothing is sent then.
 pub fn run(
     arms: &[Arm],
     settings: &Settings,
+    around: &Around,
     path: &dyn Path,
     stop: &AtomicBool,
     said: &(dyn Fn(Try) + Sync),
 ) -> Result<Spent, String> {
     check(arms, settings)?;
+    if let Some(why) = around.forbids() {
+        return Err(why.into());
+    }
     let mut order = Order::new(settings.seed);
     let budget = Budget::new(&settings.caps);
     let running = Running {
@@ -63,9 +68,9 @@ pub fn run(
             turns.extend(arms.into_iter().map(|arm| Turn { arm, round }));
         }
         let began = Instant::now();
-        running.tier(turns);
+        running.tier(tier, turns);
         spent.time[tier as usize] = began.elapsed();
-        spent.bytes[tier as usize] = running.budget.spent(tier);
+        spent.bytes[tier as usize] = running.budget.spent(tier, path.crossed());
     }
     Ok(spent)
 }
@@ -87,6 +92,20 @@ struct Shared<'a> {
     followed: HashSet<&'a str>,
 }
 
+type Server = (SocketAddr, u8);
+
+impl Shared<'_> {
+    fn is_free(&self, server: Server, now: Instant, settings: &Settings) -> bool {
+        (settings.arms_share_servers || !self.busy.contains(&server))
+            && self.free.get(&server).is_none_or(|free| *free <= now)
+    }
+
+    fn take(&mut self, server: Server, now: Instant, settings: &Settings) {
+        self.busy.insert(server);
+        self.free.insert(server, now + settings.spacing);
+    }
+}
+
 struct Running<'a> {
     arms: &'a [Arm],
     settings: &'a Settings,
@@ -102,7 +121,7 @@ fn hold<'m, 'a>(shared: &'m Mutex<Shared<'a>>) -> MutexGuard<'m, Shared<'a>> {
 }
 
 impl<'a> Running<'a> {
-    fn tier(&self, turns: Vec<Turn<'a>>) {
+    fn tier(&self, tier: Tier, turns: Vec<Turn<'a>>) {
         let threads = self.settings.at_once.min(turns.len());
         let shared = Mutex::new(Shared {
             waiting: turns,
@@ -112,7 +131,7 @@ impl<'a> Running<'a> {
         std::thread::scope(|scope| {
             for _ in 0..threads {
                 scope.spawn(|| {
-                    while let Some(turn) = self.next(&shared, &changed) {
+                    while let Some(turn) = self.next(tier, &shared, &changed) {
                         self.take(turn, &shared);
                         hold(&shared).busy.remove(&turn.arm.remote_key());
                         changed.notify_all();
@@ -123,24 +142,21 @@ impl<'a> Running<'a> {
     }
 
     /// The first turn whose server is free, once it is time; none when all are taken.
-    fn next(&self, shared: &Mutex<Shared<'a>>, changed: &Condvar) -> Option<Turn<'a>> {
+    fn next(&self, tier: Tier, shared: &Mutex<Shared<'a>>, changed: &Condvar) -> Option<Turn<'a>> {
         let mut now_shared = hold(shared);
         loop {
             if now_shared.waiting.is_empty() {
                 return None;
             }
             let now = Instant::now();
+            // Once nothing more will be run, nothing is waited for: the rest are given as not run at once.
+            let over = self.stop.load(Ordering::Relaxed) || self.budget.past(tier, now);
             let ready = now_shared.waiting.iter().position(|turn| {
-                let key = turn.arm.remote_key();
-                let anyway = self.settings.arms_share_servers;
-                (anyway || !now_shared.busy.contains(&key))
-                    && now_shared.free.get(&key).is_none_or(|free| *free <= now)
+                over || now_shared.is_free(turn.arm.remote_key(), now, self.settings)
             });
             if let Some(place) = ready {
                 let turn = now_shared.waiting.remove(place);
-                let key = turn.arm.remote_key();
-                now_shared.busy.insert(key);
-                now_shared.free.insert(key, now + self.settings.spacing);
+                now_shared.take(turn.arm.remote_key(), now, self.settings);
                 return Some(turn);
             }
             now_shared = changed
@@ -152,7 +168,8 @@ impl<'a> Running<'a> {
 
     /// One try, and what its arm's first failure calls for, before anything else uses the server.
     fn take(&self, turn: Turn<'a>, shared: &Mutex<Shared<'a>>) {
-        let went = self.once(turn.arm, turn.round, None);
+        let own = turn.arm.remote_key();
+        let went = self.once(turn.arm, turn.round, None, shared);
         let failed = went.not_run.is_none() && went.how != "done";
         (self.said)(went);
         let Some(Follow { arm, delays }) = &turn.arm.follow else {
@@ -166,36 +183,95 @@ impl<'a> Running<'a> {
             return;
         };
         for (round, delay) in (0..).zip(delays) {
-            while let Some(left) = (ended + *delay).checked_duration_since(Instant::now()) {
-                if left.is_zero() || self.stop.load(Ordering::Relaxed) {
-                    break;
-                }
+            // One that would begin after the tier's time is over is given as not run now, not then.
+            let at = ended + *delay;
+            while !self.budget.past(turn.arm.tier, at)
+                && !self.stop.load(Ordering::Relaxed)
+                && let Some(left) = at
+                    .checked_duration_since(Instant::now())
+                    .filter(|left| !left.is_zero())
+            {
                 std::thread::sleep(left.min(LOOK));
             }
-            (self.said)(self.once(following, round, Some(&turn.arm.label)));
+            let other = following.remote_key();
+            if other != own {
+                // Another server: its turn is waited for as anyone's.
+                loop {
+                    let now = Instant::now();
+                    let mut now_shared = hold(shared);
+                    if now_shared.is_free(other, now, self.settings)
+                        || self.stop.load(Ordering::Relaxed)
+                        || self.budget.past(turn.arm.tier, now)
+                    {
+                        now_shared.take(other, now, self.settings);
+                        break;
+                    }
+                    drop(now_shared);
+                    std::thread::sleep(LOOK);
+                }
+            }
+            (self.said)(self.once(
+                following,
+                round,
+                Some((&turn.arm.label, turn.arm.tier, at)),
+                shared,
+            ));
+            if other != own {
+                hold(shared).busy.remove(&other);
+            }
         }
         // The spacing counts from the last of them.
-        hold(shared).free.insert(
-            turn.arm.remote_key(),
-            Instant::now() + self.settings.spacing,
-        );
+        hold(shared)
+            .free
+            .insert(own, Instant::now() + self.settings.spacing);
     }
 
-    fn once(&self, arm: &Arm, round: u32, after: Option<&str>) -> Try {
-        let at = self.began.elapsed();
-        let aside = budget::at_most(&arm.what, self.settings.silence);
+    /// One try. A follow-up (`after`: the arm that failed, its tier and the time meant) is held to the failed arm's
+    /// tier, by whose clock it was planned.
+    fn once(
+        &self,
+        arm: &Arm,
+        round: u32,
+        after: Option<(&str, Tier, Instant)>,
+        shared: &Mutex<Shared<'a>>,
+    ) -> Try {
+        let silence = self.settings.silence;
+        let aside = budget::at_most(&arm.what, silence);
+        let tier = after.map_or(arm.tier, |(_, tier, _)| tier);
+        let crossed = || self.path.crossed();
         let until = if self.stop.load(Ordering::Relaxed) {
             Err("stopped")
+        } else if after.is_some_and(|(_, tier, at)| self.budget.past(tier, at)) {
+            Err("time")
         } else {
-            self.budget.begin(arm.tier, aside)
+            self.budget.begin(tier, aside, &crossed)
         };
+        // It begins now, not before the wait for what others had set aside; and so does the server's spacing.
+        let (at, now) = (self.began.elapsed(), Instant::now());
         let mut went = match until {
             Ok(until) => {
-                let went = tries::run(arm, self.settings, self.path, until);
+                hold(shared)
+                    .free
+                    .insert(arm.remote_key(), now + self.settings.spacing);
+                let (bytes, reads) = budget::most(&arm.what);
+                let over = || self.budget.over(tier, self.path.crossed());
+                let until = until.min(now + self.settings.longest_try);
+                let went = tries::run(
+                    arm,
+                    self.settings,
+                    self.path,
+                    Bounds {
+                        until,
+                        bytes,
+                        reads,
+                        over: &over,
+                    },
+                );
+                let counted = self.path.crossed().is_some();
                 self.budget.end(
-                    arm.tier,
+                    tier,
                     aside,
-                    budget::charge(&arm.what, &went, self.settings.silence),
+                    budget::charge(&arm.what, &went, silence, counted),
                 );
                 went
             }
@@ -208,7 +284,7 @@ impl<'a> Running<'a> {
         };
         went.at = at;
         went.round = round;
-        went.after = after.map(str::to_owned);
+        went.after = after.map(|(label, ..)| label.to_owned());
         went
     }
 }
@@ -267,7 +343,7 @@ pub fn summary(label: &str, after: Option<&str>, tries: &[Try]) -> Summary {
 mod tests {
     use super::*;
     use crate::path::Direct;
-    use crate::plan::{Caps, Tier, What};
+    use crate::plan::{Caps, What};
     use socket2::Socket;
 
     struct Refuses;
@@ -282,9 +358,10 @@ mod tests {
         Settings {
             seed: 1,
             tries: 3,
-            spacing: Duration::ZERO,
+            spacing: Duration::from_secs(9),
             at_once: 2,
             silence: Duration::from_millis(200),
+            longest_try: Duration::from_secs(1),
             second_answer: Duration::ZERO,
             caps: Caps::METERED,
             key: Vec::new(),
@@ -292,9 +369,9 @@ mod tests {
         }
     }
 
-    fn arm(label: &str, port: u16) -> Arm {
-        Arm {
-            label: label.into(),
+    fn arms(port: u16) -> [Arm; 1] {
+        [Arm {
+            label: "a".into(),
             tier: Tier::Udp,
             remote: ([127, 0, 0, 1], port).into(),
             what: What::Datagram {
@@ -302,16 +379,20 @@ mod tests {
                 late: Duration::ZERO,
             },
             control: None,
-            follow: None,
+            follow: Some(Follow {
+                arm: "a".into(),
+                delays: vec![Duration::ZERO],
+            }),
             only_after: false,
-        }
+        }]
     }
 
-    fn tries(arms: &[Arm], path: &dyn Path, stopped: bool) -> (Vec<Try>, Spent) {
+    fn tries(port: u16, settings: &Settings, path: &dyn Path, stopped: bool) -> (Vec<Try>, Spent) {
         let said = Mutex::new(Vec::new());
         let spent = run(
-            arms,
-            &settings(),
+            &arms(port),
+            settings,
+            &Around::default(),
             path,
             &AtomicBool::new(stopped),
             &|went| {
@@ -327,30 +408,60 @@ mod tests {
     }
 
     #[test]
-    fn a_stopped_run_and_a_socket_that_is_not_kept_send_nothing() {
+    fn what_ends_on_the_phone_is_not_run_and_costs_nothing() {
         let listener = std::net::UdpSocket::bind("127.0.0.1:0");
         let port = listener
             .as_ref()
             .ok()
             .and_then(|socket| socket.local_addr().ok())
             .map_or(0, |at| at.port());
-        let arms = [arm("a", port)];
-        let (went, spent) = tries(&arms, &Direct, true);
+        let began = Instant::now();
+        let (went, spent) = tries(port, &settings(), &Direct, true);
         assert_eq!(
             went.iter().map(|went| went.not_run).collect::<Vec<_>>(),
             [Some("stopped"); 3]
         );
         assert_eq!(spent.bytes, [0; 5]);
-        let (went, _) = tries(&arms, &Refuses, false);
         assert!(
-            went.iter()
-                .all(|went| went.how == "not kept to the network" && went.sent == 0)
+            began.elapsed() < Duration::from_secs(1),
+            "a stopped run waits for no spacing"
         );
+        let once = Settings {
+            tries: 1,
+            ..settings()
+        };
+        // No failure of the network's: nothing follows it, and nothing is charged.
+        let (went, spent) = tries(port, &once, &Refuses, false);
+        assert_eq!(
+            went.iter()
+                .map(|went| (went.not_run, went.how.as_str()))
+                .collect::<Vec<_>>(),
+            [(Some("socket"), "not run")]
+        );
+        assert_eq!(spent.bytes, [0; 5]);
         let heard = listener.and_then(|socket| {
             socket.set_nonblocking(true)?;
             socket.recv(&mut [0; 9])
         });
         assert!(heard.is_err(), "a datagram was sent");
+    }
+
+    #[test]
+    fn a_portal_forbids_the_library_too() {
+        let around = Around {
+            captive_portal: Some(true),
+            ..Around::default()
+        };
+        let said = |went: Try| assert_eq!(went.label, "", "a try was made");
+        let end = run(
+            &arms(9),
+            &settings(),
+            &around,
+            &Direct,
+            &AtomicBool::new(false),
+            &said,
+        );
+        assert_eq!(end, Err("captive portal".into()));
     }
 
     #[test]

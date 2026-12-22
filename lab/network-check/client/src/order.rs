@@ -31,6 +31,12 @@ impl Order {
         }
     }
 
+    /// A place in a list of `length`.
+    #[cfg(test)]
+    pub(crate) fn place(&mut self, length: usize) -> usize {
+        usize::try_from(self.below(length as u64)).unwrap_or(0)
+    }
+
     /// Puts `items` in the next order.
     pub fn shuffle<T>(&mut self, items: &mut [T]) {
         for last in (1..items.len()).rev() {

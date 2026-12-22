@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use bytes::BytesMut;
 use datapavan_network_check::path::{self, Direct};
-use datapavan_network_check::quic::{self, ALPN};
+use datapavan_network_check::quic::{self, ALPN, Limits};
 use datapavan_network_check::tls::{Shares, Trust, client_config};
 use quinn_proto::crypto::rustls::QuicServerConfig;
 use quinn_proto::{
@@ -286,31 +286,42 @@ fn ask(arguments: &[String]) -> Result<(), Failure> {
     let trust = Trust::Authorities(vec![CertificateDer::from_pem_file(authority)?]);
     let remote = SocketAddr::new(address.parse()?, PORT);
     let bound = Duration::from_millis(bound.parse()?);
-    let config = client_config(&trust, Shares::Small, kind == "ech")?;
+    let config = client_config(&trust, Shares::Small, kind == "ech", &Arc::default())?;
     let kind_of = if kind == "quic" {
         Type::DGRAM
     } else {
         Type::STREAM
     };
-    let (socket, port) = path::socket(&Direct, remote, kind_of, None)?;
-    let (stage, how, answer) = if let Err(error) = socket.connect_timeout(&remote.into(), bound) {
-        ("connect", quic::ended(&error), Vec::new())
-    } else if kind == "quic" {
-        let until = Instant::now() + Duration::from_secs(60);
-        let went = quic::ask(&socket.into(), config, name, what.as_bytes(), bound, until);
-        (
-            if went.handshake {
-                "answer"
-            } else {
-                "handshake"
-            },
-            went.how,
-            went.answer,
-        )
-    } else {
-        ask_tls(socket.into(), config, name, bound)?
-    };
-    let said = if answer.len() < 100 {
+    let (socket, port) =
+        path::socket(&Direct, remote, kind_of, None).map_err(|error| format!("{error:?}"))?;
+    let (stage, how, bytes, answer) =
+        if let Err(error) = socket.connect_timeout(&remote.into(), bound) {
+            ("connect", quic::ended(&error), 0, Vec::new())
+        } else if kind == "quic" {
+            let until = Instant::now() + Duration::from_secs(60);
+            let limits = Limits {
+                silence: bound,
+                until,
+                bytes: 1 << 26,
+                reads: 1 << 20,
+                answer: 1 << 26,
+            };
+            let went = quic::ask(&socket.into(), config, name, what.as_bytes(), &limits);
+            (
+                if went.handshake {
+                    "answer"
+                } else {
+                    "handshake"
+                },
+                went.how,
+                went.answer,
+                went.beginning,
+            )
+        } else {
+            let (stage, how, answer) = ask_tls(socket.into(), config, name, bound)?;
+            (stage, how, answer.len() as u64, answer)
+        };
+    let said = if bytes < 100 {
         String::from_utf8_lossy(&answer).trim().to_owned()
     } else {
         String::new()
@@ -318,7 +329,7 @@ fn ask(arguments: &[String]) -> Result<(), Failure> {
     println!(
         r#"{{"cport": {port}, "stage": "{stage}", "how": "{}", "bytes": {}, "said": "{said}"}}"#,
         how.replace(['"', '\\'], "'"),
-        answer.len()
+        bytes
     );
     Ok(())
 }

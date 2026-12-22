@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 //! One try of one arm: what was sent, how far it came and how it ended. It says nothing about why.
+//!
+//! Whatever answers may be forged, and may never stop. So every loop that reads ends by three things of the try's own:
+//! an instant, a number of bytes, and a silence that only what belongs to the exchange begins anew.
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, UdpSocket};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use rustls::pki_types::ServerName;
-use rustls::{CertificateError, ClientConnection, Error};
+use rustls::{ClientConnection, Error};
 use socket2::{Protocol, SockRef, Socket, Type};
 
-use crate::dns::{self, Answer, Kind};
-use crate::path::{self, Path};
+use crate::dns::{self, Answer, Kind, Reply};
+use crate::path::{self, NotKept, Path};
 use crate::plan::{Arm, Ask, Cut, Hello, SINK_STEP, Settings, What};
-use crate::quic::{self, ended};
+use crate::quic::{self, Limits, ended};
 use crate::tls::{Shares, Trust, client_config};
 
 /// How long the first half of a cut message is alone on the way.
@@ -22,6 +26,21 @@ const CUT_PAUSE: Duration = Duration::from_millis(50);
 const CURVE_STEP: Duration = Duration::from_millis(10);
 /// An answer longer than this is counted, not kept.
 const KEPT: usize = 200;
+/// The longest head of an HTTP answer.
+const HEAD: usize = 16 << 10;
+/// The longest resolver's answer over HTTPS.
+const MESSAGE: usize = 1 << 16;
+/// The most read at once.
+const BUFFER: usize = 1 << 16;
+/// How much a try that asks for nothing long lets the system take in ahead of it: a flood crosses that far.
+const AHEAD: usize = 16 << 10;
+/// The system's own count is not looked at more often than this.
+const LOOK: Duration = Duration::from_millis(20);
+/// The longest words kept of an error, which may hold a stranger's.
+const WORDS: usize = 120;
+
+/// The end of a try that got more than an honest answer holds.
+pub const MORE_THAN_ASKED: &str = "more than asked";
 
 /// What came of a try.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -40,10 +59,11 @@ pub struct Try {
     pub port: u16,
     /// How far it came: "connect", "handshake" or "answer".
     pub stage: &'static str,
-    /// How it ended: "done", "timeout", "reset", "refused", "closed", "unreachable", "other key", the error's own
-    /// words, or "not run".
+    /// How it ended: "done", "timeout", "reset", "refused", "closed", "unreachable", "other key", [`MORE_THAN_ASKED`],
+    /// "garbled", the error's own words, or "not run".
     pub how: String,
-    /// Why it was not run: the cap in the way ("bytes", "time") or "stopped".
+    /// Why it was not run: the cap in the way ("bytes", "time"), "stopped", or what is the phone's own doing and not
+    /// the network's: "socket" (it could not be made or kept to the network) or "no way" (the phone has no route).
     pub not_run: Option<&'static str>,
     /// Bytes its socket took and gave: for TLS, the records, handshake included.
     pub sent: u64,
@@ -65,38 +85,80 @@ pub struct Try {
     pub answer: Option<Answer>,
     /// See `answer`.
     pub second: Option<Answer>,
+    /// Datagrams that bore the question's number and could not be read as its answer.
+    pub garbled: u32,
     /// A transfer's bytes so far, at times from the try's start.
     pub curve: Vec<(Duration, u64)>,
 }
 
 /// A try's end that is not an answer.
-struct End(String);
+#[derive(Debug)]
+enum End {
+    /// By the network, in these words.
+    Network(String),
+    /// On this phone, before anything was sent.
+    NotRun(&'static str),
+}
 
 impl From<io::Error> for End {
     fn from(error: io::Error) -> Self {
-        Self(ended(&error))
+        Self::Network(short(&ended(&error)))
+    }
+}
+
+impl From<NotKept> for End {
+    fn from(why: NotKept) -> Self {
+        Self::NotRun(match why {
+            NotKept::Socket(_) => "socket",
+            NotKept::NoWay => "no way",
+        })
     }
 }
 
 impl From<Error> for End {
     fn from(error: Error) -> Self {
-        Self(match error {
-            Error::InvalidCertificate(CertificateError::ApplicationVerificationFailure) => {
-                "other key".into()
-            }
-            other => other.to_string(),
+        Self::Network(match error {
+            // Its words may be the certificate's, which a stranger wrote.
+            Error::InvalidCertificate(_) => "certificate refused".into(),
+            other => short(&other.to_string()),
         })
     }
 }
 
-impl From<String> for End {
-    fn from(words: String) -> Self {
-        Self(words)
-    }
+fn end(words: &str) -> End {
+    End::Network(words.into())
 }
 
-fn closed() -> End {
-    End("closed".into())
+/// An error's words, of a length and kind that can be shown.
+fn short(words: &str) -> String {
+    words
+        .chars()
+        .filter(|sign| !sign.is_control())
+        .take(WORDS)
+        .collect()
+}
+
+/// Which bytes a transfer's curve counts.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Curve {
+    /// None: the try is no transfer.
+    None,
+    /// Those the socket gave, of an answer of so many.
+    Down(u32),
+    /// Those the server says it has, of so many.
+    Up(u32),
+}
+
+/// What a try may take, and may not pass.
+pub(crate) struct Bounds<'a> {
+    /// Nothing is waited for after this.
+    pub until: Instant,
+    /// The most its socket may take and give, together.
+    pub bytes: u64,
+    /// The most reads.
+    pub reads: u64,
+    /// Whether the tier has passed its cap by the system's own count.
+    pub over: &'a dyn Fn() -> bool,
 }
 
 /// The one try under way.
@@ -105,41 +167,38 @@ struct Trying<'a> {
     settings: &'a Settings,
     remote: SocketAddr,
     began: Instant,
-    until: Instant,
+    bounds: Bounds<'a>,
     went: Try,
+    /// Reads so far, and when the system's count was last looked at.
+    reads: u64,
+    looked: Instant,
     curve: Curve,
     /// The last point of the curve, whether it was kept or not.
     heard: Option<(Duration, u64)>,
+    /// Whether the server's key was not the one trusted.
+    other_key: Arc<AtomicBool>,
 }
 
-/// Which bytes a transfer's curve counts.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Curve {
-    /// None: the try is no transfer.
-    None,
-    /// Those the socket gave.
-    Down,
-    /// Those the server says it has, of so many.
-    Up(u32),
-}
-
-/// Tries `arm` once; nothing is waited for past `until`.
-pub(crate) fn run(arm: &Arm, settings: &Settings, path: &dyn Path, until: Instant) -> Try {
+/// Tries `arm` once, within `bounds`.
+pub(crate) fn run(arm: &Arm, settings: &Settings, path: &dyn Path, bounds: Bounds<'_>) -> Try {
     let mut trying = Trying {
         path,
         settings,
         remote: arm.remote,
         began: Instant::now(),
-        until,
+        bounds,
         went: Try {
             label: arm.label.clone(),
             stage: "connect",
             ..Try::default()
         },
+        reads: 0,
+        looked: Instant::now(),
         curve: Curve::None,
         heard: None,
+        other_key: Arc::default(),
     };
-    let end = match &arm.what {
+    let ended = match &arm.what {
         What::Dns {
             name,
             kind,
@@ -174,7 +233,21 @@ pub(crate) fn run(arm: &Arm, settings: &Settings, path: &dyn Path, until: Instan
     if let Some(last) = trying.heard.filter(|last| went.curve.last() != Some(last)) {
         went.curve.push(last);
     }
-    went.how = end.err().map_or_else(|| "done".into(), |End(how)| how);
+    match ended {
+        Ok(()) => went.how = "done".into(),
+        Err(End::NotRun(why)) => {
+            went = Try {
+                label: went.label,
+                how: "not run".into(),
+                not_run: Some(why),
+                ..Try::default()
+            };
+        }
+        Err(End::Network(_)) if trying.other_key.load(Ordering::Relaxed) => {
+            went.how = "other key".into();
+        }
+        Err(End::Network(how)) => went.how = how,
+    }
     if went.took.is_zero() {
         went.took = trying.began.elapsed();
     }
@@ -184,18 +257,40 @@ pub(crate) fn run(arm: &Arm, settings: &Settings, path: &dyn Path, until: Instan
 impl Trying<'_> {
     /// How long the next answer is waited for.
     fn patience(&self, longer: Duration) -> Result<Duration, End> {
-        let left = self.until.saturating_duration_since(Instant::now());
+        let left = self.bounds.until.saturating_duration_since(Instant::now());
         if left.is_zero() {
-            Err(End("timeout".into()))
+            Err(end("timeout"))
         } else {
             Ok(left.min(self.settings.silence + longer))
         }
     }
 
+    /// Notes what came, and ends the try when it is more than it may be.
+    fn came(&mut self, size: usize) -> Result<(), End> {
+        self.went.received += size as u64;
+        self.reads += 1;
+        if self.went.sent + self.went.received > self.bounds.bytes || self.reads > self.bounds.reads
+        {
+            return Err(end(MORE_THAN_ASKED));
+        }
+        // What the system sends again shows in its own count alone.
+        if self.looked.elapsed() >= LOOK {
+            self.looked = Instant::now();
+            if (self.bounds.over)() {
+                return Err(end("over the cap"));
+            }
+        }
+        Ok(())
+    }
+
     fn socket(&mut self, kind: Type, protocol: Option<Protocol>) -> Result<Socket, End> {
         let (socket, port) = path::socket(self.path, self.remote, kind, protocol)?;
         self.went.port = port;
-        socket.connect_timeout(&self.remote.into(), self.patience(Duration::ZERO)?)?;
+        if kind == Type::STREAM && self.bounds.bytes <= 2 * AHEAD as u64 {
+            socket.set_recv_buffer_size(AHEAD)?;
+        }
+        let patience = self.patience(Duration::ZERO)?;
+        socket.connect_timeout(&self.remote.into(), patience)?;
         socket.set_read_timeout(Some(self.settings.silence))?;
         socket.set_write_timeout(Some(self.settings.silence))?;
         self.went.stage = "answer";
@@ -218,16 +313,21 @@ impl Trying<'_> {
     }
 
     /// The next bytes, or none at the connection's end.
-    fn receive(
-        &mut self,
-        tcp: &mut Tcp,
-        buffer: &mut [u8],
-        longer: Duration,
-    ) -> Result<usize, End> {
-        tcp.0.set_read_timeout(Some(self.patience(longer)?))?;
-        let size = tcp.0.read(buffer)?;
-        self.went.received += size as u64;
-        if self.curve == Curve::Down {
+    fn receive(&mut self, tcp: &mut Tcp, buffer: &mut [u8]) -> Result<usize, End> {
+        tcp.0
+            .set_read_timeout(Some(self.patience(Duration::ZERO)?))?;
+        // No more than one byte past what it may take, which is what ends it.
+        let left = self
+            .bounds
+            .bytes
+            .saturating_sub(self.went.sent + self.went.received)
+            + 1;
+        let room = buffer
+            .len()
+            .min(usize::try_from(left).unwrap_or(usize::MAX));
+        let size = tcp.0.read(&mut buffer[..room])?;
+        self.came(size)?;
+        if let Curve::Down(_) = self.curve {
             self.point(self.went.received);
         }
         Ok(size)
@@ -247,36 +347,56 @@ impl Trying<'_> {
         }
     }
 
+    fn question(name: &str, kind: Kind) -> Result<Vec<u8>, End> {
+        dns::question(name, kind).ok_or(End::NotRun("socket"))
+    }
+
     fn dns(&mut self, name: &str, kind: Kind) -> Result<(), End> {
-        let question =
-            dns::question(name, kind).ok_or_else(|| "a name that cannot be asked".to_owned())?;
+        let question = Self::question(name, kind)?;
         let socket: UdpSocket = self.socket(Type::DGRAM, None)?.into();
         self.exchange(&socket, &question)?;
+        // The silence is the resolver's: a stranger's datagrams do not begin it anew.
+        let first = Instant::now() + self.patience(Duration::ZERO)?;
+        self.went.answer = self.reply(&socket, &question, first)?;
+        if self.went.answer.is_none() {
+            return Err(end(if self.went.garbled > 0 {
+                "garbled"
+            } else {
+                "timeout"
+            }));
+        }
+        self.went.took = self.began.elapsed();
+        let second = (Instant::now() + self.settings.second_answer).min(self.bounds.until);
+        // What ends the wait for a second answer, too much of it included, takes nothing from the first.
+        self.went.second = self.reply(&socket, &question, second).ok().flatten();
+        Ok(())
+    }
+
+    /// The next answer to `question` until `last`.
+    fn reply(
+        &mut self,
+        socket: &UdpSocket,
+        question: &[u8],
+        last: Instant,
+    ) -> Result<Option<Answer>, End> {
         let mut data = [0; 1500];
         loop {
-            socket.set_read_timeout(Some(self.patience(Duration::ZERO)?))?;
-            let size = self.datagram_in(&socket, &mut data)?;
-            if let Some(answer) = dns::answer(&question, &data[..size]) {
-                self.went.answer = Some(answer);
-                self.went.took = self.began.elapsed();
-                break;
+            let left = last.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(None);
             }
-        }
-        let second = Instant::now() + self.settings.second_answer;
-        while let Some(left) = second
-            .checked_duration_since(Instant::now())
-            .filter(|left| !left.is_zero())
-        {
             socket.set_read_timeout(Some(left))?;
-            let Ok(size) = self.datagram_in(&socket, &mut data) else {
-                break;
+            let size = match self.datagram_in(socket, &mut data) {
+                Ok(size) => size,
+                Err(End::Network(how)) if how == "timeout" => return Ok(None),
+                Err(other) => return Err(other),
             };
-            self.went.second = dns::answer(&question, &data[..size]);
-            if self.went.second.is_some() {
-                break;
+            match dns::answer(question, &data[..size]) {
+                Reply::Answer(answer) => return Ok(Some(answer)),
+                Reply::Garbled => self.went.garbled += 1,
+                Reply::Another => {}
             }
         }
-        Ok(())
     }
 
     fn exchange(&mut self, socket: &UdpSocket, data: &[u8]) -> Result<(), End> {
@@ -285,18 +405,17 @@ impl Trying<'_> {
         Ok(())
     }
 
-    fn datagram_in(&mut self, socket: &UdpSocket, buffer: &mut [u8]) -> io::Result<usize> {
+    fn datagram_in(&mut self, socket: &UdpSocket, buffer: &mut [u8]) -> Result<usize, End> {
         let size = socket.recv(buffer)?;
-        self.went.received += size as u64;
         self.went.datagrams += 1;
+        self.came(size)?;
         Ok(size)
     }
 
     fn dns_tcp(&mut self, name: &str, kind: Kind) -> Result<(), End> {
-        let question =
-            dns::question(name, kind).ok_or_else(|| "a name that cannot be asked".to_owned())?;
+        let question = Self::question(name, kind)?;
         let mut tcp = self.tcp()?;
-        let size = u16::try_from(question.len()).map_err(|error| error.to_string())?;
+        let size = u16::try_from(question.len()).map_err(|_| End::NotRun("socket"))?;
         self.send(
             &mut tcp,
             &[&size.to_be_bytes(), question.as_slice()].concat(),
@@ -307,17 +426,26 @@ impl Trying<'_> {
             if let Some((size, rest)) = data.split_first_chunk::<2>()
                 && let Some(message) = rest.get(..usize::from(u16::from_be_bytes(*size)))
             {
-                self.went.answer = dns::answer(&question, message);
                 tcp.finish()?;
-                return if self.went.answer.is_some() {
-                    Ok(())
-                } else {
-                    Err("no answer".to_owned().into())
-                };
+                return self.told(&question, message);
             }
-            match self.receive(&mut tcp, &mut buffer, Duration::ZERO)? {
-                0 => return Err(closed()),
+            match self.receive(&mut tcp, &mut buffer)? {
+                0 => return Err(end("closed")),
                 size => data.extend_from_slice(&buffer[..size]),
+            }
+        }
+    }
+
+    /// The one answer of a connection that is the resolver's own.
+    fn told(&mut self, question: &[u8], message: &[u8]) -> Result<(), End> {
+        match dns::answer(question, message) {
+            Reply::Answer(answer) => {
+                self.went.answer = Some(answer);
+                Ok(())
+            }
+            Reply::Garbled | Reply::Another => {
+                self.went.garbled = 1;
+                Err(end("garbled"))
             }
         }
     }
@@ -330,8 +458,7 @@ impl Trying<'_> {
         name: &str,
         kind: Kind,
     ) -> Result<(), End> {
-        let question =
-            dns::question(name, kind).ok_or_else(|| "a name that cannot be asked".to_owned())?;
+        let question = Self::question(name, kind)?;
         let mut secure = self.secure(resolver, hello, trust)?;
         let head = format!(
             "POST /dns-query HTTP/1.1\r\nHost: {resolver}\r\nContent-Type: application/dns-message\r\n\
@@ -339,27 +466,23 @@ impl Trying<'_> {
             question.len()
         );
         self.say(&mut secure, &[head.as_bytes(), &question].concat())?;
-        let body = self.http_answer(&mut Reader::Tls(&mut secure), 1 << 16)?;
-        self.went.answer = dns::answer(&question, &body);
-        if self.went.answer.is_some() {
-            Ok(())
-        } else {
-            Err("no answer".to_owned().into())
-        }
+        let body = self.http_answer(&mut Reader::Tls(&mut secure), MESSAGE)?;
+        self.told(&question, &body)
     }
 
     fn http(&mut self, host: &str) -> Result<(), End> {
         let mut tcp = self.tcp()?;
         self.send(&mut tcp, request("GET /hello", host, "").as_bytes())?;
-        self.http_answer(&mut Reader::Tcp(&mut tcp), 0).map(drop)
+        self.http_answer(&mut Reader::Tcp(&mut tcp), KEPT).map(drop)
     }
 
     fn tls(&mut self, name: &str, hello: Hello, ask: Ask) -> Result<(), End> {
-        let mut secure = self.secure(name, hello, &Trust::Key(self.settings.key.clone()))?;
+        let trust = Trust::Key(self.settings.key.clone());
+        let mut secure = self.secure(name, hello, &trust)?;
         match ask {
             Ask::Short => self.say(&mut secure, request("GET /hello", name, "").as_bytes())?,
             Ask::Down(bytes) => {
-                self.curve = Curve::Down;
+                self.curve = Curve::Down(bytes);
                 self.say(
                     &mut secure,
                     request(&format!("GET /bytes/{bytes}"), name, "").as_bytes(),
@@ -367,7 +490,8 @@ impl Trying<'_> {
             }
             Ask::Up(bytes) => return self.upload(secure, name, bytes),
         }
-        self.http_answer(&mut Reader::Tls(&mut secure), 0).map(drop)
+        self.http_answer(&mut Reader::Tls(&mut secure), KEPT)
+            .map(drop)
     }
 
     /// Sends the bytes beside reading the server's word of how many it has.
@@ -384,52 +508,69 @@ impl Trying<'_> {
             .writer()
             .write_all(&vec![0; bytes as usize])?;
         let data = secure.outgoing()?;
-        self.went.sent += data.len() as u64;
         let mut sending = secure.tcp.0.try_clone()?;
-        std::thread::scope(|scope| {
-            scope.spawn(move || sending.write_all(&data));
-            let answered = self.http_answer(&mut Reader::Tls(&mut secure), 0).map(drop);
+        let sent = AtomicU64::new(0);
+        let answered = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                let mut left = data.as_slice();
+                while !left.is_empty() {
+                    match sending.write(left) {
+                        Ok(size) if size > 0 => {
+                            sent.fetch_add(size as u64, Ordering::Relaxed);
+                            left = &left[size..];
+                        }
+                        _ => break,
+                    }
+                }
+            });
+            let answered = self
+                .http_answer(&mut Reader::Tls(&mut secure), KEPT)
+                .map(drop);
             // Wakes the sender when the answer ended first.
             let _ = secure.tcp.0.shutdown(std::net::Shutdown::Both);
             answered
-        })?;
-        Ok(())
+        });
+        self.went.sent += sent.into_inner();
+        answered
     }
 
     /// A TLS connection whose handshake is done.
     fn secure(&mut self, name: &str, hello: Hello, trust: &Trust) -> Result<Secure, End> {
-        let mut tcp = self.tcp()?;
-        self.went.stage = "handshake";
-        if hello.preface >= 8 {
-            let mut preface = format!("PAD {:03}\n", hello.preface).into_bytes();
-            preface.resize(usize::from(hello.preface), 0);
-            self.send(&mut tcp, &preface)?;
-            std::thread::sleep(CUT_PAUSE);
-        }
-        let config = client_config(trust, hello.shares, hello.ech_grease)?;
-        let shown = ServerName::try_from(name.to_owned()).map_err(|error| error.to_string())?;
-        let config = Arc::new(config);
-        // The library puts a hello's extensions in a new order each time. One whose name is its very last word cannot
-        // be cut after it, and is made again.
-        let (session, first, end) = loop {
+        // What this phone cannot make is found before anything is sent.
+        let config = Arc::new(
+            client_config(trust, hello.shares, hello.ech_grease, &self.other_key)
+                .map_err(|_| End::NotRun("socket"))?,
+        );
+        let shown = ServerName::try_from(name.to_owned()).map_err(|_| End::NotRun("socket"))?;
+        // The library puts a hello's extensions in a new order each time. One whose name is its very last word cannot be
+        // cut after it, and is made again.
+        let (session, first, name_ends) = loop {
             let mut session = ClientConnection::new(Arc::clone(&config), shown.clone())?;
             let mut first = Vec::new();
             while session.wants_write() {
                 session.write_tls(&mut first)?;
             }
-            let end = place(&first, name).map(|at| at + name.len());
-            if hello.cut != Cut::AfterName || end != Some(first.len()) {
-                break (session, first, end);
+            let ends = place(&first, name).map(|at| at + name.len());
+            if hello.cut != Cut::AfterName || ends != Some(first.len()) {
+                break (session, first, ends);
             }
         };
+        let mut tcp = self.tcp()?;
+        self.went.stage = "handshake";
+        self.went.hello = first.len();
+        self.went.name_ends = name_ends;
+        if hello.preface > 0 {
+            let mut preface = format!("PAD {:03}\n", hello.preface).into_bytes();
+            preface.resize(usize::from(hello.preface), 0);
+            self.send(&mut tcp, &preface)?;
+            std::thread::sleep(CUT_PAUSE);
+        }
         let mut secure = Secure {
             session,
             tcp,
             plain: Vec::new(),
             ended: false,
         };
-        self.went.hello = first.len();
-        self.went.name_ends = end;
         for (number, part) in cut(&first, name, hello.cut).iter().enumerate() {
             if number > 0 {
                 std::thread::sleep(CUT_PAUSE);
@@ -437,8 +578,8 @@ impl Trying<'_> {
             self.send(&mut secure.tcp, part)?;
         }
         while secure.session.is_handshaking() {
-            if !self.more(&mut secure)? {
-                return Err(closed());
+            if secure.ended || !self.more(&mut secure)? {
+                return Err(end("closed"));
             }
         }
         self.went.stage = "answer";
@@ -453,14 +594,15 @@ impl Trying<'_> {
 
     /// Takes in what comes next and answers it; false at the connection's end.
     fn more(&mut self, secure: &mut Secure) -> Result<bool, End> {
-        let mut buffer = vec![0; 1 << 16];
-        let size = self.receive(&mut secure.tcp, &mut buffer, Duration::ZERO)?;
+        let mut buffer = vec![0; BUFFER];
+        let size = self.receive(&mut secure.tcp, &mut buffer)?;
         if size == 0 {
             return Ok(false);
         }
         let mut data = &buffer[..size];
-        while !data.is_empty() {
-            secure.session.read_tls(&mut data)?;
+        while !data.is_empty() && !secure.ended {
+            // After the peer's last word the session takes nothing more, however much comes: it is not looked at.
+            secure.ended = secure.session.read_tls(&mut data)? == 0;
             let state = secure.session.process_new_packets()?;
             secure.ended |= state.peer_has_closed();
             let from = secure.plain.len();
@@ -479,16 +621,28 @@ impl Trying<'_> {
         Ok(true)
     }
 
+    /// The length an honest answer to this try has, or the most of one that is of any length.
+    fn awaits(&self) -> Result<u64, u64> {
+        match self.curve {
+            Curve::None => Err(crate::budget::SHORT_ANSWER),
+            Curve::Down(bytes) => Ok(bytes.into()),
+            Curve::Up(bytes) => Ok(bytes.div_ceil(SINK_STEP).into()),
+        }
+    }
+
     /// Reads an HTTP answer whose length its head says, noting its bytes as they come; its body is given back when it
-    /// is no longer than `keep`.
+    /// is no longer than `keep`, else its beginning.
     fn http_answer(&mut self, from: &mut Reader<'_>, keep: usize) -> Result<Vec<u8>, End> {
         let mut head = Vec::new();
         let start = loop {
             if let Some(at) = head.windows(4).position(|four| four == b"\r\n\r\n") {
                 break at + 4;
             }
+            if head.len() > HEAD {
+                return Err(end(MORE_THAN_ASKED));
+            }
             if !from.read(self, &mut head)? {
-                return Err(closed());
+                return Err(end("closed"));
             }
         };
         let mut body = head.split_off(start);
@@ -501,13 +655,18 @@ impl Trying<'_> {
             .lines()
             .find_map(|line| line.strip_prefix("content-length:"))
             .and_then(|length| length.trim().parse().ok())
-            .ok_or_else(|| "an answer without its length".to_owned())?;
-        let keep = keep.max(KEPT);
+            .ok_or_else(|| end("an answer without its length"))?;
+        match self.awaits() {
+            Ok(asked) if length != asked => return Err(end("an answer of another length")),
+            Err(most) if length > most => return Err(end(MORE_THAN_ASKED)),
+            _ => {}
+        }
         let mut have = body.len() as u64;
+        body.truncate(keep);
         loop {
-            self.went.bytes = have;
+            self.went.bytes = have.min(length);
             if let Curve::Up(asked) = self.curve {
-                self.went.bytes = (have * u64::from(SINK_STEP)).min(asked.into());
+                self.went.bytes = (self.went.bytes * u64::from(SINK_STEP)).min(asked.into());
                 self.point(self.went.bytes);
             }
             if have >= length {
@@ -515,15 +674,13 @@ impl Trying<'_> {
             }
             let mut next = Vec::new();
             if !from.read(self, &mut next)? {
-                return Err(closed());
+                return Err(end("closed"));
             }
             have += next.len() as u64;
-            if body.len() <= keep {
-                body.extend_from_slice(&next);
-            }
+            body.extend_from_slice(&next[..next.len().min(keep - body.len())]);
         }
         from.tcp().finish()?;
-        if body.len() <= KEPT && !body.contains(&0) {
+        if length <= KEPT as u64 && !body.contains(&0) {
             self.went.said = Some(String::from_utf8_lossy(&body).trim().to_owned())
                 .filter(|said| !said.is_empty());
         }
@@ -531,30 +688,32 @@ impl Trying<'_> {
     }
 
     fn quic(&mut self, name: &str, bytes: Option<u32>) -> Result<(), End> {
-        let config = client_config(&Trust::Key(self.settings.key.clone()), Shares::Small, false)?;
+        let trust = Trust::Key(self.settings.key.clone());
+        let config = client_config(&trust, Shares::Small, false, &self.other_key)
+            .map_err(|_| End::NotRun("socket"))?;
         let socket: UdpSocket = self.socket(Type::DGRAM, None)?.into();
         self.went.stage = "handshake";
         let question = bytes.map_or_else(|| "hello".into(), |bytes| format!("bytes {bytes}"));
-        let went = quic::ask(
-            &socket,
-            config,
-            name,
-            question.as_bytes(),
-            self.settings.silence,
-            self.until,
-        );
-        self.went.sent = went.sent as u64;
-        self.went.received = went.received as u64;
+        let limits = Limits {
+            silence: self.settings.silence,
+            until: self.bounds.until,
+            bytes: self.bounds.bytes,
+            reads: self.bounds.reads,
+            answer: bytes.map_or(crate::budget::SHORT_ANSWER, u64::from),
+        };
+        let went = quic::ask(&socket, config, name, question.as_bytes(), &limits);
+        self.went.sent = went.sent;
+        self.went.received = went.received;
         self.went.datagrams = went.datagrams;
-        self.went.bytes = went.answer.len() as u64;
+        self.went.bytes = went.answer;
         if went.handshake {
             self.went.stage = "answer";
         }
         if went.how != "done" {
-            return Err(went.how.into());
+            return Err(End::Network(short(&went.how)));
         }
         if bytes.is_none() {
-            self.went.said = Some(String::from_utf8_lossy(&went.answer).trim().to_owned());
+            self.went.said = Some(String::from_utf8_lossy(&went.beginning).trim().to_owned());
         }
         Ok(())
     }
@@ -570,14 +729,14 @@ impl Trying<'_> {
         data.extend_from_slice(self.went.port.to_string().as_bytes());
         data.resize(size.max(data.len()), 0);
         self.exchange(&socket, &data)?;
-        let mut buffer = vec![0; 1 << 16];
+        let mut buffer = vec![0; BUFFER];
         socket.set_read_timeout(Some(self.patience(late)?))?;
         let size = self.datagram_in(&socket, &mut buffer)?;
         self.went.bytes = size as u64;
         if buffer[..size] == data {
             Ok(())
         } else {
-            Err("not an echo".to_owned().into())
+            Err(end("not an echo"))
         }
     }
 
@@ -585,15 +744,17 @@ impl Trying<'_> {
         let mut tcp = self.tcp()?;
         for number in 0..3 {
             if number == 2 {
-                std::thread::sleep(pause.min(self.until.saturating_duration_since(Instant::now())));
+                std::thread::sleep(
+                    pause.min(self.bounds.until.saturating_duration_since(Instant::now())),
+                );
             }
             let line = format!("ECHO {number}\n");
             self.send(&mut tcp, line.as_bytes())?;
             let mut have = 0;
             let mut buffer = [0; 100];
             while have < line.len() {
-                match self.receive(&mut tcp, &mut buffer, Duration::ZERO)? {
-                    0 => return Err(closed()),
+                match self.receive(&mut tcp, &mut buffer)? {
+                    0 => return Err(end("closed")),
                     size => have += size,
                 }
             }
@@ -615,8 +776,8 @@ impl Trying<'_> {
         message[0] = first;
         message[7] = 1;
         self.exchange(&socket, &message)?;
-        socket.set_read_timeout(Some(self.patience(Duration::ZERO)?))?;
         let mut buffer = [0; 100];
+        socket.set_read_timeout(Some(self.patience(Duration::ZERO)?))?;
         self.went.bytes = (self.datagram_in(&socket, &mut buffer)? as u64).saturating_sub(8);
         Ok(())
     }
@@ -669,8 +830,8 @@ impl Reader<'_> {
     fn read(&mut self, trying: &mut Trying<'_>, into: &mut Vec<u8>) -> Result<bool, End> {
         match self {
             Self::Tcp(tcp) => {
-                let mut buffer = vec![0; 1 << 16];
-                let size = trying.receive(tcp, &mut buffer, Duration::ZERO)?;
+                let mut buffer = vec![0; BUFFER];
+                let size = trying.receive(tcp, &mut buffer)?;
                 into.extend_from_slice(&buffer[..size]);
                 Ok(size > 0)
             }
@@ -745,5 +906,11 @@ mod tests {
             [b"\x16\x03\x01\x00\x05..a.t\x16\x03\x01\x00\x07est....".to_vec()]
         );
         assert_eq!(cut(message, "b.test", Cut::Records), [message.to_vec()]);
+    }
+
+    #[test]
+    fn a_strangers_words_are_kept_short() {
+        assert_eq!(short(&format!("a\nb{}", "x".repeat(500))).len(), WORDS);
+        assert!(!short("a\u{1b}[31mb").contains('\u{1b}'));
     }
 }

@@ -2,6 +2,7 @@
 //! The TLS settings of a test: whom it trusts, how large its `ClientHello` is and whether it offers ECH.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::client::{EchGreaseConfig, EchMode};
@@ -33,7 +34,7 @@ pub enum Shares {
     Large,
 }
 
-/// The settings of one connection.
+/// The settings of one connection. `other_key` is set when a server shows a key that is not [`Trust::Key`]'s.
 ///
 /// # Errors
 /// When the library refuses the trust or the settings.
@@ -41,6 +42,7 @@ pub fn client_config(
     trust: &Trust,
     shares: Shares,
     ech_grease: bool,
+    other_key: &Arc<AtomicBool>,
 ) -> Result<ClientConfig, Error> {
     let mut provider = aws_lc_rs::default_provider();
     provider.kx_groups = match shares {
@@ -62,6 +64,7 @@ pub fn client_config(
             .with_custom_certificate_verifier(Arc::new(OneKey {
                 key: key.clone(),
                 provider,
+                other: Arc::clone(other_key),
             }))
             .with_no_client_auth(),
         Trust::Authorities(authorities) => {
@@ -91,6 +94,7 @@ pub fn key_of(certificate: &CertificateDer<'_>) -> Result<Vec<u8>, Error> {
 struct OneKey {
     key: Vec<u8>,
     provider: Arc<CryptoProvider>,
+    other: Arc<AtomicBool>,
 }
 
 impl ServerCertVerifier for OneKey {
@@ -105,6 +109,7 @@ impl ServerCertVerifier for OneKey {
         if key_of(end_entity)? == self.key {
             Ok(ServerCertVerified::assertion())
         } else {
+            self.other.store(true, Ordering::Relaxed);
             Err(CertificateError::ApplicationVerificationFailure.into())
         }
     }

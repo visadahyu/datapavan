@@ -52,20 +52,40 @@ pub fn question(name: &str, kind: Kind) -> Option<Vec<u8>> {
     (message.len() <= 12 + 255 + 4).then_some(message)
 }
 
-/// What `message` answers to `question`, or `None` when it is no answer to it.
+/// What a message is to a question.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Reply {
+    /// Its answer.
+    Answer(Answer),
+    /// It bears the question's number and cannot be read as an answer to it.
+    Garbled,
+    /// Something else.
+    Another,
+}
+
+/// What `message` is to `question`.
 #[must_use]
-pub fn answer(question: &[u8], message: &[u8]) -> Option<Answer> {
-    if message.get(..2)? != question.get(..2)? || message.get(2)? & 0x80 == 0 {
+pub fn answer(question: &[u8], message: &[u8]) -> Reply {
+    if message.len() < 2 || message.get(..2) != question.get(..2) {
+        return Reply::Another;
+    }
+    read(question, message).map_or(Reply::Garbled, Reply::Answer)
+}
+
+fn read(question: &[u8], message: &[u8]) -> Option<Answer> {
+    // An answer, with the question it answers: the same name, in letters of any size, type and class.
+    if message.get(2)? & 0x80 == 0 || number(message, 4)? != 1 {
+        return None;
+    }
+    let asked = question.get(12..)?;
+    let mut at = 12 + asked.len();
+    if !message.get(12..at)?.eq_ignore_ascii_case(asked) {
         return None;
     }
     let mut found = Answer {
         rcode: message.get(3)? & 15,
         addresses: Vec::new(),
     };
-    let mut at = 12;
-    for _ in 0..number(message, 4)? {
-        at = past_name(message, at)? + 4;
-    }
     for _ in 0..number(message, 6)? {
         at = past_name(message, at)?;
         let (kind, size) = (number(message, at)?, usize::from(number(message, at + 8)?));
@@ -149,13 +169,33 @@ mod tests {
             rcode: 0,
             addresses: vec!["2001:db8::9".parse().unwrap_or([0; 16].into())],
         };
-        assert_eq!(answer(&asked, &said), Some(expected));
+        assert_eq!(answer(&asked, &said), Reply::Answer(expected));
         for short in 0..said.len() {
-            assert_eq!(answer(&asked, &said[..short]), None, "{short}");
+            let expected = if short < 2 {
+                Reply::Another
+            } else {
+                Reply::Garbled
+            };
+            assert_eq!(answer(&asked, &said[..short]), expected, "{short}");
+        }
+        let mut other = said.clone();
+        other[13] = b'b';
+        assert_eq!(answer(&asked, &other), Reply::Garbled, "another name");
+        other[13] = b'A';
+        assert!(matches!(answer(&asked, &other), Reply::Answer(_)));
+        // Whatever is changed in it, reading it ends, and in one of the three.
+        let mut order = crate::order::Order::new(1);
+        for _ in 0..20_000 {
+            let mut changed = said.clone();
+            for _ in 0..3 {
+                let place = order.place(changed.len());
+                changed[place] = order.place(256).to_le_bytes()[0];
+            }
+            let _ = answer(&asked, &changed);
         }
         said[0] ^= 1;
-        assert_eq!(answer(&asked, &said), None);
-        assert_eq!(answer(&asked, &asked), None);
+        assert_eq!(answer(&asked, &said), Reply::Another);
+        assert_eq!(answer(&asked, &asked), Reply::Garbled);
         for bad in ["", "a..b", &"x".repeat(64)] {
             assert_eq!(question(bad, Kind::A), None, "{bad}");
         }
