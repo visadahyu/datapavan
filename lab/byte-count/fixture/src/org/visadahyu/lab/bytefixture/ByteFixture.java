@@ -33,6 +33,7 @@ public final class ByteFixture extends Activity {
 
     private void handle(Intent intent) {
         Bundle extras = intent == null ? null : intent.getExtras();
+        if (extras != null && extras.getString("halt") != null) ByteStream.halt(extras.getString("run"), extras.getString("halt"));
         if (extras == null || extras.getString("case") == null) return;
         // Read once: an activity created again by Android must not run its case twice.
         intent.removeExtra("case");

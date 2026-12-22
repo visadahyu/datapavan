@@ -10,12 +10,18 @@ On TCP port P, one line, then bytes:
     down N CASE PACE     it writes N bytes (at most PACE a second, 0 for as fast as it goes) and closes
     up N CASE 0          it reads N bytes and answers "ok N"
     GET /down/N/CASE     the same as down, as HTTP, for Android's DownloadManager
+    stream-down CASE WAY PACE    it writes until the other end is gone
+    stream-up CASE WAY PACE      it reads until the other end is gone
 
 On UDP port P, one datagram each:
 
     down COUNT CASE      it sends COUNT datagrams of 1200 bytes, about 600 kB a second, then "end" three times
     up CASE ...          it counts the datagram, by where it came from
     fin CASE             it answers with what it counted from there
+    stream CASE WAY ...  it counts the datagram, by the case and the way
+    over CASE            it logs what it counted of the case's stream, once, and answers
+
+WAY is what the fixture says of the way the bytes left the device, "inside" the tunnel or "direct"; the count is kept by it.
 
 Each transfer is a line of JSON in FILE: its case, its operation, the bytes of payload and the datagrams the server itself
 wrote or read, and whether it ended whole. It keeps no address and none of what it reads. It listens on 127.0.0.1 by
@@ -23,6 +29,7 @@ default, which the emulator reaches as 10.0.2.2; for the lab's phone, --bind nam
 phone's network.
 """
 import argparse
+import collections
 import json
 import random
 import signal
@@ -34,6 +41,7 @@ import time
 
 DATAGRAM = 1200
 EVERY = 0.002
+WAYS = ("inside", "direct")
 BLOCK = random.Random(4).randbytes(64 * 1024)
 
 
@@ -52,11 +60,13 @@ class Server:
         self.stopping = threading.Event()
         self.came = {}
         self.sending = set()
+        self.streams = {}
+        self.over = set()
 
-    def note(self, case, op, payload, whole, datagrams=0):
+    def note(self, case, op, payload, whole, datagrams=0, way=None):
         with self.lock:
             self.log.write(json.dumps({"case": case, "op": op, "payload": payload, "datagrams": datagrams, "whole": whole,
-                                       "at": round(time.time(), 3)}) + "\n")
+                                       "at": round(time.time(), 3)} | ({"way": way} if way else {})) + "\n")
             self.log.flush()
 
     def start(self):
@@ -86,6 +96,8 @@ class Server:
                     self.down(conn, int(words[1]), words[2], int(words[3]), "tcp-down")
                 elif len(words) == 4 and words[0] == "up" and words[1].isdigit():
                     self.up(conn, stream, int(words[1]), words[2])
+                elif len(words) == 4 and words[0] in ("stream-down", "stream-up") and words[2] in WAYS and words[3].isdigit():
+                    self.stream(conn, stream, words[0], words[1], words[2], int(words[3]))
                 elif len(words) == 3 and words[0] == "GET":
                     parts = words[1].strip("/").split("/")
                     while stream.readline(4096).strip():
@@ -131,6 +143,22 @@ class Server:
         if left == 0:
             conn.sendall(f"ok {count}\n".encode())
 
+    def stream(self, conn, stream, op, case, way, pace):
+        """Moves bytes until the other end is gone, as its network may be at any moment: what was moved counts."""
+        moved, begun = 0, time.monotonic()
+        most = len(BLOCK) if not pace else max(1, min(len(BLOCK), pace // 20))
+        try:
+            while not self.stopping.is_set():
+                n = conn.send(BLOCK[:most]) if op == "stream-down" else len(stream.read1(65536))
+                if not n:
+                    break
+                moved += n
+                if pace and op == "stream-down" and (ahead := moved / pace - (time.monotonic() - begun)) > 0:
+                    time.sleep(ahead)
+        except OSError:
+            pass
+        self.note(case, op, moved, True, way=way)
+
     def datagrams(self):
         while not self.stopping.is_set():
             try:
@@ -141,6 +169,15 @@ class Server:
             case = words[1].decode("ascii", "replace") if len(words) > 1 else ""
             if words[0] == b"up" and len(data) == DATAGRAM:
                 self.came.setdefault((source, case), [0, False])[0] += 1
+            elif words[0] == b"stream" and len(data) == DATAGRAM and len(words) > 2 and words[2].decode("ascii", "replace") in WAYS:
+                way = words[2].decode("ascii")
+                self.streams.setdefault(case, collections.Counter())[way] += 1
+            elif words[0] == b"over":
+                if case not in self.over:
+                    self.over.add(case)
+                    for way, count in self.streams.get(case, {}).items():
+                        self.note(case, "datagrams", count * DATAGRAM, True, count, way)
+                self.udp.sendto(b"ok", source)
             elif words[0] == b"fin":
                 count = self.came.setdefault((source, case), [0, False])
                 if not count[1]:
@@ -220,13 +257,28 @@ def self_test():
             while answer == b"end":
                 answer = s.recv(64)
             assert answer == b"ok 7", answer
+            for way in (b"inside", b"inside", b"direct", b"elsewhere"):
+                s.send((b"stream f " + way + b" ").ljust(DATAGRAM, b"."))
+            s.send(b"over f")
+            s.send(b"over f")
+            assert s.recv(64) == b"ok" == s.recv(64)
+        with socket.create_connection(at, timeout=5) as s:
+            s.sendall(b"stream-down g inside 200000\n")
+            begun, got = time.monotonic(), 0
+            while got < 60000:
+                got += len(s.recv(4096))
+            assert time.monotonic() - begun > 0.1, "the stream's pace was not kept"
+        with socket.create_connection(at, timeout=5) as s:
+            s.sendall(b"stream-up g direct 0\n" + b"x" * 5000)
         time.sleep(0.3)
         server.stop()
         log.seek(0)
-        noted = {(r["case"], r["op"]): (r["payload"], r["datagrams"], r["whole"]) for r in map(json.loads, log)}
+        noted = {(r["case"], r["op"], *([r["way"]] if "way" in r else [])): (r["payload"], r["datagrams"], r["whole"]) for r in map(json.loads, log)}
+        assert noted.pop(("g", "stream-down", "inside"))[0] >= 60000
         want = {("a", "tcp-down"): (300000, 0, True), ("paced", "tcp-down"): (30000, 0, True), ("b", "tcp-up"): (200000, 0, True),
                 ("short", "tcp-up"): (1000, 0, False), ("c", "download"): (5000, 0, True), ("d", "udp-down"): (24000, 20, True),
-                ("e", "udp-up"): (8400, 7, True)}
+                ("e", "udp-up"): (8400, 7, True), ("f", "datagrams", "inside"): (2400, 2, True),
+                ("f", "datagrams", "direct"): (1200, 1, True), ("g", "stream-up", "direct"): (5000, 0, True)}
         assert noted == want, noted
     print("== lab/byte-count/server.py's self-test passed")
 

@@ -29,7 +29,7 @@ esac
 OUT="${ROOT:?}/build/${NAME:?}"
 PACKAGE=org.visadahyu.lab.bytefixture
 # What the fixture may ask for, and nothing else.
-ALLOWED="android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET android.permission.PACKAGE_USAGE_STATS"
+ALLOWED="android.permission.ACCESS_NETWORK_STATE android.permission.INTERNET android.permission.PACKAGE_USAGE_STATS android.permission.QUERY_ALL_PACKAGES"
 
 rm -rf "${ROOT:?}/build/${NAME:?}"
 mkdir -p "$OUT/src" "$OUT/classes" "$OUT/dex"

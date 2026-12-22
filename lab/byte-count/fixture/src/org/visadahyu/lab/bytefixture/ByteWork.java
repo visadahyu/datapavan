@@ -15,11 +15,14 @@ import android.util.Log;
  *
  * - {@code tcp-down}, {@code tcp-up}, {@code udp-down}, {@code udp-up}: N bytes of payload ({@link ByteTraffic});
  * - {@code download}: a file of N bytes, by Android's DownloadManager ({@link ByteAndroid});
- * - {@code dns}: N names looked up, each new and none that exists ({@link ByteAndroid}).
+ * - {@code dns}: N names looked up, each new and none that exists ({@link ByteAndroid});
+ * - {@code stream-down}, {@code stream-up}, {@code datagrams}, {@code flood}: an app that goes on moving bytes, N
+ *   milliseconds at most, or until an intent with the extra {@code halt} names the case ({@link ByteStream}).
  *
  * The extra {@code net} says which network the app must have first, as Android gives it to the app: {@code vpn},
  * {@code direct} (no VPN) or {@code any}; it is waited for, 30 s at most, before each operation. {@code pace} is the most
- * bytes a second of a TCP download, 0 for as fast as it goes; {@code pause} the milliseconds between operations;
+ * bytes a second of a TCP download or stream, 0 for as fast as it goes; {@code every} the microseconds between two
+ * {@code datagrams}; {@code pause} the milliseconds between operations;
  * {@code tries} how often a broken TCP operation is asked again for the rest of its bytes (a network that changes);
  * {@code tag} the tag, in hexadecimal, the app sets on its own sockets, as any app may (TrafficStats).
  *
@@ -27,7 +30,12 @@ import android.util.Log;
  *
  *   run=R case=C pkg=P uid=U kind=op op=NAME asked=N moved=N datagrams=N vpn=true|false beneath=wifi|cellular|...
  *   start=MS end=MS result=ok|failed [error=...]
+ *   run=R case=C pkg=P uid=U kind=turn at=MS from=inside|direct|none to=inside|direct|none
  *   run=R case=C pkg=P uid=U kind=done at=MS
+ *
+ * An operation that goes on adds, before start: beneath-end=..., what is beneath once it ends; inside=N direct=N, the bytes
+ * of payload it handed to the tunnel's network and to another; none=N, how often it had no network; turns=N, how often its
+ * way out changed, each a turn's line of its own; longest=MS, its longest pause.
  */
 final class ByteWork implements Runnable {
     static final String TAG = "ByteFixture";
@@ -38,6 +46,8 @@ final class ByteWork implements Runnable {
         long bytes;
         long datagrams;
         String error;
+        /** Of an operation that goes on, what {@link ByteStream} adds to its line; else empty. */
+        String more = "";
     }
 
     private final Context context;
@@ -94,7 +104,7 @@ final class ByteWork implements Runnable {
                 }
             }
             out(head + " kind=op op=" + parts[0] + " asked=" + asked + " moved=" + moved.bytes + " datagrams=" + moved.datagrams
-                    + " " + seen + " start=" + start + " end=" + System.currentTimeMillis()
+                    + " " + seen + moved.more + " start=" + start + " end=" + System.currentTimeMillis()
                     + (moved.error == null ? " result=ok" : " result=failed error=" + moved.error));
             if (pause > 0) SystemClock.sleep(pause);
         }
@@ -103,6 +113,15 @@ final class ByteWork implements Runnable {
 
     private void act(String op, long asked, Moved moved) throws Exception {
         switch (op) {
+            case "stream-down":
+            case "stream-up":
+            case "datagrams":
+            case "flood":
+                new ByteStream(extras.getString("server"), extras.getString("run"), name, number("pace", 0),
+                        number("every", 1_000), head).move(op, asked, moved);
+                String after = network("any");
+                moved.more = " beneath-end=" + (after == null ? "-" : after.replaceFirst(".*beneath=", "")) + moved.more;
+                break;
             case "tcp-down":
             case "tcp-up":
             case "udp-down":

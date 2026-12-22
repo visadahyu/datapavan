@@ -20,6 +20,9 @@
     <!-- For the reader's package alone, given over adb (appops); the other two never get it. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
+    <!-- For the reader, as Datapavan holds it: which apps may have Android count their traffic under another app's UID. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
     <!-- The lab's server speaks plain TCP, UDP and HTTP: Android's DownloadManager asks this app's own policy. -->
     <application
         android:label="Byte fixture (lab)"

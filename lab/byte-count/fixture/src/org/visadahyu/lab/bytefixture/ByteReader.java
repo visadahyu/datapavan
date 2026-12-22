@@ -5,7 +5,9 @@ import android.app.usage.NetworkStatsManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.net.ConnectivityManager;
+import android.net.LinkProperties;
 import android.net.TrafficStats;
 import android.os.Build;
 import android.os.Process;
@@ -23,6 +25,8 @@ import java.util.TreeMap;
  *   q WINDOW wifi|mobile UID STATE RX TX RX_PACKETS TX_PACKETS     each UID, or with the extra "uids" those alone
  *   tags RESULT                     what the call for another app's traffic by tag says (its downloads by Android)
  *   vpn RESULT                      what the same call says when asked for the VPN's network
+ *   tun NAME RX TX                  from Android 12, TrafficStats' count of the interface of the VPN this app is in
+ *   service UID                     with the extra "services": each app that may charge its traffic to another's UID
  *   took MS
  *
  * Needs usage access, given over adb (appops set ... GET_USAGE_STATS allow).
@@ -30,6 +34,7 @@ import java.util.TreeMap;
 public final class ByteReader extends BroadcastReceiver {
     /** The tag of Android's downloads (TrafficStats.TAG_SYSTEM_DOWNLOAD). */
     private static final int DOWNLOADS = 0xFFFFFF01;
+    private static final String CHARGES = "android.permission.UPDATE_DEVICE_STATS";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -59,6 +64,8 @@ public final class ByteReader extends BroadcastReceiver {
         }
         if (only.length > 0) out.append("tags ").append(tags(stats, start, end, Integer.parseInt(only[0]))).append('\n');
         out.append("vpn ").append(vpn(stats, start, end)).append('\n');
+        tun(context, out);
+        if (intent.getBooleanExtra("services", false)) services(context, out);
         out.append("took ").append(SystemClock.elapsedRealtime() - began).append('\n');
         setResultData(out.toString());
     }
@@ -97,6 +104,29 @@ public final class ByteReader extends BroadcastReceiver {
         } catch (Exception e) {
             return "refused-" + ByteWork.error(e);
         }
+    }
+
+    /** The VPN's interface as TrafficStats counts it, which any app may ask from Android 12: what its queue dropped is in it. */
+    private static void tun(Context context, StringBuilder out) {
+        ConnectivityManager manager = context.getSystemService(ConnectivityManager.class);
+        LinkProperties link = manager.getLinkProperties(manager.getActiveNetwork());
+        String name = link == null ? null : link.getInterfaceName();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || name == null || !name.startsWith("tun")) return;
+        out.append("tun ").append(name).append(' ').append(TrafficStats.getRxBytes(name)).append(' ')
+                .append(TrafficStats.getTxBytes(name)).append('\n');
+    }
+
+    /**
+     * The apps that hold UPDATE_DEVICE_STATS, with which an app may have Android count its traffic under another app's UID
+     * (TrafficStats.setThreadStatsUid): Android's download provider, Google Play services. Datapavan sees every app's
+     * permissions by QUERY_ALL_PACKAGES, and so does this.
+     */
+    private static void services(Context context, StringBuilder out) {
+        java.util.TreeSet<Integer> uids = new java.util.TreeSet<>();
+        for (PackageInfo app : context.getPackageManager().getPackagesHoldingPermissions(new String[] {CHARGES}, 0)) {
+            if (app.applicationInfo != null) uids.add(app.applicationInfo.uid);
+        }
+        for (int uid : uids) out.append("service ").append(uid).append('\n');
     }
 
     /** Whether the public call gives the VPN's own network, where Android keeps an inside app's bytes. */
