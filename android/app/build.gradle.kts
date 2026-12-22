@@ -83,6 +83,11 @@ val networkPermissions = mapOf(
     "android.permission.ACCESS_LOCAL_NETWORK" to "",
 )
 val allowedPermissions = if (advanced) basicPermissions + networkPermissions else basicPermissions
+// What Advanced's debug build alone declares besides (network/src/debug/AndroidManifest.xml): the development permission
+// of BH3's spike, which reads Android's own record of use once adb has granted it (ADR 0060, decision 4). The release
+// build's list above does not hold it, so a release that declares it fails the build.
+val allowedPermissionsInDebug: Map<String, String> =
+    if (advanced) mapOf("android.permission.GET_APP_OPS_STATS" to "") else emptyMap()
 // What users are taught each edition never holds (ADR 0045, decisions 1, 3 and 4). The build refuses them by
 // name as well, so that a wider allowlist cannot quietly break the sentence.
 val neverRequested = if (advanced) {
@@ -781,7 +786,8 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     /**
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
      * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
-     * and the words of BH2's spike of the sensor log, whose observer only debug builds carry (network/src/debug).
+     * and the words of BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds
+     * carry (network/src/debug), the record's permission and its call among them.
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
@@ -1034,7 +1040,7 @@ androidComponents {
 
         val manifestCheck = tasks.register<ManifestAllowlistCheck>("checkManifest$suffix") {
             edition.set(editionName)
-            permissions.set(allowedPermissions)
+            permissions.set(if (variant.buildType == "debug") allowedPermissions + allowedPermissionsInDebug else allowedPermissions)
             never.set(neverRequested)
             definitions.set(allowedPermissionDefinitions)
             val shipped = allowedExported + if (advanced) allowedExportedAdvanced else emptyMap()
@@ -1056,12 +1062,12 @@ androidComponents {
             callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
-            // The lab's trace, and BH2's spike of the sensor log (network/src/debug/.../SensorSpike.kt): its dump's words.
-            absentNames.set(
-                if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", "sensor-session", "sensor-started"),
-            )
-            // Their positive control: Advanced's debug APK holds the spike's words (Basic carries no network part).
-            presentNames.set(if (variant.buildType == "debug" && advanced) listOf("sensor-session", "sensor-started") else emptyList())
+            // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
+            // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
+            val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
+            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
+            // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
+            presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

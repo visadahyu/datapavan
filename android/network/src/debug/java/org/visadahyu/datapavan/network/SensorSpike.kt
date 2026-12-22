@@ -40,7 +40,8 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  *   `named=a,b`, those packages are named on a phone too (the call apps of the Galaxy A56's session, run.sh --calls);
  * - `sensor-dump`: every session (`sensor-session`, [SensorFormat.session]) and the timeline (`sensor-mode`,
  *   `sensor-screen`, `sensor-torch`, `sensor-camera`, `sensor-recordings`);
- * - `sensor-clear`: forgets them; `sensor-stop`: unregisters everything; the service's end stops it too.
+ * - `sensor-clear`: forgets them; `sensor-stop`: unregisters everything; the service's end stops it too;
+ * - `sensor-ops-read`, and `sensor-start ops`: BH3's spike of Android's own record of use beside the log ([OpsSpike]).
  *
  * At each session's open and close it reads, once, the usage events since its last reading (usage access, which
  * Advanced holds), the screen, the lock and the mode, and ranks the candidates ([Candidates]). No timer and no wake.
@@ -56,8 +57,11 @@ internal object SensorSpike {
     private var running: Running? = null
 
     fun dump(context: Context, args: List<String>, writer: PrintWriter): Unit = synchronized(this) {
+        if ("sensor-ops-read" in args) OpsSpike.read(context.applicationContext, args, !emulator(), SensorFormat.named(args), writer)
         if ("sensor-start" in args) {
-            if (running == null) running = Running(context.applicationContext, SensorFormat.named(args)).also { it.start() }
+            if (running == null) {
+                running = Running(context.applicationContext, SensorFormat.named(args), besideRecord = "ops" in args).also { it.start() }
+            }
             running?.started(writer)
         }
         if ("sensor-dump" in args) {
@@ -80,7 +84,7 @@ internal object SensorSpike {
         running = null
     }
 
-    private class Running(private val app: Context, private val named: Set<String>) {
+    private class Running(private val app: Context, private val named: Set<String>, besideRecord: Boolean) {
         private val thread = HandlerThread("sensor-spike").apply { start() }
         private val handler = Handler(thread.looper)
         private val executor = Executor { handler.post(it) }
@@ -95,6 +99,9 @@ internal object SensorSpike {
         private var readUntil = 0L
         private val seenAtEdge = HashSet<UsageView.Event>()
         private var usageState = "unread"
+
+        /** BH3's spike: Android's own record read beside the sessions, where `sensor-start ops` asked for it. */
+        private val record: OpsSpike.Beside? = if (besideRecord) OpsSpike.Beside(app, redact, named, ::note) else null
 
         private val recordings = object : AudioManager.AudioRecordingCallback() {
             override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>?) =
@@ -165,6 +172,7 @@ internal object SensorSpike {
             // SystemUI sends USER_PRESENT from its own process (SystemBroadcasts.register).
             SystemBroadcasts.register(app, present, IntentFilter(Intent.ACTION_USER_PRESENT), exported = true)
             started = true
+            record?.start()
         }
 
         fun started(writer: PrintWriter) {
@@ -180,6 +188,7 @@ internal object SensorSpike {
         }
 
         fun stop() {
+            record?.stop()
             audio.unregisterAudioRecordingCallback(recordings)
             cameras.unregisterAvailabilityCallback(availability)
             cameras.unregisterTorchCallback(torch)
@@ -195,7 +204,11 @@ internal object SensorSpike {
 
         fun clear() = synchronized(log) { log.clear() }
 
-        fun lines(): List<String> = synchronized(log) { log.lines(::name) }
+        fun lines(): List<String> {
+            // Asked before the log is held: the record's thread notes its lines in the log.
+            val readings = record?.lines().orEmpty()
+            return synchronized(log) { log.lines(::name) } + readings
+        }
 
         private fun name(app: String) = if (redact) SensorFormat.redacted(app, named) else app
 
@@ -230,6 +243,7 @@ internal object SensorSpike {
         /** The moment of a session's open or close: one reading of the usage events, the screen, lock and mode. */
         private fun moment(kind: SensorLog.Kind): SensorLog.Moment {
             val time = System.currentTimeMillis()
+            record?.edge(kind, time)
             readUsage(readUntil)
             val interactive = power.isInteractive
             val services = HashMap<String, Pair<Long, Int>>()
