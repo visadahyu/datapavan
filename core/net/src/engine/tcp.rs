@@ -182,6 +182,8 @@ impl Loop {
             Lookup::Open { port, to, relayed } if relayed || to == listener => {
                 let bytes = lock(&self.shared.wire).get(&port).cloned();
                 if let Some(bytes) = bytes {
+                    #[cfg(feature = "lab-trace")]
+                    let _segment = super::packettrace::Segment::of(packet, parsed);
                     bytes.up(&self.shared, 0, packet.len());
                 }
                 // To the listener the connection was rewritten to: a relayed one stays on its port
@@ -300,6 +302,8 @@ impl Loop {
             lock(&self.nat).seen(port, now);
             let bytes = lock(&self.shared.wire).get(&port).cloned();
             if let Some(bytes) = bytes {
+                #[cfg(feature = "lab-trace")]
+                let _segment = super::packettrace::Segment::of(packet, parsed);
                 bytes.down(&self.shared, 0, packet.len());
             }
             if reset && !entry.relayed {
@@ -538,6 +542,8 @@ fn rewritten(
     (shared, nat, pending): (&Shared, &Mutex<Nat>, &Pending),
 ) -> Option<Vec<u8>> {
     if let Some(bytes) = &bytes {
+        #[cfg(feature = "lab-trace")]
+        let _segment = super::packettrace::Segment::of(&held.packet, &held.parsed);
         bytes.up(shared, 0, held.packet.len());
         lock(&shared.wire).insert(held.port, Arc::clone(bytes));
     }
