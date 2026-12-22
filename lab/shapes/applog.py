@@ -218,5 +218,6 @@ def label(log, plan, fit, split, uid, files, condition=None):
         "format": 1, "session": plan.session, "class": plan.name, "split": split, "family": log.family,
         "condition": {**plan.detail, **({"awake": "yes"} if log.awake and log.awake[0][1] else {}), **(condition or {})}, "uid": uid, "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
         "steady_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.STEADY)],
-        "audio_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.AUDIO)], "files": files,
+        "audio_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.AUDIO)],
+        "sends": {"made": len(log.sent), "late": len(log.late), "failed": len(log.failed), "uncounted": fit.uncounted}, "files": files,
     }

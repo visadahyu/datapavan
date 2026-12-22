@@ -5,9 +5,11 @@ A session is a folder with its trace's files and `session.json`:
 
     {"format": 1, "session": "NAME", "class": "voice-20", "split": "training", "family": "WHO MADE THE SENDER",
      "condition": {"network": "wifi", "screen": "off"}, "uid": 10001, "from_ms": 0, "to_ms": 600000,
-     "steady_ms": [[0, 600000]], "audio_ms": [[0, 600000]], "files": [{"name": "trace-0.bin", "sha256": "..."}]}
+     "steady_ms": [[0, 600000]], "audio_ms": [[0, 600000]], "sends": {"made": 30000, "late": 0, "failed": 0, "uncounted": 0},
+     "files": [{"name": "trace-0.bin", "sha256": "..."}]}
 
-Times are ms since the trace's start. `steady_ms` and `audio_ms` say where the lab app's own log has the class's two
+`sends`: how many the app made, left out for lateness and saw fail, and how many of its datagrams the trace lacks; a row gives
+their shares, since a miss may be theirs and not the rule's. Times are ms since the trace's start. `steady_ms` and `audio_ms` say where the lab app's own log has the class's two
 labels hold (classes.py). The split is training, heldout, external or test (made up, for the tools' tests).
 
 What is scored, for each class, condition and family apart and never over them together:
@@ -33,7 +35,8 @@ import rules
 import tracefile
 
 SPLITS = ("training", "heldout", "external", "test")
-KEYS = {"format", "session", "class", "split", "family", "condition", "uid", "from_ms", "to_ms", "steady_ms", "audio_ms", "files"}
+KEYS = {"format", "session", "class", "split", "family", "condition", "uid", "from_ms", "to_ms", "steady_ms", "audio_ms", "sends", "files"}
+SENDS = ("made", "late", "failed", "uncounted")
 
 
 class SessionError(ValueError):
@@ -63,6 +66,7 @@ class Scored:
     shown_seconds: int = 0
     windows: int = 0
     held: int = 0
+    sends: dict = field(default_factory=lambda: dict.fromkeys(SENDS, 0))
 
 
 @dataclass
@@ -84,6 +88,8 @@ def check_label(label):
         raise SessionError(name + f"unknown split {label['split']}")
     if not 0 <= label["from_ms"] < label["to_ms"]:
         raise SessionError(name + "no time")
+    if set(label["sends"]) != set(SENDS) or any(not isinstance(n, int) or n < 0 for n in label["sends"].values()):
+        raise SessionError(name + "sends without their four counts")
     steady, audio = classes.CLASSES[label["class"]]
     for key, may in (("steady_ms", steady), ("audio_ms", audio)):
         last = label["from_ms"]
@@ -169,7 +175,7 @@ def score(session, r1, r0):
     """What the session gives the table."""
     label, start = session.label, session.trace.wall_start
     whole, steady = times(label, start)
-    out = Scored(outside=len(whole) - sum(len(s) for s in steady))
+    out = Scored(outside=len(whole) - sum(len(s) for s in steady), sends=label["sends"])
     said = []
     for run in counters.derive(session.trace.events, r1.small_max, r1.counting):
         said += [s for s in rules.statements(run, r1) if s.uid == label["uid"] and raised_within(s.stated, whole)]
@@ -215,7 +221,7 @@ COLUMNS = (
     "class", "steady", "audio", "condition", "family", "sessions", "statements", "outside_hours", "false", "false_per_hour",
     "poisson_low", "poisson_high", "nb_low", "nb_high", "outside_shown_share", "episodes", "missed", "miss_share", "miss_low", "miss_high",
     "first_median_s", "first_max_s", "shown_share", "sessions_stated", "stated_low", "stated_high",
-    "r0_windows", "r0_held", "r0_share", "r0_low", "r0_high",
+    "r0_windows", "r0_held", "r0_share", "r0_low", "r0_high", "late_share", "failed_share", "uncounted_share",
 )
 NO_BOUND = 3600  # a statement each second: a rate above it bounds nothing
 
@@ -256,6 +262,10 @@ def cells(row):
         c["r0_windows"], c["r0_held"] = sum(x.windows for x in judged), sum(x.held for x in judged)
         c["r0_share"] = f"{c['r0_held'] / c['r0_windows']:.3f}"
         bounds(c, "r0", intervals.cluster_wilson([x.held for x in judged], [x.windows for x in judged]))
+    sends = {k: sum(x.sends[k] for x in s) for k in SENDS}
+    due = sends["made"] + sends["late"] + sends["failed"]
+    if due:
+        c.update({f"{k}_share": f"{sends[k] / due:.4f}" for k in SENDS[1:]})
     return [str(c[k]) for k in COLUMNS]
 
 

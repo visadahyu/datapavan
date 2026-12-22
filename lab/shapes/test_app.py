@@ -53,6 +53,7 @@ class Log(unittest.TestCase):
         self.assertEqual(applog.intervals(self.log, self.plan, AUDIO), [(0, 1_040_000)])
         label = applog.label(self.log, self.plan, applog.Match(7_250_400, 0, 0, []), "training", 5, [], {"screen": "off"})
         self.assertEqual((label["from_ms"], label["to_ms"]), (7250, 10250))
+        self.assertEqual(label["sends"], {"made": 8, "late": 3, "failed": 1, "uncounted": 0})
         self.assertEqual((label["steady_ms"], label["audio_ms"]), ([[7250, 7310], [8250, 8290]], [[7250, 8290]]))
         self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"awake": "yes", "screen": "off"}))
         self.log.awake = [(3, False), (4, False)]

@@ -32,7 +32,7 @@ def session(name, seconds, family="own", number=0):
     whole = [[0, len(seconds) * 1000]]
     steady, audio = classes.CLASSES[name]
     label = {"format": 1, "session": f"{name}-{family}-{number}", "class": name, "split": "training", "family": family, "condition": {}, "uid": APP,
-             "from_ms": 0, "to_ms": len(seconds) * 1000, "steady_ms": whole if steady else [], "audio_ms": whole if audio else [], "files": []}
+             "from_ms": 0, "to_ms": len(seconds) * 1000, "steady_ms": whole if steady else [], "audio_ms": whole if audio else [], "sends": dict.fromkeys(scoring.SENDS, 0), "files": []}
     scoring.check_label(label)
     return scoring.Session(label, Trace(WALL, 0, packets))
 

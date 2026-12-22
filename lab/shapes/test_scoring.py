@@ -34,7 +34,7 @@ def packets(spans, down=False, uid=APP, size=100, start=WALL):
 def session(name, events, steady=(), audio=(), to=40, split="training", start=WALL, dropped=0, **more):
     label = {"format": 1, "session": "s", "class": name, "split": split, "family": "own", "condition": {}, "uid": APP, "from_ms": 0,
              "to_ms": to * 1000, "steady_ms": [[a * 1000, b * 1000] for a, b in steady], "audio_ms": [[a * 1000, b * 1000] for a, b in audio],
-             "files": [], **more}
+             "sends": dict.fromkeys(scoring.SENDS, 0), "files": [], **more}
     scoring.check_label(label)
     return scoring.Session(label, Trace(start, 0, sorted(events, key=lambda e: e.us), dropped))
 
@@ -169,6 +169,11 @@ class Table(unittest.TestCase):
         low, high = intervals.cluster_wilson([4, 2], [8, 8])
         self.assertEqual([r[k] for k in ("r0_windows", "r0_held", "r0_share", "r0_low", "r0_high")], ["16", "6", "0.375", f"{low:.3f}", f"{high:.3f}"])
 
+    def test_the_shares_of_sends(self):
+        r, = self.row(session("mqtt", [], sends=dict(made=60, late=30, failed=10, uncounted=5)), session("mqtt", [], sends=dict(made=100, late=0, failed=0, uncounted=1)))
+        self.assertEqual((r["late_share"], r["failed_share"], r["uncounted_share"]), ("0.1500", "0.0500", "0.0300"))
+        self.assertEqual(self.row(session("mqtt", []))[0]["late_share"], "-")
+
     def test_the_first_times(self):
         late = lambda a: session("game-sync", packets([(a, 40)]), [(0, 40)])
         r, = self.row(late(0), late(1), late(4), late(9))
@@ -208,6 +213,8 @@ class Labels(unittest.TestCase):
             lambda: session("mqtt", [], split="both"),
             lambda: session("mqtt", [], to=0),
             lambda: session("mqtt", [], extra=1),
+            lambda: session("mqtt", [], sends={"made": 1}),
+            lambda: session("mqtt", [], sends=dict(made=1, late=0, failed=0, uncounted=-1)),
         ):
             with self.assertRaises(SessionError):
                 bad()
