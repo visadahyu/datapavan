@@ -5,6 +5,7 @@
     python3 -I test_classifier.py [CLASS[.TEST] ...]"""
 
 import contextlib
+import hashlib
 import io
 import json
 import math
@@ -22,10 +23,12 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import development  # noqa: E402
 import exact  # noqa: E402
+import heldout  # noqa: E402
 import labmap  # noqa: E402
 import lines  # noqa: E402
 import made  # noqa: E402
 import plan  # noqa: E402
+import predict  # noqa: E402
 import rule  # noqa: E402
 import score  # noqa: E402
 import truth  # noqa: E402
@@ -1433,6 +1436,172 @@ class Truth(unittest.TestCase):
             os.remove(out)
             self.assertIn("not in the truth", ask(table, put("one", {"name": "a", **one}), os.path.join(folder, "list"), out).stderr)
             self.assertFalse(os.path.exists(out))
+
+
+class HeldOut(unittest.TestCase):
+    """What is to be run of a sealed set follows from its files and one text."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = os.path.join(folder.name, "sealed")
+        os.makedirs(self.folder)
+        self.out = os.path.join(folder.name, "out")
+        self.networks = [{"name": f"{family}-{number}", "family": family, "file": f"{family}-{number}.json",
+                          "lab": ["--down", "loss 2%", "--mute"]} for family in ("one", "two") for number in range(15)]
+        del self.networks[3]["lab"]
+
+    def seal(self, **more):
+        """The set's files and their sums; more: files with other contents, None for one left out of the sums."""
+        policy = json.dumps({"mode": "pass", "rules": []})
+        files = {network["file"]: policy for network in self.networks}
+        files["networks.jsonl"] = "".join(json.dumps(network) + "\n" for network in self.networks)
+        files |= {name: text for name, text in more.items() if text is not None}
+        sums = ""
+        for name, text in files.items():
+            with open(os.path.join(self.folder, name), "w", encoding="utf-8") as file:
+                file.write(text)
+            if name not in more or more[name] is not None:
+                sums += f"{hashlib.sha256(text.encode()).hexdigest()}  ./{name}\n"
+        with open(os.path.join(self.folder, "SHA256SUMS"), "w", encoding="utf-8") as file:
+            file.write(sums)
+        return hashlib.sha256(sums.encode()).hexdigest()
+
+    def test_what_is_run(self):
+        networks = heldout.opened(self.folder, self.seal())
+        linux, emulator = heldout.runs(networks, "text", "linux"), heldout.runs(heldout.drawn(networks, "text"), "text", "emulator")
+        self.assertEqual((len(linux), len({one["name"] for one in linux}), len({one["seed"] for one in linux})), (60, 60, 60))
+        self.assertEqual({family: sum(one["family"] == family for one in emulator) for family in ("one", "two")},
+                         {"one": 12, "two": 12})
+        own = hashlib.sha256(b"text:one-3:linux:2").hexdigest()
+        self.assertEqual(next(one for one in linux if one["name"] == "one-3.2"), {
+            "name": "one-3.2", "network": "one-3", "family": "one", "policy": "policies/one-3.json", "seed": int(own[:7], 16),
+            "lab": []})
+        # In the order of the hashes, whose beginnings the seeds are.
+        for route in (linux, emulator):
+            self.assertEqual([one["seed"] for one in route], sorted(one["seed"] for one in route))
+        first = sorted(range(15), key=lambda number: hashlib.sha256(f"text:two-{number}".encode()).hexdigest())[:12]
+        self.assertEqual({one["network"] for one in emulator if one["family"] == "two"}, {f"two-{number}" for number in first})
+        # The same text gives the same, another another; the order the set is written in changes nothing.
+        self.assertEqual(heldout.runs(networks[::-1], "text", "linux"), linux)
+        self.assertNotEqual([one["name"] for one in heldout.runs(networks, "other", "linux")], [one["name"] for one in linux])
+        self.assertNotEqual({one["name"] for one in heldout.drawn(networks, "text")},
+                            {one["name"] for one in heldout.drawn(networks, "other")})
+
+    def test_what_is_not_what_was_sealed(self):
+        good = self.seal()
+        with self.assertRaises(heldout.Stop):
+            heldout.opened(self.folder, "0" * 64)
+        with open(os.path.join(self.folder, "one-1.json"), "a", encoding="utf-8") as file:
+            file.write(" ")
+        with self.assertRaises(heldout.Stop):
+            heldout.opened(self.folder, good)
+        for changed in ({"one-1.json": None}, {"networks.jsonl": None}, {"one-1.json": '{"mode": "x"}'}):
+            with self.assertRaises(heldout.Stop, msg=changed):
+                heldout.opened(self.folder, self.seal(**changed))
+        for change in ({"lab": ["--policy", "x"]}, {"lab": ["--out", "x"]}, {"lab": ["--nat", "20"]}, {"lab": ["loss 2%"]},
+                       {"lab": "--split"}, {"lab": [1]}, {"name": "../x"}, {"name": "two-1"}, {"truth": "x"}, {"file": "none"}):
+            self.networks[0] = {"name": "one-0", "family": "one", "file": "one-0.json", **change}
+            sealed = self.seal()
+            with self.assertRaises(heldout.Stop, msg=change):
+                if change.get("file"):
+                    sealed = self.seal(none=None)
+                heldout.opened(self.folder, sealed)
+
+    def test_the_command(self):
+        def ask(*words):
+            return subprocess.run([sys.executable, "-I", os.path.join(HERE, "heldout.py"), self.folder, *words], capture_output=True,
+                                  text=True, check=False)
+        sealed = self.seal()
+        self.assertIn("the families have", ask(sealed, "text", self.out, "--counts", "one=15", "two=14").stderr)
+        self.assertFalse(os.path.exists(self.out))
+        self.assertEqual(ask(sealed, "text", self.out, "--counts", "one=15", "two=15").stdout,
+                         "linux: 30 networks, 60 runs\nemulator: 24 networks, 24 runs\n")
+        for one in score.load(os.path.join(self.out, "linux.jsonl")):
+            self.assertTrue(os.path.exists(os.path.join(self.out, one["policy"])))
+
+
+class Predictions(unittest.TestCase):
+    def tallies(self, **more):
+        """The five families as large as they are registered, and nothing wrong; more: what is, by the family's first word."""
+        found = {}
+        for family, of, acts in ((predict.PUBLISHED, 43, 1), (predict.UNDER, 40, 1), (predict.ALONE, 46, 0), (predict.HARDEST, 31, 1)):
+            tally, own = score.Tally(), more.get(family.split()[0], {})
+            for number in range(own.get("of", of)):
+                acting = [score.Act(frozenset(["tls-name"]), frozenset(), "tls-name")] * acts
+                what = score.OPEN if number < own.get("open", 0) else score.NO_WORD if number < own.get("unnamed", 0) else score.RIGHT
+                false = own.get("kinds", ["port"]) if number < own.get("false", 0) else []
+                outcome = [score.Outcome(what, [], False)] * acts
+                tally.add(str(number), acting, [(outcome, false)], own.get("unknown", 0.1))
+            found[family] = tally
+        return found
+
+    def held(self, **more):
+        return {one.what.split(".")[0]: one.held for one in predict.predictions(self.tallies(**more))}
+
+    def test_each_bound(self):
+        good = {"under": {"unknown": 0.2}, "hardest": {"unnamed": 1}}
+        self.assertEqual(self.held(**good), dict.fromkeys(("1", "2a", "2b", "3", "4", "5", "6"), True))
+        for name, most, more in (("1", 4, lambda n: {"confounders": {"false": n}}), ("2a", 3, lambda n: {"published": {"open": n}}),
+                                 ("2b", 4, lambda n: {"under": {"open": n, "unknown": 0.2}}),
+                                 ("3", 9, lambda n: {"published": {"unnamed": n}}),
+                                 ("5", 3, lambda n: {"confounders": {"false": n, "kinds": ["slow-path"]}})):
+            self.assertEqual([self.held(**{**good, **more(count)})[name] for count in (most, most + 1)], [True, False], name)
+        self.assertFalse(self.held(**{**good, "under": {"unknown": 0.1}})["4"])
+        self.assertFalse(self.held(**{**good, "hardest": {}})["6"])
+        # A finding on something else is no word on transfers; and a false one beside an act is none on networks without.
+        self.assertTrue(self.held(**{**good, "confounders": {"false": 4}})["5"])
+        self.assertTrue(self.held(**{**good, "published": {"false": 20}})["1"])
+
+    def test_what_is_nothing_to_judge_by(self):
+        self.assertEqual([self.held(confounders={"of": of})["1"] for of in (42, 41, 0)], [True, None, None])
+        numbers = {one.what.split(".")[0]: (one.number, one.of) for one in predict.predictions(self.tallies(
+            confounders={"of": 41, "false": 2}, under={"unknown": 0.25}, hardest={"unnamed": 4}))}
+        self.assertEqual(numbers, {"1": (2, 41), "2a": (0, 43), "2b": (0, 40), "3": (0, 43), "4": (260, 1040), "5": (0, 41),
+                                   "6": (27, 31)})
+        self.assertEqual({one.held for one in predict.predictions({})}, {None})
+
+    def test_two_routes(self):
+        """The emulator's word beside the worse of Linux's two, by what is true of the network."""
+        name = of(made.SILENT, "tls-x")
+
+        def both(acts, linux, emulator):
+            with tempfile.TemporaryDirectory() as folder:
+                for run, network in (*zip(("it.1", "it.2"), linux), ("emulator/it.1", emulator)):
+                    os.makedirs(os.path.join(folder, run))
+                    with open(os.path.join(folder, run, "client.jsonl"), "w", encoding="utf-8") as file:
+                        file.write(network if isinstance(network, str) else made.run(network))
+                truth = {"name": "it", "family": "one", "acts": acts}
+                found, count = predict.beside(predict.words([{**truth, "run": "it.1"}, {**truth, "run": "it.2"}], folder),
+                                              predict.words([{**truth, "run": "it.1"}], os.path.join(folder, "emulator")))
+            return {kind: own[0][1:] for kind, own in found.items() if own}, count
+        nothing, unknown = (lambda arm, number: None), of(made.SKIPPED, "tls-x")
+        self.assertEqual(both(["tls-name"], (name, name), name), ({}, 1))
+        # It acts: "not seen" is the worse word. It does not: "seen" is.
+        for acts, worse, better in ((["tls-name"], nothing, name), ([], name, nothing)):
+            for linux in ((worse, better), (better, worse)):
+                self.assertEqual(both(acts, linux, worse)[0].get("tls-name"), None)
+                self.assertEqual(both(acts, linux, better)[0]["tls-name"][1], rule.SEEN if better is name else rule.NOT_SEEN)
+            self.assertEqual(both(acts, (unknown, better), better)[0]["tls-name"][0], UNKNOWN)
+        # A network without all its runs is in no comparison.
+        self.assertEqual(both([], (nothing, "{}\n"), nothing), ({kind: [] for kind in ()}, 0))
+
+    def test_the_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "it"))
+            for name, text in (("it/client.jsonl", made.run(of(made.SILENT, "tls-x"))),
+                               ("truth", json.dumps({"name": "it", "family": predict.ALONE, "acts": []}))):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as file:
+                    file.write(text)
+            out, sys.argv = io.StringIO(), ["predict.py", *[f"{folder}/truth", folder] * 2]
+            with contextlib.redirect_stdout(out):
+                predict.main()
+            said = out.getvalue()
+            self.assertIn("networks with a false finding: 1 of 1; foreseen at most 4 of 46: nothing to judge it by", said)
+            self.assertIn("The emulator beside Linux's worse run: 1 networks", said)
+            self.assertIn("7. the emulator", said)
+            sys.argv = ["predict.py", folder]
+            self.assertRaises(SystemExit, predict.main)
 
 
 class Development(unittest.TestCase):
