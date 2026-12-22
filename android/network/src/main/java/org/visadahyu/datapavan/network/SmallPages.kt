@@ -10,7 +10,7 @@ import android.util.Log
  * emulator image, and phones such as the Galaxy S20 FE 5G by its published source. There the first byte written in an
  * aligned 2 MB range holds all of it, so that the process holds memory it never used, and as much as its heap's layout
  * happens to leave: at `alone` on Android 10's emulator 2 to 14 MB of the native heap were in huge pages, and the
- * footprint read 25.5 to 38.3 MB for the same allocations (docs/network-memory.md, "Freed pages given back").
+ * footprint read 24.8 to 38.3 MB for the same allocations (docs/network-memory.md, "Huge pages").
  *
  * Asked once, at the process's first component, before the engine and the screens take their memory: `prctl`'s
  * PR_SET_THP_DISABLE, which any process may ask for itself. It is one system call, starts nothing and changes nothing
