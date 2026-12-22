@@ -228,7 +228,6 @@ def inside(route, avd, wifi):
 
 def run(route, out, avd, wifi):
     folder = os.path.join(os.path.realpath(out), route)
-    os.makedirs(folder)
     environment = {**os.environ, "ROUTE_OUT": folder, "PATH": os.environ["PATH"] + ":/usr/sbin:/sbin"}
     if route in ("tap", "nat"):
         android = os.path.join(client.TARGET, "x86_64-linux-android/release/network-check")
@@ -236,6 +235,7 @@ def run(route, out, avd, wifi):
             sys.exit("the client is not built for the emulator: cargo ndk -t x86_64 --platform 29 build --release --locked "
                      "--bin network-check, in client/")
         environment["ANDROID_CLIENT"] = android
+    os.makedirs(folder)
     words = ["--inside", route, avd or "-", "wifi" if wifi else "-"]
     sys.exit(subprocess.run([modes.LAB, "--out", folder, "--", "python3", "-I", os.path.join(HERE, "routes.py"), *words],
                             env=environment).returncode)
