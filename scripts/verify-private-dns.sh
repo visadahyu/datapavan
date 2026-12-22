@@ -285,13 +285,17 @@ fi
 # (198.18.0.1 in CI run 50013518656), never a way's answer, so the lookup is the shell's, which no choice routes through
 # the tool, and which the network part answers by its encrypted way (ADR 0058, decision 4). Until CI run 50483287424 it
 # was the routed workload app's, which reaches no way: the count grew only by other apps' lookups, and on Android 14
-# nothing else looked a name up in the 60 s (its dump: odoh 0 doh 0 dot 0, failed 0, nothing asked at all).
+# nothing else looked a name up in the 60 s (its dump: odoh 0 doh 0 dot 0, failed 0, nothing asked at all). From then
+# until 2026-12-22 it was root's, adb's shell being root by now: root is no app the network part was told of, so while any
+# app is routed its lookups are refused, and the count still grew only by other apps' (CI runs 50974600898 and 51033554064:
+# four lookups of UID 0 unreachable, no "ways-" name in the lab's logs, some 20 s of ping's waiting). It is the shell's own
+# UID's now.
 encrypted_answers() {
     sed -n 's/^ *dns-answers odoh \([0-9]*\) doh \([0-9]*\) dot \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | awk '{ print $1 + $2 + $3 }'
 }
 ways_answer() {
     # The name need not exist: the way's answer that it does not is an answer, and ping only resolves it.
-    adb shell ping -c 1 -W 2 "ways-$RANDOM.dnslab.test" </dev/null >/dev/null 2>&1 || true
+    adb shell su 2000 ping -c 1 -W 2 "ways-$RANDOM.dnslab.test" </dev/null >/dev/null 2>&1 || true
     [ "$(encrypted_answers)" -gt 0 ] 2>/dev/null && return 0
     sleep 4
     return 1
