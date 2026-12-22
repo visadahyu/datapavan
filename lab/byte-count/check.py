@@ -5,6 +5,9 @@ the VPN, lets the product say that traffic went around its tunnel (DESIGN §13.3
 
     lab/byte-count/check.py DIR                the run's files read, its summary printed and kept (summary.txt, bytes.tsv)
     lab/byte-count/check.py --cases KIND       the cases of an emulator or of the lab's phone, in order, one per line
+    lab/byte-count/check.py --matrix ASKED     the workflow's versions, from the table of images: ASKED is one version or "all";
+                                               empty, those of a line "Bytes-spike-versions: 10 12" in the commit message on
+                                               stdin, or all
     lab/byte-count/check.py --own-netstats UIDS   a filter for the lab's phone: of `dumpsys netstats --uid --tag` on stdin,
                                                the entries of these UIDs ("A/B/C") alone, with no identifier of a network
     lab/byte-count/check.py --self-test        made-up runs in each version's form: one passes, and each expectation
@@ -30,7 +33,8 @@ Judged, each by its name; a version passes only if all hold:
     tunnel     where the bytes are repeated: the tunnel's own count of the app is within 5 % of Android's on the VPN's network
     fresh      a reading 16 s after the last query holds the traffic before it, to within 5 %
     restart    readings before the tunnel's end and after its start, each 16 s after the last query: no surplus inside
-    named      what Android fetched for an inside app: no surplus once Android's own tags are named
+    named      what Android fetched for an inside app: no surplus once what the tunnel carried for Android's own services, and
+               Android does not count as theirs, is named (an app may not read another app's tags: run 50966200597)
 
 Exit: 0 passes, 1 fails, 2 the run is not whole, so that the version is not judged.
 """
@@ -53,6 +57,9 @@ TOLD_ONLY = {"restart-quick", "download-out", "dns-out", "tag-own", "switch", "e
 SHARE = 0.05
 FLOOR = 64 * 1024
 WAIT_MS = 15_000
+# Android 11's and 12's images refuse the shell the forced poll (NETWORK_STACK; the gaps lab, 2026-12-17). Run 50966200597
+# threw the refusal away and kept no word of any poll, so its snapshots there are of whenever Android last counted.
+REFUSES_POLL = (30, 31)
 TAGS = {0xFFFFFF01: "downloads", 0xFFFFFF02: "media", 0xFFFFFF03: "backup", 0xFFFFFF04: "restore", 0xFFFFFF05: "app installs",
         0xFFFFFF41: "time", 0xFFFFFF42: "DHCP server", 0xFFFFFF81: "network probe", 0xFFFFFF82: "DNS", 0xFFFFFF83: "DNS over TLS"}
 NO_APP = -1
@@ -78,12 +85,14 @@ def network_of(ident):
 
 
 def netstats(text):
-    """{(network, uid, tag): {bucket start: [received, sent]}}, every set of an app's state together."""
+    """{(network, uid, tag): {bucket start: [received, sent]}}, every set of an app's state together. Android 10 also dumps
+    its own notes of what it moved from a VPN app to the apps (sets DBG_VPN_IN and DBG_VPN_OUT): no traffic, left out."""
     found, at = {}, None
     for line in text.splitlines():
         if "ident=[" in line:
             m = IDENT.search(line)
-            at = found.setdefault((network_of(m[1]), int(m[2]), int(m[4], 16)), {}) if m and int(m[2]) >= 0 else None
+            at = found.setdefault((network_of(m[1]), int(m[2]), int(m[4], 16)), {}) if (
+                m and int(m[2]) >= 0 and not m[3].startswith("DBG_")) else None
         elif at is not None and (m := BUCKET.search(line)):
             bucket = at.setdefault(int(m[1]), [0, 0])
             bucket[0] += int(m[2])
@@ -105,12 +114,12 @@ def own_netstats(lines, uids):
             yield f"      {m[0]}"
 
 
-Api = collections.namedtuple("Api", "at elapsed totals counts tags vpn errors")
+Api = collections.namedtuple("Api", "at elapsed totals counts tags vpn")
 
 
 def api(text):
     """The reader's answer (ByteReader.java): counts {(window, uid): [received, sent]}, Wi-Fi and mobile data together."""
-    counts, tags, errors = {}, {}, []
+    counts, tags, errors = {}, "not-asked", []
     at = elapsed = 0
     totals, vpn, whole = [0, 0, 0, 0], "not-asked", False
     for line in text.replace('data="', "\n").splitlines():
@@ -125,12 +134,13 @@ def api(text):
             count = counts.setdefault((int(words[1]), int(words[3])), [0, 0])
             count[0] += int(words[5])
             count[1] += int(words[6])
-        elif words[0] == "t" and len(words) == 6:
-            count = tags.setdefault((int(words[2]), int(words[3], 16)), [0, 0])
-            count[0] += int(words[4])
-            count[1] += int(words[5])
         elif words[0] == "vpn":
             vpn = words[1].rstrip('"')
+        elif words[0] == "tags":
+            tags = words[1]
+        elif words[0] == "error" and words[1].endswith("-tag"):
+            # Another app's tags are closed to an app: an answer, and no fault of the counts beside it.
+            tags = "refused-" + words[2]
         elif words[0] == "error":
             errors.append(" ".join(words[1:]))
         elif words[0] == "took":
@@ -139,7 +149,7 @@ def api(text):
         raise NotWhole("a reading of the reader's is cut")
     if errors:
         raise NotWhole(f"the reader's call failed: {errors[0]}")
-    return Api(at, elapsed, totals, counts, tags, vpn, errors)
+    return Api(at, elapsed, totals, counts, tags, vpn)
 
 
 def engine(text):
@@ -162,11 +172,13 @@ def engine(text):
 class Run:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder)
-        self.info, self.uids, self.edge = {}, {}, None
+        self.info, self.uids, self.polls, self.edge = {}, {}, {}, None
         for line in self.read("run.txt").splitlines():
             words = line.split()
             if words[:1] == ["uid"] and len(words) == 3:
                 self.uids[words[1]] = int(words[2])
+            elif words[:1] == ["poll"] and len(words) == 3:
+                self.polls[words[1]] = words[2]
             elif words[:1] == ["edge"] and len(words) == 4:
                 self.edge = int(words[1])
             elif len(words) >= 1:
@@ -198,9 +210,28 @@ class Run:
         return path.read_text(encoding="utf-8", errors="replace")
 
     def load(self, kind, name):
+        if kind != "engine" and (self.folder / f"netstats-{name}.txt").is_file():
+            self.polled(name)
         if (kind, name) not in self.kept:
             self.kept[kind, name] = {"netstats": netstats, "api": api, "engine": engine}[kind](self.read(f"{kind}-{name}.txt"))
         return self.kept[kind, name]
+
+    def polled(self, name):
+        """A snapshot holds what Android had counted when it was taken: only one that made Android count is judged."""
+        if self.polls.get(name, "refused") == "refused" and (self.polls or int(self.info.get("sdk", 0)) in REFUSES_POLL):
+            raise NotWhole(f"Android was not made to count for the snapshot {name}")
+
+    def settled(self, b, uid, moved):
+        """Whether the snapshot [b] held all of what the app [uid] had [moved]: with no operation of its own since, its count
+        may not have grown in a later snapshot, up to the last before its next one."""
+        at, starts = self.load("api", b).at, [int(op["start"]) for ops in self.ops.values() for op in ops if op["uid"] == uid]
+        until = min([s for s in starts if s > at], default=float("inf"))
+        later = [n for n in (p.name[len("netstats-"):-len(".txt")] for p in self.folder.glob("netstats-*.txt"))
+                 if at < self.load("api", n).at < until]
+        for where in ("vpn", "outside") if later else ():
+            grew = self.shell(b, max(later, key=lambda n: self.load("api", n).at), uid, where)
+            if sum(grew) > bound(moved):
+                raise NotWhole(f"the snapshot {b} was taken before Android had counted the case: {ways(grew)} came after it")
 
     # The differences of two snapshots, each [received, sent].
 
@@ -218,16 +249,6 @@ class Run:
     def call(self, a, b, uid, window=0):
         one, two = (self.load("api", n).counts.get((window, uid), [0, 0]) for n in (a, b))
         return grown([two[0] - one[0], two[1] - one[1]], f"the call's count of {uid} between {a} and {b}")
-
-    def tagged(self, a, b, uid):
-        """What Android's own services moved for the app outside the VPN, by the call for a tag: {tag: [received, sent]}."""
-        one, two = self.load("api", a).tags, self.load("api", b).tags
-        both = {}
-        for key in one.keys() | two.keys():
-            if key[0] == uid:
-                was, now = one.get(key, [0, 0]), two.get(key, [0, 0])
-                both[key[1]] = grown([now[0] - was[0], now[1] - was[1]], f"the call's tag {key[1]:#x} of {uid}")
-        return both
 
     def tunnel(self, a, b, uid):
         one, two = self.load("engine", a), self.load("engine", b)
@@ -296,6 +317,16 @@ def ways(count):
     return f"{kb(count[0])} received, {kb(count[1])} sent"
 
 
+def matrix(asked, message, table):
+    """The workflow's matrix: each version to run with its API level, from the table of pinned images."""
+    known = {f[0]: f[1] for f in (line.split("\t") for line in table.splitlines() if line and not line.startswith("#"))}
+    named = re.search(r"^Bytes-spike-versions: *(.+?) *$", message, re.M)
+    wanted = [asked] if asked not in ("", "all") else re.split(r"[ ,]+", named[1]) if named and asked != "all" else list(known)
+    if unknown := [v for v in wanted if v not in known]:
+        raise ValueError(f"no such version to run: {', '.join(unknown)} (of {', '.join(known)})")
+    return json.dumps([{"android": v, "api": known[v]} for v in known if v in wanted])
+
+
 class Verdict:
     def __init__(self):
         self.judged = collections.defaultdict(list)
@@ -343,7 +374,7 @@ def look(run):
     # Which kind of version this is: from the inside app alone.
     kind, share = None, 0.0
     try:
-        run.moved("inside", "true")
+        run.settled("inside-b", uid_in, run.moved("inside", "true"))
         beneath, inside = (run.shell("inside-a", "inside-b", uid_in, w) for w in ("outside", "vpn"))
         if sum(inside) == 0:
             raise NotWhole("Android counted nothing of the inside app on the VPN's network")
@@ -356,12 +387,19 @@ def look(run):
         v.missing.append(f"inside: not measured: {e}")
     rule = "apart" if kind == "apart" else "repeated"
 
+    def over_the_tunnel(outside, tunnel):
+        """The surplus by this version's rule; none can be told where the case `inside` did not say which rule it is."""
+        if kind is None:
+            raise NotWhole("the case inside did not tell how this version counts, so no rule gives a surplus")
+        return surplus(outside, tunnel, rule)
+
     def left_out(case, a, b, what=None):
         what = what or case
         def work():
             run.moved(what, "false")
             uid = uid_in if case == "plain" else uid_out
             count, truth = run.call(a, b, uid), run.truth(what)
+            run.settled(b, uid, sum(truth))
             table(case, a, b, uid)
             payload = [sum(run.server[what][op][0] for op in ops) for ops in (("tcp-down", "udp-down"), ("tcp-up", "udp-up"))]
             v.judge("left-out", abs(off(count, truth)) <= SHARE,
@@ -373,11 +411,16 @@ def look(run):
         what = what or case
         def work():
             payload = run.moved(what, "true")
+            run.settled(b, uid_in, payload)
             table(case, a, b, uid_in)
             count, own = run.call(a, b, uid_in), run.tunnel(a, b, uid_in)
-            over = surplus(count, own, rule)
+            over = over_the_tunnel(count, own)
             v.judge("inside", over <= bound(payload), f"{case}: a surplus of {kb(over)} over a session of {kb(payload)} "
                     f"(at most {kb(bound(payload))}): outside {ways(count)}; the tunnel's own count {ways(own)}")
+            if rule == "repeated":
+                short = [max(0, own[i] - count[i]) for i in (0, 1)]
+                v.fact(f"{case}: outside, Android counts {ways(short)} less for the app than the tunnel did ({short[0] / own[0]:.1%}, "
+                       f"{short[1] / own[1]:.1%}): as much going around would not show. It left {ways(run.call(a, b, uid_own))} on Advanced")
         return work
 
     attempt("plain", left_out("plain", "plain-a", "plain-b"))
@@ -389,7 +432,7 @@ def look(run):
     attempt("mobile", left_out("mobile", "mobile-a", "mobile-b", "mobile-out"))
 
     def the_tunnel():
-        if rule != "repeated":
+        if kind in (None, "apart"):
             return
         own, androids = run.tunnel("inside-a", "inside-b", uid_in), run.shell("inside-a", "inside-b", uid_in, "vpn")
         v.judge("tunnel", abs(off(own, androids)) <= SHARE, f"the tunnel counted {ways(own)} and Android, on the VPN's network, "
@@ -403,7 +446,7 @@ def look(run):
         v.fact(f"Advanced's own UID over the inside app's session: {ways(run.shell(a, b, uid_own, 'vpn'))} on the VPN's network, "
                f"{ways(run.shell(a, b, uid_own, 'outside'))} outside it")
         one, two = run.load("api", a), run.load("api", b)
-        v.fact(f"the same call asked for the VPN's network: {two.vpn}")
+        v.fact(f"the same call asked for the VPN's network: {two.vpn}; asked for another app's traffic by tag: {two.tags}")
         nobody = run.tunnel(a, b, NO_APP)
         if sum(nobody):
             v.fact(f"over the same session the tunnel carried {ways(nobody)} that Android named no app for")
@@ -415,8 +458,9 @@ def look(run):
 
     def around():
         payload = run.moved("around-1", "true") + run.moved("around-2", "true") + run.moved("around-gap", "false")
+        run.settled("around-b", uid_in, payload)
         table("around", "around-a", "around-b", uid_in)
-        over = surplus(run.call("around-a", "around-b", uid_in), run.tunnel("around-a", "around-b", uid_in), rule)
+        over = over_the_tunnel(run.call("around-a", "around-b", uid_in), run.tunnel("around-a", "around-b", uid_in))
         truth = sum(run.truth("around-gap"))
         v.judge("around", bound(payload) < over <= truth * (1 + SHARE) + FLOOR,
                 f"{kb(truth)} went around the tunnel, by the server's count: a surplus of {kb(over)} ({over / truth:.0%})")
@@ -450,7 +494,7 @@ def look(run):
         payload = run.moved(what, "true")
         # The tunnel's own count of the same window was taken as each reading's neighbour (run.sh, restart_case).
         own = run.tunnel(a, b, uid_in)
-        over = surplus(run.call(a, b, uid_in), own, rule)
+        over = over_the_tunnel(run.call(a, b, uid_in), own)
         text = f"{case}: between readings {a[-1]} and {b[-1]}, a surplus of {kb(over)} over {kb(payload)} inside (at most {kb(bound(payload))})"
         if judged:
             v.judge("restart", over <= bound(payload), text)
@@ -464,15 +508,17 @@ def look(run):
             window(case, f"{case}-2", f"{case}-3", f"{case}-2", judged)
             one, two, three = (run.load("api", f"{case}-{n}") for n in "123")
             gap = run.call(f"{case}-1", f"{case}-2", uid_in)
-            spanned = surplus(run.call(f"{case}-0", f"{case}-3", uid_in), run.tunnel(f"{case}-0", f"{case}-3", uid_in), rule)
+            spanned = over_the_tunnel(run.call(f"{case}-0", f"{case}-3", uid_in), run.tunnel(f"{case}-0", f"{case}-3", uid_in))
             v.fact(f"{case}: the start's reading came {(two.elapsed - one.elapsed) / 1000:.1f} s after the last query"
                    + ("" if judged or two.elapsed - one.elapsed < WAIT_MS else " (not within Android's 15 seconds, as this case means to)")
                    + f" and held {ways(gap)} of the {ways(run.truth(f'{case}-gap'))} moved with no tunnel; two readings that span "
                    f"the restart would state {kb(spanned)}")
-            end = sum(run.call(f"{case}-0", f"{case}-end", uid_in))
-            seen = sum(run.call(f"{case}-0", f"{case}-3", uid_in))
-            v.fact(f"{case}: the last reading held {seen / end:.1%} of what Android had counted at the end" if end else
-                   f"{case}: Android counted nothing outside")
+            try:
+                end, seen = (sum(run.call(f"{case}-0", f"{case}-{n}", uid_in)) for n in ("end", "3"))
+                v.fact(f"{case}: the last reading held {seen / end:.1%} of what Android had counted at the end" if end else
+                       f"{case}: Android counted nothing outside")
+            except NotWhole as e:
+                v.fact(f"{case}: not told what the last reading missed: {e}")
             if judged and (two.elapsed - one.elapsed <= WAIT_MS or three.elapsed - two.elapsed <= WAIT_MS):
                 raise NotWhole("a reading did not wait for Android's 15 seconds")
         return work
@@ -481,7 +527,8 @@ def look(run):
     attempt("restart-quick", restart("restart-quick", False))
 
     def holders(case, a, b):
-        """Which UIDs' counts grew with the case, on which network, by the shell; on a phone, the project's own alone."""
+        """Which UIDs' counts grew with the case, on which network, by the shell; on a phone, the project's own and the
+        download provider's alone."""
         found = []
         one, two = run.load("netstats", a), run.load("netstats", b)
         for uid in sorted({u for _, u, _ in two}):
@@ -500,18 +547,24 @@ def look(run):
             a, b = f"{case}-a", f"{case}-b"
             uid = uid_in if case.endswith("-in") else uid_out
             payload = run.moved(case, "true" if uid == uid_in else "false")
+            run.settled(b, uid, payload)
             table(case, a, b, uid)
             v.fact(f"{case}: whose count grew: " + ("; ".join(holders(case, a, b)) or "nobody's"))
             own = {names.get(u, f"UID {u}"): run.tunnel(a, b, u) for u in {uid, run.uids.get("downloads", uid), 1051, uid_own, NO_APP}}
             v.fact(f"{case}: the tunnel's own count: " + "; ".join(f"{n} {ways(c)}" for n, c in own.items() if sum(c) >= 1_000))
             if not judged:
                 return
-            count = run.call(a, b, uid)
-            before = surplus(count, run.tunnel(a, b, uid), rule)
-            tagged = sum(sum(c) for c in run.tagged(a, b, uid).values())
-            after = max(0, before - tagged)
-            v.judge("named", after <= bound(payload), f"{case}: a surplus of {kb(before)}, of which {kb(tagged)} carry a tag of "
-                    f"Android's own services: {kb(after)} left (at most {kb(bound(payload))})")
+            count, own = run.call(a, b, uid), run.tunnel(a, b, uid)
+            # What the tunnel carried under a UID of Android's services, and Android does not count as theirs: it gave it to
+            # the app they worked for. Only where the bytes are repeated beneath can it look like a surplus of the app's.
+            pool = [0, 0]
+            for service in {run.uids.get("downloads"), 1051} - {None}:
+                carried, theirs = run.tunnel(a, b, service), run.call(a, b, service)
+                pool = [pool[i] + max(0, carried[i] - theirs[i]) for i in (0, 1)]
+            before = over_the_tunnel(count, own)
+            after = over_the_tunnel(count, [own[i] + pool[i] for i in (0, 1)])
+            v.judge("named", after <= bound(payload), f"{case}: a surplus of {kb(before)}; the tunnel carried {ways(pool)} for "
+                    f"Android's own services that Android does not count as theirs: {kb(after)} left (at most {kb(bound(payload))})")
         return work
 
     attempt("download-in", for_the_app("download-in", True))
@@ -523,7 +576,9 @@ def look(run):
         a, b = "tag-own-a", "tag-own-b"
         run.moved("tag-own", "false")
         table("tag-own", a, b, uid_out)
-        whole, tagged = sum(run.call(a, b, uid_out)), sum(run.tagged(a, b, uid_out).get(0xFFFFFF01, [0, 0]))
+        whole, tagged = sum(run.shell(a, b, uid_out, "outside")), sum(run.shell(a, b, uid_out, "outside", 0xFFFFFF01))
+        if not whole:
+            raise NotWhole("Android counted nothing of it")
         v.fact(f"tag-own: an app put the tag of Android's downloads on its own socket: {tagged / whole:.0%} of its {kb(whole)} outside "
                "carry it" + (": the tag does not prove that Android moved them" if tagged > whole / 2 else ""))
 
@@ -534,7 +589,7 @@ def look(run):
             raise NotWhole("the fixture did not end the case")
         a, b = "switch-a", "switch-b"
         table("switch", a, b, uid_in)
-        over = surplus(run.call(a, b, uid_in), run.tunnel(a, b, uid_in), rule)
+        over = over_the_tunnel(run.call(a, b, uid_in), run.tunnel(a, b, uid_in))
         payload = sum(int(op["moved"]) for op in run.ops["switch"])
         beneath = " then ".join(dict.fromkeys(op["beneath"] for op in run.ops["switch"]))
         v.fact(f"switch: the network beneath changed ({beneath}) during {kb(payload)} inside: a surplus of {kb(over)}"
@@ -554,7 +609,7 @@ def look(run):
         if len(grew) < 2:
             raise NotWhole("Android's statistics did not cross an edge of their records (they kept the network's time, not the clock's)")
         count, truth = run.call(a, b, uid_out), run.truth("edge-out")
-        over = surplus(run.call(a, b, uid_in), run.tunnel(a, b, uid_in), rule)
+        over = over_the_tunnel(run.call(a, b, uid_in), run.tunnel(a, b, uid_in))
         alone = run.load("api", b).counts.get((1, uid_out), [0, 0])
         v.fact(f"edge: a session in {len(grew)} of Android's two-hour records: the app left out {off(count, truth):+.2%} against the "
                f"server, the inside app a surplus of {kb(over)}" + ("" if over <= bound(payload) and abs(off(count, truth)) <= SHARE
@@ -604,7 +659,7 @@ class Phone:
         self.android, self.tunnel = collections.defaultdict(lambda: [0, 0]), collections.defaultdict(lambda: [0, 0])
         self.shown = {}
         self.now, self.query, self.network, self.bucket = 1_797_500_000_000, 0, "wifi", 1_797_494_400
-        self.fixture, self.server = [], []
+        self.fixture, self.server, self.snaps = [], [], []
 
     def ident(self, network):
         if self.sdk < 31:
@@ -646,7 +701,7 @@ class Phone:
                 count = [9_000, 7_000]
                 self.carry(uid if self.sdk >= 30 else 1051, count, inside, 0xFFFFFF82 if self.sdk >= 30 else 0)
             elif op == "download":
-                self.carry(uid, count, inside, 0 if self.broken == "named" else 0xFFFFFF01, self.UIDS["downloads"])
+                self.carry(uid, count, inside, 0xFFFFFF01, 99_999 if self.broken == "named" else self.UIDS["downloads"])
             else:
                 self.carry(uid, count, inside, tag)
             if self.broken == "inside" and case == "inside" and op == "tcp-down":
@@ -683,23 +738,28 @@ class Phone:
         self.query = self.now
         self.before = {k: list(c) for k, c in self.shown.items()}
         lines = [f"me {self.UIDS['reader']} {self.sdk}", f"at {self.now} {self.now - 1_797_400_000_000}", "totals 1 2 3 4"]
-        counts, tags = collections.defaultdict(lambda: [0, 0]), collections.defaultdict(lambda: [0, 0])
+        counts = collections.defaultdict(lambda: [0, 0])
         for (network, uid, tag, _), count in self.shown.items():
-            if network != "vpn":
+            if network != "vpn" and not tag:
                 for i in (0, 1):
-                    (tags[network, uid, tag] if tag else counts[network, uid])[i] += count[i]
+                    counts[network, uid][i] += count[i]
         for (network, uid), (received, sent) in counts.items():
             if self.broken == "call" and uid == self.UIDS["out"]:
                 received = int(received * 0.96)
             lines.append(f"q 0 {network} {uid} 2 {received} {sent} 1 1")
-        lines += [f"t {network} {uid} {tag:#x} {received} {sent}" for (network, uid, tag), (received, sent) in tags.items()]
-        lines += ["vpn refused-IllegalArgumentException:Cannot_create_template", "took 40"]
+        # Another app's tags are refused, as the first run's reader said it and as the reader says it since.
+        lines += ["error wifi-tag SecurityException:from_a_different_uid"] if self.sdk == 31 else ["tags refused-SecurityException:from_a_different_uid"]
+        lines += ["vpn null", "took 40"]
         (self.folder / f"api-{name}.txt").write_text('Broadcasting: Intent { x }\nBroadcast completed: result=0, data="' + "\n".join(lines) + '\n"\n')
 
     def snap(self, name, up=True):
         self.now += 3_000
+        self.snaps.append(name)
         self.engine(name, up)
         self.poll()
+        if self.broken == "early" and name == "inside-b":
+            for (network, uid, tag, _), count in self.shown.items():
+                count[1] -= 900_000 if uid == self.UIDS["in"] else 0
         lines = ["UID stats:", "  Pending bytes: 0", "  History since boot:"]
         for tagged in (False, True):
             lines += ["UID tag stats:"] if tagged else []
@@ -707,6 +767,10 @@ class Phone:
                 if bool(tag) == tagged:
                     lines += [f"  ident=[{self.ident(network)}] uid={uid} set=FOREGROUND tag={tag:#x}", "    NetworkStatsHistory: bucketDuration=7200",
                               f"      st={bucket} rb={received} rp=1 tb={sent} tp=1 op=0"]
+                    # Android 10's own notes of what it moved to an app from its VPN's.
+                    if self.sdk == 29 and network == "wifi" and not tag:
+                        lines += [f"  ident=[{self.ident(network)}] uid={uid} set=DBG_VPN_IN tag=0x0", "    NetworkStatsHistory: bucketDuration=7200",
+                                  f"      st={bucket} rb={received} rp=1 tb={sent} tp=1 op=0"]
         if not (self.broken == "file" and name == "around-b"):
             (self.folder / f"netstats-{name}.txt").write_text("\n".join(lines) + "\n")
         self.read(name, polled=True)
@@ -788,6 +852,8 @@ class Phone:
         info = ["run btest", "kind emulator", f"sdk {self.sdk}", "release test", "kernel test", "cases " + ",".join(EMULATOR)]
         info += [f"uid {who} {uid}" for who, uid in self.UIDS.items()] + ["edge 1 from 2"]
         info += [] if self.broken == "end" else ["ended"]
+        if self.broken != "no-word":
+            info += [f"poll {name} {'refused' if self.broken == 'refused' and name == 'inside-b' else 'forced'}" for name in self.snaps]
         (self.folder / "run.txt").write_text("\n".join(info) + "\n")
         # The fixture's lines are kept as often as they were read.
         (self.folder / "fixture.log").write_text("\n".join(self.fixture + self.fixture[:9]) + "\n")
@@ -842,11 +908,33 @@ def self_test():
     # A run that is not whole is not judged, and says why.
     for broken, why in (("op", "left-out: not measured: left-out: tcp-down failed"), ("network", "ran with vpn=false, not true"),
                         ("server", "tcp-up: the fixture says 3000000 bytes and the server 2995000"),
-                        ("file", "around: not measured: netstats-around-b.txt is missing"), ("end", "did not reach its end")):
+                        ("file", "around: not measured: netstats-around-b.txt is missing"), ("end", "did not reach its end"),
+                        ("early", "inside: not measured: the snapshot inside-b was taken before Android had counted the case"),
+                        ("refused", "inside: not measured: Android was not made to count for the snapshot inside-b")):
         code, lines, _ = verdict(34, "apart", broken)
         assert code == 2 and "NOT JUDGED" in lines[0] and any(why in line for line in lines), (broken, code, lines)
     with tempfile.TemporaryDirectory() as folder:
         assert check(folder)[0] == 2
+    # A run that kept no word of its polls (50966200597) is read where the image takes the shell's poll, and not where it
+    # refuses it: there nothing is judged.
+    assert verdict(34, "repeated", "no-word")[0] == 0
+    code, lines, _ = verdict(30, "repeated", "no-word")
+    assert code == 2 and "missing: around: not measured: Android was not made to count" in "\n".join(lines), lines
+    assert not [line for line in lines if line.startswith(("ok ", "FAIL "))], lines
+
+    # The workflow's versions: every one, one by hand, those a pushed commit names; an unknown one is refused.
+    table = (root / "lab/byte-count/emulator-images.tsv").read_text(encoding="utf-8")
+    every = [r["android"] for r in json.loads(matrix("", "A fix\n", table))]
+    said = "A fix\n\nBytes-spike-versions: 12, 10\n"
+    assert every == ["10", "11", "12", "13", "14", "16"] == [r["android"] for r in json.loads(matrix("all", said, table))], every
+    assert json.loads(matrix("", said, table)) == [{"android": "10", "api": "29"}, {"android": "12", "api": "31"}]
+    assert json.loads(matrix("14", said, table)) == [{"android": "14", "api": "34"}]
+    for asked, message in (("17", ""), ("", said.replace("12", "12; x"))):
+        try:
+            matrix(asked, message, table)
+        except ValueError:
+            continue
+        raise AssertionError(f"the matrix took {asked!r} {message!r}")
 
     # The rules at their edges.
     assert bound(10_000_000) == 100_000 and bound(1_000_000) == FLOOR
@@ -872,6 +960,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", nargs="?")
     parser.add_argument("--cases", choices=["emulator", "phone"])
+    parser.add_argument("--matrix")
     parser.add_argument("--own-netstats")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -880,6 +969,10 @@ def main():
         return 0
     if args.cases:
         print("\n".join(EMULATOR if args.cases == "emulator" else PHONE))
+        return 0
+    if args.matrix is not None:
+        table = pathlib.Path(__file__).resolve().parent / "emulator-images.tsv"
+        print(matrix(args.matrix, sys.stdin.read(), table.read_text(encoding="utf-8")))
         return 0
     if args.own_netstats:
         for line in own_netstats(sys.stdin, set(args.own_netstats.split("/"))):

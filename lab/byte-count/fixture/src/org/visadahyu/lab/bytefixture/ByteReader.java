@@ -21,16 +21,15 @@ import java.util.TreeMap;
  *
  *   me UID SDK | at WALL_MS ELAPSED_MS | totals RX TX MOBILE_RX MOBILE_TX (TrafficStats, before the queries)
  *   q WINDOW wifi|mobile UID STATE RX TX RX_PACKETS TX_PACKETS     each UID, or with the extra "uids" those alone
- *   t wifi|mobile UID TAG RX TX     what Android's own services moved for a UID of "uids", by their tag
+ *   tags RESULT                     what the call for another app's traffic by tag says (its downloads by Android)
  *   vpn RESULT                      what the same call says when asked for the VPN's network
  *   took MS
  *
  * Needs usage access, given over adb (appops set ... GET_USAGE_STATS allow).
  */
 public final class ByteReader extends BroadcastReceiver {
-    /** The tags of Android's own services (TrafficStats.TAG_SYSTEM_*): downloads, media, backup, restore, probe, DNS. */
-    private static final int[] TAGS = {0xFFFFFF01, 0xFFFFFF02, 0xFFFFFF03, 0xFFFFFF04, 0xFFFFFF05, 0xFFFFFF41, 0xFFFFFF42,
-            0xFFFFFF81, 0xFFFFFF82, 0xFFFFFF83};
+    /** The tag of Android's downloads (TrafficStats.TAG_SYSTEM_DOWNLOAD). */
+    private static final int DOWNLOADS = 0xFFFFFF01;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -58,10 +57,7 @@ public final class ByteReader extends BroadcastReceiver {
             summary(stats, ConnectivityManager.TYPE_WIFI, "wifi", 1, from, now, only, out);
             summary(stats, ConnectivityManager.TYPE_MOBILE, "mobile", 1, from, now, only, out);
         }
-        for (String uid : only) {
-            tags(stats, ConnectivityManager.TYPE_WIFI, "wifi", start, end, Integer.parseInt(uid), out);
-            tags(stats, ConnectivityManager.TYPE_MOBILE, "mobile", start, end, Integer.parseInt(uid), out);
-        }
+        if (only.length > 0) out.append("tags ").append(tags(stats, start, end, Integer.parseInt(only[0]))).append('\n');
         out.append("vpn ").append(vpn(stats, start, end)).append('\n');
         out.append("took ").append(SystemClock.elapsedRealtime() - began).append('\n');
         setResultData(out.toString());
@@ -93,25 +89,13 @@ public final class ByteReader extends BroadcastReceiver {
         }
     }
 
+    /** Whether an app may read another's traffic by tag: refused on Android 10 to 16 (run 50966200597). */
     @SuppressWarnings("deprecation")
-    private static void tags(NetworkStatsManager stats, int type, String name, long start, long end, int uid, StringBuilder out) {
-        for (int tag : TAGS) {
-            long rx = 0;
-            long tx = 0;
-            try (NetworkStats buckets = stats.queryDetailsForUidTag(type, null, start, end, uid, tag)) {
-                NetworkStats.Bucket bucket = new NetworkStats.Bucket();
-                while (buckets.getNextBucket(bucket)) {
-                    rx += bucket.getRxBytes();
-                    tx += bucket.getTxBytes();
-                }
-            } catch (Exception e) {
-                out.append("error ").append(name).append("-tag ").append(ByteWork.error(e)).append('\n');
-                return;
-            }
-            if (rx != 0 || tx != 0) {
-                out.append("t ").append(name).append(' ').append(uid).append(" 0x").append(Integer.toHexString(tag)).append(' ')
-                        .append(rx).append(' ').append(tx).append('\n');
-            }
+    private static String tags(NetworkStatsManager stats, long start, long end, int uid) {
+        try (NetworkStats buckets = stats.queryDetailsForUidTag(ConnectivityManager.TYPE_WIFI, null, start, end, uid, DOWNLOADS)) {
+            return buckets == null ? "null" : "answered";
+        } catch (Exception e) {
+            return "refused-" + ByteWork.error(e);
         }
     }
 
