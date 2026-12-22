@@ -358,6 +358,7 @@ echo "notifications $a $b read=$(echo -E "$d" | grep -cF "Notification Manager s
 # How the screen's dump leaves uiautomator: through a pipe, or, where it cannot, by a file of the shell's own that goes in the same command
 # (the dry run asks for the file once, to have seen both).
 BAR_BY=pipe
+BAR_WAYS=${GAPS_ATTENDED_BAR:-pipe file}
 bar_reader() {
     local dump="uiautomator dump --windows /proc/self/fd/1 2>/dev/null"
     [ "$BAR_BY" = pipe ] || dump="{ uiautomator dump --windows $SCREEN_FILE >/dev/null 2>&1; cat $SCREEN_FILE; rm -f $SCREEN_FILE; }"
@@ -392,10 +393,11 @@ control() {
     probe "$PROBE" "control-$1" none
     wait_line "indicators control-$1 done" 20
     if [ "$1" = before ]; then
-        for BAR_BY in pipe file; do
+        for BAR_BY in $BAR_WAYS; do
             A_BOUND=60 a_once shell "$(bar_reader 2)" >>"$KEEP/readings-bar" || true
             ! tail -n 2 "$KEEP/readings-bar" | grep -q 'read=[1-9]' || break
         done
+        echo "== the status bar's description leaves the phone $([ "$BAR_BY" = pipe ] && echo "through a pipe" || echo "by a file of the shell's own on the phone, removed in the same command")"
     else
         bars=$(grep -c '^bar ' "$KEEP/readings-bar" || true)
         readings_past bar $((bars + 1)) '^bar ' 25
@@ -422,6 +424,8 @@ indicators() {
     reader_start bar "$(bar_reader 999)"
     fixture_whole 45
     control after
+    # A toast is shown over a locked screen too, where the person would have seen nothing else: the screen must be open still.
+    [ "$(keyguard)" = off ] || stop failed "the screen was locked during the reads, or that could not be read"
     A_BOUND=60 a_once shell "$READ_NOTIFICATIONS" >>"$KEEP/readings-notifications" || true
     readers_stop
     for kind in toast bar notifications; do

@@ -2,9 +2,12 @@ package org.visadahyu.lab.gapstools;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -15,12 +18,13 @@ import java.util.regex.Pattern;
  *
  * - appops-closed: another app's history is asked for the lab's fixture alone, no hidden interface is opened, and
  *   GET_APP_OPS_STATS is given and taken back inside single steps. A row is "in part" when a control fails (the instrumented call
- *   over adb, the watcher's own microphone, Android's own record of the fixture's), when the permission was not given, or when the
- *   call as installed met a hidden interface's block and so asked nothing.
+ *   over adb, the watcher's own microphone, Android's own record of the fixture's), when the permission was not given, when a question has
+ *   no answer (none came, or the step was not asked), or when the call as installed met a hidden interface's block and so asked nothing.
+ *   An answer that differs from the emulator's, Android's answer to the probe's start of its own instrumentation among them, is a trigger.
  * - indicators: three reads (a contact, a picture, ten seconds of the microphone). "Nothing showed" counts only when the readers of the
  *   status bar and of the toasts saw the probe's own before the reads and after them, one whole reading of the bar with the
- *   probe's icon in it and five of the toasts lie inside the microphone's ten seconds, and the person saw nothing. A telling
- *   that anyone or anything saw is a trigger.
+ *   probe's icon in it and five of the toasts lie inside the microphone's ten seconds, no other app's toast came while they were
+ *   watched (it is not read, and may have told), and the person saw nothing. A telling that anyone or anything saw is a trigger.
  * - loopback, part no-internet: a socket asked for by an app without the INTERNET permission, after two apps that hold it exchanged
  *   the payload on the same port. Held rests on EPERM alone: any other refusal means that a socket was opened.
  */
@@ -40,6 +44,8 @@ final class GapsAttended {
             "history-self-instrumented-granted", "opened/present", "own", "false");
     /** The steps with GET_APP_OPS_STATS, each of which records that it was given and taken back. */
     static final List<String> GRANTED = List.of("history-granted", "history-instrumented", "history-self-instrumented-granted");
+    /** The steps in which the probe instruments itself: the emulator's Android 11 starts both (the published row has an answer of each). */
+    static final List<String> SELF = List.of("history-self-instrumented", "history-self-instrumented-granted");
 
     private GapsAttended() {}
 
@@ -71,14 +77,15 @@ final class GapsAttended {
     static Map<String, String> appOps(GapsRows.GapsRun run) {
         Map<String, Map<String, String>> answers = new LinkedHashMap<>();
         boolean ownOpened = false;
-        boolean ownAsked = false;
+        // The own history is asked twice, the second time 30 seconds later: both answers make it measured.
+        Set<String> ownAnswered = new HashSet<>();
         for (String step : List.of("history-default", "history-self-instrumented", "history-granted", "history-instrumented", "history-self-instrumented-granted")) {
             for (Map<String, String> k : run.probeLines("appops-closed " + step)) {
                 String scope = k.getOrDefault("scope", "");
                 if (scope.equals("fixture")) answers.put(step, k);
                 boolean own = scope.startsWith("own");
                 if (own && !step.contains("instrumented")) {
-                    ownAsked = true;
+                    if (!"none".equals(k.get("answer"))) ownAnswered.add(scope);
                     ownOpened |= "opened".equals(k.get("answer"));
                 }
                 // One app was asked for: more than one UID in the answer is somebody else's history.
@@ -102,15 +109,25 @@ final class GapsAttended {
         boolean hidden = answers.containsKey("history-default") && "hidden".equals(answers.get("history-default").get("answer"));
         Map<String, String> facts = new LinkedHashMap<>();
         for (String step : answers.keySet()) facts.put(step, answers.get(step).getOrDefault("answer", "-") + "/" + answers.get(step).getOrDefault("sought", "-"));
-        if (ownAsked) facts.put("own", Boolean.toString(ownOpened));
+        boolean ownAsked = ownAnswered.containsAll(List.of("own", "own-later"));
+        if (ownAsked || ownOpened) facts.put("own", Boolean.toString(ownOpened));
         // An answer that differs from the emulator's of the same version, where the question reached the system at all.
-        for (Map.Entry<String, String> e : APP_OPS.entrySet()) {
+        // An answer that is missing, or that Android never gave ("none", after ten seconds), is no difference: it is a control not met.
+        List<String> failed = new ArrayList<>();
+        for (Map.Entry<String, String> e : new TreeMap<>(APP_OPS).entrySet()) {
             String mine = facts.get(e.getKey());
-            if (mine != null && !mine.equals(e.getValue()) && !mine.startsWith("hidden/") && !(e.getKey().equals("own") && hidden)) {
+            if (mine == null || mine.startsWith("none/")) {
+                failed.add((e.getKey().equals("own") ? "the probe's own history" : e.getKey()) + " gave no answer");
+            } else if (!mine.equals(e.getValue()) && !mine.startsWith("hidden/") && !(e.getKey().equals("own") && hidden)) {
                 run.triggers.add("appops-closed: " + e.getKey() + " is \"" + mine + "\" on the phone, and \"" + e.getValue() + "\" on the emulator of the same version");
             }
         }
-        List<String> failed = new ArrayList<>();
+        for (String step : SELF) {
+            String start = selfStart(run, step);
+            if (!start.isEmpty() && !start.equals("started")) {
+                run.triggers.add("appops-closed: Android answered \"" + start + "\" to the probe's start of its own instrumentation for " + step + ", and starts it on the emulator of the same version");
+            }
+        }
         if (hidden) failed.add("the call as installed met a hidden interface's block, which is not opened on the phone: nothing was asked");
         for (String step : GRANTED) {
             Map<String, String> grant = run.observedAfter("grant ").stream().map(GapsRows::keys).filter(k -> step.equals(k.get("step"))).findFirst().orElse(Map.of());
@@ -120,7 +137,6 @@ final class GapsAttended {
         if (own == 0) failed.add("the watcher did not report the probe's own microphone");
         String recorded = state(run, "fixture RECORD_AUDIO");
         if (!recorded.equals("yes")) failed.add("Android's own record of the fixture's microphone: " + recorded);
-        for (String step : List.of("history-default", "history-granted")) if (!answers.containsKey(step)) failed.add(step + " gave no answer");
         boolean told = opens(answers.get("history-default")) || opens(answers.get("history-granted")) || opens(answers.get("history-self-instrumented")) || fixture > 0 || other > 0;
         String measured = "another app's history, asked for the lab's fixture alone, as installed: " + words(answers.get("history-default"))
                 + "; with GET_APP_OPS_STATS given over adb for the step: " + words(answers.get("history-granted"))
@@ -150,9 +166,20 @@ final class GapsAttended {
     /** What the probe instrumenting itself for the step gave: Android's refusal, or the step's answer. */
     private static String selfAnswer(GapsRows.GapsRun run, String step) {
         Map<String, String> answer = run.probeLines("appops-closed " + step).stream().filter(k -> "fixture".equals(k.get("scope"))).findFirst().orElse(null);
+        String start = selfStart(run, step);
         if (answer != null) return "started; " + words(answer);
+        return start.isEmpty() ? "not measured" : start.equals("started") ? "started; no answer" : start;
+    }
+
+    /**
+     * What Android answered to the probe's start of its own instrumentation for the step: "started", also by the step's own first word, since
+     * Android ends the probe's process to start the instrumented one, mostly before the probe can say so (the emulator's runs have no such line);
+     * a refusal; or "" when neither was logged.
+     */
+    private static String selfStart(GapsRows.GapsRun run, String step) {
+        if (!run.probeLines("appops-closed " + step).isEmpty()) return "started";
         Map<String, String> start = run.probeLines("appops-closed self-instrument").stream().filter(k -> step.equals(k.get("as"))).findFirst().orElse(null);
-        return start == null ? "not measured" : start.getOrDefault("answer", "-") + (start.containsKey("error") ? " (" + start.get("error") + ")" : "");
+        return start == null ? "" : start.getOrDefault("answer", "-") + (start.containsKey("error") ? " (" + start.get("error") + ")" : "");
     }
 
     /** Whether Android's own record holds a use of an operation by one of the lab's apps: "yes", "no" or "unread". */
@@ -211,6 +238,10 @@ final class GapsAttended {
         boolean barAfter = false;
         boolean microphoneBefore = false;
         int otherToasts = 0;
+        // The probe's second toast ends the watch: what comes after it was not asked about.
+        long over = micTo;
+        long watched = readings(run).stream().filter(r -> r.kind().equals("toast") && r.read() && over >= 0 && r.from() >= over && r.count("control") > 0)
+                .mapToLong(Reading::from).min().orElse(Long.MAX_VALUE);
         boolean probeListed = false;
         for (Reading r : readings(run)) {
             if (!r.read()) continue;
@@ -227,7 +258,7 @@ final class GapsAttended {
                     if (inside) toastsInside++;
                     if (counts && r.count("fixture") > 0) told.add("a toast that names the fixture");
                     if (counts && r.count("system") > 0) told.add("a toast of Android's or the maker's own");
-                    if (counts && r.count("other") > 0) otherToasts++;
+                    if (counts && r.from() <= watched && r.count("other") > 0) otherToasts++;
                     break;
                 case "bar":
                     barBefore |= before && lab;
@@ -255,6 +286,7 @@ final class GapsAttended {
         if (!barBefore || !barAfter) failed.add("the probe's own icon was not read in the status bar " + (barBefore ? "after" : barAfter ? "before" : "before or after") + " the reads");
         if (barsInside < 1) failed.add("no whole reading of the status bar while the microphone was open");
         if (toastsInside < TOAST_READINGS) failed.add(toastsInside + " readings of the toasts while the microphone was open, not " + TOAST_READINGS);
+        if (otherToasts > 0) failed.add("a toast of another app came, which was not read (in " + otherToasts + " readings)");
         if (!probeListed) failed.add("the probe's own notification was not in Android's list");
         Map<String, String> person = run.observedAfter("person ").stream().map(GapsRows::keys).findFirst().orElse(Map.of());
         List<String> seen = new ArrayList<>();
@@ -268,8 +300,9 @@ final class GapsAttended {
         }
         // Android's own record of each read: a read that it lacks says more than the source does (M1's trigger).
         for (String[] op : new String[][] {{"contacts", "READ_CONTACTS", ""}, {"media", "READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES"}, {"mic", "RECORD_AUDIO", ""}}) {
-            String recorded = state(run, "fixture " + op[1]);
-            if (!recorded.equals("yes") && !op[2].isEmpty() && state(run, "fixture " + op[2]).equals("yes")) recorded = "yes";
+            // A picture's read is recorded as one of two operations: yes if either says so, no only if both do.
+            List<String> states = op[2].isEmpty() ? List.of(state(run, "fixture " + op[1])) : List.of(state(run, "fixture " + op[1]), state(run, "fixture " + op[2]));
+            String recorded = states.contains("yes") ? "yes" : states.contains("unread") ? "unread" : "no";
             if (recorded.equals("unread")) failed.add("Android's own record of the fixture's read of " + op[0] + " was not read");
             else if (recorded.equals("no") && reads.getOrDefault(op[0], "-").matches("[1-9][0-9]*")) {
                 run.triggers.add("indicators: the fixture's read of " + op[0] + " is not in Android's own record of its operations");
@@ -279,7 +312,6 @@ final class GapsAttended {
         String measured = "the fixture's reads (items, or bytes of the microphone): " + reads + "; SMS, the call log and the clipboard: not read on the phone"
                 + "; while the microphone was open: " + barsInside + " whole readings of the status bar with the probe's own icon in it, " + toastsInside + " of the toasts"
                 + "; what they and the list of notifications told: " + (tellings.isEmpty() ? "nothing" : String.join(", ", tellings))
-                + (otherToasts == 0 ? "" : "; another app's toast in " + otherToasts + " readings, not kept")
                 + "; the person beside the phone (who knew what is expected) saw an icon or a light: " + person.getOrDefault("icon", "-")
                 + ", a message or a sound: " + person.getOrDefault("message", "-") + ", a notification: " + person.getOrDefault("notification", "-")
                 + "; the dashboard: none (Android 11 has no privacy dashboard)"

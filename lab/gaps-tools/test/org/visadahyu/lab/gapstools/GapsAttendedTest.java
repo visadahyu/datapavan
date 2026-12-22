@@ -102,7 +102,7 @@ final class GapsAttendedTest {
                 + "fixture read kind=mic open=yes t=9100\nfixture read kind=mic answer=read bytes=32000 from=9100 to=10110\nfixture done\n"
                 + "appops-closed watch callback op=android:record_audio who=own active=true\nappops-closed watch callback op=android:record_audio who=own active=false\n"
                 + "appops-closed self-mic recorded bytes=32000\nappops-closed self-mic done\nappops-closed watch end own=2 fixture=0 other=0\nappops-closed watch done\n" + asked
-                + "appops-closed self-instrument as=history-self-instrumented answer=started\nappops-closed history-self-instrumented instrumented uid=10310\n"
+                + "appops-closed history-self-instrumented instrumented uid=10310\n"
                 + "appops-closed history-self-instrumented scope=fixture answer=refused stage=call error=SecurityException\n"
                 + "appops-closed history-self-instrumented scope=own answer=refused stage=call error=SecurityException\nappops-closed history-self-instrumented done\n"
                 + "appops-closed history-instrumented scope=fixture " + opened + "appops-closed history-instrumented done\n"
@@ -140,6 +140,26 @@ final class GapsAttendedTest {
                 "asked for one app's history and was given more");
         trigger(run("appops-closed", appOps(), log, "history-granted scope=fixture answer=empty stage=result", "history-granted scope=fixture answer=refused stage=call error=SecurityException"),
                 "history-granted is \"refused/-\" on the phone, and \"empty/-\" on the emulator");
+        // Android does not let the probe instrument itself, where the emulator's Android 11 does: its answer to the start is one too.
+        for (String step : List.of("history-self-instrumented", "history-self-instrumented-granted")) {
+            for (String answer : List.of("refused error=SecurityException", "failed")) {
+                trigger(run("appops-closed", without(log, "appops-closed " + step + " "), log, "appops-closed history-instrumented done\n",
+                        "appops-closed history-instrumented done\nappops-closed self-instrument as=" + step + " answer=" + answer + "\n"),
+                        "Android answered \"" + answer.replace(" error=SecurityException", " (SecurityException)") + "\" to the probe's start of its own instrumentation for " + step);
+            }
+        }
+        trigger(run("appops-closed", appOps(), log, "history-default scope=own-later answer=empty stage=result", "history-default scope=own-later answer=opened uids=1 sought=present"),
+                "own is \"true\" on the phone, and \"false\" on the emulator");
+    }
+
+    /** The files of appops-closed without the lines of the first one that begin with the text. */
+    private static Map<String, String> without(String file, String begins) {
+        Map<String, String> files = appOps();
+        String text = files.get(file);
+        String kept = text.lines().filter(l -> !l.startsWith(begins)).map(l -> l + "\n").collect(java.util.stream.Collectors.joining());
+        check(!kept.equals(text), "no line begins with " + begins);
+        files.put(file, kept);
+        return files;
     }
 
     // What a failed control makes: "in part", with the control named, and no trigger.
@@ -149,6 +169,17 @@ final class GapsAttendedTest {
             {"probe.log", "own=2 fixture=0 other=0", "own=0 fixture=0 other=0", "the watcher did not report the probe's own microphone"},
             {"observed.txt", "fixture RECORD_AUDIO yes", "fixture RECORD_AUDIO unread", "Android's own record of the fixture's microphone: unread"},
             {"observed.txt", "grant step=history-granted given=true", "grant step=history-granted given=unread", "GET_APP_OPS_STATS was not given for history-granted"},
+            // Nobody answered in ten seconds, on a phone under load: nothing was read, which is no difference.
+            {"probe.log", "history-default scope=fixture answer=empty stage=result", "history-default scope=fixture answer=none stage=wait", "history-default gave no answer"},
+            {"probe.log", "history-granted scope=fixture answer=empty stage=result", "history-granted scope=fixture answer=none stage=wait", "history-granted gave no answer"},
+            {"probe.log", "history-self-instrumented-granted scope=fixture answer=opened uids=1 sought=present", "history-self-instrumented-granted scope=fixture answer=none stage=wait",
+                "history-self-instrumented-granted gave no answer"},
+            {"probe.log", "history-default scope=own answer=empty stage=result", "history-default scope=own answer=none stage=wait", "the probe's own history gave no answer"},
+            // A step that was not asked, or logged nothing.
+            {"probe.log", "appops-closed history-default scope=own-later answer=empty stage=result\n", "", "the probe's own history gave no answer"},
+            {"probe.log", "appops-closed history-self-instrumented scope=fixture answer=refused stage=call error=SecurityException\n", "", "history-self-instrumented gave no answer"},
+            {"probe.log", "appops-closed history-self-instrumented-granted scope=fixture answer=opened uids=1 sought=present\nappops-closed history-self-instrumented-granted done\n", "",
+                "history-self-instrumented-granted gave no answer"},
         };
         for (String[] c : changes) {
             Path run = run("appops-closed", appOps(), c[0], c[1], c[2]);
@@ -228,6 +259,9 @@ final class GapsAttendedTest {
             {seen, "person icon=no message=no notification=no\n", "", "no answer from the person"},
             {seen, "to=13500 read=yes lab=1 mic=0", "to=13500 read=yes lab=1 mic=1", "described a microphone before the reads"},
             {seen, "fixture RECORD_AUDIO yes", "fixture RECORD_AUDIO unread", "read of mic was not read"},
+            // A picture's read stands in one of two operations: one that was not read may be the one.
+            {seen, "fixture READ_MEDIA_IMAGES yes", "fixture READ_MEDIA_IMAGES unread", "read of media was not read"},
+            {seen, "from=39000 to=39300 read=yes control=0 fixture=0 system=0 other=0", "from=39000 to=39300 read=yes control=0 fixture=0 system=0 other=1", "a toast of another app came, which was not read (in 1 readings)"},
             {"probe.log", "bytes=320000", "bytes=100000", "not each of the three reads was made whole"},
             {"probe.log", "kind=contacts answer=read count=1", "kind=contacts answer=read count=0", "not each of the three reads was made whole"},
         };
@@ -242,12 +276,15 @@ final class GapsAttendedTest {
         Map<String, String> row = row(run("indicators", late));
         equal("in part", row.get("result"));
         check(row.get("measured").contains("no whole reading of the status bar while the microphone was open; 4 readings of the toasts while the microphone was open, not 5"), row.get("measured"));
-        // Another app's toast is counted and tells nothing.
+        // Another app's toast before the person's tap, or after the probe's second toast, says nothing of the reads.
         Map<String, String> chatty = indicators();
-        chatty.put(seen, chatty.get(seen).replace("from=31000 to=31300 read=yes control=0 fixture=0 system=0 other=0", "from=31000 to=31300 read=yes control=0 fixture=0 system=0 other=1"));
+        chatty.put(seen, chatty.get(seen).replace("from=10000 to=10300 read=yes control=1 fixture=0 system=0 other=0", "from=10000 to=10300 read=yes control=1 fixture=0 system=0 other=1")
+                + toast(15, 44_000, "control=0 fixture=0 system=0 other=1"));
         row = row(run("indicators", chatty));
         equal("held", row.get("result"));
-        check(row.get("measured").contains("another app's toast in 1 readings, not kept"), row.get("measured"));
+        check(!row.get("measured").contains("another app"), row.get("measured"));
+        // A read of a picture that both of its operations lack is a trigger, as before.
+        trigger(run("indicators", indicators(), seen, "fixture READ_MEDIA_IMAGES yes", "fixture READ_MEDIA_IMAGES no"), "read of media is not in Android's own record");
     }
 
     private static Map<String, String> loopback(String socket) {

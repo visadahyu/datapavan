@@ -455,7 +455,9 @@ told() { # $1 what, $2 the words of the hold
     expect "$lines" "$(wc -l <"$LEDGER")" "$1 writes nothing into the public ledger"
     clean "$1"
 }
-phone; touch "$P/maker-toast"; told "a toast of the maker's own" "a toast of Android's or the maker's own"
+for maker in com.samsung.android.privacy com.google.android.permissioncontroller com.android.permissioncontroller android; do
+    phone; echo "$maker" >"$P/maker-toast"; told "a toast of $maker" "a toast of Android's or the maker's own"
+done
 phone; touch "$P/maker-chip"; told "an indicator of the microphone" "a description of the microphone in the status bar"
 phone; touch "$P/named"; told "a notification that names the fixture" "a notification that names the fixture"
 PERSON=(--answers y,n,n)
@@ -471,10 +473,27 @@ blind() { # $1 what, $2 the words of the row
 }
 phone; touch "$P/blind"; blind "a status bar that is not read" "no whole reading of the status bar while the microphone was open"
 phone; touch "$P/no-toast"; blind "toasts that are not read" "the probe's own toast was not read before or after the reads"
-phone; touch "$P/chat-toast"
-smoke indicators 0 "another app's toast"
-contains "$(cat "$(made)/rows.csv")" ",held," "another app's toast"
-contains "$(cat "$(made)/rows.csv")" "another app's toast in" "another app's toast is counted"
+# Another app's toast is not read: one that comes during the reads may have told of them, whatever its words name; one before them did not.
+phone; echo reading >"$P/chat-toast"; blind "another app's toast during the reads" "a toast of another app came, which was not read"
+phone; echo before >"$P/chat-toast"
+smoke indicators 0 "another app's toast before the reads"
+contains "$(cat "$(made)/rows.csv")" ",held," "another app's toast before the reads"
+# A phone whose dump does not leave by a pipe: by a file, which is gone each time; and the row is the same.
+phone; touch "$P/no-pipe"
+smoke indicators 0 "a dump by a file"
+contains "$out" "leaves the phone by a file of the shell's own" "a dump by a file"
+contains "$(cat "$(made)/rows.csv")" ",held," "a dump by a file"
+clean "a dump by a file"
+# Android that does not let the probe instrument itself, where the emulator's does.
+phone; touch "$P/self-refused"
+smoke appops-closed 3 "a probe that may not instrument itself"
+contains "$out" 'Android answered "refused (SecurityException)" to the probe' "a probe that may not instrument itself"
+clean "a probe that may not instrument itself"
+# A phone locked by its button during the reads: a toast is still shown and read, and the person saw nothing.
+phone; echo '[ ! -f "$P/reading" ] || echo on >"$P/keyguard"' >"$P/hook"
+smoke indicators 1 "a phone locked during the reads"
+contains "$(last_line)" "the screen was locked during the reads" "a phone locked during the reads, in the ledger"
+clean "a phone locked during the reads"
 fi
 
 # --- lab/promote.sh -----------------------------------------------------------------------------------------------------
