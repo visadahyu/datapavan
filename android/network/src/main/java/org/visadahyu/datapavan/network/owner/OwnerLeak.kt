@@ -34,14 +34,27 @@ internal object OwnerLeak {
     enum class Reading { LEAKS, CLOSES, CANNOT_TELL }
 
     /** What was read, where, and why it says so: for the debug dump and the tests. */
-    data class Found(val reading: Reading, val why: String)
+    data class Found(val reading: Reading, val why: String) {
+        /** Whether it is of the phone's code, to be kept; not one the process had no room for, which is read again. */
+        val kept: Boolean get() = why != NO_ROOM
+    }
 
     /** Raised when the rule or the reader changes, so that a reading kept from an earlier version is made again. */
     const val VERSION = 1
 
-    /** This phone's reading: below Android 11 the code's own, from Android 11 always [Reading.CLOSES]. */
-    fun ofPhone(sdk: Int = Build.VERSION.SDK_INT, read: () -> Found = ::ofFiles): Found =
-        if (sdk > Build.VERSION_CODES.Q) Found(Reading.CLOSES, "android-$sdk") else read()
+    /**
+     * This phone's reading: below Android 11 the code's own, from Android 11 always [Reading.CLOSES]. A JAR that is packed is
+     * unpacked in memory: where the process has no room for it, the phone cannot be told from one that loses descriptors, and
+     * the network part goes on.
+     */
+    fun ofPhone(sdk: Int = Build.VERSION.SDK_INT, read: () -> Found = ::ofFiles): Found = when {
+        sdk > Build.VERSION_CODES.Q -> Found(Reading.CLOSES, "android-$sdk")
+        else -> try {
+            read()
+        } catch (e: OutOfMemoryError) {
+            Found(Reading.CANNOT_TELL, NO_ROOM)
+        }
+    }
 
     /** The reading of the JAR [jar], or, where it holds no code, of the first of [vdexes] that does. */
     fun ofFiles(): Found = ofFiles(JAR, vdexes())
@@ -189,6 +202,8 @@ internal object OwnerLeak {
     private val JAR = File("/system/framework/services.jar")
     private val SETS = mapOf("arm64-v8a" to "arm64", "armeabi-v7a" to "arm", "x86_64" to "x86_64", "x86" to "x86")
     private val CODE = Regex("classes[0-9]*\\.dex")
+
+    private const val NO_ROOM = "no-room"
 
     private const val QUESTION = "Landroid/net/netlink/InetDiagMessage;"
     private const val SOCKET = "Landroid/net/netlink/NetlinkSocket;"

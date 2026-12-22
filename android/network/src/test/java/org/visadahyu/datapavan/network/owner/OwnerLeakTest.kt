@@ -162,6 +162,15 @@ class OwnerLeakTest {
         assertRead(Reading.LEAKS, "read", OwnerLeak.ofPhone(sdk = 29, read = leaks))
     }
 
+    /** A packed JAR the process has no room for ends nothing: the phone cannot be told, and is read again at the next start. */
+    @Test
+    fun noRoomForTheCodeEndsNothing() {
+        val found = OwnerLeak.ofPhone(sdk = 29) { throw OutOfMemoryError("a packed JAR") }
+        assertEquals(Reading.CANNOT_TELL, found.reading)
+        assertEquals("not kept as this phone's", false, found.kept)
+        assertEquals(true, OwnerLeak.Found(Reading.CANNOT_TELL, "no-code services.jar").kept)
+    }
+
     /** [dex] with the question's class named otherwise, as a DEX file that holds other classes. */
     private fun without(dex: ByteArray): ByteArray {
         val name = "Landroid/net/netlink/InetDiagMessage;".toByteArray()
