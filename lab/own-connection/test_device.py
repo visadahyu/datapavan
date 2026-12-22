@@ -97,6 +97,7 @@ class Device:
         """The network part's debug commands (scripts/real-apps/FORMAT.md, section 2)."""
         if not self.tunnel:
             return "No services match"
+        self.did("asked Advanced")
         line = " ".join(words)
         trace = self.check.bursttrace
         if "lab-trace start" in line:

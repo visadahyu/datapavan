@@ -6,6 +6,7 @@
 #   Android refuses a step, and give the device back at the end;
 # - the apps the table exempts are exempted and no other, and the app built for push is woken once a phase that says so,
 #   each time with the network opened to it first;
+# - nothing is asked of Advanced in the night, which would lift Android's freezer;
 # - the files are what the check reads: it finds each app at the server, in the log and in the trace, and stops only at a
 #   night of some seconds;
 # - where the device refuses deep Doze, the check says so and judges nothing.
@@ -49,8 +50,10 @@ for mode in plain no-deep; do
         continue
     fi
     [ "$(wc -l <<<"$missing")" = 1 ] && grep -q "^missing: the night was -\{0,1\}0\.[0-9]* min alone$" <<<"$missing" || fail "the check misses more than the night's length: $missing"
-    [ "$(grep -c '^drain ' "$out/run/run.txt")" = 7 ] && [ "$(find "$out/run" -name 'trace-*.bin' | wc -l)" = 7 ] || fail "the trace was not drained after each phase"
-    steps=$(grep -vE '^(exempt|opened|tempwhitelist|woken|key KEYCODE_HOME)' "$TEST_DEVICE.history" | paste -sd, -)
+    [ "$(grep -c '^drain ' "$out/run/run.txt")" = 1 ] && [ "$(find "$out/run" -name 'trace-*.bin' | wc -l)" = 1 ] || fail "the trace was not drained once"
+    ! sed -n '/^battery unplug$/,/^battery reset$/p' "$TEST_DEVICE.history" | grep -q "^asked Advanced$" || fail "Advanced was asked in the night"
+    grep -q "^asked Advanced$" "$TEST_DEVICE.history" || fail "the made-up device does not say when Advanced is asked"
+    steps=$(grep -vE '^(exempt|opened|tempwhitelist|woken|asked Advanced|key KEYCODE_HOME)' "$TEST_DEVICE.history" | paste -sd, -)
     wanted="key KEYCODE_WAKEUP,battery unplug,disable all,key KEYCODE_SLEEP,enable all,force-idle light,step light,force-idle deep,force-idle deep,step deep,force-idle deep,unforce,enable all,battery reset,key KEYCODE_WAKEUP"
     [ "$steps" = "$wanted" ] || fail "the night's steps were $steps"
     [ "$(sed -n 's/^exempt //p' "$TEST_DEVICE.history" | sed 's/.*\.//' | paste -sd, -)" = fgsx,nonex,svcx ] || fail "other apps were exempted"

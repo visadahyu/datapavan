@@ -20,10 +20,11 @@
 # It installs Advanced's debug build and one fixture for each role of `check.py --roles`, exempts some of them from battery
 # optimisation, starts the tunnel, the connection log and the engine's trace, opens each app once and leaves it, and then
 # forces the phases of `check.py --night`: the screen off, light Doze, its window, deep Doze, its window, deep Doze again,
-# and the device awake. In each it reads Doze's state and each process's every 30 s, wakes the app built for push once, as a
-# push would, and drains the trace at its end. After the night it exports the log, cuts the log's records every few seconds
-# for two minutes, so that a keep-alive without a byte shows its rhythm, and asks the reader what an app can tell without the
-# network. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the
+# and the device awake. In each it reads Doze's state and each process's every 30 s, and wakes the app built for push once, as
+# a push would. In the night it asks nothing of Advanced: `dumpsys activity service` lifts Android's freezer for every app
+# while it runs (run 51005703202). After the night it drains the trace, exports the log, cuts the log's records every few
+# seconds for two minutes, so that a keep-alive without a byte shows its rhythm, and asks the reader what an app can tell
+# without the network. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the
 # screen, stops if a call is up or a VPN is on, and gives Doze, the battery's state and the exemptions back at its end.
 set -euo pipefail
 
@@ -340,7 +341,16 @@ force() {
     done
     say "$1 Doze could not be forced: $answer"
 }
-step() { say "stepped: $(ad shell dumpsys deviceidle step "$1" | tr -d '\r' | paste -sd' ' -)"; }
+# Opens a window of the Doze $1. On Android 15 a step from deep Doze once came back in Doze (run 51005703202).
+step() {
+    local try
+    for try in 1 2 3; do
+        say "stepped: $(ad shell dumpsys deviceidle step "$1" | tr -d '\r' | paste -sd' ' -)"
+        ! doze_is "$1" IDLE_MAINTENANCE || return 0
+        night_sleep 2
+    done
+    say "no window of $1 Doze opened"
+}
 enter() {
     case $1 in
         screen-off)
@@ -397,12 +407,13 @@ for line in "${NIGHT[@]}"; do
         fi
     done
     printf '%s\t%s\t%s\n' "$phase" "$begun" "$(device_s)" >>"$OUT/phases.tsv"
-    drain "$phase"
 done
 keep_lines
 
 # --- After it ---------------------------------------------------------------------------------------------------------
 
+# The whole night's trace: some thousands of counts, far below its room of a million.
+drain night
 # The seconds not told yet get their app's state (ADR 0046: a reading at most every 5 s, with the screen on), then the log.
 night_sleep 12
 export_log "$FROM" log-night.jsonl
@@ -420,8 +431,8 @@ sort -u "$OUT/fixture-all.log" >"$OUT/fixture.log"
 rm -f "${OUT:?}/fixture-all.log"
 if [ "$KIND" = emulator ]; then
     ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
-    # What Android did to each process: its starts, its ends, and since Android 11 its freezing.
-    ad logcat -d -b events -v epoch 2>/dev/null | grep -E "am_[a-z_]+: .*$LAB" >"$OUT/processes.txt" || true
+    # What Android did to each process: its starts, its ends, its freezing, and each time a command lifted the freezer.
+    { ad logcat -d -b events -v epoch 2>/dev/null | grep -E "am_[a-z_]+: .*$LAB" || true; grep "freezer override set to" "$OUT/logcat.txt" || true; } >"$OUT/processes.txt"
     ad shell dumpsys deviceidle whitelist | tr -d '\r' >"$OUT/exempt.txt" || true
 else
     stop_tunnel || say "stop the lab build's tunnel in its screen"
