@@ -18,8 +18,15 @@ public final class ConnRolesTest {
     private static final class Said implements ConnRole.Phone {
         final List<String> lines = Collections.synchronizedList(new ArrayList<>());
 
+        private long beatAt;
+        /** How long the longest connection was held after its server left it, a second after its last answer. */
+        volatile long held;
+
         @Override
-        public void out(String line) {
+        public synchronized void out(String line) {
+            long now = System.nanoTime() / 1_000_000;
+            if (line.startsWith("kind=beat")) beatAt = now;
+            if (line.contains("server-closed-idle")) held = Math.max(held, now - beatAt - 1000);
             lines.add(line);
         }
 
@@ -28,14 +35,6 @@ public final class ConnRolesTest {
             socket.setKeepAlive(true);
             socket.setOption(jdk.net.ExtendedSocketOptions.TCP_KEEPIDLE, seconds);
             lines.add("kind=stack seconds=" + seconds);
-        }
-
-        /** How long the longest connection lived, beyond the second its server leaves it idle. */
-        long heldAfter() {
-            synchronized (lines) {
-                return lines.stream().filter(line -> line.contains("server-closed-idle"))
-                        .mapToLong(line -> Long.parseLong(line.replaceAll(".* lived=", "")) - 1000).max().orElse(Long.MAX_VALUE);
-            }
         }
 
         long count(String word) {
@@ -90,7 +89,7 @@ public final class ConnRolesTest {
         check(said.get("empty").count("kind=beat") >= 7, "an empty text each second", said.get("empty"));
         check(said.get("stack").count("kind=stack seconds=1") == 1 && said.get("stack").count("kind=beat") == 0, "TCP's keep-alive alone", said.get("stack"));
         check(said.get("poll").count("kind=open") >= 2 && said.get("poll").count("why=server-closed-idle") >= 1, "a connection for each poll", said.get("poll"));
-        check(said.get("poll").heldAfter() < 1500, "a poll's connection held after the server closed it", said.get("poll"));
+        check(said.get("poll").held < 1500, "a poll's connection held after the server closed it", said.get("poll"));
         check(said.get("kept").count("kind=open") == 1 && said.get("kept").count("kind=beat") >= 7, "polls on one connection", said.get("kept"));
         check(said.get("stream").count("size=160000") >= 4, "large answers on one connection", said.get("stream"));
         check(said.get("download").count("kind=open") == 1, "one download", said.get("download"));
