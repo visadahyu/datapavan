@@ -196,7 +196,12 @@ def read_case(text):
     return case
 
 
-def judge_step(number, step, planned, case):
+# What adb says of uninstalling the shell's own package for the user: done, and refused from Android 15 on (run 51052355263).
+def hidden_says(sdk):
+    return "Success" if sdk < 35 else "Failure [DELETE_FAILED_INTERNAL_ERROR]"
+
+
+def judge_step(number, step, planned, case, sdk):
     """What of one step is not as the case plans it."""
     way, _, arg = planned.partition(":")
     out = []
@@ -220,7 +225,7 @@ def judge_step(number, step, planned, case):
         out.append(f"step {number} ({planned}): installed={done} asked={asked} tapped={len(taps)}")
     if way == "rename" and not any("rename answer=done" in line for line in logs):
         out.append(f"step {number} (rename) was not made: {logs}")
-    if way in ("gone", "hide-shell") and said != ["Success"]:
+    if way in ("gone", "hide-shell") and said != ["Success" if way == "gone" else hidden_says(sdk)]:
         out.append(f"step {number} ({way}): adb said {said}")
     return out
 
@@ -249,7 +254,7 @@ def judge(name, steps, case, sdk, basic=False):
     if sorted(case["steps"]) != list(range(1, len(planned) + 1)):
         return out + [f"its steps are {sorted(case['steps'])}, not 1 to {len(planned)}"], None
     for number, plan in enumerate(planned, 1):
-        out += judge_step(number, case["steps"][number], plan, case)
+        out += judge_step(number, case["steps"][number], plan, case, sdk)
     reader = case["reader"]
     app, source, record = reader.get("app", {}), reader.get("source", {}), reader.get("record", {}).get("installer")
     if "done" not in reader or app.get("answer") != "read" or record is None or (sdk >= 30 and source.get("answer") != "read"):
@@ -469,21 +474,24 @@ def self_test():
     broken("case-opened.txt", "op=allow", "op=ignore", "the installer's Install unknown apps was ignore")
     broken("case-preinstalled.txt", "log 1 result answer=asks\n", "", "step 1 (preinstalled:1): asked=False tapped=1")
     hidden = {"log": {}, "taps": {}, "said": {2: ["Success"]}}
-    assert not judge_step(2, {"way": "hide-shell", "version": "1"}, "hide-shell", hidden)
-    assert judge_step(2, {"way": "hide-shell", "version": "1"}, "hide-shell", {**hidden, "said": {2: ["Failure"]}})
+    refused = {**hidden, "said": {2: ["Failure [DELETE_FAILED_INTERNAL_ERROR]"]}}
+    for sdk, right, wrong in ((29, hidden, refused), (34, hidden, refused), (35, refused, hidden), (36, refused, hidden)):
+        assert not judge_step(2, {"way": "hide-shell", "version": "1"}, "hide-shell", right, sdk), sdk
+        assert judge_step(2, {"way": "hide-shell", "version": "1"}, "hide-shell", wrong, sdk), sdk
+    assert judge_step(2, {"way": "hide-shell", "version": "none"}, "hide-shell", hidden, 34)
     opened = {"log": {1: ["open answer=opened version=1 record=x"]}, "taps": {1: ["1 1 Install"]}, "said": {}}
-    assert not judge_step(1, {"way": "open-named", "version": "1", "op": "allow"}, "open-named:reader", opened)
-    assert judge_step(1, {"way": "open-named", "version": "1", "op": "allow"}, "open-named:reader", {**opened, "taps": {}})
+    assert not judge_step(1, {"way": "open-named", "version": "1", "op": "allow"}, "open-named:reader", opened, 34)
+    assert judge_step(1, {"way": "open-named", "version": "1", "op": "allow"}, "open-named:reader", {**opened, "taps": {}}, 34)
     broken("case-opened.txt", "tap 1 700 1400 Install\n", "", "not opened and confirmed (taps 0)")
     broken("case-opened.txt", "open answer=opened", "open answer=refused", "not opened and confirmed (taps 1)")
     broken("case-system.txt", "log 1 result answer=installed", "log 1 result answer=asks\nlog 1 result answer=installed", "installed=True asked=True")
     broken("case-store-gone.txt", "said 2 Success", "said 2 Failure", "step 2 (gone): adb said ['Failure']")
-    assert judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=refused"]}, "taps": {}, "said": {}})
+    assert judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=refused"]}, "taps": {}, "said": {}}, 34)
     # The reason is user 0's, as stored; another user's line of the dump never stands for it.
     files = made_up()
     files["case-store.txt"] = files["case-store.txt"].replace("dump installReason=4", 'dump installReason=0\nstored package-restrictions.xml install-reason="4"')
     assert run_made_up(files)[2]["store"]["reason"] == "4"
-    assert not judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=done record=x"]}, "taps": {}, "said": {}})
+    assert not judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=done record=x"]}, "taps": {}, "said": {}}, 34)
     # 3. The readers' answers.
     broken("case-store.txt", "reader done\n", "", "store: the reader did not answer")
     broken("case-store.txt", "reader source answer=read", "reader source answer=refused", "store: the reader did not answer")

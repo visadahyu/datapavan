@@ -120,8 +120,9 @@ idle() {
     [ "$states" = 0 ] || die "the phone's call state is '$states', not idle: the run stops and drives nothing"
 }
 now() { ad shell date +%s | tr -d '\r'; }
-# The installed version of the lab's app, or nothing.
-version() { ad shell dumpsys package "$P.app" | tr -d '\r' | sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' | sed -n 1p; }
+# The installed version of the lab's app, or nothing. As root while the shell's own package is hidden: Android then shows
+# the shell no app.
+version() { ad shell $AS_ROOT dumpsys package "$P.app" | tr -d '\r' | sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' | sed -n 1p; }
 installed() { [[ "$(ad shell pm path "$1" 2>/dev/null)" == package:* ]]; }
 # The fixtures' own lines of the step under way.
 lines() { ad logcat -d -v raw -s InstallSource:I | tr -d '\r' | grep -F "act $NAME.$STEP " || true; }
