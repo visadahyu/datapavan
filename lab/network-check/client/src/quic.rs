@@ -31,6 +31,8 @@ pub struct Outcome {
     pub sent: usize,
     /// The same, received.
     pub received: usize,
+    /// Those datagrams.
+    pub datagrams: u64,
 }
 
 /// Asks `question` of the server `socket` is connected to, naming it `name`.
@@ -137,7 +139,10 @@ impl<'a> Asking<'a> {
             .poll_transmit(Instant::now(), 1, &mut buffer)
         {
             match self.socket.send(&buffer[..transmit.size]) {
-                Ok(size) => outcome.sent += size,
+                Ok(size) => {
+                    outcome.sent += size;
+                    outcome.datagrams += 1;
+                }
                 Err(error) => return Err(ended(&error)),
             }
             buffer.clear();
@@ -159,6 +164,7 @@ impl<'a> Asking<'a> {
             Err(error) => return Err(ended(&error)),
         };
         outcome.received += size;
+        outcome.datagrams += 1;
         let remote = self.socket.peer_addr().map_err(|error| ended(&error))?;
         let mut answer = Vec::new();
         let event = self.endpoint.handle(

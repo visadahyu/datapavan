@@ -19,7 +19,7 @@
 #                   and the server's interfaces)
 #
 # The QUIC server is built beforehand (cargo build --release in client/); LAB_PEER names it elsewhere.
-# The command finds LAB_CA (the lab's throwaway authority) in its environment and the lab's resolver in
+# The command finds LAB_CA (the lab's throwaway authority) and LAB_CERTIFICATE (its servers') in its environment, and the lab's resolver in
 # /etc/resolv.conf. Exit: the command's own; 97 when the lab did not come up; 98 when a part of it ended early or the
 # box or a witness lost packets, so that the run says nothing.
 #
@@ -241,7 +241,7 @@ done
 
 trap - ERR
 status=0
-LAB_CA="$work/ca.pem" nsenter --net=/run/netns/client -- "$@" || status=$?
+LAB_CA="$work/ca.pem" LAB_CERTIFICATE="$work/server.pem" nsenter --net=/run/netns/client -- "$@" || status=$?
 
 # Both ends fall silent, then what is still under way arrives, so that no packet is between two witnesses at the end.
 for ns in client server; do

@@ -14,7 +14,8 @@ steps run side by side. "battery" stands for every probe of BATTERY, over both.
                                     records, spread over two TLS records in one segment, cut inside the name; padN, N
                                     bytes of no protocol first; stock, with the library's own key shares, which may not
                                     fit one segment; ech, with a GREASE Encrypted Client Hello extension (lab-peer)
-  get.HOST.NAME.BYTES               the same, then that many bytes
+  get.HOST.NAME.BYTES               the same, then that many bytes; put, that many to the server, in bytes what it says
+                                    it has
   http.HOST.NAME                    port 80, with that Host
   raw.HOST[:PORT]                   TCP with three short lines of no known protocol, each echoed; raw.HOST.SECONDS
                                     waits that long before the last
@@ -60,6 +61,7 @@ BATTERY = [
     "tls.b.ordinary.ech", "raw.a", "big.a.5000", "ping.a", "ping.c", "quic.a.ordinary", "quic.a.listed",
     "quic.b.listed", "quic.c.ordinary",
     "get.a.ordinary.49152", "get.a.listed.49152", "get.c.ordinary.49152",
+    "put.a.ordinary.49152", "put.a.listed.49152",
 ]
 
 
@@ -156,9 +158,11 @@ class Tls:
             return b""
 
 
-def fetch(line, name, path, send, read):
+def fetch(line, name, path, send, read, put=0):
     line.update(stage="answer", bytes=0)
-    send(f"GET {path} HTTP/1.1\r\nHost: {name}\r\nConnection: close\r\n\r\n".encode())
+    length = f"Content-Length: {put}\r\n" if put else ""
+    asked = f"{'POST' if put else 'GET'} {path} HTTP/1.1\r\nHost: {name}\r\n{length}Connection: close\r\n\r\n".encode()
+    send(asked + bytes(put))
     head = b""
     while b"\r\n\r\n" not in head:
         more = read()
@@ -168,17 +172,20 @@ def fetch(line, name, path, send, read):
     head, body = head.split(b"\r\n\r\n", 1)
     line["status"] = int(head.split(b" ", 2)[1])
     wanted = int(head.lower().split(b"content-length: ", 1)[1].split(b"\r\n")[0])
-    line["bytes"] = len(body)
-    while line["bytes"] < wanted:
+    have = len(body)
+    while True:
+        line["bytes"] = min(4096 * have, put) if put else have
+        if have >= wanted:
+            break
         more = read()
         if not more:
             raise Ended("closed")
-        line["bytes"] += len(more)
+        have += len(more)
     if path == "/hello":
         line["said"] = body.decode("ascii", "replace").strip()
 
 
-def tls(line, port, name, address, cut=None, path="/hello"):
+def tls(line, port, name, address, cut=None, path="/hello", put=0):
     sock = connect(address, port, socket.SOCK_STREAM, line)
     line["stage"] = "handshake"
     if cut and cut.startswith("pad"):
@@ -189,8 +196,21 @@ def tls(line, port, name, address, cut=None, path="/hello"):
 
     def send(data):
         secure.tls.write(data)
-        secure.flush()
-    fetch(line, NAMES[name], path, send, secure.read)
+        if not put:
+            secure.flush()
+            return
+        # The server says how far it is while the bytes still go out.
+        out = sock.dup()
+        out.settimeout(60)
+        threading.Thread(target=quietly, args=(out.sendall, secure.outgoing.read()), daemon=True).start()
+    fetch(line, NAMES[name], path, send, secure.read, put)
+
+
+def quietly(send, data):
+    try:
+        send(data)
+    except OSError:
+        pass
 
 
 def doh(line, name, qtype, address):
@@ -302,6 +322,8 @@ def probe(what, family, began):
             tls(line, int(port or 443), rest[0], address, *rest[1:])
         elif kind == "get":
             tls(line, int(port or 443), rest[0], address, None, f"/bytes/{int(rest[1])}")
+        elif kind == "put":
+            tls(line, int(port or 443), rest[0], address, None, "/sink", int(rest[1]))
         elif kind == "http":
             http(line, rest[0], address)
         elif kind == "udp":

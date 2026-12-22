@@ -5,7 +5,8 @@ as many bytes as asked, two DNS resolvers that know the lab's names, and a UDP e
 
     python3 -I servers.py CERTIFICATES READY
 
-TLS and HTTP:  GET /hello  a few bytes that say which address answered;  GET /bytes/N  N bytes. An HTTP connection that
+TLS and HTTP:  GET /hello  a few bytes that say which address answered;  GET /bytes/N  N bytes;  POST /sink  takes the
+body and says one byte for every 4096 it has, and one for the rest. An HTTP connection that
 begins with "ECHO" is no HTTP: each line comes back as it is. A TLS connection may begin with "PAD NNN\\n" and NNN bytes in
 all, which are thrown away. The resolver "out" also answers DNS over HTTPS (RFC 8484, POST /dns-query).
 UDP 5000: a datagram comes back as it is; one that begins with "LATE N " comes back after N seconds.
@@ -23,6 +24,7 @@ import labmap  # noqa: E402
 import packet as pk  # noqa: E402
 
 LIMIT = 64 << 20
+SINK_STEP = 4096
 
 
 def listener(address, port, kind):
@@ -71,6 +73,22 @@ def http(connection, address, resolver=False):
         answer = resolve(body, address)
         connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/dns-message\r\nContent-Length: %d\r\n"
                            b"Connection: close\r\n\r\n" % len(answer) + answer)
+        return
+    if head.startswith(b"POST /sink "):
+        head, body = head.split(b"\r\n\r\n", 1)
+        size, have = int(head.lower().split(b"content-length: ", 1)[1].split(b"\r\n")[0]), len(body)
+        steps = -(-min(size, LIMIT) // SINK_STEP)
+        connection.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % steps)
+        said = 0
+        while said < steps:
+            now = steps if have >= size else have // SINK_STEP
+            if now > said:
+                connection.sendall(b"." * (now - said))
+                said = now
+            elif not (more := connection.recv(65536)):
+                return
+            else:
+                have += len(more)
         return
     path = head.split(b" ", 2)[1].decode("ascii", "replace")
     size = path.removeprefix("/bytes/")

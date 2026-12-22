@@ -7,7 +7,8 @@ that the box's own log is never its only proof.
     python3 -I witness.py OUT NAME=INTERFACE ...      until SIGTERM; "ready" in OUT.ready
 
 A line: at (NAME), t, out (it left by this interface), proto, src, sport, dst, dport, flags, seq, size (its payload),
-digest (of the transport header and payload, the checksum left out). The last line counts what the witness missed."""
+length (the whole IP packet's), digest (of the transport header and payload, the checksum left out). The last line
+counts what the witness missed."""
 
 import hashlib
 import ipaddress
@@ -89,6 +90,8 @@ def main():
                 line = describe(raw)
                 if line is None:
                     continue
+                four = raw[0] >> 4 == 4
+                line["length"] = int.from_bytes(raw[2:4], "big") if four else 40 + int.from_bytes(raw[4:6], "big")
                 seconds, nanos = struct.unpack("=qq", control[0][2])
                 print(json.dumps({"at": key.data, "t": seconds + nanos / 1e9, "out": peer[2] == PACKET_OUTGOING, **line}),
                       file=file)

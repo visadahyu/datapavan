@@ -11,6 +11,12 @@ publish = false
 # A workspace of its own: nothing here is part of the engine's, or of any build of the app.
 [workspace]
 
+[features]
+default = ["cli"]
+# The lab's command (src/bin/network-check.rs), which reads its plan and writes its tries as JSON; the app would call the
+# library.
+cli = ["dep:serde_json"]
+
 [dependencies]
 # TLS and QUIC whose every byte passes through this crate's own hands, so that a test can say what crossed its socket,
 # cut a ClientHello where it wants and read a failure as the system gave it. Both without IO of their own; Apache-2.0,
@@ -20,6 +26,15 @@ quinn-proto = { version = "0.11.19", default-features = false, features = ["rust
 bytes = "1.12"
 # Sockets prepared before they are connected (path.rs); the engine has it too.
 socket2 = { version = "0.6.5", features = ["all"] }
+
+serde_json = { version = "1", optional = true }
+
+[[bin]]
+name = "network-check"
+required-features = ["cli"]
+
+[[bin]]
+name = "lab-peer"
 
 [lints.rust]
 unsafe_code = "forbid"

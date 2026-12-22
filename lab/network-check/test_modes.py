@@ -51,9 +51,10 @@ def lines(path):
 
 
 class Run:
-    """One run of the lab under a mode: the probes' lines, the box's log, and what each crossing lost and forged."""
+    """One run of the lab under a mode: the probes' lines (or another command's, given what it is told), the box's log,
+    and what each crossing lost and forged."""
 
-    def __init__(self, mode, steps, change=None, down="", up="", access=(), bound="1.5"):
+    def __init__(self, mode, steps, change=None, down="", up="", access=(), bound="1.5", command=None, said=None):
         self.mode = mode
         with tempfile.TemporaryDirectory(prefix="network-check-") as out:
             with open(os.path.join(HERE, "modes", mode + ".json")) as file:
@@ -62,10 +63,10 @@ class Run:
                 change(policy)
             with open(os.path.join(out, "policy.json"), "w") as file:
                 json.dump(policy, file)
-            command = [LAB, "--policy", file.name, "--out", out]
-            command += (["--down", down] if down else []) + (["--up", up] if up else []) + [*access]
-            done = subprocess.run(command + ["--"] + PROBES + steps, capture_output=True, text=True, timeout=120,
-                                  env={**os.environ, "PROBE_BOUND": bound})
+            lab = [LAB, "--policy", file.name, "--out", out]
+            lab += (["--down", down] if down else []) + (["--up", up] if up else []) + [*access]
+            done = subprocess.run(lab + ["--"] + (command or PROBES + steps), capture_output=True, text=True, timeout=120,
+                                  input=said, env={**os.environ, "PROBE_BOUND": bound})
             if done.returncode:
                 raise AssertionError(f"{mode}: exit {done.returncode}: {done.stderr[-2000:]}")
             self.lines = [json.loads(line) for line in done.stdout.splitlines()]
@@ -141,7 +142,7 @@ def plain(line):
         return {"how": "done", "bytes": 32}
     if kind == "raw":
         return {"how": "done", "bytes": 21}
-    if kind == "get" or kind == "quic" and rest[1:]:
+    if kind in ("get", "put") or kind == "quic" and rest[1:]:
         return {"how": "done", "bytes": int(rest[1])}
     return {"how": "done", "said": f"answered by {labmap.address(host, line['family'])}"}
 
@@ -158,7 +159,7 @@ def how_of(line):
 def names_listed(line, *hows):
     """Whether it is a TLS probe with the listed name, but for those whose ClientHello goes out in one of these ways."""
     kind, _, _, rest = parts(line["probe"])
-    return kind in ("tls", "get") and rest[0] == "listed" and how_of(line) not in hows
+    return kind in ("tls", "get", "put") and rest[0] == "listed" and how_of(line) not in hows
 
 
 # The ways to send a ClientHello that a box reading only the first data packet, whole records alone, does not see.
@@ -266,7 +267,7 @@ BATTERY = {
     # The rate holds short exchanges too, and they need not lose a packet: test_rate looks at the long ones.
     "rate": (lambda line: names_listed(line, *UNSEEN), {"how": "done"}, [ANY, 0, ANY, 0]),
     "rate-hard": (lambda line: names_listed(line, *UNSEEN),
-                  lambda line: TIMEOUT if line["probe"].startswith("get") else plain(line), [ANY, 0, ANY, 0]),
+                  lambda line: TIMEOUT if line["probe"].startswith(("get", "put")) else plain(line), [ANY, 0, ANY, 0]),
     "rate-range": (lambda line: to(line, "c", "page", "out"), plain, [ANY, 0, ANY, 0]),
     "allow-address": (lambda line: not to(line, "a", "net"), TIMEOUT, UNANSWERED),
     "allow-name": (lambda line: names_listed(line) or line["probe"].startswith("doh."), HELLO_SILENT, SILENCE),
@@ -291,7 +292,7 @@ def battery(mode):
     return POOL.submit(Run, mode, ["battery"])
 
 
-class Modes(unittest.TestCase):
+class Checks(unittest.TestCase):
     def check(self, run, about, sees, witnessed):
         """The three proofs, for a run whose connections the mode is about are those about(line) says."""
         touched = {}
@@ -319,6 +320,28 @@ class Modes(unittest.TestCase):
                         self.assertEqual(has, wants, found)
         return touched
 
+    def check_chance(self, run):
+        """Of the connections in the order they came to the box, those the seed says are silenced, and no other."""
+        with open(os.path.join(HERE, "modes", "chance.json")) as file:
+            policy = json.load(file)
+        order = {}
+        for p in run.seen["client-side", False]:
+            if p["size"]:
+                order.setdefault(flow_of(p), len(order))
+        silenced = {flow(line) for line in run.lines if boxes.chance(
+            policy["seed"], "chance", order[flow(line)], policy["rules"][0]["probability"])}
+        self.assertTrue(5 < len(silenced) < 25, len(silenced))
+        self.check(run, lambda line: flow(line) in silenced, {"how": "timeout", "stage": "handshake"}, SILENCE)
+
+    def check_hours(self, run):
+        """On for 3 s of every 6 from the box's start, which the run's clock does not say: so five tries, 1.5 s apart,
+        hold both kinds, and each is the one the box's own log says."""
+        logged = run.logged()
+        self.assertTrue(0 < len(logged) < 5, logged)
+        self.check(run, lambda line: flow(line) in logged, HELLO_SILENT, SILENCE)
+
+
+class Modes(Checks):
     def test_every_mode_has_a_test(self):
         files = {name[:-5] for name in os.listdir(os.path.join(HERE, "modes"))}
         self.assertEqual(files, set(BATTERY) | APART)
@@ -375,17 +398,7 @@ class Modes(unittest.TestCase):
 
     def test_chance(self):
         run = POOL.submit(Run, "chance", [f"tls.b.listed/4@{n * 0.06:.2f}" for n in range(50)]).result()
-        with open(os.path.join(HERE, "modes", "chance.json")) as file:
-            policy = json.load(file)
-        order = {}
-        for p in run.seen["client-side", False]:
-            if p["size"]:
-                order.setdefault(flow_of(p), len(order))
-        silenced = {flow(line) for line in run.lines if boxes.chance(
-            policy["seed"], "chance", order[flow(line)], policy["rules"][0]["probability"])}
-        self.assertTrue(5 < len(silenced) < 25, len(silenced))
-        self.check(run, lambda line: flow(line) in silenced, {"how": "timeout", "stage": "handshake"}, SILENCE)
-
+        self.check_chance(run)
 
     def test_quic_residual(self):
         def sooner(policy):
@@ -404,12 +417,7 @@ class Modes(unittest.TestCase):
         self.check(run, blocked, TIMEOUT, UNANSWERED)
 
     def test_hours(self):
-        """On for 3 s of every 6 from the box's start, which the run's clock does not say: so four tries, 1.5 s apart,
-        hold both kinds, and each is the one the box's own log says."""
-        run = POOL.submit(Run, "hours", [f"tls.a.listed/4@{n * 1.5}" for n in range(5)], bound="1").result()
-        logged = run.logged()
-        self.assertTrue(0 < len(logged) < 5, logged)
-        self.check(run, lambda line: flow(line) in logged, HELLO_SILENT, SILENCE)
+        self.check_hours(POOL.submit(Run, "hours", [f"tls.a.listed/4@{n * 1.5}" for n in range(5)], bound="1").result())
 
 
 def battery_test(mode):
@@ -673,17 +681,17 @@ def tests_in(suite):
         yield from tests_in(test) if isinstance(test, unittest.TestSuite) else [test]
 
 
-def main():
+def main(module, start):
+    """Runs a module's tests; start begins the run of a mode that a chosen test will read."""
     loader = unittest.defaultTestLoader
-    suite = loader.loadTestsFromNames(sys.argv[1:], sys.modules[__name__]) if sys.argv[1:] else \
-        loader.loadTestsFromModule(sys.modules[__name__])
+    suite = loader.loadTestsFromNames(sys.argv[1:], module) if sys.argv[1:] else loader.loadTestsFromModule(module)
     # The modes the chosen tests ask for are run side by side, ahead of the tests that read them.
     chosen = {test.id().rsplit(".", 1)[1].removeprefix("test_battery_") for test in tests_in(suite)}
     for mode in BATTERY:
         if mode.replace("-", "_") in chosen:
-            battery(mode)
+            start(mode)
     sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.modules[__name__], battery)

@@ -3,9 +3,10 @@
 # The network-check lab's own tests. They need no root and no network: a user namespace, iproute2, nftables, OpenSSL,
 # Python 3 and Cargo (whose crates must be in its cache, or are fetched once).
 #
-#   lab/network-check/test.sh quick     the box with a clock of its own (test_box.py) and, for real, six modes, the
-#                                       isolation from the host and the ending of a run
-#   lab/network-check/test.sh [whole]   all of it: every mode, every confounder (test_modes.py)
+#   lab/network-check/test.sh quick     the box with a clock of its own (test_box.py), the client's own unit tests and,
+#                                       for real, five modes, the isolation from the host and the ending of a run
+#   lab/network-check/test.sh [whole]   all of it: every mode and confounder (test_modes.py), and the client under
+#                                       every mode and at its caps (test_client.py)
 #
 #   LAB_AT_ONCE=6      labs side by side
 #   CARGO_TARGET_DIR   where the QUIC server is built (default client/target)
@@ -13,25 +14,33 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export PATH="$PATH:/usr/sbin:/sbin"
 
+modes=test_modes.py client=test_client.py
+five=(pass combined portal name_reset_records address_silence)
 case "${1:-whole}" in
-    quick) first=(Isolation Ending) second=(Modes.test_every_mode_has_a_test Modes.test_cut)
-        for mode in pass combined portal name_reset_records address_silence; do second+=("Modes.test_battery_$mode"); done ;;
-    whole) first=(Confounders Isolation Ending) second=(Modes) ;;
-    *) sed -n '3,14s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    quick) parts=("$modes Isolation Ending" "$modes Modes.test_every_mode_has_a_test ${five[*]/#/Modes.test_battery_}"
+        "$client Conduct Same.test_battery_combined") ;;
+    whole) parts=("$modes Confounders Isolation Ending" "$modes Modes" "$client") ;;
+    *) sed -n '3,16s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
 if ! probe=$(unshare --user --map-root-user --net --mount sh -c 'nft list ruleset && ip link set lo up' 2>&1); then
     echo "no network lab here (a user namespace with nftables): $probe" >&2
     exit 1
 fi
-(cd "$HERE/client" && cargo build --release --locked --quiet)
+(cd "$HERE/client" && cargo build --release --locked --quiet && cargo test --release --locked --quiet >/dev/null)
 python3 -I "$HERE/test_box.py"
-# Two halves side by side; the first one's words are kept until it ends.
-said="$(mktemp)"
-trap 'rm -f "$said"' EXIT
-python3 -I "$HERE/test_modes.py" "${first[@]}" >"$said" 2>&1 &
-half=$!
+# The parts side by side; each one's words are kept until all have ended.
+said="$(mktemp -d)"
+trap 'rm -rf "$said"' EXIT
+running=()
+for number in "${!parts[@]}"; do
+    read -ra words <<<"${parts[$number]}"
+    python3 -I "$HERE/${words[0]}" "${words[@]:1}" >"$said/$number" 2>&1 &
+    running+=($!)
+done
 failed=0
-python3 -I "$HERE/test_modes.py" "${second[@]}" || failed=1
-wait "$half" || failed=1
-cat "$said"
+for number in "${!parts[@]}"; do
+    wait "${running[$number]}" || failed=1
+    echo "== ${parts[$number]}"
+    cat "$said/$number"
+done
 exit "$failed"
