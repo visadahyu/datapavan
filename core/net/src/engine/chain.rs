@@ -6,6 +6,7 @@
 //! that it does not loop back into its proxy. A flow whose app Android cannot name goes nowhere while
 //! a chain is on: directly it could be a chained app's, and through the tool it could be the tool's own.
 
+use super::blocks::UNNAMED;
 use super::lookups::RESOLVERS;
 use super::upstream::protect;
 use super::{Shared, lock};
@@ -119,7 +120,8 @@ pub struct Chain {
     pub credentials: Option<Credentials>,
     /// The tool's UID: its own traffic goes directly.
     pub tool: u32,
-    /// The UIDs of the apps sent through the tool, or `None` for every app but the tool.
+    /// The UIDs of the apps sent through the tool, or `None` for every app but the tool. With `u32::MAX` among them,
+    /// flows of no named app go through it too (ADR 0065, decision 5).
     pub apps: Option<HashSet<u32>>,
     /// Whether the tool carries UDP (`UDP ASSOCIATE`); without it, chained apps' UDP goes nowhere.
     pub udp: bool,
@@ -200,10 +202,28 @@ impl Shared {
                 }
             }
         }
+        let chain = self.chain();
+        // Once the network part no longer asks Android whose a flow is (ADR 0065, decision 5; the maintainer, 2026-12-22),
+        // it leaves the tool out of the tunnel and hands the chain with [`UNNAMED`] among its apps: every flow in the
+        // tunnel then has no name, a chained app's among them, and goes through the tool as a chained app's does, never
+        // directly. While a tunnel carries apps too, neither way holds for both, and it is refused.
+        if uid.is_none()
+            && let Some(chain) = chain.as_ref()
+            && chain
+                .apps
+                .as_ref()
+                .is_some_and(|apps| apps.contains(&UNNAMED))
+        {
+            return if self.tunnels.any() {
+                Route::Refused
+            } else {
+                Route::Tool(Arc::clone(chain))
+            };
+        }
         if let Some(t) = self.tunnels.route_of(uid) {
             return Route::Tunnel(t);
         }
-        let Some(chain) = self.chain() else {
+        let Some(chain) = chain else {
             return Route::Direct;
         };
         match uid {
@@ -650,6 +670,37 @@ mod tests {
         assert!(is(&shared.route(Some(DIRECT), server), true), "every app");
         assert!(is(&shared.route(Some(TOOL), server), false), "but the tool");
         assert!(matches!(shared.route(None, server), Route::Refused));
+    }
+
+    /// With unnamed flows handed to the tool (ADR 0065, decision 5), a flow of no named app goes through it, to a
+    /// stand-in too, and a lookup of none with it; never directly, and with a tunnel beside the tool nowhere.
+    #[test]
+    fn unnamed_flows_go_through_the_tool_only_where_they_are_handed_to_it() {
+        let shared = shared();
+        let server = SocketAddr::from(([93, 184, 216, 34], 443));
+        let stand_in = SocketAddr::from(([198, 18, 0, 1], 443));
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[CHAINED, UNNAMED]))));
+        assert!(is(&shared.route(None, server), true));
+        assert!(is(&shared.route(None, stand_in), true));
+        assert!(
+            is(&shared.route(Some(DIRECT), server), false),
+            "one that has a name keeps its way"
+        );
+        assert!(shared.chains_any_app(), "no echo leaves directly");
+        shared.tunnels.set(&super::super::TunnelSetting {
+            routes: std::iter::once((10_700, 1)).collect(),
+            ..Default::default()
+        });
+        assert!(shared.tunnels.any());
+        assert!(
+            matches!(shared.route(None, server), Route::Refused),
+            "no way holds for both"
+        );
+        *lock(&shared.chain) = None;
+        assert!(
+            matches!(shared.route(None, server), Route::Tunnel(_)),
+            "a tunnel alone, as before"
+        );
     }
 
     /// Echo is refused while a chain sends any app through the tool, whichever app pings, since

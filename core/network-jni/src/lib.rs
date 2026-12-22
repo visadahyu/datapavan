@@ -1015,7 +1015,12 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeChain<'
                     let mut uids = vec![0; apps.len(env)?];
                     apps.get_region(env, 0, &mut uids)?;
                     let mut chosen = datapavan_net::set();
-                    chosen.extend(uids.into_iter().filter_map(|u| u32::try_from(u).ok()));
+                    // Kotlin's -1 stands for flows of no named app (ADR 0065, decision 5); no other is below 0.
+                    chosen.extend(
+                        uids.into_iter()
+                            .filter(|&u| u >= -1)
+                            .map(i32::cast_unsigned),
+                    );
                     Some(chosen)
                 };
                 Some(Chain {
