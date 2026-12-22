@@ -1,7 +1,16 @@
 package org.visadahyu.datapavan.audit
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+
 /** What Android says of an app that installs others, for [PhoneInstalls]. */
-data class InstallerFacts(val isSystem: Boolean, val holdsInstallPackages: Boolean)
+data class InstallerFacts(val isSystem: Boolean, val holdsInstallPackages: Boolean) {
+    companion object {
+        /** From the installer's `ApplicationInfo.flags` and `PackageManager.checkPermission`'s answer for INSTALL_PACKAGES. */
+        fun of(flags: Int, permission: Int) =
+            InstallerFacts(flags and ApplicationInfo.FLAG_SYSTEM != 0, permission == PackageManager.PERMISSION_GRANTED)
+    }
+}
 
 /**
  * Where the phone's own software stands in Android's record of a user app's install (ADR 0050, decision 1). The record is
@@ -36,6 +45,21 @@ sealed interface PhoneInstall {
 object PhoneInstalls {
     /** Whose name Android 14 and later record for every install by the shell's or root's user, whatever was asked. */
     const val SHELL = "com.android.shell"
+
+    /**
+     * Android's own set-up of a phone for work, which downloads and installs the app that manages the phone or its work
+     * profile. It is part of the phone's software, but a person chose that app, not the maker or an operator.
+     */
+    const val WORK_SETUP = "com.android.managedprovisioning"
+
+    /** The system's chooser among several apps, which `resolveActivity` names where the user has set no default. */
+    private const val CHOOSER = "android"
+
+    /**
+     * The phone's package installer, from the apps [resolved] to open an APK and to uninstall an app: one package on every
+     * image the lab measured, two where the user chose another app to open APKs. The chooser stands for neither.
+     */
+    fun packageInstallers(resolved: List<String?>): Set<String> = resolved.filterNotNull().filterTo(linkedSetOf()) { it != CHOOSER }
 
     /**
      * [installer] is the installer of record and [initiating] the app that ran the install, null where Android names none.

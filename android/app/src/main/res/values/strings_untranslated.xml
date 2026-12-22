@@ -21,17 +21,17 @@
     <!-- After either text, where Android's record names another app as the installer: %1$s is that app. -->
     <string name="finding_phone_install_record">Android\'s record gives another app as the installer: %1$s.</string>
     <!-- After the texts above. -->
-    <string name="finding_phone_install_why">Phone makers and mobile operators install apps this way: during setup, when a SIM is inserted, or when you move to a new phone. It can also be a maker\'s store that Datapavan does not list yet. Datapavan cannot tell whether you agreed to it. If you do not need the app, you can uninstall it.</string>
+    <string name="finding_phone_install_why">Phone makers and mobile operators install apps this way: during setup, when a SIM is inserted, or when you move to a new phone. Someone who set up this phone can have done it too, or who copied apps to it from another phone or a computer. It can also be a maker\'s store that Datapavan does not list yet. Datapavan cannot tell which it was, or whether you agreed to it. If this was not you, ask who did. If you do not need the app, you can uninstall it.</string>
     <!-- Under the title "Not from a known app store", where Android names the phone's own software as the installer and not
          which app ran the install; %1$s is the installer (installer_named). -->
-    <string name="finding_phone_on_record_body">Android gives %1$s, part of the phone\'s own software, as this app\'s installer. It does not say which app ran the install. Phone makers and mobile operators can install apps this way. A computer connected to the phone can also install an app, and can name any app as the installer. Datapavan cannot tell which it was.</string>
+    <string name="finding_phone_on_record_body">Android gives %1$s, part of the phone\'s own software, as this app\'s installer, but does not say which app ran the install. Phone makers and mobile operators can install apps this way. The name is only a record. A computer connected to the phone, or an app that opens an APK file, can put any app\'s name there. Datapavan cannot tell which it was.</string>
     <!-- The app list's filter for the finding above, and the note under its list. -->
     <string name="filter_phone_installed">Installed by the phone\'s software</string>
     <string name="phone_installed_note">Android keeps only the last installer of each app. An app that a store has updated since is not in this list, and Android 10 does not say which app ran an install.</string>
     <!-- An installer of record is only a name, which an install over adb sets to any app. On an app's page, in place of
          "Installed from %1$s" and "Installed by %1$s", where Android does not name the app that ran the install; %1$s is a
          store's name, or another app (installer_named). -->
-    <string name="detail_on_record">Installer on Android\'s record: %1$s. Android does not say which app ran the install.</string>
+    <string name="detail_on_record">Installer on Android\'s record: %1$s. Android does not say which app ran the install, as for apps installed before Android 11. A computer or another app can write that name.</string>
     <!-- The same line where Android's shell ran the install, as every install over adb does from Android 14 on. -->
     <string name="detail_by_debugging">Installed through Android\'s debugging (adb)</string>
     <!-- A finding, of information. -->
@@ -40,10 +40,37 @@
          record (installer_named). An app on the phone can be given adb's rights too, so no computer is claimed. -->
     <string name="finding_record_shell_body">Android\'s record names %1$s as the installer, but the install was run through Android\'s debugging (adb). A computer connected by USB installs apps this way. So can an app on the phone that was given the same rights. Both can put any app\'s name on the record. If this was not you, someone who had your phone unlocked may have done it.</string>
     <!-- Where another app ran it: %1$s is the installer on record, %2$s the app that ran the install. -->
-    <string name="finding_record_app_body">Android\'s record names %1$s as the installer, but %2$s ran the install. The name on the record can be changed, so it does not show where the app came from.</string>
-    <!-- Under "Signed with a leaked or public system key", where the store on record cannot be confirmed; %1$s is that store
-         (installer_named). It never says that the app did not come from there. -->
+    <string name="finding_record_app_body">Android\'s record names %1$s as the installer, but %2$s ran the install. An app that opens an APK file can put any name on the record. So can one that may install apps. The name does not show where this app came from.</string>
+    <!-- On the page of an app that came with the phone: %1$s is one of the lines above, or "Installed from" or "Installed by" -->
+    <string name="detail_system_update">Preinstalled system app. Its last install or update: %1$s</string>
+    <!-- Under "Not from a known app store", where Android names its shell and no installer is on record -->
+    <string name="finding_shell_body">This app was installed through Android\'s debugging (adb). A computer connected by USB installs apps this way. So can an app on the phone that was given the same rights. If this was not you, someone who had your phone unlocked may have done it.</string>
+    <!-- Under finding_record_title, where Android names no app that ran the install and keeps a source that an install by the one on record would not leave without its name; the shell is not named, since Android does not name it -->
+    <string name="finding_record_refuted_body">Android\'s record names %1$s as the installer, but also shows that %1$s did not run the install. It does not say which app did. An install through Android\'s debugging (adb), as from a computer, leaves such a record. If this was not you, someone who had your phone unlocked may have done it.</string>
+    <!-- The same by the dates alone -->
+    <string name="finding_record_dates_body">Android\'s record names %1$s as the installer, but not the app that ran the install. When this app was installed, the phone already noted that for other apps. So %1$s most likely did not run it. An install through Android\'s debugging (adb), as from a computer, leaves such a record. So does a clock that was wrong at the time. If this was not you, someone who had your phone unlocked may have done it.</string>
+    <!-- Under "Not from a known app store", where an app with a store's package name ran the install -->
+    <string name="finding_store_not_proven_body">%1$s ran the install. It has the name of a store that Datapavan knows, but not a signature that Datapavan knows for that store. It can be another build of the store, or another app under its name.</string>
+    <!-- A finding, of information -->
+    <string name="finding_work_setup_title">Installed when this phone was set up for work</string>
+    <!-- %1$s is the set-up app (installer_named), %2$s the date -->
+    <string name="finding_work_setup_body">Android\'s work set-up, %1$s, installed the version you have now on %2$s. Android runs it when someone sets a phone up to be managed, or adds a work profile. The app it installs can control the phone or that profile. Employers and schools do this, and so can anyone who sets up the phone. If this was not you or your employer, ask who did.</string>
+    <!-- Under "Signed with a leaked or public system key", where the store on record cannot be confirmed; %1$s is that store (installer_named). It never says that the app did not come from there -->
     <string name="finding_key_unconfirmed_body">This app is signed with one of Android\'s public test keys or a phone maker\'s leaked system key. Android\'s record names %1$s as its installer but does not say which app ran the install, so Datapavan cannot confirm it. Some phone makers still sign their own apps with such a key, and malware is signed this way too. If you do not know this app, find out where it comes from.</string>
-    <!-- The same for an update of an app that came with the phone. -->
+    <!-- The same for an update of an app that came with the phone -->
     <string name="finding_key_unconfirmed_update_body">This app came with the phone and was updated since. It is signed with one of Android\'s public test keys or a phone maker\'s leaked system key. Android\'s record names %1$s as the installer of the update but does not say which app ran it, so Datapavan cannot confirm it. Some phone makers still sign their own apps with such a key. Anyone who holds it can make such an update too.</string>
+    <!-- The same where nothing is on record -->
+    <string name="finding_key_nothing_body">This app is signed with this phone\'s own system key, which has leaked. Android\'s record names no installer. The phone\'s own setup leaves no name. Neither does an install through Android\'s debugging (adb), or one by an app that was removed since. Datapavan cannot tell which it was. If you do not know this app, find out where it comes from.</string>
+    <!-- The same for an update of an app that came with the phone -->
+    <string name="finding_key_nothing_update_body">This app came with the phone and was updated since. It is signed with this phone\'s own system key, which has leaked. Android\'s record names nobody for the update, so Datapavan cannot tell where it came from. Phone makers update their own apps, and anyone who holds the key can make such an update too.</string>
+    <!-- After the four texts above, on Android 11 and later -->
+    <string name="finding_key_step">To settle it, update or reinstall the app from its store, if a store offers it. Android then names the store.</string>
+    <!-- After "Android records that this app installed ..." on the app's page and on its plan card (Android 10), whose names come from the installer on record -->
+    <string name="installer_record_note">The record is only a name: an install through Android\'s debugging (adb) can put any app\'s name there.</string>
+    <!-- On the phone's own card about its leaked system key: how many updates of apps that came with the phone carry it and
+         have nobody confirmed as their installer. -->
+    <plurals name="system_key_updates">
+        <item quantity="one">%1$d app that came with the phone was updated with this key, and Android does not say by which app. Its page says more.</item>
+        <item quantity="other">%1$d apps that came with the phone were updated with this key, and Android does not say by which app. Their pages say more.</item>
+    </plurals>
 </resources>

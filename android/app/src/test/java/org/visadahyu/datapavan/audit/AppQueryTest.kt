@@ -57,11 +57,12 @@ class AppQueryTest {
         fun installed(name: String, day: Int, kind: FindingKind) = ListedApp(app("com.example.$name", name, firstInstall = day * this.day).copy(phoneInstall = agent), listOf(kind))
         val old = installed("Old", 100, FindingKind.INSTALLED_BY_PHONE)
         val new = installed("New", 200, FindingKind.INSTALLED_BY_PHONE)
+        val work = installed("Work", 150, FindingKind.INSTALLED_BY_WORK_SETUP)
         // Only on the record as the installer: Android does not say that it ran the install, so it is not listed.
         val onRecord = installed("Record", 300, FindingKind.PHONE_ON_RECORD)
         val filter = AppFilter.PHONE_INSTALLED
         assertEquals(AppSort.INSTALLED, AppQuery.firstOrder(filter))
-        assertEquals(listOf("New", "Old"), AppQuery.list(all + old + new + onRecord, filter, "", AppQuery.firstOrder(filter), usage).map { it.app.label })
+        assertEquals(listOf("New", "Work", "Old"), AppQuery.list(all + old + work + new + onRecord, filter, "", AppQuery.firstOrder(filter), usage).map { it.app.label })
         assertEquals(emptyList<ListedApp>(), AppQuery.list(all, filter, "", AppSort.NAME, usage))
         (AppFilter.entries - filter).forEach { assertEquals(it.name, AppSort.URGENCY, AppQuery.firstOrder(it)) }
         // Information alone is not something to look at.

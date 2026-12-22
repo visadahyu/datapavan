@@ -41,6 +41,13 @@ class PhoneInstallWordsTest {
     }
 
     @Test
+    fun `Android's work set-up has words of its own, by the date of what is there now`() {
+        val setup = org.visadahyu.datapavan.audit.PhoneInstalls.WORK_SETUP
+        val words = PhoneInstallWords(R.string.finding_work_setup_body, setup, listOf(9_000))
+        assertEquals(words, phoneInstallWords(app(PhoneInstall.Ran(setup), installer = setup, lastUpdate = 9_000)))
+    }
+
+    @Test
     fun `where Android does not say who ran the install, the card gives no date and no such claim`() {
         assertEquals(
             PhoneInstallWords(R.string.finding_phone_on_record_body, agent),

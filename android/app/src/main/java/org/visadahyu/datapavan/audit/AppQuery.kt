@@ -32,7 +32,7 @@ object AppQuery {
             AppFilter.NOT_OPENED -> usage != null && Dormancy.notOpened(app, usage).days >= Dormancy.DAYS && (!app.isSystem || app.launcherIcon)
             AppFilter.PREINSTALLED -> app.isSystem
             // What the finding says, and no app where Android does not name the one that ran the install (ADR 0050).
-            AppFilter.PHONE_INSTALLED -> FindingKind.INSTALLED_BY_PHONE in item.findings
+            AppFilter.PHONE_INSTALLED -> item.findings.any { it == FindingKind.INSTALLED_BY_PHONE || it == FindingKind.INSTALLED_BY_WORK_SETUP }
             AppFilter.VPN_PROXY -> app.isVpnApp || item.carriesOthers
             AppFilter.ALL -> true
         }

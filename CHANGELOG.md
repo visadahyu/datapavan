@@ -13,23 +13,31 @@ All notable changes to this project are documented here. The format follows
   its installer where that is another one, and when; and the app list has a filter for these apps, newest first. It is
   information, never something to look at. Android keeps only the last installer: where the app was updated since, the
   page says so, and an app that a store has updated since is not among them. Where Android does not say which app ran the
-  install, as on Android 10, the page says what is recorded and that Datapavan cannot tell. An app installed from a
-  computer is never counted as the phone's own software's.
+  install, as on Android 10, the page says what is recorded and that Datapavan cannot tell. An app installed through
+  Android's debugging (adb) is never counted as the phone's own software's. Someone who set up the phone, or copied apps to
+  it, can use the same software, and the page says so; what Android's own work set-up installed has words of its own.
   What this rests on: installs by a store, through the package installer and over adb, measured on emulators with the
   project's own apps. **Not measured yet:** the installs of a real phone maker's or operator's software, with a SIM made for
   the lab, and what a phone holds after a factory reset. Both wait for the lab.
 
 ### Fixed
 
-- A store is believed only where Android names it as the app that ran the install. Until now the audit took the installer
-  on Android's record for it, and an install over USB can write any app's name there: an app put on the phone that way with
-  Google Play's name got no finding, and the warning about a leaked or public system key became a note. From Android 14 on
-  the page now says that the installer on record did not install the app, and that it was installed through Android's
-  debugging. Where Android does not name the app that ran the install, as on Android 10 and for apps installed before a
-  phone was updated from it, the page says so and gives no finding for that alone; the key's warning then stays, at a lower
-  level, and says that the store cannot be confirmed.
-  The line on each app's page that says who installed it follows the same rule: it names the app that ran the install, or
-  says that it is only Android's record.
+- A store is believed only where Android names it as the app that ran the install, and only as that store: a system app, or
+  one signed with the store's recorded key. Until now the audit took the installer on Android's record for it, and an install
+  over USB can write any app's name there: an app put on the phone that way with Google Play's name got no finding, and the
+  warning about a leaked or public system key became a note (ADR 0050 and ADR 0023, amended on 2026-12-22).
+  - From Android 13 on the page now says that the installer on record did not install the app, and from Android 14 on that
+    it was installed through Android's debugging. An app installed that way with no name given says so too.
+  - **On Android 10, 11 and 12 such an install still gets no finding of its own** where nothing shows that the name is false.
+    On 11 and 12 the dates can show it once the phone has named other installs, which is reasoned and not yet confirmed on a
+    phone. The page's line says that Android does not name the app that ran the install, and that a computer or another app can
+    write that name. Apps installed before a phone was updated from Android 10 read the same.
+  - An app signed with a leaked or public system key whose source nothing confirms is no longer a note: it says what cannot
+    be told, at a level that goes by whose key it is. On Android 10 nothing tells who ran an install, so malware signed with
+    the phone's own leaked key gets a low finding there.
+  - A build of a store whose key is not recorded, such as Aurora Store's own, is not taken for the store: what it installs is
+    "Not from a known app store" on Android 11 and later.
+  - The line on each app's page that says who installed it follows the same rule, for the updates of preinstalled apps too.
 
 ## [0.2.1] - 2026-12-11
 

@@ -617,7 +617,7 @@ private fun Loading(insets: PaddingValues) {
 @Composable
 internal fun installLine(source: InstallSource): String = when (source) {
     InstallSource.Preinstalled -> stringResource(R.string.detail_system_app)
-    is InstallSource.PreinstalledWith -> stringResource(R.string.detail_system_app_source, isolateLtr(source.source))
+    is InstallSource.PreinstalledUpdated -> stringResource(R.string.detail_system_update, installLine(source.update))
     is InstallSource.FromStore -> stringResource(R.string.detail_installed_from, isolateLtr(source.store))
     InstallSource.ByDebugging -> stringResource(R.string.detail_by_debugging)
     is InstallSource.OnRecord ->
@@ -778,7 +778,7 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
             TextAsIs(app.label ?: app.packageName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text(isolateLtr(app.packageName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            Text(installLine(InstallSource.of(app.isSystem, app.installer, app.initiating, labels)), style = MaterialTheme.typography.bodyMedium)
+            Text(installLine(InstallSource.of(app, labels)), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(if (app.enabled) R.string.detail_state_enabled else R.string.detail_state_disabled), style = MaterialTheme.typography.bodyMedium)
             Text(
                 stringResource(R.string.detail_dates, date.format(Date(app.firstInstall)), date.format(Date(app.lastUpdate))),
@@ -793,17 +793,18 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                 // An app the phone records as the installer of others names them (ADR 0059, point 5).
                 val named = if (kind == FindingKind.INSTALLED_APPS) installedNames(installed) else KnownCollectors.companyOf(app.packageName)
                 // What the phone's own software installed: by which app and when, and Android's page to uninstall it (ADR 0050).
-                val words = if (kind == FindingKind.INSTALLED_BY_PHONE || kind == FindingKind.PHONE_ON_RECORD) phoneInstallWords(app) else null
-                // Whose record names a store that did not run the install, or that nothing confirms.
-                val record = storeRecordWords(kind, app)
+                val byPhone = kind == FindingKind.INSTALLED_BY_PHONE || kind == FindingKind.INSTALLED_BY_WORK_SETUP
+                val words = if (byPhone || kind == FindingKind.PHONE_ON_RECORD) phoneInstallWords(app) else null
+                // Whose record names an installer that did not run the install, or a store that nothing confirms.
+                val record = storeRecordWords(kind, app, Build.VERSION.SDK_INT)
                 FindingCard(
                     kind, company = named,
-                    action = if (kind == FindingKind.INSTALLED_BY_PHONE) {
+                    action = if (byPhone) {
                         stringResource(R.string.open_app_settings) to { context.startActivity(appSettings(app.packageName)) }
                     } else {
                         null
                     },
-                    ownText = words?.let { phoneInstallText(it, labels) } ?: record?.let { storeRecordText(it, labels) },
+                    ownText = words?.let { phoneInstallText(it, labels) } ?: record?.let { storeRecordText(it, app, labels) },
                 )
             }
             if (FindingKind.PREINSTALLED_COLLECTOR in findings) item { DisableGuide(app.packageName) }
@@ -1026,6 +1027,8 @@ internal fun deviceArguments(kind: FindingKind, device: DeviceFacts): List<Strin
 @StringRes
 internal fun bodyNote(kind: FindingKind): Int? = when (kind) {
     FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED -> R.string.finding_boot_identity_note
+    // Whom it installed is read from the installer on record, which is only a name.
+    FindingKind.INSTALLED_APPS -> R.string.installer_record_note
     else -> null
 }
 
@@ -1084,9 +1087,11 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.INSTALLED_APPS -> R.string.finding_installed_apps_title
     FindingKind.SENSORS -> R.string.finding_sensors_title
     FindingKind.TRACKERS -> R.string.finding_trackers_title
-    FindingKind.UNKNOWN_SOURCE, FindingKind.PHONE_ON_RECORD -> R.string.finding_unknown_source_title
+    FindingKind.UNKNOWN_SOURCE, FindingKind.PHONE_ON_RECORD, FindingKind.STORE_NOT_PROVEN -> R.string.finding_unknown_source_title
+    FindingKind.INSTALLED_BY_WORK_SETUP -> R.string.finding_work_setup_title
     FindingKind.INSTALLED_BY_PHONE -> R.string.finding_phone_install_title
-    FindingKind.STORE_DID_NOT_INSTALL -> R.string.finding_record_title
+    FindingKind.RECORD_OVER_ADB, FindingKind.RECORD_REFUTED, FindingKind.RECORD_REFUTED_BY_DATES, FindingKind.RECORD_ANOTHER_APP ->
+        R.string.finding_record_title
     FindingKind.MODIFIED_APP -> R.string.finding_modified_app_title
     FindingKind.TRAFFIC_SHARING -> R.string.finding_traffic_sharing_title
     FindingKind.REMOTE_SUPPORT -> R.string.finding_remote_support_title
@@ -1121,7 +1126,7 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.ATTESTATION_UNCONFIRMED -> R.string.finding_attestation_unconfirmed_title
     FindingKind.ATTESTATION_INCOMPLETE -> R.string.finding_attestation_incomplete_title
     FindingKind.VPN_ACTIVE -> R.string.finding_vpn_active_title
-    FindingKind.UNTRUSTED_SYSTEM_KEY, FindingKind.KEY_STORE_UNCONFIRMED, FindingKind.KEY_STORE_UNCONFIRMED_UPDATE ->
+    FindingKind.UNTRUSTED_SYSTEM_KEY, FindingKind.KEY_UNCONFIRMED, FindingKind.KEY_UNCONFIRMED_OWN, FindingKind.KEY_UNCONFIRMED_UPDATE ->
         R.string.finding_untrusted_system_key_title
     FindingKind.LEAKED_KEY_FROM_STORE -> R.string.finding_leaked_key_from_store_title
     FindingKind.SYSTEM_KEY_PUBLIC -> R.string.finding_system_key_public_title
@@ -1142,7 +1147,12 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.UNKNOWN_SOURCE -> R.string.finding_unknown_source_body
     FindingKind.INSTALLED_BY_PHONE -> R.string.finding_phone_install_body
     FindingKind.PHONE_ON_RECORD -> R.string.finding_phone_on_record_body
-    FindingKind.STORE_DID_NOT_INSTALL -> R.string.finding_record_app_body
+    FindingKind.INSTALLED_BY_WORK_SETUP -> R.string.finding_work_setup_body
+    FindingKind.STORE_NOT_PROVEN -> R.string.finding_store_not_proven_body
+    FindingKind.RECORD_OVER_ADB -> R.string.finding_record_shell_body
+    FindingKind.RECORD_REFUTED -> R.string.finding_record_refuted_body
+    FindingKind.RECORD_REFUTED_BY_DATES -> R.string.finding_record_dates_body
+    FindingKind.RECORD_ANOTHER_APP -> R.string.finding_record_app_body
     FindingKind.MODIFIED_APP -> R.string.finding_modified_app_body
     FindingKind.TRAFFIC_SHARING -> R.string.finding_traffic_sharing_body
     FindingKind.REMOTE_SUPPORT -> R.string.finding_remote_support_body
@@ -1180,8 +1190,8 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.ATTESTATION_INCOMPLETE -> R.string.finding_attestation_incomplete_body
     FindingKind.VPN_ACTIVE -> R.string.finding_vpn_active_body
     FindingKind.UNTRUSTED_SYSTEM_KEY -> R.string.finding_untrusted_system_key_body
-    FindingKind.KEY_STORE_UNCONFIRMED -> R.string.finding_key_unconfirmed_body
-    FindingKind.KEY_STORE_UNCONFIRMED_UPDATE -> R.string.finding_key_unconfirmed_update_body
+    FindingKind.KEY_UNCONFIRMED, FindingKind.KEY_UNCONFIRMED_OWN -> R.string.finding_key_unconfirmed_body
+    FindingKind.KEY_UNCONFIRMED_UPDATE -> R.string.finding_key_unconfirmed_update_body
     FindingKind.LEAKED_KEY_FROM_STORE -> R.string.finding_leaked_key_from_store_body
     FindingKind.SYSTEM_KEY_PUBLIC -> R.string.finding_system_key_public_body
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_body

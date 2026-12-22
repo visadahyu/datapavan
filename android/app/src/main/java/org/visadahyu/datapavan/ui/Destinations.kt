@@ -143,9 +143,7 @@ internal fun Destinations(
                 }
                 items(shown, key = { it.app.packageName }) { item ->
                     // Among what the phone's software installed, by which of its apps (ADR 0050, decision 1).
-                    val by = item.app.phoneInstall?.installer?.takeIf { filter == AppFilter.PHONE_INSTALLED }?.let { name ->
-                        installLine(InstallSource.of(isSystem = false, installer = name, initiating = name, label = labels::get))
-                    }
+                    val by = if (filter == AppFilter.PHONE_INSTALLED) installLine(InstallSource.of(item.app, labels::get)) else null
                     AppRow(item.app, item.findings, installedBy = by) { onOpen(item.app.packageName) }
                 }
                 if (filter == AppFilter.PHONE_INSTALLED) item { Note(stringResource(R.string.phone_installed_note)) }
@@ -261,7 +259,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
                 }
             },
             // Each kind Android on this phone refused to show, counted, with Android's own list of it (ADR 0059, point 4).
-            more = { if (kind == FindingKind.ACCESS_UNREAD) UnreadKinds(UnreadCounts.of(audit.apps.map { it.first })) },
+            more = {
+                if (kind == FindingKind.ACCESS_UNREAD) UnreadKinds(UnreadCounts.of(audit.apps.map { it.first }))
+                // The updates of preinstalled apps with this key that nothing confirms, counted here and told on their pages.
+                val updates = if (kind == FindingKind.SYSTEM_KEY_LEAKED) audit.apps.count { FindingKind.KEY_UNCONFIRMED_UPDATE in it.second } else 0
+                if (updates > 0) Note(pluralStringResource(R.plurals.system_key_updates, updates, updates))
+            },
         )
     }
     item { IntegrityLine(audit.device) }

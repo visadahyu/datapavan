@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.audit
 
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -45,6 +47,13 @@ class PhoneInstallsTest {
         packageName = "org.example.app", label = "Example", isSystem = isSystem, enabled = true, installer = installer,
         firstInstall = firstInstall, lastUpdate = lastUpdate, grantedDangerous = emptyList(), sensors = emptySet(), special = emptySet(),
         isVpnApp = false, vpnAuthorised = false, phoneInstall = phoneInstall,
+        // As Android 11 and later name it: the phone's software where it ran the install, else the installer itself.
+        initiating = when (phoneInstall) {
+            is PhoneInstall.Ran -> phoneInstall.installer
+            is PhoneInstall.OnRecord -> null
+            null -> installer
+        },
+        initiatingProven = true,
     )
 
     @Test
@@ -81,7 +90,7 @@ class PhoneInstallsTest {
         assertEquals(5 * 7, overAdb.size)
         for (row in overAdb) {
             assertFalse("Android ${row["android"]}, ${row["case"]}", judge(row) is PhoneInstall.Ran)
-            val findings = Rules.forApp(app(judge(row), row.name("installing")))
+            val findings = Rules.forApp(app(judge(row), row.name("installing")).copy(initiating = row.name("initiating")))
             assertFalse("Android ${row["android"]}, ${row["case"]}", FindingKind.INSTALLED_BY_PHONE in findings)
         }
         // From Android 14 on the shell is a system app that may install, as the rows say, so the rule must know it by name.
@@ -144,6 +153,32 @@ class PhoneInstallsTest {
         // Information, never something to look at.
         assertEquals(Severity.INFO, FindingKind.INSTALLED_BY_PHONE.severity)
         assertEquals(Severity.INFO, FindingKind.PHONE_ON_RECORD.severity)
+    }
+
+    @Test
+    fun `what Android's work set-up installed is told as a person's choice, not the maker's`() {
+        val setup = PhoneInstalls.WORK_SETUP
+        assertEquals(PhoneInstall.Ran(setup), judge(setup, setup))
+        assertEquals(listOf(FindingKind.INSTALLED_BY_WORK_SETUP), Rules.forApp(app(PhoneInstall.Ran(setup), setup)))
+    }
+
+    @Test
+    fun `an installer is judged by its system flag and its permission, as Android gives them`() {
+        val system = ApplicationInfo.FLAG_SYSTEM
+        val granted = PackageManager.PERMISSION_GRANTED
+        val denied = PackageManager.PERMISSION_DENIED
+        assertEquals(InstallerFacts(isSystem = true, holdsInstallPackages = true), InstallerFacts.of(system or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP, granted))
+        assertEquals(InstallerFacts(isSystem = true, holdsInstallPackages = false), InstallerFacts.of(system, denied))
+        assertEquals(InstallerFacts(isSystem = false, holdsInstallPackages = true), InstallerFacts.of(ApplicationInfo.FLAG_INSTALLED, granted))
+        assertEquals(InstallerFacts(isSystem = false, holdsInstallPackages = false), InstallerFacts.of(0, denied))
+    }
+
+    @Test
+    fun `the chooser is no package installer`() {
+        assertEquals(setOf(installer), PhoneInstalls.packageInstallers(listOf(installer, installer)))
+        assertEquals(setOf(installer), PhoneInstalls.packageInstallers(listOf("android", installer)))
+        assertEquals(setOf("com.example.files", installer), PhoneInstalls.packageInstallers(listOf("com.example.files", installer)))
+        assertEquals(emptySet<String>(), PhoneInstalls.packageInstallers(listOf("android", null)))
     }
 
     @Test

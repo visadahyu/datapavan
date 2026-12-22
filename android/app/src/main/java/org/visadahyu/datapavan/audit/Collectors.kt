@@ -97,7 +97,7 @@ class AppCollector(private val context: Context) {
         val vpns = vpnInUse()
         val packages = installedPackages()
         val installers = packageInstallers()
-        packages.inParallel { info ->
+        val apps = packages.inParallel { info ->
             facts(info, accessibility, listeners, admins, vpns, installers)?.let { app ->
                 app.copy(
                     launcherIcon = app.packageName in launchable,
@@ -106,6 +106,7 @@ class AppCollector(private val context: Context) {
                 )
             }
         }
+        InstallRecords.judged(apps)
     }
 
     /** Fills in the labels of [apps], in parallel. */
@@ -174,14 +175,11 @@ class AppCollector(private val context: Context) {
         protect(defaultActivity(permissions)?.activityInfo?.packageName, FloorReason.PERMISSION_CONTROLLER)
     }
 
-    /**
-     * The phone's package installer, by what opens an APK and what uninstalls an app: one package on every image the lab
-     * measured, two where the user chose another app to open APKs. "android" is the chooser, which stands for neither.
-     */
+    /** The phone's package installer, by what opens an APK and what uninstalls an app ([PhoneInstalls.packageInstallers]). */
     private fun packageInstallers(): Set<String> = listOf(
         Intent(Intent.ACTION_VIEW).setDataAndType("content://org.visadahyu.datapavan/app.apk".toUri(), APK_TYPE),
         Intent(Intent.ACTION_DELETE, Uri.fromParts("package", context.packageName, null)),
-    ).mapNotNull { defaultActivity(it)?.activityInfo?.packageName }.filterTo(linkedSetOf()) { it != PLATFORM }
+    ).map { defaultActivity(it)?.activityInfo?.packageName }.let(PhoneInstalls::packageInstallers)
 
     private fun packageInfo(packageName: String): PackageInfo =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -253,6 +251,8 @@ class AppCollector(private val context: Context) {
                 isSystem, source.installer, source.initiating, installers, SystemKeys.makerStores(Build.MANUFACTURER.orEmpty()), ::installerFacts,
             ),
             initiating = source.initiating,
+            initiatingProven = source.initiating?.let { Stores.isStore(it, installerFacts(it)?.isSystem == true, source.initiatingSigning) } == true,
+            packageSource = source.packageSource,
         )
     }
 
@@ -368,18 +368,33 @@ class AppCollector(private val context: Context) {
         }
     }
 
-    /** The installer of record, and the app that ran the install, which Android 10 does not tell. */
-    private class InstallSourceRead(val installer: String?, val initiating: String?)
+    /**
+     * The installer of record; the app that ran the install with its signing as Android recorded it then, which Android 10
+     * does not tell; and the package source, from Android 13 on.
+     */
+    private class InstallSourceRead(
+        val installer: String?,
+        val initiating: String? = null,
+        val initiatingSigning: AppSigning? = null,
+        val packageSource: Int? = null,
+    )
 
     private fun installSource(packageName: String): InstallSourceRead = try {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            pm.getInstallSourceInfo(packageName).let { InstallSourceRead(it.installingPackageName, it.initiatingPackageName) }
+            pm.getInstallSourceInfo(packageName).let { source ->
+                InstallSourceRead(
+                    source.installingPackageName, source.initiatingPackageName,
+                    // Read only for a store's name: nothing else is judged by its key.
+                    source.initiatingPackageSigningInfo?.takeIf { source.initiatingPackageName in Stores.names }?.let(::appSigning),
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.packageSource else null,
+                )
+            }
         } else {
             @Suppress("DEPRECATION")
-            InstallSourceRead(pm.getInstallerPackageName(packageName), null)
+            InstallSourceRead(pm.getInstallerPackageName(packageName))
         }
     } catch (_: PackageManager.NameNotFoundException) {
-        InstallSourceRead(null, null)
+        InstallSourceRead(null)
     }
 
     /** An installer's facts, read once each: a few apps install all the others. Null when it is not on the phone. */
@@ -389,12 +404,7 @@ class AppCollector(private val context: Context) {
         } catch (_: PackageManager.NameNotFoundException) {
             return@getOrPut Optional.empty()
         }
-        Optional.of(
-            InstallerFacts(
-                isSystem = app.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                holdsInstallPackages = pm.checkPermission(Manifest.permission.INSTALL_PACKAGES, packageName) == PackageManager.PERMISSION_GRANTED,
-            ),
-        )
+        Optional.of(InstallerFacts.of(app.flags, pm.checkPermission(Manifest.permission.INSTALL_PACKAGES, packageName)))
     }.orElse(null)
 
     /**

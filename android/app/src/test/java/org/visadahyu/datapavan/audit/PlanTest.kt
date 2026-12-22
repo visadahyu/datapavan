@@ -163,9 +163,10 @@ class PlanTest {
         // such apps are the maker's own.
         fun items(kind: FindingKind) = Plan.items(input(listOf(app("keyed") to listOf(kind))), PlanLevel.STRICT).items.map { it.reason }
         assertEquals(listOf(PlanReason.DOUBTFUL_COPY), items(FindingKind.UNTRUSTED_SYSTEM_KEY))
-        assertEquals(emptyList<PlanReason>(), items(FindingKind.KEY_STORE_UNCONFIRMED))
-        assertEquals(emptyList<PlanReason>(), items(FindingKind.KEY_STORE_UNCONFIRMED_UPDATE))
-        assertEquals(emptyList<PlanReason>(), items(FindingKind.STORE_DID_NOT_INSTALL))
+        for (kind in listOf(
+            FindingKind.KEY_UNCONFIRMED, FindingKind.KEY_UNCONFIRMED_OWN, FindingKind.KEY_UNCONFIRMED_UPDATE,
+            FindingKind.RECORD_OVER_ADB, FindingKind.RECORD_REFUTED, FindingKind.RECORD_REFUTED_BY_DATES, FindingKind.RECORD_ANOTHER_APP,
+        )) assertEquals(kind.name, emptyList<PlanReason>(), items(kind))
     }
 
     @Test

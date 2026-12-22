@@ -30,6 +30,9 @@ internal data class PhoneInstallWords(
 internal fun phoneInstallWords(app: AppFacts): PhoneInstallWords? = when (val install = app.phoneInstall) {
     null -> null
     is PhoneInstall.OnRecord -> PhoneInstallWords(R.string.finding_phone_on_record_body, install.installer)
+    // A person chose what Android's work set-up installed, and the text says who does that.
+    is PhoneInstall.Ran if install.installer == PhoneInstalls.WORK_SETUP ->
+        PhoneInstallWords(R.string.finding_work_setup_body, install.installer, listOf(app.lastUpdate))
     is PhoneInstall.Ran -> {
         val fresh = PhoneInstalls.neverUpdated(app)
         PhoneInstallWords(

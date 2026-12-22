@@ -29,12 +29,12 @@ data class KeyFacts(
     /** Google Play, or the phone maker's own store or installer, in Android's record of the install. */
     val trustedStore: StoreRecord,
     /**
-     * Signed with this phone's system key and installed with no installer: put there by the phone's
-     * own setup, as Samsung does with apps a user may later remove. An app installed from a file always
-     * has an installer. One installed over adb has none: from Android 14 on Android names the shell as the app
-     * that ran it, so it does not count here; before, the two cannot be told apart, but adb needs USB debugging, a
-     * finding of its own.
+     * Signed with this phone's system key, and nothing is on record of its install: no installer, and no app that ran it.
+     * The phone's own setup leaves this, as Samsung's does for apps a user may later remove, and so do an install over adb
+     * before Android 14 and one by an app that was uninstalled since (the lab's rows).
      */
+    val nothingOnRecord: Boolean = false,
+    /** [nothingOnRecord], and something supports that it was the setup ([InstallRecords.likeSetup]). */
     val fromSetup: Boolean = false,
 ) {
     /** Installed from one of them: Android names it as the app that ran the install. */
@@ -68,8 +68,9 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
         val stores = setOf(PLAY_STORE) + makerStores(manufacturer) + MAKER_INSTALLERS[manufacturer.lowercase()].orEmpty()
         return KeyFacts(
             signedWithSystemKey, app.uid == SYSTEM_UID, untrusted(app.signing), origin,
-            trustedStore = StoreRecord.of(app.installer, app.initiating, stores),
-            fromSetup = signedWithSystemKey && app.installer == null && app.initiating == null,
+            trustedStore = StoreRecord.of(app, stores),
+            nothingOnRecord = signedWithSystemKey && app.installer == null && app.initiating == null,
+            fromSetup = signedWithSystemKey && app.likeSetup,
         )
     }
 
