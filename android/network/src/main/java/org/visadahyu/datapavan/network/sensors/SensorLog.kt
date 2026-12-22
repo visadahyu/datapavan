@@ -192,8 +192,6 @@ internal class SensorLog(
         told = at
         call.begin(at.mode, at.elapsed)
         apart = inCallsMinutes(at)
-        ringing = at.mode == PhoneCall.RINGTONE
-        if (ringing) rings = at.elapsed
         if (!profile) {
             day = CallDay(clock.dayOf(at.wall))
             if (!at.interactive) off = ScreenOffUse(from = at.wall)

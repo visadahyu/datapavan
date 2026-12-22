@@ -88,6 +88,24 @@ class ProfileReachTest {
         assertTrue("and the switch, turned on", "SensorWatch.current?.follow(on)" in source.substringAfter("fun apply("))
     }
 
+    /**
+     * The connection log asks the running tunnel's sensor log for its rows, and at the stop has what is left: after the last
+     * reading of the usage events, which names the last recordings' apps, and before the engine's own last records.
+     */
+    @Test
+    fun theConnectionLogAsksTheSensorLogWhileTheTunnelRuns() {
+        val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkVpnService.kt").readText()
+        fun inOrder(body: String, vararg parts: String) {
+            val at = parts.map { body.indexOf(it) }
+            assertTrue("$at", at.all { it >= 0 } && at == at.sorted())
+        }
+        inOrder(source.substringAfter("private fun start(intent"), "it.start(states)", "ConnectionLog.of(this).beside = watch.rows", "states.start()")
+        inOrder(
+            source.substringAfter("private fun close() {").substringBefore("\n    }\n"),
+            "tracker?.stop()", "it.stop()", "ConnectionLog.of(this).last(it.rows)", "Engine.nativeStop()",
+        )
+    }
+
     /** "Now" shows the engine's view only with the screen on and this screen-on's clear done (review N6). */
     @Test
     fun nowWaitsForTheClearOfThisScreenOn() {

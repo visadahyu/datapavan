@@ -671,6 +671,26 @@ class SensorLogTest {
         assertEquals("the app in front, which Android gave sound", listOf(FIXTURE, SECOND), phone.names(phone.sessions().first()))
     }
 
+    /** Told apart while the apps could not be known: once they are, each part is told by the reading that covers its moment. */
+    @Test
+    fun twoToldApartWhileNothingWasKnownAreToldOnceItIs() {
+        val phone = SensorBench(knows = States.NO_ACCESS)
+        phone.service(FIXTURE, microphone)
+        phone.pass(1_000)
+        phone.service(SECOND, microphone)
+        phone.pass(5_000)
+        phone.recordings(sound(17))
+        phone.pass(10_000)
+        phone.recordings(silence(17), sound(18))
+        phone.read()
+        phone.pass(1_000)
+        phone.knows = States.KNOWN
+        phone.read()
+        assertEquals("the apps are told, not yet which had the sound", SECOND, phone.names(phone.sessions().first()).first())
+        phone.pass(10_000)
+        assertEquals("the silenced one ranks the other first", FIXTURE, phone.names(phone.sessions().first()).first())
+    }
+
     /** Which of two Android gave sound is taken once, as they were first told apart, with the screen as it was then. */
     @Test
     fun whichOfTwoHasSoundIsTakenOnce() {

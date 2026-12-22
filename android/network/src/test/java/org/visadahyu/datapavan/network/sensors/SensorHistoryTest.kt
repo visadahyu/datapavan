@@ -215,6 +215,7 @@ class SensorHistoryTest {
         assertEquals("the first batch after a reading told of 00:15, its flows first", at("2026-12-23T00:16:00"), at("2026-12-22T00:20:00") + (rows[0].batch + 1) * 60_000L)
         assertEquals(listOf(at("2026-12-22T00:00:00") / 86_400_000), rows.map { it.day }.distinct())
         assertTrue(rows[0].record is SensorRecord.Calls)
+        assertEquals("the flow's before them", null, file.rows.first { it.batch == rows[0].batch }.record)
         assertEquals("which ended first is not told", file.rows, file(2, 1).rows)
     }
 
@@ -313,6 +314,33 @@ class SensorHistoryTest {
             phone.pass(60_000)
             assertEquals("the one silenced ranks the other first", if (call) emptyList() else listOf(FIXTURE), first())
         }
+    }
+
+    /** Told apart from a call's own recording first, a use is told apart for the history by the next one, well after the call. */
+    @Test
+    fun theHistoryRanksByTheFirstRecordingBesideItAwayFromACall() {
+        val phone = SensorBench(interactive = false)
+        phone.service(FIXTURE, microphone)
+        phone.service("another.recorder", microphone)
+        phone.service(DIALER, microphone)
+        phone.pass(10_000)
+        phone.recordings(sound(17))
+        phone.pass(300_000)
+        phone.mode(IN_CALL)
+        phone.recordings(silence(17), sound(90, VOICE_COMMUNICATION))
+        phone.pass(60_000)
+        phone.recordings(sound(17))
+        phone.mode(NORMAL)
+        phone.serviceStops(DIALER)
+        phone.pass(60_000)
+        phone.recordings(silence(17), sound(21))
+        phone.pass(60_000)
+        phone.recordings(sound(17))
+        phone.pass(60_000)
+        phone.recordings()
+        phone.pass(80_000)
+        val long = phone.watch.rows.due().mapNotNull { SensorRecord.parse(it.bytes) as? SensorRecord.Session }.single { it.end.wall - it.start.wall > 200_000 }
+        assertEquals("the later service had the sound, so the silenced one was more likely another", listOf(DIALER, FIXTURE, "another.recorder"), long.inferred.candidates.map { it.app })
     }
 
     /** A use with its own times goes with the next batch once its apps are told, a row for each local day, cut at its midnights. */
@@ -538,6 +566,9 @@ class SensorHistoryTest {
         phone.snapshot()
         assertEquals(SensorLog.MAX_WAITING, phone.uses.size)
         assertTrue(phone.uses.any { it.times!!.let { times -> times.end.elapsed - times.start.elapsed } > 500 })
+        val file = Written(phone)
+        file.until(at("2026-12-23T01:00:00"))
+        assertEquals("told of, as those the queue leaves out", 3 + 1 + SensorLog.MAX_WAITING - SensorHistory.MOST, file.sensors.filterIsInstance<SensorRecord.Calls>().single().leftOut)
     }
 
     /** A clock set back into a day whose record waits: the day has one record, with both parts of its counts. */

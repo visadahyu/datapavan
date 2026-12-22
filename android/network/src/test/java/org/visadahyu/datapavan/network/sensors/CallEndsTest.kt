@@ -319,6 +319,7 @@ class CallEndsTest {
                 phone.a56Call(silence(17), ms = 60_000)
                 phone.pass(1_800)
                 phone.mode(NORMAL)
+                phone.recordings(silence(17), sound(91, VOICE_COMMUNICATION))
                 phone.pass(5_000)
                 phone.recordings(sound(17))
             }

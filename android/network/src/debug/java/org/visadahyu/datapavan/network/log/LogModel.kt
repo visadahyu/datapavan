@@ -469,6 +469,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             expireModel()
             wroteSensors(sure, failuresBefore)
             closing = false
+            if (log.beside != null) throw Violation("a sensor log that ended is still asked")
         }
         history = SensorHistory(clock)
         forgetWaiting()
@@ -608,6 +609,8 @@ private class Run(private val context: Context, private val seed: Long, private 
 
     /** The file, as it is: no day past retention, and with retention 0 neither file nor key. */
     private fun checkFile() {
+        // Every record here is one its reader knows, and neither reader is given the other's.
+        if (log.skippedRecords != 0) throw Violation("${log.skippedRecords} records were skipped")
         if (retention == 0) {
             if (log.hasFile || log.hasKey) throw Violation("retention 0, yet file ${log.hasFile} key ${log.hasKey}")
             return
