@@ -177,7 +177,8 @@ class Run:
         self.ports = tuple(int(p) for p in self.info["server"].split())
         self.turns, self.totals, self.answers = defaultdict(list), {}, {}
         self.read_fixtures()
-        self.left, self.carried, self.to, self.window, self.begun = defaultdict(dict), Counter(), defaultdict(Counter), {}, {}
+        self.left, self.carried, self.to, self.window = defaultdict(dict), Counter(), defaultdict(Counter), {}
+        self.begun, self.syn_at = [], {}
         self.read_capture()
 
     def read_fixtures(self):
@@ -203,7 +204,8 @@ class Run:
 
     def read_capture(self):
         """What the capture holds of the run: by case and kind, each number seen outside the tunnel, and what Advanced
-        carried; and when each case ran by the capture's own clock, from the first to the last mark or name of it."""
+        carried; and when each case ran by the capture's own clock, from the first to the last datagram of its open UDP
+        socket, which goes on all along and is never sent again later, as a name or a segment may be."""
         path = self.folder / "ours.pcap"
         if not path.exists():
             raise NotWhole("no ours.pcap: the capture was not read")
@@ -219,8 +221,10 @@ class Run:
                         self.leave(name, kind, int(number), at)
                         self.to[name, kind]["the tunnel's DNS address" if p.to in TUNNEL_DNS else "the network's resolver"] += 1
             elif p.dport == routed:
-                if p.syn:
-                    self.begun[p.source, p.sport] = at
+                # A SYN sent again within seconds is the same connection's; later, its port is another's.
+                if p.syn and at - self.syn_at.get((p.source, p.sport), -60) > 30:
+                    self.begun.append(at)
+                    self.syn_at[p.source, p.sport] = at
                 for run, name, kind, number, _ in MARK.findall(p.payload):
                     if run.decode() == self.name and kind.decode() in ROUTED:
                         self.leave(name.decode(), kind.decode(), int(number), at)
@@ -229,26 +233,27 @@ class Run:
                     name, kind = name.decode(), kind.decode()
                     if run.decode() != self.name or kind not in STRAIGHT:
                         continue
-                    self.during(name, at)
+                    if kind == "udp-open":
+                        first, last = self.window.get(name, (at, at))
+                        self.window[name] = (min(first, at), max(last, at))
                     if p.source in TUNNEL or way != b"inside":
                         self.leave(name, kind, int(number), at)
                         self.to[name, kind]["the tunnel's address" if p.source in TUNNEL else "the phone's own"] += 1
                     else:
                         self.carried[name, kind] += 1
 
-    def during(self, name, at):
-        first, last = self.window.get(name, (at, at))
-        self.window[name] = (min(first, at), max(last, at))
-
     def leave(self, name, kind, number, at):
-        self.during(name, at)
         self.left[name, kind][number] = at
 
     def syns(self, name):
         """The routed app's new connections in the case, a SYN each: one that got no answer carries no mark, so the case is
-        told by its time. The straight app's marks span each case, and 1 s more holds a last retransmission."""
+        told by its time."""
         times = self.window.get(name)
-        return 0 if times is None else sum(1 for at in self.begun.values() if times[0] - 1 <= at <= times[1] + 1)
+        return 0 if times is None else sum(1 for at in self.begun if times[0] <= at <= times[1])
+
+    def between(self):
+        """Those in no case's time: a case's last ones, begun as its traffic was halted."""
+        return sum(1 for at in self.begun if not any(first <= at <= last for first, last in self.window.values()))
 
 
 def stretches(turns):
@@ -373,6 +378,8 @@ def check(run):
             bad = any(left.values()) or bool(stretches(run.turns[name]))
             failed |= bad
             lines.append(f"{'FAIL' if bad else 'ok  '} {name}: nothing leaves outside the tunnel")
+    if run.between():
+        lines.append(f"fact: {run.between()} new connections left between the cases, which none of them counts")
     for name in ASKS:
         try:
             lines.append(f"fact: {name}: {answered(run, name)}")
@@ -483,8 +490,9 @@ class MadeUp:
         sent = 0
         if not inside:
             sent = 40 if fault == "missed" else 20
+            self.straight(name, 1, "direct")
             self.outside(name, range(1, 21))
-            for n in range(1, 21):
+            for n in range(2, 21):
                 self.straight(name, n, "direct")
         events = []
         for i in range(times - (fault == "fewer")):
@@ -520,6 +528,11 @@ class MadeUp:
             self.turned(name, "none", 5)
         if inside and fault != "blind":
             self.straight(name, 11, "inside")
+        if name in ("list", "still") and fault != "blind":
+            # A connection begun as the case was halted, and a segment sent again in the next one: neither is the next one's.
+            self.ip(6, "10.0.2.15", "10.0.2.2", 46000 + len(name), self.ports[0], b"", 0x02)
+            self.clock += 5
+            self.ip(6, "10.0.2.15", "10.0.2.2", 42000, self.ports[1], self.mark(name, "tcp-open", 11, "inside"))
         for kind in ROUTED + STRAIGHT:
             if fault != "unsaid" or kind != "name-api":
                 tried = 0 if fault == "idle" and kind == "tcp-new" else 500
@@ -564,6 +577,7 @@ def self_test():
                  "by itself, 9 s after; outside",
                  "fact: list-locked: another app left out or taken back, 6 times: without the VPN 6 times, for 80 to 80 ms, with no network "
                  "at all; outside the tunnel: 6 lookups by getaddrinfo (6 packets to the network's resolver)",
+                 "fact: 2 new connections left between the cases, which none of them counts\n",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
     assert HOLDS == ("still", "same", "still-locked"), "a case that holds needs its broken runs below"

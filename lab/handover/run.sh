@@ -191,8 +191,9 @@ fixture_said() { # whether the fixtures' log holds $2 lines or more of the case 
 }
 begin() {
     note "begin $1"
-    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api
+    # The straight app begins first and ends last: its open socket's datagrams tell the check the case's time.
     fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
+    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api
     within 20 fixture_said "$1" 3 'kind=(turn|opened)' || say "$1: the fixtures were slow to begin"
     pause 2
 }
