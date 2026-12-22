@@ -8,7 +8,7 @@
 use datapavan_net::engine::{labtrace, packettrace};
 use jni::EnvUnowned;
 use jni::errors::Error;
-use jni::objects::{JByteArray, JClass};
+use jni::objects::{JByteArray, JClass, JIntArray};
 use jni::sys::{jint, jlong};
 
 /// The commands, as `LabTrace` gives them.
@@ -22,27 +22,31 @@ const PACKETS_START: jint = 5;
 const PACKETS_STOP: jint = 6;
 const PACKETS_DRAIN: jint = 7;
 
-/// `LabTrace.nativeLabTrace(command, argument)`: `0` the trace's status, `1` starts it afresh with room for
+/// `LabTrace.nativeLabTrace(command, argument, uids)`: `0` the trace's status, `1` starts it afresh with room for
 /// `argument` events (bounded by the trace), `2` stops it, each giving the status after it, 16 bytes
 /// (`labtrace::Status::bytes`); `3` drains it, giving the lab's file of the events since the last drain. `4` to `7` ask
-/// the same of the packet trace, whose drain gives an empty array where it has no file. Any other command gives an empty
-/// array and does nothing.
-// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeLabTrace(command: Int, argument: Long):
-// ByteArray` of the object `LabTrace`.
+/// the same of the packet trace, whose status is 20 bytes (`packettrace::Status::bytes`). Its start is of the apps `uids`
+/// alone, which no other command reads, and gives an empty array where it is refused, as without one; its drain gives an
+/// empty array where it has no file. Any other command gives an empty array and does nothing.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeLabTrace(command: Int, argument: Long,
+// uids: IntArray): ByteArray` of the object `LabTrace`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_org_visadahyu_datapavan_network_LabTrace_nativeLabTrace<'caller>(
     unowned_env: EnvUnowned<'caller>,
     _class: JClass<'caller>,
     command: jint,
     argument: jlong,
+    uids: JIntArray<'caller>,
 ) -> JByteArray<'caller> {
     super::entry(unowned_env, &mut |env| -> Result<_, Error> {
-        env.byte_array_from_slice(&answer(command, argument))
+        let mut apps = vec![0; uids.len(env)?];
+        uids.get_region(env, 0, &mut apps)?;
+        env.byte_array_from_slice(&answer(command, argument, &apps))
     })
 }
 
 /// What a command gives, apart from JNI.
-fn answer(command: jint, argument: jlong) -> Vec<u8> {
+fn answer(command: jint, argument: jlong, uids: &[jint]) -> Vec<u8> {
     let capacity = u32::try_from(argument.max(0)).unwrap_or(u32::MAX);
     match command {
         STATUS => labtrace::status().bytes().to_vec(),
@@ -50,7 +54,12 @@ fn answer(command: jint, argument: jlong) -> Vec<u8> {
         STOP => labtrace::stop().bytes().to_vec(),
         DRAIN => labtrace::drain(),
         PACKETS_STATUS => packettrace::status().bytes().to_vec(),
-        PACKETS_START => packettrace::start(capacity).bytes().to_vec(),
+        PACKETS_START => {
+            // What is no UID is no app's, which refuses the start whole.
+            let uid = |&uid| u32::try_from(uid).unwrap_or(labtrace::NO_UID);
+            let uids: Vec<u32> = uids.iter().map(uid).collect();
+            packettrace::start(&uids, capacity).map_or_else(Vec::new, |s| s.bytes().to_vec())
+        }
         PACKETS_STOP => packettrace::stop().bytes().to_vec(),
         PACKETS_DRAIN => packettrace::drain(),
         _ => Vec::new(),
@@ -89,6 +98,7 @@ mod tests {
         let word = |bytes: &[u8], at: usize| {
             u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
         };
+        let answer = |command, argument| super::answer(command, argument, &[]);
         let started = answer(START, 1_000);
         assert_eq!(started.len(), 16);
         assert_eq!((word(&started, 0), word(&started, 8)), (1, 1_000));
@@ -135,13 +145,18 @@ mod tests {
         let word = |bytes: &[u8], at: usize| {
             u32::from_le_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]])
         };
+        let start = |capacity, uids: &[jint]| super::answer(PACKETS_START, capacity, uids);
+        let answer = |command, argument| super::answer(command, argument, &[]);
+        for refused in [&[][..], &[-1], &[10_123, -1], &[10_123; 17]] {
+            assert_eq!(start(1_000, refused), Vec::<u8>::new(), "{refused:?}");
+        }
         assert_eq!(answer(PACKETS_DRAIN, 0), Vec::<u8>::new(), "never started");
-        let started = answer(PACKETS_START, i64::MAX);
+        let started = start(i64::MAX, &[10_123]);
         assert_eq!(
             (word(&started, 0), word(&started, 8)),
             (1, packettrace::MAX_CAPACITY)
         );
-        assert_eq!(word(&answer(PACKETS_START, 1_000), 8), 1_000);
+        assert_eq!(word(&start(1_000, &[10_123, 10_124]), 8), 1_000);
         let (end, _tunnel) = std::os::unix::net::UnixDatagram::pair()?;
         end.set_nonblocking(true)?;
         let config = Config {
@@ -152,8 +167,9 @@ mod tests {
         };
         Engine::start(OwnedFd::from(end), config, Arc::new(NoApp), None)?.stop();
         let status = answer(PACKETS_STATUS, 0);
-        assert_eq!((status.len(), word(&status, 0)), (16, 1));
+        assert_eq!((status.len(), word(&status, 0)), (20, 1));
         assert!(word(&status, 4) >= 1 && word(&status, 12) >= 1);
+        assert_eq!(word(&status, 16), 0, "no other app's packet");
         let file = answer(PACKETS_DRAIN, 0);
         assert_eq!(&file[..4], b"DPSH");
         let count = word(&file, 28) as usize;

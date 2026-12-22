@@ -1,16 +1,21 @@
 //! The shapes lab's packet trace, beside the burst trace ([`super::labtrace`]) and under the same `lab-trace` feature,
-//! which only the lab's debug build has (android/network/build.gradle.kts refuses it for a release build). Every IP
-//! packet counted on a logged flow becomes one record: when, on which flow, of which app, its payload's and its whole
-//! bytes, its direction and protocol. From these the lab makes, on a computer, the packets per second ADR 0061
-//! (decision 1) will have the engine count. No address, name, port or payload is kept. The sizes of packets that carry
-//! speech can tell what was said, so a trace never leaves the lab.
+//! which only the lab's debug build has (android/network/build.gradle.kts refuses it for a release build). Each packet
+//! the engine counts on a logged flow of the apps a start names becomes one record: when, on which flow, of which app, its
+//! payload's and its whole bytes, its direction and protocol. From these the lab makes, on a computer, the packets per
+//! second ADR 0061 (decision 1) will have the engine count. No address, name, port or payload is kept. The sizes of
+//! packets that carry speech can tell what was said, so a trace never leaves the lab.
+//!
+//! **Whose.** The lab's apps alone. A start names them by their UIDs, [`MAX_UIDS`] at most, and is refused without one: on
+//! a phone that holds other apps, a record of each packet would say which they are and what they do. A packet of an app not
+//! named, or of none Android named, leaves no record; the status tells how many there were, as one number.
 //!
 //! **Where it is read.** `FlowBytes::packet` (`logbook.rs`), the one place each packet is counted, whatever its path:
 //! UDP's, directly or through the user's tool, a tunnel's, and TCP's as it crosses the tunnel. `FlowBytes::up` and
 //! `FlowBytes::down` call it, and a count that holds no IP bytes, as of a relay's read, is no packet. So a trace holds
-//! the packets whose IP bytes the engine counted, each once, and their IP bytes add up to its own counts. A stopped
-//! trace costs one relaxed atomic load there. TCP's payload is counted by the relay, read by read, so the length of
-//! each packet's own comes from its header, as [`Segment`] gives it for the count made while it lives.
+//! what the engine counted IP bytes of, each count once, and its IP bytes add up to the engine's own. TCP's payload is
+//! counted by the relay, read by read, so the length of each packet's own comes from its header, as [`Segment`] gives it
+//! for the count made while it lives; an ICMP error is known by [`IcmpError`]. A stopped trace costs one
+//! relaxed atomic load there.
 //!
 //! **What it holds of time.** The wall clock is the reading the count itself was made by (`Shared::log_now`), which the
 //! engine's seconds go by; beside it the time since the phone started ([`Clock::since_boot`], sleep included), less the
@@ -37,9 +42,9 @@
 //! [`RECORD`], little-endian. `testdata/packet-trace.bin` is one such file, which this writer makes byte for byte and
 //! that reader reads.
 
-use super::labtrace::{self, NO_UID, Status};
+use super::labtrace::{self, NO_UID};
 use super::{Clock, Flow, SystemClock};
-use crate::packet::{ICMP, ICMPV6, Packet, UDP};
+use crate::packet::{ICMP, ICMPV6, Packet};
 use std::cell::Cell;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -52,6 +57,9 @@ pub const DEFAULT_CAPACITY: u32 = 262_144;
 
 /// The most records a buffer may hold: 36 MiB.
 pub const MAX_CAPACITY: u32 = 1_048_576;
+
+/// The most apps a trace may be of: the lab's own, each named at its start.
+pub const MAX_UIDS: usize = 16;
 
 /// The bytes of a file's header.
 pub const HEADER: usize = 40;
@@ -157,15 +165,70 @@ impl State {
         let records = self.file.len().saturating_sub(HEADER) / RECORD;
         u32::try_from(records).unwrap_or(u32::MAX)
     }
+
+    /// Writes `record`, made `at` since the phone started, or, the buffer full, counts it as dropped.
+    fn push(&mut self, at: Duration, record: Record) {
+        if record.bits == MARKER && record.payload == FRESH_ENGINE {
+            self.epoch = self.epoch.saturating_add(1);
+        }
+        if self.count() >= self.capacity {
+            self.dropped = self.dropped.saturating_add(1);
+            return;
+        }
+        let us = micros(at).saturating_sub(self.boot_us);
+        self.file.extend_from_slice(&record.bytes(us));
+    }
+}
+
+/// The trace's state, as `lab-packets status` prints it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Status {
+    /// Whether it runs.
+    pub on: bool,
+    /// The records it holds, not drained yet.
+    pub fill: u32,
+    /// The most it holds; 0 before its first start.
+    pub capacity: u32,
+    /// The fresh engine starts since it started.
+    pub epoch: u32,
+    /// The packets counted since it started that are not of its apps, of which it holds nothing: how many, not whose.
+    pub others: u32,
+}
+
+impl Status {
+    /// Its 20 bytes for the network part's Kotlin side: on (0 or 1), fill, capacity, epoch and others, each a `u32`,
+    /// little-endian.
+    #[must_use]
+    pub fn bytes(self) -> [u8; 20] {
+        let mut out = [0; 20];
+        for (at, value) in [
+            u32::from(self.on),
+            self.fill,
+            self.capacity,
+            self.epoch,
+            self.others,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            out[at * 4..at * 4 + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        out
+    }
 }
 
 /// A trace: the process's own is [`TRACE`]; the tests make their own.
 #[derive(Debug)]
 struct Trace {
     on: AtomicBool,
+    /// The apps it is of, [`NO_UID`] past the last: written by a start that holds the buffer, and read by a count before
+    /// it takes the buffer and again once it holds it.
+    uids: [AtomicU32; MAX_UIDS],
     state: Mutex<State>,
     /// Records dropped since the last file because another thread held the buffer.
     missed: AtomicU32,
+    /// The packets since its start that are not of its apps.
+    others: AtomicU32,
 }
 
 /// The process's trace: an engine that hands over to the next keeps it, so that one trace covers both.
@@ -203,9 +266,16 @@ impl Trace {
     const fn new() -> Self {
         Self {
             on: AtomicBool::new(false),
+            uids: [const { AtomicU32::new(NO_UID) }; MAX_UIDS],
             state: Mutex::new(State::new()),
             missed: AtomicU32::new(0),
+            others: AtomicU32::new(0),
         }
+    }
+
+    /// Whether it is of the app `uid`; never of [`NO_UID`], as of a flow Android named no app for.
+    fn is_of(&self, uid: u32) -> bool {
+        uid != NO_UID && self.uids.iter().any(|of| of.load(Ordering::Relaxed) == uid)
     }
 
     /// The buffer, for the threads that may wait for it: never a count's.
@@ -225,9 +295,14 @@ impl Trace {
         None
     }
 
-    /// Starts the trace afresh with room for `capacity` records, from 1 to [`MAX_CAPACITY`], its start `wall_ms` on the
-    /// wall clock and `boot` since the phone started: what it held is dropped, and its files are numbered from 0.
-    fn start(&self, capacity: u32, wall_ms: u64, boot: Duration) -> Status {
+    /// Starts the trace afresh, of the apps `uids`, with room for `capacity` records, from 1 to [`MAX_CAPACITY`], its
+    /// start `wall_ms` on the wall clock and `boot` since the phone started: what it held is dropped, and its files are
+    /// numbered from 0. Refused, with none started and one that runs left as it is, where `uids` names no app, more than
+    /// [`MAX_UIDS`], or one that is none ([`NO_UID`]).
+    fn start(&self, uids: &[u32], capacity: u32, wall_ms: u64, boot: Duration) -> Option<Status> {
+        if uids.is_empty() || uids.len() > MAX_UIDS || uids.contains(&NO_UID) {
+            return None;
+        }
         let capacity = capacity.clamp(1, MAX_CAPACITY);
         let next = State {
             file: room(capacity),
@@ -241,12 +316,18 @@ impl Trace {
         let before = {
             let mut state = self.lock();
             let before = std::mem::replace(&mut *state, next);
+            let named = uids.iter().copied().chain(std::iter::repeat(NO_UID));
+            for (of, uid) in self.uids.iter().zip(named) {
+                of.store(uid, Ordering::Relaxed);
+            }
             self.missed.store(0, Ordering::Relaxed);
-            self.on.store(true, Ordering::Relaxed);
+            self.others.store(0, Ordering::Relaxed);
+            // After the apps' UIDs, for a count that reads them before it holds the buffer ([`count`]).
+            self.on.store(true, Ordering::Release);
             before
         };
         drop(before);
-        self.status()
+        Some(self.status())
     }
 
     /// Stops the trace: it writes nothing more, and keeps what it holds for its last file.
@@ -263,6 +344,7 @@ impl Trace {
             fill: state.count(),
             capacity: state.capacity,
             epoch: state.epoch,
+            others: self.others.load(Ordering::Relaxed),
         }
     }
 
@@ -301,8 +383,8 @@ impl Trace {
         file
     }
 
-    /// Writes `record`, made `at` since the phone started, or counts it as dropped. It never waits: see
-    /// [`Trace::try_lock`].
+    /// Writes `record`, a marker or a packet of the trace's apps, made `at` since the phone started, or counts it as
+    /// dropped. It never waits: see [`Trace::try_lock`].
     fn add(&self, at: Duration, record: Record) {
         let Some(mut state) = self.try_lock() else {
             // Held by a stop or a start, the trace is over, not short of a packet.
@@ -311,22 +393,15 @@ impl Trace {
             }
             return;
         };
-        if !self.on.load(Ordering::Relaxed) {
-            return;
+        // The app again, now that no start can come between: one that came since `note` looked may be of other apps.
+        if self.on.load(Ordering::Relaxed) && (record.bits == MARKER || self.is_of(record.uid)) {
+            state.push(at, record);
         }
-        if record.bits == MARKER && record.payload == FRESH_ENGINE {
-            state.epoch = state.epoch.saturating_add(1);
-        }
-        if state.count() >= state.capacity {
-            state.dropped = state.dropped.saturating_add(1);
-            return;
-        }
-        let us = micros(at).saturating_sub(state.boot_us);
-        state.file.extend_from_slice(&record.bytes(us));
     }
 
-    /// A packet from the hook ([`count`]): its payload is what the count says the app sent or received, but for a TCP
-    /// packet's, which its header says ([`Segment`]).
+    /// A packet from the hook ([`count`]). One that is not of the trace's apps, or of none Android named, only adds to
+    /// their number, before anything of it is read or written. Its payload is what the count says the app sent or
+    /// received, but for a TCP packet's, which its header says ([`Segment`]).
     #[cold]
     #[inline(never)]
     fn note(
@@ -336,20 +411,27 @@ impl Trace {
         of: Of,
         (app, wire): (usize, usize),
     ) {
+        let uid = of.uid.unwrap_or(NO_UID);
+        if !self.is_of(uid) {
+            if self.on.load(Ordering::Relaxed) {
+                let more = |others: u32| others.checked_add(1);
+                let _ = self
+                    .others
+                    .try_update(Ordering::Relaxed, Ordering::Relaxed, more);
+            }
+            return;
+        }
         let payload = SEGMENT.get().unwrap_or(app);
-        // The direct path's ICMP errors are counted down on their UDP flow, with no bytes of the app's: a datagram
-        // without any is its headers alone (`packet::udp`), and an error quotes such headers after its own.
-        let error = down && of.kind.protocol == UDP && payload == 0 && !EMPTY.contains(&wire);
         self.add(
             at,
             Record {
                 wall_ms,
                 flow: of.flow,
-                uid: of.uid.unwrap_or(NO_UID),
+                uid,
                 payload: short(payload),
                 wire: short(wire),
                 bits: if down { DOWN } else { 0 } | if labtrace::held() { HELD } else { 0 },
-                protocol: if error {
+                protocol: if ERROR.get() {
                     of.kind.errors
                 } else {
                     of.kind.protocol
@@ -395,9 +477,6 @@ fn short(bytes: usize) -> u16 {
     u16::try_from(bytes).unwrap_or(u16::MAX)
 }
 
-/// The IP bytes of a UDP datagram with no payload, in IPv4 and in IPv6, as the engine makes it for an app.
-const EMPTY: [usize; 2] = [28, 48];
-
 /// What the packets of a flow are, kept with its bytes: its protocol, and that of the ICMP errors about it.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Kind {
@@ -429,6 +508,8 @@ pub(super) struct Of {
 thread_local! {
     /// The payload's bytes of the TCP packet counted now on this thread ([`Segment`]).
     static SEGMENT: Cell<Option<usize>> = const { Cell::new(None) };
+    /// Whether the packet counted now on this thread is an ICMP error about its flow ([`IcmpError`]).
+    static ERROR: Cell<bool> = const { Cell::new(false) };
 }
 
 /// While it lives, the count made on this thread is of this TCP packet at the tunnel, whose IP bytes the count holds and
@@ -450,12 +531,30 @@ impl Drop for Segment {
     }
 }
 
+/// While it lives, the count made on this thread is of an ICMP error about the flow, not of a packet of its protocol
+/// (`FlowBytes::down_error`): made and dropped as [`Segment`] is, and not `Send` either.
+#[must_use]
+pub(super) struct IcmpError(PhantomData<*const ()>);
+
+impl IcmpError {
+    pub(super) fn now() -> Self {
+        ERROR.set(true);
+        Self(PhantomData)
+    }
+}
+
+impl Drop for IcmpError {
+    fn drop(&mut self) {
+        ERROR.set(false);
+    }
+}
+
 /// The hook of `FlowBytes::packet`: a packet of `of`, `app` bytes of the app's in `wire` IP bytes, counted when the
 /// engine read `wall_ms` on the wall clock. Nothing unless the trace runs.
 #[inline]
 pub(super) fn count(clock: &dyn Clock, read: (u64, bool), of: Of, bytes: (usize, usize)) {
     trace(|trace| {
-        if trace.on.load(Ordering::Relaxed) {
+        if trace.on.load(Ordering::Acquire) {
             trace.note(clock.since_boot(), read, of, bytes);
         }
     });
@@ -479,11 +578,13 @@ fn mark(clock: &dyn Clock, kind: u16, wall_ms: u64) {
     });
 }
 
-/// `lab-packets start`: the process's trace started afresh now, by the clocks the engine reads, with room for `capacity`
-/// records. The status after it.
+/// `lab-packets start`: the process's trace started afresh now, by the clocks the engine reads, of the apps `uids` alone,
+/// with room for `capacity` records. The status after it; none where it is refused, as `uids` holds no app, more than
+/// [`MAX_UIDS`], or one that is none.
 #[must_use]
-pub fn start(capacity: u32) -> Status {
-    trace(|trace| trace.start(capacity, SystemClock.wall_ms(), SystemClock.since_boot()))
+pub fn start(uids: &[u32], capacity: u32) -> Option<Status> {
+    let (wall_ms, boot) = (SystemClock.wall_ms(), SystemClock.since_boot());
+    trace(|trace| trace.start(uids, capacity, wall_ms, boot))
 }
 
 /// `lab-packets stop`.
@@ -508,15 +609,15 @@ pub(super) mod tests {
     use super::super::tests::a_loop;
     use super::super::{Shared, lock};
     use super::*;
-    use crate::packet::{self, TCP};
+    use crate::packet::{self, TCP, UDP};
     use etherparse::{PacketBuilder, TcpOptionElement};
     use std::io;
     use std::net::{Ipv4Addr, SocketAddr};
     use std::sync::{Arc, mpsc};
     use tokio::net::TcpListener;
 
-    /// The file both sides hold: this writer makes it byte for byte, and `lab/shapes/test_tracefile.py` reads it, each
-    /// naming its hash.
+    /// The file both sides hold: this writer makes it byte for byte, and `lab/shapes/test_tracefile.py` reads it,
+    /// each naming its hash.
     const KNOWN: &[u8] = include_bytes!("../../testdata/packet-trace.bin");
     const KNOWN_SHA256: &str = "d7b7c0dfbb24f125efab637571926ac38c5672c52f8332fca28236880953fa70";
 
@@ -587,10 +688,11 @@ pub(super) mod tests {
         )
     }
 
-    /// This thread's trace started with room for plenty, by the clock of `shared`.
-    pub(in super::super) fn begin(shared: &Shared) {
-        let clock = &shared.clock;
-        trace(|trace| trace.start(4_096, clock.wall_ms(), clock.since_boot()));
+    /// This thread's trace started, of the apps `uids`, with room for plenty, by the clock of `shared`.
+    pub(in super::super) fn begin(shared: &Shared, uids: &[u32]) {
+        let (wall_ms, boot) = (shared.clock.wall_ms(), shared.clock.since_boot());
+        let started = trace(|trace| trace.start(uids, 4_096, wall_ms, boot));
+        assert!(started.is_some_and(|status| status.on));
     }
 
     /// The trace ended: its records, with none dropped.
@@ -606,8 +708,13 @@ pub(super) mod tests {
 
     fn started(capacity: u32) -> Trace {
         let trace = Trace::new();
-        trace.start(capacity, WALL, BOOT);
+        start_again(&trace, capacity);
         trace
+    }
+
+    /// `trace` started, of the app [`UID`].
+    fn start_again(trace: &Trace, capacity: u32) {
+        assert!(trace.start(&[UID], capacity, WALL, BOOT).is_some());
     }
 
     fn of(flow: u64, uid: Option<u32>, protocol: u8) -> Of {
@@ -635,21 +742,32 @@ pub(super) mod tests {
         }
         assert_eq!(hash, KNOWN_SHA256);
 
-        let trace = started(10);
+        let trace = Trace::new();
+        let apps = [10_123, 10_124, 10_125, 10_126];
+        assert!(trace.start(&apps, 10, WALL, BOOT).is_some());
         let at = |us: u64| BOOT + Duration::from_micros(us);
         let first = of(1, Some(10_123), UDP);
         let second = of(2, Some(10_124), TCP);
         trace.add(at(0), Record::marker(FRESH_ENGINE, WALL));
         trace.note(at(1_250), (WALL + 1, false), first, (160, 188));
         trace.note(at(21_300), (WALL + 21, true), first, (172, 200));
-        {
-            let _held = Held::now();
-            let nobodys = of(0x0102_0304_0506_0708, None, UDP);
-            trace.note(at(40_000), (WALL + 40, false), nobodys, (1_200, 1_248));
-        }
+        // A held packet of no app, which the format has and this trace never holds.
+        let nobodys = Record {
+            wall_ms: WALL + 40,
+            flow: 0x0102_0304_0506_0708,
+            uid: NO_UID,
+            payload: 1_200,
+            wire: 1_248,
+            bits: HELD,
+            protocol: UDP,
+        };
+        trace.lock().push(at(40_000), nobodys);
         trace.note(at(41_000), (WALL + 41, false), second, (0, 52));
         trace.note(at(41_007), (WALL + 41, true), second, (1_448, 1_500));
-        trace.note(at(60_000), (WALL + 60, true), first, (0, 56));
+        {
+            let _error = IcmpError::now();
+            trace.note(at(60_000), (WALL + 60, true), first, (0, 56));
+        }
         let third = of(3, Some(10_125), UDP);
         trace.note(at(2_000_000), (WALL + 2_000, false), third, (0, 28));
         trace.add(at(3_000_000), Record::marker(SET_BACK, WALL - 1_000));
@@ -671,7 +789,7 @@ pub(super) mod tests {
     fn the_files_of_a_start_are_numbered_to_the_last() {
         let trace = Trace::new();
         assert_eq!(trace.drain(), Vec::<u8>::new(), "never started");
-        trace.start(2, WALL, BOOT);
+        start_again(&trace, 2);
         one(&trace, 1, 1);
         let file = trace.drain();
         assert_eq!(header(&file), (WENT_ON, 0, 1, 0));
@@ -692,7 +810,7 @@ pub(super) mod tests {
         assert_eq!(header(&file), (0, 0, 1, 3), "the last");
         assert_eq!((rows(&file)[0].flow, rows(&file)[0].us), (7, 7_000));
         assert_eq!(trace.drain(), Vec::<u8>::new(), "after the last");
-        trace.start(2, WALL + 5, BOOT + Duration::from_micros(5));
+        trace.start(&[UID], 2, WALL + 5, BOOT + Duration::from_micros(5));
         let file = trace.drain();
         assert_eq!(header(&file), (WENT_ON, 0, 0, 0));
         assert_eq!(
@@ -752,7 +870,7 @@ pub(super) mod tests {
         assert_eq!(header(&trace.drain()).1, 0, "counted once");
         // A start forgets what the trace before it dropped.
         trace.missed.store(7, Ordering::Relaxed);
-        trace.start(8, WALL, BOOT);
+        start_again(&trace, 8);
         assert_eq!(header(&trace.drain()).1, 0);
     }
 
@@ -796,26 +914,113 @@ pub(super) mod tests {
     #[test]
     fn start_stop_and_status() {
         let trace = Trace::new();
-        let status = |on, fill, capacity, epoch| Status {
+        let status = |on, fill, capacity, epoch, others| Status {
             on,
             fill,
             capacity,
             epoch,
+            others,
         };
-        assert_eq!(trace.status(), status(false, 0, 0, 0));
+        let start = |capacity| trace.start(&[UID], capacity, WALL, BOOT);
+        assert_eq!(trace.status(), status(false, 0, 0, 0, 0));
         one(&trace, 1, 1);
-        assert_eq!(trace.status(), status(false, 0, 0, 0), "not started");
-        assert_eq!(trace.start(0, WALL, BOOT).capacity, 1);
-        assert_eq!(trace.start(u32::MAX, WALL, BOOT).capacity, MAX_CAPACITY);
-        assert_eq!(trace.start(16, WALL, BOOT), status(true, 0, 16, 0));
+        assert_eq!(trace.status(), status(false, 0, 0, 0, 0), "not started");
+        assert_eq!(start(0).map(|s| s.capacity), Some(1));
+        assert_eq!(start(u32::MAX).map(|s| s.capacity), Some(MAX_CAPACITY));
+        assert_eq!(start(16), Some(status(true, 0, 16, 0, 0)));
         one(&trace, 1, 1);
         trace.add(BOOT, Record::marker(FRESH_ENGINE, WALL));
         trace.add(BOOT, Record::marker(SET_BACK, WALL));
-        assert_eq!(trace.stop(), status(false, 3, 16, 1));
+        trace.note(BOOT, (WALL, false), of(1, None, UDP), (1, 29));
+        assert_eq!(trace.stop(), status(false, 3, 16, 1, 1));
         one(&trace, 1, 1);
         trace.add(BOOT, Record::marker(FRESH_ENGINE, WALL));
-        assert_eq!(trace.status(), status(false, 3, 16, 1), "stopped");
-        assert_eq!(trace.start(16, WALL, BOOT), status(true, 0, 16, 0));
+        assert_eq!(trace.status(), status(false, 3, 16, 1, 1), "stopped");
+        assert_eq!(start(16), Some(status(true, 0, 16, 0, 0)));
+        assert_eq!(
+            status(true, 2, 0x0102_0304, 5, 0xffff_ffff).bytes(),
+            [
+                1, 0, 0, 0, 2, 0, 0, 0, 4, 3, 2, 1, 5, 0, 0, 0, 0xff, 0xff, 0xff, 0xff
+            ]
+        );
+    }
+
+    /// A start that names no app is refused, as one that names more than there is room for or what is no app's UID: none
+    /// starts, and one that runs goes on, of its own apps.
+    #[test]
+    fn a_start_without_an_app_is_refused() {
+        let many: Vec<u32> = (0..17).map(|n| UID + n).collect();
+        let refused: [&[u32]; 4] = [&[], &many, &[NO_UID], &[UID, NO_UID]];
+        let trace = Trace::new();
+        for uids in refused {
+            assert_eq!(trace.start(uids, 8, WALL, BOOT), None, "{uids:?}");
+            one(&trace, 1, 1);
+            assert!(!trace.status().on);
+            assert_eq!(trace.drain(), Vec::<u8>::new());
+        }
+        start_again(&trace, 8);
+        one(&trace, 1, 1);
+        for uids in refused {
+            assert_eq!(trace.start(uids, 8, WALL, BOOT), None, "{uids:?}");
+        }
+        one(&trace, 2, 2);
+        assert_eq!(rows(&trace.drain()).len(), 2);
+        // As many as there is room for, the first and the last alike.
+        assert!(trace.start(&many[..16], 8, WALL, BOOT).is_some());
+        for uid in [UID, UID + 15, UID + 16] {
+            trace.note(BOOT, (WALL, false), of(1, Some(uid), UDP), (1, 29));
+        }
+        let held: Vec<_> = rows(&trace.drain()).iter().map(|r| r.uid).collect();
+        assert_eq!((held, trace.status().others), (vec![UID, UID + 15], 1));
+    }
+
+    /// A packet of an app the start did not name, or of none, leaves nothing in the file, whatever it is: not its UID, its
+    /// size, nor a drop where the buffer is full or held; the status counts it, and forgets the number at the next start.
+    /// Nor does one of an app only the start before named, though its count began before this start.
+    #[test]
+    fn a_packet_of_another_app_leaves_no_record() {
+        let trace = Trace::new();
+        assert!(trace.start(&[UID, UID + 3], 2, WALL, BOOT).is_some());
+        let others = [Some(UID + 1), None, Some(NO_UID), Some(0), Some(1_000)];
+        let theirs = |trace: &Trace| {
+            for uid in others {
+                for (down, protocol) in [(false, UDP), (true, TCP)] {
+                    trace.note(BOOT, (WALL, down), of(9, uid, protocol), (300, 340));
+                }
+            }
+        };
+        one(&trace, 1, 1);
+        theirs(&trace);
+        {
+            let _held = trace.lock();
+            theirs(&trace);
+        }
+        one(&trace, 2, 2);
+        theirs(&trace);
+        assert_eq!((trace.status().fill, trace.status().others), (2, 30));
+        let file = trace.drain();
+        assert_eq!(header(&file), (WENT_ON, 0, 2, 0));
+        assert!(rows(&file).iter().all(|r| r.uid == UID && r.flow != 9));
+
+        assert!(trace.start(&[UID + 1], 2, WALL, BOOT).is_some());
+        assert_eq!(trace.status().others, 0);
+        // The counts of packets of the apps before, already past the hook's own look.
+        for uid in [UID, UID + 3] {
+            let late = Record {
+                wall_ms: WALL,
+                flow: 9,
+                uid,
+                payload: 1,
+                wire: 29,
+                bits: 0,
+                protocol: UDP,
+            };
+            trace.add(BOOT, late);
+        }
+        assert_eq!(trace.status().fill, 0);
+        trace.others.store(u32::MAX, Ordering::Relaxed);
+        one(&trace, 1, 1);
+        assert_eq!(trace.status().others, u32::MAX, "no wrap");
     }
 
     /// Sizes that 16 bits do not hold saturate, the payload never above its packet; a time before the start is the
@@ -823,7 +1028,7 @@ pub(super) mod tests {
     #[test]
     fn sizes_and_times_saturate() {
         let trace = started(4);
-        let udp = of(1, None, UDP);
+        let udp = of(1, Some(UID), UDP);
         trace.note(BOOT, (0, false), udp, (65_527, 65_575));
         trace.note(BOOT, (0, false), udp, (usize::MAX, usize::MAX));
         trace.note(Duration::from_secs(1), (0, false), udp, (1, 29));
@@ -831,25 +1036,32 @@ pub(super) mod tests {
         let rows = rows(&trace.drain());
         assert_eq!(rows[0].what(), (0, UDP, 65_527, 65_535));
         assert_eq!(rows[1].what(), (0, UDP, 65_535, 65_535));
-        assert_eq!((rows[2].us, rows[2].uid), (0, NO_UID));
+        assert_eq!(rows[2].us, 0);
         assert_eq!(rows[3].us, u64::MAX - 3_600_000_000);
     }
 
     /// The hook as `FlowBytes` calls it: each count with IP bytes is one packet, stamped with the wall clock's reading the
     /// count was made by and the time since the trace's start; one without, as of a relay's read, is none; a TCP packet's
-    /// payload is its guard's, and only while it lives; held bytes have their bit; the direct path's ICMP errors are told
-    /// from empty datagrams, in both IP versions. The trace's IP bytes are the engine's own counts.
+    /// payload is its guard's, and only while it lives; held bytes have their bit; an ICMP error counted as one is one, in
+    /// both IP versions, and a datagram without payload is none, whatever its size. The trace's IP bytes are the engine's
+    /// own counts, and other apps' flows are not in it.
     #[test]
     fn each_count_with_ip_bytes_is_one_packet() {
         let (shared, clock, _platform) = telling_at(T);
-        let mut datagrams = flow(2, None);
+        let mut datagrams = flow(2, Some(UID));
         datagrams.protocol = UDP;
         let mut datagrams6 = flow(3, Some(UID + 1));
         datagrams6.protocol = UDP;
         datagrams6.destination = SocketAddr::from(([0x2001, 0xdb8, 0, 0, 0, 0, 0, 9], 443));
         let tcp = open(&shared, 1);
         tcp.up(&shared, 500, 540);
-        begin(&shared);
+        begin(&shared, &[UID, UID + 1]);
+        let nobodys = shared.record(flow(4, None));
+        let anothers = shared.record(flow(5, Some(UID + 2)));
+        for other in [nobodys, anothers].into_iter().flatten() {
+            other.up(&shared, 100, 140);
+            other.down(&shared, 0, 52);
+        }
         let (Some(udp), Some(udp6)) = (shared.record(datagrams), shared.record(datagrams6)) else {
             unreachable!("open flows are live")
         };
@@ -875,15 +1087,18 @@ pub(super) mod tests {
             let _held = Held::now();
             udp.up(&shared, 161, 189);
         }
-        // An app's own empty datagram, its IP header with an option; then empty ones the engine made.
+        // Empty datagrams: an app's, one the engine made, one as a tunnel's peer may send it, with an IP option.
         udp.up(&shared, 0, 32);
         udp.down(&shared, 0, 28);
-        udp.down(&shared, 0, 56);
+        udp.down(&shared, 0, 32);
+        udp.down_error(&shared, 56);
         udp6.down(&shared, 0, 48);
-        udp6.down(&shared, 0, 96);
+        udp6.down_error(&shared, 96);
+        udp6.down(&shared, 0, 56);
         // A datagram that made no packet for the app.
         udp6.down(&shared, 70_000, 0);
         let rows = end();
+        assert_eq!(status().others, 4);
         tcp.up(&shared, 1, 41);
         assert_eq!(
             rows.iter().map(|r| r.what()).collect::<Vec<_>>(),
@@ -894,19 +1109,16 @@ pub(super) mod tests {
                 (HELD, UDP, 161, 189),
                 (0, UDP, 0, 32),
                 (DOWN, UDP, 0, 28),
+                (DOWN, UDP, 0, 32),
                 (DOWN, ICMP, 0, 56),
                 (DOWN, UDP, 0, 48),
                 (DOWN, ICMPV6, 0, 96),
+                (DOWN, UDP, 0, 56),
             ]
         );
         assert_eq!(
             rows.iter().map(|r| (r.flow, r.uid)).collect::<Vec<_>>(),
-            [
-                [(1, UID); 2].as_slice(),
-                &[(2, NO_UID); 5],
-                &[(3, UID + 1); 2]
-            ]
-            .concat()
+            [[(1, UID); 2].as_slice(), &[(2, UID); 6], &[(3, UID + 1); 3]].concat()
         );
         assert_eq!((rows[1].wall_ms, rows[1].us), (T + 7, 0));
         assert_eq!((rows[2].wall_ms, rows[2].us), (T + 1_507, 1_500_000));
@@ -927,7 +1139,7 @@ pub(super) mod tests {
     fn a_clock_set_back_writes_its_marker_where_the_engines_seconds_begin_anew() {
         let (shared, clock, _platform) = telling_at(T);
         let bytes = open(&shared, 1);
-        begin(&shared);
+        begin(&shared, &[UID]);
         let count_at = |wall: u64| {
             clock.set(wall);
             bytes.up(&shared, 1, 41);
@@ -959,22 +1171,23 @@ pub(super) mod tests {
         let mut untold = super::super::tests::shared();
         untold.clock = clock.clone();
         let bytes = open(&untold, 1);
-        begin(&untold);
+        begin(&untold, &[UID]);
         bytes.up(&untold, 1, 41);
         clock.set(T);
         bytes.up(&untold, 1, 41);
         assert_eq!(end().len(), 2, "no seconds to begin anew");
     }
 
-    /// The guard cannot be held across a wait in a spawned task, as the burst trace's (`labtrace::tests`).
+    /// The guards cannot be held across a wait in a spawned task, as the burst trace's (`labtrace::tests`).
     #[test]
-    fn the_guard_is_not_send() {
+    fn the_guards_are_not_send() {
         trait AmbiguousIfSend<A> {
             fn some_item() {}
         }
         impl<T: ?Sized> AmbiguousIfSend<()> for T {}
         impl<T: ?Sized + Send> AmbiguousIfSend<u8> for T {}
         let _ = <Segment as AmbiguousIfSend<_>>::some_item;
+        let _ = <IcmpError as AmbiguousIfSend<_>>::some_item;
     }
 
     /// A TCP packet for the test below: from `from` to `to`, with `flags` and `payload`, and a header of 32 bytes, as a
@@ -1015,6 +1228,21 @@ pub(super) mod tests {
         Ok(bytes)
     }
 
+    /// Android as the test below plays it: every flow is one app's.
+    struct OneApp;
+
+    impl super::super::Platform for OneApp {
+        fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+            Some(UID)
+        }
+
+        fn protect(&self, _: std::os::fd::RawFd) -> bool {
+            true
+        }
+
+        fn log(&self, _: &[u8]) {}
+    }
+
     /// A direct TCP connection's packets at the tunnel, through the engine's loop, with Android's stack played by the
     /// test: each is one record with its own payload and IP bytes, both ways: the SYN, counted when its server accepted,
     /// one sent again meanwhile not at all; the SYN-ACK, data, the same data sent again, bare acknowledgements, the FINs
@@ -1022,7 +1250,11 @@ pub(super) mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn each_tcp_packet_at_the_tunnel_is_one_record() -> io::Result<()> {
         const UP: u8 = 0;
-        let (state, tunnel, _moving) = a_loop(4_000)?;
+        let (mut state, tunnel, _moving) = a_loop(4_000)?;
+        let Some(shared) = Arc::get_mut(&mut state.shared) else {
+            unreachable!("the loop's alone")
+        };
+        shared.platform = Arc::new(OneApp);
         let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let at = state.shared.addresses;
         let app = SocketAddr::from((at.tun4, 40_000));
@@ -1040,7 +1272,7 @@ pub(super) mod tests {
             let parsed = packet::parse(&buffer[..n]).map_err(|_| io::ErrorKind::InvalidData)?;
             Ok((parsed.source, parsed.destination))
         };
-        begin(&state.shared);
+        begin(&state.shared, &[UID]);
         let mut expected = Vec::new();
         let short = |n: usize| u16::try_from(n).unwrap_or(0);
 

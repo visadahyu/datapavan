@@ -278,7 +278,7 @@ async fn fresh_starts_mark_their_epochs_and_a_datagram_is_one_event_each_way() -
     });
     let parts = quic_hello("quic.lab.example")?;
     // The packet trace beside it tells the held datagram too, by a bit of its own (F2).
-    assert!(packettrace::start(64).on);
+    assert!(packettrace::start(&[APP], 64).is_some());
     send(&fresh_app, 41_004, server, &parts[0]).await?;
     let held = got_back(&fresh_app, &parts[0], Duration::from_millis(300)).await;
     assert!(held.is_err(), "held while the hello is unfinished");

@@ -10,15 +10,16 @@ package org.visadahyu.datapavan.network
  */
 internal object LabTrace {
     /**
-     * The trace's answer to [command] ([LabCommand.Trace.code]) with its [argument], the capacity for a start:
-     * its status, 16 bytes ([LabCommands.status]), or for a drain the lab's file; null where the library has no trace.
+     * The trace's answer to [command] ([LabCommand.Trace.code]) with its [argument], the capacity for a start, and [uids],
+     * the apps the packet trace is started of: its status ([LabCommands.status]), or for a drain the lab's file; null
+     * where the library has no trace.
      */
-    fun call(command: Int, argument: Long = 0): ByteArray? = try {
+    fun call(command: Int, argument: Long = 0, uids: IntArray = IntArray(0)): ByteArray? = try {
         System.loadLibrary("datapavan_network")
-        nativeLabTrace(command, argument)
+        nativeLabTrace(command, argument, uids)
     } catch (e: UnsatisfiedLinkError) {
         null
     }
 
-    private external fun nativeLabTrace(command: Int, argument: Long): ByteArray
+    private external fun nativeLabTrace(command: Int, argument: Long, uids: IntArray): ByteArray
 }

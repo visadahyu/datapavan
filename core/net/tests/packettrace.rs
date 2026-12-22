@@ -23,18 +23,27 @@ use tokio::net::{UdpSocket, UnixDatagram};
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
-/// The app Android names for every flow in the tunnel, and the tool it names on the loopback.
+/// The app Android names for the flows in the tunnel, but for those from [`OTHERS_PORT`], another app's, and from
+/// [`NOBODYS_PORT`], no app's; and the tool it names on the loopback.
 const APP: u32 = 10_731;
+const OTHER: u32 = 0x5a7b_1c3d;
 const TOOL: u32 = 10_732;
+const OTHERS_PORT: u16 = 42_001;
+const NOBODYS_PORT: u16 = 42_002;
 
 /// The tests that run the process's trace, one at a time.
 static PROCESS: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
-struct OneApp;
+struct Apps;
 
-impl Platform for OneApp {
+impl Platform for Apps {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
-        Some(if local.ip().is_loopback() { TOOL } else { APP })
+        match local.port() {
+            _ if local.ip().is_loopback() => Some(TOOL),
+            OTHERS_PORT => Some(OTHER),
+            NOBODYS_PORT => None,
+            _ => Some(APP),
+        }
     }
 
     fn protect(&self, _: RawFd) -> bool {
@@ -141,9 +150,9 @@ async fn each_datagram_at_the_tunnel_is_one_record_across_engines() -> Outcome {
     let closed = UdpSocket::bind("127.0.0.1:0").await?.local_addr()?;
 
     let before = wall();
-    assert!(packettrace::start(1_024).on);
+    assert!(packettrace::start(&[APP], 1_024).is_some());
     let (fd, mut tunnel) = Tunnel::new()?;
-    let first = Engine::start(fd, config(), Arc::new(OneApp), None)?;
+    let first = Engine::start(fd, config(), Arc::new(Apps), None)?;
     for payload in [SAID, &[], &[7], &[7; 160], &[7; 1_472]] {
         tunnel.exchange(41_001, echo, payload).await?;
     }
@@ -175,8 +184,7 @@ async fn each_datagram_at_the_tunnel_is_one_record_across_engines() -> Outcome {
     let last = flows[15];
     let (fd, mut tunnel) = Tunnel::new()?;
     let handover = first.hand_over();
-    let mut next =
-        Engine::start_with(fd, config(), Arc::new(OneApp), None, (Some(handover), None))?;
+    let mut next = Engine::start_with(fd, config(), Arc::new(Apps), None, (Some(handover), None))?;
     tunnel.exchange(41_004, echo, &[7; 20]).await?;
     let file = drained(2).await?;
     assert_eq!(read(&file).0, (true, 0, 1));
@@ -186,7 +194,7 @@ async fn each_datagram_at_the_tunnel_is_one_record_across_engines() -> Outcome {
 
     // One started afresh writes its marker, and its ids start again.
     let (fd, mut tunnel) = Tunnel::new()?;
-    let mut fresh = Engine::start(fd, config(), Arc::new(OneApp), None)?;
+    let mut fresh = Engine::start(fd, config(), Arc::new(Apps), None)?;
     tunnel.exchange(41_005, echo, &[7; 20]).await?;
     while packettrace::status().fill < 3 {
         tokio::time::sleep(Duration::from_millis(10)).await;
@@ -202,6 +210,36 @@ async fn each_datagram_at_the_tunnel_is_one_record_across_engines() -> Outcome {
     Ok(())
 }
 
+/// A trace is of the apps its start names alone: the packets of another app, and of none Android named, carried beside
+/// theirs by the same engine, leave nothing in the file, not their app's UID either, and one number in the status. A
+/// start that names none is refused.
+#[tokio::test]
+async fn another_apps_packets_leave_nothing_but_their_number() -> Outcome {
+    let _turn = PROCESS.lock().await;
+    let echo = udp_echo().await?;
+    assert_eq!(packettrace::start(&[], 1_024), None);
+    let (fd, mut tunnel) = Tunnel::new()?;
+    let mut engine = Engine::start(fd, config(), Arc::new(Apps), None)?;
+    tunnel.exchange(41_001, echo, &[7; 160]).await?;
+    assert_eq!(packettrace::drain(), Vec::<u8>::new(), "none was started");
+    tunnel.carried.clear();
+    assert!(packettrace::start(&[APP], 1_024).is_some());
+    for round in 1..=3 {
+        for port in [OTHERS_PORT, NOBODYS_PORT] {
+            tunnel.exchange(port, echo, &[9; 300]).await?;
+            tunnel.carried.truncate(2 * (round - 1));
+        }
+        tunnel.exchange(41_001, echo, &[7; 160]).await?;
+    }
+    let file = drained(6).await?;
+    let rows = tunnel.held_by(&file, false);
+    assert!(rows.iter().all(|r| r.uid == APP));
+    assert!(!file.windows(4).any(|w| w == OTHER.to_le_bytes()));
+    assert_eq!(packettrace::stop().others, 12);
+    engine.stop();
+    Ok(())
+}
+
 /// A chained app's datagrams, each way through the tool's relay: the records are of the app's own packets at the tunnel,
 /// not of the relay's, which bear its header.
 #[tokio::test]
@@ -210,7 +248,7 @@ async fn each_chained_datagram_at_the_tunnel_is_one_record() -> Outcome {
     let echo = udp_echo().await?;
     let tool = proxy(Settings::default()).await?;
     let (fd, mut tunnel) = Tunnel::new()?;
-    let mut engine = Engine::start(fd, config(), Arc::new(OneApp), None)?;
+    let mut engine = Engine::start(fd, config(), Arc::new(Apps), None)?;
     engine.chain(Some(Chain {
         proxy: tool.address,
         credentials: None,
@@ -219,7 +257,7 @@ async fn each_chained_datagram_at_the_tunnel_is_one_record() -> Outcome {
         udp: true,
         log_destinations: false,
     }));
-    assert!(packettrace::start(1_024).on);
+    assert!(packettrace::start(&[APP], 1_024).is_some());
     for payload in [&[7; 160][..], &[7], &[7; 1_400], &[7; 160]] {
         tunnel.exchange(41_001, echo, payload).await?;
     }
@@ -227,7 +265,7 @@ async fn each_chained_datagram_at_the_tunnel_is_one_record() -> Outcome {
     let file = drained(8).await?;
     let rows = tunnel.held_by(&file, false);
     assert!(rows.iter().all(|r| (r.uid, r.flow) == (APP, rows[0].flow)));
-    packettrace::stop();
+    assert_eq!(packettrace::stop().others, 0);
     engine.stop();
     Ok(())
 }
