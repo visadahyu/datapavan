@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# The tests of the shapes lab's offline tools (lab/shapes/README.md): no device, no network, no traces of real apps.
+# The tests of the shapes lab's offline tools (lab/shapes/README.md): no device, no traces of real apps, and no
+# network but this computer's own.
 #
 #   lab/shapes/test.sh            the Python tools' tests
+#   lab/shapes/test.sh speech     the same, and every speech table made again and compared (a minute; NOT RUN is said where
+#                                 the encoder or the voices are missing or of another version)
 #   lab/shapes/test.sh engine     the same, and the test that the engine's own code keeps the seconds of
 #                                 testdata/engine-seconds.tsv, built in a copy of core/ under a temporary folder with the
 #                                 crates already on this computer (a few minutes, some 2 GB, removed at the end)
@@ -12,9 +15,11 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-case "${1:-}" in "" | engine) ;; *) echo "usage: $0 [engine]" >&2; exit 2 ;; esac
+case "${1:-}" in "" | speech | engine) ;; *) echo "usage: $0 [speech | engine]" >&2; exit 2 ;; esac
 
 python3 -I -B -m unittest discover -s "$HERE" -p 'test_*.py'
+
+if [ "${1:-}" = speech ]; then python3 -I -B "$HERE/speech/speech.py" check; fi
 
 if [ "${1:-}" = engine ]; then
     copy="$(mktemp -d)"

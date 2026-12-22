@@ -1,0 +1,37 @@
+# A made-up conversation of two made-up people, written for this lab: nobody said it. speech.py has a program speak it.
+# side	pause in ms after the last turn's end (below 0: it begins before that end)	text
+A	400	Hello, it is me. Can you hear me well?
+B	500	Yes, very well. Is this about the garden shed?
+A	350	It is. The new door came this morning, and I think they sent us the wrong size.
+B	300	Oh no. How far off is it?
+A	450	About four centimetres too wide. I measured it three times, once with your tape and twice with mine, and all three times it came out the same. The frame is ninety across, and the door is ninety four. So either we plane down the door, or we take the frame out and build a new one, and I would rather not do that before the rain comes.
+B	-300	Right.
+B	600	Could we send it back?
+A	400	We could, but the shop says that a return takes two weeks. The roof is open at that corner, and everything under it would get wet.
+B	700	Let me think about it for a moment. When my sister had her barn done, the same thing happened to her. The carpenter did not touch the door at all. He took the trim off one side of the frame, moved the post over by a hand's width, and put the trim back so that nobody could tell. It took him one afternoon and cost next to nothing. She was so pleased that she had him do the windows as well, and those had been stuck since the winter before. I still have his number somewhere, probably in the blue book by the telephone, and he only lives two villages over. He will ask about the wood, so tell him it is larch, and that it has been standing outside since the spring. If he is busy he may send his son, who is just as good, though he talks a great deal more.
+A	-500	That sounds good.
+A	500	Would you call him, or shall I?
+B	250	I will call him tonight.
+A	300	Thank you. What should I do with the paint?
+B	400	Leave the tins closed until the door is up. It dries out faster than you would think.
+A	600	All right. There is one more thing. Do you remember the old lamp that hung over the work bench?
+B	350	The green one? Of course.
+A	400	I found it behind the ladder. The glass is whole, and the cable looks fine to me, but the switch is gone. I was going to clean it up and hang it by the new door, so that we can find the lock at night. What I do not know is whether it can stay outside in the damp. The label on the back has worn off, and I could only read the last two numbers. I tried it on the kitchen table with a new bulb, and it came on at once and stayed on for the whole of dinner. Then I took it apart to see how it was made. There is a ring of rubber inside that has gone hard, and one of the screws has rusted through, but the rest is brass, and it shines again if you rub it with half a lemon and some salt. My hands still smell of it. So if we get a new ring and a screw, I believe that it would last another thirty years.
+B	-400	Mm.
+B	700	I would not hang it outside without a cover.
+A	300	Why not?
+B	350	Because the water gets in at the top, where the cable goes through. Put it just inside the door, and leave the door open when you need the light.
+A	500	That is easier, yes. I will do that.
+B	400	How is the rest of the garden?
+A	450	The beans are finished. The pumpkins are enormous, and the neighbour's cat sleeps on the largest one every afternoon, because it is warm from the sun.
+B	300	Send me a picture of that!
+A	350	I will. She runs away when she sees me, so it may take a few days.
+B	800	Is there anything I should bring on Sunday?
+A	400	Only the long spirit level, and some patience. And bread, if you pass the bakery.
+B	300	The dark one with the seeds?
+A	250	Yes, please. Two of them.
+B	400	Good. Then I will be there at ten, with the bread and the level, and we will look at the frame together before he comes.
+A	350	Perfect. Drive carefully.
+B	300	I always do. See you on Sunday.
+A	250	See you then. Bye.
+B	300	Bye.

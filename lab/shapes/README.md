@@ -19,6 +19,7 @@ python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py score OUT/*
 python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
 lab/shapes/test.sh                                     the tools' tests, a few seconds
+lab/shapes/test.sh speech                              and every speech table made again, a minute
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
 ```
 
@@ -30,9 +31,23 @@ lab/shapes/test.sh engine                              and the engine's own code
 | [classes.py](classes.py) | The classes of traffic, each with its two labels: steady and small, and carrying audio |
 | [scoring.py](scoring.py) | A session's label and files, and the score table |
 | [intervals.py](intervals.py) | The table's 95 % intervals |
+| [speech/](speech) | The sizes and moments of Opus packets of a conversation nobody had: a made-up script, spoken by a program |
 
 Python with its own library alone, as the repository's other lab tools: the engine does not count packets per second
 yet, so there is no code of its to call, only accounting to follow.
+
+## Speech with nobody's voice
+
+A sender of voice frames needs the sizes a real encoder gives, frame by frame, with its silences. [speech.py](speech/speech.py)
+makes them on the host: [script.tsv](speech/script.tsv), a conversation written for this lab, is spoken by Flite and
+encoded by Opus with frames of 20, 40 and 60 ms, with and without silence suppression and error correction. The script,
+the generator, each table's hash and the first minute of six tables, which the tests read, are kept here; the rest is made
+when needed.
+
+These tables may be public because a program spoke a public text. **Tables of a person's speech would never be:** Opus
+gives each sound its own size, and the sizes of a call's packets have been shown to tell which phrases were said, through
+encryption (Wright et al., "Spot me if you can", IEEE Security and Privacy, 2008). For the same reason the lab records no
+person, and no packet trace is published.
 
 ## What to know before reading a number
 
