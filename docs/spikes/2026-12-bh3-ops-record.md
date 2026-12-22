@@ -5,12 +5,14 @@ DESIGN §13.3's BH3 asks, before the optional mode is built, for a spike after B
 version; does it name BH2's lab app for each of its sessions, and how soon; does the grant last; and what does the
 record hold of the clipboard ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-grant.md), decisions 4 and 7).
 
-**Status: run once on Android 10 to 16 (emulators, run 50950026321, at aefee1b4); a second run is needed for the restart;
-the A40 and Android 17 not run.** With the grant the record names every app on every version, and the grant outlasts an
-update, the reset of unused apps' permissions and hibernation. The record is not the sensor log's double, though: from
-Android 12 it holds a recording only while Android gives it sound, and beside a silenced recording it can name another
-app, so ADR 0060's fit needs the session's silence; Android 10 stamps a use with its end; and the record's last half hour
-can be lost at a restart that is not a clean one (Results).
+**Status: run twice on Android 10 to 16 (emulators; runs 50950026321 at aefee1b4 and 50958187184 at 3060484e). Open:
+Android 10's clean restart, which a run of that version alone is to give; the A40, any phone of Android 12 or later, and
+Android 17 not run.** With the grant the record names every app on every version, and the grant outlasts an update, the
+reset of unused apps' permissions, hibernation and, on 11 to 16, a restart. The record is not the sensor log's double:
+from Android 12 it holds a recording only while Android gives it sound, and beside a silenced recording ADR 0060's fit can
+name another app. A rule that fits by the sound, made from the first run, named 84 of 86 sessions right in the second and
+none wrong; the two it could not name are cameras Android cut before they streamed. What each question's answer is, and
+its limits, are in the Verdict.
 
 ## The questions
 
@@ -77,7 +79,7 @@ reset and from hibernation, and the two fixtures are the control that shows the 
    `lab/sensor-log/build-ops.sh`); the reset of unused apps' permissions, forced as [Android's documentation
    says](https://developer.android.com/topic/performance/app-hibernation) (unused after one second, then the permission
    controller's job 2, at most three times, until the fixtures have lost the microphone); hibernation
-   (`cmd app_hibernation set-state`); and a restart, through Android's power service as a user's is (the first run took
+   (`cmd app_hibernation set-state`); and a restart, through Android's power service (`svc power reboot`; the first run took
    `adb reboot`, which restarts the device under Android: Results). After each: what Android's package service says of the
    grant, then Advanced started again and the record read.
 
@@ -108,7 +110,8 @@ access lies within the session, and that access ended within 1 s of the session'
 whole session is reported beside it. At a session's open an entry fits where it runs. The check first took the record's
 time for the access's start on every version. That was the check's error, not a finding: Android 10 stamps an access that
 ended with its end (Results), so there the start is the time less the duration, and the first run's 0 of 20 on Android 10
-became 19 of 20. The expectation itself, the last access and its duration matching the session, is as it was.
+became 19 of 20 (19 of 20 in the second too). The expectation itself, the last access and its duration matching the
+session, is as it was.
 
 **The fits** (question 5) are told for the reading made at the session's open and close, the only one the product makes,
 and for 250, 500 and 1000 ms after: exactly one app and the right one, exactly one and another, several with the right one
@@ -116,14 +119,15 @@ or without it, none. If the reading at the open or close comes before Android's 
 so, and BH3's build is to read a moment later. Since the first run they are told a second time **by the sound**: from
 Android 12, no app is named for a session while Android gives it silence, and at its close an entry fits where its access
 ended with the session's last stretch of sound, by the silenced states BH2's observer already holds. That rule was made
-from the first run's data and gives its figures below on the same data; the second run is its first test.
+from the first run's data; the second run, which it had not seen, is its test.
 
 ### Where
 
 `.github/workflows/ops-spike.yml`: one build, then one job per version, Android 10 to 16, on a push to `bh3-spike` that
 changes what it runs, or by hand. Each image is pinned by `lab/sensor-log/emulator-images.tsv`; Android 13 is new there,
 with the build its emulator reported in the first run. Android 17 is not run: its emulator does not hold up on GitHub's
-runners ([BH2's record](2026-12-bh2-sensor-log.md), "Where").
+runners ([BH2's record](2026-12-bh2-sensor-log.md), "Where"). One version runs alone by hand (`-f android=10`), or on a
+push whose last commit says so in a line "Ops-spike-versions: 10".
 
 ### The A40 (commands written, not run)
 
@@ -157,50 +161,62 @@ The reset of unused apps' permissions is not forced there: its job goes over eve
 
 ## Results
 
-Run 50950026321 (2026-12-22, at aefee1b4), one emulator per version, from its artifacts (`ops-log-android-N`), read again
-with the check as it now stands (copies; the artifacts are as they came). Every expectation the table leaves out held on
-every version.
+Two runs of 2026-12-22, one emulator per version: the first (50950026321) and the second (50958187184), from their
+artifacts (`ops-log-android-N`), read with the check as it now stands (copies; the artifacts are as they came). Every
+expectation the table leaves out held on every version in both.
 
-| Android | Runs during each session | Matches it within 1 s after | Clipboard as stated | Grant after the update | Grant after the restart |
+| Android | Runs during each session, first and second run | Matches it within 1 s after | Clipboard as stated | Grant after the update | Grant after a restart |
 |---|---|---|---|---|---|
-| 10 | 20 of 20 | **19 of 20** | 4 of 4 | held | held |
-| 11 | 16 of 16 | 16 of 16 | 4 of 4 | held | held |
-| 12 | **15 of 17** | **14 of 17** | 4 of 4 | held | held |
-| 13 | **18 of 20** | **16 of 20** | 4 of 4 | held | held |
-| 14 | **17 of 18** | **16 of 18** | 4 of 4 | held | held by Android's word; **not read by the app** |
-| 15 | **17 of 18** | **15 of 18** | 4 of 4 | held | held |
-| 16 | **17 of 18** | **15 of 18** | 4 of 4 | held | held |
+| 10 | 20 of 20, 20 of 20 | **19 of 20, 19 of 20** | 4 of 4, twice | held, twice | held after `adb reboot`; a clean one not measured |
+| 11 | 16 of 16, 16 of 16 | 16 of 16, 16 of 16 | 4 of 4, twice | held, twice | held, twice |
+| 12 | **15 of 17, 16 of 20** | **14 of 17, 15 of 20** | 4 of 4, twice | held, twice | held, twice |
+| 13 | **18 of 20, 17 of 18** | **16 of 20, 15 of 18** | 4 of 4, twice | held, twice | held, twice |
+| 14 | **17 of 18, 17 of 18** | **16 of 18, 16 of 18** | 4 of 4, twice | held, twice | held in the second; in the first Android said so, the app did not read it |
+| 15 | **17 of 18, 17 of 18** | **15 of 18, 15 of 18** | 4 of 4, twice | held, twice | held, twice |
+| 16 | **17 of 18, 17 of 18** | **15 of 18, 15 of 18** | 4 of 4, twice | held, twice | held, twice |
 
-**Whose each failure is.**
+(The sessions differ in number because Android refuses some of the background's uses, and not the same ones each time.)
 
-- **Android 10's one: Android's.** When an app's state changes while it records (here the screen went off), Android 10
-  gives the access an impossible duration (-1797905661277 ms): it takes the wall clock's time from the time since boot
-  [lab: the two readings of it fit that difference within 3 ms; code: `AppOpsService.java` android10-release,
-  `updateUidProcState`]. The access's time was right. The figure stays in that state's entry until its next use there.
-- **Every other missed session on 12 to 16: Android's.** Each is a recording Android silenced, in part or whole; no session
-  with sound to its end, and no camera, was missed (the next section).
-- **Android 14's restart: the runner's.** Android's package service, read once the system was up and unlocked, said the
-  grant was there. The app gave no reading because its tunnel did not start: Android asked for the VPN consent again [lab:
-  the log after the restart shows its dialog]. The run gives that consent over adb, Android 14 writes such a change to disk
-  up to 30 minutes later [code: `AppOpsCheckingServiceImpl.java` android14-release, `WRITE_DELAY`], and `adb reboot` had
-  restarted the device under it. The run now restarts through Android's power service, and gives the consent again before
-  the app is asked.
-- **BH2's own rows** (reported, not judged): on Android 10 its list left out 6 of 22 recordings, as in BH2; on 13 and 14 the
-  run's first recording came before Android had written the activity's resume, as BH2 saw on 11; on 16 the first recording
-  after the boot was logged 1.08 s after its start, most likely on a runner still busy.
+**Whose each failure is.** The check now says, for each session the entry did not match, what explains it; in both runs
+nothing is left over.
+
+- **Android 10's one, the same in both runs: Android's.** When an app's state changes while it records (here the screen
+  went off), Android 10 gives the access an impossible duration (-1797905661277 ms in the first run): it takes the wall
+  clock's time from the time since boot [lab: two readings of it fit that difference within 3 ms; code:
+  `AppOpsService.java` android10-release, `updateUidProcState`]. The access's time was right. The figure stays in that
+  state's entry until its next use there.
+- **On 12 to 16, 29 of the 31 (15 in the first run, 16 in the second): recordings Android silenced,** in part or whole
+  (question 2). No session with sound to its end was missed.
+- **The other two: cameras Android cut before they streamed,** both on 12 in the second run: opened from the background,
+  cut 33 and 29 ms later, and free again after 364 and 257 ms. The log had them as sessions; the record has nothing, since
+  from Android 12 a camera's use begins with its stream. On 15 and 16 Android cut the background's camera 118 to 151 ms
+  after its open in the second run, after the stream had begun, and the record has those.
+- **Android 14's restart in the first run: the runner's.** Android's package service said the grant was there; the app
+  gave no reading because its tunnel did not start: Android asked for the VPN consent again [lab: the log after the
+  restart shows its dialog]. The run gives that consent over adb, Android 14 writes such a change to disk up to 30 minutes
+  later [code: `AppOpsCheckingServiceImpl.java` android14-release, `WRITE_DELAY`], and `adb reboot` had restarted the
+  device under it. After the second run's clean restart both the consent and the grant were there.
+- **Android 10's restart in the second run: the runner's.** The device never went down: Android 10's shell does not hold
+  `REBOOT`, and the power service refused it [lab: the log's `SecurityException`]. The run waited six minutes for a system
+  that had not left. On 10 the emulator's root now asks for the restart, and a restart that does not begin is said after
+  two minutes.
+- **BH2's own rows** (reported, not judged): on Android 10 its list left out 6 and 7 of 22 recordings, as in BH2, and gave
+  one 3 s late; on 13 and 14 the run's first recordings, one or two, came before Android had written the activity's resume,
+  as BH2 saw on 11; on 16, in the first run, the first recording after the boot was logged 1.08 s after its start, most
+  likely on a runner still busy.
 
 ### 1. Every app's entries
 
 With the grant, `getPackagesForOps(String[])` answered on every version for the microphone, the cameras and the
 clipboard, with every app the shell's own dump listed, none missing and none more. The older form was never needed. The
-running process saw the grant at once, with no restart of the app. A reading took 0.2 to 1.4 ms at the median and 1 to 11
-ms at the 95th percentile, 195 ms at most, on GitHub's emulators.
+running process saw the grant at once, with no restart of the app. A reading took 0.2 to 2.1 ms at the median, 1 to 21
+ms at the 95th percentile and 195 ms at most, on GitHub's emulators.
 
 - **Without the grant,** 10 and 11 refuse (`SecurityException`), and 12 to 16 answer with the caller's own entries alone:
   the fixture got its own microphone entry and no other app's, and Advanced, which never records, an empty answer that
   reads as "no app used the microphone". `checkSelfPermission` was right each time, so the design's rule stands.
 - **The calls' operation** (12 to 16) held one entry after the phone's own call: `com.android.server.telecom`, the
-  system's call service, for 8.9 to 9.6 s; never the phone app. The calls' camera and the wake word's held none.
+  system's call service, for 8.8 to 9.8 s; never the phone app. The calls' camera and the wake word's held none.
   On 10 and 11 the names are not known and the call fails with a `NullPointerException`, which the reader now calls
   `unknown-op`: the product must not ask them there.
 - **The wake word on Android 10 is an ordinary use of the microphone:** the Google app's entry ran as `RECORD_AUDIO`
@@ -208,41 +224,44 @@ ms at the 95th percentile, 195 ms at most, on GitHub's emulators.
 - **What the time means.** From Android 11 an access's time is its start. On Android 10 it is the start while it runs and
   the end after.
 - **Foreground or background** follows Android's own settling times, 30 s on 10 and 5 s from 11 (the dump's
-  `top_state_settle_time`). A camera opened from the background 5 s after Home was recorded as used by the app on the
-  screen until 5.3 to 6 s after Home on 14 to 16, and on 13 to its end, 9 s after Home.
+  `top_state_settle_time`). A use begun in the background 5 s after Home was recorded as the use of an app on the screen
+  until 5 to 6.1 s after Home on 14 to 16, and on 12 and 13, four times, to its end, 9 s after Home.
 
 ### 2. Each session, and how late
 
 The entry shows an app's recording at once: the reading made at the session's open had it on every version for each
 recording Android gave sound from its start. **A camera shows later from Android 12,** when its stream starts, not when it
-opens: first seen 53 to 678 ms after the open (3 to 33 ms on 10 and 11). After a session's end the entry was complete
-within 18 ms, but for one of 227 ms on 15; on 10, whose list missed some sessions, so that no reading was made at their
-end, within 399 ms.
+opens: first seen 48 to 678 ms after the open (3 to 116 ms on 10 and 11). After a session's end the entry was complete
+within 25 ms on 11 to 16, but for five of 39 to 227 ms on 14 and 15; on 10, whose list missed some sessions, so that no
+reading was made at their end, within 443 ms.
 
-**From Android 12 the record follows the sound, not the recording.** Each of the 23 recordings Android silenced in part or
-whole on 12 to 16 ran in the record only while it had sound: none at all for one silenced from its start (or an access of
-0 ms), an end at the moment of the silence, and a new access when the sound came back. On 10 and 11 the record runs
-through the silence. So the last access was the whole session for 8 to 14 of the 17 to 20 sessions on 12 to 16; an app's
-change of state splits it too.
+**From Android 12 the record follows the sound, not the recording.** Each of the 45 recordings Android silenced in part or
+whole on 12 to 16, over both runs, ran in the record only while it had sound: none at all for one silenced from its start
+(or an access of a few milliseconds), an end at the moment of the silence, and a new access when the sound came back. On
+10 and 11 the record runs through the silence (10 of 10). So the last access was the whole session for 8 to 14 of the 17
+to 20 sessions on 12 to 16; an app's change of state splits it too.
 
-**On Android 10 the record sees what the log cannot:** the 6 recordings Android's own list left out all ran in the record.
+**On Android 10 the record sees what the log cannot:** the 13 recordings Android's own list left out all ran in the record.
 
-A use Android refused left no access (4 on 11, 1 on 12).
+A use Android refused left no access (10 in the two runs).
 
 ### 3. The grant
 
 It held on every version where the case exists: across the update (version code 2 to 3), the reset of unused apps'
 permissions (11 to 16; the control, both fixtures, lost the microphone in the same run of the job) and hibernation (12 to
-16; Android said the app was hibernated), and Advanced, once started again, read every app's entries each time. After the
-restart Android's package service said granted on all seven, and the app read with it on six.
+16; Android said the app was hibernated), and Advanced, once started again, read every app's entries each time. It held
+across both kinds of restart too, but for what is not measured on 10 and was not read on 14 in the first run.
 
-**The record itself did not outlast that restart.** After `adb reboot`, which does not go through Android's shutdown, 11,
-12, 13, 15 and 16 held no microphone entry at all, and Android 10 only the first moment of the run. Android writes the
-accesses at most every 30 minutes, and at a clean shutdown where a write is due [code: `AppOpsService.java`
-android14-release, `WRITE_DELAY`, `shutdown`]. So a crash or an empty battery can take up to the last half hour of the
-record; whether a user's own restart keeps it is what the second run asks.
+**The record itself outlasts a clean restart, not an abrupt one.** After the restart through Android's power service (11 to
+16) both fixtures' accesses were there as before, to the millisecond; two of 0 ms came back with no duration (-1). After
+`adb reboot`, which does not go through Android's shutdown, 11, 12, 13, 15 and 16 held no microphone entry at all, and
+Android 10 only the first moment of the run. Android writes the accesses at most every 30 minutes, and at a clean shutdown
+where a write is due [code: `AppOpsService.java` android14-release, `WRITE_DELAY`, `shutdown`]. So a crash or an empty
+battery can take up to the last half hour of the record.
 
 ### 4. The clipboard
+
+The same in both runs:
 
 | | 10 | 11 to 16 |
 |---|---|---|
@@ -258,57 +277,88 @@ the keyboard's line on its page is renewed by every copy the user makes, and fro
 
 ### 5. The sessions and the record side by side
 
-Sessions whose fitting entry was exactly one and the right one, exactly one but **another app's**, several (the right one
-among them), or none:
+**As ADR 0060 has it,** "running now, or its last access and duration matching". Sessions whose fitting entry was exactly
+one and the right one, exactly one but **another app's**, several (the right one among them), or none; the first run's
+figures above the second's:
 
 | Android | Sessions | At the open | 1 s after the open | At the close | 1 s after the close |
 |---|---|---|---|---|---|
 | 10 | 14 | 14, 0, 0, 0 | 13, 0, 1, 0 | 13, 0, 0, 1 | 12, 0, 1, 1 |
+| | 13 | 13, 0, 0, 0 | 12, 0, 1, 0 | 12, 0, 0, 1 | 11, 0, 1, 1 |
 | 11 | 16 | 14, 0, 2, 0 | 12, 0, 4, 0 | 15, 0, 1, 0 | 14, 0, 2, 0 |
+| | 16 | 14, 0, 2, 0 | 13, 0, 3, 0 | 15, 0, 1, 0 | 14, 0, 2, 0 |
 | 12 | 17 | 9, **1**, 0, 7 | 13, **2**, 0, 2 | 14, 0, 0, 3 | 14, **1**, 0, 2 |
+| | 20 | 10, **1**, 0, 9 | 14, **2**, 0, 4 | 15, 0, 0, 5 | 15, **1**, 0, 4 |
 | 13 | 20 | 10, **1**, 0, 9 | 15, **2**, 0, 3 | 16, 0, 0, 4 | 16, **1**, 0, 3 |
+| | 18 | 10, **1**, 0, 7 | 14, **2**, 0, 2 | 15, 0, 0, 3 | 15, **1**, 0, 2 |
 | 14 | 18 | 10, **1**, 0, 7 | 15, **2**, 0, 1 | 16, 0, 0, 2 | 16, **1**, 0, 1 |
+| | 18 | 10, **1**, 0, 7 | 15, **2**, 0, 1 | 16, 0, 0, 2 | 16, **1**, 0, 1 |
 | 15 | 18 | 10, **1**, 0, 7 | 14, **2**, 0, 2 | 15, 0, 0, 3 | 15, **1**, 0, 2 |
+| | 18 | 10, **1**, 0, 7 | 13, **2**, 0, 3 | 15, 0, 0, 3 | 15, **1**, 0, 2 |
 | 16 | 18 | 10, **1**, 0, 7 | 13, **2**, 0, 3 | 15, 0, 0, 3 | 15, **1**, 0, 2 |
+| | 18 | 10, **1**, 0, 7 | 13, **2**, 0, 3 | 15, 0, 0, 3 | 15, **1**, 0, 2 |
 
-**The wrong names** are all of one kind: two apps record at once, Android gives one of them silence, and the only entry
-that runs, or that ended with the session, is the other's. Taken as ADR 0060 has it, "exactly one app's entry fits", the
-log would say of the silenced app's session that Android recorded the other app: a false fact on the screen. (Android 10's
-one "none" is a session its list told 3 s after it began.)
+**The wrong names** are on each of 12 to 16, in both runs, and all of one kind: two apps record at once, Android gives one
+of them silence, and the only entry that runs, or that ended with the session, is the other's. The log would say of the
+silenced app's session that Android recorded the other app: a false fact on the screen. The reading made at the close
+itself named none wrong, but only because the other app's entry still ran at that moment; a quarter of a second later it
+did on 12 and 13, and a second later on all five. (Android 10's one "none" is a session its list told 3 s after it began.)
 
-By the sound (Method), from the same run:
+**The "none" at the open on 12 to 16** are the silenced recordings, and the cameras, each of them: 30 in the first run and
+31 in the second, before their streams began.
 
-| Android | Sessions with sound at some time | Right at the close | Wrong or none | Silent throughout, no app named |
-|---|---|---|---|---|
-| 12 | 15 | 15 | 0 | 2 |
-| 13 | 18 | 18 | 0 | 2 |
-| 14 | 17 | 17 | 0 | 1 |
-| 15 | 17 | 17 | 0 | 1 |
-| 16 | 17 | 17 | 0 | 1 |
+**By the sound** (Method). The first run is the one the rule was made from, the second the one that tests it:
 
-One second after the open the same rule named the right app for every session with sound at that moment but one: on 16,
-a background camera Android had cut by then, which its close named.
+| Android | Sessions with sound or a camera, first and second run | Right at the close | Another app's | None | Silent throughout, no app named |
+|---|---|---|---|---|---|
+| 12 | 15, 18 | 15, 16 | 0, 0 | 0, 2 | 2, 2 |
+| 13 | 18, 17 | 18, 17 | 0, 0 | 0, 0 | 2, 1 |
+| 14 | 17, 17 | 17, 17 | 0, 0 | 0, 0 | 1, 1 |
+| 15 | 17, 17 | 17, 17 | 0, 0 | 0, 0 | 1, 1 |
+| 16 | 17, 17 | 17, 17 | 0, 0 | 0, 0 | 1, 1 |
+
+It named no wrong app at any of the eight moments it was told for, in either run. The second run's two "none" are the
+cameras Android cut before they streamed. One second after the open it had named every session that had sound, or a stream,
+at that moment (70 and 69).
+
+**The limits of that test.** Google's emulator images alone: no phone of Android 12 or later has run it, and a maker may
+arbitrate two recordings, or tell of a silence, otherwise. Two recordings at once were the lab's own two apps, in three
+arrangements; two apps with sound at the same time, which Android allows in some cases, did not occur on 12 to 16 but for
+a moment before a silence, and two cameras at once were not tried. Two sessions whose sound ends within the same second would fit two apps, as they do on 10
+and 11, and are to be told as several.
+
+## Verdict
+
+| Question | 10 | 11 | 12 to 16 |
+|---|---|---|---|
+| 1. Every app's entries with the grant; none of others without it | yes; refused without | yes; refused without | yes; own entries alone without, so only `checkSelfPermission` tells |
+| 2. The lab app named for each session | yes; the duration impossible after a change of state | yes | **not for a recording's silent part, nor a camera cut before its stream** |
+| 3. The grant after an update, a reset, hibernation | yes (an update; Android 10 has no such reset of its own) | yes (no hibernation) | yes |
+| 3. The grant and the record after a clean restart | **not measured** | yes, both | yes, both |
+| 4. The clipboard as ADR 0060 states | yes | yes | yes |
+| 5. ADR 0060's fit, as written | usable: one or several, never wrong | the same | **not usable: it names a wrong app beside a silenced recording** |
+| 5. The fit by the sound | not needed | not needed | usable, tested on new data, on emulators |
 
 ## What the product may rely on
 
 | | 10 | 11 | 12 to 16 |
 |---|---|---|---|
 | Every app's last use, with the grant | yes | yes | yes |
-| The grant after an update, a reset, hibernation | yes (update; the rest not on 10) | yes (no hibernation) | yes |
 | The time shown is the use's | end | start | start |
 | The duration | not after the app's state changed: a negative one is "not known" | the last part of the use, where the app's state changed | the same, and only its part with sound |
-| "In the background" | not for 30 s after the app left the screen | not for 5 s | not for 5 s and a little more; once, on 13, for at least 9 s |
+| "In the background" | not for 30 s after the app left the screen | not for 5 s | not for 5 s, and on 12 and 13 not for a use begun soon after that either |
 | Naming a session's app at its close | yes, by the access's end; two that end together are told as two | yes, the same | yes, **by the sound only** |
 | Naming it at its open | yes | yes | a recording with sound at once; a camera a second later |
 | A recording given silence | in the record | in the record | **not in the record: it never names that session's app** |
-| The record after a restart | not its last half hour, if the restart was not a clean one | the same | the same |
+| A camera Android cut before it streamed | not seen (a camera's use begins at its open there) | the same | **not in the record** |
+| The record's last half hour after an abrupt restart | lost | lost | lost |
 
-What follows for BH3's build, for the maintainer to weigh against ADR 0060:
+What follows for BH3's build; a proposed amendment of ADR 0060 is with the maintainer, whose decision it is:
 
 1. From Android 12, a session is named from the record only by its stretches with sound; a silenced one keeps its inferred
-   candidates, and the screen says that Android's record holds no use where it gave the recording silence. Decision 4's
-   "Where exactly one app's entry fits the session" does not say so, and by it alone the log would name a wrong app.
-2. The network part reads once more about a second after a camera opens, or names a camera's app at its close only.
+   candidates, and the screen says that Android's record holds no use where it gave the recording silence.
+2. The network part reads once more about a second after a camera opens, or names a camera's app at its close only; a
+   camera session with no entry keeps its inferred candidates.
 3. The audit's page says "ended" beside Android 10's times and "started" beside the others', shows no duration that is
    negative, and does not say that a use was "in the foreground" as a fact: Android may still call an app that has just
    left the screen so.
@@ -323,13 +373,11 @@ it; whether the ADR's words change is the maintainer's to decide.
 
 ## Not checked
 
-- Android 17, and phones: Google's emulator images only, until the A40 runs.
-- A clean restart, as a user makes one: the second run's, with whether the record outlasts it; and the app's own reading of
-  the grant after a restart on Android 14.
-- The rule by the sound on data other than the run it was made from: the second run's too.
+- Android 17, and phones: Google's emulator images only. The A40 is Android 11, so even its run leaves the rule by the
+  sound to be tried on a maker's phone of Android 12 or later.
+- A clean restart on Android 10: the grant, and whether the record outlasts it. The next run's, of that version alone.
 - Android 10's reset of unused apps' permissions, which Google Play services brings to it [doc: the page above]: the
   shell cannot force it, and the lab's images were not checked for it.
 - An app hibernated or reset after months: the run forces both, with a threshold of one second.
-- A restart that is not a clean one: whether the record's last minutes survive a battery pulled.
 - The grant given moments before a restart: on Android 10 the opwatch probe once lost it (`lab/opwatch-probe/run.sh`,
   2026-12-10); here it is minutes old.
