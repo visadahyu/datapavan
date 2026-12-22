@@ -761,6 +761,21 @@ filter_of() {
     fi
 }
 
+# A tunnel that comes up within five minutes of an install has its routes in halves, and makes them whole by a setup of its own once
+# they are past, in whatever case runs then: 15 ms without the VPN in "wiped-held" on Android 15 and one datagram in "given-up" on
+# 10, both of run 51185442326 and both five minutes after "forced-launcher"'s update. A case that ends the network part's process
+# waits until they are past; the death after an update's return is that update's own case.
+SETTLES=310
+install_settled() {
+    local age
+    [ -z "${HANDOVER_QUICK:-}" ] || return 0
+    age=$(ad shell "echo \$((\$(date +%s) - \$(stat -c %Y \$(pm path $ADVANCED | sed -n '1s/^package://p'))))" | tr -d '\r')
+    [[ "$age" =~ ^[0-9]+$ ]] || die "when Advanced was last installed cannot be read: $age"
+    [ "$age" -lt "$SETTLES" ] || return 0
+    say "$1: Advanced was installed $age s ago: the case waits until its routes are made whole for good"
+    pause $((SETTLES - age))
+}
+
 # What a case needs before it begins, with the tunnel as a user or Android starts it: the tunnel up, and its routes whole, which an
 # install of the case before left in halves; the case that makes them whole needs them so.
 ready() {
@@ -769,6 +784,7 @@ ready() {
         start_tunnel
         in_sight
     fi
+    case ${DOES[$1]} in death | offon | loop | unkept | early | wiped | held) [ "$1" = death-again ] || install_settled "$1" ;; esac
     [ "${DOES[$1]}" = whole ] || routes_are whole || make_whole
 }
 the_case() {
