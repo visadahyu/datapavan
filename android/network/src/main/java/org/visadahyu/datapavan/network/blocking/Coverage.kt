@@ -18,6 +18,9 @@ object Coverage {
      */
     const val UNNAMED = -1
 
+    /** The [apps] covered, with every flow without a name where [unnamed]. */
+    fun with(apps: Set<Int>, unnamed: Boolean): Set<Int> = if (unnamed) apps + UNNAMED else apps
+
     /** Google Play services, whose UID is never covered (Firebase may send through it: a limit the lab measures). */
     const val PLAY_SERVICES = "com.google.android.gms"
 

@@ -45,11 +45,14 @@ object Tallies {
     /** One app's count for one row: lookups answered with no address apart from connections refused, since [sinceMs]. */
     data class Tally(val uid: Int, val host: String, val lookups: Long, val connections: Long, val sinceMs: Long)
 
-    /** The engine's lines, `uid<TAB>host<TAB>lookups<TAB>connections<TAB>sinceMs`; a line that is not one is skipped. */
+    /**
+     * The engine's lines, `uid<TAB>host<TAB>lookups<TAB>connections<TAB>sinceMs`; a line that is not one is skipped. The UID is
+     * written unsigned: 4,294,967,295 is [Coverage.UNNAMED]'s, what was blocked in flows Android named no app for (ADR 0066).
+     */
     fun parse(text: String): List<Tally> = text.lineSequence().mapNotNull { line ->
         val columns = line.split('\t')
         if (columns.size != 5) return@mapNotNull null
-        val uid = columns[0].toIntOrNull() ?: return@mapNotNull null
+        val uid = columns[0].toUIntOrNull()?.toInt() ?: return@mapNotNull null
         val lookups = columns[2].toLongOrNull() ?: return@mapNotNull null
         val connections = columns[3].toLongOrNull() ?: return@mapNotNull null
         val since = columns[4].toLongOrNull() ?: return@mapNotNull null
