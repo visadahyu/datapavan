@@ -68,6 +68,16 @@ answers no dialog, and it refuses to start when the phone is not at rest. It dif
 - **Less is kept:** no address but the lab's own, no package or UID of another app (a count of their flows alone), no serial and
   no time of day from the phone (`lab/redact-phone.awk`, `scripts/check-lab-privacy.py`).
 
+**With the maintainer beside the phone** (the amendment of 2026-12-22; [M6's pre-registration](M6-PREREGISTRATION.md), "Sessions with the
+maintainer beside the phone"): three behaviours need a person's tap on the lab's fixture, and `lab/run-phone-attended.sh visit --phone MODEL`
+runs them, two sessions each, in one visit: `loopback`'s part `no-internet`, `appops-closed` and `indicators`. No row has come of it yet. The
+script says what to do and waits until it sees it done; it taps nothing. It shares its code with `lab/run-phone.sh` (`lab/phone-lib.sh`), whose
+sessions it leaves as they were. The lab's apps get the permissions the behaviour needs and lose them with their removal; for `indicators` one
+made-up contact and one picture of a pixel are put on the phone and removed. No setting is changed. Never read: SMS, the call log, the clipboard,
+and any contact or picture but the lab's. The microphone is open for 24 seconds in a visit, 48 at most if sessions are made again. What such a
+row holds beside the emulators' of the same behaviour is in its `measured`: the history asked for the fixture alone, three reads in place of
+six, the readings that fell inside the microphone's time, and a person's answers, named as such.
+
 **The apps** live in [`lab/`](../../lab), outside the product's build, and are built with the SDK's build tools
 alone, signed with a throwaway key made for each build. They are never shipped, and `scripts/check.sh` fails if
 a release APK or bundle holds one of their classes.
@@ -77,8 +87,11 @@ a release APK or bundle holds one of their classes.
 - The same probe built as a second app, `org.visadahyu.lab.gapsprobe.peer`: the loopback behaviour needs two
   apps that may open sockets, and the fixture may not.
 - `lab/gaps-fixture` (`org.visadahyu.lab.gapsfixture`, "Gaps fixture (lab)"). It checks first that it runs on an
-  emulator (`ro.boot.qemu` or `ro.kernel.qemu`, and the hardware name) and stops otherwise, unless it was built
-  with `--lab-phone`; then it shows the device and waits to be confirmed. It reads only synthetic data that the
+  emulator (`ro.boot.qemu` or `ro.kernel.qemu`, and the hardware name) and stops otherwise. (For a lab phone, `build.sh
+  --lab-phone` builds another app under the same name, from sources of its own in `lab/gaps-fixture/phone`: it shows the device
+  and waits to be confirmed, holds three permissions, contacts, storage and the microphone, and asks for the lab's own contact and
+  picture alone. Its build fails if it asks for another permission, calls a method of Android's that is not on the list of
+  `check-phone-build.py`, or asks a provider without the lab's own account and file name.) It reads only synthetic data that the
   run puts there (a contact under a lab account, a call and an SMS through the emulator's console, an image, a
   clip), and records only that each read happened and how many items it returned. The microphone records one
   second into memory, which is then dropped. It holds no INTERNET permission.
