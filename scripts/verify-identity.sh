@@ -180,10 +180,20 @@ run_mark=$(log_mark)
 "$ROOT/scripts/identity-probe/build.sh" >/dev/null
 adb uninstall "$PROBE" >/dev/null 2>&1 || true
 adb install -r "$ROOT/build/identity-probe/identity-probe.apk" >/dev/null
-clear_log
-start_w -n "$PROBE/$PROBE.ProbeActivity" --es label verify-identity >/dev/null
-within 60 probe_done || fail "the probe did not finish in 60 s"
-probe=$(adb logcat -d -s "$PROBE_TAG:I" | sed -n "s/.*$PROBE_TAG: //p" | tr -d '\r')
+# Android's log can lose a line without a word (run 51161163036: the last one): the probe says how many it wrote, and is
+# asked again, twice at most, where they are not all there.
+probe=""
+for try in 1 2 3; do
+    clear_log
+    start_w -n "$PROBE/$PROBE.ProbeActivity" --es label verify-identity >/dev/null
+    within 30 probe_done || { echo "note: the probe's last line was not in the log within 30 s (try $try)"; continue; }
+    probe=$(adb logcat -d -s "$PROBE_TAG:I" | sed -n "s/.*$PROBE_TAG: //p" | tr -d '\r')
+    wrote=$(sed -n 's/^lines=\([0-9]*\) done$/\1/p' <<<"$probe")
+    [ "$(grep -c . <<<"$probe")" != "$((wrote + 1))" ] || break
+    echo "note: the log holds $(($(grep -c . <<<"$probe") - 1)) of the probe's $wrote lines (try $try)"
+    probe=""
+done
+[ -n "$probe" ] || fail "the probe's lines were not whole in Android's log in three tries"
 
 # 1. The partitions' builds as the probe reads them, and no card of another build.
 build_of() {
