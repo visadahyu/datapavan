@@ -9,11 +9,12 @@ The log is text, tab-separated; its times are microseconds since the plan's star
     m US SIZE               a datagram a quarter second before the plan's start, and one after its end: where the log and a
                             trace meet, in a session without datagrams too. Their sizes come from the plan's hash
     clock WALL_MS BOOT_US   both clocks, read together: once at the plan's start, once at its end
+    w US HELD               whether the app held a wake lock, 1 or 0: once at the plan's start, once at its end
     s US INDEX              the plan's INDEX-th p line (from 0) handed to its socket, the time read just before
     k US INDEX              left out: the app came to it more than LATE_MS late, as after a sleep of the phone
     f US INDEX WORD         the socket refused it
     r US CHANNEL SIZE       an answer the plan's reply line asked for
-    d CHANNEL COUNT BYTES   what the app received on a channel over the session
+    d CHANNEL COUNT BYTES   what the app received on a channel, up to the second mark
     end LINES               the lines before it
 
 A label comes from what was sent, not from what the plan wanted: a session whose phone slept has its label cut there.
@@ -42,6 +43,7 @@ class Log:
     plan: str = ""
     family: str = ""
     marks: list = field(default_factory=list)  # (us, size)
+    awake: list = field(default_factory=list)  # (us, held)
     clocks: list = field(default_factory=list)  # (wall ms, boot us)
     sent: list = field(default_factory=list)  # (us, index)
     late: list = field(default_factory=list)
@@ -67,6 +69,9 @@ def parse(text):
             elif kind == "m":
                 us, size = v
                 log.marks.append((int(us), int(size)))
+            elif kind == "w":
+                us, held = v
+                log.awake.append((int(us), {"0": False, "1": True}[held]))
             elif kind in ("s", "k"):
                 us, index = v
                 (log.sent if kind == "s" else log.late).append((int(us), int(index)))
@@ -81,10 +86,10 @@ def parse(text):
                 log.received[channel] = (int(count), int(size))
             else:
                 raise LogError(f"not a line of a log: {line}")
-    except (ValueError, TypeError) as e:
+    except (ValueError, TypeError, KeyError) as e:
         raise LogError(f"not a line of a log: {line}") from e
-    if not (log.session and log.plan and log.family) or len(log.clocks) != 2 or [m[0] > 0 for m in log.marks] != [False, True]:
-        raise LogError("without its session, plan, family, both clocks or both marks")
+    if not (log.session and log.plan and log.family) or len(log.clocks) != 2 or [m[0] > 0 for m in log.marks] != [False, True] or len(log.awake) != 2:
+        raise LogError("without its session, plan, family, both clocks, both marks or both words on the wake lock")
     return log
 
 
@@ -92,6 +97,8 @@ def check(log, plan):
     """Refuses a log that is not this plan's, or that does not account for each of the app's sends once."""
     if log.session != plan.session or log.plan != plan.sha256():
         raise LogError("the log is of another plan")
+    if len({held for _, held in log.awake}) > 1:
+        raise LogError("a wake lock held for a part of the session")
     if [size for _, size in log.marks] != mark_sizes(log.plan):
         raise LogError("marks of another size")
     told = sorted([i for _, i in log.sent] + [i for _, i in log.late] + [i for _, i, _ in log.failed])
@@ -178,11 +185,11 @@ def within(trace, fit, plan, before_ms=2000):
 
 
 def label(log, plan, fit, split, uid, files, condition=None):
-    """The session's label for scoring.py, its times moved to the trace's clock by the match."""
+    """The session's label for scoring.py, its times moved to the trace's clock by the match. A wake lock is a condition."""
     ms = lambda us: max(0, (us + fit.offset_us) // 1000)
     return {
         "format": 1, "session": plan.session, "class": plan.name, "split": split, "family": log.family,
-        "condition": {**plan.detail, **(condition or {})}, "uid": uid, "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
+        "condition": {**plan.detail, **({"awake": "yes"} if log.awake and log.awake[0][1] else {}), **(condition or {})}, "uid": uid, "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
         "steady_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.STEADY)],
         "audio_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.AUDIO)], "files": files,
     }

@@ -21,6 +21,11 @@ final class ShapesLabLog {
         line("clock\t" + clock.wallMs() + "\t" + clock.nanos() / 1000);
     }
 
+    /** Whether the app held a wake lock at this moment. */
+    synchronized void awake(long us, boolean held) {
+        line("w\t" + us + "\t" + (held ? 1 : 0));
+    }
+
     /** A mark sent before or after the session's own time. */
     synchronized void mark(long us, int size) {
         line("m\t" + us + "\t" + size);

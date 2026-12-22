@@ -41,6 +41,7 @@ class Log(unittest.TestCase):
         self.assertEqual(log.clocks, [(1_800_000_005_000, 5_000_000), (1_800_000_008_000, 8_000_000)])
         self.assertEqual(([i for _, i in log.sent], [i for _, i in log.late], log.failed), ([0, 2, 4, 5, 6, 7, 8, 9], [10, 11, 12], [(40_000, 3, "IOException")]))
         self.assertEqual((log.replies, log.received), ([(1_990_000, "u", 35)], {"u": (12, 3456)}))
+        self.assertEqual(log.awake, [(3, True), (3_000_001, True)])
         self.assertEqual([size for _, size in log.marks], applog.mark_sizes(self.plan.sha256()))
         applog.check(log, self.plan)
 
@@ -52,7 +53,9 @@ class Log(unittest.TestCase):
         label = applog.label(self.log, self.plan, applog.Match(7_250_400, 0, 0, []), "training", 5, [], {"screen": "off"})
         self.assertEqual((label["from_ms"], label["to_ms"]), (7250, 10250))
         self.assertEqual((label["steady_ms"], label["audio_ms"]), ([[7250, 7310], [8250, 8290]], [[7250, 8290]]))
-        self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"screen": "off"}))
+        self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"awake": "yes", "screen": "off"}))
+        self.log.awake = [(3, False), (4, False)]
+        self.assertEqual(applog.label(self.log, self.plan, applog.Match(0, 0, 0, []), "training", 5, [])["condition"], {})
 
     def test_the_apps_constants_are_these(self):
         with open(os.path.join(HERE, "..", "shapes-app", "src", "org", "visadahyu", "lab", "shapesapp", "ShapesLabPacer.java"), encoding="utf-8") as f:
@@ -67,12 +70,13 @@ class Log(unittest.TestCase):
 
     def test_refused(self):
         for old, new in (("shapes-log\t1", "shapes-log\t2"), ("end\t", "end\t1"), ("s\t0\t0\n", ""), ("family\tjvm", "s\t0\t0"), ("s\t20000\t2", "s\t20000"),
-                         ("s\t20000\t2", "sk\t20000\t2"), ("s\t20000\t2", "s\tx\t2"), ("s\t20000\t2", "clock\t1\t1"), ("s\t20000\t2", "session\tother"), ("m\t-250001", "m\t250001")):
+                         ("s\t20000\t2", "sk\t20000\t2"), ("s\t20000\t2", "s\tx\t2"), ("s\t20000\t2", "clock\t1\t1"), ("s\t20000\t2", "session\tother"), ("m\t-250001", "m\t250001"), ("w\t3\t1\n", "r\t3\tu\t1\n"),
+                         ("w\t3\t1", "w\t3\tyes")):
             self.assertIn(old, self.text)
             with self.assertRaises(LogError, msg=f"{old!r} {new!r}"):
                 applog.parse(self.text.replace(old, new, 1))
         for change in (lambda log: log.sent.pop(), lambda log: log.sent.append((9, 0)), lambda log: log.late.append((9, 1)), lambda log: setattr(log, "plan", "0" * 64),
-                       lambda log: setattr(log, "session", "other"), lambda log: log.marks.reverse()):
+                       lambda log: setattr(log, "session", "other"), lambda log: log.marks.reverse(), lambda log: log.awake.__setitem__(1, (9, False))):
             log = applog.parse(self.text)
             change(log)
             with self.assertRaises(LogError):
@@ -269,7 +273,7 @@ class Peer(unittest.TestCase):
             while got < 5500:
                 got += len(s.recv(5500 - got))
         log = applog.Log()
-        words = ["shapes-log\t1", "session\tt-1", f"plan\t{plan.sha256()}", "family\ttest", "clock\t1\t1", "clock\t2\t2"]
+        words = ["shapes-log\t1", "session\tt-1", f"plan\t{plan.sha256()}", "family\ttest", "clock\t1\t1", "clock\t2\t2", "w\t0\t0", "w\t1\t0"]
         words += [f"m\t{us}\t{size}" for us, size in zip((-1, 1), applog.mark_sizes(plan.sha256()))]
         log = ("\n".join(words) + f"\nend\t{len(words)}\n").encode()
         control.sendall(f"log {len(log)}\n".encode() + log)

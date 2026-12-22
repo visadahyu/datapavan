@@ -316,7 +316,7 @@ class CommandLine(unittest.TestCase):
             plan = plans.parse(f.read())
         trace, log = synthetic.play(plan)
         trace.synthetic = False
-        lines = ["shapes-log\t1", f"session\t{plan.session}", f"plan\t{plan.sha256()}", "family\tshell", "clock\t1\t1", "clock\t2\t2"]
+        lines = ["shapes-log\t1", f"session\t{plan.session}", f"plan\t{plan.sha256()}", "family\tshell", "clock\t1\t1", "clock\t2\t2", "w\t0\t0", "w\t9\t0"]
         marks = list(zip((-100, 40_100_000), applog.mark_sizes(plan.sha256())))
         lines += [f"m\t{us}\t{size}" for us, size in marks] + [f"s\t{us}\t{i}" for us, i in log.sent]
         before, after = (Packet(us + 1000, trace.wall_start + us // 1000, 1, APP, False, size, size + 28) for us, size in marks)

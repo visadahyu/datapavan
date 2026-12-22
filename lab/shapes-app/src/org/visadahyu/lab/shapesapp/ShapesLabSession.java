@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
@@ -34,21 +35,23 @@ final class ShapesLabSession {
 
     private final InetSocketAddress peer;
     private final ShapesLabClock clock;
+    private final BooleanSupplier awake;
     private final ShapesLabLog log = new ShapesLabLog();
     private final AtomicLong[] counts = new AtomicLong[2 * ShapesLabPlan.CHANNELS.length()];
     private volatile boolean over;
 
-    private ShapesLabSession(InetSocketAddress peer, ShapesLabClock clock) {
+    private ShapesLabSession(InetSocketAddress peer, ShapesLabClock clock, BooleanSupplier awake) {
         this.peer = peer;
         this.clock = clock;
+        this.awake = awake;
         Arrays.setAll(counts, i -> new AtomicLong());
     }
 
-    /** Plays the session `name`; one line on how it went. */
-    static String play(InetSocketAddress peer, String name, String family, ShapesLabClock clock)
+    /** Plays the session `name`; `awake` says whether a wake lock is held when asked. One line on how it went. */
+    static String play(InetSocketAddress peer, String name, String family, ShapesLabClock clock, BooleanSupplier awake)
             throws IOException, GeneralSecurityException, InterruptedException {
         if (name == null || !name.matches("[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}")) throw new IllegalArgumentException("not a session's name");
-        return new ShapesLabSession(peer, clock).play(name, family);
+        return new ShapesLabSession(peer, clock, awake).play(name, family);
     }
 
     private String play(String name, String family) throws IOException, GeneralSecurityException, InterruptedException {
@@ -86,6 +89,7 @@ final class ShapesLabSession {
             mark(datagrams, start, start - START_AFTER / 2, markSize(answer[2], 0));
             ShapesLabPacer.waitUntil(clock, start);
             log.clock(clock);
+            log.awake((clock.nanos() - start) / 1000, awake.getAsBoolean());
             List<Thread> players = new ArrayList<>();
             for (char channel : plan.used.toCharArray()) {
                 Socket stream = streams[ShapesLabPlan.CHANNELS.indexOf(channel)];
@@ -95,13 +99,15 @@ final class ShapesLabSession {
             threads.addAll(players);
             for (Thread player : players) player.join();
             ShapesLabPacer.waitUntil(clock, start + plan.seconds * 1_000_000_000L);
-            over = true;
             log.clock(clock);
+            log.awake((clock.nanos() - start) / 1000, awake.getAsBoolean());
+            // The peer's last sends may come a little after their time: they count until the mark.
+            mark(datagrams, start, start + plan.seconds * 1_000_000_000L + START_AFTER / 2, markSize(answer[2], 4));
+            over = true;
             for (char channel : plan.used.toCharArray()) {
                 int at = 2 * ShapesLabPlan.CHANNELS.indexOf(channel);
                 log.received(channel, counts[at].get(), counts[at + 1].get());
             }
-            mark(datagrams, start, start + plan.seconds * 1_000_000_000L + START_AFTER / 2, markSize(answer[2], 4));
             // The session's own seconds end before the log's bytes cross the tunnel.
             ShapesLabPacer.waitUntil(clock, start + plan.seconds * 1_000_000_000L + 2 * START_AFTER);
             byte[] kept = ascii(log.end());

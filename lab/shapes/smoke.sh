@@ -8,7 +8,7 @@
 #
 # API: of an installed google_apis x86_64 image. The emulator is made anew, with 4 GB, under build/shapes-smoke/apiAPI, and
 # stopped at the end; an earlier run there is refused. ADB_PORT (5580) and PEER_PORT (18850, and the three after it) move its
-# ports, for two at once; CORES, as "0-5", keeps the emulator to those CPUs.
+# ports, for two at once; CORES, as "0-5", keeps the emulator to those CPUs; AWAKE=1 has the sender hold a wake lock.
 set -euo pipefail
 
 [[ ${1:-} =~ ^[0-9]+$ ]] || { sed -n '3,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -60,7 +60,7 @@ for _ in $(seq 20); do ! grep -q 'peer ready' "$W/peer.log" || break; sleep 0.5;
 grep 'peer ready' "$W/peer.log"
 
 while read -r name <&3; do
-    a shell am start -n org.visadahyu.lab.shapesapp/.ShapesLabActivity --es peer "10.0.2.2:$PEER" --es session "$name" >/dev/null
+    a shell am start -n org.visadahyu.lab.shapesapp/.ShapesLabActivity --es peer "10.0.2.2:$PEER" --es session "$name" ${AWAKE:+--ez awake true} >/dev/null
     for _ in $(seq $((SECONDS_EACH + 60))); do
         ! grep -qxF "session whole: $name" "$W/peer.log" || break
         sleep 1

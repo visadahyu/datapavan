@@ -49,8 +49,9 @@ every class: it takes a plan from its peer and sends made-up bytes at the plan's
 one TLS. It is not told what the plan stands for, and nothing in it depends on the class. `plans --over tls` moves a
 class to another transport, so that none is told by that either.
 
-It talks only to the address it is started with, a literal private or loopback one, and asks for INTERNET and for what a
-foreground service needs. It records nothing and keeps nothing on the phone: its log goes to the peer when the session is over.
+It talks only to the address it is started with, a literal private or loopback one, and asks for INTERNET, for what a
+foreground service needs, and for a wake lock. The lock is a condition of its own: only a start with `--ez awake true` takes it,
+as an app in a call would, and the label then says so. Without it a phone that sleeps pauses the sender. It records nothing and keeps nothing on the phone: its log goes to the peer when the session is over.
 
 **The label comes from the log,** from what was sent and when, not from the plan. Sends are timed from the session's start,
 so a late one moves none after it. One that is more than 200 ms late, as after a sleep of the phone, is left out and logged so,

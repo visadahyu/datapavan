@@ -122,12 +122,14 @@ final class ShapesLabTest {
         long start = clock.now;
         log.mark(-250_001, ShapesLabSession.markSize(sha256, 0));
         log.clock(clock);
+        log.awake(3, true);
         ShapesLabPacer.play(plan, 'u', clock, start, size -> {
             if (size == 77) throw new IOException();
         }, log);
         log.reply(1_990_000, 'u', 35);
         ShapesLabPacer.waitUntil(clock, start + plan.seconds * 1_000_000_000L);
         log.clock(clock);
+        log.awake(3_000_001, true);
         log.received('u', 12, 3456);
         log.mark(3_250_002, ShapesLabSession.markSize(sha256, 4));
         String kept = log.end();
@@ -170,7 +172,7 @@ final class ShapesLabTest {
         for (String bad : new String[] {null, "", ".hidden", "a/b", "../x", "a b", "a\n", "x".repeat(81)}) {
             refused(() -> {
                 try {
-                    ShapesLabSession.play(ShapesLabAddress.parse("127.0.0.1:1024"), bad, "jvm", new Hand());
+                    ShapesLabSession.play(ShapesLabAddress.parse("127.0.0.1:1024"), bad, "jvm", new Hand(), () -> false);
                 } catch (IOException | java.security.GeneralSecurityException | InterruptedException e) {
                     throw new AssertionError("tried to connect for " + bad, e);
                 }

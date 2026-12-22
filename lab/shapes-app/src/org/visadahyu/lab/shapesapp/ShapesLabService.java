@@ -6,13 +6,15 @@ import android.app.NotificationManager;
 import android.app.Service;
 import android.content.Intent;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * Plays one session at a time in the foreground, and says on logcat, under ShapesLab, when it begins and how it ends. It holds no
- * wake lock, so a phone that sleeps pauses it, and its log says so.
+ * Plays one session at a time in the foreground, and says on logcat, under ShapesLab, when it begins and how it ends. Only
+ * where the start asked for it does it hold a wake lock, for the session alone; else a phone that sleeps pauses it. The log
+ * says which it was, as Android says it at the session's start and end.
  */
 public final class ShapesLabService extends Service {
     private static final String TAG = "ShapesLab";
@@ -41,6 +43,7 @@ public final class ShapesLabService extends Service {
                 .setContentTitle("The shapes lab is sending").build());
         String peer = intent == null ? null : intent.getStringExtra("peer");
         String session = intent == null ? null : intent.getStringExtra("session");
+        boolean awake = intent != null && intent.getBooleanExtra("awake", false);
         // The next session may be asked for as the last one ends, once the peer has its log.
         try {
             if (playing != null) playing.join(3_000);
@@ -51,13 +54,18 @@ public final class ShapesLabService extends Service {
             Log.i(TAG, "session=" + session + " result=refused error=another-is-playing");
             return START_NOT_STICKY;
         }
+        PowerManager.WakeLock lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "shapeslab:session");
+        lock.setReferenceCounted(false);
         playing = new Thread(() -> {
             try {
+                // The bound is for a session that never ends: the longest a plan may ask for, and an hour.
+                if (awake) lock.acquire(25 * 3_600_000L);
                 Log.i(TAG, "session=" + session + " result=begun");
-                Log.i(TAG, "session=" + session + " result=ok " + ShapesLabSession.play(ShapesLabAddress.parse(peer), session, "shell", CLOCK));
+                Log.i(TAG, "session=" + session + " result=ok " + ShapesLabSession.play(ShapesLabAddress.parse(peer), session, "shell", CLOCK, lock::isHeld));
             } catch (Exception e) {
                 Log.i(TAG, "session=" + session + " result=failed error=" + e.getClass().getSimpleName() + " " + e.getMessage());
             }
+            if (lock.isHeld()) lock.release();
             stopSelf(id); // not where a later session was asked for
         }, "shapes-session");
         playing.start();

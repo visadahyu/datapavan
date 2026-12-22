@@ -6,7 +6,9 @@
 
     It records nothing, reads nothing of the phone, and stores nothing: its log goes to the peer when a session ends. It
     talks only to the address it is started with, a literal private or loopback one (ShapesLabAddress). It holds INTERNET, and what a
-    foreground service of the kind dataSync needs, so that a session goes on with the screen off.
+    foreground service of the kind dataSync needs, so that a session goes on with the screen off. WAKE_LOCK keeps the processor awake through a session, as an app in a call
+    does; it is a condition of its own, used only where the start command asks for it (the extra "awake"), and the log
+    says whether it was held. Without it a phone that sleeps pauses the sender.
 
     It targets API 36: from 37 an app needs a permission of its own to reach the local network, where the peer is.
 -->
@@ -16,6 +18,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application android:label="Shapes sender (lab)" android:hasCode="true" android:allowBackup="false">
         <!-- Started by adb alone: only a caller that holds DUMP may, which the shell does and no installed app can. -->
