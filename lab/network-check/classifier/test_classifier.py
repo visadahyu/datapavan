@@ -350,6 +350,18 @@ class Rule(unittest.TestCase):
             self.assertNotIn("not_every_time", found)
             self.assertNotIn("not_told_apart_from", found)
 
+    def test_servers_where_a_name_is_refused(self):
+        """Where only the tested name was shown, its silence is no word against a server that passes elsewhere."""
+        found = looked(of(made.SILENT, "tls-x"))
+        self.assertEqual((found["address"].verdict, found["port"].verdict), (rule.NOT_SEEN, rule.NOT_SEEN))
+
+    def test_a_name_where_its_places_pass_nowhere_else(self):
+        """Nothing followed the failure, and one place's port, or its server, was not seen to pass: it may be that."""
+        name = any_of(of(made.SILENT, "tls-x"), of(made.SKIPPED, "tls", "http", "quic", "lines", part="after"))
+        self.only(name, "tls-name")
+        for more in (of(made.SKIPPED, "tls-c", "tls-e", port=8443), of(made.SKIPPED, "tls-c", "tls-e", "http-x", host="a")):
+            self.assertEqual(looked(any_of(more, name))["tls-name"].verdict, UNKNOWN)
+
     def test_a_name_over_one_family(self):
         self.assertEqual(self.only(of(made.SILENT, "tls-x", family=6), "tls-name")["tls-name"].families, (6,))
 
@@ -440,7 +452,7 @@ class Rule(unittest.TestCase):
         self.assertEqual(found["address"].about, ["b", "c", "out", "page"])
 
     def test_the_networks_resolver(self):
-        found = looked(of({"how": "timeout", "stage": "answer"}, "dns-x", "dns-c", "dns-m", "dns-w", "dnst"))
+        found = looked(of({"how": "timeout", "stage": "answer"}, "dns", "dnst", host="net"))
         self.assertEqual((found["address"].verdict, found["address"].about), (rule.SEEN, ["net"]))
         self.assertEqual(found["dns-no-answer"].verdict, UNKNOWN)
 
@@ -450,6 +462,19 @@ class Rule(unittest.TestCase):
         after = self.only(of(made.SILENT, "tls", "get", port=8443), "port")
         self.assertEqual(after["port"].instead, ("tls-other-names",))
         self.assertEqual(self.only(of(made.NO_WAY_IN, "http", "lines"), "port")["port"].about, ["80"])
+
+    def test_a_server_whose_ports_have_too_few_tries_each(self):
+        """Two at one port and two at the other: too few for a port, enough for the server; and three are not."""
+        def network(least):
+            def of_b(arm, number):
+                if arm.host != "b" or arm.kind not in ("tls", "http", "lines", "get"):
+                    return None
+                few = arm.part == "name" and arm.name == "c" and number < (2 if arm.port == 443 else least)
+                return made.NO_WAY_IN if few else made.SKIPPED
+            look = rule.Look(lines.read(made.run(of_b)))
+            look.servers()
+            return look.dead_hosts
+        self.assertEqual((network(2), network(1)), ({4: {"b"}, 6: {"b"}}, {4: set(), 6: set()}))
 
     def test_a_server_whose_tries_a_cap_cut_short(self):
         """Two tries at each port are too few for a port, and enough for the server."""
@@ -525,8 +550,11 @@ class Rule(unittest.TestCase):
         self.only(of({"rcode": 3, "addresses": []}, "dnst-x"), "dns-tcp")
 
     def test_over_tcp_whatever_the_name(self):
-        found = self.only(of(made.REFUSED, "dnst"), "dns-tcp")
-        self.assertEqual(found["dns-tcp"].about, "every name")
+        for where in ({}, {"host": "net"}):
+            found = self.only(of(made.REFUSED, "dnst", **where), "dns-tcp")
+            self.assertEqual(found["dns-tcp"].about, "every name")
+        # The other resolver's port 53 is no word on the tested name at the network's own.
+        self.only(any_of(of(made.REFUSED, "dnst-x"), of(made.REFUSED, "dnst", host="out")), "dns-tcp")
 
     def test_one_wrong_answer_is_not_enough(self):
         def network(arm, number):
@@ -567,6 +595,15 @@ class Rule(unittest.TestCase):
         # On one of its ports alone, or where QUIC comes through, it is not the server.
         self.only(of(made.SILENT, "udp", host="b", port=5000))
         self.only(of(made.SILENT, "udp", host="a"))
+        own = self.only(away("a", "b"), "udp-address")["udp-address"].said()
+        self.assertEqual((own["test"]["tries"], own["test"]["failed"], own["control"]["tries"], own["control"]["failed"]),
+                         (72, 72, 48, 0))
+
+    def test_all_datagrams_where_one_port_was_not_asked(self):
+        """QUIC's silence stands for port 443's."""
+        away = any_of(of(made.SKIPPED, "udp", port=443), of(made.SILENT, "udp"))
+        self.only(any_of(away, of(made.SILENT, "quic")), "udp")
+        self.assertNotEqual(looked(away)["udp"].verdict, rule.SEEN)
 
     def test_datagrams_that_mostly_fail(self):
         """Nine in ten lost, everywhere but at the resolver: never "not seen", and more often than not seen."""
@@ -766,6 +803,19 @@ class Rule(unittest.TestCase):
         self.assertEqual(found["tls-name"].verdict, rule.NOT_SEEN)
         self.assertEqual(looked(of(made.SILENT, "tls-x"), families=(4,))["tls-name"].verdict, rule.SEEN)
 
+    def test_the_registered_numbers(self):
+        """As the registration's table has them."""
+        self.assertEqual({name: getattr(rule, name) for name in (
+            "ALPHA_SILENT", "ALPHA_ACTIVE", "LEAST_FAILED", "BETA", "LEAST_DEAD", "MOMENT", "AREA", "FAST", "HELD", "ONE_SIZE",
+            "LEAST_SIZE", "SOMETIMES", "PART_CELL", "PART_SERVER", "PART_RESIDUAL", "PART_PATH", "PART_SPLIT")}, {
+                "ALPHA_SILENT": 0.005, "ALPHA_ACTIVE": 0.05, "LEAST_FAILED": 2, "BETA": 0.02, "LEAST_DEAD": 4, "MOMENT": 1500,
+                "AREA": 0.2, "FAST": 1000, "HELD": 0.5, "ONE_SIZE": 0.1, "LEAST_SIZE": 6000, "SOMETIMES": 2, "PART_CELL": 0.02,
+                "PART_SERVER": 0.08, "PART_RESIDUAL": 0.33, "PART_PATH": 0.2, "PART_SPLIT": 0.16})
+        self.assertEqual((plan.LEAST_SHARE_OF_NAMES, plan.LEAST_SHARE), (0.263, 0.5))
+        # Server c's 443 is one more, over TCP; left out it costs a "not seen", when what follows a failure was not run.
+        self.assertEqual(rule.NEVER_THE_CONTROLS, {("a", 443), ("b", 8443), ("a", 80), ("c", 80)})
+        self.assertIn("a limit on transfers above 8 Mbit/s, or one that leaves more than 50% of the others' rate", rule.NOT_LOOKED_AT)
+
     # --- The edges of each threshold ---
     @staticmethod
     def tried(four, six=(0, 0), change=None):
@@ -925,6 +975,10 @@ class Rule(unittest.TestCase):
                 return made.SILENT
             return looked(network)["residual"].verdict
         self.assertEqual([later(right) for right in (3, 2, 1)], [rule.SEEN, rule.SEEN, UNKNOWN])
+        # One of the four, over both families.
+        found = looked(lambda arm, number: None if arm.kind != "tls" or (arm.host, arm.port) != ("a", 443) or
+                       arm.after and (arm.family, number) == (4, plan.EARLY) else made.NO_WAY_IN if arm.after else made.SILENT)
+        self.assertEqual(found["residual"].verdict, UNKNOWN)
 
     def test_sides_of_a_datagrams_finding(self):
         for port, tries in ((443, 48), (5000, 72)):
@@ -983,6 +1037,10 @@ class Rule(unittest.TestCase):
         self.assertEqual([held(count, "get-x")["slow-name"].verdict for count in (0, 1, 3, 7)], [rule.NOT_SEEN] + [UNKNOWN] * 3)
         self.assertEqual([held(count, "get", host="c")["slow-path"].verdict for count in (2, 3, 7)],
                          [rule.NOT_SEEN, UNKNOWN, UNKNOWN])
+        # A server's transfers are held against the other servers', not against its own.
+        near = looked(any_of(lambda arm, number: self.slow(17.5 if number < 4 else 300, "get", host="c")(arm, number),
+                             self.slow(300, "get")))
+        self.assertNotEqual(near["slow-path"].verdict, rule.NOT_SEEN)
         # Half of the others' rate is the edge; what is fast by itself is not held.
         self.assertEqual([held(1, "get-x", rate=rate)["slow-name"].verdict for rate in (999, 1001)], [UNKNOWN, rule.NOT_SEEN])
         others = any_of(self.slow(300, "get-c"))
