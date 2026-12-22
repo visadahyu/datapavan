@@ -465,3 +465,7 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-22T04:43:44Z,20261222T031719Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,m6,-,done,rows in build
 2026-12-22T04:54:28Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,session,session 2 of 2 done
 2026-12-22T04:54:28Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,done,rows in build
+2026-12-22T06:49:12Z,20261222T024511Z-proc-net-api30-SM-A405FN,proc-net,30,-,m6,-,promoted,runs/20261222T024511Z-proc-net-api30-SM-A405FN
+2026-12-22T06:49:14Z,20261222T031719Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,m6,-,promoted,runs/20261222T031719Z-vpn-seen-api30-SM-A405FN
+2026-12-22T06:49:16Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,promoted,runs/20261222T032810Z-loopback-api30-SM-A405FN
+2026-12-22T06:49:21Z,20261222T024511Z-proc-net-api30-SM-A405FN,proc-net,30,-,m6,-,not-promoted,a published run is named 20261222T024511Z-proc-net-api30-SM-A405FN already

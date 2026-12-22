@@ -21,13 +21,14 @@ been read privately ([M1's pre-registration](M1-PREREGISTRATION.md)).
   Each row names its image, revision and build fingerprint.
 - **Makers not covered:** every maker's own build of Android. Emulators run Google's builds; makers change
   Android, and no row here is true of their phones until a row from their build says so. Not covered so far:
-  Samsung (One UI), Xiaomi (HyperOS), Google's own Pixel builds, OPPO, OnePlus and realme (ColorOS and
-  OxygenOS), vivo (Funtouch OS and OriginOS), Honor (MagicOS), Huawei (EMUI and HarmonyOS), Motorola, Nokia (HMD),
-  Sony, Tecno, Infinix and itel (HiOS, XOS and itel OS), Fairphone, and the custom builds (LineageOS, GrapheneOS,
-  /e/OS, CalyxOS). The lab's own phones come next, each session under the maintainer's consent (ADR 0048,
-  decision 5): the first is a Samsung Galaxy A40 with Android 11, whose sessions are registered before they run
-  ([M6's pre-registration](M6-PREREGISTRATION.md)). Its rows, once there are any, stand in a table of their own
-  ("The lab's phones", below), and are true of that one phone and its build.
+  Samsung (One UI) but for the one phone below, Xiaomi (HyperOS), Google's own Pixel builds, OPPO, OnePlus and realme
+  (ColorOS and OxygenOS), vivo (Funtouch OS and OriginOS), Honor (MagicOS), Huawei (EMUI and HarmonyOS), Motorola,
+  Nokia (HMD), Sony, Tecno, Infinix and itel (HiOS, XOS and itel OS), Fairphone, and the custom builds (LineageOS,
+  GrapheneOS, /e/OS, CalyxOS).
+- **A maker's phone, one so far:** a Samsung Galaxy A40 (SM-A405FN) with Android 11 and One UI 3.1, one phone and one
+  build, each session under the maintainer's consent (ADR 0048, decision 5) and registered before it runs
+  ([M6's pre-registration](M6-PREREGISTRATION.md)). Its rows stand in a table of their own ("The lab's phones", below),
+  are true of that one phone and its build, and cover only the behaviours that table lists.
 
 ## Method
 
@@ -577,7 +578,15 @@ The rows measured on the lab's own phones (M6), apart from the emulators' since 
 each, no capture, the reference observer alone, and an interval over sessions between which the phone was not restarted.
 
 <!-- phones: written from results.csv by lab/gaps-tools; do not edit -->
-No row from a phone yet.
+| Maker | Model | Android | Maker's version | Fingerprint | Security patch | Google Play system update | Resolver |
+|---|---|---|---|---|---|---|---|
+| samsung | SM-A405FN | 11 (API 30) | One UI 3.1 | `samsung/a40eea/a40:11/RP1A.200720.012/A405FNXXU4CWC3:user/release-keys` | 2023-03-01 | 2022-11 | `none` |
+
+| Model | Android | Behaviour | Part | Result | Measured | Trials: events, rate (95 % interval; over sessions of one phone) | Sessions | Observers | Source (read) | What Datapavan Advanced does | Run | Repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SM-A405FN | 11 | `vpn-seen` | - | held | inside the tunnel: own network a VPN, a VPN in getAllNetworks, interface tun0 10.222.0.1/32; left out: own network not a VPN (wifi), a VPN in getAllNetworks, interface tun0 10.222.0.1/32; no VPN: own network not a VPN (wifi), no VPN in getAllNetworks, no tun interface; the VPN: the lab's reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out); 2 sessions of one phone, not restarted between them; no capture: the phone gives none | - | 1 reference held; 2 reference held | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | Android's references for NetworkCapabilities, ConnectivityManager and VpnService.Builder; ADR 0041 (-) | Common tunnel addresses (ADR 0041, decision 3); says that every app can tell a VPN is on, and that an app left out may still find the VPN interface | [2026-12-22](runs/20261222T031719Z-vpn-seen-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `proc-net` | - | held | /proc/net/ tcp, tcp6, udp, udp6, unix, route: refused (EACCES); 2 sessions of one phone, not restarted between them; no capture: the phone gives none | - | 1 none held; 2 none held | none (no VPN in this behaviour) | Android 10 privacy changes (2026-11-14) | Not a route Datapavan Advanced labels: it names each flow's app with getConnectionOwnerUid, as the active VPN | [2026-12-22](runs/20261222T024511Z-proc-net-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `loopback` | - | held | two apps exchanged the payload over 127.0.0.1: yes, over ::1: yes; the reference observer's flows to loopback: 0; no capture: the phone gives none; an app without INTERNET: not run on the phone; 2 sessions of one phone, not restarted between them | - | 1 reference held; 2 reference held | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | Local Mess disclosure, June 2025 (localmess.github.io); ADR 0034 (2026-11-14) | Not seen; the words on Advanced's view: not built (ADR 0046, decision 5) | [2026-12-22](runs/20261222T032810Z-loopback-api30-SM-A405FN) | not yet |
 <!-- phones end -->
 
 ## Images
