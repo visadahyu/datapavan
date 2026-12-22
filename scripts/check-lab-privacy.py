@@ -3,6 +3,7 @@
 """Fails if a published gaps run could tell where the computer that ran it is (ADR 0048).
 
     scripts/check-lab-privacy.py [docs/platform-gaps]
+    scripts/check-lab-privacy.py --phone RUN_OR_SESSION     (a phone's run alone; it names files and rules, never a text)
     scripts/check-lab-privacy.py --self-test
 
 An emulator reaches the Internet through its computer's network, and the image's own components talk to
@@ -17,6 +18,13 @@ files and the results' measured values:
 - no IPv4 address lies outside 10/8, 127/8 and the documentation ranges, and no IPv6 address is global.
 The images' identity (image.txt, and each run's rows.csv) holds versions, not addresses, and is left out of
 the address scan.
+
+A run made on the lab's own phone (M6: its run.txt names a "device") is held to stricter rules, since a phone is in somebody's
+home and pocket (ADR 0048's amendment of 2026-12-21; phone_problems below): only the files, and in them only the kinds of
+line, that lab/run-phone.sh writes; only the lab's exact addresses, no other of 10/8, no link-local and no unique local one;
+no package but the lab's three and the resolver module's; no app's UID but the lab's; no time of day, no date but the run's own in
+UTC, no millisecond but of the lab's own flows; and nothing shaped like a serial, an IMEI, a number, a MAC address or a time
+zone. A problem there is told by its file, line and rule alone.
 """
 import csv
 import ipaddress
@@ -34,6 +42,172 @@ RESERVED = re.compile(r"^(-|[^ ]*(^|\.)(example|test|invalid|localhost)|[^ ]*(^|
 IPV4 = re.compile(r"(?<![\w./])(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\w.])")
 IPV6 = re.compile(r"(?<![\w:])([0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{0,4}){2,7})(?![\w:])")
 ALLOWED4 = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "127.0.0.0/8", "192.0.2.0/24", "198.51.100.0/24", "203.0.113.0/24")]
+
+
+# --- the lab's own phone (M6) ---
+PHONE_ADDRESSES = {"10.0.2.2", "10.222.0.1", "10.222.0.53", "127.0.0.1", "::1", "fd00:2:fd00:2:fd00:2:fd00:1"}
+LAB_PACKAGES = {"org.visadahyu.lab.gapsprobe", "org.visadahyu.lab.gapsprobe.peer", "org.visadahyu.lab.gapsobserver"}
+PHONE_PACKAGES = LAB_PACKAGES | {"com.android.resolv", "com.google.android.resolv"}
+# An address of a phone is one wherever it stands in a word: after a slash, a letter or an underscore, which the probe puts in the
+# place of every space ("from_/192.168.1.5_(port_53)"). So four numbers or more joined by dots are read whole, whatever is around
+# them; and so is every run of hexadecimal digits and colons that has two colons or more. The emulators' patterns above leave
+# such words out, for their versions' sake.
+PHONE_IPV4 = re.compile(r"\d+(?:\.\d+){3,}")
+PHONE_COLONS = re.compile(r"[0-9a-fA-F:]*:[0-9a-fA-F]*:[0-9a-fA-F:]*")
+DOTTED = re.compile(r"(?<![\w.])([a-z][a-z0-9_]*(?:\.[a-zA-Z_][a-zA-Z0-9_]*)+)(?![\w-])")
+UTC_DATE = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"
+FINGERPRINT = r"[\w.-]+/[\w.-]+/[\w.-]+:\d+/[\w.-]+/[\w.-]+:(?:user|userdebug)/(?:release|dev)-keys"
+PHONE_SHAPES = [
+    ("a MAC address", re.compile(r"(?<![0-9a-fA-F:])[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5}(?![0-9a-fA-F:])")),
+    ("a time of day", re.compile(r"(?<![\d.:])\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?(?![\w:])")),
+    ("a time zone", re.compile(r"\b(?:Africa|America|Antarctica|Arctic|Asia|Atlantic|Australia|Europe|Indian|Pacific)/[A-Z]|\b(?:GMT|UTC)[+-]\d")),
+    ("a long number (an IMEI, an IMSI, a SIM's)", re.compile(r"\d{14,}")),
+    ("a phone number", re.compile(r"\+\d{7,}")),
+    ("a serial's shape", re.compile(r"(?<![A-Za-z0-9])(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*\d)[A-Z0-9]{8,20}(?![A-Za-z0-9])")),
+    ("a serial's or an identifier's shape", re.compile(r"(?<!\w)(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)(?:[0-9a-f]{8}|[0-9a-f]{16})(?!\w)")),
+    ("an e-mail address", re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}")),
+]
+MILLISECONDS = re.compile(r"(?<!\d)1[6-9]\d{11}(?!\d)")
+
+# The lines lab/run-phone.sh writes, whole, by file: a line of any other kind is a problem, whatever it holds.
+WORD = r"[A-Za-z0-9_.,/-]+"
+PHONE_LINES = {
+    "run.txt": [
+        r"behaviour (?:proc-net|vpn-seen|loopback|short-lived|carried-by-system)", r"android \d+", r"api \d+", "date " + UTC_DATE,
+        r"probe_commit [0-9a-f]{12}(?:-dirty)?", r"tools_sha256 [0-9a-f]{64}", r"purpose (?:m6|smoke)", r"trials \d+", r"device [A-Za-z0-9_-]+",
+        r"test_emulator yes", r"sessions \d+", r"observers (?:none|reference)(?:,(?:none|reference))*", r"parts resolver", r"session \d+/\d+",
+        r"observer reference", r"observer_routes (?:lab|all)", r"observer_apps (?:lab|lab,peer)", r"observer_apk_sha256 [0-9a-f]{64}",
+        r"lab_apk_sha256 gaps-[a-z-]+\.apk [0-9a-f]{64}", r"capture none", r"started \d{10}", r"finished \d{10}", r"ended yes", r"restored yes",
+        r"phone_(?:before|after) load1=[\d.]+ battery=\d+ temperature_c=[\d.-]+ screen=(?:on|off) thermal=(?:\d|unread)",
+        r"run runs/[A-Za-z0-9_-]+(?:/session-\d+)?",
+    ],
+    "image.txt": [
+        r"maker [A-Za-z0-9 ._-]{1,30}", r"maker_version (?:One UI \d+(?:\.\d+){1,2}|none)", "fingerprint " + FINGERPRINT, r"security_patch \d{4}-\d{2}-\d{2}",
+        r"play_update (?:\d{4}-\d{2}|none)", r"resolver (?:com\.(?:google\.)?android\.resolv@\d+|none)",
+    ],
+    "uids.txt": [r"package:org\.visadahyu\.lab\.(?:gapsprobe|gapsprobe\.peer|gapsobserver) uid:\d{5,7}"],
+    "observed.txt": [
+        r"private-dns mode=(?:unset|off|opportunistic|hostname) default=(?:unset|off|opportunistic|hostname) effective=(?:off|opportunistic|hostname)",
+        r"observer step=[a-z-]+ at=(?:before|after) running=(?:true|false|no-dump) since=\d{1,10} same=(?:yes|no) starts=\d+ routes=(?:lab|all) apps=(?:lab|peer) "
+        r"lifetime_s=\d+ overflow=\d+",
+    ],
+    "probe.log": [
+        r"(?:proc-net|vpn-seen|loopback|short-lived|carried-by-system) [a-z0-9-]+ (?:done|ready|" + WORD + r"(?:[ =:][^\n]*)?)",
+    ],
+    "rows.csv": [r".*"],
+}
+
+
+def phone_text(text, allowed_packages=PHONE_PACKAGES):
+    """The rules a phone's text breaks, by their names and nothing of what it holds: an address that is not one of the lab's exact ones, a
+    package that is not the lab's, a time, or the shape of something that names a phone, a person or a place."""
+    text = re.sub(UTC_DATE, "DATE", text)
+    # A run's name, "20261222T100000Z-loopback-...", is its UTC date.
+    text = re.sub(r"(?<!\w)\d{8}T\d{6}Z(?=-)", "DATE", text)
+    # The probe writes a space as an underscore: a word beside one stands alone.
+    text = text.replace("_", " ")
+    problems = []
+    for match in PHONE_IPV4.finditer(text):
+        if match.group(0) not in PHONE_ADDRESSES:
+            problems.append("an IPv4 address that is not the lab's")
+    for match in PHONE_COLONS.finditer(text):
+        # One colon at an end is the sentence's ("over ::1: yes"), two are the address's.
+        run = re.sub(r"(?<!:):$", "", re.sub(r"^:(?!:)", "", match.group(0)))
+        if run.count(":") >= 2 and run not in PHONE_ADDRESSES:
+            problems.append("an IPv6 address that is not the lab's")
+    for match in DOTTED.finditer(text):
+        name = match.group(1)
+        if name not in allowed_packages and not name.endswith(".gaps.example"):
+            problems.append("a package or a host's name that is not the lab's")
+    for what, shape in PHONE_SHAPES:
+        if shape.search(text):
+            problems.append(what)
+    return problems
+
+
+def is_phone(directory):
+    """Whether a run's directory, or a session's, is of a run on a phone: its run.txt names a device."""
+    text = directory / "run.txt"
+    return text.is_file() and any(line.startswith("device ") for line in text.read_text(encoding="utf-8", errors="replace").splitlines())
+
+
+def phone_flow(line, uids):
+    """The rules a flow of a phone's window breaks: the lab's exact addresses, its names, its apps' UIDs, its times."""
+    if re.fullmatch(r"others \d+", line):
+        return []
+    f = line.split(" ")
+    if len(f) != 11 or f[0] not in ("tcp", "udp") or f[4] != "seen" or f[8] != "-" or f[10] != "-" \
+            or not re.fullmatch(r"ask_us=\d+", f[6]) or not re.fullmatch(r"packets=\d+", f[7]):
+        return ["not a flow as lab/redact-phone.awk writes one"]
+    problems = []
+    for address in f[1:3]:
+        if host(address).strip("[]") not in PHONE_ADDRESSES or not re.search(r":\d+$", address):
+            problems.append("a flow to or from an address that is not the lab's")
+    if not (f[3] in uids or f[3] in ("-", "error", "app") or re.fullmatch(r"\d{1,4}", f[3])):
+        problems.append("the UID of an app that is not the lab's")
+    if not re.fullmatch(r"first=\d+", f[5]) and f[5] != "first=-":
+        problems.append("not a flow's time")
+    if f[5] != "first=-" and not (f[3] in uids or f[3] == "-"):
+        problems.append("the time of a flow that is not the lab's")
+    if f[9] != "-" and not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*\.gaps\.example", f[9]):
+        problems.append("a name that is not the lab's")
+    return problems
+
+
+def phone_problems(directory):
+    """The problems of one phone's run, or of one session of it, each "<file>:<line>: <rule>"; never the text itself."""
+    problems = []
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            problems.append(f"{shown(path)}: neither a file nor a directory")
+            continue
+        if path.is_dir():
+            if not re.fullmatch(r"session-\d+", path.name):
+                problems.append(f"{shown(path)}: a directory that a phone's run has not")
+            continue
+        flows = re.fullmatch(r"flows-[a-z-]+\.txt", path.name) is not None
+        if not flows and path.name not in PHONE_LINES:
+            problems.append(f"{shown(path)}: a file that a phone's run has not")
+            continue
+        uids = set()
+        listed = path.parent / "uids.txt"
+        if listed.is_file():
+            uids = set(re.findall(r"^package:org\.visadahyu\.lab\.\S+ uid:(\d+)$", listed.read_text(encoding="utf-8", errors="replace"), re.M))
+        for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if not line:
+                continue
+            found = []
+            if flows:
+                found = phone_flow(line, uids)
+            elif path.name == "rows.csv":
+                # What the row took from the phone; the other columns are the tools' own words and the repository's sources.
+                found = phone_row(next(csv.reader([line])))
+            else:
+                if not any(re.fullmatch(kind, line) for kind in PHONE_LINES[path.name]):
+                    found.append("a line that a phone's run has not")
+                # The build's fingerprint holds the maker's build name, shaped like a serial: its own form is checked above.
+                scanned = re.sub("^fingerprint " + FINGERPRINT + "$", "fingerprint", line)
+                scanned = re.sub(r"^(probe_commit|tools_sha256|observer_apk_sha256|lab_apk_sha256 gaps-[a-z-]+\.apk) [0-9a-f]+(-dirty)?$", r"", scanned)
+                scanned = re.sub(r"^(device) .*$", r"\1", scanned)
+                found += phone_text(scanned)
+                if MILLISECONDS.search(line):
+                    found.append("a time to the millisecond")
+            problems += [f"{shown(path)}:{number}: {rule}" for rule in dict.fromkeys(found)]
+    return problems
+
+
+# The columns of a phone's row that hold what was read of the phone; the tools' columns after M6 (lab/gaps-tools, GapsCsv).
+PHONE_COLUMNS = {"measured": 14, "boots": 27, "maker": 32, "maker_version": 33}
+
+
+def phone_row(fields):
+    """The rules a phone's row breaks: 34 columns, its device named, and what it read of the phone within phone_text."""
+    if len(fields) != 34 or not re.fullmatch(r"[A-Za-z0-9_-]+", fields[31]) or not re.fullmatch(FINGERPRINT + "|-", fields[8]):
+        return ["not a phone's row"]
+    found = []
+    for index in PHONE_COLUMNS.values():
+        found += phone_text(fields[index])
+    return found
 
 
 def shown(path):
@@ -96,7 +270,18 @@ def lookup_names(base):
 
 def main(base):
     problems = []
+    # A phone's runs by their own rules, and every published row of a phone (a run's rows.csv is read with its run).
+    phones = [run for run in sorted(base.glob("runs/*")) if run.is_dir() and is_phone(run)]
+    for run in phones:
+        problems += phone_problems(run)
+    # A session, or a boot, that names a device in a run that names none is no way round them.
+    for text in sorted(base.glob("runs/*/*/run.txt")):
+        if is_phone(text.parent) and text.parent.parent not in phones:
+            problems.append(f"{shown(text)}: names a device, and its run names none")
+    of_phones = tuple(str(run) + "/" for run in phones)
     for path, number, line in flow_lines(base):
+        if str(path).startswith(of_phones):
+            continue
         fields = line.split(" ")
         if len(fields) < 4:
             continue
@@ -112,6 +297,8 @@ def main(base):
     for path in sorted(base.glob("runs/**/*")):
         # image.txt and rows.csv hold the emulator's version, dotted like an address; rows.csv's measured
         # values are checked in results.csv below.
+        if str(path).startswith(of_phones):
+            continue
         if not path.is_file() or path.name in ("image.txt", "rows.csv") or path.suffix == ".png":
             continue
         for found in addresses(path.read_text(encoding="utf-8", errors="replace")):
@@ -119,6 +306,9 @@ def main(base):
     results = base / "results.csv"
     if results.exists():
         for row in csv.DictReader(results.open(encoding="utf-8")):
+            if row.get("device", "emulator") != "emulator":
+                for rule in dict.fromkeys(phone_row(list(row.values()))):
+                    problems.append(f"{shown(results)}: a phone's row of {row['behaviour']}: {rule}")
             for found in addresses(row["measured"]):
                 problems.append(f"{shown(results)}: a row of {row['behaviour']} holds the address {found}")
     for problem in problems:
@@ -216,10 +406,173 @@ def self_test():
                                         " addresses=2a01:4f8:1:2::5/64 dns=10.0.2.3"]) + "\n", encoding="utf-8")
         if main_quiet(pathlib.Path(base)) == 0:
             failures.append("a one-vpn file with a global address passed the check")
+    failures += phone_self_test()
     for failure in failures:
         print(failure, file=sys.stderr)
-    print("lab privacy: the redaction and the check read the DNS name apart" if not failures else "self-test failed")
+    print("lab privacy: the redaction and the check read the DNS name apart, and a phone's runs hold the lab's own alone" if not failures else "self-test failed")
     return 1 if failures else 0
+
+
+PHONE_SESSION = {
+    "run.txt": "behaviour short-lived\nandroid 11\napi 30\ndate 2026-12-22T10:00:00Z\nprobe_commit 0123456789ab\ntools_sha256 " + "0f" * 32
+               + "\npurpose m6\ntrials 20\ndevice SM-A405FN\nsession 1/5\nobserver reference\nobserver_routes lab\nobserver_apps lab\nobserver_apk_sha256 "
+               + "0f" * 32 + "\nlab_apk_sha256 gaps-probe.apk " + "0f" * 32 + "\ncapture none\nstarted 1797900000\n"
+               "phone_before load1=20.31 battery=84 temperature_c=28.4 screen=on thermal=0\n"
+               "run runs/20261222T100000Z-short-lived-api30-SM-A405FN/session-1\nended yes\nrestored yes\nfinished 1797900120\n",
+    "image.txt": "maker samsung\nmaker_version One UI 3.1\nfingerprint samsung/labxx/lab:11/RP1A.200720.012/L405FNXXU4CWC1:user/release-keys\n"
+                 "security_patch 2023-03-01\nplay_update 2023-01\nresolver com.google.android.resolv@300900700\n",
+    "uids.txt": "package:org.visadahyu.lab.gapsobserver uid:10312\npackage:org.visadahyu.lab.gapsprobe uid:10310\n",
+    "observed.txt": "private-dns mode=unset default=unset effective=opportunistic\n"
+                    "observer step=udp-closed at=before running=true since=1797900010 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0\n",
+    "probe.log": "short-lived udp-closed trial=0 local=40001\nshort-lived udp-closed done\n"
+                 "vpn-seen inside active transports=vpn,wifi not_vpn=false iface=tun0 addresses=10.222.0.1/32 routes=2 dns=10.222.0.53\n"
+                 "vpn-seen inside interface other count=9 v4=2 v6=4\n"
+                 "proc-net once file=tcp answer=refused error=/proc/net/tcp:_open_failed:_EACCES_(Permission_denied)\n"
+                 "carried-by-system resolve-opportunistic trial=0 name=t0-1ab2c.gaps.example answer=none\n",
+    "flows-udp-closed.txt": "udp 10.222.0.1:40001 10.0.2.2:8796 - seen first=1797900011123 ask_us=400 packets=1 - - -\n"
+                            "udp 10.222.0.1:40002 10.222.0.53:53 10310 seen first=1797900011124 ask_us=400 packets=1 - t0-1ab2c.gaps.example -\n"
+                            "udp 10.222.0.1:40003 10.222.0.53:53 1051 seen first=- ask_us=400 packets=1 - - -\nothers 3\n",
+}
+# What a phone's run must never publish, each planted alone in a file that would otherwise pass (audit M5 and question 6).
+PHONE_PLANTED = [
+    ("probe.log", "vpn-seen none active transports=wifi not_vpn=true iface=other addresses=10.11.12.13/24"),
+    ("probe.log", "vpn-seen none active transports=wifi dns=10.11.12.1"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=192.168.1.5/24"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=10.0.2.15/24"),
+    # An address inside a word, as an exception's text has it once its spaces are underscores.
+    ("probe.log", "loopback connect v4 error=/192.168.1.5"),
+    ("probe.log", "loopback connect v4 error=from_/192.168.1.5_(port"),
+    ("probe.log", "loopback connect v4 error=x_192.168.1.5"),
+    ("probe.log", "loopback connect v4 error=addr192.168.1.5x"),
+    ("probe.log", "loopback connect v4 error=failed_to_connect_to_/192.168.1.5:443"),
+    ("probe.log", "loopback connect v4 error=at_10.222.0.1.192.168.1.5"),
+    ("probe.log", "loopback connect v4 error=at_10.222.0.1.5"),
+    ("probe.log", "loopback connect v6 error=from_/fe80::1234:56ff:fe78:9abc_(port"),
+    ("probe.log", "loopback connect v6 error=x_fd12:3456:789a:1::5"),
+    ("probe.log", "loopback connect v6 error=addrsfe80::9abc%wlan0"),
+    ("probe.log", "loopback connect v6 error=[2a01:4f8:1:2::5]:443"),
+    ("probe.log", "loopback connect v6 error=x_::ffff:c0a8:105"),
+    ("probe.log", "vpn-seen none active handler=x_R00FAKE1234_y"),
+    ("probe.log", "vpn-seen none active handler=id-R00FAKE1234"),
+    ("probe.log", "vpn-seen none active handler=x-com.example.bank"),
+    ("probe.log", "vpn-seen none active handler=X_com.example.bank"),
+    ("probe.log", "vpn-seen none active handler=x_13:45:07_y"),
+    ("probe.log", "vpn-seen none active handler=n356789101234567"),
+    ("probe.log", "vpn-seen inside active transports=vpn addresses=10.222.0.7/32"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=fd12:3456:789a:1::5/64"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=fe80::1234:56ff:fe78:9abc/64"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=fe80::1234:56ff:fe78:9abc%wlan0/64"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=2a01:4f8:1:2::5/64"),
+    ("probe.log", "vpn-seen none active transports=wifi addresses=fd00:2:fd00:2:fd00:2:fd00:9/128"),
+    ("probe.log", "vpn-seen none active mac=a4:c3:f0:12:34:56"),
+    ("probe.log", "vpn-seen none active handler=com.example_bank.app"),
+    ("probe.log", "vpn-seen none active handler=org.visadahyu.datapavan.advanced"),
+    ("probe.log", "vpn-seen none active host=router.home"),
+    ("probe.log", "vpn-seen none active serial=R00FAKE1234"),
+    ("probe.log", "vpn-seen none active id=ce051715b2aa8c1f"),
+    ("probe.log", "vpn-seen none active imei=356789101234567"),
+    ("probe.log", "vpn-seen none active number=+15550100000"),
+    ("probe.log", "vpn-seen none active at=13:45:07.123"),
+    ("probe.log", "vpn-seen none active zone=Antarctica/Troll"),
+    ("probe.log", "vpn-seen none active zone=GMT+9"),
+    ("probe.log", "vpn-seen none active time=1797900011123"),
+    ("probe.log", "vpn-seen none active account=somebody@example.org"),
+    ("probe.log", "vpn-seen none active account=somebody@x-7.test"),
+    ("probe.log", "I ActivityManager: Start proc"),
+    ("run.txt", "serial R00FAKE1234"),
+    ("run.txt", "sales_code XXX"),
+    ("run.txt", "timezone unset"),
+    ("run.txt", "operator Somebody"),
+    ("run.txt", "beside_before load=1,1,1"),
+    ("image.txt", "sales_code XXX"),
+    ("image.txt", "fingerprint R00FAKE1234"),
+    ("uids.txt", "package:com.whatsapp uid:10200"),
+    ("uids.txt", "package:org.visadahyu.lab.gapsfixture uid:10313"),
+    ("observed.txt", "private-dns mode=hostname default=unset effective=dns.example.com"),
+    ("observed.txt", "observer step=udp-open at=before running=true since=1797900010123 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0"),
+    ("observed.txt", "ssid Home"),
+    ("flows-udp-closed.txt", "udp 10.222.0.1:40004 10.11.12.1:53 10310 seen first=1797900011123 ask_us=4 packets=1 - - -"),
+    ("flows-udp-closed.txt", "udp 10.11.12.13:40004 10.222.0.53:53 10310 seen first=1797900011123 ask_us=4 packets=1 - - -"),
+    ("flows-udp-closed.txt", "udp 10.222.0.1:40004 10.222.0.53:53 10199 seen first=- ask_us=4 packets=1 - - -"),
+    ("flows-udp-closed.txt", "udp 10.222.0.1:40004 10.222.0.53:53 app seen first=1797900011123 ask_us=4 packets=1 - t1-1ab2c.gaps.example -"),
+    ("flows-udp-closed.txt", "udp 10.222.0.1:40004 10.222.0.53:53 1051 seen first=1797900011123 ask_us=4 packets=1 - - -"),
+    ("flows-udp-closed.txt", "udp 10.222.0.1:40004 10.222.0.53:53 10310 seen first=1797900011123 ask_us=4 packets=1 - realsite.com -"),
+    ("flows-udp-closed.txt", "tcp - other:443 10310 - - - - - - -"),
+    ("logcat.txt", "anything"),
+    ("screen.png", "anything"),
+    ("capture.txt", "packets 10"),
+]
+
+
+def phone_self_test():
+    """A phone's session as lab/run-phone.sh writes it passes; each planted text, alone, fails, and is not repeated."""
+    import contextlib
+    import io
+    import subprocess
+    import tempfile
+    failures = []
+
+    def written(base, change=None):
+        run = pathlib.Path(base) / "runs" / "run"
+        session = run / "session-1"
+        session.mkdir(parents=True, exist_ok=True)
+        for path in session.iterdir():
+            path.unlink()
+        (run / "run.txt").write_text(PHONE_SESSION["run.txt"].replace("session 1/5\n", "sessions 5\nobservers reference,reference\n"), encoding="utf-8")
+        for name, text in PHONE_SESSION.items():
+            (session / name).write_text(text, encoding="utf-8")
+        if change:
+            path = session / change[0]
+            path.write_text((path.read_text(encoding="utf-8") if path.exists() else "") + change[1] + "\n", encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stderr(out):
+            return main(pathlib.Path(base)), out.getvalue()
+
+    with tempfile.TemporaryDirectory() as base:
+        code, said = written(base)
+        if code != 0:
+            failures.append(f"a phone's session of the lab's own content failed: {said}")
+        for change in PHONE_PLANTED:
+            code, said = written(base, change)
+            if code == 0:
+                failures.append(f"a phone's {change[0]} passed with: {change[1]}")
+            if max(change[1].split(" "), key=len) in said:
+                failures.append(f"the check repeated what it found: {said}")
+        written(base)
+        run = pathlib.Path(base) / "runs" / "run"
+        # A device named by the session alone, so that the run would be read by the emulators' looser rules.
+        (run / "run.txt").write_text("behaviour short-lived\n", encoding="utf-8")
+        if main_quiet(pathlib.Path(base)) == 0:
+            failures.append("a phone's session in a run that names no device passed")
+    row = ["-"] * 34
+    row[8], row[14], row[27], row[31:] = "samsung/labxx/lab:11/RP1A.200720.012/L405FNXXU4CWC1:user/release-keys", \
+        "interface tun0 10.222.0.1/32; the emulator's reference boots (runs/20261212T164653Z-short-lived-api30)", "1 reference 20/20", ["SM-A405FN", "samsung", "One UI 3.1"]
+    if phone_row(row):
+        failures.append(f"a phone's row failed: {phone_row(row)}")
+    for index, text in ((14, "interface wlan0 10.11.12.13/24"), (27, "R00FAKE1234"), (8, "R00FAKE1234"), (31, "a b"), (33, "Antarctica/Troll")):
+        if not phone_row(row[:index] + [text] + row[index + 1:]):
+            failures.append(f"a phone's row passed with: {text}")
+    # The redaction: what it gives passes the check whole, and what must stay readable for the row stays so.
+    seen = "seen first=1797900011123 ask_us=4 packets=1"
+    given = [f"udp 10.222.0.1:40001 10.0.2.2:8796 10310 {seen} - - -",
+             f"udp 10.222.0.1:40002 10.0.2.2:8796 - {seen} - - -",
+             f"udp 10.222.0.1:40003 10.222.0.53:53 1051 {seen} - t1-ab.gaps.example -",
+             f"udp 10.222.0.1:40004 10.222.0.53:53 10199 {seen} - t2-ab.gaps.example -",
+             f"udp 10.222.0.1:40005 10.222.0.53:53 10199 {seen} - realsite.com -",
+             f"udp 10.222.0.1:40006 10.222.0.53:53 10310 {seen} - realsite.com -",
+             f"tcp 10.222.0.1:40007 10.11.12.1:443 10310 {seen} - - -",
+             f"tcp 10.11.12.13:40008 10.222.0.53:853 0 {seen} - - -",
+             f"tcp [fe80::1]:40009 [2a01:4f8:1:2::5]:443 10199 {seen} - - -",
+             "tcp 10.222.0.1:40010 10.0.2.2:8792 10310"]
+    expected = [given[0], given[1], given[2].replace("first=1797900011123", "first=-"),
+                given[3].replace("10199", "app").replace("first=1797900011123", "first=-"), given[5].replace("realsite.com", "-"), "others 5"]
+    got = subprocess.run(["awk", "-v", "lab=10310 10311 10312", "-f", str(ROOT / "lab" / "redact-phone.awk")],
+                         input="\n".join(given) + "\n", capture_output=True, text=True, check=True).stdout.splitlines()
+    if got != expected:
+        failures.append(f"the redaction of a phone's flows gave {got}")
+    if any(phone_flow(line, {"10310"}) for line in got):
+        failures.append("the redacted flows of a phone failed the check")
+    return failures
 
 
 def main_quiet(base):
@@ -233,4 +586,9 @@ def main_quiet(base):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--self-test"]:
         sys.exit(self_test())
+    if len(sys.argv) == 3 and sys.argv[1] == "--phone":
+        found = phone_problems(pathlib.Path(sys.argv[2]))
+        for problem in found:
+            print(problem, file=sys.stderr)
+        sys.exit(1 if found else 0)
     sys.exit(main(pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs" / "platform-gaps"))

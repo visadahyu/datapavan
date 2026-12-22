@@ -105,6 +105,9 @@ public final class GapsSums {
             if (oneTrial && row.get(GapsCsv.COLUMNS.indexOf("boots")).contains("the boots disagree")) {
                 out.add(GapsRows.key(row) + ": a one-trial row whose boots disagree, until it is a timing row");
             }
+            if (oneTrial && row.get(GapsCsv.COLUMNS.indexOf("boots")).contains("the sessions disagree")) {
+                out.add(GapsRows.key(row) + ": a one-trial row whose sessions disagree, until it is a timing row");
+            }
         }
         return out;
     }

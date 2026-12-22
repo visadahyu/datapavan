@@ -273,6 +273,8 @@ lab_gates() {
     "$ROOT/lab/gaps-tools/snapshots.sh" "$ROOT" "$ROOT/build/gaps-tools/classes"
     echo "== Lab: lab/run.sh's and lab/promote.sh's shell paths, on a fake SDK and a throwaway repository (no emulator)"
     "$ROOT/lab/gaps-tools/test-shell.sh"
+    echo "== Lab: lab/run-phone.sh's paths, a phone's run through lab/promote.sh, and what neither ever writes, on a fake phone (M6)"
+    "$ROOT/lab/gaps-tools/test-phone.sh"
     echo "== Lab: no published run holds an address or a name of the network that ran it"
     python3 -I "$ROOT/scripts/check-lab-privacy.py" --self-test
     python3 -I "$ROOT/scripts/check-lab-privacy.py"

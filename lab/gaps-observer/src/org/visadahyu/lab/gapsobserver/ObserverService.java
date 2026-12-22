@@ -1,12 +1,20 @@
 package org.visadahyu.lab.gapsobserver;
 
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.ConnectivityManager;
 import android.net.VpnService;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.Process;
 import android.os.SystemClock;
 import android.util.Log;
 import java.io.FileDescriptor;
@@ -32,7 +40,7 @@ import java.util.Map;
  * query to its own address is answered (ObserverPackets.answer). It forwards nothing and opens no socket.
  *
  * Its record is read with `dumpsys activity service org.visadahyu.lab.gapsobserver/.ObserverService`:
- * "running", "observer routes=<lab|all> apps=<lab|every> mode=<extras|stored|-> ttl=... since=... list=...", then one
+ * "running", "observer routes=<lab|all> apps=<lab|every|peer> mode=<extras|stored|-> ttl=... since=... list=...", then one
  * line per flow in the columns of Advanced's debug flows, so that lab/run.sh and lab/redact-flows.awk read both alike:
  *
  *   flow <tcp|udp> <app address:port> <destination:port> <uid or -> seen first=<ms, UTC epoch> ask_us=<µs> packets=<n> - <query name or -> -
@@ -60,6 +68,15 @@ import java.util.Map;
  * lines above, each build logs, under the same tag, lines "vpn pkg=<package> <event> ... time=<ms, UTC epoch>":
  * establish's result (ok, null or the exception), onRevoke, a stop asked by its screen (the extra "stop"), its
  * end, and whether the tunnel's descriptor is open at each.
+ *
+ * On a phone (M6, ADR 0048's amendment of 2026-12-21): nobody may be there when a cable is pulled or a script dies, so a
+ * tunnel started on a phone has an end fixed at its start ({@link #PHONE_LIFETIME_S} seconds, or the fewer that the
+ * extra "lifetime_s" asks for), which no later start moves. At the end it closes its descriptor, stops, and ends its own
+ * process (as it does whenever its tunnel closes there), from an alarm on the elapsed clock that wakes the phone and works in idle; a timer of its own and every
+ * packet it reads look at the same end. The dump then holds one line more, "phone lifetime_s=<s> left_s=<s>". A phone
+ * is any device that is not an emulator by its hardware name, or a start with the extra "phone". With apps=peer (M6's
+ * vpn-seen) its tunnel takes the probe's peer alone, so that the probe is the app left out. On an emulator without the
+ * extra, nothing of this runs and its output is as before. On a phone it never takes every app.
  */
 public final class ObserverService extends VpnService {
     static final String TAG = "GapsObserver";
@@ -81,12 +98,25 @@ public final class ObserverService extends VpnService {
     /** The flows it keeps, the latest ones (a run reads them every few seconds). */
     private static final int KEPT = 4096;
 
+    /** The longest life of a tunnel on a phone, in seconds, and its default (M6). */
+    static final int PHONE_LIFETIME_S = 600;
+    private static final int PHONE_LIFETIME_MIN_S = 10;
+    private static final String EXPIRE = "org.visadahyu.lab.gapsobserver.EXPIRE";
+    /** The probe's peer, apps=peer's only app. */
+    private static final String PROBE_PEER = "org.visadahyu.lab.gapsprobe.peer";
+
     private ParcelFileDescriptor tun;
     private Tunnel tunnel;
     private Thread reader;
     private volatile boolean zero;
     private String routes = "lab";
-    private boolean every;
+    private String take = "lab";
+    /** The tunnel's end on the elapsed clock, in ms, and its life in seconds; 0 where it has none (an emulator). */
+    private volatile long endsAt;
+    private int lifetime;
+    private BroadcastReceiver expiry;
+    private PendingIntent alarm;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private String modeFrom = "-";
     private long since;
     private int starts;
@@ -174,24 +204,98 @@ public final class ObserverService extends VpnService {
         if (tun == null) {
             if (intent != null && intent.hasExtra("routes")) {
                 routes = "all".equals(intent.getStringExtra("routes")) ? "all" : "lab";
-                every = "every".equals(intent.getStringExtra("apps"));
+                take = takes(intent.getStringExtra("apps"));
                 modeFrom = "extras";
             } else {
                 // Android's own start of an always-on VPN app carries none of the app's extras (M4).
                 SharedPreferences stored = getSharedPreferences(MODE, MODE_PRIVATE);
                 routes = "all".equals(stored.getString("routes", "lab")) ? "all" : "lab";
-                every = "every".equals(stored.getString("apps", "lab"));
+                take = "every".equals(stored.getString("apps", "lab")) ? "every" : "lab";
                 modeFrom = "stored";
             }
-            say(this, "start mode=" + modeFrom + " routes=" + routes + " apps=" + (every ? "every" : "lab") + " intent=" + (intent != null));
+            say(this, "start mode=" + modeFrom + " routes=" + routes + " apps=" + take + " intent=" + (intent != null));
             try {
+                if (phone(intent)) {
+                    // No step of M6 takes a phone's other apps: this build never does.
+                    if (take.equals("every")) throw new IOException("a phone's other apps are never taken");
+                    limit(intent);
+                }
                 establish();
             } catch (Exception e) {
                 Log.i(TAG, "observer establish failed " + e.getClass().getSimpleName());
+                if (tun != null) close(); else unlimit();
                 stopSelf();
             }
         }
         return START_NOT_STICKY;
+    }
+
+    /** The apps a start asks for: "every", "peer" (M6), or "lab" for anything else. */
+    static String takes(String asked) {
+        return "every".equals(asked) || "peer".equals(asked) ? asked : "lab";
+    }
+
+    /** Whether this start is on a phone: it says so, or the hardware is not an emulator's (M6). */
+    static boolean phone(Intent intent) {
+        return intent != null && intent.getBooleanExtra("phone", false)
+                || !(Build.HARDWARE.equals("ranchu") || Build.HARDWARE.equals("goldfish"));
+    }
+
+    /**
+     * Fixes the tunnel's end before it is established: a tunnel on a phone whose end cannot be set is not started. The
+     * receiver lives in this process, as the tunnel does: with the process gone, so is the tunnel.
+     */
+    private void limit(Intent intent) {
+        int asked = intent == null ? PHONE_LIFETIME_S : intent.getIntExtra("lifetime_s", PHONE_LIFETIME_S);
+        lifetime = Math.max(PHONE_LIFETIME_MIN_S, Math.min(PHONE_LIFETIME_S, asked));
+        endsAt = SystemClock.elapsedRealtime() + lifetime * 1000L;
+        expiry = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent received) {
+                expire("alarm");
+            }
+        };
+        IntentFilter filter = new IntentFilter(EXPIRE);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(expiry, filter, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(expiry, filter);
+        alarm = PendingIntent.getBroadcast(this, 0, new Intent(EXPIRE).setPackage(getPackageName()),
+                PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        AlarmManager alarms = getSystemService(AlarmManager.class);
+        // From Android 12 an exact alarm needs a permission that the observer does not ask for.
+        if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endsAt, alarm);
+        } else {
+            alarms.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, endsAt, alarm);
+        }
+        main.postDelayed(late, lifetime * 1000L + 1000);
+        say(this, "limited lifetime_s=" + lifetime);
+    }
+
+    /** The timer beside the alarm: it runs only while the phone is awake. */
+    private final Runnable late = () -> expire("timer");
+
+    /** Takes the end back: only for a tunnel that never came up. */
+    private void unlimit() {
+        main.removeCallbacks(late);
+        if (alarm != null) {
+            getSystemService(AlarmManager.class).cancel(alarm);
+            alarm.cancel();
+            alarm = null;
+        }
+        if (expiry != null) {
+            unregisterReceiver(expiry);
+            expiry = null;
+        }
+        endsAt = 0;
+    }
+
+    /** The tunnel's end, once its time has come: the descriptor closed, the service stopped, the process ended. */
+    private void expire(String by) {
+        if (endsAt == 0 || SystemClock.elapsedRealtime() < endsAt) return;
+        say(this, "expired by=" + by + " lifetime_s=" + lifetime + " fd_open=" + open());
+        close();
+        say(this, "ended fd_open=" + open());
+        stopSelf();
     }
 
     private void establish() throws IOException {
@@ -200,8 +304,16 @@ public final class ObserverService extends VpnService {
                 .addAddress(tunnel.tun4, 32).addDnsServer(tunnel.dns4).addRoute(tunnel.dns4, 32).addRoute(LAB_SERVER, 32);
         if (routes.equals("all")) builder.addRoute("0.0.0.0", 0).addAddress(tunnel.tun6, 128).addRoute("::", 0);
         apps.clear();
-        if (every) {
+        if (take.equals("every")) {
             apps.add("every");
+        } else if (take.equals("peer")) {
+            // Without the peer installed there is no app for this tunnel: it is not started.
+            try {
+                builder.addAllowedApplication(PROBE_PEER);
+            } catch (PackageManager.NameNotFoundException e) {
+                throw new IOException("the probe's peer is not installed");
+            }
+            apps.add(PROBE_PEER);
         } else {
             for (String app : LAB_APPS) {
                 try {
@@ -239,6 +351,7 @@ public final class ObserverService extends VpnService {
                 int length = in.read(packet);
                 if (length <= 0) continue;
                 long first = System.currentTimeMillis();
+                if (endsAt != 0 && SystemClock.elapsedRealtime() >= endsAt) main.post(() -> expire("packet"));
                 ObserverPackets.Tuple t = ObserverPackets.read(packet, length);
                 if (t == null) continue;
                 String key = t.key();
@@ -293,10 +406,12 @@ public final class ObserverService extends VpnService {
             }
         }
         writer.println("running " + (tun != null));
-        writer.println("observer routes=" + routes + " apps=" + (every ? "every" : "lab") + " mode=" + modeFrom + " ttl=" + (zero ? 0 : ObserverPackets.TTL)
+        writer.println("observer routes=" + routes + " apps=" + take + " mode=" + modeFrom + " ttl=" + (zero ? 0 : ObserverPackets.TTL)
                 + " since=" + since + " list=" + String.join(",", apps));
         writer.println("tunnel state=" + (open() ? "up" : "down") + " fd_open=" + open() + " since=" + since + " starts=" + starts);
         writer.println("lockdown is_always_on=" + isAlwaysOn() + " is_lockdown_enabled=" + isLockdownEnabled());
+        long end = endsAt;
+        if (end != 0) writer.println("phone lifetime_s=" + lifetime + " left_s=" + (end - SystemClock.elapsedRealtime()) / 1000);
         synchronized (flows) {
             writer.println("flows kept=" + flows.size() + " max=" + KEPT + " overflow=" + overflow);
             for (Map.Entry<String, Flow> e : flows.entrySet()) {
@@ -328,7 +443,13 @@ public final class ObserverService extends VpnService {
         super.onDestroy();
     }
 
+    /**
+     * Closes the tunnel's descriptor. On a phone, whoever asked for it (the end, the run, Android's onRevoke, the service's
+     * own end), the process goes too, half a second later: a read that still waits on the closed descriptor would hold the
+     * tunnel's file open. The end stays armed until then, so that no tunnel is ever left without one.
+     */
     private void close() {
+        if (endsAt != 0) main.postDelayed(() -> Process.killProcess(Process.myPid()), 500);
         if (reader != null) reader.interrupt();
         try {
             if (tun != null) tun.close();

@@ -22,6 +22,8 @@ public final class GapsToolsTest {
         for (Method m : GapsToolsTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
         // lockdown's (M4) tests live in a class of their own.
         for (Method m : GapsLockdownTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
+        // And so do the lab's phone's (M6).
+        for (Method m : GapsPhoneTest.class.getDeclaredMethods()) if (m.getName().startsWith("test")) tests.add(m);
         tests.sort((a, b) -> a.getName().compareTo(b.getName()));
         for (Method test : tests) {
             try {
@@ -205,7 +207,8 @@ public final class GapsToolsTest {
                 {"image", "system-images;android-" + api + ";google_apis;x86_64"}, {"image_revision", "9"},
                 {"fingerprint", "google/sdk/emu:" + api}, {"result", "held"}, {"measured", measured},
                 {"source", "Android 10 privacy changes"}, {"source_read", "2026-11-14"}, {"advanced", "Not seen"},
-                {"date", "2026-11-14"}, {"run", "runs/r1"}, {"repeated", "not yet"}, {"replicated", "not yet"}};
+                {"date", "2026-11-14"}, {"run", "runs/r1"}, {"repeated", "not yet"}, {"replicated", "not yet"},
+                {"device", "emulator"}};
         for (String[] v : values) row.set(GapsCsv.COLUMNS.indexOf(v[0]), v[1]);
         return row;
     }

@@ -21,6 +21,10 @@ public final class GapsTable {
     static final String IMAGES_START = "<!-- images: written from results.csv by lab/gaps-tools; do not edit -->";
     static final String IMAGES_END = "<!-- images end -->";
 
+    /** The phones' tables (M6): the phones' rows, which the results' and the images' tables never hold. */
+    static final String PHONES_START = "<!-- phones: written from results.csv by lab/gaps-tools; do not edit -->";
+    static final String PHONES_END = "<!-- phones end -->";
+
     private GapsTable() {}
 
     public static void main(String[] args) throws IOException {
@@ -41,9 +45,11 @@ public final class GapsTable {
         }
     }
 
-    /** The README with both tables written from the rows. */
+    /** The README with its tables written from the rows; a text without the phones' markers is refused only once a phone has a row. */
     static String write(String readme, List<List<String>> rows) {
-        return writeImages(between(readme, RESULTS_START, RESULTS_END, results(rows)), rows);
+        String written = writeImages(between(readme, RESULTS_START, RESULTS_END, results(rows)), rows);
+        if (!readme.contains(PHONES_START) && rows.stream().noneMatch(GapsCsv::phone)) return written;
+        return between(written, PHONES_START, PHONES_END, phones(rows));
     }
 
     /**
@@ -66,6 +72,7 @@ public final class GapsTable {
         out.append("| Behaviour | Part | Android | Result | Measured | Trials: events, rate (95 % interval; over boots) | Source (read) | What Datapavan Advanced does | Run | Observers | Repeated |\n");
         out.append("|---|---|---|---|---|---|---|---|---|---|---|\n");
         for (List<String> row : rows) {
+            if (GapsCsv.phone(row)) continue;
             Map<String, String> r = named(row);
             String timing = timing(r);
             String run = r.get("run").equals("-") ? "-" : "[" + r.get("date") + "](" + r.get("run") + ")";
@@ -78,6 +85,7 @@ public final class GapsTable {
     static String images(List<List<String>> rows) {
         Map<String, Map<String, String>> byImage = new LinkedHashMap<>();
         List<List<String>> sorted = new ArrayList<>(rows);
+        sorted.removeIf(GapsCsv::phone);
         int date = GapsCsv.COLUMNS.indexOf("date");
         sorted.sort((a, b) -> Double.compare(api(a), api(b)) != 0 ? Double.compare(api(a), api(b)) : a.get(date).compareTo(b.get(date)));
         // One line for each record of an image, oldest first: the runs of one image may differ in its files' sums and
@@ -94,6 +102,34 @@ public final class GapsTable {
             out.append(line(List.of(r.get("android") + " (API " + r.get("api") + ")", "`" + r.get("image") + "` r" + r.get("image_revision"),
                     code(r.get("archive_sha1")), code(r.get("image_files_sha256")), code(r.get("fingerprint")), r.get("security_patch"),
                     r.get("play_update"), code(r.get("resolver")), r.get("emulator"))));
+        }
+        return out.toString();
+    }
+
+    /** The phones' two tables: each phone's build, then its rows, whose interval is over sessions, never over boots. */
+    static String phones(List<List<String>> rows) {
+        List<List<String>> mine = rows.stream().filter(GapsCsv::phone).toList();
+        if (mine.isEmpty()) return "No row from a phone yet.\n";
+        Map<String, Map<String, String>> builds = new LinkedHashMap<>();
+        for (List<String> row : mine) {
+            Map<String, String> r = named(row);
+            builds.putIfAbsent(String.join("|", r.get("device"), r.get("fingerprint"), r.get("maker_version"), r.get("play_update"), r.get("resolver")), r);
+        }
+        StringBuilder out = new StringBuilder();
+        out.append("| Maker | Model | Android | Maker's version | Fingerprint | Security patch | Google Play system update | Resolver |\n");
+        out.append("|---|---|---|---|---|---|---|---|\n");
+        for (Map<String, String> r : builds.values()) {
+            out.append(line(List.of(r.get("maker"), r.get("device"), r.get("android") + " (API " + r.get("api") + ")", r.get("maker_version"),
+                    code(r.get("fingerprint")), r.get("security_patch"), r.get("play_update"), code(r.get("resolver")))));
+        }
+        out.append("\n| Model | Android | Behaviour | Part | Result | Measured | Trials: events, rate (95 % interval; over sessions of one phone) | Sessions "
+                + "| Observers | Source (read) | What Datapavan Advanced does | Run | Repeated |\n");
+        out.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        for (List<String> row : mine) {
+            Map<String, String> r = named(row);
+            out.append(line(List.of(r.get("device"), r.get("android"), "`" + r.get("behaviour") + "`", r.get("part"), r.get("result"), r.get("measured"),
+                    timing(r), r.get("boots"), r.get("observers"), r.get("source") + " (" + r.get("source_read") + ")", r.get("advanced"),
+                    r.get("run").equals("-") ? "-" : "[" + r.get("date") + "](" + r.get("run") + ")", r.get("repeated"))));
         }
         return out.toString();
     }

@@ -3,12 +3,14 @@ package org.visadahyu.lab.gapsprobe;
 import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.WindowManager;
 
 /**
  * Started by lab/run.sh with the extras "behaviour", "step" and "trials" (ADR 0048, decision 2). Each
  * behaviour is one file of this package and writes its results as lines of logcat under the tag
  * GapsProbe: "behaviour step what key=value ...", then "behaviour step done". Values hold no spaces.
- * The activity stays open until the run stops the app.
+ * The activity stays open until the run stops the app. On a phone (M6) PhoneMode says which steps run and guards
+ * each trial, and the screen stays on while this activity is on it.
  */
 public final class GapsProbe extends Activity {
     /** The lab's own server, on the computer that runs the emulator. */
@@ -41,6 +43,14 @@ public final class GapsProbe extends Activity {
             clipped = true;
             return;
         }
+        PhoneMode phone = PhoneMode.of(this);
+        if (phone != null) {
+            if (!PhoneMode.allows(behaviour, step)) {
+                out(word(behaviour), word(step), "refused phone=yes");
+                return;
+            }
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
         if (behaviour.equals("webview")) {
             WebViewOrigin.load(this);
             return;
@@ -51,12 +61,12 @@ public final class GapsProbe extends Activity {
         new Thread(() -> {
             try {
                 switch (behaviour) {
-                    case "vpn-seen": VpnSeen.run(this, step); break;
+                    case "vpn-seen": VpnSeen.run(this, step, phone != null); break;
                     case "appops-closed": AppOpsClosed.run(this, step, getIntent().getStringExtra("as")); break;
                     case "proc-net": ProcNet.run(step); break;
                     case "loopback": LoopbackExchange.run(step); break;
-                    case "carried-by-system": CarriedBySystem.run(this, step, trials, getIntent()); break;
-                    case "short-lived": ShortLived.run(step, trials); break;
+                    case "carried-by-system": CarriedBySystem.run(this, step, trials, getIntent(), phone); break;
+                    case "short-lived": ShortLived.run(step, trials, phone); break;
                     case "vpn-owner": VpnOwner.run(this, step, getIntent()); break;
                     case "vpn-watch": VpnWatch.run(this, step); break;
                     case "adb-trace": AdbTrace.run(this, step); break;

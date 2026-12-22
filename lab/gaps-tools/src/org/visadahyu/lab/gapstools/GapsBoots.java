@@ -41,11 +41,18 @@ import java.util.TreeSet;
  * lockdown (M4) runs the reference observer alone, as its VPN under test: its one row is of all the boots together
  * (GapsLockdown), "boots" names what each boot shows alone, and "observers" says why it has the reference observer only.
  * A counted lockdown run has at least three boots.
+ *
+ * A run on the lab's own phone (M6) has sessions in place of boots (session-<i>/, "sessions" in its run.txt): its rows are
+ * those of the reference observer, the only VPN there, or of no observer for proc-net; "boots" and "ci95_boots" then
+ * name and weigh the sessions of one phone, "observers" says "reference only", and "capture_sha256" is "-" (GapsPhone).
  */
 final class GapsBoots {
     /** The image's identity, which every boot of a run must share. */
     private static final List<String> IMAGE = List.of("image", "image_revision", "archive_sha1", "image_files_sha256", "fingerprint",
             "security_patch", "play_update", "resolver", "emulator");
+
+    /** A phone's identity, which every session of a run must share: an update between two ends the run (M6). */
+    private static final List<String> PHONE = List.of("maker", "maker_version", "fingerprint", "security_patch", "play_update", "resolver");
 
     private GapsBoots() {}
 
@@ -74,9 +81,11 @@ final class GapsBoots {
     }
 
     static GapsRows.Loaded combine(GapsRows.GapsRun top) throws IOException {
-        int count = Integer.parseInt(top.fact("boots"));
+        boolean phone = top.phone();
+        String unit = top.unit();
+        int count = Integer.parseInt(top.fact(unit + "s"));
         String[] plan = top.fact("observers").split(",");
-        if (plan.length != count) throw new IllegalStateException("run.txt names " + count + " boots and " + plan.length + " observers");
+        if (plan.length != count) throw new IllegalStateException("run.txt names " + count + " " + unit + "s and " + plan.length + " observers");
         // The registered code: one commit, with no change not committed, for every boot (a smoke run tests the tools).
         if (!top.smoke() && top.fact("probe_commit").endsWith("-dirty")) {
             throw new IllegalStateException("the run's tools had changes not committed (probe_commit " + top.fact("probe_commit") + ")");
@@ -118,30 +127,34 @@ final class GapsBoots {
         List<GapsRows.GapsRun> boots = new ArrayList<>();
         Map<String, List<GapsRows.GapsRun>> byObserver = new LinkedHashMap<>();
         for (int i = 1; i <= count; i++) {
-            Path dir = top.dir.resolve("boot-" + i);
-            if (!Files.isDirectory(dir)) throw new IllegalStateException("the run names " + count + " boots, and boot-" + i + " is missing");
+            Path dir = top.dir.resolve(unit + "-" + i);
+            if (!Files.isDirectory(dir)) throw new IllegalStateException("the run names " + count + " " + unit + "s, and " + unit + "-" + i + " is missing");
             GapsRows.GapsRun boot = new GapsRows.GapsRun(dir);
             for (String key : List.of("behaviour", "api", "purpose", "parts", "trials", "probe_commit", "tools_sha256")) {
-                if (!boot.fact(key).equals(top.fact(key))) throw new IllegalStateException("boot " + i + "'s " + key + " is not the run's: one run, one set of tools");
+                if (!boot.fact(key).equals(top.fact(key))) throw new IllegalStateException(unit + " " + i + "'s " + key + " is not the run's: one run, one set of tools");
+            }
+            if (phone != boot.phone() || phone && !boot.fact("device").equals(top.fact("device"))) {
+                throw new IllegalStateException(unit + " " + i + "'s device is not the run's: one run, one phone");
             }
             // The lab's apps that the run built (M2's one-vpn: lab_apk_sha256 <file> <sha256>, one line each), as tools_sha256.
             if (!labApks(dir).equals(labApks(top.dir))) {
-                throw new IllegalStateException("boot " + i + "'s lab_apk_sha256 lines are not the run's: one run, one build of the lab's apps");
+                throw new IllegalStateException(unit + " " + i + "'s lab_apk_sha256 lines are not the run's: one run, one build of the lab's apps");
             }
             String who = observed ? boot.observer() : "none";
-            if (observed && !who.equals(plan[i - 1])) throw new IllegalStateException("boot " + i + " was observed by " + who + ", not " + plan[i - 1]);
+            if (observed && !who.equals(plan[i - 1])) throw new IllegalStateException(unit + " " + i + " was observed by " + who + ", not " + plan[i - 1]);
             if (adbTrace && !boot.fact("way").equals(ways[i - 1])) throw new IllegalStateException("boot " + i + " was made in the way " + boot.fact("way") + ", not " + ways[i - 1]);
             if (who.equals("advanced") && !boot.fact("network_apk_sha256").equals(top.fact("network_apk_sha256"))) {
                 throw new IllegalStateException("boot " + i + " was observed by another build of Advanced");
             }
             if (!boots.isEmpty()) {
-                for (String key : IMAGE) {
-                    if (!boot.fact(key).equals(boots.get(0).fact(key))) throw new IllegalStateException("boot " + i + "'s " + key + " is not boot 1's: one run, one image");
+                for (String key : phone ? PHONE : IMAGE) {
+                    if (!boot.fact(key).equals(boots.get(0).fact(key))) throw new IllegalStateException(unit + " " + i + "'s " + key + " is not " + unit + " 1's: one run, one " + (phone ? "build of one phone" : "image"));
                 }
             }
             boots.add(boot);
             byObserver.computeIfAbsent(who, k -> new ArrayList<>()).add(boot);
         }
+        if (phone) GapsPhone.sessions(top, boots);
         // Each boot alone, which checks its gates and its triggers, then each observer's boots together.
         List<List<Map<String, String>>> each = new ArrayList<>();
         for (GapsRows.GapsRun boot : boots) each.add(GapsRows.parts(boot));
@@ -151,10 +164,11 @@ final class GapsBoots {
                 : GapsRows.parts(byObserver.get("reference"));
 
         // The run's facts for its rows: the image's from boot 1, and one SHA-256 for the boots' captures.
-        for (String key : IMAGE) top.facts.putIfAbsent(key, boots.get(0).fact(key));
+        for (String key : phone ? PHONE : IMAGE) top.facts.putIfAbsent(key, boots.get(0).fact(key));
         StringBuilder captures = new StringBuilder();
-        for (int i = 0; i < boots.size(); i++) captures.append(boots.get(i).fact("capture_sha256")).append("  boot-").append(i + 1).append('\n');
-        top.facts.put("capture_sha256", sha256(captures.toString()));
+        for (int i = 0; i < boots.size(); i++) captures.append(boots.get(i).fact("capture_sha256")).append("  ").append(unit).append('-').append(i + 1).append('\n');
+        // No capture is "-", never the sum of a list of dashes (M6).
+        top.facts.put("capture_sha256", phone && boots.stream().anyMatch(GapsRows.GapsRun::noCapture) ? "-" : sha256(captures.toString()));
 
         List<Map<String, String>> out = new ArrayList<>();
         for (Map<String, String> part : pooled) {
@@ -172,14 +186,14 @@ final class GapsBoots {
             }
             String agreement = timing || compared ? null : bootsDisagree(byObserver, boots, each, name);
             if (agreement != null) {
-                words.add("the boots disagree (" + agreement + ")");
+                words.add("the " + unit + "s disagree (" + agreement + ")");
                 Set<String> results = new TreeSet<>();
                 for (List<Map<String, String>> parts : each) {
                     Map<String, String> mine = find(parts, name);
                     if (mine != null) results.add(mine.get("result"));
                 }
                 if (results.size() > 1) row.put("result", "in part");
-                row.put("measured", row.get("measured") + "; the boots disagree (" + agreement + "): the row becomes a timing row (ADR 0048, decision 2)");
+                row.put("measured", row.get("measured") + "; the " + unit + "s disagree (" + agreement + "): the row becomes a timing row (ADR 0048, decision 2)");
             }
             if (timing) {
                 int[][] counts = counts(byObserver.get(primary), each, boots, name);
@@ -188,9 +202,10 @@ final class GapsBoots {
                     // its cluster has no rate.
                     int left = byObserver.get(primary).size() - counts[0].length;
                     row.put("ci95_boots", GapsWilson.formatCluster(counts[0], counts[1]));
-                    words.add(String.format(Locale.ROOT, "design effect %.2f over %d boots", GapsWilson.designEffect(counts[0], counts[1]), counts[0].length)
-                            + (left == 0 ? "" : " with trials (the interval over boots leaves out " + left + " boot" + (left == 1 ? "" : "s") + " of no trial)"));
+                    words.add(String.format(Locale.ROOT, "design effect %.2f over %d %ss", GapsWilson.designEffect(counts[0], counts[1]), counts[0].length, unit)
+                            + (left == 0 ? "" : " with trials (the interval over " + unit + "s leaves out " + left + " " + unit + (left == 1 ? "" : "s") + " of no trial)"));
                 }
+                if (phone) row.put("measured", row.get("measured") + GapsPhone.beside(name, row.getOrDefault("rate", "-").equals("-") ? null : counts));
             }
             row.put("boots", String.join("; ", words));
             String why = notServed(behaviour, name);
@@ -198,6 +213,7 @@ final class GapsBoots {
             else if (!observed) row.put("observers", behaviour.equals("one-vpn")
                     ? "none (the behaviour's VPNs, the lab's two or Advanced and the lab's, are its fixtures, not observers)"
                     : "none (no VPN in this behaviour)");
+            else if (phone) row.put("observers", GapsPhone.REFERENCE_ONLY);
             else if (reference == null) row.put("observers", "advanced only (" + (why == null ? "the reference observer did not run" : why) + ")");
             else {
                 Map<String, String> theirs = find(reference, name);
@@ -208,7 +224,10 @@ final class GapsBoots {
                     row.put("observers", observers(behaviour, name, part, ours, theirs, others));
                 }
             }
-            row.put("measured", row.get("measured") + "; " + boots.size() + " boots, the row from those of "
+            if (phone) row.put("measured", row.get("measured") + "; " + boots.size() + " session" + (boots.size() == 1 ? "" : "s") + " of one phone, not restarted between them"
+                    // Every row of a phone says it (the amendment), loopback's in its own place.
+                    + (boots.get(0).noCapture() && !row.get("measured").contains("; no capture: ") ? "; no capture: the phone gives none" : ""));
+            else row.put("measured", row.get("measured") + "; " + boots.size() + " boots, the row from those of "
                     + (primary.equals("advanced") ? "Advanced" : primary.equals("none") ? "all" : "the reference observer"));
             out.add(row);
         }

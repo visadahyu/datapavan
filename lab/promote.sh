@@ -2,14 +2,15 @@
 # Promotes one run of lab/run.sh from build/ into the published runs, docs/platform-gaps/runs/, after its checks
 # (M1's pre-registration, docs/platform-gaps/M1-PREREGISTRATION.md; for one-vpn, M2's,
 # docs/platform-gaps/M2-PREREGISTRATION.md; for adb-trace, M3's, docs/platform-gaps/M3-PREREGISTRATION.md; for lockdown,
-# M4's, docs/platform-gaps/M4-PREREGISTRATION.md):
+# M4's, docs/platform-gaps/M4-PREREGISTRATION.md; for a run on the lab's phone, M6's, docs/platform-gaps/M6-PREREGISTRATION.md):
 #
 #   lab/promote.sh build/gaps-out/<run>
 #
 # - the run is not a smoke run, and its raw output is whole (run.txt, image.txt, capture.txt, uids.txt; in a run of
 #   several boots, in each boot's directory, beside the run's own run.txt and rows.csv);
 # - its purpose names the pre-registration it is counted under: one-vpn's runs are M2's ("m2"), adb-trace's M3's
-#   ("m3"), lockdown's M4's ("m4"), every other behaviour's M1's ("m1", or "third" for a timing row's third run);
+#   ("m3"), lockdown's M4's ("m4"), every other behaviour's M1's ("m1", or "third" for a timing row's third run); a run of
+#   lab/run-phone.sh, whose run.txt names a device, is M6's ("m6"), whatever its behaviour, and no other run is;
 # - it ran the registered code on the registered build, in its run.txt and every boot's: its tools from a commit
 #   without changes not committed (probe_commit without "-dirty"), at or after the last commit of its
 #   pre-registration (M1-PREREGISTRATION.md for an M1 run, M2-PREREGISTRATION.md for an M2 run, M3-PREREGISTRATION.md
@@ -22,6 +23,9 @@
 # - an M2 or M3 run's every boot records its grants and that no reader had special access: its "special_access" line
 #   lists every grant its steps made (run_grants, recorded, never refused), and must say hidden_api_policy unset
 #   ("null") and "get_app_ops_stats_granted=none";
+# - an M6 run's every session (session-<i>/, in place of a boot) says "capture none", which stands for the capture.txt that
+#   every emulator's boot must have, "ended yes" and "restored yes"; none names a build of Advanced, a serial or the dry
+#   run's emulator, and each was made on a day of a batch that docs/platform-gaps/m6-consent.txt records for that phone;
 # - its rows, made again from the raw output by GapsRows, give no pre-registered trigger, and a timing run says
 #   "quiet yes" and "alone yes" (GapsRows refuses it otherwise);
 # - the privacy check (scripts/check-lab-privacy.py) passes on the run alone;
@@ -32,7 +36,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-[ $# -eq 1 ] && [ -d "$1" ] || { echo "usage: $0 RUN_DIR (a run of lab/run.sh under build/)" >&2; exit 2; }
+[ $# -eq 1 ] && [ -d "$1" ] || { echo "usage: $0 RUN_DIR (a run of lab/run.sh or lab/run-phone.sh under build/)" >&2; exit 2; }
 RUN=$(cd "$1" && pwd)
 NAME=$(basename "$RUN")
 DOCS="$ROOT/docs/platform-gaps"
@@ -61,7 +65,29 @@ refuse() {
 }
 
 case $RUN/ in "$ROOT"/build/*) ;; *) echo "$RUN is not under $ROOT/build" >&2; exit 2 ;; esac
-if [ -n "$(fact boots)" ]; then
+DEVICE=$(fact device)
+if [ -n "$DEVICE" ]; then
+    # A run on a phone (M6): its sessions, each with no capture and saying so.
+    for file in run.txt rows.csv; do
+        [ -s "$RUN/$file" ] || refuse "no $file in the run"
+    done
+    [ -z "$(fact test_emulator)" ] || refuse "a dry run on an emulator tests the tools and is never promoted"
+    [[ $(fact sessions) =~ ^[1-9][0-9]?$ ]] || refuse "a run on a phone names no sessions"
+    for i in $(seq 1 "$(fact sessions)"); do
+        for file in run.txt image.txt uids.txt probe.log; do
+            [ -s "$RUN/session-$i/$file" ] || refuse "no session-$i/$file in the run"
+        done
+        [ "$(fact_of device "$RUN/session-$i/run.txt")" = "$DEVICE" ] || refuse "session-$i is not of $DEVICE"
+        for want in "capture none" "ended yes" "restored yes"; do
+            grep -qxF "$want" "$RUN/session-$i/run.txt" || refuse "session-$i/run.txt does not say \"$want\""
+        done
+        ! grep -qE '^(serial|test_emulator) ' "$RUN/session-$i/run.txt" || refuse "session-$i/run.txt names a serial or the dry run's emulator"
+        # The maintainer's word for the day it was made (ADR 0048's amendment of 2026-12-21, "Consent").
+        awk -v model="$DEVICE" -v day="$(fact_of date "$RUN/session-$i/run.txt" | cut -c1-10)" \
+            '$1 == "consent" && $2 == model && $3 <= day && day <= $4 { found = 1 } END { exit !found }' "$DOCS/m6-consent.txt" 2>/dev/null ||
+            refuse "session-$i was made on a day of no batch agreed for $DEVICE (m6-consent.txt)"
+    done
+elif [ -n "$(fact boots)" ]; then
     for file in run.txt rows.csv; do
         [ -s "$RUN/$file" ] || refuse "no $file in the run"
     done
@@ -78,6 +104,9 @@ fi
 # The pre-registration the run is counted under: M2's for one-vpn, M3's for adb-trace, M1's for every other behaviour.
 case $(fact behaviour):$(fact purpose) in
     *:smoke) refuse "a smoke run tests the tools and is never promoted" ;;
+    *:m6)
+        [ -n "$DEVICE" ] || refuse "the purpose m6 is a phone's (M6's pre-registration), and the run names no device"
+        STEP=M6 ;;
     one-vpn:m2) STEP=M2 ;;
     one-vpn:m1 | one-vpn:third | one-vpn:m3 | one-vpn:m4) refuse "a one-vpn run is counted under M2's pre-registration: its purpose is m2, not $(fact purpose)" ;;
     adb-trace:m3) STEP=M3 ;;
@@ -88,8 +117,9 @@ case $(fact behaviour):$(fact purpose) in
     *:m3) refuse "the purpose m3 is adb-trace's (M3's pre-registration), not $(fact behaviour)'s" ;;
     *:m4) refuse "the purpose m4 is lockdown's (M4's pre-registration), not $(fact behaviour)'s" ;;
     *:m1 | *:third) STEP=M1 ;;
-    *) refuse "the run names no purpose of M1's, M2's, M3's or M4's tools" ;;
+    *) refuse "the run names no purpose of M1's, M2's, M3's, M4's or M6's tools" ;;
 esac
+[ -z "$DEVICE" ] || [ "$STEP" = M6 ] || refuse "a run on a phone is counted under M6's pre-registration: its purpose is m6, not $(fact purpose)"
 [ "$(fact run)" = "runs/$NAME" ] || refuse "run.txt names $(fact run), not runs/$NAME"
 # lockdown's own raw output (M4), in each boot: its facts and the capture's summary by window.
 if [ "$STEP" = M4 ] && [ -n "$(fact boots)" ]; then
@@ -105,15 +135,16 @@ fi
 # M3 runs M2's build of Advanced (M3's pre-registration): its pin is m2-build.txt.
 PINNED=$([ "$STEP" = M3 ] && echo M2 || echo "$STEP")
 PIN="$DOCS/$(tr '[:upper:]' '[:lower:]' <<<"$PINNED")-build.txt"
-# M4 pins no build (its VPN is the reference observer alone), so it has no pin file to read.
+# M4 and M6 pin no build (their VPN is the reference observer alone), so they have no pin file to read.
 pinned=""
-[ "$STEP" = M4 ] || pinned=$(sed -n 's/^network_apk_sha256 \([0-9a-f]\{64\}\)$/\1/p' "$PIN" 2>/dev/null | head -1)
+[ "$STEP" = M4 ] || [ "$STEP" = M6 ] || pinned=$(sed -n 's/^network_apk_sha256 \([0-9a-f]\{64\}\)$/\1/p' "$PIN" 2>/dev/null | head -1)
 prereg=$(git -C "$ROOT" log -1 --format=%H -- "docs/platform-gaps/$STEP-PREREGISTRATION.md")
 [ -n "$prereg" ] || refuse "no commit of $STEP's pre-registration ($STEP-PREREGISTRATION.md) in this repository"
 texts=("$RUN/run.txt")
 if [ -n "$(fact boots)" ]; then
     for i in $(seq 1 "$(fact boots)"); do texts+=("$RUN/boot-$i/run.txt"); done
 fi
+[ -z "$DEVICE" ] || for i in $(seq 1 "$(fact sessions)"); do texts+=("$RUN/session-$i/run.txt"); done
 for text in "${texts[@]}"; do
     where=${text#"$RUN/"}
     commit=$(fact_of probe_commit "$text")
@@ -129,6 +160,10 @@ for text in "${texts[@]}"; do
     # M4 runs no build of Advanced: the reference observer alone is lockdown's VPN (ADR 0048's lockdown amendment).
     if [ "$STEP" = M4 ] && [ -n "$sha" ] && [ "$sha" != - ]; then
         refuse "$where: a lockdown run names a build of Advanced ($sha); its VPN is the reference observer alone (M4's pre-registration)"
+    fi
+    # Nor does a phone: the reference observer is its only VPN (ADR 0048's amendment of 2026-12-21).
+    if [ "$STEP" = M6 ] && [ -n "$sha$from" ]; then
+        refuse "$where: a run on a phone names a build of Advanced; its only VPN is the reference observer (M6's pre-registration)"
     fi
     # M2's part advanced runs Advanced's build as its first VPN, and M3's reads Advanced's audit: the run and every boot
     # must name it.

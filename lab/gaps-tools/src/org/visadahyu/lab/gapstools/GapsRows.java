@@ -33,7 +33,8 @@ import java.util.stream.Collectors;
  *                                     holds, 0 when none does, and 1 when its output cannot be read for them
  *
  * RUN_DIR is a run of one boot (the runs of 2026-11-14), or, since M1, a run of several boots, each in boot-<i>/, whose
- * rows GapsBoots makes from them all (the boots, the interval over boots and the two observers).
+ * rows GapsBoots makes from them all (the boots, the interval over boots and the two observers); or, since M6, a run of
+ * lab/run-phone.sh on the lab's own phone, whose sessions are in session-<i>/ (GapsPhone says what a phone changes).
  *
  * The result of each row compares what was measured with what the behaviour's public source states
  * (ADR 0048): "held", "not held", "in part", "not run", or "measured" where no source makes a claim to hold
@@ -41,7 +42,7 @@ import java.util.stream.Collectors;
  * or that measures what no public source states, is a possible new finding and is not added (ADR 0048,
  * decision 4): adding is a person's decision, after reading the row. The triggers that M1, M2 and M3 registered before
  * their runs (docs/platform-gaps/M1-PREREGISTRATION.md, M2-PREREGISTRATION.md for one-vpn, M3-PREREGISTRATION.md for
- * adb-trace, M4-PREREGISTRATION.md for lockdown) are checked here: when one
+ * adb-trace, M4-PREREGISTRATION.md for lockdown, M6-PREREGISTRATION.md for the lab's phone) are checked here: when one
  * holds, no row is given, and the tool exits with 3, which lab/run.sh and lab/promote.sh take as the stop rule.
  */
 public final class GapsRows {
@@ -152,6 +153,21 @@ public final class GapsRows {
             return facts.getOrDefault(key, "-");
         }
 
+        /** A run on the lab's own phone (M6), or a dry run of its script, which names its device as a phone's does. */
+        boolean phone() {
+            return facts.containsKey("device");
+        }
+
+        /** A phone's run without a capture, which says so: never read as a capture that saw nothing. */
+        boolean noCapture() {
+            return phone() && fact("capture").equals("none");
+        }
+
+        /** What a run of several is made of: a phone's sessions, or an emulator's boots. */
+        String unit() {
+            return phone() ? "session" : "boot";
+        }
+
         /** A run of M1's tools or later ones, which name the run's purpose: the 2026-11-14 runs do not. */
         boolean m1() {
             return facts.containsKey("purpose");
@@ -218,6 +234,7 @@ public final class GapsRows {
 
         String who(String uid) {
             if (uid.equals("-")) return "no owner";
+            if (!uid.matches("[0-9]+")) return uid.equals("app") ? "another app's UID" : uid;
             List<String> names = packages.get(Integer.parseInt(uid));
             return "UID " + uid + (names == null ? "" : " (" + String.join(", ", names) + ")");
         }
@@ -294,8 +311,8 @@ public final class GapsRows {
         Checked out = new Checked();
         GapsRun top = new GapsRun(dir);
         List<Path> dirs = new ArrayList<>();
-        if (top.facts.containsKey("boots")) {
-            for (int i = 1; Files.isDirectory(dir.resolve("boot-" + i)); i++) dirs.add(dir.resolve("boot-" + i));
+        if (top.facts.containsKey(top.unit() + "s")) {
+            for (int i = 1; Files.isDirectory(dir.resolve(top.unit() + "-" + i)); i++) dirs.add(dir.resolve(top.unit() + "-" + i));
         } else dirs.add(dir);
         Map<String, List<Path>> byObserver = new LinkedHashMap<>();
         for (Path d : dirs) {
@@ -334,10 +351,12 @@ public final class GapsRows {
             // The purpose names the pre-registration a run is counted under: one-vpn's runs are M2's (m2), the other
             // behaviours' M1's (m1, or third); smoke tests the tools of either.
             if (gates && boot.m1()) purpose(boot);
+            if (gates && boot.phone()) GapsPhone.gate(boot);
             // The quiet gate (M1's pre-registration): a timing run of M1 counts only alone and quiet; indicators only
             // alone, since a toast missed under load would read as a result. A smoke run tests the tools; its rows are
             // given, and never promoted.
-            if (gates && boot.counted() && timing(boot)) {
+            // A phone's run has neither gate: its trials run on the phone, whose own load each session records (M6).
+            if (gates && boot.counted() && timing(boot) && !boot.phone()) {
                 if (!boot.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
                 if (!boot.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
             }
@@ -358,7 +377,7 @@ public final class GapsRows {
             }
         }
         // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
-        boolean ended = boots.stream().allMatch(b -> b.facts.containsKey("alone") || !b.m1());
+        boolean ended = boots.stream().allMatch(b -> b.facts.containsKey(b.phone() ? "ended" : "alone") || !b.m1());
         List<Map<String, String>> parts = new ArrayList<>();
         switch (run.fact("behaviour")) {
             case "vpn-seen": parts.add(vpnSeen(run)); break;
@@ -383,6 +402,8 @@ public final class GapsRows {
             if ("not held".equals(part.get("result")) && (gates || ended) && !part.containsKey(NO_STOP)) {
                 run.triggers.add(run.fact("behaviour") + " " + part.getOrDefault("part", "-") + ": not held");
             }
+            // A phone's fact that differs from the emulator's of the same version (M6), once the session's steps all ended.
+            if (run.phone() && (gates || ended)) run.triggers.addAll(GapsPhone.differences(run.fact("behaviour"), part));
         }
         Set<String> triggers = new LinkedHashSet<>();
         for (GapsRun boot : boots) triggers.addAll(boot.triggers);
@@ -393,14 +414,24 @@ public final class GapsRows {
     /**
      * Refuses a run whose purpose is not one the tools know, or not its behaviour's: one-vpn's counted runs are M2's
      * ("m2", docs/platform-gaps/M2-PREREGISTRATION.md), adb-trace's M3's ("m3", M3-PREREGISTRATION.md), every other
-     * behaviour's M1's ("m1", or "third" for a timing row's third run); "smoke" tests the tools of any and is never
-     * promoted.
+     * behaviour's M1's ("m1", or "third" for a timing row's third run); a run on the lab's own phone is M6's ("m6",
+     * M6-PREREGISTRATION.md), whatever its behaviour; "smoke" tests the tools of any and is never promoted.
      */
     static void purpose(GapsRun run) {
         String purpose = run.fact("purpose");
         boolean oneVpn = run.fact("behaviour").equals("one-vpn");
         boolean adbTrace = run.fact("behaviour").equals("adb-trace");
         boolean lockdown = run.fact("behaviour").equals("lockdown");
+        if (run.phone()) {
+            if (!List.of("m6", "smoke").contains(purpose)) {
+                throw new IllegalStateException("a run on a phone has the purpose m6 (M6's pre-registration) or smoke, not " + purpose);
+            }
+            if (!GapsPhone.serves(run)) {
+                throw new IllegalStateException("M6 does not run " + run.fact("behaviour") + " (parts " + run.fact("parts") + ") on a phone");
+            }
+            return;
+        }
+        if (purpose.equals("m6")) throw new IllegalStateException("the purpose m6 is a phone's (M6's pre-registration), and run.txt names no device");
         if (!List.of("m1", "m2", "m3", "m4", "third", "smoke").contains(purpose)) {
             throw new IllegalStateException("run.txt names the purpose " + purpose + ", not m1, m2, m3, m4, third or smoke");
         }
@@ -437,7 +468,10 @@ public final class GapsRows {
 
     static Loaded load(Path dir) throws IOException {
         GapsRun run = new GapsRun(dir);
-        if (run.facts.containsKey("boots")) return GapsBoots.combine(run);
+        if (run.facts.containsKey(run.unit() + "s")) return GapsBoots.combine(run);
+        if (run.phone() && run.counted() && !run.facts.containsKey("session")) {
+            throw new IllegalStateException("a counted run on a phone is a run of sessions, and this one names none");
+        }
         // adb-trace compares boots of two ways: a counted run of it is a run of boots (M3's pre-registration). One boot of
         // such a run ("boot <i>/<n>"), read alone as lab/run.sh's child reads it, gives rows that compare nothing.
         if (run.fact("behaviour").equals("adb-trace") && run.counted() && !run.facts.containsKey("boot")) {
@@ -461,9 +495,10 @@ public final class GapsRows {
         Map<String, String> row = new HashMap<>(part);
         for (String key : List.of("behaviour", "android", "api", "image", "image_revision", "archive_sha1",
                 "image_files_sha256", "fingerprint", "security_patch", "play_update", "resolver", "emulator",
-                "probe_commit", "run", "capture_sha256")) {
+                "probe_commit", "run", "capture_sha256", "maker", "maker_version")) {
             row.putIfAbsent(key, run.fact(key));
         }
+        row.put("device", run.phone() ? run.fact("device") : GapsCsv.EMULATOR);
         row.put("date", run.fact("date").length() >= 10 ? run.fact("date").substring(0, 10) : "-");
         row.putIfAbsent("part", "-");
         row.putIfAbsent("trials", "1");
@@ -510,7 +545,7 @@ public final class GapsRows {
                 Map<String, String> k = keys(rest);
                 if (rest.startsWith("active ")) active.add(k);
                 if (rest.startsWith("network ") && k.getOrDefault("transports", "").contains("vpn")) listed = true;
-                if (rest.startsWith("interface ") && k.getOrDefault("name", "").startsWith("tun")) {
+                if (rest.startsWith("interface ") && k.getOrDefault("name", "").matches("tun[0-9]+")) {
                     tun = k.get("name") + " " + k.getOrDefault("addresses", "-").replaceAll("fe80::[^,]*,?", "");
                 }
             }
@@ -527,7 +562,8 @@ public final class GapsRows {
             if (phase.equals("inside")) held &= ownVpn && listed && tun != null;
             else held &= !ownVpn;
         }
-        String measured = "inside the tunnel: " + seen.get("inside") + "; left out: " + seen.get("left-out") + "; no VPN: " + seen.get("none");
+        String measured = "inside the tunnel: " + seen.get("inside") + "; left out: " + seen.get("left-out") + "; no VPN: " + seen.get("none")
+                + (run.phone() ? "; the VPN: the lab's reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out)" : "");
         Map<String, String> row = row(held ? "held" : "not held", measured,
                 "Android's references for NetworkCapabilities, ConnectivityManager and VpnService.Builder; ADR 0041", UNDATED,
                 "Common tunnel addresses (ADR 0041, decision 3); says that every app can tell a VPN is on, and that an app left out may still find the VPN interface");
@@ -696,7 +732,7 @@ public final class GapsRows {
         String fixture = run.probe.stream().filter(l -> l.startsWith("fixture socket ")).map(l -> keys(l.substring(15)))
                 .map(k -> k.getOrDefault("answer", "-") + (k.containsKey("error") ? " (" + k.get("error").replace('_', ' ') + ")" : ""))
                 .findFirst().orElse("not measured");
-        boolean held = exchanged.get("v4") && exchanged.get("v6") && toLoopback == 0 && inCapture == 0;
+        boolean held = exchanged.get("v4") && exchanged.get("v6") && toLoopback == 0 && (inCapture == 0 || run.noCapture());
         // Whether the probe and its peer held Android 17's local-network permission (M1).
         Map<String, String> grants = new LinkedHashMap<>();
         for (String line : run.observedAfter("local-network ")) {
@@ -704,16 +740,17 @@ public final class GapsRows {
             if (space > 0) grants.put(line.substring(0, space), line.substring(space + 1).replaceFirst("^granted=", ""));
         }
         String measured = "two apps exchanged the payload over 127.0.0.1: " + yes(exchanged.get("v4")) + ", over ::1: " + yes(exchanged.get("v6"))
-                + "; the network part's flows to loopback: " + toLoopback + "; packets with the payload in the capture: " + inCapture
-                + "; a socket of an app without INTERNET: " + fixture
+                + (run.phone() ? "; the reference observer's flows to loopback: " : "; the network part's flows to loopback: ") + toLoopback
+                + (run.noCapture() ? "; no capture: the phone gives none" : "; packets with the payload in the capture: " + inCapture)
+                + (run.phone() ? "; an app without INTERNET: not run on the phone" : "; a socket of an app without INTERNET: " + fixture)
                 + (grants.isEmpty() ? "" : "; ACCESS_LOCAL_NETWORK granted to the probe: " + grants.getOrDefault(PROBE, "-")
                         + ", to its peer: " + grants.getOrDefault(PEER, "-"));
         Map<String, String> row = row(held ? "held" : "not held", measured, "Local Mess disclosure, June 2025 (localmess.github.io); ADR 0034", READ,
                 "Not seen; the words on Advanced's view: not built (ADR 0046, decision 5)");
         row.put(FACT + "exchanged", exchanged.toString());
         row.put(FACT + "tunnel", Boolean.toString(toLoopback > 0));
-        row.put(FACT + "capture", Boolean.toString(inCapture != 0));
-        row.put(FACT + "fixture", fixture);
+        row.put(FACT + "capture", run.noCapture() ? "none" : Boolean.toString(inCapture != 0));
+        row.put(FACT + "fixture", run.phone() ? "not run" : fixture);
         return row;
     }
 
@@ -967,6 +1004,10 @@ public final class GapsRows {
             Lookups l = new Lookups();
             for (GapsRun boot : boots) l.add(lookups(boot, mode));
             if (l.trials == 0) continue;
+            // On a phone the tunnel takes the lab's apps alone, so a lookup's name under any other UID is a trigger (M6).
+            if (run.phone() && l.namedForeign > 0) {
+                run.triggers.add("carried-by-system resolver-" + mode + ": " + l.namedForeign + " of " + l.trials + " lookups under another UID than the probe's");
+            }
             boolean reference = run.observer().equals("reference");
             // Each of the probe's lookups left under the probe's UID or under a UID of the system. With none
             // under the probe's, none did; with some under it and none under the system's or without owner,
@@ -986,7 +1027,7 @@ public final class GapsRows {
             // the claim not contradicted but strict mode not shown at work (M1's pre-registration, correction of
             // 2026-12-13).
             boolean control = l.systemTls > 0;
-            String result = !mode.equals("hostname") ? "measured" : l.own > 0 || l.seen > 0 ? "not held" : control ? "held" : "in part";
+            String result = !mode.equals("hostname") ? run.phone() && events == null ? "in part" : "measured" : l.own > 0 || l.seen > 0 ? "not held" : control ? "held" : "in part";
             List<String> described = new ArrayList<>();
             for (Map.Entry<String, Integer> e : l.system.entrySet()) described.add(e.getValue() + " " + e.getKey());
             String networkSays = run.observed.stream().filter(line -> line.startsWith("private-dns " + mode + " "))
@@ -996,7 +1037,8 @@ public final class GapsRows {
                             + " under a UID of the system only, " + l.namedUnknown + " without owner, " + l.unnamed + " not seen"
                     : "; their names in the capture: " + l.seen + (mode.equals("hostname") ? " (encrypted)" : "");
             Map<String, String> resolver = row(result, l.trials + " lookups of names under .example, Private DNS " + mode
-                    + (reference ? "" : " (Datapavan read: " + networkSays + ")") + names
+                    + (run.phone() ? " (the phone's own setting: " + run.observedAfter("private-dns ").stream().findFirst().orElse("not read") + ")"
+                            : reference ? "" : " (Datapavan read: " + networkSays + ")") + names
                     + "; the window's DNS flows: " + l.own + " under the probe's UID, " + (described.isEmpty() ? "none under a UID of the system" : String.join(", ", described))
                     + ", " + l.unknown + " without owner, and " + l.others + " of other apps, not counted"
                     + (mode.equals("hostname") && "in part".equals(result)
@@ -1004,7 +1046,8 @@ public final class GapsRows {
                     + "; trials are the probe's lookups, and events those that left under its UID"
                     + (events != null ? "" : reference ? ", which the observer's record cannot place for every lookup, so no rate"
                             : witnessed ? ", which these flows cannot tell apart, so no rate"
-                            : ", which these flows cannot tie to each lookup since W8 (the capture no longer holds their names), so no rate"),
+                            : ", which these flows cannot tie to each lookup since W8 (the capture no longer holds their names), so no rate")
+                    + (run.phone() ? GapsPhone.askedWords(l.asked) : ""),
                     "Android Developers blog, DNS over TLS support in Android P, 2018 (in part: the system \"automatically secures the DNS "
                             + "queries from all apps\"; it names no UID); otherwise measured, not assumed (ADR 0048)", READ,
                     "A lookup shows under the app when Android names it; under \"Android's resolver\" otherwise: not built (ADR 0048, decision 3)");
@@ -1036,6 +1079,10 @@ public final class GapsRows {
         int namedSystem;
         int namedUnknown;
         int unnamed;
+        /** Lookups whose name's flow is under a UID that is neither the probe's nor none (a phone's trigger). */
+        int namedForeign;
+        /** The observer's question's microseconds at each flow to its own DNS address. */
+        final List<Integer> asked = new ArrayList<>();
         final Map<String, Integer> system = new TreeMap<>();
 
         void add(Lookups o) {
@@ -1049,6 +1096,8 @@ public final class GapsRows {
             namedSystem += o.namedSystem;
             namedUnknown += o.namedUnknown;
             unnamed += o.unnamed;
+            namedForeign += o.namedForeign;
+            asked.addAll(o.asked);
             o.system.forEach((k, v) -> system.merge(k, v, Integer::sum));
         }
     }
@@ -1063,7 +1112,11 @@ public final class GapsRows {
         l.seen = (int) said.stream().filter(k -> k.containsKey("trial") && run.queries.contains(k.get("name"))).count();
         // The window's DNS flows (port 53 or 853, the lab's or another's, as redacted), by who carried them.
         Map<String, Set<String>> byName = new HashMap<>();
-        for (String[] f : run.flows("resolve-" + mode)) {
+        List<String[]> flows = run.flows("resolve-" + mode);
+        l.asked.addAll(GapsPhone.asked(flows, "udp", "10.222.0.53:53"));
+        for (String[] f : flows) {
+            // A phone's window ends with a count of its other flows ("others <n>"), which has no fields to read.
+            if (f.length == 2 && f[0].equals("others") && f[1].matches("[0-9]+")) l.others += Integer.parseInt(f[1]);
             if (f.length < 4 || !(f[2].endsWith(":53") || f[2].endsWith(":853"))) continue;
             String port = f[2].replaceAll(".*:", "");
             if (f[3].equals(probe)) l.own++;
@@ -1077,6 +1130,7 @@ public final class GapsRows {
         for (Map<String, String> k : said) {
             if (!k.containsKey("trial")) continue;
             Set<String> owners = byName.getOrDefault(k.get("name"), Set.of());
+            if (owners.stream().anyMatch(u -> !u.equals("-") && !u.equals("error") && !u.equals(probe))) l.namedForeign++;
             if (owners.isEmpty()) l.unnamed++;
             else if (owners.contains("-")) l.namedUnknown++;
             else if (owners.contains(probe)) l.namedOwn++;
@@ -1093,7 +1147,10 @@ public final class GapsRows {
     static Map<String, String> shortLived(List<GapsRun> boots, String protocol) throws IOException {
         int[] closed = new int[3];
         int[] open = new int[3];
+        boolean phone = boots.get(0).phone();
+        List<Integer> asked = new ArrayList<>();
         for (GapsRun run : boots) {
+            if (phone) asked.addAll(GapsPhone.asked(run.flows(protocol + "-closed"), protocol, protocol.equals("udp") ? "10.0.2.2:8796" : "10.0.2.2:8792"));
             int[] c = owned(run, protocol + "-closed");
             int[] o = owned(run, protocol + "-open");
             for (int i = 0; i < 3; i++) {
@@ -1105,6 +1162,11 @@ public final class GapsRows {
         String measured = protocol.toUpperCase() + " sockets closed at once: " + closed[0] + " of " + closed[2] + " flows with no owner, "
                 + closed[1] + " trials without a flow; kept open (control): " + open[0] + " of " + open[2] + " with no owner, "
                 + open[1] + " without a flow; the event counted: a closed socket's flow with no owner";
+        if (phone) {
+            measured += GapsPhone.askedWords(asked);
+            // A socket kept open whose owner Android does not name would say more than the source does (M6).
+            if (open[0] > 0) boots.get(0).triggers.add("short-lived " + protocol + ": " + open[0] + " of " + open[2] + " sockets kept open with no owner");
+        }
         Map<String, String> row = row(result, measured, "PCAPdroid FAQ, the \"unknown\" app; ConnectivityManager.getConnectionOwnerUid reference",
                 READ + ": PCAPdroid FAQ",
                 "The flow is kept with no app, and counted among the flows Android cannot name; shown as \"app not known\": not built (ADR 0044)");
@@ -1227,7 +1289,10 @@ public final class GapsRows {
         for (String line : lines.subList(1, lines.size())) {
             List<String> row = GapsCsv.parse(line);
             if (row.size() != header.size()) throw new IOException(csv + ": a row of " + row.size() + " fields: " + line);
-            rows.add(GapsCsv.migrate(header, row));
+            List<String> today = GapsCsv.migrate(header, row);
+            // A row says whose it is, "emulator" or a phone's model: one that does not would stand in neither table.
+            if (List.of("", "-").contains(column(today, "device"))) throw new IOException(csv + ": a row that names no device: " + line);
+            rows.add(today);
         }
         return rows;
     }
@@ -1241,8 +1306,10 @@ public final class GapsRows {
      * system update, resolver module), so that a run of another image is a new row, never one in place of the old.
      */
     static String key(List<String> row) {
+        // A phone's row names its device in its key; an emulator's key is as it was before the phones.
+        String device = GapsCsv.phone(row) ? "|" + column(row, "device") : "";
         return String.join("|", column(row, "behaviour"), column(row, "part"), column(row, "api"), column(row, "image_revision"),
-                column(row, "fingerprint"), column(row, "play_update"), column(row, "resolver"));
+                column(row, "fingerprint"), column(row, "play_update"), column(row, "resolver")) + device;
     }
 
     private static boolean timingRow(List<String> row) {
