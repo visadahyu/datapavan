@@ -328,12 +328,83 @@ for the allocators to give pages back by themselves, were not taken.
   it, and the give-back comes about 5 s after that close by the app's own doing. No wait was added to the check and no
   gate moved.
 - **What it gave back,** in CI run 50472434552 (e357186f), the first with it, against run 50458609334 the day before,
-  the medians at `alone`: Android 10 31.8 MB against 38.2, within the budget; Android 12 27.8 against 30.7; Android 14
-  22.6 against 29.2; Android 15 17.4 against 25.9, its native heap 8.5 MB against 16.4, and `after` 18.9 against
-  27.2. `open`, read with the screen open, is as before (27.4 MB on Android 15). Android 15's `alone` and `after` now
-  sit clearly below the baseline (-8.4 and -8.3 MB, the thresholds 2.6 and 2.7), which the gate notes and does not fail:
-  the baseline is to be lowered from runs enough to give its spread, in a commit that says why (the ratchet), not from
-  this one run of five cycles.
+  the medians at `alone`: Android 12 27.8 MB against 30.7; Android 14 22.6 against 29.2; Android 15 17.4 against 25.9,
+  its native heap 8.5 MB against 16.4, and `after` 18.9 against 27.2. `open`, read with the screen open, is as before
+  (27.4 MB on Android 15). Android 15's `alone` and `after` now sit clearly below the baseline (-8.4 and -8.3 MB, the
+  thresholds 2.6 and 2.7), which the gate notes and does not fail: the baseline is to be lowered from runs enough to
+  give its spread, in a commit that says why (the ratchet), not from this one run of five cycles.
+- **On Android 10 it gives back little, and it holds.** That run read 31.8 MB there against 38.2, which this section
+  first put down to the give-back. It was mostly not: read every 3 s on 2026-12-22, the native pages fell by 1.2 MB at
+  the give-back (0 to 2.9, 55 cycles) and by 0.15 MB more from then to `alone`. What moves the figure there is the
+  next section's.
+
+## Huge pages (2026-12-22)
+
+After CI run 50988501718, where `alone` read 36.9 MB on Android 10 with the give-back in place and the same live
+memory as in the runs that passed. Two runs of a workflow made for this, 51007325908 (nine emulators) and 51027332976
+(fourteen), read the network process's map beside the release check, itself unchanged; three of the second's emulators
+read who holds the memory and what the change costs instead. The workflow and its scripts are not in the tree; commit
+65d55efe holds them (`lab/android10-pages/`).
+
+**The cause.** Android 10's pinned image has a kernel (4.14.175) built to give every process transparent huge pages
+unasked (`CONFIG_TRANSPARENT_HUGEPAGE_ALWAYS`; Android 11's has none, and 12's, 14's and 15's give them only where a
+process asks). There the first byte written in an aligned 2 MB range holds all of it. How many ranges the native heap
+touches follows from where its mappings fall, so each start holds another amount, set within its first seconds and
+kept to the end. Pages that jemalloc freed and kept, the first thing looked at, are not it: they count in its heap's
+size, which the native pages passed in ten of the twenty cycles of the four CI runs before, and `M_PURGE` purges every
+arena of Android 10's.
+
+**What changed.** The network process asks the kernel, once, at its first component, for no huge pages: `prctl`'s
+`PR_SET_THP_DISABLE` (`SmallPages`). It is one system call; it starts nothing, touches no path that carries traffic,
+and changes nothing where the kernel gives none unasked. `verify-network.sh` checks that the kernel holds to it. The
+gate, the budget and the check's reads are as they were.
+
+`alone` on Android 10, in MB, over both runs; the native heap's live allocations are 22.1 to 23.5 MB in every arm:
+
+| Build and kernel | Cycles | Footprint: median (range) | Each emulator's median | Cycles over 36 | Native heap in huge pages |
+|---|---|---|---|---|---|
+| as before | 20 | 32.6 (24.8 to 38.3) | 33.0, 36.5, 31.8, 31.7 | 4 | 2 to 14 |
+| **with the call** | 20 | 30.8 (23.4 to 34.1) | 32.9, 29.6, 32.9, 25.5 | 0 | 6 in three, 0 to 2 in one |
+| the call as early as an app can make it | 15 | 30.6 (21.0 to 32.0) | 30.7, 30.8, 26.7 | 0 | 4 in two, 0 in one |
+| as before, huge pages off in the kernel | 15 | 26.0 (19.9 to 28.2) | 27.7, 24.0, 24.2 | 0 | 0 |
+| the same, and Android's zygote started again | 5 | 26.8 (21.7 to 27.3) | 26.8 | 0 | 0 |
+
+So the call takes away the starts that read highest, and moves the median less than the emulators differ among
+themselves (one-sided p 0.046 if the cycles were independent, which those of one emulator are not).
+
+**What the call leaves,** up to 6 MB: three of jemalloc's own blocks of bookkeeping, each in a huge page nearly all
+zeros. Two come with Android's zygote, of which every app's process begins as a copy: they are there at the first look
+at a new process, some within a tenth of a second of its start, on some boots and not on others. The third the process
+takes itself before its first component, at some starts (5 of 8 on one emulator). Asked with the first object Android
+makes of the app (an `AppComponentFactory`), the process took no huge page of its own in 24 starts of 24, so that
+saves up to 2 MB more. It is not built: it would replace androidx's factory in every process of Advanced, the audit's
+too, for 2 MB on such kernels alone. Nothing gives such a block back safely: the app cannot tell which of its pages
+jemalloc will write next.
+
+**The emulator's own part.** With no huge page at all `alone` still fell in groups about 4 MB apart. malloc debug
+names the owner: `QemuPipeStream` of the emulator image's graphics driver, which holds a buffer of 4 MB for each of
+the process's two connections to the emulator and, by its source, grows it with `realloc`. Where that moves the
+buffer, its 4 MB are copied and held: runs of 4,100 KB, nearly all zeros, of which a start had none, one or two. Less
+these and the huge pages the call leaves, every cycle of the second run with huge pages off, or with either call,
+reads 18.6 to 21.3 MB. No phone has this driver, and nothing of the app's makes it less. It is the driver's 0, 4 or 8
+MB that made the earliest call's arm read higher than the call's in the second run (both buffers held in 11 of its 15
+cycles, against 2 of 5), with a zygote that had kept its huge pages on two of its three emulators.
+
+**What it costs.** W2's measure, the network process's CPU time around the release check's workload three times over,
+in blocks A B B A on Android 10, eight rounds a build, on two emulators: -0.5 % (p 0.52) and +2.1 % (p 0.14) with the
+call, and -1.3 % and +0.9 % from the process's start to the load. No rise shown, by the rule of a rise of 5 % or more
+at p 0.05.
+
+**The other versions,** with the call, five cycles each: Android 11 26.4 MB against 26.3 without it in the same run;
+Android 12 28.1, 14 22.2 and 15 17.2, against 27.8, 22.4 and 18.1 in CI run 50988501718. The return after the load
+passed on each.
+
+**Whether phones have such kernels.** Some do, by the makers' published configurations, read on 2026-12-22: Samsung's
+Android 10 source of the Galaxy S20 FE 5G (G781BXXU1ATIG, 4.19.81; read from a copy on GitHub) sets "always", and so
+does a Unisoc board's in Motorola's Android 10 branch. Copies of the Exynos Galaxy S20 family's and the F62's do too,
+for an Android version not established. The Pixel 2 to 4, OnePlus 6 to 8, Xiaomi's and Motorola's Qualcomm
+configurations read, the Galaxy S10 and the A51 leave huge pages out. What the call saves on a phone is not measured,
+nor whether a maker's start-up scripts change the setting.
 
 ## The record
 
