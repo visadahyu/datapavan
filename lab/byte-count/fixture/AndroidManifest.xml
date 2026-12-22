@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH4's spike of Android's count against the tunnel (DESIGN §13.3, BH4; docs/spikes/2026-12-bh4-byte-count.md): an app
+    of the project's own that moves known numbers of made-up bytes to and from the lab's own server
+    (lab/byte-count/server.py), and that reads Android's counts by the calls Datapavan makes (ADR 0022, ADR 0025).
+    lab/byte-count/run.sh drives it over adb; nothing in it is shipped.
+
+    The same APK is built under three packages (fixture/build.sh, by aapt2's renaming of the manifest's package): one
+    that stays inside the tunnel, one that Datapavan Advanced leaves out of it (ADR 0041), and one that only reads, so
+    that what a reading costs is never counted with what an app moved.
+
+    It logs its own counts, never a destination other than the lab's server, whose address the run gives it. What it
+    downloads through Android's DownloadManager goes to its own folder and is removed at once.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.bytefixture">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- For the reader's package alone, given over adb (appops); the other two never get it. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
+    <!-- The lab's server speaks plain TCP, UDP and HTTP: Android's DownloadManager asks this app's own policy. -->
+    <application
+        android:label="Byte fixture (lab)"
+        android:hasCode="true"
+        android:usesCleartextTraffic="true">
+        <!-- Only a caller that holds DUMP may start either, which the shell does and no installed app can. -->
+        <activity
+            android:name="org.visadahyu.lab.bytefixture.ByteFixture"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <receiver
+            android:name="org.visadahyu.lab.bytefixture.ByteReader"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>
