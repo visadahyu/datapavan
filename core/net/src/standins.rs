@@ -134,6 +134,9 @@ pub struct StandIns {
     /// The boot clock, in option B's prototype.
     #[cfg(feature = "standins-b")]
     boot: BootClock,
+    /// The one stand-in that no clear and no new name lets go, in option B's prototype ([`StandIns::pin`]).
+    #[cfg(feature = "standins-b")]
+    pinned: Option<u32>,
 }
 
 impl Default for StandIns {
@@ -155,6 +158,8 @@ impl StandIns {
             cursor: 0,
             #[cfg(feature = "standins-b")]
             boot: BootClock::default(),
+            #[cfg(feature = "standins-b")]
+            pinned: None,
         }
     }
 
@@ -165,7 +170,14 @@ impl StandIns {
             return Self::at(offset);
         }
         while self.by_offset.len() >= self.capacity {
-            let Some((_, oldest)) = self.by_use.pop_first() else {
+            #[cfg(not(feature = "standins-b"))]
+            let oldest = self.by_use.pop_first();
+            #[cfg(feature = "standins-b")]
+            let oldest = self.oldest().inspect(|&(used, offset)| {
+                self.by_use.remove(&used);
+                self.unpin(offset);
+            });
+            let Some((_, oldest)) = oldest else {
                 break;
             };
             if let Some(old) = self.by_offset.remove(&oldest) {
@@ -219,6 +231,11 @@ impl StandIns {
     /// flow. A chained app that kept a dropped stand-in in a cache of its own meets a refusal for it, and looks the name
     /// up again; the range is taken in turn, so the address is not given to another name before 131,070 others.
     pub fn forget_all_but(&mut self, keep: impl Fn(Ipv4Addr) -> bool) {
+        // Option B's prototype keeps the pinned one too (`StandIns::pin`).
+        #[cfg(feature = "standins-b")]
+        let pinned = self.pinned;
+        #[cfg(feature = "standins-b")]
+        let keep = |ip: Ipv4Addr| pinned.is_some_and(|offset| Self::at(offset) == ip) || keep(ip);
         let dropped: Vec<(u64, u32)> = self
             .by_use
             .iter()
@@ -305,7 +322,7 @@ impl StandIns {
         }
         let now = self.boot.now();
         while self.by_offset.len() >= self.capacity {
-            let Some((&used, &oldest)) = self.by_use.first_key_value() else {
+            let Some((used, oldest)) = self.oldest() else {
                 break;
             };
             let young = now.is_some_and(|now| {
@@ -317,6 +334,7 @@ impl StandIns {
                 return None;
             }
             self.by_use.remove(&used);
+            self.unpin(oldest);
             if let Some(old) = self.by_offset.remove(&oldest) {
                 self.by_name.remove(&old.name);
             }
@@ -326,6 +344,38 @@ impl StandIns {
             mark(held);
         }
         Some(address)
+    }
+
+    /// Keeps the stand-in `ip` through every clear ([`StandIns::forget_all_but`]) and past every new name, in place of
+    /// the one kept so before: the provider of Android's Private DNS in strict mode, whose name Android looks up once and
+    /// whose address it then holds for as long as the network lasts (`engine/standins_b.rs`). Under ADR 0047's profile it
+    /// is a name Android's own settings show. Nothing where the map does not hold `ip`.
+    #[cfg(feature = "standins-b")]
+    pub fn pin(&mut self, ip: IpAddr) {
+        if self.held(ip).is_some()
+            && let IpAddr::V4(v4) = ip.to_canonical()
+        {
+            self.pinned = Some(u32::from(v4).wrapping_sub(BASE));
+        }
+    }
+
+    /// The held offset used least recently, with that use, the pinned one passed over while any other is held.
+    #[cfg(feature = "standins-b")]
+    fn oldest(&self) -> Option<(u64, u32)> {
+        let mut by_use = self.by_use.iter().map(|(&used, &offset)| (used, offset));
+        let first = by_use.next()?;
+        if self.pinned == Some(first.1) {
+            return by_use.next().or(Some(first));
+        }
+        Some(first)
+    }
+
+    /// The offset let go is pinned no more.
+    #[cfg(feature = "standins-b")]
+    fn unpin(&mut self, offset: u32) {
+        if self.pinned == Some(offset) {
+            self.pinned = None;
+        }
     }
 
     /// What the map holds of `ip`, if it is a stand-in, its use left as it was.
@@ -428,6 +478,63 @@ impl StandIns {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Option B's prototype: the pinned stand-in stays through every clear and past every new name of either path, is
+    /// passed over where it is the least recently used, gives way to the next one pinned, and is let go only where it is
+    /// all the map holds.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn the_pinned_stand_in_stays() {
+        let mut map = StandIns::with_capacity(2);
+        let provider = map.address("dns.example");
+        map.pin(IpAddr::V4(provider));
+        for i in 0..3 {
+            let _ = map.address(&format!("chained{i}.example"));
+            assert!(
+                map.address_b(&format!("unnamed{i}.example"), true)
+                    .is_some()
+            );
+            assert!(map.consistent());
+        }
+        // Read by the name's own index, which leaves its use as it was.
+        assert_eq!(map.last_use("dns.example"), Some(Duration::ZERO));
+        assert_eq!(map.last_use("unnamed2.example"), Some(Duration::ZERO));
+        assert_eq!(map.len(), 2);
+        map.forget_all_but(|_| false);
+        assert_eq!(map.len(), 1);
+        assert_eq!(
+            map.name(IpAddr::V4(provider)).as_deref(),
+            Some("dns.example")
+        );
+        // One the map does not hold pins nothing, and leaves the one pinned.
+        map.pin(IpAddr::V4(Ipv4Addr::new(198, 19, 0, 1)));
+        let next = map.address("next.example");
+        map.pin(IpAddr::V4(next));
+        map.forget_all_but(|_| false);
+        assert_eq!(map.name(IpAddr::V4(provider)), None);
+        assert_eq!(map.name(IpAddr::V4(next)).as_deref(), Some("next.example"));
+        let mut one = StandIns::with_capacity(1);
+        let only = one.address("dns.example");
+        one.pin(IpAddr::V4(only));
+        let new = one.address("new.example");
+        one.forget_all_but(|_| false);
+        assert!(one.is_empty(), "{new}: let go, and pinned no more");
+        // The same by option B's path, whose floor no clock keeps here; and what is let go pins nothing after.
+        for by_b in [false, true] {
+            let old = one.address("dns.example");
+            one.pin(IpAddr::V4(old));
+            let new = if by_b {
+                one.address_b("new.example", true)
+            } else {
+                Some(one.address("new.example"))
+            };
+            assert!(new.is_some());
+            assert_eq!(one.pinned, None, "by option B's path: {by_b}");
+            one.pin(IpAddr::V4(old));
+            assert_eq!(one.pinned, None, "a stand-in the map let go");
+        }
+        assert!(one.consistent());
+    }
 
     /// W9, the threat model's fixes (M5; K J-1): a clear drops every name but those of the flows still open, one just used
     /// too, and the next new name takes another address.

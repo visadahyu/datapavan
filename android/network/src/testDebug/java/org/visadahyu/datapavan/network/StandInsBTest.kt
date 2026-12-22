@@ -15,7 +15,7 @@ class StandInsBTest {
         assertEquals("status", StandInsB.parse(emptyList()))
         assertEquals("status", StandInsB.parse(listOf("status")))
         assertEquals("clear", StandInsB.parse(listOf("clear")))
-        for (mode in listOf("off", "auto", "forced", "forced-all")) {
+        for (mode in listOf("off", "auto", "forced-all")) {
             assertEquals("mode $mode", StandInsB.parse(listOf("mode", mode)))
         }
         assertEquals("fetch on", StandInsB.parse(listOf("fetch", "on")))
@@ -28,7 +28,7 @@ class StandInsBTest {
     @Test
     fun theCommandsItRefuses() {
         val refused = listOf(
-            listOf("mode"), listOf("mode", "on"), listOf("mode", "forced", "now"), listOf("fetch", "maybe"),
+            listOf("mode"), listOf("mode", "on"), listOf("mode", "auto", "now"), listOf("mode", "forced"), listOf("fetch", "maybe"),
             listOf("real", "Stun.Example.org"), listOf("real", "a b"), listOf("real", "-bad.example"), listOf("real", ""),
             listOf("fill", "0"), listOf("fill", "4097"), listOf("fill", "+5"), listOf("fill", "x"), listOf("clear", "all"),
             listOf("lab-trace", "start"),

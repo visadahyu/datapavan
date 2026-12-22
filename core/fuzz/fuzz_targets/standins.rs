@@ -3,7 +3,8 @@
 //! does with the map. Its indexes always agree, it never holds more names than its capacity, every address it gives is
 //! in 198.18.0.0/15 and names its name back while held; and in the prototype, a name used within the floor is never let
 //! go for a new one, a full map whose oldest name is that young takes no new name, and a stand-in given to a lookup of
-//! Android's resolver, or to an app's own (`forced-all`, the tool's with its UID), keeps its marks.
+//! Android's resolver, or to an app's own (`forced-all`, the tool's with its UID), keeps its marks; and the one pinned
+//! (Android's Private DNS provider's) is let go by no clear, and by a new name only where the map holds no other.
 #![no_main]
 
 use datapavan_net::standins::{self, StandIns};
@@ -38,9 +39,12 @@ fuzz_target!(|data: &[u8]| {
             Duration::from_secs(seconds.load(Ordering::Relaxed))
         }));
     }
+    // The name pinned last, while the map must keep it.
+    #[cfg(feature = "standins-b")]
+    let mut pinned: Option<String> = None;
     for op in ops.chunks(2) {
         let (kind, arg) = (op[0], op.get(1).copied().unwrap_or(0));
-        match kind % 6 {
+        match kind % 7 {
             0 => {
                 let address = map.address(&name(arg));
                 assert!(standins::is_stand_in(IpAddr::V4(address)));
@@ -96,10 +100,25 @@ fuzz_target!(|data: &[u8]| {
             4 => {
                 seconds.fetch_add(u64::from(arg), Ordering::Relaxed);
             }
+            #[cfg(feature = "standins-b")]
+            5 => {
+                let ip = IpAddr::V4(Ipv4Addr::new(198, 18, 0, arg));
+                map.pin(ip);
+                if let Some(held) = map.name(ip) {
+                    pinned = Some(held);
+                }
+            }
             _ => {}
         }
         assert!(map.len() <= capacity);
         #[cfg(feature = "standins-b")]
-        assert!(map.consistent(), "the map's indexes agree");
+        {
+            assert!(map.consistent(), "the map's indexes agree");
+            // A map of one name gives it up for a new one, pinned or not.
+            pinned = pinned.filter(|_| capacity > 1);
+            if let Some(name) = &pinned {
+                assert!(map.last_use(name).is_some(), "the pinned name was let go");
+            }
+        }
     }
 });

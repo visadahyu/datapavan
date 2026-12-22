@@ -35,13 +35,13 @@ use std::time::{Duration, Instant};
 pub(super) const AID_DNS: u32 = 1051;
 
 /// Root's UID, which owns Android's DNS over TLS on some versions.
-const ROOT: u32 = 0;
+pub(super) const ROOT: u32 = 0;
 
 /// DNS over TLS's port (RFC 7858).
-const DOT: u16 = 853;
+pub(super) const DOT: u16 = 853;
 
 /// DNS over HTTPS's port (RFC 8484), over TCP or QUIC.
-const DOH: u16 = 443;
+pub(super) const DOH: u16 = 443;
 
 /// How long a lookup from a UID counts for the screen's line (decision 8).
 pub(super) const ASKERS_WINDOW: Duration = Duration::from_mins(1);
@@ -275,7 +275,8 @@ impl Shared {
             Some(_) => at(&self.askers.apps),
             None => {}
         }
-        // Option B's prototype keeps the UIDs whose own lookups turn its `auto` gate off (engine/standins_b.rs).
+        // Option B's prototype counts apps' own lookups, which stay option A's, and keeps their UIDs
+        // (engine/standins_b.rs).
         #[cfg(feature = "standins-b")]
         if let Some(uid) = uid.filter(|&uid| uid != AID_DNS) {
             self.standins_b.note_asker(uid);

@@ -7,8 +7,15 @@
 //! B is off by default there too: the debug dump's `standins-b` commands set its mode ([`Engine::standins_b`]), and the
 //! handover carries the setting to the next engine.
 //!
-//! **The lookups** ([`answer`]): while the gate is on, an A question gets a stand-in, given only once option A's own
-//! way gave a real answer with addresses (the fetch, the design), so that B sends no name anywhere A would not; an
+//! **The gate is per lookup** (BH8's unit 1, 2026-12-22): in `auto`, B answers each lookup Android names no app for
+//! while an app is routed, whoever else asks beside it; a lookup an app makes under its own UID, as Chrome's own DNS
+//! client does on Android 10 too, keeps option A's way, by that app's route, and turns nothing off. Until then `auto`
+//! went by the last minute's askers ([`Shared::only_resolver_asks`]) and was off for a minute at each such lookup, so
+//! whenever a browser was used (experiment 5 of 2026-12-11: no lookup answered by B in either case with the image's
+//! apps), and `forced` was today's `auto`.
+//!
+//! **The lookups** ([`answer`]): in `auto`, an A question gets a stand-in, given only once option A's own way gave a
+//! real answer with addresses (the fetch, the design), so that B sends no name anywhere A would not; an
 //! answer with none passes as A gives it, and so does every answer for a name of [`Shared::always_real`]'s. AAAA gets
 //! no data where A gets addresses, so that the app connects over IPv4 to its stand-in (ADR 0038). Every other question
 //! goes A's way, HTTPS and SVCB without their address hints.
@@ -28,6 +35,13 @@
 //! network directly" sends past its tunnel, leave from the app socket's mapping for the name's IPv4 address, whose
 //! answers and errors reach the app from the stand-in ([`udp_way`]); a chained app's go to the tool by name, as before.
 //!
+//! **Android's Private DNS in strict mode** (BH8's unit 1): the provider's own name is looked up at the network part's DNS
+//! address like any other, so Android 10's resolver holds a stand-in for its provider, and its DNS over TLS flows go to
+//! one: those are dialled by name, directly, as decision 1 (b) sends them to the provider's address under A
+//! ([`Shared::encrypted_dns_to_b`]), and the map keeps that one stand-in through its clears and its cap
+//! (`crate::standins::StandIns::pin`), since Android asks the provider's name once and holds the address for as long as
+//! the network lasts.
+//!
 //! **The tool's names:** the chained tool's own direct TCP and UDP to a B stand-in teach its name to option A's plain
 //! rung (ADR 0058, decision 4) where B dials it, once A's way gave the name addresses, as its flow to those addresses
 //! would under A: for a stand-in given to the tool's own lookup, or to one Android names no app for while the phone's
@@ -39,7 +53,7 @@ use super::blocks::Path;
 use super::chain::Route;
 use super::resolver;
 use super::tcp::Blocked;
-use super::unnamed::{AID_DNS, LookupRoute};
+use super::unnamed::{AID_DNS, DOH, DOT, LookupRoute, ROOT};
 use super::upstream::{connect_tcp, local_refused};
 use super::{Counters, Engine, Shared, lock};
 use crate::answers::{self, A, AAAA, TYPE_PTR};
@@ -62,7 +76,7 @@ const CLASS_IN: u16 = 1;
 const TYPE_SVCB: u16 = 64;
 const TYPE_HTTPS: u16 = 65;
 
-/// How many UIDs whose own lookups turned `auto` off are kept, the latest last (the plan's audit, M4).
+/// How many UIDs of apps that made lookups of their own are kept, the latest last (the plan's audit, M4).
 const ASKERS: usize = 8;
 
 /// The most names the lab adds to [`Shared::always_real`]'s.
@@ -95,26 +109,23 @@ const ALWAYS_REAL: &[&str] = &[
 pub(super) enum Mode {
     /// Never: every lookup is answered as option A answers it. The default.
     Off,
-    /// While lookups to the network part's DNS address came from Android's resolver alone in the last minute
-    /// ([`Shared::only_resolver_asks`]): read from the UIDs seen, never from the API level.
+    /// For each lookup Android names no app for while an app is routed: read from the UID of that lookup alone, never
+    /// from the API level nor from who else asked.
     Auto,
-    /// For every lookup Android names no app for while an app is routed, whatever the minute says: the experiments.
-    Forced,
-    /// As `Forced`, and for direct apps' own lookups too, which the network part's encrypted resolver answers, and
-    /// Android's resolver's while nothing is routed ([`answer_own`]): experiment 5 on a phone of Android 11 or later
-    /// only, with that resolver on.
+    /// As `Auto`, and for direct apps' own lookups too, which the network part's encrypted resolver answers, and
+    /// Android's resolver's while nothing is routed ([`answer_own`]): experiments 5, 7 and 11 on a phone of Android 11
+    /// or later only, with that resolver on.
     ForcedAll,
 }
 
 impl Mode {
-    const ALL: [Self; 4] = [Self::Off, Self::Auto, Self::Forced, Self::ForcedAll];
+    const ALL: [Self; 3] = [Self::Off, Self::Auto, Self::ForcedAll];
 
     /// The mode's word in the dump's commands and status.
     fn word(self) -> &'static str {
         match self {
             Self::Off => "off",
             Self::Auto => "auto",
-            Self::Forced => "forced",
             Self::ForcedAll => "forced-all",
         }
     }
@@ -158,7 +169,7 @@ struct Counts {
     /// Lookups the map took no name for, being full of names used within the floor (`crate::standins::FLOOR`), on
     /// either path: B's and ADR 0038's.
     full: AtomicU64,
-    /// Lookups that reached B with its gate off, and on.
+    /// Lookups that reached B with its mode off, and on.
     off: AtomicU64,
     asked: AtomicU64,
     /// Of those, the A questions given a stand-in, and the A and AAAA questions answered with A's real answer.
@@ -166,8 +177,9 @@ struct Counts {
     real: AtomicU64,
     /// Reverse lookups of a stand-in, answered from the map.
     ptr: AtomicU64,
-    /// How often the gate turned, on or off.
-    turns: AtomicU64,
+    /// Flows of lookups to the network part's DNS address under an app's own UID, which keep option A's way: what the
+    /// lookups of [`Counts::asked`] are read beside.
+    named: AtomicU64,
     /// Direct apps' connections to B's stand-ins: dialled by name, failed (no address answered, or none was given),
     /// met with a stand-in the map no longer held, and addresses skipped by Android 17's local-network rule or by
     /// tracker blocking's address ties.
@@ -187,7 +199,7 @@ struct Counts {
     /// mapping could not tell from theirs (the plan's audit, M1).
     udp_direct: AtomicU64,
     udp_collision: AtomicU64,
-    /// Of the lookups that reached B with its gate on, those `forced-all` adds ([`answer_own`]): apps' own, and
+    /// Of the lookups that reached B with its mode on, those `forced-all` adds ([`answer_own`]): apps' own, and
     /// Android's resolver's while nothing is routed.
     own: AtomicU64,
 }
@@ -198,9 +210,7 @@ pub(super) struct StandInsB {
     mode: AtomicU8,
     fetch: AtomicBool,
     counts: Counts,
-    /// The gate as the last lookup found it, so that its turns are counted.
-    gate: AtomicBool,
-    /// The UIDs whose own lookups to the network part's DNS address turned `auto` off, the latest last: UIDs only.
+    /// The last UIDs whose own lookups came to the network part's DNS address, the latest last: UIDs only.
     askers: Mutex<VecDeque<u32>>,
     /// The names the lab added to those that always get real answers.
     real: Mutex<Vec<String>>,
@@ -218,7 +228,6 @@ impl StandInsB {
             mode: AtomicU8::new(setting.mode as u8),
             fetch: AtomicBool::new(setting.fetch),
             counts: Counts::default(),
-            gate: AtomicBool::new(false),
             askers: Mutex::default(),
             real: Mutex::new(setting.real),
         }
@@ -271,9 +280,10 @@ impl StandInsB {
         count(&self.counts.udp_collision);
     }
 
-    /// A lookup of the app `uid`'s own reached the network part's DNS address, which turns `auto` off for a minute: its
-    /// UID is kept, for the measurement of `auto` (the plan's audit, M4).
+    /// A flow of lookups of the app `uid`'s own reached the network part's DNS address, which stays A's: counted, and its
+    /// UID kept, for the measurement of `auto` (the plan's audit, M4).
     pub(super) fn note_asker(&self, uid: u32) {
+        count(&self.counts.named);
         let mut askers = lock(&self.askers);
         askers.retain(|&kept| kept != uid);
         if askers.len() == ASKERS {
@@ -318,19 +328,19 @@ fn filled(i: usize) -> String {
 }
 
 impl Shared {
-    /// Whether B answers a lookup now: by the mode, and in `auto` while lookups to the network part's DNS address came
-    /// from Android's resolver alone in the last minute. Each turn of the gate is counted.
-    fn standins_b_gate(&self) -> bool {
-        let b = &self.standins_b;
-        let on = match b.mode() {
-            Mode::Off => false,
-            Mode::Auto => self.only_resolver_asks(),
-            Mode::Forced | Mode::ForcedAll => true,
+    /// Whether a TCP flow of `uid` to `destination` is Android's encrypted DNS to its provider by a stand-in the map
+    /// holds with B's mark: DNS over TLS of Android's resolver's UID or root's, or DNS over HTTPS of the resolver's, as
+    /// decision 1 (b) names them by their shape ([`Shared::is_unnamed`], which leaves every stand-in out). Android looked
+    /// the provider's name up at the network part's DNS address, where B answered it. Its DNS over QUIC to a stand-in
+    /// (Android 13 and later, UDP) stays refused, and Android falls back to TCP: there the provider's name is looked up
+    /// under the network stack's own UID, whose lookups stay A's.
+    pub(super) fn encrypted_dns_to_b(&self, uid: Option<u32>, destination: SocketAddr) -> bool {
+        let shape = match uid {
+            Some(AID_DNS) => matches!(destination.port(), DOT | DOH),
+            Some(ROOT) => destination.port() == DOT,
+            _ => false,
         };
-        if b.gate.swap(on, Ordering::Relaxed) != on {
-            count(&b.counts.turns);
-        }
-        on
+        shape && is_stand_in(destination.ip()) && lock(&self.stand_ins).is_b(destination.ip())
     }
 
     /// Whether `name` gets option A's real answer whatever the mode: a local name or one under the network's search
@@ -361,7 +371,7 @@ impl Shared {
         let mut out = String::new();
         let _ = writeln!(
             out,
-            "standins-b mode {} fetch {} held {held} b {marked} full {} off {} asked {} given {} real {} ptr {} turns {} \
+            "standins-b mode {} fetch {} held {held} b {marked} full {} off {} asked {} given {} real {} ptr {} named {} \
              asked-by {} dialled {} failed {} unknown {} refused-local {} refused-tie {} tunnelled {} v6only {} \
              collision {} udp-direct {} udp-collision {} own {}",
             b.mode().word(),
@@ -372,7 +382,7 @@ impl Shared {
             n(&c.given),
             n(&c.real),
             n(&c.ptr),
-            n(&c.turns),
+            n(&c.named),
             if askers.is_empty() {
                 "-".to_owned()
             } else {
@@ -396,7 +406,7 @@ impl Shared {
 
 impl Shared {
     /// The lab's `standins-b` command `command`, as the debug dump gives it after its word, and the status after it:
-    /// `mode off|auto|forced|forced-all`, `fetch on|off`, `fill N` (N names of experiment 11 put in the map with B's
+    /// `mode off|auto|forced-all`, `fetch on|off`, `fill N` (N names of experiment 11 put in the map with B's
     /// mark, 1 to its capacity, until the floor stops it), `clear` (every name let go), or `status` (or nothing). Any
     /// other command is answered `standins-b unknown`, and changes nothing.
     pub(super) fn standins_b_command(&self, command: &str) -> String {
@@ -439,8 +449,9 @@ impl Shared {
 }
 
 /// The answer to `query`, a lookup Android names no app for, sent over UDP or `tcp` to the network part's DNS address,
-/// whose way is option A's `way` (a tunnel's or the encrypted one): B's, while its gate is on, else A's
-/// (`resolver::answer_unnamed`) as it is. See the module's comment.
+/// whose way is option A's `way` (a tunnel's or the encrypted one): B's, unless its mode is off, else A's
+/// (`resolver::answer_unnamed`) as it is. That it reached here is the gate: only a lookup Android names no app for does,
+/// while an app is routed (`Shared::lookup_route`). See the module's comment.
 pub(super) async fn answer(
     shared: &Arc<Shared>,
     query: &[u8],
@@ -449,7 +460,7 @@ pub(super) async fn answer(
 ) -> Option<Vec<u8>> {
     let a =
         |query: Vec<u8>| async move { resolver::answer_unnamed(shared, &query, tcp, way).await };
-    if !shared.standins_b_gate() {
+    if shared.standins_b.mode() == Mode::Off {
         count(&shared.standins_b.counts.off);
         return a(query.to_vec()).await;
     }
@@ -491,7 +502,7 @@ enum Asker {
     Own(Option<u32>),
 }
 
-/// B's answer to `query` of `asker`'s, its gate on, A's own answer asked of `a` (the way option A answers it).
+/// B's answer to `query` of `asker`'s, its mode on, A's own answer asked of `a` (the way option A answers it).
 async fn given<F, T>(shared: &Arc<Shared>, query: &[u8], asker: Asker, a: F) -> Option<Vec<u8>>
 where
     F: Fn(Vec<u8>) -> T + Copy,
@@ -604,10 +615,12 @@ pub(super) fn gave_stand_in(answer: &[u8]) -> bool {
 }
 
 /// A direct app's TCP connection to a stand-in the map holds with B's mark, dialled by its name (the plan's point 5),
-/// as `tcp::upstream` asks once Android named its app `uid`: whatever B's mode or gate is now (the plan's audit, M4),
-/// for an app whose route is direct, the chained tool's own included. `None` for any other connection: a chained app's
-/// goes to the tool by name, a tunnelled app's into its tunnel ([`tunnel_of`], [`through_tunnel`]), and a stand-in the
-/// map does not hold, or holds for the chain alone, is refused (`Shared::route`).
+/// as `tcp::upstream` asks once Android named its app `uid`: whatever B's mode is now (the plan's audit, M4),
+/// for an app whose route is direct, the chained tool's own included, and for Android's encrypted DNS to its provider,
+/// which goes directly whatever is routed (ADR 0058, decision 2; [`Shared::encrypted_dns_to_b`]) and whose stand-in the
+/// map then keeps. `None` for any other connection: a chained app's goes to the tool by name, a tunnelled app's into its
+/// tunnel ([`tunnel_of`], [`through_tunnel`]), and a stand-in the map does not hold, or holds for the chain alone, is
+/// refused (`Shared::route`).
 ///
 /// The name is resolved as option A would resolve it now ([`resolve_direct`], the plan's audit, C1), and each address,
 /// IPv4 first, is checked again before anything leaves for it (M3): Android 17's local-network rule for the app's own
@@ -624,13 +637,17 @@ pub(super) async fn dial_direct(
     if !is_stand_in(destination.ip()) || !lock(&shared.stand_ins).is_b(destination.ip()) {
         return None;
     }
-    if !matches!(shared.app_route(uid), Route::Direct) {
+    let provider = shared.encrypted_dns_to_b(uid, destination);
+    if !provider && !matches!(shared.app_route(uid), Route::Direct) {
         return None;
     }
     let b = &shared.standins_b;
     let refused = || io::Error::from(io::ErrorKind::ConnectionRefused);
     if shared.tunnels.holds_every_app() {
         return Some((Err(refused()), false));
+    }
+    if provider {
+        lock(&shared.stand_ins).pin(destination.ip());
     }
     let (Some(name), way) = held(shared, destination) else {
         count(&b.counts.unknown);
@@ -643,7 +660,8 @@ pub(super) async fn dial_direct(
     let mut refusal: Option<io::Error> = None;
     let mut failure: Option<io::Error> = None;
     for ip in addresses {
-        match dial_address(shared, uid, (app, SocketAddr::new(ip, destination.port()))).await {
+        let target = SocketAddr::new(ip, destination.port());
+        match dial_address(shared, uid, (app, target), provider).await {
             Ok(dialled) => {
                 count(&b.counts.dialled);
                 return Some((Ok(dialled.0), dialled.1));
@@ -670,14 +688,16 @@ enum Missed {
 /// A connection of the app `uid` from `app` to `target`, an address of a stand-in's name, from the engine's own socket,
 /// each check that reads a destination address run on `target` before anything leaves for it (the plan's audit, M3):
 /// Android 17's local-network rule for the app's own grant, tracker blocking's address ties, and the network's own
-/// proxy, which takes `target`. The stream, and whether it went through that proxy.
+/// proxy, which takes `target`. The local-network rule is not asked for Android's encrypted DNS (`androids`), whose
+/// owner can hold no grant (ADR 0058, decision 1). The stream, and whether it went through that proxy.
 async fn dial_address(
     shared: &Arc<Shared>,
     uid: Option<u32>,
     (app, target): (SocketAddr, SocketAddr),
+    androids: bool,
 ) -> Result<(TcpStream, bool), Missed> {
     let b = &shared.standins_b;
-    if shared.to_local_network(target) && local_refused(shared, uid, target).await {
+    if !androids && shared.to_local_network(target) && local_refused(shared, uid, target).await {
         count(&b.counts.refused_local);
         return Err(Missed::Refused(io::ErrorKind::ConnectionRefused.into()));
     }
@@ -697,7 +717,7 @@ async fn dial_address(
 }
 
 /// The tunnel a connection of the app `uid` to `destination` goes into when `destination` is a stand-in the map holds
-/// with B's mark and the app's route is a tunnel (the plan's point 5): whatever B's mode or gate is now (the plan's
+/// with B's mark and the app's route is a tunnel (the plan's point 5): whatever B's mode is now (the plan's
 /// audit, M4). `None` for any other connection, which goes by `Shared::route` as before: a stand-in of the chain alone,
 /// or one the map does not hold, is refused.
 pub(super) fn tunnel_of(shared: &Shared, uid: Option<u32>, destination: SocketAddr) -> Option<u32> {
@@ -847,7 +867,8 @@ pub(super) async fn through_tunnel(
     match tunnel_to(shared, uid, t, destination, TCP).await {
         Tunnelled::Tunnel(ip) => (upstream, Some(t), proxied, Some(ip)),
         Tunnelled::Direct(ip) => {
-            match dial_address(shared, uid, (app, SocketAddr::new(ip, destination.port()))).await {
+            let target = SocketAddr::new(ip, destination.port());
+            match dial_address(shared, uid, (app, target), false).await {
                 Ok((stream, proxied)) => {
                     count(&b.counts.dialled);
                     (Ok(stream), None, proxied, None)
@@ -877,7 +898,7 @@ pub(super) enum UdpB {
 }
 
 /// Where the app `uid`'s UDP flow to `destination` goes when that is a stand-in the map holds with B's mark, as
-/// `udp::open_mapped` asks before what waits is sorted, whatever B's mode or gate is now (the plan's point 5, its
+/// `udp::open_mapped` asks before what waits is sorted, whatever B's mode is now (the plan's point 5, its
 /// audit's M1, M3 and M4): `None` for any other destination, and for a chained app's, which goes to the tool by name
 /// as before (`Shared::route`).
 ///
@@ -1118,12 +1139,12 @@ pub(super) mod tests {
     fn the_commands_set_the_mode_and_the_fetch() {
         let shared = shared();
         assert_eq!(
-            head(&shared.standins_b_command("mode forced")),
-            "standins-b mode forced fetch on held 0 b 0 full 0"
+            head(&shared.standins_b_command("mode auto")),
+            "standins-b mode auto fetch on held 0 b 0 full 0"
         );
         assert_eq!(
             head(&shared.standins_b_command(" fetch  off ")),
-            "standins-b mode forced fetch off held 0 b 0 full 0"
+            "standins-b mode auto fetch off held 0 b 0 full 0"
         );
         assert_eq!(
             head(&shared.standins_b_command("mode forced-all")),
@@ -1350,10 +1371,11 @@ pub(super) mod tests {
 
     const SITE: [u8; 4] = [93, 184, 216, 34];
 
-    /// The plan's audit, M4: the gate follows the mode, and `auto` follows who asked the network part's DNS address
-    /// in the last minute; its turns, and the UIDs that turned it off, are counted, never a name.
+    /// The gate per lookup (BH8's unit 1): off, a lookup Android names no app for gets A's answer; in `auto` it gets a
+    /// stand-in whoever asked in the last minute, a browser's own lookups among them, which turned B off for that minute
+    /// until then (the runs of 2026-12-11). Apps' flows of lookups are counted, with their UIDs, never a name.
     #[tokio::test(flavor = "current_thread")]
-    async fn the_gate_follows_the_mode_and_auto_follows_the_askers() {
+    async fn auto_answers_each_unnamed_lookup_whoever_else_asks() {
         let shared = Arc::new(shared());
         let way = LookupRoute::Encrypted(None);
         let query = app_query("site.example", A);
@@ -1365,23 +1387,26 @@ pub(super) mod tests {
             "A's answer while off"
         );
         shared.standins_b_command("mode auto");
-        shared.lookup_asked(Some(super::super::unnamed::AID_DNS));
-        let on = answer(&shared, &query, false, &way).await;
+        shared.lookup_asked(Some(AID_DNS));
+        let alone = answer(&shared, &query, false, &way).await;
         assert!(
-            stands_in(on.as_ref()).is_some(),
-            "auto, with Android's resolver alone asking"
+            stands_in(alone.as_ref()).is_some(),
+            "Android's resolver alone asking"
         );
-        shared.lookup_asked(Some(10_123));
-        let off = answer(&shared, &query, false, &way).await;
-        assert_eq!(
-            read(off.as_ref()).0,
-            [(IpAddr::from(SITE), 60)],
-            "an app's own lookup turned it off"
+        // Chrome's own DNS client, and the Google app's, as on the emulator of 2026-12-11.
+        shared.lookup_asked(Some(10_134));
+        shared.lookup_asked(Some(10_122));
+        shared.lookup_asked(Some(10_134));
+        assert!(
+            !shared.only_resolver_asks(),
+            "an app asked in the last minute"
         );
+        let beside = answer(&shared, &query, false, &way).await;
+        assert_eq!(beside, alone, "the same stand-in, beside apps' own lookups");
         assert!(
             shared
                 .standins_b_status()
-                .contains("off 2 asked 1 given 1 real 0 ptr 0 turns 2 asked-by 10123 "),
+                .contains("off 1 asked 2 given 2 real 0 ptr 0 named 3 asked-by 10122,10134 "),
             "{}",
             shared.standins_b_status()
         );
@@ -1394,7 +1419,7 @@ pub(super) mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn b_gives_a_stand_in_only_where_as_way_gave_addresses() {
         let shared = Arc::new(shared());
-        shared.standins_b_command("mode forced");
+        shared.standins_b_command("mode auto");
         let way = LookupRoute::Encrypted(None);
         let ask = |query: Vec<u8>| {
             let (shared, way) = (Arc::clone(&shared), way.clone());
@@ -1497,7 +1522,7 @@ pub(super) mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn the_fetch_asks_as_way_alone_and_off_asks_nothing() {
         let shared = Arc::new(shared());
-        shared.standins_b_command("mode forced");
+        shared.standins_b_command("mode auto");
         let way = LookupRoute::Encrypted(None);
         let query = app_query("nowhere.example", A);
         assert_eq!(a_failed(&shared), "0");
@@ -1547,7 +1572,7 @@ pub(super) mod tests {
         let real = resolver::answer(&shared, &site, false, Some(DIRECT)).await;
         assert_eq!(read(real.as_ref()).0, [(IpAddr::from(SITE), 60)]);
         shared.lookup_asked(Some(AID_DNS));
-        for mode in ["off", "auto", "forced"] {
+        for mode in ["off", "auto"] {
             shared.standins_b_command(&format!("mode {mode}"));
             let before = shared.standins_b_status();
             assert_eq!(own(site.clone(), DIRECT).await, real, "{mode}: A's answer");
@@ -1678,6 +1703,26 @@ pub(super) mod tests {
     const APP_END: SocketAddr =
         SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(10, 1, 10, 1)), 40_000);
 
+    /// The provider of Android's Private DNS keeps its stand-in once its flow was dialled (BH8's unit 1): through ADR
+    /// 0047's clears and past every new name, since Android looks its name up once and holds the address; an app's own
+    /// flow to a stand-in keeps none.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_private_dns_providers_stand_in_outlives_the_clears() {
+        let shared = Arc::new(shared());
+        let site = dialling(&shared, [127, 0, 0, 1], 853);
+        let provider = named(&shared, "dns.example", &[127, 0, 0, 1], 853);
+        assert!(!shared.encrypted_dns_to_b(Some(DIRECT), provider));
+        for (uid, to) in [(DIRECT, site), (ROOT, provider), (DIRECT, site)] {
+            let settled = dial_direct(&shared, Some(uid), (APP_END, to)).await;
+            assert!(settled.is_some(), "{uid}: dialled by name");
+        }
+        lock(&shared.stand_ins).forget_all_but(|_| false);
+        let mut map = lock(&shared.stand_ins);
+        assert_eq!(map.len(), 1);
+        assert_eq!(map.name(provider.ip()).as_deref(), Some("dns.example"));
+        assert_eq!(map.name(site.ip()), None);
+    }
+
     /// The plan's audit, M4 and C1: a direct app's connection to a B stand-in is dialled by its name in every mode, `off`
     /// included, to the address option A's own way gave and kept (nothing asked again), and the chained tool's own as
     /// well, and so is its UDP (step 6); a chained app's goes the tool's way; a stand-in of the chain alone, or one the
@@ -1688,7 +1733,7 @@ pub(super) mod tests {
         let port = listener.local_addr()?.port();
         let shared = Arc::new(shared());
         let stand_in = dialling(&shared, [127, 0, 0, 1], port);
-        for mode in ["mode off", "mode forced", "mode auto"] {
+        for mode in ["mode off", "mode auto", "mode forced-all"] {
             shared.standins_b_command(mode);
             let Some((Ok(_stream), false)) =
                 dial_direct(&shared, Some(DIRECT), (APP_END, stand_in)).await
@@ -1840,6 +1885,13 @@ pub(super) mod tests {
                     "{status}"
                 );
             }
+            // Android's encrypted DNS is dialled either way: its owner can hold no grant (ADR 0058, decision 1).
+            let provider = SocketAddr::new(stand_in.ip(), 853);
+            let settled = dial_direct(&shared, Some(ROOT), (APP_END, provider)).await;
+            assert!(matches!(settled, Some((Err(_), false))));
+            let refused = format!("failed 2 unknown 0 refused-local {}", u8::from(!granted));
+            let status = shared.standins_b_status();
+            assert!(status.contains(&refused), "{status}");
         }
     }
 
@@ -1951,7 +2003,7 @@ pub(super) mod tests {
             ("site.example", &[SITE]),
             443,
         );
-        for mode in ["mode off", "mode forced", "mode auto"] {
+        for mode in ["mode off", "mode auto", "mode forced-all"] {
             shared.standins_b_command(mode);
             assert_eq!(
                 tunnel_of(&shared, Some(TUNNELLED), stand_in),
@@ -2293,10 +2345,10 @@ pub(super) mod tests {
     #[test]
     fn the_setting_carries_the_mode_and_the_fetch() {
         let state = StandInsB::default();
-        state.set_mode(Mode::Forced);
+        state.set_mode(Mode::Auto);
         state.set_fetch(false);
         let next = StandInsB::new(state.setting());
-        assert_eq!(next.mode(), Mode::Forced);
+        assert_eq!(next.mode(), Mode::Auto);
         assert!(!next.fetch());
     }
 }

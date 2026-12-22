@@ -695,7 +695,8 @@ async fn upstream(
         if shared.is_tunnel_dns(destination.ip()) && destination.port() == 53 {
             shared.lookup_asked(uid);
         }
-        // Option B's prototype dials a direct app's connection to its stand-in by name (engine/standins_b.rs).
+        // Option B's prototype dials a direct app's connection to its stand-in by name, and Android's encrypted DNS to
+        // its provider's (engine/standins_b.rs).
         #[cfg(feature = "standins-b")]
         if let Some((upstream, proxied)) =
             super::standins_b::dial_direct(shared, uid, (app, destination)).await
@@ -1795,6 +1796,65 @@ mod tests {
         Ok(())
     }
 
+    /// Android's Private DNS in strict mode under option B's prototype (BH8's unit 1): the provider's name was looked up at
+    /// the network part's DNS address and given a stand-in, so Android's DNS over TLS goes there, of its resolver's UID or
+    /// root's, and its DNS over HTTPS of the resolver's. While an app is routed, each is dialled at the address option A's
+    /// way gave the name, as decision 1 (b) sends it there under A: refused, the phone would resolve no name at all. Any
+    /// other flow of those UIDs to a stand-in, an app the network part did not name, a stand-in of the chain alone, and
+    /// every flow while every app is held, are refused with nothing dialled.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn androids_encrypted_dns_to_a_b_stand_in_is_dialled_by_name() {
+        use super::super::unnamed::{AID_DNS, ROOT};
+        let mut answer = vec![0x77, 1, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+        answer.extend_from_slice(b"\x03dns\x07example\x00\x00\x01\x00\x01");
+        answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1]);
+        // The sockets protected for a flow of `uid` to `port` of the provider's stand-in: one for each address dialled.
+        // Nothing listens on the loopback's ports, so a dialled flow fails as a refused one does.
+        let dialled = |uid: u32, port: u16, b: bool, held: bool| {
+            let answer = answer.clone();
+            async move {
+                let (shared, platform) = owned(uid);
+                shared
+                    .resolver
+                    .keep_for_tests(&answer, shared.clock.since_boot());
+                let stand_in = lock(&shared.stand_ins)
+                    .address_b("dns.example", b)
+                    .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+                if held {
+                    shared.tunnels.set(&super::super::TunnelSetting {
+                        held: true,
+                        ..super::super::TunnelSetting::default()
+                    });
+                }
+                let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+                let to = SocketAddr::new(IpAddr::V4(stand_in), port);
+                let settled = upstream(&shared, app, to).await;
+                assert!(
+                    matches!(settled, Some((_, Err(_), _, None, None, false))),
+                    "{uid} to {port}: no connection, no tool, no tunnel"
+                );
+                platform.protected.load(Ordering::SeqCst)
+            }
+        };
+        assert_eq!(dialled(ROOT, 853, true, false).await, 1);
+        assert_eq!(dialled(AID_DNS, 853, true, false).await, 1);
+        assert_eq!(dialled(AID_DNS, 443, true, false).await, 1);
+        for (uid, port, b, held) in [
+            (ROOT, 443, true, false),
+            (AID_DNS, 80, true, false),
+            (10_999, 853, true, false),
+            (ROOT, 853, false, false),
+            (AID_DNS, 853, true, true),
+        ] {
+            assert_eq!(
+                dialled(uid, port, b, held).await,
+                0,
+                "{uid} to {port}, b {b}, held {held}"
+            );
+        }
+    }
+
     /// Option B's prototype, step 7, end to end on TCP (ADR 0058, decision 4's third rung): the chained tool's own SYN to
     /// a B stand-in, dialled to the address option A's way gave its name, teaches the tool's name, as its connection to
     /// that address would under A; a name another app's flow was named by is never the tool's, though the tool's own
@@ -1890,11 +1950,13 @@ mod tests {
             Arc::clone(&nat),
             pending,
         ));
-        for _ in 0..100 {
+        // The owner is asked on a thread of its own (`owner`), so the wait is for time, not turns of this one: a hundred
+        // turns alone passed before that thread had run in 4 of 12 runs beside other builds (2026-12-22).
+        for _ in 0..2_000 {
             if !lock(&sent).is_empty() {
                 break;
             }
-            tokio::task::yield_now().await;
+            tokio::time::sleep(Duration::from_millis(1)).await;
         }
         assert_eq!(lock(&sent).len(), 1, "the name asked in the tunnel");
         assert!(

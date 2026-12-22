@@ -1695,7 +1695,7 @@ async fn serve_connection(
                 let uid = Some(AID_DNS);
                 match shared.lookups_route(uid, crate::packet::TCP, *at) {
                     way @ (LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => {
-                        // Option B's prototype answers them while its gate is on (engine/standins_b.rs).
+                        // Option B's prototype answers them unless its mode is off (engine/standins_b.rs).
                         #[cfg(feature = "standins-b")]
                         let answer = super::standins_b::answer(&shared, &query, true, &way).await;
                         #[cfg(not(feature = "standins-b"))]
@@ -3150,7 +3150,7 @@ mod tests {
 
     /// Option B's prototype, step 8: DNS over TCP to the network part's address is answered as over UDP. A direct app's
     /// lookup, and Android's resolver's while nothing is routed, get stand-ins under `forced-all` alone, marked as whose
-    /// lookup each was; under `forced` they get A's answer.
+    /// lookup each was; under `auto` they get A's answer.
     #[cfg(feature = "standins-b")]
     #[tokio::test(flavor = "current_thread")]
     async fn bs_forced_all_answers_dns_over_tcp_as_over_udp() -> std::io::Result<()> {
@@ -3183,7 +3183,7 @@ mod tests {
                 std::io::Result::Ok(read(Some(got)).0)
             }
         };
-        shared.standins_b_command("mode forced");
+        shared.standins_b_command("mode auto");
         let app = over_tcp(TcpLookups::Encrypted(Some(10_321)), "app.example").await?;
         assert_eq!(app, Some(IpAddr::V4(public)));
         assert_eq!(over_tcp(TcpLookups::Unnamed(at), "os.example").await?, app);

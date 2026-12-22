@@ -46,6 +46,6 @@ mod tests {
     /// (`engine/standins_b.rs`).
     #[test]
     fn with_no_engine_a_command_says_so() {
-        assert_eq!(answer_of(None, "mode forced"), "standins-b no-engine\n");
+        assert_eq!(answer_of(None, "mode auto"), "standins-b no-engine\n");
     }
 }

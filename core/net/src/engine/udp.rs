@@ -5538,7 +5538,7 @@ async fn answer_unnamed(
 ) {
     let (app, destination) = key;
     let uid = Some(super::unnamed::AID_DNS);
-    // Option B's prototype answers them while its gate is on (engine/standins_b.rs); its stand-ins teach no names.
+    // Option B's prototype answers them unless its mode is off (engine/standins_b.rs); its stand-ins teach no names.
     #[cfg(feature = "standins-b")]
     let answer = super::standins_b::answer(&shared, &query, false, &way).await;
     #[cfg(not(feature = "standins-b"))]
@@ -6537,7 +6537,7 @@ mod tests {
 
     /// Option B's prototype, step 8, end to end on UDP: a direct app's own lookup to the network part's DNS address,
     /// which the encrypted resolver answers, gets a stand-in under `forced-all` alone, here the chained tool's, marked
-    /// with its UID. Under `forced` it gets A's answer, whose address is noted as given to the tool's lookup, by which
+    /// with its UID. Under `auto` it gets A's answer, whose address is noted as given to the tool's lookup, by which
     /// A learns the tool's names; under `forced-all` the real address is noted for no one, the mark standing for it.
     #[cfg(feature = "standins-b")]
     #[tokio::test(flavor = "current_thread")]
@@ -6594,7 +6594,7 @@ mod tests {
                 .sole(IpAddr::from(address), TOOL, Instant::now())
                 .map(str::to_owned)
         };
-        shared.standins_b_command("mode forced");
+        shared.standins_b_command("mode auto");
         let real = [93, 184, 216, 34];
         assert_eq!(lookup("site.example", real).await?, IpAddr::from(real));
         assert_eq!(
