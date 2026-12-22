@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.audit
 
 import android.content.pm.PackageInfo
+import android.content.pm.SigningInfo
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
@@ -12,8 +13,10 @@ import java.util.Locale
  * prints it, for matching against ADR 0018's list. [info] must be read with
  * `PackageManager.GET_SIGNING_CERTIFICATES`. Shared by the audit app and the network part (android/shared).
  */
-fun appSigning(info: PackageInfo): AppSigning? {
-    val signing = info.signingInfo ?: return null
+fun appSigning(info: PackageInfo): AppSigning? = info.signingInfo?.let(::appSigning)
+
+/** The same of a [SigningInfo] Android gives on its own, as for the app that ran an install. */
+fun appSigning(signing: SigningInfo): AppSigning {
     val current = signing.apkContentsSigners.orEmpty().toList()
     val history = if (signing.hasMultipleSigners()) current else signing.signingCertificateHistory.orEmpty().toList()
     val debug = current.any { signature ->

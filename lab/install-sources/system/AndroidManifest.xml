@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH10's lab rows of ADR 0050, decision 5, item 1: the store fixture's code as an app of the system's, on an emulator
+    only, where lab/install-sources/system-app.sh lays it over /system/priv-app with INSTALL_PACKAGES allowed. It stands
+    for a store that came with the phone, and shows what Android records when such an app installs without asking. It is
+    the mechanism of a maker's or an operator's agent too, but no agent's row: those wait for a lab SIM. It also reads
+    the originating package, which Android gives only to an app that holds INSTALL_PACKAGES. Never shipped, never
+    installed on a phone; no INTERNET permission.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.installsource.system">
+
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application android:label="Install source system app (lab)" android:hasCode="true">
+        <activity
+            android:name="org.visadahyu.lab.installsource.InstallSourceAct"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <receiver android:name="org.visadahyu.lab.installsource.InstallSourceResult" android:exported="false" />
+        <receiver
+            android:name="org.visadahyu.lab.installsource.InstallSourceReader"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

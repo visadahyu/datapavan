@@ -64,6 +64,21 @@ data class AppFacts(
      * says shows allowed (ADR 0059, point 6): it may still be allowed. Never with [vpnAuthorised].
      */
     val vpnUnread: Boolean = false,
+    /** Where the phone's own software stands in the record of this app's install ([PhoneInstalls], ADR 0050, decision 1). */
+    val phoneInstall: PhoneInstall? = null,
+    /**
+     * The app that ran the last install or update (the initiating package), which, unlike [installer], nothing else can
+     * set; null where Android names none, as Android 10 never does ([StoreRecord]).
+     */
+    val initiating: String? = null,
+    /** [initiating] is what its name says: a system app, or a store signed with its recorded key ([Stores.isStore]). */
+    val initiatingProven: Boolean = false,
+    /** Android's package source of the last install or update, Android 13 and later; 0 where it keeps none. */
+    val packageSource: Int? = null,
+    /** How the installer of record is shown not to have run the install, where Android names nobody ([InstallRecords]). */
+    val refuted: Refuted? = null,
+    /** Nothing is on record, and something supports that the phone's own setup installed it ([InstallRecords.likeSetup]). */
+    val likeSetup: Boolean = false,
 )
 
 /**
