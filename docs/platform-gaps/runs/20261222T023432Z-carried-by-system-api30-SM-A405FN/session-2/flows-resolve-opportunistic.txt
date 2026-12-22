@@ -1,0 +1,21 @@
+udp 10.222.0.1:14157 10.222.0.53:53 10428 seen first=1797909427472 ask_us=3952 packets=1 - t16-4lx1s.gaps.example -
+udp 10.222.0.1:16208 10.222.0.53:53 10428 seen first=1797909426178 ask_us=5126 packets=1 - t10-4lx1s.gaps.example -
+udp 10.222.0.1:22925 10.222.0.53:53 10428 seen first=1797909427903 ask_us=8147 packets=1 - t18-4lx1s.gaps.example -
+udp 10.222.0.1:27669 10.222.0.53:53 10428 seen first=1797909426399 ask_us=5008 packets=1 - t11-4lx1s.gaps.example -
+udp 10.222.0.1:2810 10.222.0.53:53 10428 seen first=1797909425541 ask_us=1329 packets=1 - t7-4lx1s.gaps.example -
+udp 10.222.0.1:34568 10.222.0.53:53 10428 seen first=1797909427253 ask_us=4359 packets=1 - t15-4lx1s.gaps.example -
+udp 10.222.0.1:34977 10.222.0.53:53 10428 seen first=1797909427037 ask_us=2525 packets=1 - t14-4lx1s.gaps.example -
+udp 10.222.0.1:35539 10.222.0.53:53 10428 seen first=1797909425748 ask_us=1409 packets=1 - t8-4lx1s.gaps.example -
+udp 10.222.0.1:4151 10.222.0.53:53 10428 seen first=1797909424505 ask_us=1339 packets=1 - t2-4lx1s.gaps.example -
+udp 10.222.0.1:45173 10.222.0.53:53 10428 seen first=1797909425333 ask_us=1446 packets=1 - t6-4lx1s.gaps.example -
+udp 10.222.0.1:47015 10.222.0.53:53 10428 seen first=1797909424712 ask_us=1272 packets=1 - t3-4lx1s.gaps.example -
+udp 10.222.0.1:49075 10.222.0.53:53 10428 seen first=1797909426826 ask_us=2108 packets=1 - t13-4lx1s.gaps.example -
+udp 10.222.0.1:53910 10.222.0.53:53 10428 seen first=1797909427689 ask_us=4024 packets=1 - t17-4lx1s.gaps.example -
+udp 10.222.0.1:54266 10.222.0.53:53 10428 seen first=1797909424078 ask_us=5101 packets=1 - t0-4lx1s.gaps.example -
+udp 10.222.0.1:55937 10.222.0.53:53 10428 seen first=1797909424297 ask_us=2129 packets=1 - t1-4lx1s.gaps.example -
+udp 10.222.0.1:56796 10.222.0.53:53 10428 seen first=1797909425962 ask_us=2681 packets=1 - t9-4lx1s.gaps.example -
+udp 10.222.0.1:56896 10.222.0.53:53 10428 seen first=1797909428203 ask_us=2057 packets=1 - t19-4lx1s.gaps.example -
+udp 10.222.0.1:58245 10.222.0.53:53 10428 seen first=1797909425127 ask_us=1329 packets=1 - t5-4lx1s.gaps.example -
+udp 10.222.0.1:6005 10.222.0.53:53 10428 seen first=1797909424920 ask_us=1280 packets=1 - t4-4lx1s.gaps.example -
+udp 10.222.0.1:9449 10.222.0.53:53 10428 seen first=1797909426614 ask_us=2695 packets=1 - t12-4lx1s.gaps.example -
+others 0

@@ -469,3 +469,9 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-22T06:49:14Z,20261222T031719Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,m6,-,promoted,runs/20261222T031719Z-vpn-seen-api30-SM-A405FN
 2026-12-22T06:49:16Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,promoted,runs/20261222T032810Z-loopback-api30-SM-A405FN
 2026-12-22T06:49:21Z,20261222T024511Z-proc-net-api30-SM-A405FN,proc-net,30,-,m6,-,not-promoted,a published run is named 20261222T024511Z-proc-net-api30-SM-A405FN already
+2026-12-22T08:46:57Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,session,session 5 of 5 done
+2026-12-22T08:46:57Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,done,rows in build
+2026-12-22T08:58:41Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,session,session 5 of 5 done
+2026-12-22T08:58:42Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,done,rows in build
+2026-12-22T08:59:09Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,promoted,runs/20261222T022414Z-short-lived-api30-SM-A405FN
+2026-12-22T08:59:20Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,promoted,runs/20261222T023432Z-carried-by-system-api30-SM-A405FN
