@@ -86,11 +86,11 @@ internal sealed interface SensorRecord {
                 if (source != null) b.putInt(source) else text(b, camera.orEmpty())
                 b.putLong(start.wall).putLong(end.wall).put(side(start)).put(side(end))
                 b.put(if (silence == null) 0 else code(SILENCES, silence))
-                apps(b, inferred, reasons = true)
+                apps(b, inferred)
             }
             is Untimed -> {
                 b.put(UNTIMED).put(code(KINDS, kind)).putInt(outsideMinutes).putInt(maybeMinutes).putInt(silencedMinutes)
-                apps(b, inferred, reasons = false)
+                apps(b, inferred)
             }
             is Calls -> b.put(CALLS).putInt(recordings).putInt(microphoneMinutes).putInt(cameras).putInt(cameraMinutes).putInt(leftOut)
         }
@@ -179,10 +179,10 @@ internal sealed interface SensorRecord {
             return Side(wall, of(EDGES, (code.toInt() and 0x0f).toByte()), flags and SCREEN_ON != 0, flags and LOCKED != 0)
         }
 
-        private fun apps(b: ByteBuffer, inferred: Inferred, reasons: Boolean) {
+        private fun apps(b: ByteBuffer, inferred: Inferred) {
             b.put(code(BASES, inferred.basis)).putInt(inferred.more).put(inferred.candidates.size.also { require(it <= 255) }.toByte())
             for (app in inferred.candidates) {
-                val why = if (reasons) app.reasons.sumOf { 1 shl REASONS.indexOf(it) } else 0
+                val why = app.reasons.sumOf { 1 shl REASONS.indexOf(it) }
                 b.put((why or if (app.granted) GRANTED else 0).toByte())
                 text(b, app.app)
             }

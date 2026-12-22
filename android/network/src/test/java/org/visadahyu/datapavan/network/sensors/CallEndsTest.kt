@@ -313,7 +313,8 @@ class CallEndsTest {
             phone.recordings(sound(17))
             phone.pass(300_000)
             if (call) {
-                phone.recordings(silence(17))
+                phone.service(DIALER, microphone)
+                phone.recordings(silence(17), dialers)
                 phone.pass(400)
                 phone.a56Call(silence(17), ms = 60_000)
                 phone.pass(1_800)

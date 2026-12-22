@@ -207,7 +207,7 @@ class SensorHistoryTest {
     fun theDaysRowsGoTogetherOnceItIsOver() {
         val c = calls[1]
         fun file(first: Int, second: Int) = day(
-            call(c) + recorder(c - hour, c + first * 60_000L, session = 17) + recorder(c - hour, c + second * 60_000L, session = 21),
+            call(c) + recorder(c - hour, c + first * 60_000L, session = 17) + recorder(c - 2 * hour, c + second * 60_000L, session = 21),
         ).also { listed.clear() }
         val file = file(1, 2)
         val rows = file.rows.filter { it.record != null }
@@ -264,6 +264,54 @@ class SensorHistoryTest {
             assertEquals(if (touched) listOf(true, false) else listOf(false, true), listOf(rows.any { it is SensorRecord.Untimed }, rows.any { it is SensorRecord.Session }))
             assertEquals(1, rows.count { it is SensorRecord.Calls })
             assertEquals("held no more", 0, phone.watch.rows.due().size)
+        }
+    }
+
+    /** A use told only once its day's rows are written: it waits for the next day's, so as not to stand apart and say that it came last. */
+    @Test
+    fun aUseToldAfterItsDayWentWaitsForTheNextDay() {
+        val history = SensorHistory(object : LogClock {
+            override fun now() = 0L
+            override fun zone() = ZoneOffset.UTC
+        })
+        fun due(text: String) = at(text).let { history.due(it, it, closing = false) }.map { it.day to SensorRecord.parse(it.bytes)!!.javaClass.simpleName }
+        val day = at("2026-12-22T00:00:00") / 86_400_000
+        history.day(CallDay(day))
+        assertEquals("a quarter of an hour, to the millisecond", 0, due("2026-12-23T00:14:59.999").size)
+        assertEquals(listOf(day to "Calls"), due("2026-12-23T00:15:00"))
+        history.use(SensorUse(SensorKind.MICROPHONE, 1, null, Inferred(Basis.NO_ACCESS), null, null, true, false, day, listOf(UseDay(day, outsideMs = 1))))
+        assertEquals(0, due("2026-12-23T18:00:00").size)
+        history.day(CallDay(day + 1))
+        assertEquals(listOf(day to "Untimed", day + 1 to "Calls"), due("2026-12-24T00:15:00"))
+    }
+
+    /**
+     * Two recordings told apart: a use waits for that reading where the history shows it, and goes without waiting where a call's
+     * own recording was the other, since coming a reading later would tell of it.
+     */
+    @Test
+    fun aUseWaitsForWhatTheHistoryShowsAlone() {
+        for (call in listOf(false, true)) {
+            val phone = SensorBench(interactive = false)
+            phone.service(FIXTURE, microphone)
+            phone.service("another.recorder", microphone)
+            phone.pass(10_000)
+            phone.recordings(sound(17))
+            phone.pass(300_000)
+            phone.read()
+            if (call) phone.mode(IN_CALL)
+            phone.recordings(silence(17), sound(21))
+            phone.pass(1_000)
+            phone.recordings(sound(17))
+            if (call) phone.mode(NORMAL)
+            phone.pass(12_000)
+            phone.recordings()
+            phone.pass(12_000)
+            fun first() = phone.watch.rows.due().mapNotNull { SensorRecord.parse(it.bytes) as? SensorRecord.Session }.filter { it.end.wall - it.start.wall > 60_000 }
+                .map { it.inferred.candidates.first().app }
+            assertEquals("$call", if (call) listOf("another.recorder") else emptyList(), first())
+            phone.pass(60_000)
+            assertEquals("the one silenced ranks the other first", if (call) emptyList() else listOf(FIXTURE), first())
         }
     }
 
@@ -402,6 +450,9 @@ class SensorHistoryTest {
         phone.recordings(silence(18))
         phone.pass(1_000)
         phone.recordings(sound(18))
+        phone.camera("1", inUse = true)
+        phone.pass(1_000)
+        phone.camera("1", inUse = false)
         phone.watch.rows.forget()
         val from = phone.wall
         phone.pass(hour)
@@ -431,7 +482,6 @@ class SensorHistoryTest {
         phone.snapshot()
         phone.watch.follow(true)
         phone.recordings()
-        phone.watch.rows.forget()
         val file = Written(phone)
         file.until(at("2026-12-23T03:00:00"))
         phone.watch.stop()
