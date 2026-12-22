@@ -144,7 +144,7 @@ internal fun Destinations(
                 items(shown, key = { it.app.packageName }) { item ->
                     // Among what the phone's software installed, by which of its apps (ADR 0050, decision 1).
                     val by = item.app.phoneInstall?.installer?.takeIf { filter == AppFilter.PHONE_INSTALLED }?.let { name ->
-                        installLine(InstallSource.of(isSystem = false, installer = name, installerLabel = labels[name], initiating = name))
+                        installLine(InstallSource.of(isSystem = false, installer = name, initiating = name, label = labels::get))
                     }
                     AppRow(item.app, item.findings, installedBy = by) { onOpen(item.app.packageName) }
                 }

@@ -68,34 +68,38 @@ sealed interface InstallSource {
     data class FromStore(val store: String) : InstallSource
 
     /**
-     * One of the [Stores] is on Android's record as the installer, which does not show that it ran the install
-     * ([StoreRecord]). [anotherRan] where Android names the app that did, which the page's finding tells.
-     */
-    data class StoreOnRecord(val store: String, val anotherRan: Boolean) : InstallSource
-
-    /**
-     * Installed by another app, such as a file manager or a browser. Its package name always shows,
-     * since its [label] is the app's own choice.
+     * Installed by another app, such as a file manager or a browser, which Android names as the app that ran the install.
+     * Its package name always shows, since its [label] is the app's own choice.
      */
     data class ByApp(val label: String?, val packageName: String) : InstallSource
 
-    /** Installed by the user, and Android records no installer, as after an install from a computer. */
+    /** Installed through Android's debugging (adb): Android names the shell as the one that ran the install (Android 14 on). */
+    data object ByDebugging : InstallSource
+
+    /**
+     * On Android's record as the installer, where Android names no app that ran the install: a [store]'s name, or null for
+     * another app, which its [label] and package name show. It does not say that this app installed anything.
+     */
+    data class OnRecord(val store: String?, val label: String?, val packageName: String) : InstallSource
+
+    /** Installed by the user, and Android names neither an installer nor an app that ran the install. */
     data object Unknown : InstallSource
 
     companion object {
         /**
-         * [installer] is the installer of record, [installerLabel] its label on this phone, if it is installed, and
-         * [initiating] the app that ran the install, null where Android names none.
+         * [installer] is the installer of record, [initiating] the app that ran the install, null where Android names none;
+         * [label] gives an installed app's name. Who installed is said by [initiating] alone: the record is only a name.
          */
-        fun of(isSystem: Boolean, installer: String?, installerLabel: String?, initiating: String?): InstallSource {
-            val store = Stores.names[installer]
+        fun of(isSystem: Boolean, installer: String?, initiating: String?, label: (String) -> String?): InstallSource {
+            fun named(name: String) = label(name)?.takeIf { it.isNotBlank() && it != name }
             val ran = Stores.names[initiating]
             return when {
                 isSystem && installer == null -> Preinstalled
-                isSystem -> PreinstalledWith(store ?: installer!!)
+                isSystem -> PreinstalledWith(Stores.names[installer] ?: installer!!)
                 ran != null -> FromStore(ran)
-                store != null -> StoreOnRecord(store, anotherRan = initiating != null)
-                installer != null -> ByApp(installerLabel?.takeIf { it.isNotBlank() && it != installer }, installer)
+                initiating == PhoneInstalls.SHELL -> ByDebugging
+                initiating != null -> ByApp(named(initiating), initiating)
+                installer != null -> OnRecord(Stores.names[installer], named(installer), installer)
                 else -> Unknown
             }
         }

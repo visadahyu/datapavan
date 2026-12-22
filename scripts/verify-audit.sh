@@ -309,6 +309,7 @@ if sdk_below 34; then
     expect_holding "Android does not say which app ran the install"
     nowhere_holding "The installer on record did not install this app" || fail "a finding is given where Android names no app that ran the install"
 else
+    expect "Installed through Android"
     expect "The installer on record did not install this app"
     expect_holding "but the install was run through Android"
 fi

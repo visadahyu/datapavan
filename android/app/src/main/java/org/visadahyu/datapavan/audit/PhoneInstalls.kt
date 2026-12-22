@@ -24,8 +24,8 @@ sealed interface PhoneInstall {
 
 /**
  * The rule of ADR 0050, decision 1: which user apps the phone's own software installed. It is fixed against what the lab
- * measured on Android 11, 12, 13, 14 and 16 (docs/spikes/2026-12-bh10-install-sources.md); its test runs it over every
- * row (src/test/resources/install-sources.tsv).
+ * measured on Android 10 to 16 (docs/spikes/2026-12-bh10-install-sources.md); its test runs it over every row
+ * (src/test/resources/install-sources.tsv).
  *
  * The phone's own software is a system app that holds INSTALL_PACKAGES and is none of these:
  * - a store: one of [Stores], or a store of this phone's maker ([SystemKeys.makerStores]);

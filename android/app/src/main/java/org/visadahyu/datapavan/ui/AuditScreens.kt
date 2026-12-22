@@ -619,8 +619,9 @@ internal fun installLine(source: InstallSource): String = when (source) {
     InstallSource.Preinstalled -> stringResource(R.string.detail_system_app)
     is InstallSource.PreinstalledWith -> stringResource(R.string.detail_system_app_source, isolateLtr(source.source))
     is InstallSource.FromStore -> stringResource(R.string.detail_installed_from, isolateLtr(source.store))
-    is InstallSource.StoreOnRecord ->
-        stringResource(if (source.anotherRan) R.string.detail_store_on_record else R.string.detail_store_unconfirmed, isolateLtr(source.store))
+    InstallSource.ByDebugging -> stringResource(R.string.detail_by_debugging)
+    is InstallSource.OnRecord ->
+        stringResource(R.string.detail_on_record, source.store?.let(::isolateLtr) ?: installerNamed(source.packageName, source.label))
     is InstallSource.ByApp -> source.label?.let { stringResource(R.string.detail_installed_by_app, isolate(it), isolateLtr(source.packageName)) }
         ?: stringResource(R.string.detail_installer, isolateLtr(source.packageName))
     InstallSource.Unknown -> stringResource(R.string.detail_installer_unknown)
@@ -777,7 +778,7 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
             TextAsIs(app.label ?: app.packageName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             Text(isolateLtr(app.packageName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(8.dp))
-            Text(installLine(InstallSource.of(app.isSystem, app.installer, app.installer?.let(labels), app.initiating)), style = MaterialTheme.typography.bodyMedium)
+            Text(installLine(InstallSource.of(app.isSystem, app.installer, app.initiating, labels)), style = MaterialTheme.typography.bodyMedium)
             Text(stringResource(if (app.enabled) R.string.detail_state_enabled else R.string.detail_state_disabled), style = MaterialTheme.typography.bodyMedium)
             Text(
                 stringResource(R.string.detail_dates, date.format(Date(app.firstInstall)), date.format(Date(app.lastUpdate))),

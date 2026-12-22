@@ -28,12 +28,12 @@
     <!-- The app list's filter for the finding above, and the note under its list. -->
     <string name="filter_phone_installed">Installed by the phone\'s software</string>
     <string name="phone_installed_note">Android keeps only the last installer of each app. An app that a store has updated since is not in this list, and Android 10 does not say which app ran an install.</string>
-    <!-- An installer of record is only a name, which an install over adb sets to anything. On an app's page, in place of
-         "Installed from %1$s", where a store is on record and Android does not name the app that ran the install; %1$s is
-         the store's name. -->
-    <string name="detail_store_unconfirmed">Installer on Android\'s record: %1$s. Android does not say which app ran the install.</string>
-    <!-- The same where Android names another app that ran the install, which the finding below tells. -->
-    <string name="detail_store_on_record">Installer on Android\'s record: %1$s</string>
+    <!-- An installer of record is only a name, which an install over adb sets to any app. On an app's page, in place of
+         "Installed from %1$s" and "Installed by %1$s", where Android does not name the app that ran the install; %1$s is a
+         store's name, or another app (installer_named). -->
+    <string name="detail_on_record">Installer on Android\'s record: %1$s. Android does not say which app ran the install.</string>
+    <!-- The same line where Android's shell ran the install, as every install over adb does from Android 14 on. -->
+    <string name="detail_by_debugging">Installed through Android\'s debugging (adb)</string>
     <!-- A finding, of information. -->
     <string name="finding_record_title">The installer on record did not install this app</string>
     <!-- Where Android's shell ran the install, as every install over adb does from Android 14 on; %1$s is the installer on

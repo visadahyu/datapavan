@@ -28,6 +28,8 @@ All notable changes to this project are documented here. The format follows
   debugging. Where Android does not name the app that ran the install, as on Android 10 and for apps installed before a
   phone was updated from it, the page says so and gives no finding for that alone; the key's warning then stays, at a lower
   level, and says that the store cannot be confirmed.
+  The line on each app's page that says who installed it follows the same rule: it names the app that ran the install, or
+  says that it is only Android's record.
 
 ## [0.2.1] - 2026-12-11
 

@@ -50,16 +50,16 @@ class PhoneInstallsTest {
     @Test
     fun `the rows are whole runs, each version with every case`() {
         val byVersion = rows.groupBy { it.getValue("android") }
-        // Android 10 and 15 come with their own whole runs: a version whose run was not whole has no row here.
-        assertEquals(setOf("11", "12", "13", "14", "16"), byVersion.keys)
+        assertEquals(setOf("10", "11", "12", "13", "14", "15", "16"), byVersion.keys)
         byVersion.forEach { (version, cases) -> assertEquals(version, 16, cases.map { it.getValue("case") }.toSet().size) }
-        assertEquals(80, rows.size)
+        assertEquals(112, rows.size)
     }
 
     @Test
     fun `every measured install is judged as it was made`() {
-        val ran = PhoneInstall.Ran(system)
         for (row in rows) {
+            // Android 10 names no app that ran an install: what its record holds is said, and no more.
+            val ran = if (row.getValue("sdk").toInt() >= 30) PhoneInstall.Ran(system) else PhoneInstall.OnRecord(system)
             val expected = when (val case = row.getValue("case")) {
                 // The lab's own app as a system app that installs with INSTALL_PACKAGES, whatever installer it names, and
                 // where it put the present version there after a store had installed the app.
@@ -78,7 +78,7 @@ class PhoneInstallsTest {
     @Test
     fun `an install over adb is never said to be the phone's software's`() {
         val overAdb = rows.filter { it.getValue("steps").substringAfterLast(' ').startsWith("adb") }
-        assertEquals(5 * 5, overAdb.size)
+        assertEquals(5 * 7, overAdb.size)
         for (row in overAdb) {
             assertFalse("Android ${row["android"]}, ${row["case"]}", judge(row) is PhoneInstall.Ran)
             val findings = Rules.forApp(app(judge(row), row.name("installing")))
@@ -86,7 +86,7 @@ class PhoneInstallsTest {
         }
         // From Android 14 on the shell is a system app that may install, as the rows say, so the rule must know it by name.
         val named = overAdb.filter { it["initiating"] == shell }
-        assertEquals(setOf("14", "16"), named.map { it.getValue("android") }.toSet())
+        assertEquals(setOf("14", "15", "16"), named.map { it.getValue("android") }.toSet())
         assertTrue(named.all { it["initiating_system"] == "true" && it["initiating_holds"] == "true" })
     }
 

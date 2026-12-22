@@ -1,81 +1,113 @@
 android	sdk	case	steps	installing	installing_system	installing_holds	initiating	initiating_system	initiating_holds	initiating_key_platform	originating	package_source	owner	reason	first	last	package_installer	run
-11	30	adb	adb:1	null	-	-	null	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	store-gone	store:1 gone	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	store-then-adb	store:1 adb:2	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-11	30	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	-	step 1	step 2	com.google.android.packageinstaller	51001807238
-11	30	adb-again	adb:1	null	-	-	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-11	30	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-11	30	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51001807238
-12	31	adb	adb:1	null	-	-	null	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	store-gone	store:1 gone	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	store-then-adb	store:1 adb:2	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-12	31	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	-	step 1	step 2	com.google.android.packageinstaller	51001807238
-12	31	adb-again	adb:1	null	-	-	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-12	31	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-12	31	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51001807238
-13	33	adb	adb:1	null	-	-	null	-	-	-	-	0	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	store-then-adb	store:1 adb:2	null	-	-	null	-	-	-	-	0	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-13	33	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	unavailable	0	step 1	step 2	com.google.android.packageinstaller	51001807238
-13	33	adb-again	adb:1	null	-	-	null	-	-	-	null	0	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	null	-	-	-	null	1	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	null	-	-	-	null	1	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-13	33	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-13	33	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51001807238
-14	34	adb	adb:1	null	-	-	com.android.shell	true	true	-	-	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	store-then-adb	store:1 adb:2	null	-	-	com.android.shell	true	true	-	-	1	null	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-14	34	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	0	step 1	step 2	com.google.android.packageinstaller	51001807238
-14	34	adb-again	adb:1	null	-	-	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	system-names-store	system-named:store	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-14	34	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-14	34	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	3	step 1	step 2	com.google.android.packageinstaller	51001807238
-16	36	adb	adb:1	null	-	-	com.android.shell	true	true	-	-	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	store-then-adb	store:1 adb:2	null	-	-	com.android.shell	true	true	-	-	1	null	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-16	36	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	0	step 1	step 2	com.google.android.packageinstaller	51001807238
-16	36	adb-again	adb:1	null	-	-	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	null	4	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	system-names-store	system-named:store	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51001807238
-16	36	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	4	step 1	step 2	com.google.android.packageinstaller	51001807238
-16	36	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	3	step 1	step 2	com.google.android.packageinstaller	51001807238
+10	29	adb	adb:1	null	-	-	unavailable	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	store	store:1	org.visadahyu.lab.installsource.store	false	false	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	opened	open:1	com.google.android.packageinstaller	true	true	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	store-gone	store:1 gone	null	-	-	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	store-then-adb	store:1 adb:2	null	-	-	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+10	29	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	unavailable	-	-	-	-	unavailable	unavailable	-	step 1	step 2	com.google.android.packageinstaller	51016969388
+10	29	adb-again	adb:1	null	-	-	unavailable	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	opened-again	open:1	com.google.android.packageinstaller	true	true	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	unavailable	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	unavailable	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	system	system:1	org.visadahyu.lab.installsource.system	true	true	unavailable	-	-	-	-	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	unavailable	-	-	-	-	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+10	29	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	unavailable	-	-	-	-	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+10	29	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	unavailable	-	-	-	-	unavailable	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51016969388
+11	30	adb	adb:1	null	-	-	null	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	store-gone	store:1 gone	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	store-then-adb	store:1 adb:2	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+11	30	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	-	step 1	step 2	com.google.android.packageinstaller	51016969388
+11	30	adb-again	adb:1	null	-	-	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+11	30	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+11	30	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51016969388
+12	31	adb	adb:1	null	-	-	null	-	-	-	-	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	store-gone	store:1 gone	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	store-then-adb	store:1 adb:2	null	-	-	null	-	-	-	-	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+12	31	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	unavailable	unavailable	-	step 1	step 2	com.google.android.packageinstaller	51016969388
+12	31	adb-again	adb:1	null	-	-	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	unavailable	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	null	-	-	-	null	unavailable	unavailable	-	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+12	31	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	unavailable	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+12	31	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	unavailable	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51016969388
+13	33	adb	adb:1	null	-	-	null	-	-	-	-	0	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	store-then-adb	store:1 adb:2	null	-	-	null	-	-	-	-	0	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+13	33	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	unavailable	0	step 1	step 2	com.google.android.packageinstaller	51016969388
+13	33	adb-again	adb:1	null	-	-	null	-	-	-	null	0	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	unavailable	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	null	-	-	-	null	1	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	null	-	-	-	null	1	unavailable	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	system-names-store	system-named:store	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	unavailable	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+13	33	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	unavailable	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+13	33	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	unavailable	3	step 1	step 2	com.google.android.packageinstaller	51016969388
+14	34	adb	adb:1	null	-	-	com.android.shell	true	true	-	-	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	store-then-adb	store:1 adb:2	null	-	-	com.android.shell	true	true	-	-	1	null	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+14	34	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	0	step 1	step 2	com.google.android.packageinstaller	51016969388
+14	34	adb-again	adb:1	null	-	-	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	system-names-store	system-named:store	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+14	34	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+14	34	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	3	step 1	step 2	com.google.android.packageinstaller	51016969388
+15	35	adb	adb:1	null	-	-	com.android.shell	true	true	-	-	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	store-then-adb	store:1 adb:2	null	-	-	com.android.shell	true	true	-	-	1	null	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+15	35	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	0	step 1	step 2	com.google.android.packageinstaller	51016969388
+15	35	adb-again	adb:1	null	-	-	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	system-names-store	system-named:store	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+15	35	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+15	35	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	3	step 1	step 2	com.google.android.packageinstaller	51016969388
+16	36	adb	adb:1	null	-	-	com.android.shell	true	true	-	-	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	store	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	opened	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	-	3	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	store-renamed	store:1 rename	org.visadahyu.lab.installsource.reader	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	store-gone	store:1 gone	null	-	-	null	-	-	-	-	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	store-then-adb	store:1 adb:2	null	-	-	com.android.shell	true	true	-	-	1	null	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+16	36	adb-then-store	adb:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	-	2	null	0	step 1	step 2	com.google.android.packageinstaller	51016969388
+16	36	adb-again	adb:1	null	-	-	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	store-again	store:1	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	opened-again	open:1	com.google.android.packageinstaller	true	true	com.google.android.packageinstaller	true	true	false	org.visadahyu.lab.installsource.store	3	null	4	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	adb-names-store	adb-named:store	org.visadahyu.lab.installsource.store	false	false	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	adb-names-system	adb-named:system	org.visadahyu.lab.installsource.system	true	true	com.android.shell	true	true	-	null	1	null	0	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	system	system:1	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	system-names-store	system-named:store	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	3	step 1	step 1	com.google.android.packageinstaller	51016969388
+16	36	store-then-system	store:1 system:2	org.visadahyu.lab.installsource.system	true	true	org.visadahyu.lab.installsource.system	true	true	false	null	0	null	4	step 1	step 2	com.google.android.packageinstaller	51016969388
+16	36	system-then-store	system:1 store:2	org.visadahyu.lab.installsource.store	false	false	org.visadahyu.lab.installsource.store	false	false	false	null	2	null	3	step 1	step 2	com.google.android.packageinstaller	51016969388
