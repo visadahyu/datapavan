@@ -5,93 +5,8 @@
 # its own, so that no port of the computer is taken.
 #
 #   lab/shapes/test-smoke.sh [CASE...]
-set -uo pipefail
-
-HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$HERE/../.." && pwd)"
-why=$(unshare --user --map-root-user --net sh -c 'ip link set lo up' 2>&1) || { echo "smoke.sh's test: NOT RUN: no network namespace here: $why"; exit 0; }
-T=$(mktemp -d)
-trap 'rm -rf "$T"' EXIT
-mkdir -p "$T/sdk/platform-tools" "$T/sdk/emulator" "$T/sdk/cmdline-tools/latest/bin" "$T/classes" "$T/root/build"
-# A root of its own, so that nothing is written in the repository's build folder.
-mkdir "$T/root/lab" && cp -r "$HERE" "$T/root/lab/shapes"
-javac --release 17 -XDsuppressNotes -d "$T/classes" $(find "$ROOT/lab/shapes-app/src" "$ROOT/lab/shapes-app/test" -name '*.java' \
-    ! -name ShapesLabActivity.java ! -name ShapesLabService.java) || exit 1
-
-cat >"$T/sdk/cmdline-tools/latest/bin/avdmanager" <<'E2'
-#!/usr/bin/env bash
-mkdir -p "$ANDROID_AVD_HOME/$4.avd"; printf 'hw.ramSize=1\nhw.cpu.ncore=1\n' >"$ANDROID_AVD_HOME/$4.avd/config.ini"; echo "$4" >"$SHAPES_FAKE_SDK/avd"
-E2
-# The emulator: a capture of the loopback, written as it comes.
-cat >"$T/sdk/emulator/emulator" <<E2
-#!/usr/bin/env python3
-import os, signal, sys, time
-sys.dont_write_bytecode = True
-sys.path[:0] = ["$ROOT/lab/shapes-app", "$HERE"]
-state = os.environ["SHAPES_FAKE_SDK"]
-if os.path.exists(state + "/ends-at-once"):
-    sys.exit("the port is in use")
-import chain
-capture = chain.Capture()
-over = []
-signal.signal(signal.SIGTERM, lambda *_: over.append(1))
-with open(state + "/pid", "w") as f:
-    f.write(str(os.getpid()))
-capture.start()
-with open(sys.argv[sys.argv.index("-tcpdump") + 1], "wb") as out:
-    while not over or os.path.exists(state + "/never-ends"):
-        time.sleep(0.1)
-        while capture.parts:
-            out.write(capture.parts.pop(0))
-        out.flush()
-        if os.path.exists(state + "/dies"):
-            os._exit(1)
-os._exit(0)
-E2
-cat >"$T/sdk/platform-tools/adb" <<E2
-#!/usr/bin/env bash
-S=\$SHAPES_FAKE_SDK
-[ "\$1" != devices ] || { echo "List of devices attached"; [ ! -e "\$S/known" ] || printf 'emulator-5580\tdevice\n'; exit 0; }
-shift 2; echo "\$*" >>"\$S/adb.log"
-once() { [ -e "\$S/\$1" ] && rm "\$S/\$1"; }
-case "\$*" in
-    "emu avd name") cat "\$S/other-name" 2>/dev/null || cat "\$S/avd"; echo OK ;;
-    "emu kill") [ -e "\$S/never-ends" ] || kill "\$(cat "\$S/pid")"; echo "OK: killing emulator, bye bye" ;;
-    "shell getprop sys.boot_completed") echo 1 ;;
-    "install"*) ! once install-fails || { echo "adb: device offline" >&2; exit 1; } ;;
-    "shell svc wifi disable") ! once svc-fails || { echo "Can't find service: wifi" >&2; exit 1; }; rm -f "\$S/wifi-on" ;;
-    "shell dumpsys wifi") if [ -e "\$S/wifi-on" ]; then echo "Wi-Fi is enabled"; else echo "Wi-Fi is disabled"; fi ;;
-    "shell dumpsys connectivity") echo "  NetworkAgentInfo{network{100} ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED]}}" ;;
-    "shell dumpsys power") echo "  mWakefulness=Awake" ;;
-    "shell am start"*)
-        ! once start-fails || { echo "adb: device offline" >&2; exit 1; }
-        args=("\$@"); name=\${args[10]}
-        [ "\$name" != "\$(cat "\$S/wifi-returns-in" 2>/dev/null)" ] || touch "\$S/wifi-on"
-        [ "\$name" != "\$(cat "\$S/never-begins" 2>/dev/null)" ] || exit 0
-        setsid java -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" >>"\$S/host.log" 2>&1 & ;;
-esac
-exit 0
-E2
-chmod +x "$T/sdk/platform-tools/adb" "$T/sdk/emulator/emulator" "$T/sdk/cmdline-tools/latest/bin/avdmanager"
-
-failed=0
-bad() { echo "FAILED: $NAME: $*"; tail -15 "$T/out" | sed 's/^/    /'; failed=1; }
-# Runs smoke.sh on two sessions of 3 s in a namespace of its own, for 100 s at the most, with the flags of the case in the stand-ins' folder.
-run() {
-    ST=$T/state-$NAME; mkdir "$ST"; rm -rf "$T/root/build/shapes-smoke"
-    "$@"
-    unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST timeout -k 5 ${LIMIT:-100} bash $T/root/lab/shapes/smoke.sh 34 3 game-sync-30 telemetry" >"$T/out" 2>&1
-    CODE=$?
-    # A sender or an emulator left by a run would hold nothing else: the namespace goes with its last process.
-    [ ! -f "$ST/pid" ] || ! kill -0 "$(cat "$ST/pid")" 2>/dev/null || { [ -n "${KEPT:-}" ] || bad "its emulator still runs"; kill -9 "$(cat "$ST/pid")"; }
-    # Nor the peer: it is the run's own to end.
-    ! pgrep -f "^python3 -I $T/root/lab/shapes/peer.py" >/dev/null || { bad "its peer still runs"; pkill -f "^python3 -I $T/root/lab/shapes/peer.py"; }
-    RUN=$(echo "$T"/root/build/shapes-smoke/api34-*)
-}
-put() { while [ $# -gt 0 ]; do echo "${1#*=}" >"$ST/${1%%=*}"; shift; done; }
-code() { [ "$CODE" = "$1" ] || bad "exit $CODE, not $1"; }
-says() { grep -qF -- "$1" "$T/out" || bad "does not say: $1"; }
-labelled() { local got; got=$(cd "$RUN/sessions" 2>/dev/null && ls -d */session.json 2>/dev/null | tr '\n' ' '); [ "$got" = "$1" ] || bad "labelled: $got, not $1"; }
+SCRIPT=smoke.sh KIND=shapes-smoke
+. "$(dirname "${BASH_SOURCE[0]}")/standins.sh" || exit 1
 BOTH="game-sync-30-1/session.json telemetry-1/session.json "
 
 case_well() { run put; code 0; says "== 2 of 2 sessions fit their capture, 2 of them whole"; says "== PASS"; labelled "$BOTH"; [ "$(grep -c "game-sync-30" "$RUN/table.tsv")" = 1 ] || bad "no table"; }
@@ -121,10 +36,4 @@ case_a_port_taken() {
 }
 case_a_device_known() { run put known; code 1; says "adb already knows"; [ ! -f "$ST/adb.log" ] || bad "sent a command"; }
 
-[ $# -gt 0 ] || set -- $(declare -F | sed -n 's/^declare -f case_//p')
-for NAME in "$@"; do
-    "case_$NAME"
-    echo "$NAME: done"
-done
-[ "$failed" = 0 ] || exit 1
-echo "smoke.sh's test passed: $# cases"
+cases "$@"

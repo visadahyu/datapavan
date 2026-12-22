@@ -7,6 +7,7 @@
     python3 -I lab/shapes/link.py stop|go LEVEL PLAN DEVICE PORT [--wireguard]   the uplink stalls; it goes on again
     python3 -I lab/shapes/link.py lift LEVEL DEVICE              no limit any more, and what waits leaves
     python3 -I lab/shapes/link.py off LEVEL DEVICE PORT [--wireguard]            everything taken away
+    python3 -I lab/shapes/link.py classes LEVEL [--wireguard]    the classes the level is for, a line each
     python3 -I lab/shapes/link.py times LEVEL SECONDS            when it stalls (`stop SECOND`, `go SECOND`) and is lifted
 
 PORT is the peer's: its session ports are the three after it. With --wireguard it is the tunnel's port, and the limit is on the tunnel.
@@ -151,7 +152,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="link.py", description="The phone's link made worse for a session (lab/shapes/README.md).")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("levels")
-    for name, wants in (("on", "plan device port"), ("stop", "plan device port"), ("go", "plan device port"), ("lift", "device"), ("off", "device port"), ("times", "seconds")):
+    for name, wants in (("on", "plan device port"), ("stop", "plan device port"), ("go", "plan device port"), ("lift", "device"), ("off", "device port"), ("times", "seconds"), ("classes", "")):
         p = commands.add_parser(name)
         p.add_argument("level", choices=LEVELS)
         for want in wants.split():
@@ -164,6 +165,9 @@ def main(argv=None):
             for name, (kind, names, why) in LEVELS.items():
                 full = [f"{c} {f[0]:g}-{f[1]:g}" for c in names if (f := fills(name, plans.make(c, 1, 60)))]
                 print(name, kind, " ".join(names), ", ".join(full) or "-", why, sep="\t")
+        elif args.command == "classes":
+            kind, names, _ = LEVELS[args.level]
+            print(*(TUNNEL if args.wireguard and kind == "uplink" else names), sep="\n")
         elif args.command == "times":
             for what, at in times(args.level, args.seconds):
                 print(what, at)

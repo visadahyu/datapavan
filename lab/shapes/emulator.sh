@@ -4,8 +4,8 @@
 # that every way out comes to once, so that whatever was played is labelled.
 #
 # The script that sources it sets API, SECONDS_EACH, CLASSES and KIND (its folder under build/), then calls prepare, start_emulator,
-# its own set-up and play_all, and exits. What it may write anew: before_start, before NAME, during NAME, after NAME, steady_state,
-# before_stop, clean_up, start_peer, and it must write label_all, which returns whether the run is a pass. A session is started
+# its own set-up and play_all, and exits. What it may write anew: before NAME, during NAME, after NAME and put_back NAME around a try at a session,
+# steady_state and mend, before_stop, clean_up and run_peer; and it must write label_all, which returns whether the run is a pass. A session is started
 # `REACH` away from the phone. HALT, once set to words, ends the run after the session it was set in.
 #
 # Every command to the device has a time limit. No command is sent to an emulator this run did not start: before each, its process
@@ -39,6 +39,8 @@ a() { mine && bare "$@"; }
 before() { :; }
 during() { :; }
 after() { :; }
+put_back() { :; }
+mend() { :; }
 before_stop() { :; }
 clean_up() { :; }
 
@@ -175,6 +177,7 @@ settle() {
             good=0
             a shell svc wifi disable >/dev/null 2>&1
             a shell svc data enable >/dev/null 2>&1
+            mend
         fi
         sleep 2
     done
@@ -217,7 +220,8 @@ play() {
 # One try at a session, with what the script does around it, and what the network was at both ends.
 try() {
     local after=ok
-    before "$1" && play "$1" && after "$1" || return 1
+    before "$1" && play "$1" && after "$1" || { put_back "$1"; return 1; }
+    put_back "$1"
     steady_state || { sleep 2; steady_state; } || after=changed
     echo "$1 network ok $after" >>"$W/network.txt"
 }

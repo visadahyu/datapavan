@@ -93,6 +93,8 @@ class Commands(unittest.TestCase):
             self.assertEqual(self.said("off", "stall", "eth0", 18850)[1], ["tc qdisc del dev eth0 root"])
             self.assertEqual(self.said("on", "stall", os.path.join(folder, "none"), "eth0", 18850)[0], 1)
         self.assertEqual(self.said("times", "stall", 70)[1], ["stop 45", "go 55", "lift 64"])
+        self.assertEqual(self.said("classes", "loss-10")[1], list(link.ADAPT))
+        self.assertEqual([self.said("classes", "uplink-500", *more)[1] for more in ((), ("--wireguard",))], [list(link.DIRECT), list(link.TUNNEL)])
         self.assertEqual(len(self.said("levels")[1]), 1 + len(link.LEVELS))
 
 
