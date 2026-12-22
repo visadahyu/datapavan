@@ -14,12 +14,17 @@ import java.security.cert.X509Certificate
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLServerSocket
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import okhttp3.Protocol
 import okio.Buffer
 import org.junit.After
@@ -360,6 +365,101 @@ class ExchangerTest {
             assertNull(request.headers["Cookie"])
             assertArrayEquals(query, request.body?.toByteArray())
         }
+    }
+
+    /**
+     * What came of a flood of exchanges: each one's outcome and how long it took in ms; and how many requests reached
+     * the server before its first answer left.
+     */
+    private class Flooded(val replies: List<Pair<Int, Long>>, val atFirst: Int)
+
+    /** [count] exchanges at once of [exchanger] with [server], which answers each after [delay] ms. */
+    private fun flood(exchanger: Exchanger, heard: LinkedBlockingQueue<Triple<Long, Int, Long>>, server: MockWebServer, count: Int, delay: Long): Flooded {
+        val requests = ConcurrentLinkedQueue<Long>()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                requests += System.nanoTime()
+                return MockResponse.Builder().code(200).headersDelay(delay, TimeUnit.MILLISECONDS).body("x").build()
+            }
+        }
+        val began = LongArray(count)
+        for (i in 0 until count) {
+            began[i] = System.nanoTime()
+            http(exchanger, i.toLong(), Exchanger.CARRY_DOH, server)
+        }
+        val got = List(count) {
+            val (ticket, outcome, at) = heard.poll(60, TimeUnit.SECONDS) ?: error("an exchange with no reply")
+            outcome to (at - began[ticket.toInt()]) / 1_000_000
+        }
+        val first = requests.minOrNull() ?: 0
+        return Flooded(got, requests.count { it - first < delay * 1_000_000 })
+    }
+
+    /** An exchanger whose replies go to [heard], each with its time; [opened] counts the connections it opens. */
+    private fun flooded(
+        heard: LinkedBlockingQueue<Triple<Long, Int, Long>>,
+        opened: AtomicInteger = AtomicInteger(),
+        liveMs: Long = Exchanger.LIVE_MS,
+    ) = Exchanger(
+        object : Exchanger.Host {
+            override fun protect(socket: Socket) = opened.incrementAndGet() > 0
+            override val network: Network? = null
+            override val generation = 0
+            override val extraRoots = emptyList<X509Certificate>()
+        },
+        replies = { ticket, outcome, _ -> heard += Triple(ticket, outcome, System.nanoTime()) },
+        given = SystemTrust.manager(listOf(certificate("ca"))),
+        liveMs = liveMs,
+    )
+
+    /**
+     * A phone just booted, or back from a day offline, asks for hundreds of names at once (docs/ci-flakes.md, run
+     * 50905375817): a resolver that answers each in 200 ms answers them all within an exchange's time, on the few
+     * connections it opened before the first answer, and none waits behind others until the engine holds the way as one
+     * that does not answer. With OkHttp's own five exchanges for each host at once, 239 of these 300 came late.
+     */
+    @Test
+    fun aFloodOfLookupsIsAnsweredInTimeOnAFewConnections() {
+        val heard = LinkedBlockingQueue<Triple<Long, Int, Long>>()
+        val opened = AtomicInteger()
+        val flooded = flood(flooded(heard, opened), heard, webServer(), 300, 200)
+        val times = flooded.replies.map { it.second }.sorted()
+        val late = flooded.replies.count { (outcome, took) -> outcome != Exchanger.OK || took > Exchanger.CALL_MS }
+        assertEquals("late or failed of 300; the median ${times[150]} ms, the longest ${times.last()} ms", 0, late)
+        assertTrue("$opened connections", opened.get() <= Exchanger.FEW)
+    }
+
+    /**
+     * A server's exchanges at once: few until it answers over HTTP/2, since each would open a connection of its own;
+     * many while its connection stands; and few again once it gave no answer for a while, its connection perhaps gone.
+     */
+    @Test
+    fun aServerHasFewExchangesAtOnceUntilItAnswers() {
+        val heard = LinkedBlockingQueue<Triple<Long, Int, Long>>()
+        val exchanger = flooded(heard, liveMs = 1_000)
+        val server = webServer()
+        val asked = List(3) { round ->
+            if (round == 2) Thread.sleep(1_500)
+            flood(exchanger, heard, server, 40, 800).atFirst
+        }
+        assertTrue("few, many, few: $asked", asked[0] <= Exchanger.FEW && asked[1] > Exchanger.FEW && asked[2] <= Exchanger.FEW)
+    }
+
+    /**
+     * A resolver that answers nothing in a flood: each exchange is given up at its own time, also one that never had its
+     * turn, as the engine gives it up, and none is asked after that, so that the next lookup finds no queue.
+     */
+    @Test
+    fun aFloodASilentResolverLeavesHoldsUpNothingAfterIt() {
+        val heard = LinkedBlockingQueue<Triple<Long, Int, Long>>()
+        val exchanger = flooded(heard)
+        val server = webServer()
+        val silent = flood(exchanger, heard, server, 100, 30_000).replies
+        assertEquals("every one timed out", setOf(Exchanger.TIMEOUT), silent.map { it.first }.toSet())
+        assertTrue("the longest ${silent.maxOf { it.second }} ms", silent.all { it.second < Exchanger.CALL_MS + 1_500 })
+        val (outcome, took) = flood(exchanger, heard, server, 1, 0).replies.single()
+        assertEquals(Exchanger.OK, outcome)
+        assertTrue("$took ms", took < Exchanger.CALL_MS)
     }
 
     /** Review R-M4: a 401 reaches the engine as 401 (a target's new key), a body longer than any DNS message is refused unread. */
