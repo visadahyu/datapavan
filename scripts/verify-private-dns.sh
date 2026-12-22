@@ -44,6 +44,8 @@ DOH="${PRIVATE_DNS_DOH:-}"
 case $EXPECT in names | nothing) ;; *) echo "PRIVATE_DNS_EXPECT is nothing or unset, not $EXPECT" >&2; exit 2 ;; esac
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
+# shellcheck source=scripts/emulator-networks.sh
+. "$ROOT/scripts/emulator-networks.sh"
 
 [ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL to the emulator's serial" >&2; exit 2; }
 is_emulator || { echo "verify-private-dns.sh runs on an emulator only" >&2; exit 2; }
@@ -220,6 +222,12 @@ rooted() { [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; }
 within 30 rooted || fail "adb's shell is not root after adb root"
 mount_certificates || fail "the lab's test CA could not be put among the system's certificates"
 echo "ok: the lab's test CA is among the system's certificates for this run"
+# Strict mode takes the validation of both networks here, since neither's resolver knows the lab's provider, and Android then
+# prefers Wi-Fi: one without routes leaves the phone no way out, whoever asks (docs/ci-flakes.md, runs 49556583015, 50458609334,
+# 50974600898 and 51033554064). PRIVATE_DNS_WIFI_AS_IS=1 leaves it as it came up, for lab/strict-dns, which measures it.
+if [ -z "${PRIVATE_DNS_WIFI_AS_IS:-}" ]; then
+    wifi_routes_again || fail "the emulator's Wi-Fi has no IPv4 route in the kernel, after it was turned off and on too ($(networks)); this is the emulator, not the network part"
+fi
 fi
 PRIVATE_MODE=$(adb shell settings get global private_dns_mode | tr -d '\r')
 PRIVATE_HOST=$(adb shell settings get global private_dns_specifier | tr -d '\r')
