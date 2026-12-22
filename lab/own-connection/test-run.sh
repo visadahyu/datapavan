@@ -4,14 +4,15 @@
 # once, and nothing else moves it, so that what the test asserts does not depend on how fast this computer is.
 #
 # - the phases force Doze's steps in their order, with the screen off and the device off its charger, try again where
-#   Android refuses a step, and give the device back at the end;
+#   Android refuses a step, and give the device back at the end, again where it did not take it the first time;
 # - each phase lasts what check.py's table says, to the second, with a sample every 30 s;
 # - the apps the table exempts are exempted and no other, and the app built for push is woken once a phase that says so,
 #   each time with the network opened to it first;
 # - nothing is asked of Advanced in the night, which would lift Android's freezer;
 # - the files are what the check reads: every phase is what it is called, each app's connections are at the server, in the log
 #   and in the trace, and it misses only what the device never made: a connection kept with signs of life;
-# - where the device refuses deep Doze, the check says so and judges nothing.
+# - where the device refuses deep Doze, the check says so and judges nothing, and where it cannot be given back, the run says
+#   so and does not end as if it were.
 #
 #   lab/own-connection/test-run.sh
 set -euo pipefail
@@ -36,7 +37,7 @@ SLEEP
 chmod +x "$WORK/bin/adb" "$WORK/bin/sleep"
 : >"$WORK/advanced.apk"
 
-for mode in plain no-deep; do
+for mode in plain no-deep stuck; do
     out="$WORK/$mode"
     mkdir "$out"
     export TEST_DEVICE="$out/device" OWN_CONNECTION_CLOCK="$out/clock"
@@ -57,6 +58,12 @@ for mode in plain no-deep; do
     kill "$DEVICE"
     wait "$DEVICE" 2>/dev/null || true
     DEVICE=""
+    if [ "$mode" = stuck ]; then
+        [ "$code" = 1 ] && grep -q '^!! DOZE IS STILL FORCED on emulator-5554' "$out/said.txt" ||
+            fail "run.sh ended with $code, and did not say that the device is still in Doze"
+        ! grep -q '^ended' "$out/run/run.txt" || fail "a run that could not give the device back says that it ended"
+        continue
+    fi
     [ "$code" = 2 ] || fail "run.sh ended with $code, not 2"
     summary=$(cat "$out/run/summary.txt")
     missing=$(grep '^missing: ' <<<"$summary" || true)
@@ -79,10 +86,10 @@ for mode in plain no-deep; do
     grep -q "^asked Advanced$" "$TEST_DEVICE.history" || fail "the made-up device does not say when Advanced is asked"
     steps=$(grep -vE '^(exempt|opened|tempwhitelist|woken|asked Advanced|key KEYCODE_HOME)' "$TEST_DEVICE.history" | paste -sd, -)
     wanted="key KEYCODE_WAKEUP,battery unplug,disable all,key KEYCODE_SLEEP,enable all,force-idle light,step light,force-idle deep,force-idle deep"
-    wanted+=",step deep,force-idle deep,unforce,enable all,battery reset,key KEYCODE_WAKEUP"
+    wanted+=",step deep,force-idle deep,unforce,enable all,battery reset,unforce,enable all,battery reset,key KEYCODE_WAKEUP"
     [ "$steps" = "$wanted" ] || fail "the night's steps were $steps"
     [ "$(sed -n 's/^exempt //p' "$TEST_DEVICE.history" | sed 's/.*\.//' | paste -sd, -)" = fgsx,nonex,svcx ] || fail "other apps were exempted"
     [ "$(grep -A1 '^tempwhitelist .*\.push$' "$TEST_DEVICE.history" | grep -c '^woken$')" = 5 ] || fail "the app built for push was not woken five times"
     ! grep -q "Traceback" "$out/device.txt" || fail "the made-up device failed"
 done
-echo "== lab/own-connection/test-run.sh passed: the night's steps, its files, and a device that refuses deep Doze"
+echo "== lab/own-connection/test-run.sh passed: the night's steps, its files, a device that refuses deep Doze and one that keeps it"

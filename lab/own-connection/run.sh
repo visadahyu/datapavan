@@ -117,17 +117,26 @@ idle() {
 role_names() { printf '%s\n' "${ROLES[@]}" | cut -d' ' -f1; }
 
 SERVER_PID="" TUNNEL=0 DOZE=0
-# Doze, the battery and the screen as they were before the night.
+# Doze and the battery as they were before the night, tried again where the device did not answer, and said loudly where it
+# never did: a phone left so is in Doze, and believes it is off its charger, until it restarts.
 give_back() {
     [ "$DOZE" = 1 ] || return 0
-    ad shell dumpsys deviceidle unforce >/dev/null 2>&1 || true
-    ad shell dumpsys deviceidle enable all >/dev/null 2>&1 || true
-    ad shell dumpsys battery reset >/dev/null 2>&1 || true
-    DOZE=0
+    local try
+    for try in 1 2 3 4 5 6; do
+        if ad shell dumpsys deviceidle unforce >/dev/null 2>&1 && ad shell dumpsys deviceidle enable all >/dev/null 2>&1 &&
+            ad shell dumpsys battery reset >/dev/null 2>&1 && [ "$(ad shell dumpsys deviceidle get force 2>/dev/null | tr -d '\r')" = false ]; then
+            DOZE=0
+            return 0
+        fi
+        sleep 10
+    done
+    echo "!! DOZE IS STILL FORCED on $SERIAL, and its battery still unplugged by the run. Give them back by hand: adb -s $SERIAL shell" \
+        "'dumpsys deviceidle unforce; dumpsys deviceidle enable all; dumpsys battery reset'" | tee -a "$OUT/run.log" >&2
+    return 1
 }
 cleanup() {
     [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
-    give_back
+    give_back || true
     if [ "$KIND" = emulator ]; then
         [ -s "$OUT/logcat.txt" ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
         return
@@ -138,10 +147,7 @@ cleanup() {
     done
     # Every app's connections are in the trace's own files: none stays on the phone.
     ad shell run-as "$ADVANCED" sh -c "'rm -f no_backup/lab/trace-*.bin no_backup/lab/log-*.jsonl'" >/dev/null 2>&1 || true
-    if [ "$TUNNEL" = 1 ]; then
-        # Never during a call: the maintainer then stops it in the lab build's screen.
-        if (idle) 2>/dev/null; then stop_tunnel || true; else say "a call is up: stop the lab build's tunnel after it"; fi
-    fi
+    end_tunnel
 }
 trap cleanup EXIT
 
@@ -242,6 +248,15 @@ stop_tunnel() {
     timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null || true
     within 30 tunnel_down || return 1
     TUNNEL=0
+}
+# The tunnel stopped through the lab build's screen, never during a call: the maintainer then stops it there.
+end_tunnel() {
+    [ "$TUNNEL" = 1 ] || return 0
+    if ! (idle) >/dev/null 2>&1; then
+        say "a call is up, or could not be ruled out: stop the lab build's tunnel in its screen after it"
+    elif ! stop_tunnel; then
+        say "the lab build's tunnel did not stop: stop it in its screen"
+    fi
 }
 net() { ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
 idle
@@ -362,7 +377,7 @@ enter() {
         deep | deep-again) force deep ;;
         deep-window) step deep ;;
         awake)
-            give_back
+            give_back || die "the device was not given back after the night"
             [ "$KIND" = phone ] || ad shell svc power stayon true
             idle
             ad shell input keyevent KEYCODE_WAKEUP
@@ -424,7 +439,7 @@ if [ "$KIND" = emulator ]; then
     { ad logcat -d -b events -v epoch 2>/dev/null | grep -E "am_[a-z_]+: .*$LAB" || true; grep "freezer override set to" "$OUT/logcat.txt" || true; } >"$OUT/processes.txt"
     ad shell dumpsys deviceidle whitelist | tr -d '\r' >"$OUT/exempt.txt" || true
 else
-    stop_tunnel || say "stop the lab build's tunnel in its screen"
+    end_tunnel
 fi
 kill "$SERVER_PID" 2>/dev/null || true
 wait "$SERVER_PID" 2>/dev/null || true

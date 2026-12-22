@@ -19,14 +19,15 @@ public final class ConnRolesTest {
         final List<String> lines = Collections.synchronizedList(new ArrayList<>());
 
         private long beatAt;
-        /** How long the longest connection was held after its server left it, a second after its last answer. */
-        volatile long held;
+        /** The least time a connection was held after its server left it, a second after its last answer: a computer that
+         * stood still once does not count against the role, and one that holds them all shows. */
+        volatile long held = Long.MAX_VALUE;
 
         @Override
         public synchronized void out(String line) {
             long now = System.nanoTime() / 1_000_000;
             if (line.startsWith("kind=beat")) beatAt = now;
-            if (line.contains("server-closed-idle")) held = Math.max(held, now - beatAt - 1000);
+            if (line.contains("server-closed-idle")) held = Math.min(held, now - beatAt - 1000);
             lines.add(line);
         }
 

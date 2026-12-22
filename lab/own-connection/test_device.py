@@ -5,7 +5,8 @@
 connection log in the lab's own formats, one small record for each connection. It knows nothing of the night's traffic: that is
 check.py's self-test's. Its clock is the file $OWN_CONNECTION_CLOCK, which the script's own sleeps move and nothing else.
 
-    lab/own-connection/test_device.py serve SOCKET PEM MODE   the device; MODE is "plain", or "no-deep": it refuses deep Doze
+    lab/own-connection/test_device.py serve SOCKET PEM MODE   the device; MODE is "plain"; "no-deep": it refuses deep Doze;
+                                                              or "stuck": it never lets go of a Doze that was forced
     lab/own-connection/test_device.py adb ARGS...             one adb command, to the device at $TEST_DEVICE
 """
 import importlib.util
@@ -55,6 +56,7 @@ class Device:
         self.uids = {f"{LAB}.{n}": 10_200 + i for i, n in enumerate([*self.roles, "pushes", "reader"])} | {ADVANCED: 10_300, "com.google.android.gms": 10_100}
         self.light, self.deep, self.enabled, self.forced = "ACTIVE", "ACTIVE", True, False
         self.screen, self.charging, self.tunnel = True, True, False
+        self.deaf = False  # Once it was forced: to the first taking back, as a device that adb lost for a moment.
         self.exempt, self.log, self.files, self.number, self.refusals = set(), [], {}, 0, 1
         self.begun, self.flows, self.context = clock(), [], ssl.create_default_context(cafile=pem)
         self.context.check_hostname = False
@@ -79,7 +81,7 @@ class Device:
     def idle(self, words):
         what, which = words[0], words[1] if len(words) > 1 else "deep"
         if what == "get":
-            return {"light": self.light, "deep": self.deep, "screen": str(self.screen).lower(), "charging": str(self.charging).lower()}[which]
+            return {"force": str(self.forced or self.mode == "stuck").lower(), "light": self.light, "deep": self.deep, "screen": str(self.screen).lower(), "charging": str(self.charging).lower()}[which]
         if words == ["whitelist"]:
             return "\n".join(f"user,{name},{self.uids[name]}" for name in sorted(self.exempt))
         if what in ("whitelist", "tempwhitelist"):
@@ -99,14 +101,16 @@ class Device:
             if which == "deep" and (self.mode == "no-deep" or self.refusals):
                 self.refusals = 0
                 return "Unable to go deep idle; stopped at INACTIVE"
-            self.forced = True
+            self.forced, self.deaf = True, True
             self.light, self.deep = ("IDLE", "INACTIVE") if which == "light" else ("OVERRIDE", "IDLE")
         elif what == "step":
             self.forced = False
             setattr(self, which, "IDLE_MAINTENANCE")
             return f"Stepped to {which}: IDLE_MAINTENANCE"
+        elif what == "unforce" and self.mode != "stuck" and not self.deaf:
+            self.forced, self.light, self.deep = False, "ACTIVE", "ACTIVE"
         elif what == "unforce":
-            self.light = self.deep = "ACTIVE"
+            self.deaf = False
         return ""
 
     def service(self, words):

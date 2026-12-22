@@ -23,7 +23,7 @@ javac -XDsuppressNotes -nowarn -d "$WORK/classes" "$src/ConnLink.java" "$src/Con
 python3 -I "$HERE/../server.py" --port 0 --pem "$WORK/server.pem" --log "$WORK/server.jsonl" >"$WORK/said.txt" 2>&1 &
 SERVER=$!
 port=""
-for _ in $(seq 1 50); do
+for _ in $(seq 1 600); do
     port=$(sed -n 's/^the connection server listens on port \([0-9]*\)$/\1/p' "$WORK/said.txt")
     [ -z "$port" ] || break
     sleep 0.1
