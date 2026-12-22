@@ -1242,7 +1242,7 @@ class NetworkVpnService : VpnService() {
         val user = settings.user(remembered.packageName)
         val chosen = if (settings.allApps) null else settings.apps.mapNotNull(::uidOf).toIntArray()
         // Once Android is no longer asked, every flow without a name goes through the tool, itself left out of the tunnel
-        // (ADR 0065, decision 5): -1 among the apps says so to the engine.
+        // (ADR 0066, decision 5): -1 among the apps says so to the engine.
         val apps = if (org.visadahyu.datapavan.network.owner.Owners.unnamedToTool) {
             (chosen ?: installedUids()) + org.visadahyu.datapavan.network.blocking.Coverage.UNNAMED
         } else {
@@ -1709,7 +1709,7 @@ class NetworkVpnService : VpnService() {
 
     private fun start(intent: Intent?) {
         if (active) return
-        // Before the first question to Android, which the engine's first flow asks (ADR 0065); and before this run clears
+        // Before the first question to Android, which the engine's first flow asks (ADR 0066); and before this run clears
         // that Android's VPN slot was taken from the last one.
         val taken = SealedSettings.of(this).state == SealedSettings.State.OPEN && TunnelState.slotTaken(this)
         org.visadahyu.datapavan.network.owner.Owners.toolIsOut = false
@@ -1860,7 +1860,7 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * The tool out of the tunnel, or back in, where that is not as it is to be (ADR 0065, decision 5): one set-up of the
+     * The tool out of the tunnel, or back in, where that is not as it is to be (ADR 0066, decision 5): one set-up of the
      * tunnel. At once for now; at a quiet moment, as a changed list of the apps left out waits for one, once that is here.
      */
     private fun ownersTurn() {
@@ -1971,7 +1971,7 @@ class NetworkVpnService : VpnService() {
             // VPN as their network (ADR 0041). Android allows either a list of apps inside or one of apps
             // outside, so the test's list above replaces this one. While every app is held (N5, ADR 0047 decision 7), none
             // is left out, so that none goes directly; the hold's release sets the tunnel up again with them.
-            // The user's tool too, just before and while Android is no longer asked whose a flow is (ADR 0065, decision 5):
+            // The user's tool too, just before and while Android is no longer asked whose a flow is (ADR 0066, decision 5):
             // its connections would come back into it without a name. The next start of the phone has it in again.
             ownersRules()
             val tool = org.visadahyu.datapavan.network.chain.ChainSettings.of(this).lastTool?.packageName

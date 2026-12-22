@@ -218,7 +218,7 @@ async fn chained_udp_goes_through_the_tool_and_the_rest_directly() -> Outcome {
     Ok(())
 }
 
-/// Once Android is no longer asked whose a flow is (ADR 0065, decision 5), the network part hands the chain with `u32::MAX`
+/// Once Android is no longer asked whose a flow is (ADR 0066, decision 5), the network part hands the chain with `u32::MAX`
 /// among its apps: a flow of no named app goes through the tool as a chained app's, its lookup gets a stand-in, and while the
 /// tool does not answer, or carries no UDP, it gets an error and nothing of it leaves directly. Without that entry it goes
 /// nowhere, as before.

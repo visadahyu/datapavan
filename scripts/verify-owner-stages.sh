@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ADR 0065's emulator check: what Datapavan still asks a phone whose Android 10 loses a descriptor at each question whose a
+# ADR 0066's emulator check: what Datapavan still asks a phone whose Android 10 loses a descriptor at each question whose a
 # connection is. The debug build takes any emulator for such a phone while its bounds are lowered (`owner-bounds`), so that
 # every stage is walked in minutes, on any version:
 #   1. as the phone is: only Android 10 is taken for one that loses descriptors, or may;

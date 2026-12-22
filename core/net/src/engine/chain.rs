@@ -121,7 +121,7 @@ pub struct Chain {
     /// The tool's UID: its own traffic goes directly.
     pub tool: u32,
     /// The UIDs of the apps sent through the tool, or `None` for every app but the tool. With `u32::MAX` among them,
-    /// flows of no named app go through it too (ADR 0065, decision 5).
+    /// flows of no named app go through it too (ADR 0066, decision 5).
     pub apps: Option<HashSet<u32>>,
     /// Whether the tool carries UDP (`UDP ASSOCIATE`); without it, chained apps' UDP goes nowhere.
     pub udp: bool,
@@ -203,7 +203,7 @@ impl Shared {
             }
         }
         let chain = self.chain();
-        // Once the network part no longer asks Android whose a flow is (ADR 0065, decision 5; the maintainer, 2026-12-22),
+        // Once the network part no longer asks Android whose a flow is (ADR 0066, decision 5; the maintainer, 2026-12-22),
         // it leaves the tool out of the tunnel and hands the chain with [`UNNAMED`] among its apps: every flow in the
         // tunnel then has no name, a chained app's among them, and goes through the tool as a chained app's does, never
         // directly. While a tunnel carries apps too, neither way holds for both, and it is refused.
@@ -672,7 +672,7 @@ mod tests {
         assert!(matches!(shared.route(None, server), Route::Refused));
     }
 
-    /// With unnamed flows handed to the tool (ADR 0065, decision 5), a flow of no named app goes through it, to a
+    /// With unnamed flows handed to the tool (ADR 0066, decision 5), a flow of no named app goes through it, to a
     /// stand-in too, and a lookup of none with it; never directly, and with a tunnel beside the tool nowhere.
     #[test]
     fn unnamed_flows_go_through_the_tool_only_where_they_are_handed_to_it() {

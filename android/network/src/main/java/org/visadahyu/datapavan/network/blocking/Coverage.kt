@@ -14,7 +14,7 @@ object Coverage {
 
     /**
      * Every flow of which Android named no app, as one app (the engine's `blocks::UNNAMED`): covered once Datapavan no
-     * longer asks Android whose a flow is, so that no tracker's connection passes for want of a name (ADR 0065, decision 4).
+     * longer asks Android whose a flow is, so that no tracker's connection passes for want of a name (ADR 0066, decision 4).
      */
     const val UNNAMED = -1
 

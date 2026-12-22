@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Strings waiting for the translation round of ADR 0030: Android 10's lost descriptors (ADR 0065). Held to ADR 0025's
+    Strings waiting for the translation round of ADR 0030: Android 10's lost descriptors (ADR 0066). Held to ADR 0025's
     words. They move to strings.xml with their translations.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">

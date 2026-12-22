@@ -20,7 +20,7 @@ import org.visadahyu.datapavan.network.owner.Owners
 
 /**
  * What a phone whose Android 10 loses a descriptor at each question whose a connection is, or may, comes to, and what
- * repairs it (ADR 0065): nothing on every other phone. In "Now" once the user is told of it ([always] false), in the
+ * repairs it (ADR 0066): nothing on every other phone. In "Now" once the user is told of it ([always] false), in the
  * checklist from the start, whose item has its own title ([titled] false).
  */
 @Composable

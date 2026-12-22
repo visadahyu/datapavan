@@ -224,7 +224,7 @@ state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"
 # The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's,
 # told apart by its bytes (the review's E10: "sealed" alone said it of either). There too stands how many
-# questions Android 10, and a debug build's any Android, was asked, and what the phone's own code says (ADR 0065): no settings.
+# questions Android 10, and a debug build's any Android, was asked, and what the phone's own code says (ADR 0066): no settings.
 grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
 [ "$(sealed_sum)" != "$old_sum" ] || fail "the file that cannot be opened stayed: its bytes are the same"
 ! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|owner_(questions(_boot|_began|_unseen|_told)?|leak(_why|_of)?)) ' ||

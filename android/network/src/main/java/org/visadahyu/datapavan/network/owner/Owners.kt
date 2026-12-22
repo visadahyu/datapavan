@@ -25,7 +25,7 @@ import org.visadahyu.datapavan.safety.Stores
 /**
  * The one place that asks Android whose a connection is (`ConnectivityManager.getConnectionOwnerUid`): the engine's flows,
  * the check of the tool's port and the search for the tool. On a phone whose Android 10 loses a descriptor at each question,
- * or may ([OwnerLeak]), it counts them ([OwnerQuestions]) and asks by stages ([OwnerStages]; ADR 0065); on every other phone
+ * or may ([OwnerLeak]), it counts them ([OwnerQuestions]) and asks by stages ([OwnerStages]; ADR 0066); on every other phone
  * it only asks. Debug builds count on every phone, for their dump and the measurement (lab/owner-descriptors).
  */
 internal object Owners {

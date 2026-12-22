@@ -48,7 +48,7 @@ const TIES: usize = 8_192;
 const TALLIES: usize = 4_096;
 
 /// The UID blocking takes for every flow of which Android named no app, where the network part covers it: Kotlin's -1
-/// (`Coverage.UNNAMED`), which no app has. It does once it no longer asks Android whose a flow is (ADR 0065, decision 4),
+/// (`Coverage.UNNAMED`), which no app has. It does once it no longer asks Android whose a flow is (ADR 0066, decision 4),
 /// so that a tracker's connection does not pass for want of a name; otherwise such a flow is no app's, and not blocked.
 pub(super) const UNNAMED: u32 = u32::MAX;
 
@@ -760,7 +760,7 @@ mod tests {
     }
 
     /// Flows Android named no app for are blocked as one more covered app where the network part covers them, once it no
-    /// longer asks Android (ADR 0065, decision 4), by lookup, by name, by address and by QUIC's hello alike; else none is.
+    /// longer asks Android (ADR 0066, decision 4), by lookup, by name, by address and by QUIC's hello alike; else none is.
     /// A `code` row, which blocks in some apps alone, stays; the pause holds for them too, and the tool stays excepted.
     #[test]
     fn unnamed_flows_are_blocked_only_where_they_are_covered() {

@@ -1,4 +1,4 @@
-# 0065. Android 10's lost descriptors: what is still asked of it, and until when
+# 0066. Android 10's lost descriptors: what is still asked of it, and until when
 
 - Status: Proposed (the maintainer accepted its core on 2026-12-22, «بله، ساخته شود», and decision 5's way through the
   tool the same day, «بله، از ابزار»; the text waits for their reading)

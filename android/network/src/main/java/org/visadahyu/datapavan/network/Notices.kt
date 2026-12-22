@@ -47,7 +47,7 @@ internal object Notices {
         SETTINGS_LOST(7_204, R.string.lost_title, R.string.settings_lost_notice),
 
         /**
-         * This phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0065): said once
+         * This phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0066): said once
          * before the questions end and once when they have, with the lines the screens show ([show]'s words).
          */
         OWNERS(7_205, R.string.owners_title, R.string.owners_cure),
@@ -58,7 +58,7 @@ internal object Notices {
     /** The fallback's own channel, so that the user can silence it apart from the others. */
     private const val DNS_CHANNEL = "network-dns"
 
-    /** Android 10's lost descriptors (ADR 0065), apart from the others too. */
+    /** Android 10's lost descriptors (ADR 0066), apart from the others too. */
     private const val OWNERS_CHANNEL = "network-android-10"
 
     /** Shows the notification [kind] while [on], and takes it away otherwise. */

@@ -2,7 +2,7 @@ package org.visadahyu.datapavan.network.owner
 
 /**
  * What Datapavan asks Android, and what the user is told, on a phone whose Android 10 loses a descriptor at each question
- * whose a connection is, or may ([OwnerLeak]; ADR 0065, accepted by the maintainer on 2026-12-22). Android's system process
+ * whose a connection is, or may ([OwnerLeak]; ADR 0066, accepted by the maintainer on 2026-12-22). Android's system process
  * has 32,768, and with none left the first window that comes to the front ends it: the phone's Android starts again by
  * itself (docs, runs 51065094649 and 51073287719). So the questions end well before: rules without Android, for the JVM
  * tests; [Owners] and the service act on them.
@@ -153,7 +153,7 @@ internal object OwnerStages {
 }
 
 /**
- * Who holds the tool's port while the tool is left out of the tunnel (ADR 0065, decision 5). Android then names no owner of
+ * Who holds the tool's port while the tool is left out of the tunnel (ADR 0066, decision 5). Android then names no owner of
  * it, as of any app outside: so an app inside that took the port is still named, and refused as before, and none is taken
  * for the tool. That is less than the name was: another app the user left out, or one of another user of the phone, reads
  * as none too. Each session would cost a question, so that an answer that names no stranger holds for [HOLDS_MS], and is

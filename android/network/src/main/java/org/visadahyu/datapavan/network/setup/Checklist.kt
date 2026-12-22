@@ -89,7 +89,7 @@ object Checklist {
          */
         val leftOut: Int = 0,
         /**
-         * Whether this phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0065): null
+         * Whether this phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0066): null
          * where it does not, false while there is nothing to do yet, true once the user is told of it.
          */
         val losesDescriptors: Boolean? = null,

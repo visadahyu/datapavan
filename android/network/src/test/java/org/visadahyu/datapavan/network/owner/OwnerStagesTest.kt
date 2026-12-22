@@ -13,7 +13,7 @@ import org.visadahyu.datapavan.network.owner.OwnerStages.Rules
 import org.visadahyu.datapavan.network.owner.OwnerStages.Stage
 import org.visadahyu.datapavan.network.owner.OwnerStages.Way
 
-/** What is asked of an Android 10 that loses descriptors, when the user is told, and where flows go after (ADR 0065). */
+/** What is asked of an Android 10 that loses descriptors, when the user is told, and where flows go after (ADR 0066). */
 class OwnerStagesTest {
     private val bounds = Bounds()
     private val none = Rules()
