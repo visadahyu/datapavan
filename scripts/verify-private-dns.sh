@@ -289,8 +289,8 @@ fi
 # nothing else looked a name up in the 60 s (its dump: odoh 0 doh 0 dot 0, failed 0, nothing asked at all). From then
 # until 2026-12-22 it was root's, adb's shell being root by now: root is no app the network part was told of, so while any
 # app is routed its lookups are refused, and the count still grew only by other apps' (CI runs 50974600898 and 51033554064:
-# four lookups of UID 0 unreachable, no "ways-" name in the lab's logs, some 20 s of ping's waiting). It is the shell's own
-# UID's now.
+# four lookups of UID 0 unreachable, no "ways-" name in the lab's logs, some 20 s of ping's waiting); where no other app
+# looked a name up, the check failed (runs 50782128928 and 51055719753). It is the shell's own UID's now.
 encrypted_answers() {
     sed -n 's/^ *dns-answers odoh \([0-9]*\) doh \([0-9]*\) dot \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | awk '{ print $1 + $2 + $3 }'
 }
